@@ -9,7 +9,7 @@
 - [x] T001 Create `package.json` with pnpm deps and scripts
 - [x] T002 [P] Create `tsconfig.json`, `vite.config.ts` (Vitest included)
 - [x] T003 [P] Create `index.html` and `src/main.ts` stub
-- [x] T004 [P] Import-boundary and no-nondeterminism test in `tests/unit/boundaries.test.ts`
+- [x] T004 [P] Import-boundary and no-nondeterminism tests in `tests/unit/purityLint.test.ts` and `tests/unit/layerRules.test.ts`
 - [x] T005 Install dependencies; `pnpm test` and `pnpm typecheck` run
 
 ## Phase 2: Foundational (blocks all stories)
