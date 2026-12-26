@@ -6,7 +6,7 @@ import { createWorld } from "../../src/sim/world";
 import { installGameSystems } from "../../src/worker/gameSystems";
 
 describe("installGameSystems", () => {
-  it("installs movement then production as systems, and fog as the Sim-owned layer", () => {
+  it("installs the movement and production systems and the Sim-owned fog layer", () => {
     const players = [
       { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
     ];

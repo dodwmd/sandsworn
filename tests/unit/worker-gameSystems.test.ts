@@ -8,7 +8,7 @@ import { fromInt, toInt } from "../../src/sim/fixed";
 import type { Sim } from "../../src/sim/tick";
 import { spawnEntity } from "../../src/sim/world";
 import { SimHost } from "../../src/worker/host";
-import { createSimFromInit } from "../../src/worker/simFactory";
+import { createSimFromInit, createSimFromLevel } from "../../src/worker/simFactory";
 import { recordingPort } from "./support/workerFixtures";
 
 const data = loadGameData(rawGameContent);
@@ -22,7 +22,7 @@ const INIT: InitMessage = {
 const GOAL = { x: 9, y: 12 };
 const TICK_LIMIT = 900;
 
-function spawn(sim: Sim, id: string, owner: number, x: number, y: number): number {
+function spawn(sim: Sim, id: string, owner: number, [x, y]: readonly [number, number]): number {
   const entry = defs.structure(id) ?? defs.unit(id);
   if (!entry) throw new Error(id);
   const kind = defs.structure(id) ? EntityKind.structure : EntityKind.unit;
@@ -42,10 +42,10 @@ function hostedGame(): { host: SimHost; sim: Sim; barracks: number; scout: numbe
   const host = new SimHost(port, (init) => {
     const sim = createSimFromInit(init);
     built.sim = sim;
-    built.barracks = spawn(sim, "barracks", 0, 8, 1);
-    spawn(sim, "yard", 0, 1, 1);
-    spawn(sim, "power", 0, 5, 1);
-    built.scout = spawn(sim, "infantry", 1, 90, 90);
+    built.barracks = spawn(sim, "barracks", 0, [8, 1]);
+    spawn(sim, "yard", 0, [1, 1]);
+    spawn(sim, "power", 0, [5, 1]);
+    built.scout = spawn(sim, "infantry", 1, [90, 90]);
     return sim;
   });
   host.handle(INIT);
@@ -94,8 +94,8 @@ describe("a sim built by the worker factory", () => {
     let enemy = -1;
     const host = new SimHost(port, (init) => {
       const sim = createSimFromInit(init);
-      spawn(sim, "yard", 0, 1, 1);
-      enemy = spawn(sim, "infantry", 1, 90, 90);
+      spawn(sim, "yard", 0, [1, 1]);
+      enemy = spawn(sim, "infantry", 1, [90, 90]);
       return sim;
     });
     host.handle(INIT);
@@ -110,6 +110,15 @@ describe("a sim built by the worker factory", () => {
     const sim = createSimFromInit(INIT);
     expect(sim.view(0)).toBeDefined();
     expect(sim.view(1)).toBeDefined();
+  });
+
+  it("also installs all three systems through createSimFromLevel, once", () => {
+    const level = data.levels.get(INIT.level);
+    if (!level) throw new Error("level");
+    const sim = createSimFromLevel(INIT, level);
+    expect(sim.systems).toHaveLength(2);
+    expect(sim.handlers).toHaveLength(2);
+    expect(sim.view(0)).toBeDefined();
   });
 
   it("installs each system exactly once", () => {
