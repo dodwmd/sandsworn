@@ -1,0 +1,214 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
+import { createGameScene, type GameScene, type GameSceneOptions } from "../../src/render/scene";
+import { bindResize, startRenderLoop } from "../../src/render/loop";
+import { SLAB_COLOR } from "../../src/render/terrainData";
+
+const WIDTH = 5;
+const HEIGHT = 3;
+const TILES = WIDTH * HEIGHT;
+const FLOATS_PER_TILE_COLOR = 16;
+const engines: NullEngine[] = [];
+
+function makeEngine(): NullEngine {
+  const engine = new NullEngine();
+  engines.push(engine);
+  return engine;
+}
+
+function fakeCanvas(): HTMLCanvasElement {
+  return new EventTarget() as HTMLCanvasElement;
+}
+
+function optionsFor(
+  engine: NullEngine,
+  overrides: Partial<GameSceneOptions> = {},
+): GameSceneOptions {
+  return {
+    engine,
+    canvas: fakeCanvas(),
+    width: WIDTH,
+    height: HEIGHT,
+    terrain: new Uint8Array(TILES),
+    slab: new Uint8Array(TILES),
+    ...overrides,
+  };
+}
+
+function makeGame(): { game: GameScene; engine: NullEngine } {
+  if (!("window" in globalThis)) vi.stubGlobal("window", new EventTarget());
+  const engine = makeEngine();
+  return { game: createGameScene(optionsFor(engine)), engine };
+}
+
+function press(win: EventTarget, code: string): void {
+  win.dispatchEvent(Object.assign(new Event("keydown"), { code }));
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  engines.splice(0).forEach((e) => {
+    e.dispose();
+  });
+});
+
+describe("game scene", () => {
+  it("builds a terrain mesh with four vertices per tile on a non-square map", () => {
+    const { game } = makeGame();
+    expect(game.terrain.getTotalVertices()).toBe(TILES * 4);
+    expect(game.scene.meshes).toContain(game.terrain);
+  });
+
+  it("uses the RTS camera bounded by the map extent", () => {
+    const { game } = makeGame();
+    expect(game.rts.bounds).toEqual({ width: WIDTH, height: HEIGHT });
+    expect(game.rts.state.targetX).toBe(WIDTH / 2);
+    expect(game.rts.state.targetZ).toBe(HEIGHT / 2);
+    expect(game.camera).toBe(game.rts.camera);
+    expect(game.scene.activeCamera).toBe(game.camera);
+  });
+
+  it("adds a hemispheric light", () => {
+    const { game } = makeGame();
+    expect(game.scene.lights.map((l) => l.getClassName())).toEqual(["HemisphericLight"]);
+  });
+
+  it("changes colours in place through setSlabs", () => {
+    const { game } = makeGame();
+    const before = game.terrain.getVertexBuffer(VertexBuffer.ColorKind);
+    const slab = new Uint8Array(TILES);
+    slab[WIDTH + 2] = 1;
+    game.setSlabs(new Uint8Array(TILES), slab);
+    expect(game.terrain.getVertexBuffer(VertexBuffer.ColorKind)).toBe(before);
+    const colors = game.terrain.getVerticesData(VertexBuffer.ColorKind) ?? [];
+    const first = (WIDTH + 2) * FLOATS_PER_TILE_COLOR;
+    expect(Array.from(colors.slice(first, first + 4))).toEqual(Array.from(SLAB_COLOR));
+    expect(colors[first - FLOATS_PER_TILE_COLOR]).not.toBe(SLAB_COLOR[0]);
+  });
+
+  it("rejects a terrain array that does not match the mesh", () => {
+    const { game } = makeGame();
+    expect(() => {
+      game.setSlabs(new Uint8Array(2), new Uint8Array(2));
+    }).toThrow(RangeError);
+  });
+
+  it("moves the camera from window input while alive", () => {
+    const win = new EventTarget();
+    vi.stubGlobal("window", win);
+    const { game, engine } = makeGame();
+    vi.spyOn(engine, "getDeltaTime").mockReturnValue(100);
+    press(win, "KeyW");
+    game.scene.render();
+    expect(game.rts.state.targetZ).toBeGreaterThan(HEIGHT / 2);
+  });
+
+  it("removes every input listener and the frame hook on dispose", () => {
+    const win = new EventTarget();
+    vi.stubGlobal("window", win);
+    const canvas = fakeCanvas();
+    const windowRemove = vi.spyOn(win, "removeEventListener");
+    const canvasRemove = vi.spyOn(canvas, "removeEventListener");
+    const engine = makeEngine();
+    const game = createGameScene(optionsFor(engine, { canvas }));
+    const frameObservers = game.scene.onBeforeRenderObservable.observers.length;
+    expect(frameObservers).toBeGreaterThan(0);
+    game.dispose();
+    expect(windowRemove).toHaveBeenCalledWith("keydown", expect.any(Function));
+    expect(windowRemove).toHaveBeenCalledWith("mousemove", expect.any(Function));
+    expect(canvasRemove).toHaveBeenCalledWith("wheel", expect.any(Function));
+    expect(game.scene.onBeforeRenderObservable.observers).toHaveLength(0);
+  });
+
+  it("disposes the scene and mesh, keeps the engine, and is idempotent", () => {
+    const { game, engine } = makeGame();
+    game.dispose();
+    expect(game.scene.isDisposed).toBe(true);
+    expect(game.terrain.isDisposed()).toBe(true);
+    expect(engine.scenes).not.toContain(game.scene);
+    expect(engine.isDisposed).toBe(false);
+    expect(() => {
+      game.dispose();
+    }).not.toThrow();
+  });
+
+  it("unbinds input only once across repeated dispose", () => {
+    const win = new EventTarget();
+    vi.stubGlobal("window", win);
+    const remove = vi.spyOn(win, "removeEventListener");
+    const { game } = makeGame();
+    game.dispose();
+    const calls = remove.mock.calls.length;
+    game.dispose();
+    expect(remove.mock.calls).toHaveLength(calls);
+  });
+
+  it.each([
+    ["zero width", 0, 3],
+    ["negative height", 4, -1],
+    ["fractional width", 2.5, 2],
+    ["infinite width", Number.POSITIVE_INFINITY, 2],
+  ])("throws on invalid size: %s", (_name, width, height) => {
+    const engine = makeEngine();
+    const options = optionsFor(engine, {
+      width,
+      height,
+      terrain: new Uint8Array(0),
+      slab: new Uint8Array(0),
+    });
+    expect(() => createGameScene(options)).toThrow(RangeError);
+    expect(engine.scenes).toHaveLength(0);
+  });
+
+  it("throws when arrays do not match the size without leaking a scene", () => {
+    const engine = makeEngine();
+    const options = optionsFor(engine, {
+      width: 4,
+      height: 4,
+      terrain: new Uint8Array(3),
+      slab: new Uint8Array(16),
+    });
+    expect(() => createGameScene(options)).toThrow(RangeError);
+    expect(engine.scenes).toHaveLength(0);
+  });
+});
+
+describe("render loop", () => {
+  it("renders frames and reports each one until stopped", () => {
+    const { game, engine } = makeGame();
+    const onFrame = vi.fn();
+    const render = vi.spyOn(game.scene, "render");
+    const stop = startRenderLoop(engine, game.scene, onFrame);
+    expect(engine.activeRenderLoops).toHaveLength(1);
+    engine.activeRenderLoops[0]?.();
+    engine.activeRenderLoops[0]?.();
+    expect(onFrame).toHaveBeenCalledTimes(2);
+    expect(render).toHaveBeenCalledTimes(2);
+    stop();
+    expect(engine.activeRenderLoops).toHaveLength(0);
+  });
+
+  it("stop is safe to call twice", () => {
+    const { game, engine } = makeGame();
+    const stop = startRenderLoop(engine, game.scene, vi.fn());
+    stop();
+    expect(() => {
+      stop();
+    }).not.toThrow();
+    expect(engine.activeRenderLoops).toHaveLength(0);
+  });
+
+  it("resizes the engine on window resize until unbound", () => {
+    const win = new EventTarget();
+    vi.stubGlobal("window", win);
+    const engine = makeEngine();
+    const resize = vi.spyOn(engine, "resize");
+    const unbind = bindResize(engine);
+    win.dispatchEvent(new Event("resize"));
+    expect(resize).toHaveBeenCalledTimes(1);
+    unbind();
+    win.dispatchEvent(new Event("resize"));
+    expect(resize).toHaveBeenCalledTimes(1);
+  });
+});
