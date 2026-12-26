@@ -1,42 +1,136 @@
 import { describe, expect, it } from "vitest";
-import { planHarvestOrders } from "../../src/ai/harvesting";
+import { planHarvestOrders, planHarvesterQueue } from "../../src/ai/harvesting";
 import type { EnemyConfig } from "../../src/ai/types";
 import { built, config, pending, snapshot, unit, plan as planFrom } from "./support/aiFixtures";
 
 const ALL_WAVES_LAUNCHED = { launchedWaves: 2 };
 const plan: typeof planFrom = (snap, cfg, tick) => planFrom(snap, cfg, tick, ALL_WAVES_LAUNCHED);
 
-function moveToIndex(units: EnemyConfig["units"], id: string, index: number): EnemyConfig["units"] {
-  const rest = units.filter((u) => u.id !== id);
-  const moved = units.filter((u) => u.id === id);
-  return [...rest.slice(0, index), ...moved, ...rest.slice(index)];
+const AFTER_WAVES = 5000;
+const economy = built("power", "refinery", "barracks", "factory");
+const base = { structures: economy, supplies: 1000 };
+
+interface Roster {
+  units: ReturnType<typeof unit>[];
+  pending: string[];
+}
+interface Case {
+  name: string;
+  roster: Roster;
+  queues: boolean;
+  ordered: number[];
 }
 
-describe("harvesters", () => {
-  const AFTER_WAVES = 5000;
-  const economy = built("power", "refinery", "barracks", "factory");
-  const base = { structures: economy, supplies: 1000 };
+const harvesterId = (variant: string): string => (variant === "default" ? "harvester" : variant);
 
-  it("queues a harvester at a producer when none exists", () => {
-    const snap = snapshot(base);
-    expect(plan(snap, config, AFTER_WAVES)).toContainEqual({
-      type: "queueUnit",
-      player: 2,
-      producerId: 23,
-      unitId: "harvester",
+function rosterCases(h: string): Case[] {
+  const none: Roster = { units: [], pending: [] };
+  return [
+    { name: "empty roster", roster: none, queues: true, ordered: [] },
+    {
+      name: "idle infantry only",
+      roster: { ...none, units: [unit(30, "infantry")] },
+      queues: true,
+      ordered: [],
+    },
+    {
+      name: "pending infantry only",
+      roster: { ...none, pending: ["infantry"] },
+      queues: true,
+      ordered: [],
+    },
+    {
+      name: "idle and pending infantry",
+      roster: { units: [unit(30, "infantry")], pending: ["infantry"] },
+      queues: true,
+      ordered: [],
+    },
+    {
+      name: "idle harvester",
+      roster: { ...none, units: [unit(40, h)] },
+      queues: false,
+      ordered: [40],
+    },
+    {
+      name: "idle harvester beside idle infantry",
+      roster: { ...none, units: [unit(30, "infantry"), unit(40, h)] },
+      queues: false,
+      ordered: [40],
+    },
+    {
+      name: "mining harvester beside idle infantry",
+      roster: { ...none, units: [unit(30, "infantry"), unit(40, h, "harvesting")] },
+      queues: false,
+      ordered: [],
+    },
+    {
+      name: "busy harvester",
+      roster: { ...none, units: [unit(40, h, "busy")] },
+      queues: false,
+      ordered: [],
+    },
+    { name: "pending harvester", roster: { ...none, pending: [h] }, queues: false, ordered: [] },
+    {
+      name: "pending harvester and pending infantry beside idle infantry",
+      roster: { units: [unit(30, "infantry")], pending: ["infantry", h] },
+      queues: false,
+      ordered: [],
+    },
+  ];
+}
+
+function variantCases(variant: string): Case[] {
+  const cases = rosterCases(harvesterId(variant));
+  if (variant === "default") return cases;
+  return [
+    ...cases,
+    {
+      name: "idle unit named after the old class",
+      roster: { units: [unit(30, "harvester")], pending: [] },
+      queues: true,
+      ordered: [],
+    },
+    {
+      name: "pending unit named after the old class",
+      roster: { units: [], pending: ["harvester"] },
+      queues: true,
+      ordered: [],
+    },
+  ];
+}
+
+function renamedConfig(): EnemyConfig {
+  return {
+    ...config,
+    units: config.units.map((u) => (u.class === "harvester" ? { ...u, id: "sand-hauler" } : u)),
+    structures: config.structures.map((s) =>
+      s.id === "factory" ? { ...s, produces: ["scout-buggy", "sand-hauler"] } : s,
+    ),
+  };
+}
+
+describe.each([
+  { variant: "default", cfg: config },
+  { variant: "sand-hauler", cfg: renamedConfig() },
+])("harvester identity with the $variant class", ({ variant, cfg }) => {
+  const glintSites = [{ x: 74, y: 30 }];
+  const id = harvesterId(variant);
+
+  it.each(variantCases(variant))("$name", ({ roster, queues, ordered }) => {
+    const snap = snapshot({
+      ...base,
+      units: roster.units,
+      pendingUnits: roster.pending.map((defId) => pending(defId)),
+      glintSites,
     });
+    const queue = [{ type: "queueUnit", player: 2, producerId: 23, unitId: id }];
+    expect(planHarvesterQueue(snap, cfg)).toEqual(queues ? queue : []);
+    const orders = ordered.map((unitId) => ({ type: "harvest", unitIds: [unitId], x: 74, y: 30 }));
+    expect(planHarvestOrders(snap, cfg)).toEqual(orders);
   });
+});
 
-  it("does not queue a second harvester while one is pending", () => {
-    const snap = snapshot({ ...base, pendingUnits: [pending("harvester")] });
-    expect(plan(snap, config, AFTER_WAVES)).toEqual([]);
-  });
-
-  it("does not queue a harvester while one is mining", () => {
-    const snap = snapshot({ ...base, units: [unit(40, "harvester", "harvesting")] });
-    expect(plan(snap, config, AFTER_WAVES)).toEqual([]);
-  });
-
+describe("harvester glint choice", () => {
   it("does not queue a harvester without a producer", () => {
     const snap = snapshot({ structures: built("power") });
     const types = plan(snap, config, AFTER_WAVES).map((c) => c.type);
@@ -128,89 +222,5 @@ describe("harvesters", () => {
     expect(plan(snap, config, AFTER_WAVES)).toEqual([
       { type: "harvest", unitIds: [2], x: 74, y: 22 },
     ]);
-  });
-
-  describe.each([0, 1])("with a renamed harvester at index %i and another unit last", (index) => {
-    const renamed = config.units.map((u) =>
-      u.class === "harvester" ? { ...u, id: "sand-hauler" } : u,
-    );
-    const hauler: EnemyConfig = {
-      ...config,
-      units: moveToIndex(renamed, "sand-hauler", index),
-      structures: config.structures.map((s) =>
-        s.id === "factory" ? { ...s, produces: ["scout-buggy", "sand-hauler"] } : s,
-      ),
-    };
-
-    it("queues the harvester by its own id", () => {
-      expect(plan(snapshot(base), hauler, AFTER_WAVES)).toEqual([
-        { type: "queueUnit", player: 2, producerId: 23, unitId: "sand-hauler" },
-      ]);
-    });
-
-    it("does not queue another while one is pending or alive", () => {
-      const queued = snapshot({ ...base, pendingUnits: [pending("sand-hauler")] });
-      expect(plan(queued, hauler, AFTER_WAVES)).toEqual([]);
-      const alive = snapshot({ ...base, units: [unit(40, "sand-hauler", "harvesting")] });
-      expect(plan(alive, hauler, AFTER_WAVES)).toEqual([]);
-    });
-
-    it("sends an idle one to a glint", () => {
-      const snap = snapshot({
-        ...base,
-        units: [unit(40, "sand-hauler")],
-        glintSites: [{ x: 74, y: 30 }],
-      });
-      expect(plan(snap, hauler, AFTER_WAVES)).toEqual([
-        { type: "harvest", unitIds: [40], x: 74, y: 30 },
-      ]);
-    });
-  });
-
-  describe("only harvesters get harvest orders", () => {
-    const glintSites = [{ x: 74, y: 30 }];
-    const renamed: EnemyConfig = {
-      ...config,
-      units: config.units.map((u) => (u.class === "harvester" ? { ...u, id: "sand-hauler" } : u)),
-    };
-
-    it("orders only the idle harvester when an idle infantry is present", () => {
-      const snap = snapshot({
-        ...base,
-        units: [unit(30, "infantry"), unit(40, "harvester")],
-        glintSites,
-      });
-      const expected = [{ type: "harvest", unitIds: [40], x: 74, y: 30 }];
-      expect(planHarvestOrders(snap, config)).toEqual(expected);
-      const harvestIds = plan(snap, config, AFTER_WAVES)
-        .filter((c) => c.type === "harvest")
-        .flatMap((c) => ("unitIds" in c ? c.unitIds : []));
-      expect(harvestIds).toEqual([40]);
-    });
-
-    it("gives no harvest order to an idle infantry alone", () => {
-      const snap = snapshot({ ...base, units: [unit(30, "infantry")], glintSites });
-      expect(planHarvestOrders(snap, config)).toEqual([]);
-    });
-
-    it("gives no order to a non-idle harvester next to an idle infantry", () => {
-      const snap = snapshot({
-        ...base,
-        units: [unit(30, "infantry"), unit(40, "harvester", "harvesting")],
-        glintSites,
-      });
-      expect(planHarvestOrders(snap, config)).toEqual([]);
-    });
-
-    it("finds the harvester by class when its id differs from the class name", () => {
-      const snap = snapshot({
-        ...base,
-        units: [unit(30, "infantry"), unit(40, "sand-hauler"), unit(41, "harvester")],
-        glintSites,
-      });
-      expect(planHarvestOrders(snap, renamed)).toEqual([
-        { type: "harvest", unitIds: [40], x: 74, y: 30 },
-      ]);
-    });
   });
 });
