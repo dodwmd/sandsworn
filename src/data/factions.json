@@ -1,0 +1,70 @@
+[
+  {
+    "id": "meridian",
+    "name": "The Meridian Combine",
+    "description": "A chartered consortium of foundry cities that plants fortified works on the bedrock and grinds its enemies down with armour and discipline.",
+    "playStyle": "Slow, heavily armoured and methodical. Build up a massed, well-protected force and advance behind artillery.",
+    "color": "#5b8fd1",
+    "structures": [
+      "yard",
+      "power",
+      "refinery",
+      "barracks",
+      "factory",
+      "turret",
+      "meridian-slab-works",
+      "meridian-bastion-battery"
+    ],
+    "units": [
+      "infantry",
+      "scout-buggy",
+      "medium-tank",
+      "artillery",
+      "harvester",
+      "lifter",
+      "meridian-rampart-guard",
+      "meridian-bulwark-tank"
+    ],
+    "modifiers": {
+      "buildSpeed": 950,
+      "harvestRate": 1000,
+      "unitSpeed": 850,
+      "unitCost": 1000,
+      "unitHealth": 1350
+    }
+  },
+  {
+    "id": "tessarine",
+    "name": "The Tessarine Clans",
+    "description": "Wandering clans of the open sand who travel light, strike from the dust and vanish before the enemy can answer.",
+    "playStyle": "Fast, cheap and lightly armoured. Raid, harass and ambush, and replace losses quickly.",
+    "color": "#d98a2b",
+    "structures": [
+      "yard",
+      "power",
+      "refinery",
+      "barracks",
+      "factory",
+      "turret",
+      "tessarine-caravan-post",
+      "tessarine-windcatcher"
+    ],
+    "units": [
+      "infantry",
+      "scout-buggy",
+      "medium-tank",
+      "artillery",
+      "harvester",
+      "lifter",
+      "tessarine-ridge-skiff",
+      "tessarine-gale-marksman"
+    ],
+    "modifiers": {
+      "buildSpeed": 1050,
+      "harvestRate": 1000,
+      "unitSpeed": 1250,
+      "unitCost": 800,
+      "unitHealth": 750
+    }
+  }
+]
