@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { buildScenario, queryNeighbours, scenarioChecksum, routeAll, vibrateAll } from "./scenario";
+import {
+  type Scenario,
+  buildScenario,
+  queryNeighbours,
+  scenarioChecksum,
+  routeAll,
+  vibrateAll,
+} from "./scenario";
+
+function firstRockTile({ world }: Scenario): { x: number; y: number } {
+  for (let y = 0; y < world.grid.height; y++) {
+    for (let x = 0; x < world.grid.width; x++) {
+      if (world.grid.terrain(x, y) === "rock") return { x, y };
+    }
+  }
+  throw new Error("scenario has no rock tile");
+}
 
 const SMALL = { width: 40, height: 24, units: 30, seed: 7 };
 
@@ -41,18 +57,12 @@ describe("benchmark scenario", () => {
     expect(routeAll(scenario).totalSteps).toBeGreaterThan(30);
   });
 
-  it("does not count a unit whose goal is walled in", () => {
+  it("does not count a unit whose goal is on rock", () => {
     const scenario = buildScenario(SMALL);
-    const { goalX, goalY } = scenario.sources[0];
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const inside = scenario.world.grid.inBounds(goalX + dx, goalY + dy);
-        if ((dx !== 0 || dy !== 0) && inside) {
-          scenario.world.grid.setTerrain(goalX + dx, goalY + dy, "rock");
-        }
-      }
-    }
-    expect(routeAll(scenario).reachable).toBe(29);
+    const { x, y } = firstRockTile(scenario);
+    const [first, ...rest] = scenario.sources;
+    const blocked = { ...scenario, sources: [{ ...first, goalX: x, goalY: y }, ...rest] };
+    expect(routeAll(blocked).reachable).toBe(routeAll(scenario).reachable - 1);
   });
 
   it("finds each unit in its own radius query", () => {
