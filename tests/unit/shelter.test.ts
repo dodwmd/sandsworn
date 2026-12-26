@@ -36,10 +36,10 @@ function reachAlong(origin: number, size: number, direction: number, distance: n
   return direction > 0 ? origin + size - 1 + distance : origin;
 }
 
-function reach(size: number, origin: Cell, dx: number, dy: number, distance: number): Cell {
+function reach(size: number, origin: Cell, direction: Cell, distance: number): Cell {
   return {
-    x: reachAlong(origin.x, size, dx, distance),
-    y: reachAlong(origin.y, size, dy, distance),
+    x: reachAlong(origin.x, size, direction.x, distance),
+    y: reachAlong(origin.y, size, direction.y, distance),
   };
 }
 
@@ -101,8 +101,8 @@ describe("shelter radius", () => {
         for (const dy of DIRECTIONS) {
           if (dx === 0 && dy === 0) continue;
           const label = `${String(dx)},${String(dy)}`;
-          const near = reach(size, origin, dx, dy, SHELTER_RADIUS);
-          const far = reach(size, origin, dx, dy, SHELTER_RADIUS + 1);
+          const near = reach(size, origin, { x: dx, y: dy }, SHELTER_RADIUS);
+          const far = reach(size, origin, { x: dx, y: dy }, SHELTER_RADIUS + 1);
           expect(at(cells, near.x, near.y), `distance 2 toward ${label}`).toBe(true);
           expect(at(cells, far.x, far.y), `distance 3 toward ${label}`).toBe(false);
         }
