@@ -27,6 +27,7 @@ export function attachSimHost(scope: WorkerScope, deps: HostDeps): () => void {
   const loop = new FixedStepLoop(deps.now, () => {
     host.tick();
   });
+  host.bindLoop(loop);
   scope.onmessage = (event) => {
     host.handle(event.data);
   };
