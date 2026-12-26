@@ -19,8 +19,9 @@ in the sim kills). The sandwyrm's movement speed is owned by the level (`wyrms.p
 unit `speed` is 0.
 
 Wave grace: `enemy.waveGraceTicks` is an optional non-negative integer, in ticks. A wave launches
-with whatever is idle once `tick >= wave.tick + waveGraceTicks`. When absent the AI uses
-`DEFAULT_WAVE_GRACE_TICKS` (600); `resolveWaveGraceTicks` in `src/ai/waveGrace.ts` applies that rule.
+with whatever is idle once `tick >= wave.tick + waveGraceTicks`. `enemyConfigFromLevel` in
+`src/ai/enemyConfig.ts` copies it into `EnemyConfig.graceTicks`, using `DEFAULT_WAVE_GRACE_TICKS` (600)
+when absent. `graceOf` in `src/ai/waves.ts` also falls back to that default for an invalid value.
 
 Enemy affordability assumption: the enemy starts with the level's `startingSupplies` (there is no
 `enemy.startingSupplies` field yet, tracked with #92) and queues a harvester as soon as its
