@@ -9,6 +9,11 @@ export interface Cell {
   y: number;
 }
 
+interface GroundPoint {
+  x: number;
+  z: number;
+}
+
 export interface ScreenPoint {
   id: number;
   sx: number;
@@ -32,16 +37,20 @@ export interface BoxSelectOptions {
 const DEFAULT_DRAG_THRESHOLD_PX = 4;
 const DEFAULT_CLICK_TOLERANCE_PX = 12;
 
-function groundHit(origin: Vec3, dir: Vec3): Cell {
-  const t = dir.y < 0 ? -origin.y / dir.y : -1;
-  const reachable = t >= 0;
-  return { x: reachable ? origin.x + dir.x * t : -1, y: reachable ? origin.z + dir.z * t : -1 };
+function groundHit(origin: Vec3, dir: Vec3): GroundPoint | null {
+  const t = -origin.y / dir.y;
+  const reachable = dir.y < 0 && t >= 0;
+  return reachable ? { x: origin.x + dir.x * t, z: origin.z + dir.z * t } : null;
+}
+
+function isOnMap(hit: GroundPoint, width: number, height: number): boolean {
+  return hit.x >= 0 && hit.z >= 0 && hit.x < width && hit.z < height;
 }
 
 export function rayGroundCell(origin: Vec3, dir: Vec3, width: number, height: number): Cell | null {
   const hit = groundHit(origin, dir);
-  const onMap = hit.x >= 0 && hit.y >= 0 && hit.x < width && hit.y < height;
-  return onMap ? { x: Math.floor(hit.x), y: Math.floor(hit.y) } : null;
+  const onMap = hit !== null && isOnMap(hit, width, height);
+  return onMap ? { x: Math.floor(hit.x), y: Math.floor(hit.z) } : null;
 }
 
 function squaredDistance(point: ScreenPoint, sx: number, sy: number): number {

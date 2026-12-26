@@ -2,16 +2,19 @@ function sortedUnique(ids: readonly number[]): number[] {
   return [...new Set(ids)].sort((a, b) => a - b);
 }
 
+export type SelectionMode = "replace" | "add";
+
 export function applySelection(
   current: readonly number[],
   picked: readonly number[],
-  additive: boolean,
+  mode: SelectionMode,
 ): number[] {
-  return sortedUnique(additive ? [...current, ...picked] : picked);
+  return sortedUnique(mode === "add" ? [...current, ...picked] : picked);
 }
 
 export function toggleSelection(current: readonly number[], id: number): number[] {
-  return current.includes(id)
+  const toggled = current.includes(id)
     ? current.filter((existing) => existing !== id)
-    : sortedUnique([...current, id]);
+    : [...current, id];
+  return sortedUnique(toggled);
 }

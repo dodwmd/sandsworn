@@ -26,6 +26,23 @@ describe("rayGroundCell", () => {
     expect(rayGroundCell({ x: -0.5, y: 5, z: 1 }, { x: 0, y: -1, z: 0 }, 10, 10)).toBeNull();
     expect(rayGroundCell({ x: 1, y: 5, z: 10 }, { x: 0, y: -1, z: 0 }, 10, 10)).toBeNull();
   });
+
+  it("excludes the exact upper edge of the map", () => {
+    expect(rayGroundCell({ x: 10, y: 5, z: 1 }, { x: 0, y: -1, z: 0 }, 10, 10)).toBeNull();
+    expect(rayGroundCell({ x: 1, y: 5, z: 10 }, { x: 0, y: -1, z: 0 }, 10, 10)).toBeNull();
+    expect(rayGroundCell({ x: 9.99, y: 5, z: 9.99 }, { x: 0, y: -1, z: 0 }, 10, 10)).toEqual({
+      x: 9,
+      y: 9,
+    });
+  });
+
+  it("returns null for negative z", () => {
+    expect(rayGroundCell({ x: 1, y: 5, z: -0.5 }, { x: 0, y: -1, z: 0 }, 10, 10)).toBeNull();
+  });
+
+  it("returns null for a ray that starts below the ground", () => {
+    expect(rayGroundCell({ x: 1, y: -2, z: 1 }, { x: 0, y: -1, z: 0 }, 10, 10)).toBeNull();
+  });
 });
 
 const points: ScreenPoint[] = [
@@ -43,6 +60,12 @@ describe("clickSelect", () => {
 
   it("breaks distance ties by lowest id", () => {
     expect(clickSelect(points, 102, 100, 10)).toBe(2);
+    expect(clickSelect([...points].reverse(), 102, 100, 10)).toBe(2);
+  });
+
+  it("includes a point exactly at the tolerance distance", () => {
+    expect(clickSelect(points, 300, 210, 10)).toBe(9);
+    expect(clickSelect(points, 300, 211, 10)).toBeNull();
   });
 
   it("returns null when nothing is within tolerance", () => {
@@ -72,5 +95,24 @@ describe("boxSelect", () => {
     expect(boxSelect(points, tiny, { clickTolerancePx: 10 })).toEqual([2]);
     expect(boxSelect(points, tiny, { clickTolerancePx: 10, owner: 0 })).toEqual([5]);
     expect(boxSelect(points, { x0: 500, y0: 500, x1: 501, y1: 501 })).toEqual([]);
+  });
+
+  it("uses the default click tolerance when none is given", () => {
+    const tiny = { x0: 200, y0: 200, x1: 201, y1: 201 };
+    const at = (distance: number): ScreenPoint[] => [
+      { id: 1, sx: 200.5 + distance, sy: 200.5, owner: 0 },
+    ];
+    expect(boxSelect(at(11), tiny)).toEqual([1]);
+    expect(boxSelect(at(12), tiny)).toEqual([1]);
+    expect(boxSelect(at(12.5), tiny)).toEqual([]);
+  });
+
+  it("includes points lying exactly on the box edge", () => {
+    const edge: ScreenPoint[] = [
+      { id: 1, sx: 10, sy: 50, owner: 0 },
+      { id: 2, sx: 90, sy: 90, owner: 0 },
+      { id: 3, sx: 91, sy: 50, owner: 0 },
+    ];
+    expect(boxSelect(edge, { x0: 10, y0: 10, x1: 90, y1: 90 })).toEqual([1, 2]);
   });
 });
