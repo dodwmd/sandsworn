@@ -92,29 +92,41 @@ describe("rts camera", () => {
       (look.x * moveX + look.z * moveZ) / (Math.hypot(look.x, look.z) * Math.hypot(moveX, moveZ));
     expect(cosine).toBeCloseTo(1);
   });
-  it("adds edge input to held keys and keeps diagonals normalised", () => {
+  it.each([
+    ["KeyD", { right: 0, forward: 1 }],
+    ["KeyW", { right: 1, forward: 0 }],
+  ])("keeps key %s plus a perpendicular edge input at 45 degrees", (code, edge) => {
     const rts = make();
     const { zoom } = rts.state;
-    stepCamera(rts, new Set(["KeyD"]), 0.1, { right: 0, forward: 1 });
-    expect(Math.hypot(rts.state.targetX - 32, rts.state.targetZ - 24)).toBeCloseTo(
-      PAN_SPEED_PER_ZOOM * zoom * 0.1,
-    );
-    expect(rts.state.targetX).toBeGreaterThan(32);
-    expect(rts.state.targetZ).toBeGreaterThan(24);
+    stepCamera(rts, new Set([code]), 0.1, edge);
+    const dx = rts.state.targetX - 32;
+    const dz = rts.state.targetZ - 24;
+    expect(dx).toBeGreaterThan(0);
+    expect(dx).toBeCloseTo(dz);
+    expect(Math.hypot(dx, dz)).toBeCloseTo(PAN_SPEED_PER_ZOOM * zoom * 0.1);
   });
-  it("cancels opposing key and edge input", () => {
-    const rts = make();
-    stepCamera(rts, new Set(["KeyA"]), 0.1, { right: 1, forward: 0 });
-    expect(rts.state.targetX).toBe(32);
-  });
-  it("keeps a held key plus a diagonal edge input at 45 degrees", () => {
+  it.each([
+    ["KeyD", { right: 1, forward: 1 }],
+    ["KeyW", { right: 1, forward: 1 }],
+  ])("keeps key %s plus a diagonal edge input at 45 degrees", (code, edge) => {
     const rts = make();
     const { zoom } = rts.state;
-    stepCamera(rts, new Set(["KeyD"]), 0.1, { right: 1, forward: 1 });
+    stepCamera(rts, new Set([code]), 0.1, edge);
     const dx = rts.state.targetX - 32;
     const dz = rts.state.targetZ - 24;
     expect(dx).toBeCloseTo(dz);
     expect(Math.hypot(dx, dz)).toBeCloseTo(PAN_SPEED_PER_ZOOM * zoom * 0.1);
+  });
+  it.each([
+    ["KeyA", { right: 1, forward: 0 }],
+    ["KeyD", { right: -1, forward: 0 }],
+    ["KeyW", { right: 0, forward: -1 }],
+    ["KeyS", { right: 0, forward: 1 }],
+  ])("cancels key %s against opposing edge input", (code, edge) => {
+    const rts = make();
+    stepCamera(rts, new Set([code]), 0.1, edge);
+    expect(rts.state.targetX).toBe(32);
+    expect(rts.state.targetZ).toBe(24);
   });
   it("steps and drags within bounds", () => {
     const rts = make();

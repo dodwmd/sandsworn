@@ -14,13 +14,18 @@ export interface Tracker<T> {
   reset: () => void;
 }
 
-export function listen(
-  target: EventTarget,
-  type: string,
-  handler: (event: never) => void,
+type EventMapOf<T> = T extends Window ? WindowEventMap : HTMLElementEventMap;
+
+export function listen<
+  T extends Window | HTMLElement,
+  K extends Extract<keyof EventMapOf<T>, string>,
+>(
+  target: T,
+  type: K,
+  handler: (event: EventMapOf<T>[K]) => void,
   options?: AddEventListenerOptions,
 ): Listener {
-  const typed = handler as unknown as EventListener;
+  const typed = handler as EventListener;
   return options ? [target, type, typed, options] : [target, type, typed];
 }
 
@@ -41,7 +46,7 @@ export function registerListeners(listeners: readonly Listener[]): () => void {
   };
 }
 
-export function createKeyTracker(win: EventTarget): Tracker<ReadonlySet<string>> {
+export function createKeyTracker(win: Window): Tracker<ReadonlySet<string>> {
   const held = new Set<string>();
   return {
     listeners: [
@@ -55,7 +60,7 @@ export function createKeyTracker(win: EventTarget): Tracker<ReadonlySet<string>>
   };
 }
 
-export function createDragTracker(canvas: EventTarget, win: EventTarget): Tracker<boolean> {
+export function createDragTracker(canvas: HTMLElement, win: Window): Tracker<boolean> {
   let dragging = false;
   const onMouseDown = (e: MouseEvent): void => {
     dragging = e.button === MIDDLE_BUTTON;

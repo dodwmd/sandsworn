@@ -88,10 +88,8 @@ export function rotateDirection(held: ReadonlySet<string>): number {
 }
 
 function combinePan(keys: PanInput, edge: PanInput): PanInput {
-  return {
-    right: Math.sign(keys.right + edge.right),
-    forward: Math.sign(keys.forward + edge.forward),
-  };
+  const combineAxis = (axis: keyof PanInput): number => Math.sign(keys[axis] + edge[axis]);
+  return { right: combineAxis("right"), forward: combineAxis("forward") };
 }
 
 export function stepCamera(
