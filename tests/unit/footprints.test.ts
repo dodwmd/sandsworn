@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
+import { EntityKind } from "../../src/sim/defs";
+import { occupiedTiles } from "../../src/sim/occupancy";
 import {
   defFootprint,
   entityFootprint,
@@ -11,13 +13,13 @@ import {
 import { infantry, lookup, makeShippedSim, placeStructure, shipped } from "./support/yardFixture";
 
 describe("footprintTable", () => {
-  it("lists structures in data order, then one tile for every unit", () => {
+  it("lists structures in data order and stores no entry for units", () => {
     const table = footprintTable(shipped, lookup);
-    expect(table).toHaveLength(structures.length + units.length);
+    expect(table).toHaveLength(structures.length);
     structures.forEach((structure, index) => {
       expect(table[index]).toEqual(structure.footprint);
     });
-    for (const entry of table.slice(structures.length)) expect(entry).toEqual({ w: 1, h: 1 });
+    expect(units.length).toBeGreaterThan(0);
   });
 
   it("ships a 3x3, a 3x2 and a 2x2 structure", () => {
@@ -27,7 +29,7 @@ describe("footprintTable", () => {
     expect(sizes).toContain("2x2");
   });
 
-  it("agrees with the def lookup for every def", () => {
+  it("agrees with the def lookup for every structure def", () => {
     const table = footprintTable(shipped, lookup);
     table.forEach((entry, index) => {
       expect(entry).toEqual(defFootprint(lookup, index));
@@ -73,7 +75,49 @@ describe("entityFootprint", () => {
   });
 });
 
+describe("a structure entity whose def index belongs to a unit", () => {
+  function corrupted(): { sim: ReturnType<typeof makeShippedSim>; id: number } {
+    const sim = makeShippedSim(8);
+    const id = infantry(sim, 1, 1);
+    sim.world.store.kind[id] = EntityKind.structure;
+    return { sim, id };
+  }
+
+  it("is refused by the table lookup", () => {
+    const { sim, id } = corrupted();
+    const table = footprintTable(shipped, lookup);
+    expect(() => footprintAt(table, sim.world.store.def[id])).toThrow(RangeError);
+  });
+
+  it("is refused by every consumer in the same way", () => {
+    const { sim, id } = corrupted();
+    const table = footprintTable(shipped, lookup);
+    const consumers = [
+      () => entityFootprint(lookup, sim.world.store, id),
+      () => tilesOfEntity(sim.world, table, id),
+      () => occupiedTiles(sim.world, lookup),
+    ];
+    for (const consumer of consumers) expect(consumer).toThrow(RangeError);
+  });
+
+  it("is refused when goals are assigned and when movement claims tiles", () => {
+    const { sim } = corrupted();
+    const walker = infantry(sim, 3, 3);
+    sim.submit({ type: "move", unitIds: [walker], x: 5, y: 5 }, 0);
+    expect(() => {
+      sim.step();
+    }).toThrow(RangeError);
+  });
+});
+
 describe("tilesOfEntity", () => {
+  it("gives a unit exactly its own tile", () => {
+    const sim = makeShippedSim(8);
+    const walker = infantry(sim, 3, 4);
+    const table = footprintTable(shipped, lookup);
+    expect(tilesOfEntity(sim.world, table, walker)).toEqual([{ x: 3, y: 4 }]);
+  });
+
   it("lists every in-bounds tile from the anchor, row by row", () => {
     const sim = makeShippedSim(8);
     const refinery = placeStructure(sim, "refinery", 6, 6);
