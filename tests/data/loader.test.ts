@@ -82,6 +82,41 @@ describe("loadGameData", () => {
       expect(message).toContain("levels[0].map.tiles: Invalid input: expected array");
     });
 
+    it("reports only the unrecognized key when a tiled map also carries generator fields", () => {
+      const problems = problemsFor((d) => {
+        patchLevelMap(d, {
+          width: 4,
+          height: 3,
+          tiles: tiles.map(() => "Rock"),
+          generator: "n",
+          seed: 1,
+        });
+      });
+      expect(problems).toEqual(['levels[0].map: Unrecognized key: "tiles"']);
+    });
+
+    it("reports generator fields, not tiles, when every generator field has the wrong type", () => {
+      const problems = problemsFor((d) => {
+        patchLevelMap(d, { width: "a", height: "b", generator: 1, seed: "s" });
+      });
+      expect(problems).toEqual([
+        expect.stringMatching(/^levels\[0\]\.map\.width:/),
+        expect.stringMatching(/^levels\[0\]\.map\.height:/),
+        expect.stringMatching(/^levels\[0\]\.map\.generator:/),
+        expect.stringMatching(/^levels\[0\]\.map\.seed:/),
+      ]);
+    });
+
+    it("names the misspelled generator key as unrecognized and asks for the generator", () => {
+      const problems = problemsFor((d) => {
+        patchLevelMap(d, { width: 4, height: 3, generater: "noise", seed: 1 });
+      });
+      expect(problems).toEqual([
+        "levels[0].map.generator: Invalid input: expected string, received undefined",
+        'levels[0].map: Unrecognized key: "generater"',
+      ]);
+    });
+
     it.each([null, [], "text", 7])("reports non-object game data %j as a problem", (raw) => {
       expect(() => loadGameData(raw)).toThrow(
         "Invalid game data (1 problems):\n- game data: expected an object",
