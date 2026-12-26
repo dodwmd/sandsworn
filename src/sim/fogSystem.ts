@@ -12,7 +12,7 @@ function radiusOf(def: number, sightByDef: Int32Array): number {
   return sightByDef[def];
 }
 
-function footprintFor(world: World, id: number, defs: DefLookup): Footprint {
+export function footprintFor(world: World, id: number, defs: DefLookup): Footprint {
   const { def, kind } = world.store;
   if (kind[id] !== EntityKind.structure) return { w: 1, h: 1 };
   const structure = defs.structureAt(def[id]);

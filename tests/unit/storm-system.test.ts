@@ -4,7 +4,13 @@ import { installStorm } from "../../src/sim/stormSystem";
 import type { StormSchedule } from "../../src/sim/storm";
 import { Sim } from "../../src/sim/tick";
 import { hashWorld } from "../../src/sim/hash";
-import { createWorld, spawnEntity, type Player, type SimEvent } from "../../src/sim/world";
+import {
+  createWorld,
+  spawnEntity,
+  type EntitySpawn,
+  type Player,
+  type SimEvent,
+} from "../../src/sim/world";
 import { EntityKind } from "../../src/sim/defs";
 import type { Terrain } from "../../src/sim/terrain";
 import { defs, FORT, HALL, HUT, SCOUT } from "./support/fogFixture";
@@ -40,12 +46,13 @@ function rig(schedules: readonly StormSchedule[], rocks: readonly number[][] = [
   for (const [x, y] of rocks) tiles[y * WIDTH + x] = "rock";
   const sim = new Sim(createWorld({ width: WIDTH, height: HEIGHT, seed: 3, players, tiles }));
   installStorm(sim, schedules, defs);
-  const place = (def: number, kind: number, owner: number, x: number, y: number, hp: number) =>
-    spawnEntity(sim.world, { def, kind, owner, x: fromInt(x), y: fromInt(y), hp });
+  const place = (spawn: EntitySpawn): number =>
+    spawnEntity(sim.world, { ...spawn, x: fromInt(spawn.x), y: fromInt(spawn.y) });
   return {
     sim,
-    unit: (x, y, hp = 100, owner = 0) => place(SCOUT, EntityKind.unit, owner, x, y, hp),
-    structure: (def, x, y) => place(def, EntityKind.structure, 0, x, y, 500),
+    unit: (x, y, hp = 100, owner = 0) =>
+      place({ def: SCOUT, kind: EntityKind.unit, owner, x, y, hp }),
+    structure: (def, x, y) => place({ def, kind: EntityKind.structure, owner: 0, x, y, hp: 500 }),
     hp: (id) => sim.world.store.hp[id],
     run(ticks) {
       const events: SimEvent[] = [];
@@ -112,12 +119,39 @@ describe("storm system damage", () => {
     ]);
   });
 
-  it("shelters a unit beside a structure at the map edge", () => {
+  it("shelters units beside structures at every map edge", () => {
     const r = rig([everywhere]);
     r.structure(HUT, 0, 0);
-    const corner = r.unit(1, 1);
+    r.structure(HUT, WIDTH - 1, HEIGHT - 1);
+    const spots = [
+      [1, 0],
+      [0, 1],
+      [1, 1],
+      [WIDTH - 2, HEIGHT - 1],
+      [WIDTH - 1, HEIGHT - 2],
+      [WIDTH - 2, HEIGHT - 2],
+    ];
+    const ids = spots.map(([x, y]) => r.unit(x, y));
     r.run(11);
-    expect(r.hp(corner)).toBe(100);
+    expect(ids.map((id) => r.hp(id))).toEqual([100, 100, 100, 100, 100, 100]);
+  });
+
+  it("does not shelter a unit standing on glint", () => {
+    const r = rig([everywhere]);
+    r.sim.world.grid.setGlint(8, 8, 50);
+    const onGlint = r.unit(8, 8);
+    r.run(11);
+    expect(r.hp(onGlint)).toBe(93);
+  });
+
+  it("deals one hit point at a time and never touches a sheltered unit at zero hp", () => {
+    const r = rig([{ ...everywhere, damagePerTick: 1 }]);
+    r.structure(HUT, 10, 10);
+    const exposed = r.unit(5, 5);
+    const sheltered = r.unit(11, 10, 0);
+    r.run(11);
+    expect(r.hp(exposed)).toBe(99);
+    expect(r.sim.world.store.isAlive(sheltered)).toBe(true);
   });
 
   it("only damages units inside the storm band", () => {
@@ -132,7 +166,12 @@ describe("storm system damage", () => {
   });
 
   it("sweeps the band across the map over time", () => {
-    const sweep: StormSchedule = { ...everywhere, speed: fromInt(1), startOffset: 0, width: fromInt(1) };
+    const sweep: StormSchedule = {
+      ...everywhere,
+      speed: fromInt(1),
+      startOffset: 0,
+      width: fromInt(1),
+    };
     const r = rig([{ ...sweep, durationTicks: 20 }]);
     const id = r.unit(3, 0);
     r.run(10 + 3);
@@ -184,6 +223,20 @@ describe("storm system damage", () => {
     const r = rig([band]);
     const id = r.unit(4, 0);
     r.sim.world.store.x[id] += fromInt(1) - 1;
+    r.run(11);
+    expect(r.hp(id)).toBe(100);
+  });
+
+  it("reads the unit's row by flooring its fractional position", () => {
+    const column: StormSchedule = {
+      ...everywhere,
+      unitDirection: { x: 0, y: fromInt(1) },
+      startOffset: fromInt(5),
+      width: fromInt(1),
+    };
+    const r = rig([column]);
+    const id = r.unit(0, 4);
+    r.sim.world.store.y[id] += fromInt(1) - 1;
     r.run(11);
     expect(r.hp(id)).toBe(100);
   });
