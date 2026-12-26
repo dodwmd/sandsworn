@@ -8,7 +8,7 @@ export interface RawData {
   story: RawList;
 }
 
-const weapon = { damage: 11, range: 5000, cooldown: 7, targets: "ground" };
+const weapon = { damage: 11, range: 5000, cooldown: 7, targets: ["ground"] };
 export const kinds = ["briefing", "debrief-win", "debrief-lose"];
 
 function faction(id: string, color: string, extra: Raw = {}): Raw {

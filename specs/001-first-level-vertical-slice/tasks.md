@@ -38,7 +38,7 @@
 
 **Independent Test**: scripted sim scenario builds, harvests, trains, destroys enemy yard → victory; loses yard → defeat.
 
-- [ ] T024 [P] [US1] Author `src/data/structures.json`, `src/data/units.json` (infantry, scout buggy, medium tank, artillery, harvester, lifter, sandwyrm) for both factions (pending; #20)
+- [x] T024 [P] [US1] Author `src/data/structures.json`, `src/data/units.json` (infantry, scout buggy, medium tank, artillery, harvester, lifter, sandwyrm) for both factions
 - [ ] T025 [P] [US1] Failing economy tests (mine, capacity, unload→credits, depletion, loaded loss) `tests/unit/economy.test.ts`
 - [ ] T026 [P] [US1] Failing production+power tests (queue, progress, pause, low power slows, prerequisites, cancel) `tests/unit/production.test.ts`
 - [ ] T027 [P] [US1] Failing combat tests (range, cooldown, damage types, rock-paper-scissors from data) `tests/unit/combat.test.ts`
@@ -58,7 +58,7 @@
 
 ## Phase 4: US2 Concrete placement (P1)
 
-- [x] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, cost, occupied) `tests/unit/placement.test.ts` (cost tests deferred to the production/command issue)
+- [x] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, cost, occupied) `tests/unit/placement.test.ts` (cost cases are not yet tested; the cost check arrives with production in #23)
 - [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; starting slabs still pending)
 - [x] T043 [P] [US2] Placement ghost `src/render/ghost.ts`; mode wiring `src/ui/placement.ts`
 

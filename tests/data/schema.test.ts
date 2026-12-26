@@ -22,7 +22,7 @@ import {
   type WeaponDef,
 } from "../../src/data/schema";
 
-const weapon: WeaponDef = { damage: 10, range: 4000, cooldown: 20, targets: "ground" };
+const weapon: WeaponDef = { damage: 10, range: 4000, cooldown: 20, targets: ["ground"] };
 
 const faction: FactionDef = {
   id: "dune-clan",
