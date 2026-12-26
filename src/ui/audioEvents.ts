@@ -1,9 +1,7 @@
+import type { SnapshotMessage } from "../game/protocol";
 import type { CueId } from "./audio";
 
-export interface AudioEvent {
-  readonly type: string;
-  readonly [field: string]: unknown;
-}
+export type AudioEvent = SnapshotMessage["events"][number];
 
 export interface AudioEventState {
   readonly lastPlayed: Readonly<Partial<Record<CueId, number>>>;
@@ -38,7 +36,7 @@ function cueForEvent(event: AudioEvent): CueId | undefined {
 
 function isDue(cue: CueId, state: AudioEventState, tick: number): boolean {
   const last = state.lastPlayed[cue];
-  return last === undefined || tick - last >= CUE_MIN_SPACING_TICKS[cue];
+  return last === undefined || tick < last || tick - last >= CUE_MIN_SPACING_TICKS[cue];
 }
 
 export function cuesForEvents(
@@ -46,6 +44,7 @@ export function cuesForEvents(
   state: AudioEventState,
   tick: number,
 ): AudioEventResult {
+  if (!Number.isFinite(tick)) return { cues: [], state };
   const cues: CueId[] = [];
   const lastPlayed = { ...state.lastPlayed };
   for (const event of events) {
