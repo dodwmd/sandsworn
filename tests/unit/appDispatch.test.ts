@@ -174,34 +174,71 @@ describe("run-to-completion dispatch", () => {
   });
 
   describe("when the presenter throws", () => {
-    function failingShowOn(screen: string, error = "show failed"): Harness {
+    function failingShowWith(screen: string, thrown: unknown): Harness {
       const h = harness();
       h.deps.presenter.show = (state) => {
         h.shown.push(state);
-        if (state.screen === screen) throw new Error(error);
+        if (state.screen === screen) throw thrown;
       };
       return h;
     }
 
-    it("still saves the victory progress and rethrows", () => {
-      const h = failingShowOn("debrief");
+    function caught(action: () => void): unknown {
+      try {
+        action();
+      } catch (error) {
+        return error;
+      }
+      return NOTHING_THROWN;
+    }
+
+    const NOTHING_THROWN = Symbol("nothing thrown");
+
+    it("still saves the victory progress and rethrows the same error", () => {
+      const failure = new Error("show failed");
+      const h = failingShowWith("debrief", failure);
       const app = createApp(h.deps);
       for (const event of toBattle) app.dispatch(event);
-      expect(() => app.dispatch({ type: "victory" })).toThrow("show failed");
+      expect(caught(() => app.dispatch({ type: "victory" }))).toBe(failure);
       expect(h.saved).toHaveLength(1);
       expect(h.saved[0]?.completedLevels).toMatchObject({ "dunes-7": ["house-q"] });
     });
 
-    it("still starts the battle and rethrows", () => {
-      const h = failingShowOn("battle");
+    it("still starts the battle and rethrows the same error", () => {
+      const failure = new Error("show failed");
+      const h = failingShowWith("battle", failure);
       const app = createApp(h.deps);
       for (const event of toBriefing) app.dispatch(event);
-      expect(() => app.dispatch({ type: "begin" })).toThrow("show failed");
+      expect(caught(() => app.dispatch({ type: "begin" }))).toBe(failure);
       expect(h.battles).toEqual([{ levelId: "dunes-7", houseId: "house-q" }]);
     });
 
+    it.each([undefined, null, "show failed", 0])(
+      "rethrows the non-Error value %j exactly and still runs the effect",
+      (thrown: unknown) => {
+        const h = failingShowWith("battle", thrown);
+        const app = createApp(h.deps);
+        for (const event of toBriefing) app.dispatch(event);
+        expect(caught(() => app.dispatch({ type: "begin" }))).toBe(thrown);
+        expect(h.battles).toHaveLength(1);
+      },
+    );
+
+    it.each([undefined, null, "effect failed"])(
+      "propagates the non-Error effect failure %j after a successful show",
+      (thrown: unknown) => {
+        const h = harness();
+        h.deps.startBattle = () => {
+          throw thrown;
+        };
+        const app = createApp(h.deps);
+        for (const event of toBriefing) app.dispatch(event);
+        expect(caught(() => app.dispatch({ type: "begin" }))).toBe(thrown);
+      },
+    );
+
     it("is not wedged afterwards", () => {
-      const h = failingShowOn("battle");
+      const h = failingShowWith("battle", new Error("show failed"));
       const app = createApp(h.deps);
       for (const event of toBriefing) app.dispatch(event);
       expect(() => app.dispatch({ type: "begin" })).toThrow("show failed");
@@ -211,14 +248,21 @@ describe("run-to-completion dispatch", () => {
       });
     });
 
-    it("propagates the presenter error when the effect also throws", () => {
-      const h = failingShowOn("battle");
+    it("throws an AggregateError of both failures, presenter first, when the effect also throws", () => {
+      const showError = new Error("show failed");
+      const effectError = new Error("effect failed");
+      const h = failingShowWith("battle", showError);
       h.deps.startBattle = () => {
-        throw new Error("effect failed");
+        throw effectError;
       };
       const app = createApp(h.deps);
       for (const event of toBriefing) app.dispatch(event);
-      expect(() => app.dispatch({ type: "begin" })).toThrow("show failed");
+      const thrown = caught(() => app.dispatch({ type: "begin" }));
+      expect(thrown).toBeInstanceOf(AggregateError);
+      const { errors } = thrown as AggregateError;
+      expect(errors).toHaveLength(2);
+      expect(errors[0]).toBe(showError);
+      expect(errors[1]).toBe(effectError);
     });
   });
 });

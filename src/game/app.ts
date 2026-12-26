@@ -146,7 +146,8 @@ function presentThenRun(state: AppState, effect: Effect | undefined, deps: AppDe
     attempt(() => {
       runEffect(effect, deps);
     });
-  if (failures.length > 0) throw failures[0];
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw new AggregateError(failures, "presenter and effect both failed");
 }
 
 function createProcessor(deps: AppDeps): App {
