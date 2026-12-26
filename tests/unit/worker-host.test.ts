@@ -10,6 +10,7 @@ import {
   recordingPort,
   type RecordingPort,
 } from "./support/workerFixtures";
+import { throwNonError } from "./support/throwNonError";
 
 interface Rig {
   host: SimHost;
@@ -142,9 +143,7 @@ describe("SimHost", () => {
   it("reports a non-Error step failure", () => {
     const { host, port, sims } = rig();
     host.handle(initMessage);
-    sims[0]?.systems.push(() => {
-      throw "plain" as unknown as Error;
-    });
+    sims[0]?.systems.push(throwNonError);
     host.tick();
     expect(errors(port)).toEqual(["step failed: plain"]);
   });
@@ -208,9 +207,7 @@ describe("SimHost", () => {
 
   it("reports a non-Error factory failure", () => {
     const port = recordingPort();
-    const host = new SimHost(port, () => {
-      throw "plain" as unknown as Error;
-    });
+    const host = new SimHost(port, throwNonError);
     host.handle(initMessage);
     expect(errors(port)).toEqual(["init failed: plain"]);
   });

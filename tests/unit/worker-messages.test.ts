@@ -4,6 +4,7 @@ import {
   MAX_FACTIONS,
   parseClientMessage,
 } from "../../src/worker/messages";
+import { throwNonError } from "./support/throwNonError";
 
 const init = { type: "init", level: "level-01", factions: ["a", "b"], seed: 3 };
 
@@ -65,6 +66,7 @@ describe("parseClientMessage", () => {
 
   it("limits factions to eight", () => {
     expect(MAX_FACTIONS).toBe(8);
+    expect(MAX_COMMANDS_PER_MESSAGE).toBe(256);
   });
 
   it("accepts exactly the bound", () => {
@@ -101,6 +103,15 @@ describe("parseClientMessage", () => {
         throw new Error("boom");
       },
     };
-    expect(parseClientMessage(hostile).ok).toBe(false);
+    expect(parseClientMessage(hostile)).toEqual({ ok: false, error: "boom" });
+  });
+
+  it("reports a non-Error throw as unreadable", () => {
+    const hostile = {
+      get type(): string {
+        return throwNonError();
+      },
+    };
+    expect(parseClientMessage(hostile)).toEqual({ ok: false, error: "unreadable message" });
   });
 });
