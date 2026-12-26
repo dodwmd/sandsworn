@@ -1,7 +1,8 @@
 import { vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Scene } from "@babylonjs/core/scene";
 import { bindCameraInput, createRtsCamera } from "../../../src/render/camera";
+import type { Scene } from "@babylonjs/core/scene";
+import { createRenderScene } from "../../../src/render/renderScene";
 
 const DEFAULT_STEP_SECONDS = 0.1;
 export const cameraBounds = { width: 64, height: 48 };
@@ -29,7 +30,7 @@ export function setupCameraFixture(): CameraFixture {
     clientHeight: 600,
   }) as unknown as HTMLCanvasElement;
   const engine = new NullEngine();
-  const scene = new Scene(engine);
+  const scene = createRenderScene(engine);
   const rts = createRtsCamera(scene, cameraBounds);
   const input = bindCameraInput(rts, canvas);
   return {
