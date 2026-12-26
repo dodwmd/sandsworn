@@ -34,23 +34,35 @@ export function createCameraState(bounds: CameraBounds): CameraState {
   };
 }
 
+export function panByOffset(
+  state: CameraState,
+  bounds: CameraBounds,
+  offset: PanInput,
+): CameraState {
+  const sin = Math.sin(state.rotation);
+  const cos = Math.cos(state.rotation);
+  const dx = offset.right * cos + offset.forward * sin;
+  const dz = offset.forward * cos - offset.right * sin;
+  return {
+    ...state,
+    targetX: clamp(state.targetX + dx, 0, bounds.width),
+    targetZ: clamp(state.targetZ + dz, 0, bounds.height),
+  };
+}
+
 export function applyPan(
   state: CameraState,
   bounds: CameraBounds,
   input: PanInput,
   seconds: number,
 ): CameraState {
-  const { right, forward } = input;
-  const distance = PAN_SPEED_PER_ZOOM * state.zoom * seconds;
-  const sin = Math.sin(state.rotation);
-  const cos = Math.cos(state.rotation);
-  const dx = (right * cos + forward * sin) * distance;
-  const dz = (forward * cos - right * sin) * distance;
-  return {
-    ...state,
-    targetX: clamp(state.targetX + dx, 0, bounds.width),
-    targetZ: clamp(state.targetZ + dz, 0, bounds.height),
-  };
+  const length = Math.hypot(input.right, input.forward);
+  if (length === 0) return state;
+  const distance = (PAN_SPEED_PER_ZOOM * state.zoom * seconds) / length;
+  return panByOffset(state, bounds, {
+    right: input.right * distance,
+    forward: input.forward * distance,
+  });
 }
 
 export function applyZoom(state: CameraState, delta: number): CameraState {

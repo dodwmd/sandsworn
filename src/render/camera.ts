@@ -1,10 +1,12 @@
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { Observer } from "@babylonjs/core/Misc/observable";
 import type { Scene } from "@babylonjs/core/scene";
 import {
   applyPan,
   applyRotate,
   applyZoom,
+  panByOffset,
   createCameraState,
   type PanInput,
   type CameraBounds,
@@ -14,7 +16,11 @@ import {
 const TILT = Math.PI / 3;
 const ROTATE_SPEED = Math.PI / 2;
 const WHEEL_ZOOM_STEP = 0.02;
-const DRAG_PAN_SCALE = 0.01;
+const DRAG_WORLD_PER_PIXEL_PER_ZOOM = 0.008;
+const LINE_DELTA_PIXELS = 16;
+const PAGE_DELTA_PIXELS = 400;
+const DOM_DELTA_LINE = 1;
+const DOM_DELTA_PAGE = 2;
 const MIDDLE_BUTTON = 1;
 
 export interface RtsCamera {
@@ -85,27 +91,42 @@ export function zoomByWheel(rts: RtsCamera, deltaY: number): void {
   syncCamera(rts);
 }
 
+function wheelPixels(deltaY: number, deltaMode: number): number {
+  if (deltaMode === DOM_DELTA_LINE) return deltaY * LINE_DELTA_PIXELS;
+  if (deltaMode === DOM_DELTA_PAGE) return deltaY * PAGE_DELTA_PIXELS;
+  return deltaY;
+}
+
 export function dragPan(rts: RtsCamera, dx: number, dy: number): void {
-  rts.state = applyPan(rts.state, rts.bounds, { right: -dx, forward: dy }, DRAG_PAN_SCALE);
+  const unitsPerPixel = DRAG_WORLD_PER_PIXEL_PER_ZOOM * rts.state.zoom;
+  rts.state = panByOffset(rts.state, rts.bounds, {
+    right: -dx * unitsPerPixel,
+    forward: dy * unitsPerPixel,
+  });
   syncCamera(rts);
 }
 
 export function bindCameraInput(rts: RtsCamera, canvas: HTMLCanvasElement): () => void {
   const held = new Set<string>();
   let dragging = false;
-  let last = performance.now();
+  const scene = rts.camera.getScene();
   const onKeyDown = (e: KeyboardEvent): void => {
     held.add(e.code);
   };
   const onKeyUp = (e: KeyboardEvent): void => {
     held.delete(e.code);
   };
+  const onBlur = (): void => {
+    held.clear();
+    dragging = false;
+  };
   const onWheel = (e: WheelEvent): void => {
     e.preventDefault();
-    zoomByWheel(rts, e.deltaY);
+    zoomByWheel(rts, wheelPixels(e.deltaY, e.deltaMode));
   };
   const onMouseDown = (e: MouseEvent): void => {
     dragging = e.button === MIDDLE_BUTTON;
+    if (dragging) e.preventDefault();
   };
   const onMouseUp = (): void => {
     dragging = false;
@@ -113,21 +134,21 @@ export function bindCameraInput(rts: RtsCamera, canvas: HTMLCanvasElement): () =
   const onMouseMove = (e: MouseEvent): void => {
     if (dragging) dragPan(rts, e.movementX, e.movementY);
   };
-  const tick = setInterval(() => {
-    const now = performance.now();
-    stepCamera(rts, held, (now - last) / 1000);
-    last = now;
-  }, 16);
+  const frame: Observer<Scene> = scene.onBeforeRenderObservable.add(() => {
+    stepCamera(rts, held, scene.getEngine().getDeltaTime() / 1000);
+  });
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", onBlur);
   window.addEventListener("mouseup", onMouseUp);
   canvas.addEventListener("wheel", onWheel, { passive: false });
   canvas.addEventListener("mousedown", onMouseDown);
   canvas.addEventListener("mousemove", onMouseMove);
   return () => {
-    clearInterval(tick);
+    scene.onBeforeRenderObservable.remove(frame);
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("keyup", onKeyUp);
+    window.removeEventListener("blur", onBlur);
     window.removeEventListener("mouseup", onMouseUp);
     canvas.removeEventListener("wheel", onWheel);
     canvas.removeEventListener("mousedown", onMouseDown);

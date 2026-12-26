@@ -49,6 +49,13 @@ describe("cameraMath", () => {
     const far = applyPan(applyZoom(s, 1000), bounds, { right: 1, forward: 0 }, 0.1);
     expect(far.targetX - 32).toBeGreaterThan((close.targetX - 32) * 5);
   });
+  it("pans diagonally at the same speed as straight", () => {
+    const s = createCameraState(bounds);
+    const straight = applyPan(s, bounds, { right: 1, forward: 0 }, 0.1);
+    const diagonal = applyPan(s, bounds, { right: 1, forward: 1 }, 0.1);
+    const travelled = Math.hypot(diagonal.targetX - 32, diagonal.targetZ - 24);
+    expect(travelled).toBeCloseTo(straight.targetX - 32);
+  });
   it("pans relative to rotation", () => {
     const rotated = applyRotate(createCameraState(bounds), Math.PI / 2);
     const moved = applyPan(rotated, bounds, { right: 0, forward: 1 }, 0.1);
@@ -70,6 +77,19 @@ describe("rts camera", () => {
     zoomByWheel(rts, 100);
     expect(rts.camera.radius).toBe(rts.state.zoom);
   });
+  it("looks the way a forward pan moves after rotating", () => {
+    const rts = make();
+    stepCamera(rts, new Set(["KeyE"]), 0.5);
+    rts.camera.getViewMatrix(true);
+    const look = rts.camera.target.subtract(rts.camera.position);
+    const before = { x: rts.state.targetX, z: rts.state.targetZ };
+    stepCamera(rts, new Set(["KeyW"]), 0.1);
+    const moveX = rts.state.targetX - before.x;
+    const moveZ = rts.state.targetZ - before.z;
+    const cosine =
+      (look.x * moveX + look.z * moveZ) / (Math.hypot(look.x, look.z) * Math.hypot(moveX, moveZ));
+    expect(cosine).toBeCloseTo(1);
+  });
   it("steps and drags within bounds", () => {
     const rts = make();
     stepCamera(rts, new Set(["KeyW", "KeyE"]), 0.5);
@@ -78,45 +98,94 @@ describe("rts camera", () => {
     dragPan(rts, -100000, 0);
     expect(rts.state.targetX).toBeLessThanOrEqual(64);
   });
+  it("keeps diagonal key panning at unit direction", () => {
+    expect(panDirection(new Set(["KeyW", "KeyD"]))).toEqual({ right: 1, forward: 1 });
+  });
 });
 
 describe("camera input binding", () => {
   afterEach(() => {
-    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
-  const fire = (target: EventTarget, type: string, props: object): void => {
-    target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), props));
+  const fire = (target: EventTarget, type: string, props: object): Event => {
+    const event = Object.assign(new Event(type, { cancelable: true }), props);
+    target.dispatchEvent(event);
+    return event;
   };
-  it("drives the camera from keyboard, wheel and middle drag, then unbinds", () => {
-    vi.useFakeTimers();
+  const setup = (): {
+    win: EventTarget;
+    canvas: HTMLCanvasElement;
+    scene: Scene;
+    rts: ReturnType<typeof createRtsCamera>;
+    unbind: () => void;
+  } => {
     const win = new EventTarget();
     vi.stubGlobal("window", win);
     const canvas = new EventTarget() as HTMLCanvasElement;
-    const rts = createRtsCamera(new Scene(new NullEngine()), bounds);
-    const unbind = bindCameraInput(rts, canvas);
+    const engine = new NullEngine();
+    vi.spyOn(engine, "getDeltaTime").mockReturnValue(100);
+    const scene = new Scene(engine);
+    const rts = createRtsCamera(scene, bounds);
+    return { win, canvas, scene, rts, unbind: bindCameraInput(rts, canvas) };
+  };
 
+  it("moves with held keys on each rendered frame", () => {
+    const { win, scene, rts } = setup();
     fire(win, "keydown", { code: "KeyW" });
-    vi.advanceTimersByTime(100);
+    scene.render();
     expect(rts.state.targetZ).toBeGreaterThan(24);
     fire(win, "keyup", { code: "KeyW" });
-
-    fire(canvas, "wheel", { deltaY: 100 });
-    expect(rts.state.zoom).toBeGreaterThan(34);
-
+    const z = rts.state.targetZ;
+    scene.render();
+    expect(rts.state.targetZ).toBe(z);
+  });
+  it("zooms with the wheel, scaled by deltaMode", () => {
+    const { canvas, rts } = setup();
+    const start = rts.state.zoom;
+    fire(canvas, "wheel", { deltaY: 1, deltaMode: 0 });
+    const pixel = rts.state.zoom - start;
+    const mid = rts.state.zoom;
+    fire(canvas, "wheel", { deltaY: 1, deltaMode: 1 });
+    expect(rts.state.zoom - mid).toBeGreaterThan(pixel * 10);
+  });
+  it("drags with the middle button only and stops on mouseup", () => {
+    const { win, canvas, rts } = setup();
     const x = rts.state.targetX;
     fire(canvas, "mousedown", { button: 0 });
     fire(canvas, "mousemove", { movementX: 50, movementY: 0 });
     expect(rts.state.targetX).toBe(x);
-    fire(canvas, "mousedown", { button: 1 });
+    const down = fire(canvas, "mousedown", { button: 1 });
+    expect(down.defaultPrevented).toBe(true);
     fire(canvas, "mousemove", { movementX: -50, movementY: 0 });
-    expect(rts.state.targetX).toBeGreaterThan(x);
+    const dragged = rts.state.targetX;
+    expect(dragged).toBeGreaterThan(x);
     fire(win, "mouseup", {});
     fire(canvas, "mousemove", { movementX: -50, movementY: 0 });
-
+    expect(rts.state.targetX).toBe(dragged);
+  });
+  it("does not prevent default for other buttons", () => {
+    const { canvas } = setup();
+    expect(fire(canvas, "mousedown", { button: 0 }).defaultPrevented).toBe(false);
+  });
+  it("clears held keys and dragging on window blur", () => {
+    const { win, canvas, scene, rts } = setup();
+    fire(win, "keydown", { code: "KeyW" });
+    fire(canvas, "mousedown", { button: 1 });
+    fire(win, "blur", {});
+    const { targetX, targetZ } = rts.state;
+    scene.render();
+    fire(canvas, "mousemove", { movementX: -50, movementY: 0 });
+    expect([rts.state.targetX, rts.state.targetZ]).toEqual([targetX, targetZ]);
+  });
+  it("ignores all input after unbind", () => {
+    const { win, canvas, scene, rts, unbind } = setup();
     unbind();
-    const z = rts.state.zoom;
-    fire(canvas, "wheel", { deltaY: 100 });
-    expect(rts.state.zoom).toBe(z);
+    const before = rts.state;
+    fire(canvas, "wheel", { deltaY: 100, deltaMode: 0 });
+    fire(win, "keydown", { code: "KeyW" });
+    scene.render();
+    fire(canvas, "mousedown", { button: 1 });
+    fire(canvas, "mousemove", { movementX: -50, movementY: 0 });
+    expect(rts.state).toEqual(before);
   });
 });
