@@ -1,4 +1,4 @@
-import { defsInIndexOrder } from "./defs";
+import { defsInIndexOrder, type OrderedDef } from "./defs";
 import { ONE } from "./fixed";
 
 const THOUSANDTHS_PER_TILE = 1000;
@@ -11,9 +11,15 @@ export interface WyrmParams {
   readonly roamRadius: number;
 }
 
-export type WyrmTable = readonly (WyrmParams | null)[];
+interface WyrmEntry {
+  readonly params: WyrmParams | null;
+  readonly prey: boolean;
+}
+
+export type WyrmTable = readonly WyrmEntry[];
 
 interface WyrmDefSource {
+  readonly class: string;
   readonly wyrm?: {
     readonly roamSpeed: number;
     readonly huntSpeed: number;
@@ -43,15 +49,27 @@ function paramsOf(wyrm: NonNullable<WyrmDefSource["wyrm"]>): WyrmParams {
   };
 }
 
-export function wyrmTable({ structures, units }: WyrmSource): WyrmTable {
-  return defsInIndexOrder(structures, units).map((entry) =>
-    entry.kind === "unit" && entry.def.wyrm ? paramsOf(entry.def.wyrm) : null,
-  );
+function entryOf(entry: OrderedDef<unknown, WyrmDefSource>): WyrmEntry {
+  if (entry.kind !== "unit") return { params: null, prey: false };
+  const params = entry.def.wyrm ? paramsOf(entry.def.wyrm) : null;
+  return { params, prey: params === null && entry.def.class !== "air" };
 }
 
-export function wyrmParamsOf(table: WyrmTable, def: number): WyrmParams | null {
+export function wyrmTable({ structures, units }: WyrmSource): WyrmTable {
+  return defsInIndexOrder(structures, units).map(entryOf);
+}
+
+function entryAt(table: WyrmTable, def: number): WyrmEntry {
   if (def < 0 || def >= table.length) {
     throw new RangeError(`no wyrm table entry for def ${String(def)}`);
   }
   return table[def];
+}
+
+export function wyrmParamsOf(table: WyrmTable, def: number): WyrmParams | null {
+  return entryAt(table, def).params;
+}
+
+export function isPreyDef(table: WyrmTable, def: number): boolean {
+  return entryAt(table, def).prey;
 }

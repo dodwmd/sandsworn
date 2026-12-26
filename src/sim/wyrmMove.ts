@@ -7,7 +7,7 @@ import type { WyrmParams } from "./wyrmParams";
 import type { World } from "./world";
 
 export const WyrmState = { Idle: 0, Roam: 1, Hunt: 2 } as const;
-const ROAM_ATTEMPTS = 8;
+export const ROAM_ATTEMPTS = 8;
 
 function isOpenSand(grid: Grid, x: number, y: number): boolean {
   return grid.inBounds(x, y) && !grid.isSafe(x, y);

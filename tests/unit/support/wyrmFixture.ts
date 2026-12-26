@@ -31,8 +31,9 @@ function sourceWith(behavior: WyrmBehavior): WyrmSource {
   return {
     structures: new Map([["hut", {}]]),
     units: new Map([
-      ["wyrm", { wyrm: behavior }],
-      ["prey", {}],
+      ["wyrm", { class: "worm", wyrm: behavior }],
+      ["prey", { class: "vehicle" }],
+      ["flyer", { class: "air" }],
     ]),
   };
 }
@@ -50,6 +51,7 @@ function indexOfDef(def: unknown): number {
 export const HUT = indexOfDef(source.structures.get("hut"));
 export const WYRM = indexOfDef(source.units.get("wyrm"));
 export const PREY = indexOfDef(source.units.get("prey"));
+export const FLYER = indexOfDef(source.units.get("flyer"));
 export const OUT_OF_TABLE_DEF = defsInIndexOrder(source.structures, source.units).length;
 
 const players: Player[] = [

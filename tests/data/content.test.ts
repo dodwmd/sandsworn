@@ -186,13 +186,9 @@ describe("structures.json and units.json through loadGameData", () => {
       expect(u.wyrm !== undefined, u.id).toBe(u.class === "worm");
   });
 
-  it("keeps the level wyrm params for the warning and vibration ranges only", () => {
+  it("keeps the level wyrm params for the warning range only", () => {
     const params = data.levels.get("level-01")?.wyrms.params;
-    expect(Object.keys(params ?? {}).sort((a, b) => a.localeCompare(b))).toEqual([
-      "vibrationRange",
-      "warningRange",
-    ]);
-    expect(params?.vibrationRange).toBe(unit("sandwyrm").wyrm?.huntRange);
+    expect(Object.keys(params ?? {})).toEqual(["warningRange"]);
   });
 
   it("separates the houses by their unique units", () => {

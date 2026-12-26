@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ONE, fromInt, toInt } from "../../src/sim/fixed";
-import { WyrmState } from "../../src/sim/wyrmMove";
+import { Rng } from "../../src/sim/rng";
+import { ROAM_ATTEMPTS, WyrmState } from "../../src/sim/wyrmMove";
 import type { Sim } from "../../src/sim/tick";
 import type { Terrain } from "../../src/sim/terrain";
 import {
@@ -98,8 +99,6 @@ function collectPicks(sim: Sim, id: number, ticks: number): Pick[] {
   return picks;
 }
 
-const PINNED = { goal: [7, 3], rngState: 3_663_131_627 };
-
 describe("wyrm roam goal draw", () => {
   const radius = fixtureBehavior.roamRadius / 1000;
 
@@ -114,13 +113,49 @@ describe("wyrm roam goal draw", () => {
     expect(reached(picks.map((p) => p.dy))).toEqual(span);
   });
 
-  it("pins the first goal and the generator state for a fixed seed", () => {
+  it("draws the goal offset x first, then y, from the world generator", () => {
     const { sim } = rig(1);
     const id = spawnWyrm(sim, 6, 6);
     sim.step();
-    expect([sim.world.store.destX[id], sim.world.store.destY[id]]).toEqual(PINNED.goal);
-    expect(sim.world.rngState).toBe(PINNED.rngState);
+    const rng = new Rng(1);
+    const dx = rng.int(-radius, radius);
+    const dy = rng.int(-radius, radius);
+    expect([sim.world.store.destX[id], sim.world.store.destY[id]]).toEqual([6 + dx, 6 + dy]);
+    expect(sim.world.rngState).toBe(rng.state);
     expect(sim.world.store.state[id]).toBe(WyrmState.Roam);
+  });
+
+  it("makes every attempt and no more when no candidate is open sand", () => {
+    const { sim } = rig(
+      1,
+      tilesWith([[6, 6]]).map((): Terrain => "rock"),
+    );
+    spawnWyrm(sim, 6, 6);
+    sim.step();
+    const rng = new Rng(1);
+    for (let draw = 0; draw < 2 * ROAM_ATTEMPTS; draw++) rng.int(-radius, radius);
+    expect(sim.world.rngState).toBe(rng.state);
+  });
+});
+
+describe("wyrm after a hunt ends mid-roam", () => {
+  it("hunts, then draws a fresh goal from where it stands instead of resuming the old one", () => {
+    const { sim, vibration } = rig(1);
+    const id = spawnWyrm(sim, 6, 6);
+    const { store } = sim.world;
+    sim.step();
+    expect(store.state[id]).toBe(WyrmState.Roam);
+    setPeak(vibration, 9, 9, 100);
+    sim.step();
+    expect(store.state[id]).toBe(WyrmState.Hunt);
+    setPeak(vibration, 9, 9, 0);
+    const drawFrom = new Rng(sim.world.rngState);
+    const origin = { x: toInt(store.x[id]), y: toInt(store.y[id]) };
+    const expectedGoal = [origin.x + drawFrom.int(-3, 3), origin.y + drawFrom.int(-3, 3)];
+    sim.step();
+    expect(sim.world.rngState).toBe(drawFrom.state);
+    expect([store.destX[id], store.destY[id]]).toEqual(expectedGoal);
+    expect(store.state[id]).toBe(WyrmState.Roam);
   });
 });
 

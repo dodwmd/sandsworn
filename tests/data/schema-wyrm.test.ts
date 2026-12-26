@@ -59,6 +59,7 @@ describe("wyrm behavior", () => {
     ["huntSpeed 0", withWyrm({ huntSpeed: 0 })],
     ["huntSpeed over one tile per tick", withWyrm({ huntSpeed: 1001 })],
     ["huntRange 0", withWyrm({ huntRange: 0 })],
+    ["huntRange under one tile", withWyrm({ huntRange: 999 })],
     ["huntRange over the maximum", withWyrm({ huntRange: 100_001 })],
     ["negative devourRange", withWyrm({ devourRange: -1 })],
     ["devourRange over the maximum", withWyrm({ devourRange: 10_001 })],
@@ -72,7 +73,7 @@ describe("wyrm behavior", () => {
 
   it("accepts every bound exactly", () => {
     const edges = [
-      { roamSpeed: 1, huntSpeed: 1000, huntRange: 1, devourRange: 0, roamRadius: 1000 },
+      { roamSpeed: 1, huntSpeed: 1000, huntRange: 1000, devourRange: 0, roamRadius: 1000 },
       {
         roamSpeed: 1000,
         huntSpeed: 1,

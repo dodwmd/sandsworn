@@ -9,7 +9,9 @@
  *                       glintFields.amount: whole resource units / carried units
  * - storm damage:       hit points per tick to anything inside the storm
  * - dir:                whole degrees, 0-359
- * - modifiers, wyrms.params: integer per-mille (1100 = 110%, 1000 = 100%)
+ * - modifiers:          integer per-mille (1100 = 110%, 1000 = 100%)
+ * - wyrm.* (unit def):  ranges and radius in thousandths of a tile, speeds in thousandths of a tile per tick
+ * - wyrms.params:       warningRange in thousandths of a tile
  * - cost, hp, damage, power: whole numbers
  */
 import { z } from "zod";
@@ -22,6 +24,7 @@ import {
   MAX_WYRM_HUNT_RANGE,
   MAX_WYRM_ROAM_RADIUS,
   MAX_WYRM_SPEED,
+  MIN_WYRM_HUNT_RANGE,
   MIN_WYRM_ROAM_RADIUS,
 } from "./limits";
 
@@ -103,7 +106,7 @@ export const StructureDefSchema = z.strictObject({
 const WyrmBehaviorSchema = z.strictObject({
   roamSpeed: positive.max(MAX_WYRM_SPEED),
   huntSpeed: positive.max(MAX_WYRM_SPEED),
-  huntRange: positive.max(MAX_WYRM_HUNT_RANGE),
+  huntRange: signedInt.min(MIN_WYRM_HUNT_RANGE).max(MAX_WYRM_HUNT_RANGE),
   devourRange: count.max(MAX_WYRM_DEVOUR_RANGE),
   roamRadius: signedInt.min(MIN_WYRM_ROAM_RADIUS).max(MAX_WYRM_ROAM_RADIUS),
 });

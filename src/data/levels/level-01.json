@@ -9273,7 +9273,7 @@
       { "x": 58, "y": 34 },
       { "x": 30, "y": 50 }
     ],
-    "params": { "warningRange": 12000, "vibrationRange": 20000 }
+    "params": { "warningRange": 12000 }
   },
   "winCondition": "destroy-all-enemy-structures",
   "loseCondition": "lose-all-player-structures",

@@ -1,7 +1,7 @@
 import { EntityKind } from "./defs";
 import { toInt } from "./fixed";
 import { despawnEntity, type World } from "./world";
-import { wyrmParamsOf, type WyrmTable } from "./wyrmParams";
+import { isPreyDef, type WyrmTable } from "./wyrmParams";
 
 export function isTargetable(world: World, id: number): boolean {
   return world.store.isAlive(id) && world.store.kind[id] === EntityKind.unit;
@@ -9,7 +9,7 @@ export function isTargetable(world: World, id: number): boolean {
 
 function isPrey(world: World, table: WyrmTable, id: number): boolean {
   const { store, grid } = world;
-  if (!isTargetable(world, id) || wyrmParamsOf(table, store.def[id]) !== null) return false;
+  if (!isTargetable(world, id) || !isPreyDef(table, store.def[id])) return false;
   return !grid.isSafe(toInt(store.x[id]), toInt(store.y[id]));
 }
 

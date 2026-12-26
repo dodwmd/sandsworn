@@ -3,6 +3,7 @@ import { ONE, fromInt } from "../../src/sim/fixed";
 import type { SimEvent } from "../../src/sim/world";
 import { isTargetable } from "../../src/sim/wyrmPrey";
 import {
+  FLYER,
   OUT_OF_TABLE_DEF,
   rig,
   spawnHut,
@@ -125,6 +126,22 @@ describe("wyrm devouring", () => {
     const hut = spawnHut(sim, 5, 6);
     expect(devouredIds(sim.step())).toEqual([]);
     expect(sim.world.store.isAlive(other) && sim.world.store.isAlive(hut)).toBe(true);
+  });
+
+  it("does not devour an air unit hovering over sand inside devour range", () => {
+    const { sim } = rig();
+    spawnWyrm(sim, 5, 5);
+    const flyer = spawnPrey(sim, 6, 5, FLYER);
+    expect(devouredIds(sim.step())).toEqual([]);
+    expect(sim.world.store.isAlive(flyer)).toBe(true);
+  });
+
+  it("devours the ground unit beside an air unit", () => {
+    const { sim } = rig();
+    spawnWyrm(sim, 5, 5);
+    spawnPrey(sim, 5, 5, FLYER);
+    const ground = spawnPrey(sim, 6, 5);
+    expect(devouredIds(sim.step())).toEqual([ground]);
   });
 
   it("devours a unit once when two wyrms target it", () => {
