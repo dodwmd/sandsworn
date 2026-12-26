@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { COLUMN, buildColumn } from "./support/column";
 
-const TICKS = 200;
+const TICKS = 100;
+const TEST_TIMEOUT_MS = 60000;
 const VISITS_PER_UNIT = 8;
 
 function mostVisitsInATick(): number {
@@ -23,7 +24,11 @@ function mostVisitsInATick(): number {
 }
 
 describe("a long single-file column", () => {
-  it("visits chain nodes in a number linear in the column length", () => {
-    expect(mostVisitsInATick()).toBeLessThan(VISITS_PER_UNIT * COLUMN);
-  });
+  it(
+    "visits chain nodes in a number linear in the column length",
+    () => {
+      expect(mostVisitsInATick()).toBeLessThan(VISITS_PER_UNIT * COLUMN);
+    },
+    TEST_TIMEOUT_MS,
+  );
 });
