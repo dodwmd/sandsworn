@@ -7,6 +7,7 @@ import {
   StructureDefSchema,
   UnitDefSchema,
 } from "../../src/data/schema";
+import { loadGameData } from "../../src/data/loader";
 import { DEF_ID_PATTERN } from "../../src/shared/def-id";
 import factions from "../../src/data/factions.json";
 import structures from "../../src/data/structures.json";
@@ -161,12 +162,23 @@ describe("every schema id field", () => {
 
 describe("DefIdSchema", () => {
   it("is built on the shared pattern", () => {
-    expect(DefIdSchema.safeParse("mk-2").success).toBe(true);
-    expect(DEF_ID_PATTERN.test("mk-2")).toBe(true);
+    const sources = DefIdSchema.def.checks?.map((check) => {
+      const { pattern } = check._zod.def as { pattern?: RegExp };
+      return pattern?.source;
+    });
+    expect(sources).toEqual([DEF_ID_PATTERN.source]);
   });
 
   it("names the pattern in the failure message", () => {
     const result = DefIdSchema.safeParse("Mk2");
     expect(result.success ? "" : result.error.issues[0]?.message).toContain("lowercase");
+  });
+});
+
+describe("loadGameData with an invalid def id", () => {
+  it("reports the path of the offending id", () => {
+    const badUnits = units.map((u, i) => (i === 1 ? { ...u, id: "Mk2_tank" } : u));
+    const raw = { factions, structures, units: badUnits, levels: [level], story };
+    expect(() => loadGameData(raw)).toThrow(/- units\[1\]\.id: id must be lowercase letters/);
   });
 });

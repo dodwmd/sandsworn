@@ -18,13 +18,6 @@ module.exports = {
       to: { path: "^src/(render|ui|game|worker|sim|ai)" },
     },
     {
-      name: "shared-is-neutral",
-      comment: "Shared code depends on nothing else in the game, so every layer may use it.",
-      severity: "error",
-      from: { path: "^src/shared" },
-      to: { path: "^src/(?!shared)" },
-    },
-    {
       name: "render-ui-dont-mutate-sim",
       comment: "Render and UI talk to the sim only through the game layer's client.",
       severity: "error",

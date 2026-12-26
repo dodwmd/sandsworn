@@ -8,7 +8,7 @@
 | `src/data/levels/*.json` | `LevelDef` | One file per level |
 | `src/data/story/*.json` | `StoryBeat[]` | One file per level |
 
-Rules enforced at load (and by tests): unique ids; all referenced ids exist; each faction can
+Rules enforced at load (and by tests): every def id (and every reference to one) matches the shared def-id rule in `src/shared/def-id.ts` (`^[a-z][a-z0-9-]{0,63}$`, the same check the sim applies to commands); unique ids; all referenced ids exist; each faction can
 build a refinery, a harvester source, a production structure and a turret; each level has a
 reachable glint field and a rock start area; story has a briefing and both debriefs per faction.
 Adding a level or faction MUST NOT require edits under `src/sim`.
