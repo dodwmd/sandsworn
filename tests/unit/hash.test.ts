@@ -22,24 +22,20 @@ function makeWorld(): World {
   return world;
 }
 
-const entityColumns = [
-  "aliveFlags",
-  "gen",
-  "def",
-  "kind",
-  "owner",
-  "x",
-  "y",
-  "hp",
-  "order",
-  "targetId",
-  "destX",
-  "destY",
-  "cooldown",
-  "cargo",
-  "state",
-  "timer",
-] as const;
+function storeColumnNames(world: World): string[] {
+  return Object.entries(world.store)
+    .filter(([, value]) => ArrayBuffer.isView(value))
+    .map(([name]) => name);
+}
+
+function sortedNames(names: readonly string[]): string[] {
+  const copy = [...names];
+  copy.sort((a, b) => a.localeCompare(b));
+  return copy;
+}
+
+const hashedWorldFields = ["grid", "players", "rngState", "store", "tick"];
+const excludedWorldFields = ["events"];
 
 describe("hashWorld", () => {
   it("returns eight lowercase hex digits", () => {
@@ -60,11 +56,22 @@ describe("hashWorld", () => {
     expect(hashWorld(makeWorld())).toBe(hashWorld(makeWorld()));
   });
 
-  it.each(entityColumns)("changes when entity column %s changes", (column) => {
+  it.each(storeColumnNames(makeWorld()))("changes when entity column %s changes", (column) => {
     const world = makeWorld();
     const before = hashWorld(world);
-    world.store[column][1] += 1;
+    (world.store as unknown as Record<string, Int32Array>)[column][1] += 1;
     expect(hashWorld(world)).not.toBe(before);
+  });
+
+  it("discovers typed-array columns but not private bookkeeping", () => {
+    const names = storeColumnNames(makeWorld());
+    expect(names).toEqual(expect.arrayContaining(["aliveFlags", "timer"]));
+    expect(names).not.toContain("resetFields");
+  });
+
+  it("accounts for every world field as hashed or explicitly excluded", () => {
+    const accountedFor = [...hashedWorldFields, ...excludedWorldFields];
+    expect(sortedNames(Object.keys(makeWorld()))).toEqual(sortedNames(accountedFor));
   });
 
   it.each(["terrains", "glints", "slabs"] as const)("changes when grid %s changes", (column) => {
