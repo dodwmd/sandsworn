@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData, type GameData } from "../../src/data/loader";
-import { createDefLookup, EntityKind } from "../../src/sim/defs";
-import { fromInt, toInt } from "../../src/sim/fixed";
+import { createDefLookup } from "../../src/sim/defs";
+import { toInt } from "../../src/sim/fixed";
 import { installGameSystems } from "../../src/sim/gameSystems";
 import { Sim } from "../../src/sim/tick";
-import { createWorld, spawnEntity } from "../../src/sim/world";
-import { withUnitBuildTime } from "./support/shippedData";
+import { createWorld } from "../../src/sim/world";
+import { spawnShipped, withUnitBuildTime } from "./support/shippedData";
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
@@ -18,6 +18,7 @@ const BUILD_TIMES: [string, number | undefined][] = [
 const PARKED_ON_EXIT = { x: 8, y: 3 };
 const PARKED_DESTINATION = { x: 2, y: 3 };
 const SPAWN_AFTER_MOVEMENT = { x: 8, y: 3 };
+const TICK_LIMIT = 1000;
 
 function newSim(gameData: GameData = data): Sim {
   const players = [
@@ -29,18 +30,7 @@ function newSim(gameData: GameData = data): Sim {
 }
 
 function place(sim: Sim, id: string, x: number, y: number): number {
-  const structure = defs.structure(id);
-  const unit = defs.unit(id);
-  const entry = structure ?? unit;
-  if (!entry) throw new Error(`shipped data has no definition '${id}'`);
-  return spawnEntity(sim.world, {
-    def: entry.index,
-    kind: structure ? EntityKind.structure : EntityKind.unit,
-    owner: 0,
-    x: fromInt(x),
-    y: fromInt(y),
-    hp: entry.def.hp,
-  });
+  return spawnShipped(sim, defs, id, 0, x, y);
 }
 
 function infantryOtherThan(sim: Sim, parked: number): number[] {
@@ -75,7 +65,11 @@ describe("installGameSystems", () => {
       const parked = place(sim, "infantry", PARKED_ON_EXIT.x, PARKED_ON_EXIT.y);
       sim.submit({ type: "queueUnit", player: 0, producerId: barracks, unitId: "infantry" }, 0);
       sim.step();
-      while (!completesOnNextStep(sim)) sim.step();
+      for (let tick = 0; tick < TICK_LIMIT && !completesOnNextStep(sim); tick++) sim.step();
+      expect(
+        completesOnNextStep(sim),
+        `the queued unit never reached its last build tick within ${TICK_LIMIT} ticks`,
+      ).toBe(true);
       expect(infantryOtherThan(sim, parked)).toEqual([]);
       sim.submit({ type: "move", unitIds: [parked], ...PARKED_DESTINATION }, 0);
       sim.step();

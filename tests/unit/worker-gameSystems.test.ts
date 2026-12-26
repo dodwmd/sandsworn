@@ -4,13 +4,12 @@ import { loadGameData } from "../../src/data/loader";
 import type { InitMessage } from "../../src/game/protocol";
 import { HIDDEN, VISIBLE } from "../../src/shared/fogState";
 import rulesJson from "../../src/data/rules.json";
-import { createDefLookup, EntityKind } from "../../src/sim/defs";
-import { fromInt, toInt } from "../../src/sim/fixed";
+import { createDefLookup } from "../../src/sim/defs";
+import { toInt } from "../../src/sim/fixed";
 import type { Sim } from "../../src/sim/tick";
-import { spawnEntity } from "../../src/sim/world";
 import { SimHost } from "../../src/worker/host";
 import { createSimFromInit, createSimFromLevel } from "../../src/worker/simFactory";
-import { requireLevel } from "./support/shippedData";
+import { requireLevel, spawnShipped } from "./support/shippedData";
 import { recordingPort } from "./support/workerFixtures";
 
 const data = loadGameData(rawGameContent);
@@ -26,17 +25,7 @@ const GOAL = { x: 9, y: 12 };
 const TICK_LIMIT = 900;
 
 function spawn(sim: Sim, id: string, owner: number, [x, y]: readonly [number, number]): number {
-  const entry = defs.structure(id) ?? defs.unit(id);
-  if (!entry) throw new Error(`shipped data has no definition '${id}'`);
-  const kind = defs.structure(id) ? EntityKind.structure : EntityKind.unit;
-  return spawnEntity(sim.world, {
-    def: entry.index,
-    kind,
-    owner,
-    x: fromInt(x),
-    y: fromInt(y),
-    hp: entry.def.hp,
-  });
+  return spawnShipped(sim, defs, id, owner, x, y);
 }
 
 function hostedGame(): { host: SimHost; sim: Sim; barracks: number; scout: number } {
