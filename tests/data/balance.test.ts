@@ -15,7 +15,7 @@ const shipped = loadGameData({ factions, structures, units, levels: [levels], st
  * mass and one far below is never worth building. Range, speed and damage-type bonuses justify
  * some spread, but across both houses the highest index stays within this ratio of the lowest.
  */
-const MAX_INDEX_SPREAD = 3;
+const MAX_INDEX_SPREAD = 2.5;
 
 interface Armed extends UnitDef {
   weapon: NonNullable<UnitDef["weapon"]>;
