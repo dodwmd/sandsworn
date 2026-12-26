@@ -58,8 +58,8 @@
 
 ## Phase 4: US2 Concrete placement (P1)
 
-- [x] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, structure cost, occupied) `tests/unit/placement.test.ts` (slab cost pending: needs a data field and a `placeSlab` handler)
-- [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; starting slabs still pending)
+- [x] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, structure cost, occupied) `tests/unit/placement.test.ts` (structure cost only; slab cost moved to T042)
+- [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; starting slabs and slab cost still pending: slab cost needs a data field and a `placeSlab` handler)
 - [x] T043 [P] [US2] Placement ghost `src/render/ghost.ts`; mode wiring `src/ui/placement.ts`
 
 ## Phase 5: US3 Sandwyrms and lifters (P1)

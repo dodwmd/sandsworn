@@ -9,6 +9,7 @@ import units from "../../src/data/units.json";
 import rulesJson from "../../src/data/rules.json";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { fromInt } from "../../src/sim/fixed";
+import { hashWorld } from "../../src/sim/hash";
 import { installProduction } from "../../src/sim/production";
 import type { Sim } from "../../src/sim/tick";
 import { Sim as SimClass } from "../../src/sim/tick";
@@ -35,11 +36,16 @@ function digest(sim: Sim): string {
   });
 }
 
-function runScenario(extraCancel: boolean): string {
+function scenarioSim(): Sim {
   const sim = makeProduction();
   addStructure(sim, "yard", 0, [0, 0]);
   addStructure(sim, "yard", 1, [20, 20]);
   addSlab(sim, { x: 6, y: 6, w: 8, h: 8 });
+  return sim;
+}
+
+function playScenario(extraCancel: boolean): Sim {
+  const sim = scenarioSim();
   queueStructure(sim, "plant");
   queueStructure(sim, "plant", 1);
   stepAll(sim, 10);
@@ -50,14 +56,41 @@ function runScenario(extraCancel: boolean): string {
   const works = [...sim.world.store.alive()].at(-1) ?? 0;
   queueUnit(sim, works, "grunt");
   queueUnit(sim, works, "hauler");
+  send(sim, { type: "setRally", producerId: works, x: 20, y: 12 });
   if (extraCancel) send(sim, { type: "cancelQueue", player: 0, itemId: itemsOf(sim)[0].id });
   stepAll(sim, 40);
-  return digest(sim);
+  return sim;
+}
+
+function replayLog(live: Sim): Sim {
+  const replay = scenarioSim();
+  const log = live.log;
+  for (let tick = 0; tick < live.world.tick; tick++) {
+    for (const entry of log.filter((logged) => logged.tick === tick)) {
+      replay.submit(entry.command, entry.player);
+    }
+    replay.step();
+  }
+  return replay;
+}
+
+function runScenario(extraCancel: boolean): string {
+  return digest(playScenario(extraCancel));
 }
 
 describe("production determinism", () => {
   it("replays a scripted scenario to an identical state", () => {
     expect(runScenario(false)).toBe(runScenario(false));
+  });
+
+  it("replays the command log of a run to the same world hash", () => {
+    const live = playScenario(true);
+    expect(hashWorld(replayLog(live).world)).toBe(hashWorld(live.world));
+    expect(live.world.production.rally.size).toBe(1);
+  });
+
+  it("changes the world hash when the script changes", () => {
+    expect(hashWorld(playScenario(true).world)).not.toBe(hashWorld(playScenario(false).world));
   });
 
   it("changes the state when the script changes", () => {
