@@ -12,7 +12,9 @@ export interface Rect extends Point, Size {}
 
 type Rgb = readonly [number, number, number];
 
-interface MinimapEntity extends Point {
+interface MinimapEntity {
+  readonly cellX: number;
+  readonly cellY: number;
   readonly owner: number;
 }
 
@@ -39,27 +41,35 @@ const OPAQUE = 255;
 
 const clamp = (v: number, max: number): number => Math.min(Math.max(v, 0), max - 1);
 
-const scaleIndex = (v: number, from: number, to: number): number =>
+const scaleDown = (v: number, from: number, to: number): number =>
   clamp(Math.floor((v * to) / from), to);
+
+const scaleUp = (v: number, from: number, to: number): number =>
+  clamp(Math.ceil((v * to) / from), to);
+
+const scaleToCell = (pixel: number, minimapExtent: number, mapExtent: number): number =>
+  mapExtent > minimapExtent
+    ? scaleUp(pixel, minimapExtent, mapExtent)
+    : scaleDown(pixel, minimapExtent, mapExtent);
 
 export function worldToMinimap(world: Point, map: Size, minimap: Size): Point {
   return {
-    x: scaleIndex(world.x, map.width, minimap.width),
-    y: scaleIndex(world.y, map.height, minimap.height),
+    x: scaleDown(world.x, map.width, minimap.width),
+    y: scaleDown(world.y, map.height, minimap.height),
   };
 }
 
 export function minimapToWorld(pixel: Point, map: Size, minimap: Size): Point {
   return {
-    x: scaleIndex(pixel.x, minimap.width, map.width),
-    y: scaleIndex(pixel.y, minimap.height, map.height),
+    x: scaleToCell(pixel.x, minimap.width, map.width),
+    y: scaleToCell(pixel.y, minimap.height, map.height),
   };
 }
 
 export function cameraViewportCorners(view: Rect, map: Size, minimap: Size): readonly Point[] {
   const topLeft = worldToMinimap(view, map, minimap);
   const bottomRight = worldToMinimap(
-    { x: view.x + view.width, y: view.y + view.height },
+    { x: view.x + view.width - 1, y: view.y + view.height - 1 },
     map,
     minimap,
   );
@@ -71,24 +81,32 @@ export function cameraViewportCorners(view: Rect, map: Size, minimap: Size): rea
   ];
 }
 
-const dim = (c: Rgb): Rgb => [c[0] >> 1, c[1] >> 1, c[2] >> 1];
+const cellIndex = (cell: Point, map: Size): number =>
+  clamp(cell.y, map.height) * map.width + clamp(cell.x, map.width);
 
-function cellColor(input: MinimapInput, cell: Point): Rgb {
-  const index = cell.y * input.map.width + cell.x;
+const entityCell = (entity: MinimapEntity): Point => ({ x: entity.cellX, y: entity.cellY });
+
+function putPixel(out: Uint8ClampedArray, offset: number, color: Rgb, shade: number): void {
+  out[offset] = color[0] >> shade;
+  out[offset + 1] = color[1] >> shade;
+  out[offset + 2] = color[2] >> shade;
+  out[offset + 3] = OPAQUE;
+}
+
+function paintCell(input: MinimapInput, cell: Point, out: Uint8ClampedArray, offset: number): void {
+  const index = cellIndex(cell, input.map);
   const fog = input.fog[index] ?? FOG_HIDDEN;
-  if (fog === FOG_HIDDEN) return BLACK;
   const base = TERRAIN_COLORS[input.terrain[index] ?? 0] ?? FALLBACK_COLOR;
-  return fog === FOG_VISIBLE ? base : dim(base);
+  if (fog === FOG_HIDDEN) putPixel(out, offset, BLACK, 0);
+  else putPixel(out, offset, base, fog === FOG_VISIBLE ? 0 : 1);
 }
 
-function putPixel(out: Uint8ClampedArray, offset: number, color: Rgb): void {
-  out.set([color[0], color[1], color[2], OPAQUE], offset);
-}
+const ownerColor = (colors: readonly (Rgb | undefined)[], owner: number): Rgb | undefined =>
+  colors[owner];
 
 function isDrawn(input: MinimapInput, entity: MinimapEntity): boolean {
   if (entity.owner === input.viewerOwner) return true;
-  const cell = worldToMinimap(entity, input.map, input.map);
-  return input.fog[cell.y * input.map.width + cell.x] === FOG_VISIBLE;
+  return input.fog[cellIndex(entityCell(entity), input.map)] === FOG_VISIBLE;
 }
 
 function drawTerrain(input: MinimapInput, out: Uint8ClampedArray): void {
@@ -96,17 +114,17 @@ function drawTerrain(input: MinimapInput, out: Uint8ClampedArray): void {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const cell = minimapToWorld({ x, y }, input.map, input.size);
-      putPixel(out, (y * width + x) * 4, cellColor(input, cell));
+      paintCell(input, cell, out, (y * width + x) * 4);
     }
   }
 }
 
 function drawEntities(input: MinimapInput, out: Uint8ClampedArray): void {
   for (const entity of input.entities) {
-    const color = input.ownerColors.at(entity.owner);
+    const color = ownerColor(input.ownerColors, entity.owner);
     if (color === undefined || !isDrawn(input, entity)) continue;
-    const px = worldToMinimap(entity, input.map, input.size);
-    putPixel(out, (px.y * input.size.width + px.x) * 4, color);
+    const px = worldToMinimap(entityCell(entity), input.map, input.size);
+    putPixel(out, (px.y * input.size.width + px.x) * 4, color, 0);
   }
 }
 
