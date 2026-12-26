@@ -68,13 +68,13 @@
 - [ ] T045 [P] [US3] Failing wyrm tests (roam, hunt, sand-only, devour, safe on rock/slab, warning, determinism) `tests/unit/wyrm.test.ts`
 - [ ] T046 [P] [US3] Failing lifter tests `tests/unit/lifter.test.ts`
 - [ ] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts` (vibration.ts done; wyrm.ts and lifter.ts pending)
-- [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts` (wyrm warning model in src/ui/alerts.ts done; src/render/wyrm.ts and src/ui/commands.ts pending)
+- [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts` (wyrm warning model in src/ui/alerts.ts and lifter commands in src/ui/commands.ts done; src/render/wyrm.ts pending)
 
 ## Phase 6: US6 RTS controls (P1)
 
 - [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts`
 - [x] T050 [P] [US6] Picking `src/render/picking.ts`
-- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts; box/click wiring and src/ui/commands.ts pending; #117)
+- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts and order translation in src/ui/commands.ts done; box/click wiring pending; #117)
 - [x] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
 - [x] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
 
@@ -93,7 +93,7 @@
 ## Phase 9: US7 Enemy AI (P2)
 
 - [x] T060 [P] [US7] Failing AI tests (build order, harvesters, waves, command-only) `tests/unit/ai-*.test.ts`
-- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch done; level-data grace and enemy supplies pending; #124, #92)
+- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch and enemyConfigFromLevel done; running the AI in the game loop pending, #143; enemy supplies pending, #92)
 - [ ] T062 [US7] Integration test idle player gets attacked `tests/integration/ai-attack.test.ts`
 
 ## Phase 10: US8 Glass storms (P2)
