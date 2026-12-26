@@ -99,36 +99,68 @@ function variantCases(variant: string): Case[] {
   ];
 }
 
-function renamedConfig(): EnemyConfig {
+type UnitDef = EnemyConfig["units"][number];
+type Position = "first" | "middle" | "last";
+const POSITIONS: Position[] = ["first", "middle", "last"];
+
+function placeHarvester(units: UnitDef[], position: Position): UnitDef[] {
+  const others = units.filter((u) => u.class !== "harvester");
+  const harvester = units.filter((u) => u.class === "harvester");
+  const at = { first: 0, middle: 1, last: others.length }[position];
+  return [...others.slice(0, at), ...harvester, ...others.slice(at)];
+}
+
+function configFor(variant: string, position: Position): EnemyConfig {
+  const renamed = variant !== "default";
   return {
     ...config,
-    units: config.units.map((u) => (u.class === "harvester" ? { ...u, id: "sand-hauler" } : u)),
+    units: placeHarvester(
+      config.units.map((u) => (renamed && u.class === "harvester" ? { ...u, id: variant } : u)),
+      position,
+    ),
     structures: config.structures.map((s) =>
-      s.id === "factory" ? { ...s, produces: ["scout-buggy", "sand-hauler"] } : s,
+      renamed && s.id === "factory" ? { ...s, produces: ["scout-buggy", variant] } : s,
     ),
   };
 }
 
-describe.each([
-  { variant: "default", cfg: config },
-  { variant: "sand-hauler", cfg: renamedConfig() },
-])("harvester identity with the $variant class", ({ variant, cfg }) => {
-  const glintSites = [{ x: 74, y: 30 }];
-  const id = harvesterId(variant);
+const configTable = ["default", "sand-hauler"].flatMap((variant) =>
+  POSITIONS.map((position) => ({ variant, position, cfg: configFor(variant, position) })),
+);
 
-  it.each(variantCases(variant))("$name", ({ roster, queues, ordered }) => {
-    const snap = snapshot({
-      ...base,
-      units: roster.units,
-      pendingUnits: roster.pending.map((defId) => pending(defId)),
-      glintSites,
-    });
-    const queue = [{ type: "queueUnit", player: 2, producerId: 23, unitId: id }];
-    expect(planHarvesterQueue(snap, cfg)).toEqual(queues ? queue : []);
-    const orders = ordered.map((unitId) => ({ type: "harvest", unitIds: [unitId], x: 74, y: 30 }));
-    expect(planHarvestOrders(snap, cfg)).toEqual(orders);
-  });
+it("covers every harvester position for both classes", () => {
+  expect(configTable).toHaveLength(6);
+  const lastIds = configTable.map((c) => c.cfg.units.at(-1)?.id);
+  expect(lastIds.filter((id) => id === "harvester" || id === "sand-hauler")).toHaveLength(2);
+  const indexes = configTable.map((c) => c.cfg.units.findIndex((u) => u.class === "harvester"));
+  expect(indexes).toEqual([0, 1, 3, 0, 1, 3]);
 });
+
+describe.each(configTable)(
+  "harvester identity with the $variant class at $position in config.units",
+  ({ variant, cfg }) => {
+    const glintSites = [{ x: 74, y: 30 }];
+    const id = harvesterId(variant);
+
+    it.each(variantCases(variant))("$name", ({ roster, queues, ordered }) => {
+      const snap = snapshot({
+        ...base,
+        units: roster.units,
+        pendingUnits: roster.pending.map((defId) => pending(defId)),
+        glintSites,
+      });
+      const queue = [{ type: "queueUnit", player: 2, producerId: 23, unitId: id }];
+      expect(planHarvesterQueue(snap, cfg)).toEqual(queues ? queue : []);
+      const orders = ordered.map((unitId) => ({
+        type: "harvest",
+        unitIds: [unitId],
+        x: 74,
+        y: 30,
+      }));
+      expect(planHarvestOrders(snap, cfg)).toEqual(orders);
+    });
+  },
+);
 
 describe("harvester glint choice", () => {
   it("does not queue a harvester without a producer", () => {
