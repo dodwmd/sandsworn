@@ -103,12 +103,16 @@ describe("createSimFromLevel warning range", () => {
   const sand = {
     width: 32,
     height: 32,
-    tiles: Array.from({ length: 1024 }, () => "sand" as const),
+    tiles: Array.from({ length: 1024 }, (_, i) =>
+      i % 32 < 6 && i < 6 * 32 ? ("rock" as const) : ("sand" as const),
+    ),
   };
   const init = { type: "init", level: "level-01", factions: ["meridian"], seed: 1 } as const;
   const build = (thousandths: number): Sim =>
     createSimFromLevel(init, {
       ...withWarningRange(shippedLevel(), thousandths),
+      playerStart: { x: 0, y: 0 },
+      startingSlabs: [{ x: 0, y: 0, w: 6, h: 6 }],
       map: sand,
     });
 

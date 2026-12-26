@@ -11,15 +11,17 @@ export const shippedLevel: LevelDef = requireLevel(data, "level-01");
 const WIDTH = 24;
 const HEIGHT = 16;
 
+export const asymmetricMap = {
+  width: WIDTH,
+  height: HEIGHT,
+  tiles: Array.from({ length: WIDTH * HEIGHT }, () => "rock" as const),
+};
+
 export const asymmetricLevel: LevelDef = {
   ...shippedLevel,
   id: "asymmetric",
   startingSupplies: 777,
-  map: {
-    width: WIDTH,
-    height: HEIGHT,
-    tiles: Array.from({ length: WIDTH * HEIGHT }, () => "rock" as const),
-  },
+  map: asymmetricMap,
   playerStart: { x: 3, y: 5 },
   startingSlabs: [
     { x: 2, y: 4, w: 5, h: 4 },

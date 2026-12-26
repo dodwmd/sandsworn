@@ -23,7 +23,7 @@
 - [x] T012 Implement `src/data/loader.ts`
 - [x] T013 [P] Grid on typed arrays (terrain Uint8, glint Int32, slab Uint8) tests+impl: update `tests/unit/terrain.test.ts`, `src/sim/terrain.ts`
 - [x] T014 [P] Failing entity-store tests (alloc/free/generation, flat typed arrays, iteration order) in `tests/unit/entities.test.ts`
-- [x] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState)
+- [x] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState) (the level-to-entities adapter `src/sim/levelWorld.ts` is done, #137: one yard per seat, starting slabs, supplies; level-defined starting units and wyrm spawning are not, wyrms are #184)
 - [x] T016 [P] Failing spatial-hash tests (insert, radius query, determinism) in `tests/unit/spatial.test.ts`
 - [x] T017 Implement `src/sim/spatial.ts`
 - [x] T018 [P] Failing command queue tests in `tests/unit/commands.test.ts`

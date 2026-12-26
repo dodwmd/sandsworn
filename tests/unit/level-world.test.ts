@@ -5,7 +5,14 @@ import { fromInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
 import { createLevelWorld } from "../../src/sim/levelWorld";
 import type { World } from "../../src/sim/world";
-import { asymmetricLevel, data, defs, shippedLevel, yardIdOf } from "./support/levelWorldFixture";
+import {
+  asymmetricLevel,
+  asymmetricMap,
+  data,
+  defs,
+  shippedLevel,
+  yardIdOf,
+} from "./support/levelWorldFixture";
 
 const HOUSES = ["tessarine", "meridian"];
 
@@ -87,8 +94,8 @@ describe("createLevelWorld rejections", () => {
   });
 
   it("rejects a slab that is not on rock", () => {
-    const tiles = asymmetricLevel.map.tiles.map(() => "sand" as const);
-    const level = { ...asymmetricLevel, map: { ...asymmetricLevel.map, tiles } };
+    const tiles = asymmetricMap.tiles.map(() => "sand" as const);
+    const level = { ...asymmetricLevel, map: { ...asymmetricMap, tiles } };
     expect(() => build(HOUSES, 1, level)).toThrow("starting slab 2,4 is not on rock");
   });
 
@@ -104,6 +111,42 @@ describe("createLevelWorld rejections", () => {
   });
 });
 
+describe("createLevelWorld further rejections and accepts", () => {
+  it("rejects overlapping starting slabs", () => {
+    const level = {
+      ...asymmetricLevel,
+      startingSlabs: [...asymmetricLevel.startingSlabs, { x: 6, y: 7, w: 2, h: 2 }],
+    };
+    expect(() => build(HOUSES, 1, level)).toThrow("starting slab 6,7 overlaps another slab");
+  });
+
+  it("rejects a second yard on the first yard's tiles", () => {
+    const level = {
+      ...asymmetricLevel,
+      enemy: { ...asymmetricLevel.enemy, start: { x: 4, y: 6 } },
+      startingSlabs: [{ x: 2, y: 4, w: 5, h: 4 }],
+    };
+    expect(() => build(HOUSES, 1, level)).toThrow("yard of 'meridian' cannot be placed at 4,6");
+  });
+
+  it("rejects a house with no yard", () => {
+    const meridian = data.factions.get("meridian");
+    if (!meridian) throw new Error("meridian missing");
+    const yardless = {
+      ...data,
+      factions: new Map(data.factions).set("meridian", { ...meridian, structures: [] }),
+    };
+    expect(() =>
+      createLevelWorld(yardless, asymmetricLevel, { seed: 1, factions: HOUSES }),
+    ).toThrow("faction 'meridian' has no yard");
+  });
+
+  it("accepts an enemy house named by the level when it holds seat 1", () => {
+    const level = { ...asymmetricLevel, enemy: { ...asymmetricLevel.enemy, faction: "meridian" } };
+    expect(entitiesOf(build(HOUSES, 1, level), 1)).toHaveLength(1);
+  });
+});
+
 describe("createLevelWorld determinism", () => {
   it("builds the same world hash for the same inputs and another for another seed", () => {
     expect(hashWorld(build())).toBe(hashWorld(build()));
@@ -112,6 +155,6 @@ describe("createLevelWorld determinism", () => {
 
   it("pins the shipped level-01 world hash", () => {
     const world = build(["meridian", "tessarine"], 5, shippedLevel);
-    expect(hashWorld(world)).toBe("00000000");
+    expect(hashWorld(world)).toBe("d7853519");
   });
 });

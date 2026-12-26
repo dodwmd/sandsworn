@@ -3,8 +3,8 @@ import { loadGameData, type GameData } from "../data/loader";
 import type { LevelDef } from "../data/schema";
 import type { InitMessage } from "../game/protocol";
 import { installGameSystems } from "../sim/gameSystems";
+import { createLevelWorld } from "../sim/levelWorld";
 import { Sim } from "../sim/tick";
-import { createWorld, type Player } from "../sim/world";
 
 let content: GameData | undefined;
 
@@ -13,30 +13,10 @@ function gameData(): GameData {
   return content;
 }
 
-function playersFor(init: InitMessage, level: LevelDef): Player[] {
-  return init.factions.map((factionId, id) => ({
-    id,
-    factionId,
-    supplies: level.startingSupplies,
-    powerProduced: 0,
-    powerUsed: 0,
-    isAI: id > 0,
-  }));
-}
-
 export function createSimFromLevel(init: InitMessage, level: LevelDef): Sim {
-  const { map } = level;
-  if (!("tiles" in map)) throw new Error(`level '${level.id}' uses a generated map`);
-  const sim = new Sim(
-    createWorld({
-      width: map.width,
-      height: map.height,
-      seed: init.seed,
-      players: playersFor(init, level),
-      tiles: map.tiles,
-    }),
-  );
-  installGameSystems(sim, gameData(), level);
+  const data = gameData();
+  const sim = new Sim(createLevelWorld(data, level, init));
+  installGameSystems(sim, data, level);
   return sim;
 }
 
