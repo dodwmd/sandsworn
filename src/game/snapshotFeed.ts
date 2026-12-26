@@ -8,26 +8,29 @@ import { snapshotToRenderEntities } from "./snapshotRender";
 export type SnapshotSource = Pick<SimClient, "onSnapshot">;
 
 export interface SnapshotFeed {
-  step(deltaSeconds: number): void;
+  step(): void;
   latest(): SnapshotMessage | undefined;
   dispose(): void;
 }
 
-export function createSnapshotFeed(source: SnapshotSource, layer: EntityLayer): SnapshotFeed {
+export function createSnapshotFeed(
+  source: SnapshotSource,
+  layer: EntityLayer,
+  now: () => number,
+): SnapshotFeed {
   const buffer = new SnapshotBuffer();
   let latest: SnapshotMessage | undefined;
   const clock = new ArrivalClock();
   const unsubscribe = source.onSnapshot((snapshot) => {
     if (latest && snapshot.tick <= latest.tick) return;
-    clock.arrive();
+    clock.arrive(now());
     latest = snapshot;
     buffer.push(snapshot);
   });
   return {
-    step(deltaSeconds) {
-      clock.advance(deltaSeconds);
+    step() {
       if (!latest) return;
-      layer.sync(snapshotToRenderEntities(latest, buffer.view(clock.alpha())), latest.tick);
+      layer.sync(snapshotToRenderEntities(latest, buffer.view(clock.alpha(now()))), latest.tick);
     },
     latest: () => latest,
     dispose: unsubscribe,

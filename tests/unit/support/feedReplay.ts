@@ -23,11 +23,11 @@ export function replayPositions(replay: Replay): number[] {
     sync: (entities) => shown.push(entities.x[0] ?? Number.NaN),
     dispose: () => undefined,
   };
-  let listener: (snapshot: SnapshotMessage) => void = () => undefined;
+  const listeners: ((snapshot: SnapshotMessage) => void)[] = [];
   const feed = createSnapshotFeed(
     {
       onSnapshot: (next) => {
-        listener = next;
+        listeners.push(next);
         return () => undefined;
       },
     },
@@ -39,7 +39,8 @@ export function replayPositions(replay: Replay): number[] {
   for (let frame = frameOffsetSeconds; frame <= end; frame += frameSeconds) {
     while (next < arrivalsSeconds.length && (arrivalsSeconds[next] ?? 0) <= frame) {
       now = arrivalsSeconds[next] ?? 0;
-      listener(snapshotOfRows(next + 1, [{ id: 1, x: next, y: 0 }]));
+      const snapshot = snapshotOfRows(next + 1, [{ id: 1, x: next, y: 0 }]);
+      for (const listener of listeners) listener(snapshot);
       next += 1;
     }
     now = frame;

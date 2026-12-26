@@ -5,7 +5,7 @@ import {
   WAKE_INTERVAL_MS,
   type WorkerScope,
 } from "../../src/worker/attach";
-import { SIM_STEP_MS } from "../../src/worker/stepLoop";
+import { SIM_STEP_MS } from "../../src/shared/simStep";
 import {
   fakeClock,
   fakeScheduler,

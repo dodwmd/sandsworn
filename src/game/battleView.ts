@@ -7,6 +7,8 @@ import type { LevelTerrain } from "./levelTerrain";
 import { meshKindOf } from "./meshKind";
 import { createSnapshotFeed, type SnapshotSource } from "./snapshotFeed";
 
+const secondsNow = (): number => performance.now() / 1000;
+
 export interface BattleHooks {
   readonly onFrameError: (error: unknown) => void;
   readonly snapshots: SnapshotSource;
@@ -20,13 +22,13 @@ export function startBattleView(
 ): Dispose {
   const game = createGameScene({ engine, canvas, ...level });
   const layer = createEntityLayer(game.scene, meshKindOf);
-  const feed = createSnapshotFeed(hooks.snapshots, layer);
+  const feed = createSnapshotFeed(hooks.snapshots, layer, secondsNow);
   let stopLoop: Dispose;
   try {
     stopLoop = startRenderLoop(engine, game.scene, {
       onFrame: (seconds) => {
         game.step(seconds);
-        feed.step(seconds);
+        feed.step();
       },
       onError: hooks.onFrameError,
     });

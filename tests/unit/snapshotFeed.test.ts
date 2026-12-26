@@ -49,11 +49,15 @@ function setup(): {
         feed.step();
       },
       latest: () => feed.latest(),
-      dispose: () => feed.dispose(),
+      dispose: () => {
+        feed.dispose();
+      },
     },
   };
 }
 
+const near = (values: readonly number[]): unknown[] =>
+  values.map((v): unknown => expect.closeTo(v, 9));
 const row = (id: number, x: number, y = 0, owner = 0): Row => ({ id, x, y, owner });
 const lastSync = (synced: Synced[]): Synced => {
   if (synced.length === 0) throw new Error("nothing synced");
@@ -113,13 +117,13 @@ describe("createSnapshotFeed", () => {
     feed.step(0.1);
     deliver(snapshotOfRows(2, [row(1, 10, 20), row(2, 4, 6), row(3, 5, 0)]));
     feed.step(0.05);
-    expect(lastSync(synced).entities.x).toEqual([5, 4, 3]);
-    expect(lastSync(synced).entities.y).toEqual([10, 4, 0]);
+    expect(lastSync(synced).entities.x).toEqual(near([5, 4, 3]));
+    expect(lastSync(synced).entities.y).toEqual(near([10, 4, 0]));
     feed.step(0.05);
-    expect(lastSync(synced).entities.x).toEqual([10, 4, 5]);
-    expect(lastSync(synced).entities.y).toEqual([20, 6, 0]);
+    expect(lastSync(synced).entities.x).toEqual(near([10, 4, 5]));
+    expect(lastSync(synced).entities.y).toEqual(near([20, 6, 0]));
     feed.step(0.5);
-    expect(lastSync(synced).entities.y).toEqual([20, 6, 0]);
+    expect(lastSync(synced).entities.y).toEqual(near([20, 6, 0]));
   });
 
   it("keeps the previous interval when two snapshots arrive between frames", () => {
@@ -131,7 +135,7 @@ describe("createSnapshotFeed", () => {
     deliver(snapshotOfRows(3, [row(1, 20)]));
     deliver(snapshotOfRows(4, [row(1, 30)]));
     feed.step(0.05);
-    expect(lastSync(synced).entities.x).toEqual([25]);
+    expect(lastSync(synced).entities.x).toEqual(near([25]));
   });
 
   it("shows the newest position when there is no interval to interpolate over", () => {
@@ -139,7 +143,7 @@ describe("createSnapshotFeed", () => {
     deliver(snapshotOfRows(1, [row(1, 0)]));
     deliver(snapshotOfRows(2, [row(1, 10)]));
     feed.step(0.016);
-    expect(lastSync(synced).entities.x).toEqual([10]);
+    expect(lastSync(synced).entities.x).toEqual(near([10]));
   });
 
   it("leaves no ghost for a despawned entity and snaps a spawned one", () => {
@@ -163,7 +167,7 @@ describe("createSnapshotFeed", () => {
     feed.step(0.05);
     deliver(snapshotOfRows(4, [row(1, 99)]));
     feed.step(0);
-    expect(lastSync(synced).entities.x).toEqual([5]);
+    expect(lastSync(synced).entities.x).toEqual(near([5]));
     expect(lastSync(synced).tick).toBe(6);
   });
 
@@ -196,7 +200,7 @@ describe("createSnapshotFeed", () => {
     deliver(snapshotOfRows(1, [row(1, 0)]));
     deliver(snapshotOfRows(2, [row(1, 10)]));
     feed.step(0.05);
-    expect(lastSync(synced).entities.x).toEqual([10]);
+    expect(lastSync(synced).entities.x).toEqual(near([10]));
   });
 
   it("does not crawl after a long pause between snapshots", () => {
@@ -207,7 +211,7 @@ describe("createSnapshotFeed", () => {
     feed.step(30);
     deliver(snapshotOfRows(3, [row(1, 20)]));
     feed.step(0.1);
-    expect(lastSync(synced).entities.x).toEqual([15]);
+    expect(lastSync(synced).entities.x).toEqual(near([15]));
   });
 
   it("follows a shrinking arrival interval", () => {
@@ -218,15 +222,15 @@ describe("createSnapshotFeed", () => {
     feed.step(0.05);
     deliver(snapshotOfRows(3, [row(1, 20)]));
     feed.step(0.025);
-    expect(lastSync(synced).entities.x).toEqual([15]);
+    expect(lastSync(synced).entities.x).toEqual(near([15]));
   });
 
   it("shows the only snapshot at its own position on a zero-length frame", () => {
     const { synced, deliver, feed } = setup();
     deliver(snapshotOfRows(1, [row(1, 3, 4)]));
     feed.step(0);
-    expect(lastSync(synced).entities.x).toEqual([3]);
-    expect(lastSync(synced).entities.y).toEqual([4]);
+    expect(lastSync(synced).entities.x).toEqual(near([3]));
+    expect(lastSync(synced).entities.y).toEqual(near([4]));
   });
 
   it("stays finite on a zero-length frame after a burst before the first frame", () => {
@@ -234,6 +238,6 @@ describe("createSnapshotFeed", () => {
     deliver(snapshotOfRows(1, [row(1, 0)]));
     deliver(snapshotOfRows(2, [row(1, 10)]));
     feed.step(0);
-    expect(lastSync(synced).entities.x).toEqual([10]);
+    expect(lastSync(synced).entities.x).toEqual(near([10]));
   });
 });

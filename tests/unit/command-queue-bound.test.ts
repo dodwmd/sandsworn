@@ -4,7 +4,7 @@ import type { GameCommand, ServerMessage } from "../../src/game/protocol";
 import { SimClient, type Transport } from "../../src/game/simClient";
 import { attachSimHost, type WorkerScope } from "../../src/worker/attach";
 import type { Sim } from "../../src/sim/tick";
-import { SIM_STEP_MS } from "../../src/worker/stepLoop";
+import { SIM_STEP_MS } from "../../src/shared/simStep";
 import { makeSim } from "./sim-fixture";
 import { fakeClock, fakeScheduler, initMessage, makeTestSim } from "./support/workerFixtures";
 

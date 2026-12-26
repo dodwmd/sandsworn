@@ -1,6 +1,6 @@
 import type { CueId } from "./audio";
+import { SIM_STEPS_PER_SECOND } from "../shared/simStep";
 
-const TICKS_PER_SECOND = 20;
 const REARM_MARGIN = 2;
 const SECTOR_COUNT = 8;
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
@@ -101,7 +101,7 @@ function activeAlertOrNone(phase: StormPhase): StormAlert | null {
 function warningAlert(schedule: StormTiming, tick: number): StormAlert {
   return {
     phase: "warning",
-    secondsLeft: Math.ceil((schedule.startTick - tick) / TICKS_PER_SECOND),
+    secondsLeft: Math.ceil((schedule.startTick - tick) / SIM_STEPS_PER_SECOND),
     from: compassLabel(schedule.unitDirection),
     cue: STORM_CUE,
   };
