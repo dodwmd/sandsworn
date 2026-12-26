@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Occupancy, stepOrigin } from "../../src/sim/avoidance";
-import { Order } from "../../src/sim/orders";
+import { Order, Stepping } from "../../src/sim/orderState";
 import { ONE, fromInt } from "../../src/sim/fixed";
 import { createWorld, spawnEntity, type World } from "../../src/sim/world";
 
@@ -58,25 +58,24 @@ describe("Occupancy", () => {
     expect(occupancy.isFreeFor(other, 0, 1)).toBe(true);
   });
 
-  it("exposes a blocked predicate from the point of view of one unit", () => {
+  it("exposes a parked-blockers predicate from the point of view of one unit", () => {
     const world = makeWorld();
     const a = spawnAt(world, fromInt(1), fromInt(1));
     const b = spawnAt(world, fromInt(2), fromInt(1));
-    const blocked = Occupancy.from(world).blockedFor(a, false);
+    const blocked = Occupancy.from(world).parkedBlockers(a);
     expect(blocked(1, 1)).toBe(false);
     expect(blocked(2, 1)).toBe(true);
     expect(blocked(3, 3)).toBe(false);
     expect(b).not.toBe(a);
   });
 
-  it("lets planning pass through moving units unless asked to include them", () => {
+  it("lets planning pass through moving units", () => {
     const world = makeWorld();
     const a = spawnAt(world, fromInt(1), fromInt(1));
     const mover = spawnAt(world, fromInt(2), fromInt(1));
     world.store.order[mover] = Order.Move;
     const occupancy = Occupancy.from(world);
-    expect(occupancy.blockedFor(a, false)(2, 1)).toBe(false);
-    expect(occupancy.blockedFor(a, true)(2, 1)).toBe(true);
+    expect(occupancy.parkedBlockers(a)(2, 1)).toBe(false);
   });
 
   it("treats a unit that is mid-step as moving even without a move order", () => {
@@ -84,7 +83,7 @@ describe("Occupancy", () => {
     const a = spawnAt(world, fromInt(1), fromInt(1));
     const stepper = spawnAt(world, fromInt(2), fromInt(1));
     world.paths.assign(stepper, [{ x: 3, y: 1 }]);
-    world.store.stepping[stepper] = 1;
-    expect(Occupancy.from(world).blockedFor(a, false)(2, 1)).toBe(false);
+    world.store.stepping[stepper] = Stepping.Moving;
+    expect(Occupancy.from(world).parkedBlockers(a)(2, 1)).toBe(false);
   });
 });

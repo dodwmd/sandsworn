@@ -1,9 +1,9 @@
 import { fromInt, toInt } from "./fixed";
 import type { Point } from "./pathfinding";
-import { isMovingOrder } from "./orders";
+import { Stepping, isMovingOrder } from "./orderState";
 import type { World } from "./world";
 
-const FREE = -1;
+export const FREE = -1;
 
 export function stepOrigin(world: World, id: number): Point {
   const to = world.paths.next(id);
@@ -44,20 +44,38 @@ export class Occupancy {
     return owner === FREE || owner === id;
   }
 
-  blockedFor(id: number, includeMovers: boolean): (x: number, y: number) => boolean {
-    return (x, y) =>
-      !this.isFreeFor(id, x, y) &&
-      (includeMovers || this.isParked(this.owners[this.grid.idx(x, y)]));
+  parkedBlockers(id: number): (x: number, y: number) => boolean {
+    return (x, y) => !this.isFreeFor(id, x, y) && this.isParked(this.owners[this.grid.idx(x, y)]);
   }
 
-  private isParked(owner: number): boolean {
+  rotate(ring: readonly number[]): void {
+    const { store, paths } = this.world;
+    const tiles = ring.map((id) => ({ x: toInt(store.x[id]), y: toInt(store.y[id]) }));
+    ring.forEach((id, index) => {
+      this.place(id, tiles[(index + 1) % ring.length]);
+      paths.advance(id);
+      store.blockedTicks[id] = 0;
+    });
+  }
+
+  private place(id: number, tile: Point): void {
+    this.world.store.x[id] = fromInt(tile.x);
+    this.world.store.y[id] = fromInt(tile.y);
+    this.claim(id, tile.x, tile.y);
+  }
+
+  ownerAt(x: number, y: number): number {
+    return this.owners[this.grid.idx(x, y)];
+  }
+
+  isParked(owner: number): boolean {
     const { stepping, order } = this.world.store;
-    return stepping[owner] === 0 && !isMovingOrder(order[owner]);
+    return stepping[owner] === Stepping.Idle && !isMovingOrder(order[owner]);
   }
 
   private claimBody(world: World, id: number): void {
     const { store, paths } = world;
-    if (store.stepping[id] === 0) {
+    if (store.stepping[id] === Stepping.Idle) {
       this.claim(id, toInt(store.x[id]), toInt(store.y[id]));
       return;
     }

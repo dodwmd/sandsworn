@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ONE, fromInt } from "../../src/sim/fixed";
-import { Order } from "../../src/sim/orders";
+import { Order } from "../../src/sim/orderState";
 import { spawnEntity } from "../../src/sim/world";
 import {
   assertNoSharedTiles,

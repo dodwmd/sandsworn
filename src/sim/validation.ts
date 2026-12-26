@@ -1,5 +1,6 @@
 import { fieldsOf, isKnownType, type Command, type FieldKind } from "./command-schema";
 import type { RejectReason } from "./commands";
+import { EntityKind } from "./entityKind";
 import { isDefId } from "../shared/def-id";
 import type { World } from "./world";
 
@@ -16,10 +17,16 @@ function checkOwned(world: World, id: unknown, issuer: number): Check {
   return world.store.owner[id] === issuer ? null : "wrongOwner";
 }
 
+function checkUnit(world: World, id: unknown, issuer: number): Check {
+  const problem = checkOwned(world, id, issuer);
+  if (problem) return problem;
+  return isIndex(id) && world.store.kind[id] === EntityKind.unit ? null : "unknownUnit";
+}
+
 function checkUnits(world: World, ids: unknown, issuer: number): Check {
   if (!Array.isArray(ids) || ids.length === 0) return "malformedCommand";
   for (const id of ids) {
-    const problem = checkOwned(world, id, issuer);
+    const problem = checkUnit(world, id, issuer);
     if (problem) return problem;
   }
   return null;

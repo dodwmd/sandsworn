@@ -12,7 +12,7 @@ export function makeSim(
   width = 8,
   height = 8,
 ): { sim: Sim; mine: number; mine2: number; theirs: number } {
-  const sim = new Sim(createWorld({ width, height, seed: 7, players }));
+  const sim = new Sim(createWorld({ width, height, seed: 7, players }), new Int32Array(0));
   const spawn = (owner: number, x: number): number =>
     spawnEntity(sim.world, { def: 3, kind: 1, owner, x, y: 5, hp: 90 });
   return { sim, mine: spawn(0, 11), mine2: spawn(0, 12), theirs: spawn(1, 13) };

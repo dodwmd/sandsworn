@@ -1,4 +1,4 @@
-type NumericArray = Int32Array | Uint8Array | Int8Array;
+type NumericArray = Int32Array | Uint16Array | Uint8Array | Int8Array;
 
 export class EntityStore {
   readonly aliveFlags: Uint8Array;
@@ -18,7 +18,7 @@ export class EntityStore {
   readonly state: Uint8Array;
   readonly timer: Int32Array;
   readonly stepping: Uint8Array;
-  readonly blockedTicks: Uint8Array;
+  readonly blockedTicks: Uint16Array;
   readonly repaths: Uint8Array;
 
   private readonly resetFields: NumericArray[];
@@ -43,7 +43,7 @@ export class EntityStore {
     this.state = new Uint8Array(capacity);
     this.timer = new Int32Array(capacity);
     this.stepping = new Uint8Array(capacity);
-    this.blockedTicks = new Uint8Array(capacity);
+    this.blockedTicks = new Uint16Array(capacity);
     this.repaths = new Uint8Array(capacity);
     this.resetFields = [
       this.def,

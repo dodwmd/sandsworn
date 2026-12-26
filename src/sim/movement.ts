@@ -1,27 +1,34 @@
 import { Occupancy, stepOrigin } from "./avoidance";
+import { DeadlockBreaker } from "./deadlock";
+import { EntityKind } from "./entityKind";
 import { ONE, fmul, fromInt, fsqrt, toInt } from "./fixed";
+import { NEAREST_FREE_RADIUS } from "./goals";
 import { findNearestFree } from "./nearestFree";
-import { findPath, type Point } from "./pathfinding";
-import { Order, isMovingOrder } from "./orders";
+import { findPath, type PathResult, type Point } from "./pathfinding";
+import { Order, Stepping, isMovingOrder } from "./orderState";
 import type { World } from "./world";
 
 const SQRT_TWO = fsqrt(fromInt(2));
 const SQRT_HALF = fsqrt(ONE >> 1);
 const BLOCK_PATIENCE = 3;
 const MAX_REPATHS = 4;
-const NEAREST_FREE_RADIUS = 8;
+const GIVE_UP_TICKS = 1200;
+export const PLANS_PER_TICK = 16;
 
 class Mover {
+  private plansLeft = PLANS_PER_TICK;
+  private readonly breaker: DeadlockBreaker;
+
   constructor(
     private readonly world: World,
     private readonly occupancy: Occupancy,
     private readonly speeds: Int32Array,
-  ) {}
+  ) {
+    this.breaker = new DeadlockBreaker(world, occupancy);
+  }
 
   update(id: number): void {
-    const { store } = this.world;
-    if (store.stepping[id] === 0 && !isMovingOrder(store.order[id])) return;
-    this.run(id, this.speedOf(id));
+    if (this.world.store.kind[id] === EntityKind.unit) this.run(id, this.speedOf(id));
   }
 
   private speedOf(id: number): number {
@@ -33,17 +40,14 @@ class Mover {
     const { stepping } = this.world.store;
     let remaining = budget;
     while (remaining > 0) {
-      if (stepping[id] === 0 && !this.prepare(id)) return;
+      if (stepping[id] === Stepping.Idle && !this.prepare(id)) return;
       remaining = this.travel(id, remaining);
     }
   }
 
   private prepare(id: number): boolean {
     const { store, paths } = this.world;
-    if (!isMovingOrder(store.order[id])) {
-      paths.clear(id);
-      return false;
-    }
+    if (!isMovingOrder(store.order[id])) return false;
     if (this.reachedGoal(id)) return this.finish(id);
     if (!paths.has(id) && !this.plan(id)) return false;
     return this.reachedGoal(id) ? this.finish(id) : this.beginStep(id);
@@ -62,49 +66,68 @@ class Mover {
   }
 
   private finish(id: number): false {
-    const { store, paths } = this.world;
-    store.order[id] = Order.Idle;
-    store.repaths[id] = 0;
-    store.blockedTicks[id] = 0;
-    paths.clear(id);
+    this.world.store.order[id] = Order.Idle;
+    this.world.paths.clear(id);
     return false;
   }
 
   private plan(id: number): boolean {
-    const { grid, paths } = this.world;
-    const blocked = this.occupancy.blockedFor(id, this.world.store.repaths[id] > 0);
-    const result = findPath(grid, this.tileOf(id), this.goalOf(id), { blocked });
-    if (!result.reachable) return this.finish(id);
-    paths.assign(id, result.steps);
+    if (this.plansLeft === 0) return false;
+    this.plansLeft--;
+    const goal = this.goalOf(id);
+    const route = goal ? this.route(id, goal) : null;
+    if (!route?.reachable) return this.finish(id);
+    this.world.paths.assign(id, route.steps);
     return true;
   }
 
-  private goalOf(id: number): Point {
+  private goalOf(id: number): Point | null {
     const { store, grid } = this.world;
     const destination = { x: store.destX[id], y: store.destY[id] };
-    if (this.occupancy.isFreeFor(id, destination.x, destination.y)) return destination;
-    const blocked = this.occupancy.blockedFor(id, store.repaths[id] > 0);
-    return findNearestFree(grid, destination, blocked, NEAREST_FREE_RADIUS) ?? destination;
+    const parked = this.occupancy.parkedBlockers(id);
+    return findNearestFree(grid, destination, parked, NEAREST_FREE_RADIUS);
+  }
+
+  private route(id: number, goal: Point): PathResult {
+    const blocked = this.occupancy.parkedBlockers(id);
+    return findPath(this.world.grid, this.tileOf(id), goal, { blocked, closest: true });
   }
 
   private beginStep(id: number): boolean {
     const { store, paths } = this.world;
     const next = paths.next(id);
-    if (!this.occupancy.isFreeFor(id, next.x, next.y)) return this.onBlocked(id);
+    const obstacle = this.obstacleOnStep(id, next);
+    if (obstacle) return this.onBlocked(id, obstacle);
     this.occupancy.claim(id, next.x, next.y);
-    store.stepping[id] = 1;
+    store.stepping[id] = Stepping.Moving;
     store.blockedTicks[id] = 0;
     return true;
   }
 
-  private onBlocked(id: number): boolean {
+  private obstacleOnStep(id: number, next: Point): Point | null {
+    if (!this.occupancy.isFreeFor(id, next.x, next.y)) return next;
+    const from = this.tileOf(id);
+    if (next.x === from.x || next.y === from.y) return null;
+    const parked = this.occupancy.parkedBlockers(id);
+    const sides = [
+      { x: next.x, y: from.y },
+      { x: from.x, y: next.y },
+    ];
+    return sides.find(({ x, y }) => parked(x, y)) ?? null;
+  }
+
+  private onBlocked(id: number, obstacle: Point): boolean {
     const { store, paths } = this.world;
     store.blockedTicks[id]++;
-    if (store.blockedTicks[id] < BLOCK_PATIENCE) return false;
-    store.blockedTicks[id] = 0;
-    if (store.repaths[id] >= MAX_REPATHS) return this.finish(id);
-    store.repaths[id]++;
-    paths.clear(id);
+    const waited = store.blockedTicks[id];
+    if (waited >= GIVE_UP_TICKS) return this.finish(id);
+    if (waited % BLOCK_PATIENCE !== 0) return false;
+    const owner = this.occupancy.ownerAt(obstacle.x, obstacle.y);
+    if (this.occupancy.isParked(owner)) {
+      if (store.repaths[id] >= MAX_REPATHS) return this.finish(id);
+      store.repaths[id]++;
+      paths.clear(id);
+    } else this.breaker.breakRing(id);
     return false;
   }
 
@@ -132,8 +155,8 @@ class Mover {
     store.y[id] = fromInt(target.y);
     this.occupancy.release(id, origin.x, origin.y);
     paths.advance(id);
-    if (store.stepping[id] === 2) paths.clear(id);
-    store.stepping[id] = 0;
+    if (store.stepping[id] === Stepping.ThenReplan) paths.clear(id);
+    store.stepping[id] = Stepping.Idle;
     if (isMovingOrder(store.order[id]) && this.reachedGoal(id)) this.finish(id);
   }
 }

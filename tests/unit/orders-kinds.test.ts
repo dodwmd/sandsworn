@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Order } from "../../src/sim/orders";
+import { Order } from "../../src/sim/orderState";
 import { spawnEntity } from "../../src/sim/world";
 import { makeSim, order, tile, unit } from "./support/orderFixture";
 import { rejections } from "./sim-fixture";

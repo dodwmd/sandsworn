@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ONE, toInt } from "../../src/sim/fixed";
-import { Order } from "../../src/sim/orders";
+import { Order } from "../../src/sim/orderState";
 import { despawnEntity } from "../../src/sim/world";
 import type { Sim } from "../../src/sim/tick";
 import {

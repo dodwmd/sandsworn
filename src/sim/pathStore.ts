@@ -36,6 +36,14 @@ export class PathStore {
     this.cursor[id]++;
   }
 
+  cursorOf(id: number): number {
+    return this.cursor[id];
+  }
+
+  entriesByAscendingId(): [number, Int32Array][] {
+    return [...this.tiles].sort(([first], [second]) => first - second);
+  }
+
   clear(id: number): void {
     this.tiles.delete(id);
     this.cursor[id] = 0;

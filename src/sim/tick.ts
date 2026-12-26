@@ -25,9 +25,9 @@ export class Sim {
 
   constructor(
     readonly world: World,
-    unitSpeeds?: Int32Array,
+    unitSpeeds: Int32Array,
   ) {
-    if (unitSpeeds) this.systems.push(createMovementSystem(unitSpeeds));
+    this.systems.push(createMovementSystem(unitSpeeds));
   }
 
   get log(): LoggedCommand[] {

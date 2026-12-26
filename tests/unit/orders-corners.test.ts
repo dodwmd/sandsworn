@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Order } from "../../src/sim/orders";
+import { Order } from "../../src/sim/orderState";
 import { makeSim, order, tile, unit } from "./support/orderFixture";
 
 describe("diagonal steps at execution time", () => {

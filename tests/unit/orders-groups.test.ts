@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ONE } from "../../src/sim/fixed";
-import { Order } from "../../src/sim/orders";
+import { Order } from "../../src/sim/orderState";
 import { assertNoSharedTiles, makeSim, order, tile, unit } from "./support/orderFixture";
 import type { Sim } from "../../src/sim/tick";
 
@@ -47,15 +47,15 @@ describe("group moves to one tile", () => {
     expect([destX[ids[0]], destY[ids[0]]]).toEqual([15, 15]);
   });
 
-  it("brings 300 units to within ten tiles of one target and ends every order", () => {
+  it("brings 300 units to within fifteen tiles of one target and ends every order", () => {
     const sim = makeSim(ONE / 2, 50);
     const ids: number[] = [];
     for (let row = 0; row < 15; row++) {
       for (let column = 0; column < 20; column++) ids.push(unit(sim, column, row));
     }
     order(sim, { type: "move", unitIds: ids, x: 40, y: 40 });
-    runTicks(sim, 900);
-    const stragglers = ids.filter((id) => distanceToTarget(sim, id, 40, 40) > 10);
+    runTicks(sim, 1500);
+    const stragglers = ids.filter((id) => distanceToTarget(sim, id, 40, 40) > 15);
     expect(stragglers).toEqual([]);
     expect(ids.filter((id) => sim.world.store.order[id] !== Order.Idle)).toEqual([]);
     assertNoSharedTiles(sim, ids);

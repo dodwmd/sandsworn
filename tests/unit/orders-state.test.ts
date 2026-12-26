@@ -85,3 +85,48 @@ describe("nearest free goal", () => {
     expect(sim.world.store.order[mover]).toBe(Order.Idle);
   });
 });
+
+describe("goals with no room", () => {
+  it("keeps the ordered tile for units beyond the free tiles of a tiny map", () => {
+    const sim = makeSim(ONE, 3);
+    const ids = Array.from({ length: 11 }, (_, index) =>
+      unit(sim, index % 3, Math.floor(index / 3) % 3),
+    );
+    order(sim, { type: "move", unitIds: ids, x: 1, y: 1 });
+    sim.step();
+    const { destX, destY } = sim.world.store;
+    const goals = ids.map((id) => `${String(destX[id])},${String(destY[id])}`);
+    expect(new Set(goals).size).toBe(9);
+    expect(goals.slice(9)).toEqual(["1,1", "1,1"]);
+  });
+
+  it("gives up when every tile within reach of the destination is taken", () => {
+    const sim = makeSim(ONE, 40);
+    const holders: number[] = [];
+    for (let y = 14; y <= 38; y++) {
+      for (let x = 14; x <= 38; x++) holders.push(unit(sim, x, y));
+    }
+    order(sim, { type: "holdPosition", unitIds: holders });
+    const mover = unit(sim, 0, 0);
+    order(sim, { type: "move", unitIds: [mover], x: 26, y: 26 });
+    sim.step();
+    expect(sim.world.store.order[mover]).toBe(Order.Idle);
+    expect(tile(sim, mover)).toEqual([0, 0]);
+  });
+});
+
+describe("repeated orders mid-step", () => {
+  it("keeps the step finishing when a second order arrives before it ends", () => {
+    const sim = makeSim(ONE / 4);
+    const id = unit(sim, 0, 0);
+    order(sim, { type: "move", unitIds: [id], x: 6, y: 0 });
+    sim.step();
+    order(sim, { type: "move", unitIds: [id], x: 0, y: 3 });
+    sim.step();
+    order(sim, { type: "move", unitIds: [id], x: 3, y: 3 });
+    sim.step();
+    expect(sim.world.store.stepping[id]).toBe(Stepping.ThenReplan);
+    for (let tick = 0; tick < 60; tick++) sim.step();
+    expect(tile(sim, id)).toEqual([3, 3]);
+  });
+});
