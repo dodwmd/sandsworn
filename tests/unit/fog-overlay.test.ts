@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EXPLORED_ALPHA, HIDDEN_ALPHA, VISIBLE_ALPHA, fogOverlay } from "../../src/render/fog";
-import { EXPLORED, HIDDEN, VISIBLE } from "../../src/sim/fog";
+import { EXPLORED, HIDDEN, VISIBLE } from "../../src/shared/fogState";
 
 const WIDTH = 3;
 const HEIGHT = 2;
@@ -46,6 +46,12 @@ describe("fogOverlay", () => {
 
   it("is deterministic", () => {
     expect(fogOverlay(states(), WIDTH, HEIGHT)).toEqual(fogOverlay(states(), WIDTH, HEIGHT));
+  });
+
+  it("rejects a negative state code instead of wrapping to the last entry", () => {
+    const bad = new Int8Array(states());
+    bad[4] = -1;
+    expect(() => fogOverlay(bad as unknown as Uint8Array, WIDTH, HEIGHT)).toThrow(RangeError);
   });
 
   it.each([3, 255])("rejects unknown state code %i", (code) => {
