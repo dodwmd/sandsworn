@@ -30,8 +30,8 @@
 - [x] T019 Implement `src/sim/commands.ts` and `src/sim/tick.ts` (`Sim` class: submit, step, snapshot)
 - [x] T020 [P] Failing A* tests (typed grid, fixed-point costs) and implement `src/sim/pathfinding.ts` (existing float A* tests kept as base)
 - [x] T020a [P] Replace the A* open list with a typed binary heap `src/sim/nodeHeap.ts` (tests in `tests/unit/nodeHeap.test.ts`, `tests/unit/pathfindingHeap.test.ts`)
-- [ ] T021 [P] Failing determinism/replay test (record commands, replay, compare hash) in `tests/integration/replay.test.ts`
-- [ ] T022 Implement `src/sim/hash.ts` and make T021 pass
+- [x] T021 [P] Failing determinism/replay test (record commands, replay, compare hash) in `tests/integration/replay.test.ts`
+- [x] T022 Implement `src/sim/hash.ts` and make T021 pass
 - [ ] T023 [P] Web worker host `src/worker/sim.worker.ts` + `src/game/simClient.ts` with message protocol (contracts/sim-api.md) and snapshot interpolation tests in `tests/unit/interp.test.ts` (protocol.ts, simClient.ts and interp.test.ts exist; `src/worker` pending)
 
 ## Phase 3: US1 Complete level loop (P1) 🎯 MVP
