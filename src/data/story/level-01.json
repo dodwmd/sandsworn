@@ -1,0 +1,80 @@
+[
+  {
+    "id": "level-01-meridian-briefing",
+    "levelId": "level-01",
+    "factionId": "meridian",
+    "kind": "briefing",
+    "title": "Charter Line, Cinder Basin",
+    "speaker": "Marshal Orsolya Venn",
+    "paragraphs": [
+      "The Meridian Combine did not come to Cinder Basin for the view. Beneath the dust lies a seam of glint thick enough to run our foundries for a decade, and the charter says it is ours to lift.",
+      "Build the refinery first, then the harvesters, then the wall. Every crawler that leaves the yard will be counted, every crate logged. Order is the only thing that has ever held back the sand.",
+      "The Tessarine Clans have watched this basin for generations and will not welcome a survey. Expect raiders at the ridgeline and a slow bleed on our convoys. Hold the line, fill the silos, and clear the basin."
+    ]
+  },
+  {
+    "id": "level-01-meridian-debrief-win",
+    "levelId": "level-01",
+    "factionId": "meridian",
+    "kind": "debrief-win",
+    "title": "The Basin Is Ledgered",
+    "speaker": "Marshal Orsolya Venn",
+    "paragraphs": [
+      "The silos are full and the ridgeline is quiet. The Combine will record Cinder Basin as a clean first quarter, and the foundries will burn bright tonight.",
+      "Do not mistake silence for surrender. Survey drones have found a second seam far to the east, beyond the Hollow Reach, guarded by clans who now know our methods.",
+      "Rest the crews and refit the yard. The next chapter opens when the convoys roll toward the Hollow Reach."
+    ]
+  },
+  {
+    "id": "level-01-meridian-debrief-lose",
+    "levelId": "level-01",
+    "factionId": "meridian",
+    "kind": "debrief-lose",
+    "title": "Charter Suspended",
+    "speaker": "Marshal Orsolya Venn",
+    "paragraphs": [
+      "The yard is cinders and the harvesters are scrap. The board has suspended the Cinder Basin charter and wants an account of every lost crawler.",
+      "Failure is data. We learned where the raiders strike, how fast the dust closes over a wreck, and which silo line was too thin to hold.",
+      "Reload the survey, tighten the perimeter, and try again. The charter will be reissued to a marshal who finishes the job."
+    ]
+  },
+  {
+    "id": "level-01-tessarine-briefing",
+    "levelId": "level-01",
+    "factionId": "tessarine",
+    "kind": "briefing",
+    "title": "Smoke on the Ridge",
+    "speaker": "Kestrel Ahn-Dura",
+    "paragraphs": [
+      "Listen, riders of the Tessarine Clans. The Combine has staked its iron markers across Cinder Basin, and the glint beneath our wells is theirs in their ledgers.",
+      "We do not hold walls. We hold the wind, the sand at night, and the paths no map has drawn. Strike their harvesters when the heat shimmer hides us, then vanish before their guns turn.",
+      "Take what glint you can carry and burn what you cannot. A refinery that starves is only a loud tent. Make the basin cost them more than it gives."
+    ]
+  },
+  {
+    "id": "level-01-tessarine-debrief-win",
+    "levelId": "level-01",
+    "factionId": "tessarine",
+    "kind": "debrief-win",
+    "title": "The Basin Runs Dry for Them",
+    "speaker": "Kestrel Ahn-Dura",
+    "paragraphs": [
+      "Their crawlers lie cold and their marker poles are kindling for our fires. The elders will sing of this night at every camp from here to the salt flats.",
+      "But the Combine does not forget. Scouts speak of iron columns gathering at the Hollow Reach, where the wells are deep and the cover is thin.",
+      "Share the water, mend the saddles, and sleep lightly. The next chapter is written on the road east."
+    ]
+  },
+  {
+    "id": "level-01-tessarine-debrief-lose",
+    "levelId": "level-01",
+    "factionId": "tessarine",
+    "kind": "debrief-lose",
+    "title": "Scattered Under the Smoke",
+    "speaker": "Kestrel Ahn-Dura",
+    "paragraphs": [
+      "The camp is broken and the riders are scattered across the ridges. The Combine's walls now stand where our wells once were.",
+      "A clan that survives can always gather again. Count the lost, carry their names, and remember how the iron line closed so quickly.",
+      "Regroup at the old cairns and try again. The wind still favours those who move first."
+    ]
+  }
+]
