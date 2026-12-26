@@ -1,10 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { EXPLORED, Fog, HIDDEN, VISIBLE } from "../../src/sim/fog";
+import { EXPLORED, Fog, HIDDEN, VISIBLE, type FogState } from "../../src/sim/fog";
+
+const snapshot = (fog: Fog, player: number, width: number, height: number): FogState[] =>
+  Array.from({ length: width * height }, (_, i) =>
+    fog.stateAt(player, i % width, Math.floor(i / width)),
+  );
+
+const circleSnapshot = (
+  width: number,
+  height: number,
+  viewers: { x: number; y: number; radius: number }[],
+): FogState[] =>
+  Array.from({ length: width * height }, (_, i) => {
+    const x = i % width;
+    const y = Math.floor(i / width);
+    const inside = viewers.some((v) => (x - v.x) ** 2 + (y - v.y) ** 2 <= v.radius ** 2);
+    return inside ? VISIBLE : HIDDEN;
+  });
 
 describe("Fog", () => {
   it("marks cells inside the radius visible", () => {
     const fog = new Fog(10, 10, 1);
-    fog.update([{ x: 5, y: 5, radius: 2 }]);
+    fog.update(0, [{ x: 5, y: 5, radius: 2 }]);
     expect(fog.stateAt(0, 5, 5)).toBe(VISIBLE);
     expect(fog.stateAt(0, 7, 5)).toBe(VISIBLE);
     expect(fog.isVisible(0, 5, 6)).toBe(true);
@@ -12,33 +29,57 @@ describe("Fog", () => {
 
   it("uses integer squared distance so corners outside the circle stay hidden", () => {
     const fog = new Fog(10, 10, 1);
-    fog.update([{ x: 5, y: 5, radius: 2 }]);
+    fog.update(0, [{ x: 5, y: 5, radius: 2 }]);
     expect(fog.stateAt(0, 7, 7)).toBe(HIDDEN);
     expect(fog.stateAt(0, 8, 5)).toBe(HIDDEN);
   });
 
-  it("turns cells explored once the viewer leaves", () => {
+  it("turns cells explored once the viewer leaves and keeps them explored", () => {
     const fog = new Fog(10, 10, 1);
-    fog.update([{ x: 2, y: 2, radius: 1 }]);
-    fog.update([{ x: 8, y: 8, radius: 1 }]);
+    fog.update(0, [{ x: 2, y: 2, radius: 1 }]);
+    fog.update(0, [{ x: 8, y: 8, radius: 1 }]);
     expect(fog.stateAt(0, 2, 2)).toBe(EXPLORED);
     expect(fog.isVisible(0, 2, 2)).toBe(false);
     expect(fog.stateAt(0, 8, 8)).toBe(VISIBLE);
+    fog.update(0, [{ x: 8, y: 8, radius: 1 }]);
+    expect(fog.stateAt(0, 2, 2)).toBe(EXPLORED);
+    expect(fog.stateAt(0, 8, 8)).toBe(VISIBLE);
+  });
+
+  it("keeps a cell visible across consecutive updates that both cover it", () => {
+    const fog = new Fog(10, 10, 1);
+    fog.update(0, [{ x: 4, y: 4, radius: 2 }]);
+    fog.update(0, [{ x: 5, y: 4, radius: 2 }]);
+    expect(fog.stateAt(0, 5, 4)).toBe(VISIBLE);
+    expect(fog.stateAt(0, 3, 4)).toBe(VISIBLE);
+    expect(fog.stateAt(0, 2, 4)).toBe(EXPLORED);
   });
 
   it("keeps never-seen cells hidden", () => {
     const fog = new Fog(10, 10, 1);
-    fog.update([{ x: 2, y: 2, radius: 1 }]);
+    fog.update(0, [{ x: 2, y: 2, radius: 1 }]);
     expect(fog.stateAt(0, 9, 9)).toBe(HIDDEN);
   });
 
-  it("clips vision at grid edges", () => {
+  it("clips vision at left, right and bottom edges without wrapping rows", () => {
+    const viewers = [
+      { x: 0, y: 0, radius: 3 },
+      { x: 3, y: 0, radius: 3 },
+      { x: 0, y: 3, radius: 3 },
+    ];
+    for (const viewer of viewers) {
+      const fog = new Fog(4, 4, 1);
+      fog.update(0, [viewer]);
+      expect(snapshot(fog, 0, 4, 4)).toEqual(circleSnapshot(4, 4, [viewer]));
+    }
     const fog = new Fog(4, 4, 1);
-    fog.update([{ x: 0, y: 0, radius: 3 }]);
-    expect(fog.stateAt(0, 0, 0)).toBe(VISIBLE);
-    expect(fog.stateAt(0, 3, 0)).toBe(VISIBLE);
-    expect(fog.stateAt(0, 4, 0)).toBe(HIDDEN);
-    expect(fog.stateAt(0, -1, 0)).toBe(HIDDEN);
+    fog.update(0, [{ x: 0, y: 0, radius: 3 }]);
+    expect(fog.stateAt(0, 3, 1)).toBe(HIDDEN);
+    const right = new Fog(4, 4, 1);
+    right.update(0, [{ x: 3, y: 0, radius: 3 }]);
+    expect(right.stateAt(0, 0, 1)).toBe(HIDDEN);
+    expect(right.stateAt(0, 4, 0)).toBe(HIDDEN);
+    expect(right.stateAt(0, -1, 0)).toBe(HIDDEN);
   });
 
   it("is deterministic", () => {
@@ -48,15 +89,35 @@ describe("Fog", () => {
     ];
     const a = new Fog(10, 10, 1);
     const b = new Fog(10, 10, 1);
-    a.update(viewers);
-    b.update(viewers);
-    expect(a.cells(0)).toEqual(b.cells(0));
+    a.update(0, viewers);
+    b.update(0, viewers);
+    expect(snapshot(a, 0, 10, 10)).toEqual(snapshot(b, 0, 10, 10));
   });
 
   it("tracks players independently", () => {
     const fog = new Fog(6, 6, 2);
-    fog.update([{ x: 1, y: 1, radius: 1 }], 1);
+    fog.update(1, [{ x: 1, y: 1, radius: 1 }]);
     expect(fog.isVisible(1, 1, 1)).toBe(true);
     expect(fog.isVisible(0, 1, 1)).toBe(false);
+  });
+
+  it("leaves other players untouched when one player updates", () => {
+    const fog = new Fog(6, 6, 2);
+    fog.update(1, [{ x: 1, y: 1, radius: 1 }]);
+    fog.update(0, [{ x: 4, y: 4, radius: 1 }]);
+    expect(fog.stateAt(1, 1, 1)).toBe(VISIBLE);
+    expect(fog.stateAt(0, 4, 4)).toBe(VISIBLE);
+  });
+
+  it("rejects unknown players", () => {
+    const fog = new Fog(6, 6, 2);
+    expect(() => {
+      fog.update(2, []);
+    }).toThrow(RangeError);
+    expect(() => {
+      fog.update(-1, []);
+    }).toThrow(RangeError);
+    expect(() => fog.stateAt(2, 0, 0)).toThrow(RangeError);
+    expect(() => fog.stateAt(-1, 0, 0)).toThrow(RangeError);
   });
 });

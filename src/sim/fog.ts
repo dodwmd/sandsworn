@@ -1,6 +1,8 @@
-export const HIDDEN = 0;
-export const EXPLORED = 1;
-export const VISIBLE = 2;
+export const HIDDEN = 0 as const;
+export const EXPLORED = 1 as const;
+export const VISIBLE = 2 as const;
+
+export type FogState = typeof HIDDEN | typeof EXPLORED | typeof VISIBLE;
 
 export interface Viewer {
   x: number;
@@ -19,7 +21,7 @@ export class Fog {
     this.grids = Array.from({ length: playerCount }, () => new Uint8Array(width * height));
   }
 
-  update(viewers: readonly Viewer[], player = 0): void {
+  update(player: number, viewers: readonly Viewer[]): void {
     const cells = this.cells(player);
     for (let i = 0; i < cells.length; i++) {
       if (cells[i] === VISIBLE) cells[i] = EXPLORED;
@@ -27,16 +29,16 @@ export class Fog {
     for (const viewer of viewers) this.reveal(cells, viewer);
   }
 
-  cells(player: number): Uint8Array {
+  private cells(player: number): Uint8Array {
     if (player < 0 || player >= this.grids.length) {
       throw new RangeError(`unknown player ${String(player)}`);
     }
     return this.grids[player];
   }
 
-  stateAt(player: number, x: number, y: number): number {
+  stateAt(player: number, x: number, y: number): FogState {
     if (!this.inBounds(x, y)) return HIDDEN;
-    return this.cells(player)[y * this.width + x] ?? HIDDEN;
+    return this.cells(player)[y * this.width + x] as FogState;
   }
 
   isVisible(player: number, x: number, y: number): boolean {
