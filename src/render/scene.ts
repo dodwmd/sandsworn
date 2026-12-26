@@ -23,6 +23,7 @@ export interface GameScene {
   readonly camera: ArcRotateCamera;
   readonly terrain: Mesh;
   readonly light: HemisphericLight;
+  readonly step: (seconds: number) => void;
   setSlabs(terrain: Uint8Array, slab: Uint8Array): void;
   dispose(): void;
 }
@@ -45,7 +46,7 @@ function assembleScene(options: GameSceneOptions, scene: Scene): GameScene {
   const light = createSun(scene);
   const rts = createRtsCamera(scene, { width, height });
   const mesh = createTerrainMesh(scene, geometry);
-  const unbindInput = bindCameraInput(rts, canvas);
+  const input = bindCameraInput(rts, canvas);
   let disposed = false;
   return {
     scene,
@@ -53,6 +54,9 @@ function assembleScene(options: GameSceneOptions, scene: Scene): GameScene {
     camera: rts.camera,
     terrain: mesh,
     light,
+    step: (seconds) => {
+      input.step(seconds);
+    },
     setSlabs: (nextTerrain, nextSlab) => {
       if (disposed) throw new Error("scene disposed");
       updateSlabs(mesh, nextTerrain, nextSlab);
@@ -60,7 +64,7 @@ function assembleScene(options: GameSceneOptions, scene: Scene): GameScene {
     dispose: () => {
       if (disposed) return;
       disposed = true;
-      unbindInput();
+      input.dispose();
       scene.dispose();
     },
   };

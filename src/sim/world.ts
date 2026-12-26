@@ -1,9 +1,12 @@
 import type { RejectReason } from "./commands";
 import { EntityStore } from "./entities";
+import { PathStore } from "./pathStore";
+import { createProductionState, type ProductionState } from "./production-state";
 import { Rng } from "./rng";
 import { Grid, type Terrain } from "./terrain";
 
 export const ENTITY_CAPACITY = 4096;
+export const MAX_SUPPLIES = 0x7fffffff;
 
 export type SimEvent =
   | { type: "wyrmWarning"; x: number; y: number }
@@ -43,10 +46,12 @@ export interface EntitySpawn {
 export interface World {
   grid: Grid;
   store: EntityStore;
+  paths: PathStore;
   players: Player[];
   tick: number;
   rngState: number;
   events: SimEvent[];
+  production: ProductionState;
 }
 
 function applyTiles(grid: Grid, tiles: readonly Terrain[]): void {
@@ -64,10 +69,12 @@ export function createWorld(init: WorldInit): World {
   return {
     grid,
     store: new EntityStore(ENTITY_CAPACITY),
+    paths: new PathStore(ENTITY_CAPACITY, init.width),
     players: init.players.map((player) => ({ ...player })),
     tick: 0,
     rngState: new Rng(init.seed).state,
     events: [],
+    production: createProductionState(),
   };
 }
 
@@ -84,6 +91,7 @@ export function spawnEntity(world: World, spawn: EntitySpawn): number {
 
 export function despawnEntity(world: World, id: number): void {
   world.store.free(id);
+  world.paths.clear(id);
 }
 
 export function drainEvents(world: World): SimEvent[] {

@@ -53,18 +53,18 @@ describe("edge panning input binding", () => {
     fire(target, "pointermove", { offsetX: x, offsetY: y, pointerType });
   };
   it("pans at key speed for a frame with the pointer in a band", () => {
-    const { canvas, scene, rts } = setup();
+    const { canvas, step, rts } = setup();
     const { targetX, targetZ, zoom } = rts.state;
     move(canvas, 799, 300);
-    scene.render();
+    step();
     expect(rts.state.targetX - targetX).toBeCloseTo(PAN_SPEED_PER_ZOOM * zoom * 0.1);
     expect(rts.state.targetZ).toBe(targetZ);
   });
   it("pans left and forward at the top left corner at normalised speed", () => {
-    const { canvas, scene, rts } = setup();
+    const { canvas, step, rts } = setup();
     const { zoom } = rts.state;
     move(canvas, 0, 0);
-    scene.render();
+    step();
     expect(32 - rts.state.targetX).toBeGreaterThan(0);
     expect(rts.state.targetZ - 24).toBeGreaterThan(0);
     expect(Math.hypot(rts.state.targetX - 32, rts.state.targetZ - 24)).toBeCloseTo(
@@ -72,80 +72,80 @@ describe("edge panning input binding", () => {
     );
   });
   it("pans back at the bottom edge", () => {
-    const { canvas, scene, rts } = setup();
+    const { canvas, step, rts } = setup();
     move(canvas, 400, 599);
-    scene.render();
+    step();
     expect(rts.state.targetZ).toBeLessThan(24);
   });
   it("scales with zoom", () => {
     const travel = (zoomDelta: number): number => {
-      const { canvas, scene, rts } = setup();
+      const { canvas, step, rts } = setup();
       rts.state = applyZoom(rts.state, zoomDelta);
       move(canvas, 0, 300);
-      scene.render();
+      step();
       return 32 - rts.state.targetX;
     };
     expect(travel(1000)).toBeGreaterThan(travel(-1000) * 5);
   });
   it("stops when the pointer leaves the band", () => {
-    const { canvas, scene, rts } = setup();
+    const { canvas, step, rts } = setup();
     move(canvas, 0, 300);
     move(canvas, EDGE_PAN_MARGIN, 300);
-    scene.render();
+    step();
     expect(rts.state.targetX).toBe(32);
   });
   it("stops when the pointer leaves the canvas", () => {
-    const { canvas, scene, rts } = setup();
+    const { canvas, step, rts } = setup();
     move(canvas, 0, 300);
     fire(canvas, "pointerleave", {});
-    scene.render();
+    step();
     expect(rts.state.targetX).toBe(32);
   });
   it("stops on window blur", () => {
-    const { win, canvas, scene, rts } = setup();
+    const { win, canvas, step, rts } = setup();
     move(canvas, 0, 300);
     fire(win, "blur", {});
-    scene.render();
+    step();
     expect(rts.state.targetX).toBe(32);
   });
   it("reads the canvas size when the frame runs", () => {
-    const { canvas, scene, rts } = setup();
+    const { canvas, step, rts } = setup();
     move(canvas, 399, 100);
     Object.assign(canvas, { clientWidth: 400, clientHeight: 200 });
-    scene.render();
+    step();
     expect(rts.state.targetX).toBeGreaterThan(32);
     expect(rts.state.targetZ).toBe(24);
   });
   it("stops after unbind", () => {
-    const { canvas, scene, rts, unbind } = setup();
+    const { canvas, step, rts, unbind } = setup();
     move(canvas, 0, 300);
     unbind();
-    scene.render();
+    step();
     move(canvas, 0, 300);
-    scene.render();
+    step();
     expect(rts.state.targetX).toBe(32);
   });
   it.each(["touch", "pen"])("does not pan for %s pointers", (pointerType) => {
-    const { canvas, scene, rts } = setup();
+    const { canvas, step, rts } = setup();
     move(canvas, 0, 300, pointerType);
-    scene.render();
+    step();
     expect(rts.state.targetX).toBe(32);
   });
   it("stops panning when a touch pointer follows the mouse", () => {
-    const { canvas, scene, rts } = setup();
+    const { canvas, step, rts } = setup();
     move(canvas, 0, 300);
     move(canvas, 0, 300, "touch");
-    scene.render();
+    step();
     expect(rts.state.targetX).toBe(32);
   });
   it("does not edge pan during a middle button drag and resumes after", () => {
-    const { win, canvas, scene, rts } = setup();
+    const { win, canvas, step, rts } = setup();
     fire(canvas, "mousedown", { button: 1 });
     move(canvas, 0, 300);
-    scene.render();
+    step();
     expect(rts.state.targetX).toBe(32);
     fire(win, "mouseup", {});
-    scene.render();
+    step();
     expect(rts.state.targetX).toBeLessThan(32);
   });
 });

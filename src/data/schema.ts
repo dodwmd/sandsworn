@@ -4,7 +4,7 @@
  * - speed, storm speed: thousandths of a tile per tick (1000 = 1 tile/tick)
  * - range, sight:       thousandths of a tile (3000 = 3 tiles)
  * - width, storm width, glintFields.radius, map and footprint sizes: whole tiles
- * - cooldown, buildTime, warnTicks, startTick, wave tick: simulation ticks
+ * - cooldown, buildTime, warnTicks, startTick, wave tick, waveGraceTicks: simulation ticks
  * - harvest.rate:       resource units per tick; harvest.capacity, lift.capacity,
  *                       glintFields.amount: whole resource units / carried units
  * - refine.unloadRate: carried units unloaded per tick; refine.creditsPerUnit: supplies per unit
@@ -14,15 +14,26 @@
  * - cost, hp, damage, power: whole numbers
  */
 import { z } from "zod";
+import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
+import { MAX_BUILD_TIME, MAX_COST, MAX_HP } from "./limits";
 
 const nonEmpty = z.string().min(1);
-const idList = z.array(nonEmpty);
+export const DefIdSchema = z
+  .string()
+  .regex(
+    DEF_ID_PATTERN,
+    `id must be lowercase letters, digits and hyphens, start with a letter, at most ${String(MAX_DEF_ID_LENGTH)} characters`,
+  );
+const idList = z.array(DefIdSchema);
 const signedInt = z.number().int();
 const count = signedInt.nonnegative();
 const positive = signedInt.positive();
 const degrees = signedInt.min(0).lt(360);
 const perMilleRecord = z.record(z.string(), signedInt);
 const point = z.strictObject({ x: count, y: count });
+const cost = count.max(MAX_COST);
+const buildTime = count.max(MAX_BUILD_TIME);
+const hitPoints = positive.max(MAX_HP);
 
 export const StructureFunctionSchema = z.enum([
   "yard",
@@ -54,7 +65,7 @@ export const WeaponDefSchema = z.strictObject({
 });
 
 export const FactionDefSchema = z.strictObject({
-  id: nonEmpty,
+  id: DefIdSchema,
   name: nonEmpty,
   description: z.string(),
   playStyle: z.string(),
@@ -66,28 +77,28 @@ export const FactionDefSchema = z.strictObject({
 });
 
 export const StructureDefSchema = z.strictObject({
-  id: nonEmpty,
+  id: DefIdSchema,
   name: nonEmpty,
   footprint: z.strictObject({ w: positive, h: positive }),
-  cost: count,
-  buildTime: count,
-  hp: positive,
+  cost,
+  buildTime,
+  hp: hitPoints,
   power: signedInt,
   requires: idList,
   function: StructureFunctionSchema,
   produces: idList,
   refine: z.strictObject({ unloadRate: positive, creditsPerUnit: positive }).optional(),
   weapon: WeaponDefSchema.optional(),
-  factionOnly: nonEmpty.optional(),
+  factionOnly: DefIdSchema.optional(),
 });
 
 export const UnitDefSchema = z.strictObject({
-  id: nonEmpty,
+  id: DefIdSchema,
   name: nonEmpty,
   class: UnitClassSchema,
-  cost: count,
-  buildTime: count,
-  hp: positive,
+  cost,
+  buildTime,
+  hp: hitPoints,
   speed: count,
   sight: count,
   weapon: WeaponDefSchema.optional(),
@@ -113,10 +124,11 @@ const GeneratedMapSchema = z.strictObject({
 const MapDefSchema = z.union([TiledMapSchema, GeneratedMapSchema]);
 
 const EnemyDefSchema = z.strictObject({
-  faction: nonEmpty,
+  faction: DefIdSchema,
   start: point,
   buildOrder: idList,
   waves: z.array(z.strictObject({ tick: count, units: idList })),
+  waveGraceTicks: count.optional(),
 });
 
 const GlintFieldSchema = z.strictObject({ x: count, y: count, radius: positive, amount: positive });
@@ -128,7 +140,7 @@ const WyrmsDefSchema = z.strictObject({
 });
 
 export const LevelDefSchema = z.strictObject({
-  id: nonEmpty,
+  id: DefIdSchema,
   name: nonEmpty,
   map: MapDefSchema,
   playerStart: point,
@@ -142,9 +154,9 @@ export const LevelDefSchema = z.strictObject({
 });
 
 export const StoryBeatSchema = z.strictObject({
-  id: nonEmpty,
-  levelId: nonEmpty,
-  factionId: nonEmpty,
+  id: DefIdSchema,
+  levelId: DefIdSchema,
+  factionId: DefIdSchema,
   kind: StoryBeatKindSchema,
   title: nonEmpty,
   paragraphs: z.array(z.string().min(1)).min(1),

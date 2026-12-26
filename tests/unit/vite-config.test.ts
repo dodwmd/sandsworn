@@ -48,6 +48,13 @@ describe("vite production config", () => {
     expect(matchesBabylonChunk(path)).toBe(true);
   });
 
+  it.each([
+    "/app/node_modules/@babylonjs/core/ShadersWGSL/default.fragment.js",
+    "/app/node_modules/.pnpm/@babylonjs+core@9.40.0/node_modules/@babylonjs/core/ShadersWGSL/ShadersInclude/a.js",
+  ])("keeps the WebGPU-only shaders in %s out of the eagerly loaded babylon chunk", (path) => {
+    expect(matchesBabylonChunk(path)).toBe(false);
+  });
+
   it.each(["/app/src/main.ts", "/app/src/render/camera.ts", "/app/node_modules/vite/client.js"])(
     "keeps %s out of the babylon chunk",
     (path) => {

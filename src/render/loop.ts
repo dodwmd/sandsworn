@@ -1,18 +1,28 @@
-import type { Engine } from "@babylonjs/core/Engines/engine";
+import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 import type { Scene } from "@babylonjs/core/scene";
+import { createFrameClock, monotonicNow, type NowMs } from "./frameClock";
 
-type LoopEngine = Pick<Engine, "runRenderLoop" | "stopRenderLoop" | "getDeltaTime">;
+type LoopEngine = Pick<AbstractEngine, "runRenderLoop" | "stopRenderLoop">;
 
-const MS_PER_SECOND = 1000;
+export interface FrameHandlers {
+  readonly onFrame: (deltaSeconds: number) => void;
+  readonly onError: (error: unknown) => void;
+}
 
 export function startRenderLoop(
   engine: LoopEngine,
   scene: Scene,
-  onFrame: (deltaSeconds: number) => void,
+  handlers: FrameHandlers,
+  now: NowMs = monotonicNow,
 ): () => void {
+  const tick = createFrameClock(now);
   const frame = (): void => {
-    onFrame(engine.getDeltaTime() / MS_PER_SECOND);
-    scene.render();
+    try {
+      handlers.onFrame(tick());
+      scene.render();
+    } catch (error) {
+      handlers.onError(error);
+    }
   };
   engine.runRenderLoop(frame);
   return () => {
@@ -21,7 +31,7 @@ export function startRenderLoop(
 }
 
 export function bindResize(
-  engine: Pick<Engine, "resize">,
+  engine: Pick<AbstractEngine, "resize">,
   target: EventTarget = window,
 ): () => void {
   const onResize = (): void => {

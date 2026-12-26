@@ -1,0 +1,101 @@
+import type { StructureDef, UnitDef } from "../data/schema";
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export type AiCommand =
+  | { type: "queueStructure"; player: number; structureId: string }
+  | { type: "placeStructure"; player: number; structureId: string; x: number; y: number }
+  | { type: "queueUnit"; player: number; producerId: number; unitId: string }
+  | { type: "harvest"; unitIds: number[]; x: number; y: number }
+  | { type: "attackMove"; unitIds: number[]; x: number; y: number };
+
+type UnitActivity = "idle" | "harvesting" | "busy";
+
+export interface OwnedStructure extends Point {
+  id: number;
+  defId: string;
+}
+
+export interface OwnedUnit extends Point {
+  id: number;
+  defId: string;
+  activity: UnitActivity;
+}
+
+interface VisibleEnemyStructure extends Point {
+  id: number;
+  defId: string;
+}
+
+interface ReadyStructure {
+  id: number;
+  defId: string;
+}
+
+export interface PendingItem {
+  id?: number;
+  defId: string;
+  remaining: number;
+}
+
+export interface AiMemory {
+  readonly launchedWaves: number;
+}
+
+export const EMPTY_AI_MEMORY: AiMemory = { launchedWaves: 0 };
+
+export interface AiPlan {
+  commands: AiCommand[];
+  memory: AiMemory;
+}
+
+/**
+ * Rules the sim adapter must satisfy:
+ * - supplies already excludes amounts spent on in-progress items; each pending
+ *   entry carries only the cost still to be deducted, so the AI never guesses
+ *   what the sim took;
+ * - every readyStructures entry is also listed in pendingStructures by defId
+ *   with remaining 0 (fully paid, waiting for placement);
+ * - placementSites is keyed by ready structure id;
+ * - points are whole tile numbers inside the map;
+ * - glintSites are already filtered by fog of war;
+ * - attackMove and harvest make a unit leave the idle activity;
+ * - a newly produced unit is idle until it gets an order (a rally point move
+ *   must not report it busy, or stocking queues extras forever).
+ */
+export interface AiSnapshot {
+  player: number;
+  supplies: number;
+  structures: OwnedStructure[];
+  units: OwnedUnit[];
+  pendingStructures: PendingItem[];
+  readyStructures: ReadyStructure[];
+  pendingUnits: PendingItem[];
+  placementSites: Partial<Record<number, Point>>;
+  glintSites: Point[];
+  visibleEnemyStructures: VisibleEnemyStructure[];
+}
+
+export interface WaveConfig {
+  tick: number;
+  units: string[];
+}
+
+export interface EnemyConfig {
+  buildOrder: string[];
+  waves: WaveConfig[];
+  structures: Pick<StructureDef, "id" | "cost" | "requires" | "function" | "produces">[];
+  units: Pick<UnitDef, "id" | "cost" | "class">[];
+  attackTarget: Point;
+  /**
+   * Non-negative safe integer set by `enemyConfigFromLevel`: ticks after a wave's
+   * tick before a partial force may launch. Any other value falls back to
+   * DEFAULT_WAVE_GRACE_TICKS.
+   */
+  readonly graceTicks: number;
+}
+
+export const DEFAULT_WAVE_GRACE_TICKS = 600;

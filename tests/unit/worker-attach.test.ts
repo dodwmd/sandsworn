@@ -1,0 +1,123 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  attachSimHost,
+  intervalSchedule,
+  WAKE_INTERVAL_MS,
+  type WorkerScope,
+} from "../../src/worker/attach";
+import { SIM_STEP_MS } from "../../src/worker/stepLoop";
+import {
+  fakeClock,
+  fakeScheduler,
+  initMessage,
+  makeTestSim,
+  recordingPort,
+} from "./support/workerFixtures";
+
+function scope(): WorkerScope & ReturnType<typeof recordingPort> {
+  const port = recordingPort();
+  return Object.assign(port, { onmessage: null as WorkerScope["onmessage"] });
+}
+
+function attach(clock = fakeClock()): {
+  target: ReturnType<typeof scope>;
+  scheduler: ReturnType<typeof fakeScheduler>;
+  clock: ReturnType<typeof fakeClock>;
+  dispose: () => void;
+} {
+  const target = scope();
+  const scheduler = fakeScheduler();
+  const dispose = attachSimHost(target, {
+    now: clock.now,
+    schedule: scheduler.schedule,
+    createSim: makeTestSim,
+  });
+  return { target, scheduler, clock, dispose };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("attachSimHost", () => {
+  it("schedules one wake every 25 ms and steps on the injected clock", () => {
+    const { target, scheduler, clock } = attach();
+    expect(scheduler.intervals).toEqual([25]);
+    expect(WAKE_INTERVAL_MS).toBe(25);
+    target.onmessage?.({ data: initMessage });
+    for (let i = 0; i < 4; i++) {
+      clock.advance(SIM_STEP_MS);
+      scheduler.fire();
+    }
+    expect(target.snapshots().map((s) => s.tick)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("routes malformed input to an error message", () => {
+    const { target } = attach();
+    target.onmessage?.({ data: 42 });
+    expect(target.posted.map((p) => p.message.type)).toEqual(["error"]);
+  });
+
+  it("cancels the schedule and detaches on dispose", () => {
+    const { target, scheduler, clock, dispose } = attach();
+    target.onmessage?.({ data: initMessage });
+    dispose();
+    clock.advance(SIM_STEP_MS * 3);
+    scheduler.fire();
+    expect(scheduler.cancelled).toBe(1);
+    expect(target.onmessage).toBeNull();
+    expect(target.posted).toEqual([]);
+  });
+
+  it("ignores a message delivered to a handler captured before dispose", () => {
+    const { target, dispose } = attach();
+    const handler = target.onmessage;
+    dispose();
+    handler?.({ data: 42 });
+    expect(target.posted).toEqual([]);
+  });
+});
+
+describe("worker entry file", () => {
+  it("runs level-01 on performance.now and the global interval timer", async () => {
+    const target = scope();
+    vi.stubGlobal("self", target);
+    let wake: (() => void) | undefined;
+    const setTimer = vi.spyOn(globalThis, "setInterval").mockImplementation(((
+      callback: () => void,
+    ) => {
+      wake = callback;
+      return 7;
+    }) as unknown as typeof setInterval);
+    const clearTimer = vi.spyOn(globalThis, "clearInterval").mockImplementation(() => undefined);
+    let time = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => time);
+    vi.spyOn(Date, "now").mockImplementation(() => {
+      throw new Error("the worker must not read the wall clock");
+    });
+    vi.resetModules();
+    await import("../../src/worker/sim.worker");
+    expect(setTimer).toHaveBeenCalledWith(expect.any(Function), WAKE_INTERVAL_MS);
+    target.onmessage?.({
+      data: { type: "init", level: "level-01", factions: ["meridian", "tessarine"], seed: 3 },
+    });
+    time += SIM_STEP_MS;
+    wake?.();
+    expect(target.snapshots().map((s) => s.tick)).toEqual([1]);
+    expect(clearTimer).not.toHaveBeenCalled();
+  });
+});
+
+describe("intervalSchedule", () => {
+  it("fires on the interval until cancelled", () => {
+    vi.useFakeTimers();
+    let fired = 0;
+    const cancel = intervalSchedule(() => fired++, 10);
+    vi.advanceTimersByTime(35);
+    cancel();
+    vi.advanceTimersByTime(100);
+    vi.useRealTimers();
+    expect(fired).toBe(3);
+  });
+});

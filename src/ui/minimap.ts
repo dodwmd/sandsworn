@@ -1,3 +1,5 @@
+import { HIDDEN, VISIBLE } from "../shared/fogState";
+
 export interface Size {
   readonly width: number;
   readonly height: number;
@@ -28,8 +30,6 @@ export interface MinimapInput {
   readonly ownerColors: readonly Rgb[];
 }
 
-const FOG_HIDDEN = 0;
-const FOG_VISIBLE = 2;
 const TERRAIN_COLORS: readonly Rgb[] = [
   [214, 183, 118],
   [110, 96, 86],
@@ -98,10 +98,10 @@ function paintCell(
   out: Uint8ClampedArray,
   offset: number,
 ): void {
-  const fog = input.fog[index] ?? FOG_HIDDEN;
+  const fog = input.fog[index] ?? HIDDEN;
   const base = TERRAIN_COLORS[input.terrain[index] ?? 0] ?? FALLBACK_COLOR;
-  if (fog === FOG_HIDDEN) putPixel(out, offset, BLACK, 0);
-  else putPixel(out, offset, base, fog === FOG_VISIBLE ? 0 : 1);
+  if (fog === HIDDEN) putPixel(out, offset, BLACK, 0);
+  else putPixel(out, offset, base, fog === VISIBLE ? 0 : 1);
 }
 
 const ownerColor = (colors: readonly (Rgb | undefined)[], owner: number): Rgb | undefined =>
@@ -109,7 +109,7 @@ const ownerColor = (colors: readonly (Rgb | undefined)[], owner: number): Rgb | 
 
 function isDrawn(input: MinimapInput, entity: MinimapEntity): boolean {
   if (entity.owner === input.viewerOwner) return true;
-  return input.fog[cellIndex(entityCell(entity), input.map)] === FOG_VISIBLE;
+  return input.fog[cellIndex(entityCell(entity), input.map)] === VISIBLE;
 }
 
 function columnCells(input: MinimapInput): Int32Array {

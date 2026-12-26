@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { Command } from "../../src/sim/commands";
 import { makeSim, rejections } from "./sim-fixture";
 
 interface Probe {
@@ -42,7 +41,7 @@ describe.each(idFields)("$name", ({ build }) => {
 
   it("accepts a plain non-negative integer", () => {
     const { sim, mine } = makeSim();
-    sim.submit(build(4, mine) as Command, 0);
+    sim.submit(build(4, mine), 0);
     expect(sim.step()).toEqual([]);
     expect(sim.log).toHaveLength(1);
   });
@@ -52,9 +51,9 @@ describe("mixed batches", () => {
   it("never log anything that JSON cannot serialise", () => {
     const { sim, mine } = makeSim();
     for (const { build } of idFields) {
-      for (const [, value] of badValues) sim.submit(build(value, mine) as Command, 0);
-      sim.submit(build(undefined, mine) as Command, 0);
-      sim.submit(build(3, mine) as Command, 0);
+      for (const [, value] of badValues) sim.submit(build(value, mine), 0);
+      sim.submit(build(undefined, mine), 0);
+      sim.submit(build(3, mine), 0);
     }
     const events = sim.step();
     expect(events.every((e) => e.type === "commandRejected")).toBe(true);

@@ -3,6 +3,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { bindCameraInput, createRtsCamera } from "../../../src/render/camera";
 
+const DEFAULT_STEP_SECONDS = 0.1;
 export const cameraBounds = { width: 64, height: 48 };
 
 export interface CameraFixture {
@@ -10,6 +11,7 @@ export interface CameraFixture {
   canvas: HTMLCanvasElement;
   scene: Scene;
   rts: ReturnType<typeof createRtsCamera>;
+  step: (seconds?: number) => void;
   unbind: () => void;
 }
 
@@ -27,8 +29,19 @@ export function setupCameraFixture(): CameraFixture {
     clientHeight: 600,
   }) as unknown as HTMLCanvasElement;
   const engine = new NullEngine();
-  vi.spyOn(engine, "getDeltaTime").mockReturnValue(100);
   const scene = new Scene(engine);
   const rts = createRtsCamera(scene, cameraBounds);
-  return { win, canvas, scene, rts, unbind: bindCameraInput(rts, canvas) };
+  const input = bindCameraInput(rts, canvas);
+  return {
+    win,
+    canvas,
+    scene,
+    rts,
+    step: (seconds = DEFAULT_STEP_SECONDS) => {
+      input.step(seconds);
+    },
+    unbind: () => {
+      input.dispose();
+    },
+  };
 }

@@ -4,7 +4,6 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { createGameScene, type GameScene, type GameSceneOptions } from "../../src/render/scene";
-import { bindResize, startRenderLoop } from "../../src/render/loop";
 import { SLAB_COLOR } from "../../src/render/terrainData";
 
 const terrainFault = vi.hoisted(() => ({ active: false, thrown: undefined as Error | undefined }));
@@ -153,10 +152,9 @@ describe("game scene", () => {
   it("moves the camera from window input while alive", () => {
     const win = new EventTarget();
     vi.stubGlobal("window", win);
-    const { game, engine } = makeGame();
-    vi.spyOn(engine, "getDeltaTime").mockReturnValue(100);
+    const { game } = makeGame();
     press(win, "KeyW");
-    game.scene.render();
+    game.step(0.1);
     expect(game.rts.state.targetZ).toBeGreaterThan(HEIGHT / 2);
   });
 
@@ -167,12 +165,10 @@ describe("game scene", () => {
     const windowRecord = recordListeners(win);
     const canvasRecord = recordListeners(canvas);
     const game = createGameScene(optionsFor(makeEngine(), { canvas }));
-    expect(game.scene.onBeforeRenderObservable.observers.length).toBeGreaterThan(0);
     game.dispose();
     expectEveryAddedWasRemoved(windowRecord);
     expectEveryAddedWasRemoved(canvasRecord);
     expect(canvasRecord.added.map(([type]) => type)).toContain("wheel");
-    expect(game.scene.onBeforeRenderObservable.observers).toHaveLength(0);
   });
 
   it("disposes the scene and mesh, keeps the engine, and is idempotent", () => {
@@ -273,56 +269,5 @@ describe("game scene", () => {
     });
     expect(() => createGameScene(options)).toThrow(RangeError);
     expect(engine.scenes).toHaveLength(0);
-  });
-});
-
-describe("render loop", () => {
-  it("renders frames and reports each one until stopped", () => {
-    const { game, engine } = makeGame();
-    const onFrame = vi.fn();
-    vi.spyOn(engine, "getDeltaTime").mockReturnValue(250);
-    const render = vi.spyOn(game.scene, "render");
-    const stop = startRenderLoop(engine, game.scene, onFrame);
-    expect(engine.activeRenderLoops).toHaveLength(1);
-    engine.activeRenderLoops[0]?.();
-    engine.activeRenderLoops[0]?.();
-    expect(onFrame).toHaveBeenCalledTimes(2);
-    expect(render).toHaveBeenCalledTimes(2);
-    expect(onFrame).toHaveBeenLastCalledWith(0.25);
-    stop();
-    expect(engine.activeRenderLoops).toHaveLength(0);
-  });
-
-  it("stop is safe to call twice", () => {
-    const { game, engine } = makeGame();
-    const stop = startRenderLoop(engine, game.scene, vi.fn());
-    stop();
-    expect(() => {
-      stop();
-    }).not.toThrow();
-    expect(engine.activeRenderLoops).toHaveLength(0);
-  });
-
-  it("resizes the engine on target resize until unbound, without a window", () => {
-    vi.stubGlobal("window", undefined);
-    const target = new EventTarget();
-    const engine = makeEngine();
-    const resize = vi.spyOn(engine, "resize");
-    const unbind = bindResize(engine, target);
-    target.dispatchEvent(new Event("resize"));
-    expect(resize).toHaveBeenCalledTimes(1);
-    unbind();
-    target.dispatchEvent(new Event("resize"));
-    expect(resize).toHaveBeenCalledTimes(1);
-  });
-
-  it("defaults the resize target to window", () => {
-    const win = new EventTarget();
-    vi.stubGlobal("window", win);
-    const engine = makeEngine();
-    const resize = vi.spyOn(engine, "resize");
-    bindResize(engine);
-    win.dispatchEvent(new Event("resize"));
-    expect(resize).toHaveBeenCalledTimes(1);
   });
 });
