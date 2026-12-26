@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SimHost } from "../../src/worker/host";
-import { LOCAL_PLAYER } from "../../src/worker/host";
+import { LOCAL_PLAYER, SimHost } from "../../src/worker/host";
 import type { Sim } from "../../src/sim/tick";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import {
