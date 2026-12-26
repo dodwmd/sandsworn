@@ -168,7 +168,9 @@ describe("path detection", () => {
 
   it("ignores globs, placeholders, identifiers and spaced code", () => {
     expect(
-      pathsIn("`src/**/*.ts` `src/<name>.ts` `*` `Sim` `make test` `StructureDef.power`"),
+      pathsIn(
+        "`src/**/*.ts` `src/*/rng.ts` `src/**.ts` `src/<name>.ts` `*` `Sim` `make test` `StructureDef.power`",
+      ),
     ).toEqual([]);
   });
 });
@@ -224,6 +226,7 @@ describe("missingPaths", () => {
   const root = mkdtempSync(resolve(tmpdir(), "tasks-doc-"));
   mkdirSync(resolve(root, "src/sim"), { recursive: true });
   writeFileSync(resolve(root, "src/sim/present.ts"), "");
+  writeFileSync(resolve(root, "src/sim/other.js"), "");
   afterAll(() => {
     rmSync(root, { recursive: true, force: true });
   });
