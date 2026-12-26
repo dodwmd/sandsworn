@@ -16,7 +16,8 @@ import {
   tilesWith,
 } from "./support/wyrmFixture";
 
-const STRENGTH = 4;
+const STRENGTH = 7;
+const AT = { x: 5, y: 2 };
 
 function emitterSim(tiles = tilesWith([])): Sim {
   const world = createWorld({ width: SIZE, height: SIZE, seed: 1, players: [], tiles });
@@ -42,12 +43,13 @@ describe("vibration emitter", () => {
 
   it("emits at the tile of a moving ground unit and fades with distance", () => {
     const sim = emitterSim();
-    moving(sim, spawnPrey(sim, 5, 5));
+    moving(sim, spawnPrey(sim, AT.x, AT.y));
     sim.step();
     const { vibration } = sim.world;
-    expect(vibration.at(5, 5)).toBe(STRENGTH);
-    expect(vibration.at(6, 5)).toBe(STRENGTH - 1);
-    expect(vibration.at(5, 5 + STRENGTH)).toBe(0);
+    expect(vibration.at(AT.x, AT.y)).toBe(STRENGTH);
+    expect(vibration.at(AT.y, AT.x)).toBeLessThan(STRENGTH);
+    expect(vibration.at(AT.x + 1, AT.y)).toBe(STRENGTH - 1);
+    expect(vibration.at(AT.x, AT.y + 1)).toBe(STRENGTH - 1);
   });
 
   it("stays silent for a unit that is standing still", () => {
@@ -81,27 +83,28 @@ describe("vibration emitter", () => {
     const sim = emitterSim();
     const id = moving(sim, spawnPrey(sim, 5, 5));
     sim.world.store.x[id] = fromInt(6) - 1;
+    sim.world.store.y[id] = fromInt(3) - 1;
     sim.step();
-    expect(sim.world.vibration.at(5, 5)).toBe(STRENGTH);
+    expect(sim.world.vibration.at(5, 2)).toBe(STRENGTH);
   });
 
   it("decays by one each tick once the unit stops, before the next emission", () => {
     const sim = emitterSim();
-    const id = moving(sim, spawnPrey(sim, 5, 5));
+    const id = moving(sim, spawnPrey(sim, AT.x, AT.y));
     sim.step();
     sim.world.store.stepping[id] = Stepping.Idle;
     sim.step();
-    expect(sim.world.vibration.at(5, 5)).toBe(STRENGTH - 1);
+    expect(sim.world.vibration.at(AT.x, AT.y)).toBe(STRENGTH - 1);
     sim.step();
-    expect(sim.world.vibration.at(5, 5)).toBe(STRENGTH - 2);
+    expect(sim.world.vibration.at(AT.x, AT.y)).toBe(STRENGTH - 2);
   });
 
   it("adds the emission of several movers", () => {
     const sim = emitterSim();
-    moving(sim, spawnPrey(sim, 5, 5));
-    moving(sim, spawnPrey(sim, 5, 5));
+    moving(sim, spawnPrey(sim, AT.x, AT.y));
+    moving(sim, spawnPrey(sim, AT.x, AT.y));
     sim.step();
-    expect(sim.world.vibration.at(5, 5)).toBe(2 * STRENGTH);
+    expect(sim.world.vibration.at(AT.x, AT.y)).toBe(2 * STRENGTH);
   });
 
   it("makes the world hash depend on what was emitted", () => {

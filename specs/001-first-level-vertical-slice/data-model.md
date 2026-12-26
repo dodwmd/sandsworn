@@ -20,7 +20,7 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
 - **Structure/Unit entity**: `id`, `def`, `owner`, `x,y`, `hp`, `order`, `path`, `cooldown`, `cargo?`, `carriedBy?`.
   - `x,y` are 16.16 fixed-point tile coordinates of the entity's top-left tile: write `fromInt(tile)`, read `toInt(store.x[id])` (`src/sim/fixed.ts`). Rally points and command `x`,`y` are whole tiles.
   - `def` is an index into one table built by `createDefLookup` (`src/sim/defs.ts`): every structure in `structures.json` order first (0 to S-1), then every unit in `units.json` order (S to S+U-1). `structureAt(index)` and `unitAt(index)` answer for their own range only; `structure(id).index` and `unit(id).index` give the index. Every system (production, movement, economy) uses this one lookup; no system may number definitions another way.
-- **Wyrm entity**: `id`, `x,y`, `state` (`roam|hunt|surface|submerge`), `targetId?`, `timer`.
+- **Wyrm entity**: `id`, `x,y`, `state` (`roam|hunt|surface|submerge`), `targetId?`, `timer`. The `timer` column is currently the `wyrmWarning` latch (0 silent, 1 warned); a later surface/submerge timer (research R5) needs its own column. `cooldown` holds the devour cooldown in ticks.
 - **Vibration map**: per-tile intensity with decay; a hashed `World` field (`world.vibration`), written each tick by the emitter system (moving ground units on sand add `rules.moveVibration`).
 - **Storm**: `id`, `warnTicks`, `startTick`, `dir`, `speed`, `width`, `damage`.
 - **Visibility**: per-player `Uint8Array` (0 hidden, 1 explored, 2 visible).

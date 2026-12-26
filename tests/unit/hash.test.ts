@@ -141,6 +141,8 @@ describe("hashWorld vibration state", () => {
     const before = hashWorld(world);
     world.vibration.emit(1, 1, 5);
     expect(hashWorld(world)).not.toBe(before);
+    world.vibration.cells.fill(0);
+    expect(hashWorld(world)).toBe(before);
   });
 
   it("distinguishes the same total vibration in different cells", () => {

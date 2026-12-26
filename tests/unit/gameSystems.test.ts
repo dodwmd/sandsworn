@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rawGameContent } from "../../src/data/content";
+import { loadRules } from "../../src/data/rules";
+import rulesJson from "../../src/data/rules.json";
 import { loadGameData, type GameData } from "../../src/data/loader";
 import { createDefLookup } from "../../src/sim/defs";
 import { fromInt, toInt } from "../../src/sim/fixed";
@@ -8,6 +10,7 @@ import { Sim } from "../../src/sim/tick";
 import { WyrmState } from "../../src/sim/wyrmMove";
 import { createWorld } from "../../src/sim/world";
 import { requireLevel, spawnShipped, withUnitBuildTime } from "./support/shippedData";
+import { warningsForAssetAt, withWarningRange } from "./support/warningScenario";
 import { footprintRect, inside } from "./support/yardFixture";
 
 const data = loadGameData(rawGameContent);
@@ -22,12 +25,12 @@ const PARKED_DESTINATION = { x: 2, y: 3 };
 const SPAWN_AFTER_MOVEMENT = { x: 8, y: 3 };
 const TICK_LIMIT = 1000;
 
-function newSim(gameData: GameData = data): Sim {
+function newSim(gameData: GameData = data, level = requireLevel(gameData, "level-01")): Sim {
   const players = [
     { id: 0, factionId: "meridian", supplies: 5000, powerProduced: 0, powerUsed: 0, isAI: false },
   ];
   const sim = new Sim(createWorld({ width: 32, height: 32, seed: 1, players }));
-  installGameSystems(sim, gameData, requireLevel(gameData, "level-01"));
+  installGameSystems(sim, gameData, level);
   return sim;
 }
 
@@ -94,6 +97,15 @@ describe("installGameSystems", () => {
     expect(sim.world.vibration.strongest().value).toBeGreaterThan(0);
   });
 
+  it("gives a mover the shipped moveVibration at its tile after one step", () => {
+    const sim = newSim();
+    const walker = place(sim, "infantry", 5, 2);
+    sim.submit({ type: "move", unitIds: [walker], x: 12, y: 2 }, 0);
+    sim.step();
+    const x = toInt(sim.world.store.x[walker]);
+    expect(sim.world.vibration.at(x, 2)).toBe(loadRules(rulesJson).moveVibration);
+  });
+
   it("lets a wyrm hunt, and warn about, this tick's vibration (wyrms after vibration)", () => {
     const sim = newSim();
     const wyrm = place(sim, "sandwyrm", 10, 4);
@@ -103,6 +115,19 @@ describe("installGameSystems", () => {
     const events = sim.step();
     expect(sim.world.store.state[wyrm]).toBe(WyrmState.Hunt);
     expect(events).toContainEqual({ type: "wyrmWarning", x: 9, y: 4 });
+  });
+
+  it.each([
+    ["warns for an asset just inside the 12-tile range of level-01", 9, 1],
+    ["stays silent for an asset just outside the 12-tile range of level-01", 8, 0],
+  ])("%s", (_label, assetX, expected) => {
+    expect(warningsForAssetAt(newSim(), assetX)).toBe(expected);
+  });
+
+  it("follows the warning range of the level it is given, not a constant", () => {
+    const small = withWarningRange(requireLevel(data, "level-01"), 2000);
+    expect(warningsForAssetAt(newSim(data, small), 19)).toBe(1);
+    expect(warningsForAssetAt(newSim(data, small), 18)).toBe(0);
   });
 
   it("runs wyrms before production: a unit spawned next to a wyrm survives its spawn tick", () => {

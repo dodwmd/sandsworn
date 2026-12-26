@@ -37,6 +37,22 @@ describe("wyrm warning", () => {
     expect(warnings(sim.step())).toEqual([]);
   });
 
+  it.each([
+    ["x", 7, 6, 6, 6],
+    ["y below", 3, 10, 3, 9],
+    ["y above", 3, 2, 3, 3],
+  ])(
+    "range edge on %s: silent one tile past the range, warns exactly on it",
+    (_axis, outX, outY, inX, inY) => {
+      const outside = huntingRig();
+      spawnPrey(outside.sim, outX, outY);
+      expect(warnings(outside.sim.step())).toEqual([]);
+      const inside = huntingRig();
+      spawnPrey(inside.sim, inX, inY);
+      expect(warnings(inside.sim.step())).toHaveLength(1);
+    },
+  );
+
   it("is silent while roaming within range of an asset", () => {
     const { sim } = rig();
     spawnWyrm(sim, 2, 6);

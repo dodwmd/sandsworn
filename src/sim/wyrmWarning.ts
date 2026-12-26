@@ -15,7 +15,7 @@ function isPlayerAsset(world: World, id: number): boolean {
 
 function hasPlayerAssetWithin(world: World, wyrm: number, range: number): boolean {
   for (const id of world.store.alive()) {
-    if (id !== wyrm && isPlayerAsset(world, id) && chebyshev(world, wyrm, id) <= range) return true;
+    if (isPlayerAsset(world, id) && chebyshev(world, wyrm, id) <= range) return true;
   }
   return false;
 }

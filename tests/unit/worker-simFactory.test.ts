@@ -8,6 +8,8 @@ import { ONE } from "../../src/sim/fixed";
 import { Rng } from "../../src/sim/rng";
 import { spawnEntity } from "../../src/sim/world";
 import { SimHost } from "../../src/worker/host";
+import type { Sim } from "../../src/sim/tick";
+import { warningsForAssetAt, withWarningRange } from "./support/warningScenario";
 import { requireLevel } from "./support/shippedData";
 import { recordingPort } from "./support/workerFixtures";
 import { createSimFromInit, createSimFromLevel } from "../../src/worker/simFactory";
@@ -82,6 +84,27 @@ describe("createSimFromInit", () => {
     expect(() =>
       createSimFromLevel({ type: "init", level: "gen", factions: ["a"], seed: 1 }, generated),
     ).toThrow("level 'gen' uses a generated map");
+  });
+});
+
+describe("createSimFromLevel warning range", () => {
+  const sand = {
+    width: 32,
+    height: 32,
+    tiles: Array.from({ length: 1024 }, () => "sand" as const),
+  };
+  const init = { type: "init", level: "level-01", factions: ["meridian"], seed: 1 } as const;
+  const build = (thousandths: number): Sim =>
+    createSimFromLevel(init, {
+      ...withWarningRange(shippedLevel(), thousandths),
+      map: sand,
+    });
+
+  it.each([
+    ["warns when the asset is inside the level's range", 12_000, 1],
+    ["stays silent when the level's range is smaller", 1000, 0],
+  ])("%s", (_label, range, expected) => {
+    expect(warningsForAssetAt(build(range), 9)).toBe(expected);
   });
 });
 
