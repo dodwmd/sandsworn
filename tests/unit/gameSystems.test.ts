@@ -10,7 +10,11 @@ import { withUnitBuildTime } from "./support/shippedData";
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
-const BUILD_TIMES = [90, 150];
+const BUILD_TIMES: [string, number | undefined][] = [
+  ["90", 90],
+  ["150", 150],
+  ["the shipped value", undefined],
+];
 const PARKED_ON_EXIT = { x: 8, y: 3 };
 const PARKED_DESTINATION = { x: 2, y: 3 };
 const SPAWN_AFTER_MOVEMENT = { x: 8, y: 3 };
@@ -61,9 +65,9 @@ describe("installGameSystems", () => {
     expect(sim.fog).toBeDefined();
   });
 
-  it.each([...BUILD_TIMES, undefined])(
+  it.each(BUILD_TIMES)(
     "runs movement before production at build time %s: a unit spawns onto the tiles left after this tick's movement",
-    (buildTime) => {
+    (_label, buildTime) => {
       const gameData = buildTime ? withUnitBuildTime(data, "infantry", buildTime) : data;
       const sim = newSim(gameData);
       place(sim, "power", 1, 1);
