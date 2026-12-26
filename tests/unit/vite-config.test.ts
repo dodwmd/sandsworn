@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import config from "../../vite.config";
+import { importsBareBabylonCore } from "./support/bareBabylonImport";
 
 const build = config.build;
 
@@ -23,8 +24,11 @@ describe("vite production config", () => {
     expect(config.base).toBe("./");
   });
 
-  it("targets es2022 to match the tsconfig", () => {
-    expect(build?.target).toBe("es2022");
+  it("targets the same ES version as the tsconfig", () => {
+    const tsconfig = JSON.parse(readFileSync("tsconfig.json", "utf8")) as {
+      compilerOptions: { target: string };
+    };
+    expect(String(build?.target).toLowerCase()).toBe(tsconfig.compilerOptions.target.toLowerCase());
   });
 
   it("emits workers as ES modules for new Worker(url, { type: module })", () => {
@@ -63,16 +67,41 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-describe("babylon imports", () => {
-  const bareImport = /from\s+["']@babylonjs\/core["']/;
+describe("bare babylon import matcher", () => {
+  it.each([
+    ['import { Scene } from "@babylonjs/core";', "static double quotes"],
+    ["import { Scene } from '@babylonjs/core';", "static single quotes"],
+    ['import type { Scene } from "@babylonjs/core";', "type import"],
+    ['export * from "@babylonjs/core";', "export star"],
+    ['export { Scene } from "@babylonjs/core";', "named re-export"],
+    ['const core = await import("@babylonjs/core");', "dynamic import"],
+    ['import "@babylonjs/core";', "side-effect import"],
+    ['import {\n  Scene,\n  Mesh,\n} from\n  "@babylonjs/core";', "multi-line"],
+    ['import { Scene } from "@babylonjs/core/index";', "explicit index"],
+    ['// import { Scene } from "@babylonjs/core";', "commented-out import (flagged on purpose)"],
+  ])("flags %s (%s)", (source) => {
+    expect(importsBareBabylonCore(source)).toBe(true);
+  });
 
+  it.each([
+    'import { Scene } from "@babylonjs/core/scene";',
+    'import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";',
+    'await import("@babylonjs/core/scene");',
+    'import "@babylonjs/core/Engines/engine";',
+    'import { X } from "@babylonjs/coreish";',
+  ])("allows deep path %s", (source) => {
+    expect(importsBareBabylonCore(source)).toBe(false);
+  });
+});
+
+describe("babylon imports", () => {
   it("scans a non-empty src tree", () => {
     expect(sourceFiles("src").length).toBeGreaterThan(0);
   });
 
   it("uses deep paths only so tree-shaking works", () => {
     const offenders = sourceFiles("src").filter((file) =>
-      bareImport.test(readFileSync(file, "utf8")),
+      importsBareBabylonCore(readFileSync(file, "utf8")),
     );
     expect(offenders).toEqual([]);
   });
