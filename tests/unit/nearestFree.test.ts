@@ -67,8 +67,72 @@ describe("findNearestFree", () => {
     expect(findNearestFree(wide(), { x: 4, y: 2 }, none, 0)).toEqual({ x: 4, y: 2 });
   });
 
-  it("returns null for a start outside the grid", () => {
-    expect(findNearestFree(wide(), { x: 20, y: 20 }, none, 3)).toBeNull();
+  it("returns null for a start outside the grid on every side", () => {
+    const outside = [
+      { x: -1, y: 2 },
+      { x: 9, y: 2 },
+      { x: 4, y: -1 },
+      { x: 4, y: 5 },
+      { x: 20, y: 20 },
+    ];
+    for (const from of outside) {
+      expect(findNearestFree(wide(), from, none, 16)).toBeNull();
+    }
+  });
+
+  it("returns null for a non-integer or non-finite start", () => {
+    const starts = [
+      { x: 4.5, y: 2 },
+      { x: 4, y: 2.5 },
+      { x: Number.NaN, y: 2 },
+      { x: 4, y: Number.NaN },
+      { x: Number.POSITIVE_INFINITY, y: 2 },
+      { x: 4, y: Number.NEGATIVE_INFINITY },
+    ];
+    for (const from of starts) {
+      expect(findNearestFree(wide(), from, none, 3)).toBeNull();
+    }
+  });
+
+  it("returns null for a NaN or negative maxRadius", () => {
+    expect(findNearestFree(wide(), { x: 4, y: 2 }, none, Number.NaN)).toBeNull();
+    expect(findNearestFree(wide(), { x: 4, y: 2 }, none, -1)).toBeNull();
+  });
+
+  it.each([2 ** 31, Number.POSITIVE_INFINITY, 2000])(
+    "tests each cell at most once on a fully blocked map with maxRadius %s",
+    (maxRadius) => {
+      const seen = new Set<string>();
+      let calls = 0;
+      const blocked = (x: number, y: number): boolean => {
+        calls++;
+        seen.add(`${x},${y}`);
+        return true;
+      };
+      expect(findNearestFree(wide(), { x: 4, y: 2 }, blocked, maxRadius)).toBeNull();
+      expect(calls).toBe(45);
+      expect(seen.size).toBe(45);
+    },
+  );
+
+  it("bounds the work for a huge radius when the start is free", () => {
+    let calls = 0;
+    const counting = (): boolean => {
+      calls++;
+      return false;
+    };
+    expect(findNearestFree(wide(), { x: 4, y: 2 }, counting, 2 ** 31)).toEqual({ x: 4, y: 2 });
+    expect(calls).toBe(1);
+  });
+
+  it("never asks about off-map cells", () => {
+    const grid = wide();
+    const inside = (x: number, y: number): boolean => {
+      expect(grid.inBounds(x, y)).toBe(true);
+      return true;
+    };
+    expect(findNearestFree(grid, { x: 0, y: 0 }, inside, 50)).toBeNull();
+    expect(findNearestFree(grid, { x: 8, y: 4 }, inside, 50)).toBeNull();
   });
 
   it("is deterministic across repeated calls", () => {

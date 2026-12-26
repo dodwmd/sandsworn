@@ -9,26 +9,42 @@ export function findNearestFree(
   isBlocked: Blocked,
   maxRadius: number,
 ): Point | null {
-  const isFree = (x: number, y: number): boolean => grid.inBounds(x, y) && !isBlocked(x, y);
-  for (let radius = 0; radius <= maxRadius; radius++) {
-    const found = firstFreeInRing(from, radius, isFree);
+  if (!Number.isInteger(from.x) || !Number.isInteger(from.y)) return null;
+  if (!grid.inBounds(from.x, from.y)) return null;
+  const limit = Math.min(maxRadius, farthestEdgeDistance(grid, from));
+  for (let radius = 0; radius <= limit; radius++) {
+    const found = firstFreeInRing(grid, from, radius, isBlocked);
     if (found) return found;
   }
   return null;
 }
 
-function firstFreeInRing(center: Point, radius: number, isFree: Blocked): Point | null {
-  for (let dy = -radius; dy <= radius; dy++) {
-    const y = center.y + dy;
-    for (const dx of columnOffsets(radius, Math.abs(dy) === radius)) {
-      if (isFree(center.x + dx, y)) return { x: center.x + dx, y };
+function farthestEdgeDistance(grid: Grid, from: Point): number {
+  return Math.max(from.x, grid.width - 1 - from.x, from.y, grid.height - 1 - from.y);
+}
+
+function firstFreeInRing(
+  grid: Grid,
+  center: Point,
+  radius: number,
+  isBlocked: Blocked,
+): Point | null {
+  const top = Math.max(0, center.y - radius);
+  const bottom = Math.min(grid.height - 1, center.y + radius);
+  for (let y = top; y <= bottom; y++) {
+    const fullRow = Math.abs(y - center.y) === radius;
+    for (const x of ringColumns(grid, center.x, radius, fullRow)) {
+      if (!isBlocked(x, y)) return { x, y };
     }
   }
   return null;
 }
 
-function columnOffsets(radius: number, fullRow: boolean): number[] {
-  if (radius === 0) return [0];
-  if (!fullRow) return [-radius, radius];
-  return Array.from({ length: 2 * radius + 1 }, (_, i) => i - radius);
+function ringColumns(grid: Grid, centerX: number, radius: number, fullRow: boolean): number[] {
+  const left = centerX - radius;
+  const right = centerX + radius;
+  if (!fullRow) return [left, right].filter((x) => grid.inBounds(x, 0));
+  const first = Math.max(0, left);
+  const last = Math.min(grid.width - 1, right);
+  return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i);
 }
