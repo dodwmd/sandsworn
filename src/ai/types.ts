@@ -98,5 +98,5 @@ export interface EnemyConfig {
   readonly graceTicks: number;
 }
 
-/** Supplied by the adapter until level files carry their own grace. */
+/** Used when a level omits enemy.waveGraceTicks. */
 export const DEFAULT_WAVE_GRACE_TICKS = 600;

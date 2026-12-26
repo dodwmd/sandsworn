@@ -18,6 +18,10 @@ hits any listed kind. Unit weapons are optional, so the wild sandwyrm has none (
 in the sim kills). The sandwyrm's movement speed is owned by the level (`wyrms.params`), and its
 unit `speed` is 0.
 
+Wave grace: `enemy.waveGraceTicks` is an optional non-negative integer, in ticks. A wave launches
+with whatever is idle once `tick >= wave.tick + waveGraceTicks`. When absent the AI uses
+`DEFAULT_WAVE_GRACE_TICKS` (600); `resolveWaveGraceTicks` in `src/ai/waveGrace.ts` applies that rule.
+
 Enemy affordability assumption: the enemy starts with the level's `startingSupplies` (there is no
 `enemy.startingSupplies` field yet, tracked with #92) and queues a harvester as soon as its
 factory exists. The pre-income prefix of the build order through the emplacement, plus that

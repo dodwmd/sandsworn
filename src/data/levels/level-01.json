@@ -9237,6 +9237,7 @@
       "emplacement",
       "tessarine-caravan-post"
     ],
+    "waveGraceTicks": 900,
     "waves": [
       { "tick": 6000, "units": ["infantry", "infantry", "scout-buggy", "scout-buggy"] },
       {

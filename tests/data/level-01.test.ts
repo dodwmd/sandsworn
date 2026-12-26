@@ -211,6 +211,12 @@ describe("level-01 enemy", () => {
     for (const id of level.enemy.buildOrder) expect(enemyFaction().structures).toContain(id);
   });
 
+  it("sets a wave grace of whole ticks", () => {
+    const grace = level.enemy.waveGraceTicks ?? 0;
+    expect(Number.isSafeInteger(grace)).toBe(true);
+    expect(grace).toBeGreaterThan(0);
+  });
+
   it("sends waves of units its house can train, rising in time and size", () => {
     const { waves } = level.enemy;
     expect(waves.length).toBeGreaterThanOrEqual(2);
