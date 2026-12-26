@@ -16,7 +16,8 @@ export type RejectReason =
   | "queueFull"
   | "notProducer"
   | "notReady"
-  | "unknownItem";
+  | "unknownItem"
+  | "tooManyCommands";
 
 export interface QueuedCommand {
   player: number;
@@ -30,16 +31,24 @@ export interface LoggedCommand {
   command: Command;
 }
 
+export const MAX_QUEUED_COMMANDS = 1024;
+
 export class CommandQueue {
   private pending: QueuedCommand[] = [];
+  private readonly overflowed = new Set<number>();
 
   push(entry: QueuedCommand): void {
-    this.pending.push(entry);
+    if (this.pending.length < MAX_QUEUED_COMMANDS) this.pending.push(entry);
+    else this.overflowed.add(entry.player);
   }
 
   drain(): QueuedCommand[] {
     const drained = this.pending;
+    for (const player of this.overflowed) {
+      drained.push({ player, command: null, rejection: "tooManyCommands" });
+    }
     this.pending = [];
+    this.overflowed.clear();
     return drained;
   }
 }

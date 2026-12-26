@@ -75,6 +75,7 @@ describe("Sim command bound", () => {
       sim.submit({ type: "move", unitIds: [mine], x: i % 8, y: 1 }, 0);
     }
     sim.step();
+    expect(sim.log).toHaveLength(MAX_QUEUED_COMMANDS);
     const xs = sim.log.map((logged) => (logged.command as { x: number }).x);
     expect(xs).toEqual(Array.from({ length: MAX_QUEUED_COMMANDS }, (_, i) => i % 8));
   });
