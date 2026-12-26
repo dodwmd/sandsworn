@@ -1,44 +1,54 @@
 import "@babylonjs/core/Culling/ray";
 import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
-import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { Camera } from "@babylonjs/core/Cameras/camera";
 import type { Scene } from "@babylonjs/core/scene";
+import type { CameraBounds } from "./cameraMath";
 import { rayGroundCell, type Cell } from "./picking";
 
-export interface MapSize {
-  width: number;
-  height: number;
-}
-
-export interface ScreenPosition {
+export interface CssPixelPosition {
   sx: number;
   sy: number;
 }
 
-export function cellAtScreen(scene: Scene, screen: ScreenPosition, map: MapSize): Cell | null {
-  scene.activeCamera?.getViewMatrix(true);
+interface GroundPosition {
+  x: number;
+  z: number;
+}
+
+export type GroundProjector = (point: GroundPosition) => CssPixelPosition | null;
+
+const NEVER_VISIBLE: GroundProjector = () => null;
+
+export function cellAtScreen(
+  scene: Scene,
+  screen: CssPixelPosition,
+  map: CameraBounds,
+): Cell | null {
   const ray = scene.createPickingRay(screen.sx, screen.sy, null, scene.activeCamera);
   return rayGroundCell(ray.origin, ray.direction, map.width, map.height);
 }
 
-export function projectToScreen(
-  scene: Scene,
-  engine: AbstractEngine,
-  worldX: number,
-  worldZ: number,
-): ScreenPosition | null {
+export function createProjector(scene: Scene, engine: AbstractEngine): GroundProjector {
   const camera = scene.activeCamera;
-  if (!camera) return null;
-  const world = new Vector3(worldX, 0, worldZ);
-  const view = camera.getViewMatrix(true);
-  if (Vector3.TransformCoordinates(world, view).z <= 0) return null;
-  const width = engine.getRenderWidth();
-  const height = engine.getRenderHeight();
-  const transform = view.multiply(camera.getProjectionMatrix(true));
-  const screen = Vector3.Project(
-    world,
-    Matrix.Identity(),
-    transform,
-    camera.viewport.toGlobal(width, height),
-  );
-  return { sx: screen.x, sy: screen.y };
+  return camera ? projectorFor(camera, engine) : NEVER_VISIBLE;
+}
+
+function projectorFor(camera: Camera, engine: AbstractEngine): GroundProjector {
+  const viewMatrix = camera.getViewMatrix();
+  const view = viewMatrix.m;
+  const clip = viewMatrix.multiply(camera.getProjectionMatrix()).m;
+  const renderHeight = engine.getRenderHeight();
+  const port = camera.viewport.toGlobal(engine.getRenderWidth(), renderHeight);
+  const top = renderHeight - port.y - port.height;
+  const cssPerPixel = engine.getHardwareScalingLevel();
+
+  return ({ x, z }) => {
+    if (x * view[2] + z * view[10] + view[14] <= 0) return null;
+    const w = x * clip[3] + z * clip[11] + clip[15];
+    const ndcX = (x * clip[0] + z * clip[8] + clip[12]) / w;
+    const ndcY = (x * clip[1] + z * clip[9] + clip[13]) / w;
+    const sx = (((ndcX + 1) / 2) * port.width + port.x) * cssPerPixel;
+    const sy = (((1 - ndcY) / 2) * port.height + top) * cssPerPixel;
+    return Number.isFinite(sx) && Number.isFinite(sy) ? { sx, sy } : null;
+  };
 }

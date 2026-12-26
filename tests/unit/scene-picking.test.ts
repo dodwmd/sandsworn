@@ -1,14 +1,16 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NullEngine, NullEngineOptions } from "@babylonjs/core/Engines/nullEngine";
+import { Viewport } from "@babylonjs/core/Maths/math.viewport";
 import { Scene } from "@babylonjs/core/scene";
 import { createRtsCamera, type RtsCamera } from "../../src/render/camera";
 import { rayGroundCell } from "../../src/render/picking";
-import { cellAtScreen, projectToScreen } from "../../src/render/scenePicking";
-import { cellsInRange, clampCell, rangeBetween } from "../../src/render/cellRange";
+import { cellAtScreen, createProjector } from "../../src/render/scenePicking";
 
 const MAP_W = 24;
 const MAP_H = 14;
 const MAP = { width: MAP_W, height: MAP_H };
+const BUFFER_W = 1024;
+const BUFFER_H = 512;
 const engines: NullEngine[] = [];
 
 interface Fixture {
@@ -19,18 +21,40 @@ interface Fixture {
   cy: number;
 }
 
-function fixture(mapW = MAP_W, mapH = MAP_H): Fixture {
-  const engine = new NullEngine();
+interface FixtureOptions {
+  scaling?: number;
+  viewport?: Viewport;
+}
+
+function bufferOptions(): NullEngineOptions {
+  const options = new NullEngineOptions();
+  options.renderWidth = BUFFER_W;
+  options.renderHeight = BUFFER_H;
+  return options;
+}
+
+function fixture(options: FixtureOptions = {}): Fixture {
+  const scaling = options.scaling ?? 1;
+  const engine = new NullEngine(bufferOptions());
+  vi.spyOn(engine, "getHardwareScalingLevel").mockReturnValue(scaling);
   engines.push(engine);
   const scene = new Scene(engine);
-  const rts = createRtsCamera(scene, { width: mapW, height: mapH });
+  const rts = createRtsCamera(scene, MAP);
+  const viewport = options.viewport ?? new Viewport(0, 0, 1, 1);
+  rts.camera.viewport = viewport;
   return {
     engine,
     scene,
     rts,
-    cx: engine.getRenderWidth() / 2,
-    cy: engine.getRenderHeight() / 2,
+    cx: (viewport.x + viewport.width / 2) * BUFFER_W * scaling,
+    cy: (1 - viewport.y - viewport.height / 2) * BUFFER_H * scaling,
   };
+}
+
+function project(f: Fixture, x: number, z: number): { sx: number; sy: number } {
+  const point = createProjector(f.scene, f.engine)({ x, z });
+  if (!point) throw new Error("expected a projected point");
+  return point;
 }
 
 afterEach(() => {
@@ -44,8 +68,10 @@ describe("cellAtScreen", () => {
     expect(cellAtScreen(f.scene, { sx: f.cx, sy: f.cy }, MAP)).toEqual({ x: 12, y: 7 });
   });
 
-  it("follows the camera target", () => {
+  it("follows the camera target without any manual matrix refresh", () => {
     const f = fixture();
+    f.rts.camera.target.set(12.5, 0, 7.5);
+    expect(cellAtScreen(f.scene, { sx: f.cx, sy: f.cy }, MAP)).toEqual({ x: 12, y: 7 });
     f.rts.camera.target.set(5.5, 0, 3.5);
     expect(cellAtScreen(f.scene, { sx: f.cx, sy: f.cy }, MAP)).toEqual({ x: 5, y: 3 });
   });
@@ -55,7 +81,6 @@ describe("cellAtScreen", () => {
     f.rts.camera.target.set(9.3, 0, 6.1);
     const sx = f.cx + 37;
     const sy = f.cy - 21;
-    f.rts.camera.getViewMatrix(true);
     const ray = f.scene.createPickingRay(sx, sy, null, f.rts.camera);
     const expected = rayGroundCell(ray.origin, ray.direction, MAP_W, MAP_H);
     expect(expected).not.toBeNull();
@@ -81,65 +106,89 @@ describe("cellAtScreen", () => {
   });
 });
 
-describe("projectToScreen", () => {
+describe("createProjector", () => {
   it("projects the camera target to the screen centre", () => {
     const f = fixture();
-    const point = projectToScreen(f.scene, f.engine, 12, 7);
-    expect(point?.sx).toBeCloseTo(f.cx, 3);
-    expect(point?.sy).toBeCloseTo(f.cy, 3);
-  });
-
-  it("round-trips through cellAtScreen", () => {
-    const f = fixture();
-    const point = projectToScreen(f.scene, f.engine, 16.5, 4.25);
-    expect(point).not.toBeNull();
-    expect(cellAtScreen(f.scene, { sx: point?.sx ?? 0, sy: point?.sy ?? 0 }, MAP)).toEqual({
-      x: 16,
-      y: 4,
-    });
+    const point = project(f, 12, 7);
+    expect(point.sx).toBeCloseTo(f.cx, 3);
+    expect(point.sy).toBeCloseTo(f.cy, 3);
   });
 
   it("places higher world z higher on screen and larger x further right", () => {
     const f = fixture();
-    const centre = projectToScreen(f.scene, f.engine, 12, 7);
-    const north = projectToScreen(f.scene, f.engine, 12, 9);
-    const east = projectToScreen(f.scene, f.engine, 15, 7);
-    expect(north?.sy).toBeLessThan(centre?.sy ?? -Infinity);
-    expect(east?.sx).toBeGreaterThan(centre?.sx ?? Infinity);
+    const centre = project(f, 12, 7);
+    expect(project(f, 12, 9).sy).toBeLessThan(centre.sy);
+    expect(project(f, 15, 7).sx).toBeGreaterThan(centre.sx);
   });
 
   it("returns null for points behind the camera", () => {
     const f = fixture();
     const { camera } = f.rts;
-    camera.getViewMatrix(true);
+    const projector = createProjector(f.scene, f.engine);
     const behind = camera.position.add(camera.position.subtract(camera.target).scale(2));
-    expect(projectToScreen(f.scene, f.engine, behind.x, behind.z)).toBeNull();
+    expect(projector({ x: behind.x, z: behind.z })).toBeNull();
+  });
+
+  it("returns null for non-finite coordinates", () => {
+    const f = fixture();
+    const projector = createProjector(f.scene, f.engine);
+    expect(projector({ x: NaN, z: 7 })).toBeNull();
+    expect(projector({ x: 12, z: Infinity })).toBeNull();
+    expect(projector({ x: -Infinity, z: 7 })).toBeNull();
+  });
+
+  it("returns null for every point when the scene has no active camera", () => {
+    const f = fixture();
+    f.scene.activeCamera = null;
+    expect(createProjector(f.scene, f.engine)({ x: 12, z: 7 })).toBeNull();
+  });
+
+  it("returns an independent point on every call", () => {
+    const f = fixture();
+    const projector = createProjector(f.scene, f.engine);
+    const first = projector({ x: 12, z: 7 });
+    const second = projector({ x: 15, z: 9 });
+    expect(first).not.toBe(second);
+    expect(first).toEqual(projector({ x: 12, z: 7 }));
+  });
+
+  it("is fixed at creation: a new projector sees the moved camera", () => {
+    const f = fixture();
+    const before = createProjector(f.scene, f.engine);
+    const old = before({ x: 12, z: 7 });
+    f.rts.camera.target.set(5.5, 0, 3.5);
+    expect(before({ x: 12, z: 7 })).toEqual(old);
+    expect(createProjector(f.scene, f.engine)({ x: 12, z: 7 })).not.toEqual(old);
   });
 });
 
-describe("clampCell", () => {
-  it("clamps each axis to the map", () => {
-    expect(clampCell({ x: -3, y: 40 }, MAP_W, MAP_H)).toEqual({ x: 0, y: MAP_H - 1 });
-    expect(clampCell({ x: 99, y: -1 }, MAP_W, MAP_H)).toEqual({ x: MAP_W - 1, y: 0 });
-    expect(clampCell({ x: 5, y: 6 }, MAP_W, MAP_H)).toEqual({ x: 5, y: 6 });
-  });
-});
+describe("projector round trip through cellAtScreen", () => {
+  const cases: [string, FixtureOptions][] = [
+    ["full viewport, scaling 1", {}],
+    ["hardware scaling 0.5", { scaling: 0.5 }],
+    ["hardware scaling 2", { scaling: 2 }],
+    ["bottom-half viewport", { viewport: new Viewport(0, 0, 1, 0.5) }],
+    ["centred top-half viewport", { viewport: new Viewport(0.25, 0.5, 0.5, 0.5) }],
+    ["scaling 0.5 with viewport", { scaling: 0.5, viewport: new Viewport(0.25, 0.5, 0.5, 0.5) }],
+  ];
 
-describe("rangeBetween and cellsInRange", () => {
-  it("orders corners and clamps to the map", () => {
-    const range = rangeBetween({ x: 30, y: 3 }, { x: -2, y: 9 }, MAP_W, MAP_H);
-    expect(range).toEqual({ x0: 0, y0: 3, x1: MAP_W - 1, y1: 9 });
+  it.each(cases)("%s", (_name, options) => {
+    const f = fixture(options);
+    const point = project(f, 16.5, 4.25);
+    expect(cellAtScreen(f.scene, point, MAP)).toEqual({ x: 16, y: 4 });
   });
 
-  it("lists cells row by row, inclusive", () => {
-    const cells = cellsInRange({ x0: 2, y0: 4, x1: 3, y1: 6 });
-    expect(cells).toEqual([
-      { x: 2, y: 4 },
-      { x: 3, y: 4 },
-      { x: 2, y: 5 },
-      { x: 3, y: 5 },
-      { x: 2, y: 6 },
-      { x: 3, y: 6 },
-    ]);
+  it.each(cases)("centre of %s is the camera target", (_name, options) => {
+    const f = fixture(options);
+    const point = project(f, 12, 7);
+    expect(point.sx).toBeCloseTo(f.cx, 3);
+    expect(point.sy).toBeCloseTo(f.cy, 3);
+  });
+
+  it("reports CSS pixels, scaled against render-buffer pixels", () => {
+    const full = project(fixture(), 16.5, 4.25);
+    const half = project(fixture({ scaling: 0.5 }), 16.5, 4.25);
+    expect(half.sx).toBeCloseTo(full.sx * 0.5, 3);
+    expect(half.sy).toBeCloseTo(full.sy * 0.5, 3);
   });
 });
