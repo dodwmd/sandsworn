@@ -32,7 +32,7 @@
 - [x] T020a [P] Replace the A* open list with a typed binary heap `src/sim/nodeHeap.ts` (tests in `tests/unit/nodeHeap.test.ts`, `tests/unit/pathfindingHeap.test.ts`)
 - [x] T021 [P] Failing determinism/replay test (record commands, replay, compare hash) in `tests/integration/replay.test.ts`
 - [x] T022 Implement `src/sim/hash.ts` and make T021 pass
-- [ ] T023 [P] Web worker host `src/worker/sim.worker.ts` + `src/game/simClient.ts` with message protocol (contracts/sim-api.md) and snapshot interpolation tests in `tests/unit/interp.test.ts` (protocol.ts, simClient.ts and interp.test.ts exist; `src/worker` pending)
+- [x] T023 [P] Web worker host `src/worker/sim.worker.ts` + `src/game/simClient.ts` with message protocol (contracts/sim-api.md) and snapshot interpolation tests in `tests/unit/interp.test.ts`
 
 ## Phase 3: US1 Complete level loop (P1) 🎯 MVP
 
@@ -53,7 +53,7 @@
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
 - [x] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
 - [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
-- [ ] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene bootstrap, loop and interpolation exist; snapshot sync into the scene pending)
+- [ ] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene bootstrap, loop and interpolation exist; snapshot sync into the scene pending, mapping wire owner 255 to neutral via ownerFromWire tracked in #142)
 - [x] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts`
 
 ## Phase 4: US2 Concrete placement (P1)
@@ -68,13 +68,13 @@
 - [ ] T045 [P] [US3] Failing wyrm tests (roam, hunt, sand-only, devour, safe on rock/slab, warning, determinism) `tests/unit/wyrm.test.ts`
 - [ ] T046 [P] [US3] Failing lifter tests `tests/unit/lifter.test.ts`
 - [ ] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts` (vibration.ts done; wyrm.ts and lifter.ts pending)
-- [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts` (wyrm warning model in src/ui/alerts.ts done; src/render/wyrm.ts and src/ui/commands.ts pending)
+- [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts` (wyrm warning model in src/ui/alerts.ts and lifter commands in src/ui/commands.ts done; src/render/wyrm.ts pending)
 
 ## Phase 6: US6 RTS controls (P1)
 
 - [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts`
 - [x] T050 [P] [US6] Picking `src/render/picking.ts`
-- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts; box/click wiring and src/ui/commands.ts pending; #117)
+- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts and order translation in src/ui/commands.ts done; box/click wiring pending; #117)
 - [x] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
 - [x] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
 
@@ -93,7 +93,7 @@
 ## Phase 9: US7 Enemy AI (P2)
 
 - [x] T060 [P] [US7] Failing AI tests (build order, harvesters, waves, command-only) `tests/unit/ai-*.test.ts`
-- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch done; level-data grace and enemy supplies pending; #124, #92)
+- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch and enemyConfigFromLevel done; running the AI in the game loop pending, #143; enemy supplies pending, #92)
 - [ ] T062 [US7] Integration test idle player gets attacked `tests/integration/ai-attack.test.ts`
 
 ## Phase 10: US8 Glass storms (P2)

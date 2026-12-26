@@ -23,3 +23,15 @@ worker -> main: {type:'snapshot', tick, entities(typed arrays), events[], vis}
 ```
 
 Snapshots are transferred each tick; the renderer interpolates the last two. Headless tests use `Sim` directly.
+
+### Worker host
+
+- `src/worker/sim.worker.ts` wires the worker global scope to `attachSimHost` (`src/worker/attach.ts`); the logic lives in `SimHost` (message handling, one snapshot per tick) and `FixedStepLoop` (accumulator).
+- The loop wakes every 25 ms on an injected monotonic clock, runs one tick per 50 ms of elapsed time and at most 5 ticks per wake; backlog beyond that is dropped, keeping only the sub-step remainder.
+- Commands are submitted for player 0, the local player. Commands before `init`, malformed messages and failed inits answer `{type:'error', message}`; the host keeps running.
+- Snapshots hold living entities only. Positions are fixed-point divided by `ONE`. Every column buffer is freshly allocated and transferred. `vis` stays empty until the fog system is wired in (#72).
+- Entity ids in a snapshot are store slot indices without a generation. A slot freed and respawned between two ticks keeps its id, so `SnapshotBuffer` interpolates the new entity from the dead one for that one tick (pinned in `tests/unit/worker-loopback.test.ts`).
+- `owner` is a `Uint8Array`: the sim's neutral owner (-1) travels as 255 (`NEUTRAL_WIRE_OWNER`); consumers map it back with `ownerFromWire` before using renderer owner values.
+- A system that throws inside a step posts `{type:'error'}`, drops the sim and stops stepping until a new `init`. Worker `onerror` and `onmessageerror` are mapped by `createWorkerTransport` into the same `{type:'error'}` message, so `SimClient.onError` is the single error path.
+- `init` builds its level and faction registry lazily from the shared game data (`loadGameData`); an invalid data set or an unknown level or faction answers an error message.
+- The main thread starts the worker with `createWorkerTransport()` from `src/game/workerTransport.ts` and passes it to `new SimClient(...)`.

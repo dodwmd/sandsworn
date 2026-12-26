@@ -53,6 +53,8 @@ const RULE_CASES: RuleCase[] = [
   ...cross("ai-does-not-import-sim", ["ai"], ["sim"]),
   ...cross("data-is-pure", ["data"], ["render", "ui", "game", "worker", "sim", "ai"]),
   ...cross("render-ui-dont-mutate-sim", ["render", "ui"], ["sim", "ai", "worker"]),
+  ...cross("game-does-not-import-worker", ["game"], ["worker"]),
+  ...cross("worker-is-headless", ["worker"], ["render", "ui", "babylon"]),
   ...cross(
     "shared-is-neutral",
     ["shared"],

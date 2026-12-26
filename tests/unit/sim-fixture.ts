@@ -1,6 +1,5 @@
 import { expect } from "vitest";
 import { Sim } from "../../src/sim/tick";
-import type { Command } from "../../src/sim/commands";
 import { createWorld, spawnEntity, type Player } from "../../src/sim/world";
 
 const players: Player[] = [
@@ -19,7 +18,7 @@ export function makeSim(
 }
 
 export function rejections(sim: Sim, command: unknown, player: number): string[] {
-  sim.submit(command as Command, player);
+  sim.submit(command, player);
   const events = sim.step();
   expect(sim.log).toHaveLength(0);
   return events.flatMap((e) => (e.type === "commandRejected" ? [e.reason] : []));
