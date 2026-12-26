@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadGameData, type GameData } from "../../src/data/loader";
 import type { StructureDef, UnitDef } from "../../src/data/schema";
 import { cheapestPathToUnit, fitsWithMargin, lowestPowerAtConsumer, totalCost } from "./buildPath";
+import { DEF_ID_PATTERN } from "../../src/shared/def-id";
 import { findFranchiseTerms } from "./franchiseTerms";
 import { SHARED_STRUCTURES, SHARED_UNITS, UNIQUE_IDS, WILD_UNITS } from "./roster";
 import factions from "../../src/data/factions.json";
@@ -10,7 +11,6 @@ import story from "../../src/data/story/level-01.json";
 import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
 
-const DEF_ID = /^[a-z][a-z0-9-]{0,63}$/;
 const TICKS_PER_SECOND = 20;
 const WEAPONLESS_CLASSES = ["harvester", "air", "worm"];
 const HOUSES = ["meridian", "tessarine"];
@@ -57,7 +57,7 @@ describe("structures.json and units.json through loadGameData", () => {
   it("uses lowercase kebab ids and no franchise terms", () => {
     const defs = [...data.structures.values(), ...data.units.values()];
     for (const def of defs) {
-      expect(def.id).toMatch(DEF_ID);
+      expect(def.id).toMatch(DEF_ID_PATTERN);
       expect(findFranchiseTerms([def.id, def.name])).toEqual([]);
     }
   });
