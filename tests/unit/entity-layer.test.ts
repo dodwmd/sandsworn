@@ -65,7 +65,43 @@ describe("entity layer source meshes", () => {
   });
 });
 
+const tintOf = (owner: number): number[] => [...ownerColor(owner), 1].map((v) => Math.fround(v));
+const slotColor = (mesh: Parameters<typeof colorBuffer>[0], slot: number): number[] =>
+  Array.from(colorBuffer(mesh).slice(slot * COLOR_STRIDE, (slot + 1) * COLOR_STRIDE));
+
 describe("entity layer lifecycle", () => {
+  it("re-tints a slot taken over by an entity of another owner after shrink and regrow", () => {
+    const { scene, layer } = setup();
+    layer.sync(
+      entities([
+        [1, 0, 0, 0, 1, false],
+        [2, 1, 0, 1, 1, false],
+      ]),
+      0,
+    );
+    const tank = byName(scene, "entity-tank");
+    layer.sync(entities([[2, 1, 0, 1, 1, false]]), 1);
+    expect(slotColor(tank, 0)).toEqual(tintOf(1));
+    layer.sync(
+      entities([
+        [2, 1, 0, 1, 1, false],
+        [3, 2, 0, 2, 1, false],
+      ]),
+      2,
+    );
+    expect(slotColor(tank, 0)).toEqual(tintOf(1));
+    expect(slotColor(tank, 1)).toEqual(tintOf(2));
+  });
+
+  it("re-tints an entity that changes owner in place", () => {
+    const { scene, layer } = setup();
+    layer.sync(entities([[1, 0, 0, 0, 1, false]]), 0);
+    const tank = byName(scene, "entity-tank");
+    expect(slotColor(tank, 0)).toEqual(tintOf(0));
+    layer.sync(entities([[1, 0, 0, 1, 1, false]]), 1);
+    expect(slotColor(tank, 0)).toEqual(tintOf(1));
+  });
+
   it("removes entities that vanish and reuses ids that return", () => {
     const { scene, layer } = setup();
     const a = [1, 3, 8, 0, 1, false] as const;
@@ -75,6 +111,7 @@ describe("entity layer lifecycle", () => {
     layer.sync(entities([b]), 1);
     expect(tank.thinInstanceCount).toBe(1);
     expect(translationOf(tank, 0)).toEqual([6, 0, 2]);
+    expect(slotColor(tank, 0)).toEqual(tintOf(1));
     layer.sync(entities([a, b]), 2);
     expect(tank.thinInstanceCount).toBe(2);
     expect(meshes(scene)).toHaveLength(1);
