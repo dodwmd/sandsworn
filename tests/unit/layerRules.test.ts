@@ -29,7 +29,7 @@ describe("dependency-cruiser layer rules", () => {
     const result = await cruise([entry], options);
     const { modules } = result.output as ICruiseResult;
     return modules.flatMap((m) =>
-      m.dependencies.flatMap((d) => (d.rules ?? []).map((r) => r.name)),
+      m.dependencies.flatMap((d) => (d.rules ?? []).map((r) => `${r.name}:${r.severity}`)),
     );
   }
 
@@ -41,7 +41,7 @@ describe("dependency-cruiser layer rules", () => {
       },
       "src/render/r.ts",
     );
-    expect(found).toContain("render-ui-dont-mutate-sim");
+    expect(found).toContain("render-ui-dont-mutate-sim:error");
   });
 
   it.each(["render", "ui", "sim"])("accepts a %s file importing src/shared", async (layer) => {
@@ -65,7 +65,7 @@ describe("dependency-cruiser layer rules", () => {
         },
         "src/shared/bad.ts",
       );
-      expect(found).toContain("shared-is-neutral");
+      expect(found).toContain("shared-is-neutral:error");
     },
   );
 
@@ -75,6 +75,6 @@ describe("dependency-cruiser layer rules", () => {
       { [entry]: 'import { Vector3 } from "@babylonjs/core";\nexport const V = Vector3;\n' },
       entry,
     );
-    expect(found).toContain(layer === "shared" ? "shared-is-neutral" : "sim-is-pure");
+    expect(found).toContain(layer === "shared" ? "shared-is-neutral:error" : "sim-is-pure:error");
   });
 });
