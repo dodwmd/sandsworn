@@ -23,3 +23,11 @@ worker -> main: {type:'snapshot', tick, entities(typed arrays), events[], vis}
 ```
 
 Snapshots are transferred each tick; the renderer interpolates the last two. Headless tests use `Sim` directly.
+
+### Worker host
+
+- `src/worker/sim.worker.ts` wires the worker global scope to `attachSimHost` (`src/worker/attach.ts`); the logic lives in `SimHost` (message handling, one snapshot per tick) and `FixedStepLoop` (accumulator).
+- The loop wakes every 25 ms on an injected monotonic clock, runs one tick per 50 ms of elapsed time and at most 5 ticks per wake; backlog beyond that is dropped, keeping only the sub-step remainder.
+- Commands are submitted for player 0, the local player. Commands before `init`, malformed messages and failed inits answer `{type:'error', message}`; the host keeps running.
+- Snapshots hold living entities only. Positions are fixed-point divided by `ONE`. Every column buffer is freshly allocated and transferred. `vis` is empty until the fog snapshot grid lands.
+- The main thread starts the worker with `createWorkerTransport()` from `src/game/workerTransport.ts` and passes it to `new SimClient(...)`.
