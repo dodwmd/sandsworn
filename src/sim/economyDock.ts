@@ -22,17 +22,14 @@ export function touchesFootprint(tile: Point, origin: Point, size: Footprint): b
   );
 }
 
-function ringAround(world: World, origin: Point, size: Footprint): Point[] {
-  const ring: Point[] = [];
+function surroundings(world: World, origin: Point, size: Footprint): Point[] {
+  const tiles: Point[] = [];
   for (let y = origin.y - REACH; y < origin.y + size.h + REACH; y++) {
     for (let x = origin.x - REACH; x < origin.x + size.w + REACH; x++) {
-      const tile = { x, y };
-      const inside =
-        x >= origin.x && x < origin.x + size.w && y >= origin.y && y < origin.y + size.h;
-      if (!inside && world.grid.inBounds(x, y)) ring.push(tile);
+      if (world.grid.inBounds(x, y)) tiles.push({ x, y });
     }
   }
-  return ring;
+  return tiles;
 }
 
 function tilesHeldBy(
@@ -79,9 +76,9 @@ export function dockTileFor(
   refinery: number,
 ): Point | null {
   const size = footprintAt(footprints, world.store.def[refinery]);
-  const ring = ringAround(world, tileOf(world, refinery), size);
+  const surround = surroundings(world, tileOf(world, refinery), size);
   const structures = tilesHeldBy(world, footprints, harvester, EntityKind.structure);
-  const reachable = ring.filter((tile) => !structures.has(keyOf(world, tile)));
+  const reachable = surround.filter((tile) => !structures.has(keyOf(world, tile)));
   const units = tilesHeldBy(world, footprints, harvester, EntityKind.unit);
   const claimed = claimedDocks(world, harvester);
   const free = reachable.filter((tile) => {

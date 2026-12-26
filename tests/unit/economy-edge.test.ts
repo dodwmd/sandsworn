@@ -76,7 +76,8 @@ describe("refinery destroyed mid-trip", () => {
     const { sim, harvester, refinery } = scene();
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester]);
-    runTicks(sim, 2);
+    runTicks(sim, 1);
+    expect(sim.world.store.order[harvester]).toBe(Order.Move);
     despawnEntity(sim.world, refinery);
     runTicks(sim, 5);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);

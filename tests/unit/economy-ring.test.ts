@@ -102,6 +102,82 @@ describe("ring tile target", () => {
   });
 });
 
+describe("every ring tile is reachable as the single free tile", () => {
+  it.each(ringTiles())("targets (%i, %i) when it is the only free one", (x, y) => {
+    const others = ringTiles().filter(([rx, ry]) => rx !== x || ry !== y);
+    expect(destinationAfterOrder(others)).toEqual([x, y]);
+  });
+});
+
+describe("ring edge cases", () => {
+  it("stays on the map when the refinery touches the west edge", () => {
+    const sim = makeEconomySim();
+    spawnAt(sim, REFINERY_DEF, 0, [0, 2]);
+    const blocked: Tile[] = [
+      [0, 1],
+      [1, 1],
+      [2, 1],
+      [3, 1],
+      [3, 2],
+      [3, 3],
+      [3, 4],
+      [0, 4],
+      [1, 4],
+      [2, 4],
+    ];
+    for (const tile of blocked) spawnAt(sim, TANK_DEF, 0, tile);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [0, 8]);
+    sim.world.store.cargo[harvester] = CAPACITY;
+    order(sim, [harvester], 0, 0);
+    sim.step();
+    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([0, 4]);
+  });
+
+  it("keeps its own tile when it already stands on the ring", () => {
+    const sim = makeEconomySim();
+    spawnAt(sim, REFINERY_DEF, 0, REFINERY_TILE);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [13, 6]);
+    sim.world.store.cargo[harvester] = CAPACITY;
+    order(sim, [harvester], 0, 0);
+    sim.step();
+    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([13, 6]);
+  });
+
+  it("keeps the same dock when it is told to harvest again on the way", () => {
+    const { sim, harvester } = crowdedScene([]);
+    order(sim, [harvester], 0, 0);
+    sim.step();
+    const first = [sim.world.store.destX[harvester], sim.world.store.destY[harvester]];
+    order(sim, [harvester], 0, 0);
+    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual(first);
+  });
+
+  it("idles with its cargo when structures cover the whole ring", () => {
+    const sim = makeEconomySim();
+    spawnAt(sim, REFINERY_DEF, 0, REFINERY_TILE);
+    const covers: Tile[] = [
+      [8, 2],
+      [10, 2],
+      [12, 2],
+      [8, 4],
+      [13, 4],
+      [8, 6],
+      [10, 6],
+      [12, 6],
+    ];
+    for (const tile of covers) spawnAt(sim, TURRET_DEF, 0, tile);
+    sim.world.grid.setGlint(2, 2, 1000);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    order(sim, [harvester], 2, 2);
+    runTicks(sim, 2);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Mining);
+    sim.world.store.cargo[harvester] = CAPACITY;
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
+    expect(cargoOf(sim, harvester)).toBe(CAPACITY);
+  });
+});
+
 describe("a refinery crowded by parked tanks", () => {
   it("lets the harvester unload and go back to mining", () => {
     const { sim, harvester } = crowdedScene(SCENARIO_TANKS, [8, 2]);

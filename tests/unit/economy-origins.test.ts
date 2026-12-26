@@ -62,9 +62,11 @@ describe("where the next glint search starts", () => {
       [5, 2],
     ])
       sim.world.grid.setGlint(x, y, 50);
-    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [13, 2]);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester], 5, 2);
+    sim.step();
+    sim.world.store.x[harvester] = fromInt(13);
     runTicks(sim, 10);
     expect(destinationOf(sim, harvester)).toEqual([13, 8]);
   });
