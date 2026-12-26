@@ -1,4 +1,3 @@
-import { EntityKind } from "./defs";
 import { toInt } from "./fixed";
 import { Stepping } from "./orderState";
 import type { Sim, System } from "./tick";
@@ -7,11 +6,7 @@ import { isPreyDef, type WyrmTable } from "./wyrmParams";
 
 function isMovingGroundUnit(world: World, table: WyrmTable, id: number): boolean {
   const { store } = world;
-  return (
-    store.kind[id] === EntityKind.unit &&
-    store.stepping[id] !== Stepping.Idle &&
-    isPreyDef(table, store.def[id])
-  );
+  return store.stepping[id] !== Stepping.Idle && isPreyDef(table, store.def[id]);
 }
 
 function createEmitter(table: WyrmTable, moveStrength: number): System {
