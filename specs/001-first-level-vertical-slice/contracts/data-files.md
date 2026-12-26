@@ -17,3 +17,9 @@ Weapons: `targets` is a non-empty array of `ground|air|structure` without duplic
 hits any listed kind. Unit weapons are optional, so the wild sandwyrm has none (the devour rule
 in the sim kills). The sandwyrm's movement speed is owned by the level (`wyrms.params`), and its
 unit `speed` is 0.
+
+Enemy affordability assumption: the enemy starts with the level's `startingSupplies` (there is no
+`enemy.startingSupplies` field yet, tracked with #92) and queues a harvester as soon as its
+factory exists. The pre-income prefix of the build order through the emplacement, plus that
+harvester, must fit within `startingSupplies` and stay powered. Later entries such as the caravan
+post wait for the first harvester load.

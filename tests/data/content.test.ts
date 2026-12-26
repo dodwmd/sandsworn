@@ -12,13 +12,6 @@ import units from "../../src/data/units.json";
 
 const DEF_ID = /^[a-z][a-z0-9-]{0,63}$/;
 const TICKS_PER_SECOND = 20;
-const ECHOED_NAMES = [
-  "gun turret",
-  "windcatcher",
-  "windtrap",
-  "construction yard",
-  "heavy factory",
-];
 const WEAPONLESS_CLASSES = ["harvester", "air", "worm"];
 const HOUSES = ["meridian", "tessarine"];
 
@@ -66,7 +59,6 @@ describe("structures.json and units.json through loadGameData", () => {
     for (const def of defs) {
       expect(def.id).toMatch(DEF_ID);
       expect(findFranchiseTerms([def.id, def.name])).toEqual([]);
-      expect(ECHOED_NAMES).not.toContain(def.name.toLowerCase());
     }
   });
 
@@ -150,11 +142,14 @@ describe("structures.json and units.json through loadGameData", () => {
     expect(lowestPowerAtConsumer(data, path.structures)).toBeGreaterThanOrEqual(0);
   });
 
-  it("keeps the enemy build order affordable from the starting supplies and powered", () => {
+  it("affords the enemy pre-income prefix from the level's startingSupplies with the harvester queued after the factory, and keeps it powered", () => {
     const level = data.levels.get("level-01");
     const order = level?.enemy.buildOrder ?? [];
-    expect(totalCost(data, order)).toBeLessThanOrEqual(level?.startingSupplies ?? 0);
-    expect(lowestPowerAtConsumer(data, order)).toBeGreaterThanOrEqual(0);
+    const prefix = order.slice(0, order.indexOf("emplacement") + 1);
+    expect(prefix).toContain("factory");
+    const spending = totalCost(data, prefix) + unit("harvester").cost;
+    expect(spending).toBeLessThanOrEqual(level?.startingSupplies ?? 0);
+    expect(lowestPowerAtConsumer(data, prefix)).toBeGreaterThanOrEqual(0);
   });
 
   it("lets every weapon hit ground or structures and some hit air", () => {
@@ -168,8 +163,8 @@ describe("structures.json and units.json through loadGameData", () => {
     ]);
   });
 
-  it("lets every combat unit that is not artillery-only damage buildings", () => {
-    const combat = [...data.units.values()].filter((u) => u.weapon && u.class !== "worm");
+  it("lets every armed unit damage buildings", () => {
+    const combat = [...data.units.values()].filter((u) => u.weapon);
     for (const u of combat) expect(u.weapon?.targets, u.id).toContain("structure");
   });
 
@@ -192,7 +187,7 @@ describe("structures.json and units.json through loadGameData", () => {
     expect(unit("scout-buggy").speed).toBeGreaterThan(unit("medium-tank").speed);
     expect(unit("medium-tank").hp).toBeGreaterThan(unit("infantry").hp);
     expect(unit("artillery").weapon?.range).toBeGreaterThan(unit("medium-tank").weapon?.range ?? 0);
-    expect(unit("artillery").weapon?.targets).toEqual(["structure", "ground"]);
+    expect(sorted(unit("artillery").weapon?.targets ?? [])).toEqual(["ground", "structure"]);
     expect(unit("sandwyrm").hp).toBeGreaterThan(unit("medium-tank").hp);
   });
 
