@@ -43,6 +43,7 @@ describe("vite production config", () => {
     "/app/node_modules/@babylonjs/core/scene.js",
     "/app/node_modules/.pnpm/@babylonjs+core@9.40.0/node_modules/@babylonjs/core/Meshes/mesh.js",
     "/app/node_modules/@babylonjs/loaders/glTF/index.js",
+    "C:\\app\\node_modules\\@babylonjs\\core\\scene.js",
   ])("puts %s in the babylon chunk", (path) => {
     expect(matchesBabylonChunk(path)).toBe(true);
   });
@@ -78,6 +79,8 @@ describe("bare babylon import matcher", () => {
     ['import "@babylonjs/core";', "side-effect import"],
     ['import {\n  Scene,\n  Mesh,\n} from\n  "@babylonjs/core";', "multi-line"],
     ['import { Scene } from "@babylonjs/core/index";', "explicit index"],
+    ['import { Scene } from "@babylonjs/core/index.js";', "index with extension"],
+    ['import { Scene } from "@babylonjs/core/";', "trailing slash"],
     ['// import { Scene } from "@babylonjs/core";', "commented-out import (flagged on purpose)"],
   ])("flags %s (%s)", (source) => {
     expect(importsBareBabylonCore(source)).toBe(true);
