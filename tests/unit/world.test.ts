@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import {
+  createWorld,
+  despawnEntity,
+  drainEvents,
+  spawnEntity,
+  type Player,
+  type WorldInit,
+} from "../../src/sim/world";
+import type { Terrain } from "../../src/sim/terrain";
+
+const players: Player[] = [
+  { id: 0, factionId: "a", supplies: 100, powerProduced: 10, powerUsed: 4, isAI: false },
+  { id: 1, factionId: "b", supplies: 50, powerProduced: 0, powerUsed: 0, isAI: true },
+];
+
+const init: WorldInit = {
+  width: 8,
+  height: 6,
+  seed: 42,
+  players,
+};
+
+describe("createWorld", () => {
+  it("builds grid, store, players, tick and events", () => {
+    const w = createWorld(init);
+    expect(w.grid.width).toBe(8);
+    expect(w.grid.height).toBe(6);
+    expect(w.players).toEqual(players);
+    expect(w.tick).toBe(0);
+    expect(w.events).toEqual([]);
+    expect([...w.store.alive()]).toEqual([]);
+  });
+  it("seeds rngState deterministically as an integer", () => {
+    const a = createWorld(init);
+    const b = createWorld({ ...init });
+    const c = createWorld({ ...init, seed: 43 });
+    expect(a.rngState).toBe(b.rngState);
+    expect(a.rngState).not.toBe(c.rngState);
+    expect(Number.isInteger(a.rngState)).toBe(true);
+  });
+  it("applies optional tiles", () => {
+    const tiles: Terrain[] = Array.from({ length: 48 }, (): Terrain => "sand");
+    tiles[9] = "rock";
+    const w = createWorld({ ...init, tiles });
+    expect(w.grid.terrain(1, 1)).toBe("rock");
+    expect(w.grid.terrain(0, 0)).toBe("sand");
+  });
+  it("copies players so init is not mutated", () => {
+    const w = createWorld(init);
+    w.players[0].supplies = 1;
+    expect(players[0].supplies).toBe(100);
+  });
+});
+
+describe("spawn and despawn", () => {
+  it("goes through the entity store", () => {
+    const w = createWorld(init);
+    const id = spawnEntity(w, { def: 3, kind: 1, owner: 1, x: 5, y: 6, hp: 90 });
+    expect(w.store.isAlive(id)).toBe(true);
+    expect([w.store.def[id], w.store.owner[id], w.store.x[id], w.store.hp[id]]).toEqual([
+      3, 1, 5, 90,
+    ]);
+    despawnEntity(w, id);
+    expect(w.store.isAlive(id)).toBe(false);
+  });
+});
+
+describe("events", () => {
+  it("drains and clears", () => {
+    const w = createWorld(init);
+    w.events.push("wyrmWarning", "victory");
+    expect(drainEvents(w)).toEqual(["wyrmWarning", "victory"]);
+    expect(w.events).toEqual([]);
+    expect(drainEvents(w)).toEqual([]);
+  });
+});
