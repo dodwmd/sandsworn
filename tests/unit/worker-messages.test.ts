@@ -65,6 +65,24 @@ describe("parseClientMessage", () => {
     expect(parseClientMessage(inherited).ok).toBe(false);
   });
 
+  it.each(Object.keys(init))("rejects an init whose %s is only inherited", (field) => {
+    const { [field]: inheritedValue, ...own } = init as Record<string, unknown>;
+    const message = withInherited(own, { [field]: inheritedValue });
+    expect(parseClientMessage(message).ok).toBe(false);
+  });
+
+  it("rejects commands whose cmds or entry type is only inherited", () => {
+    const cmds = withInherited({ type: "commands" }, { cmds: [{ type: "stop" }] });
+    expect(parseClientMessage(cmds).ok).toBe(false);
+    const entry = withInherited({}, { type: "stop" });
+    expect(parseClientMessage({ type: "commands", cmds: [entry] }).ok).toBe(false);
+  });
+
+  it("rejects a control whose type is only inherited", () => {
+    const message = withInherited({ action: "pause" }, { type: "control" });
+    expect(parseClientMessage(message).ok).toBe(false);
+  });
+
   it("limits factions to eight", () => {
     expect(MAX_FACTIONS).toBe(8);
     expect(MAX_COMMANDS_PER_MESSAGE).toBe(256);
