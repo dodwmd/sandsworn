@@ -4,6 +4,7 @@ import { connect, type Cdp } from "./cdp.ts";
 import { runCapturingFailure, saveScreenshot, type PageHolder } from "./failureShot.ts";
 import { cameraProblems } from "./input.ts";
 import { serve } from "./staticServer.ts";
+import { navigateWithProbe, readWorkerReport, workerProblems } from "./workerProbe.ts";
 
 const SETTLE_MS = 3000;
 const STEP_MS = 400;
@@ -66,7 +67,7 @@ function collectProblems(page: Cdp): string[] {
 async function playThrough(page: Cdp, url: string): Promise<string | undefined> {
   await page.send("Runtime.enable");
   await page.send("Page.enable");
-  await page.send("Page.navigate", { url });
+  await navigateWithProbe(page, url);
   for (const label of JOURNEY) {
     await clickButton(page, label);
     await sleep(STEP_MS);
@@ -123,7 +124,10 @@ async function inspect(holder: PageHolder, url: string): Promise<string[]> {
   const problems = collectProblems(page);
   const screen = await playThrough(page, url);
   if (screen) problems.push(screen);
-  else problems.push(...(await cameraProblems(page)));
+  else {
+    problems.push(...workerProblems(await readWorkerReport(page)));
+    problems.push(...(await cameraProblems(page)));
+  }
   const shotPath = process.env.SMOKE_SCREENSHOT;
   if (shotPath) await saveScreenshot(page, shotPath);
   page.close();
