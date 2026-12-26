@@ -1,35 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "../../src/data/loader";
-import {
-  beat,
-  kinds,
-  level,
-  patch,
-  tiles,
-  unit,
-  validData,
-  type Raw,
-  type RawData,
-} from "./loaderFixtures";
-
-function messageFor(mutate: (data: RawData) => void): string {
-  const data = validData();
-  mutate(data);
-  try {
-    loadGameData(data);
-  } catch (error) {
-    return (error as Error).message;
-  }
-  return "";
-}
-
-function expectProblem(mutate: (data: RawData) => void, expected: string): void {
-  expect(messageFor(mutate)).toContain(expected);
-}
-
-function patchLevelMap(data: RawData, map: Raw): void {
-  patch(data.levels, 0, { map });
-}
+import { beat, kinds, level, patch, tiles, unit, validData } from "./loaderFixtures";
+import { expectProblem, messageFor, patchLevelMap, problemsFor } from "./loaderHelpers";
 
 describe("loadGameData", () => {
   it("returns id-indexed maps for valid data", () => {
@@ -46,7 +18,7 @@ describe("loadGameData", () => {
       d.units.push(unit("trooper", "infantry", 801));
       patch(d.structures, 1, { requires: ["ghost"] });
     });
-    expect(message).toContain("units: duplicate id 'trooper'");
+    expect(message).toContain("units[2].id: duplicate id 'trooper' (first at units[1])");
     expect(message).toContain("structures[1].requires: unknown structure 'ghost'");
   });
 
@@ -65,6 +37,31 @@ describe("loadGameData", () => {
       expect(message).not.toContain("unknown faction 'ember'");
     });
 
+    it("names the bad tile when a tiled map has one invalid terrain", () => {
+      const message = messageFor((d) => {
+        patchLevelMap(d, {
+          width: 4,
+          height: 3,
+          tiles: tiles.map((t, i) => (i === 5 ? "lava" : t)),
+        });
+      });
+      expect(message).toContain("levels[0].map.tiles[5]:");
+      expect(message).not.toContain("Invalid input");
+    });
+
+    it("names the bad field when a generator map is invalid", () => {
+      const message = messageFor((d) => {
+        patchLevelMap(d, { width: 4, height: 3, generator: "noise", seed: 1.5 });
+      });
+      expect(message).toContain("levels[0].map.seed:");
+    });
+
+    it.each([null, [], "text", 7])("reports non-object game data %j as a problem", (raw) => {
+      expect(() => loadGameData(raw)).toThrow(
+        "Invalid game data (1 problems):\n- game data: expected an object",
+      );
+    });
+
     it("rejects a collection that is not an array", () => {
       const raw = { ...validData(), units: "nope" };
       expect(() => loadGameData(raw)).toThrow(/units: .*expected array/);
@@ -73,15 +70,26 @@ describe("loadGameData", () => {
 
   describe("duplicate ids", () => {
     it.each([
-      ["factions", "ash"],
-      ["structures", "turret"],
-      ["units", "harvester"],
-      ["levels", "dunes"],
-      ["story", "dunes-ash-briefing"],
-    ] as const)("rejects duplicate %s id", (key, id) => {
-      expectProblem((d) => {
-        d[key].push({ ...d[key].find((e) => e.id === id) });
-      }, `${key}: duplicate id '${id}'`);
+      ["factions", "ash", 2, 0],
+      ["structures", "turret", 5, 4],
+      ["units", "harvester", 2, 0],
+      ["levels", "dunes", 1, 0],
+      ["story", "dunes-ash-briefing", 6, 0],
+    ] as const)("rejects duplicate %s id", (key, id, index, first) => {
+      expectProblem(
+        (d) => {
+          d[key].push({ ...d[key].find((e) => e.id === id) });
+        },
+        `${key}[${String(index)}].id: duplicate id '${id}' (first at ${key}[${String(first)}])`,
+      );
+    });
+
+    it("keeps the first entry when ids collide", () => {
+      expect(
+        problemsFor((d) => {
+          d.units.push(unit("harvester", "infantry", 1));
+        }),
+      ).toEqual(["units[2].id: duplicate id 'harvester' (first at units[0])"]);
     });
   });
 
@@ -167,10 +175,50 @@ describe("loadGameData", () => {
       }, `factions[0] 'ash': cannot build a ${label}`);
     });
 
-    it("accepts factory or airpad as production structure", () => {
+    it.each(["barracks", "factory", "airpad"])("accepts %s as production structure", (fn) => {
       const data = validData();
-      patch(data.structures, 3, { function: "airpad" });
+      patch(data.structures, 3, { function: fn });
       expect(() => loadGameData(data)).not.toThrow();
+    });
+
+    it("ignores a refinery reserved for another faction", () => {
+      expectProblem((d) => {
+        patch(d.structures, 2, { factionOnly: "ember" });
+      }, "factions[0] 'ash': cannot build a refinery");
+    });
+
+    it("counts a refinery reserved for the faction itself", () => {
+      expect(
+        problemsFor((d) => {
+          patch(d.structures, 2, { factionOnly: "ash" });
+        }),
+      ).toEqual(["factions[1] 'ember': cannot build a refinery"]);
+    });
+
+    it("ignores a structure whose requirements the faction cannot build", () => {
+      expectProblem((d) => {
+        patch(d.factions, 1, { structures: ["yard", "refinery", "barracks", "turret"] });
+      }, "factions[1] 'ember': cannot build a refinery");
+    });
+
+    it("requires the harvester to be produced by a structure the faction builds", () => {
+      expectProblem((d) => {
+        patch(d.units, 0, { producedBy: ["turret"] });
+        patch(d.structures, 0, { produces: [] });
+        patch(d.structures, 4, { factionOnly: "ember" });
+      }, "factions[0] 'ash': cannot field a harvester");
+    });
+
+    it("accepts a harvester only listed in a structure's produces", () => {
+      const data = validData();
+      patch(data.units, 0, { producedBy: [] });
+      expect(() => loadGameData(data)).not.toThrow();
+    });
+
+    it("ignores a harvester producer reserved for another faction", () => {
+      expectProblem((d) => {
+        patch(d.structures, 0, { factionOnly: "ember" });
+      }, "factions[0] 'ash': cannot field a harvester");
     });
 
     it("only counts structures the faction owns", () => {
@@ -192,59 +240,21 @@ describe("loadGameData", () => {
     });
   });
 
-  describe("levels", () => {
-    it("rejects generator maps as not supported yet", () => {
-      expectProblem((d) => {
-        patchLevelMap(d, { width: 4, height: 3, generator: "noise", seed: 9 });
-      }, "levels[0].map: generator maps are not supported yet");
-    });
-
-    it("rejects a level without glint fields", () => {
-      expectProblem((d) => {
-        patch(d.levels, 0, { glintFields: [] });
-      }, "levels[0] 'dunes': no reachable glint field");
-    });
-
-    it("rejects glint fields with no glint tile in range", () => {
-      expectProblem((d) => {
-        patchLevelMap(d, {
-          width: 4,
-          height: 3,
-          tiles: tiles.map((t) => (t === "glint" ? "sand" : t)),
-        });
-      }, "levels[0] 'dunes': no reachable glint field");
-    });
-
-    it("rejects glint fields whose glint is out of radius", () => {
-      expectProblem((d) => {
-        patch(d.levels, 0, { glintFields: [{ x: 0, y: 2, radius: 1, amount: 4000 }] });
-      }, "levels[0] 'dunes': no reachable glint field");
-    });
-
-    it("accepts a glint field reaching a glint tile at its radius edge", () => {
-      const data = validData();
-      patch(data.levels, 0, { glintFields: [{ x: 1, y: 2, radius: 1, amount: 4000 }] });
-      expect(() => loadGameData(data)).not.toThrow();
-    });
-
-    it("rejects a player start that is not on rock", () => {
-      expectProblem((d) => {
-        patch(d.levels, 0, { playerStart: { x: 2, y: 0 } });
-      }, "levels[0] 'dunes': player start (2,0) is not rock");
-    });
-
-    it("rejects a player start outside the map", () => {
-      expectProblem((d) => {
-        patch(d.levels, 0, { playerStart: { x: 4, y: 1 } });
-      }, "levels[0] 'dunes': player start (4,1) is outside the map");
-    });
-  });
-
   describe("story coverage", () => {
     it.each(kinds)("requires %s per faction", (kind) => {
       expectProblem((d) => {
         d.story = d.story.filter((b) => !(b.factionId === "ember" && b.kind === kind));
       }, `story: level 'dunes' faction 'ember' is missing a ${kind}`);
+    });
+
+    it("rejects two beats with the same level, faction and kind", () => {
+      expect(
+        problemsFor((d) => {
+          d.story.push({ ...beat("dunes", "ash", "briefing"), id: "second-briefing" });
+        }),
+      ).toEqual([
+        "story[6]: duplicate briefing for level 'dunes' faction 'ash' (first at story[0])",
+      ]);
     });
 
     it("requires coverage for every level", () => {
