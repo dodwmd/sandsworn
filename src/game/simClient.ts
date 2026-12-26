@@ -19,6 +19,7 @@ export class SimClient {
 
   constructor(private readonly transport: Transport) {
     transport.onmessage = (event) => {
+      if (event.data.type !== "snapshot") return;
       for (const listener of this.listeners) listener(event.data);
     };
   }

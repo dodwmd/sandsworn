@@ -10,7 +10,7 @@ interface GameEvent {
 
 export interface InitMessage {
   readonly type: "init";
-  readonly level: unknown;
+  readonly level: string;
   readonly factions: readonly string[];
   readonly seed: number;
 }
@@ -35,7 +35,13 @@ export interface SnapshotMessage {
   readonly tick: number;
   readonly entities: EntityColumns;
   readonly events: readonly GameEvent[];
+  readonly vis: Uint8Array;
+}
+
+interface ErrorMessage {
+  readonly type: "error";
+  readonly message: string;
 }
 
 export type ClientMessage = InitMessage | CommandsMessage;
-export type ServerMessage = SnapshotMessage;
+export type ServerMessage = SnapshotMessage | ErrorMessage;

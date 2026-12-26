@@ -18,6 +18,7 @@ function snapshot(tick: number, entities: readonly [number, number, number][]): 
       kind: new Uint8Array(count),
     },
     events: [],
+    vis: new Uint8Array(count),
   };
 }
 
@@ -101,5 +102,24 @@ describe("SimClient", () => {
     client.onSnapshot((message) => received.push(message.tick));
     transport.onmessage?.({ data: snapshot(4, []) });
     expect(received).toEqual([4]);
+  });
+
+  it("forwards the visibility mask untouched", () => {
+    const transport = new FakeTransport();
+    const client = new SimClient(transport);
+    const received: Uint8Array[] = [];
+    client.onSnapshot((message) => received.push(message.vis));
+    const message = { ...snapshot(1, []), vis: Uint8Array.of(0, 1, 2) };
+    transport.onmessage?.({ data: message });
+    expect(received).toEqual([Uint8Array.of(0, 1, 2)]);
+  });
+
+  it("does not notify snapshot listeners of other message types", () => {
+    const transport = new FakeTransport();
+    const client = new SimClient(transport);
+    const received: number[] = [];
+    client.onSnapshot((message) => received.push(message.tick));
+    transport.onmessage?.({ data: { type: "error", message: "boom" } });
+    expect(received).toEqual([]);
   });
 });
