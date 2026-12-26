@@ -104,6 +104,15 @@ describe("Vibration", () => {
     expect(v.strongest()).toEqual({ x: 6, y: 5, value: 9 });
   });
 
+  it.each([
+    [4, 12, 3, 11],
+    [12, 4, 11, 3],
+  ])("strongest scans a %i by %i grid to its far corner", (width, height, x, y) => {
+    const v = new Vibration(width, height);
+    v.cells[y * width + x] = 7;
+    expect(v.strongest()).toEqual({ x, y, value: 7 });
+  });
+
   it("strongest breaks ties by lowest index", () => {
     const v = new Vibration(8, 8);
     v.emit(6, 6, 5);

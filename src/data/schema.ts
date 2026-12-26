@@ -10,12 +10,24 @@
  * - refine.unloadRate: carried units unloaded per tick; refine.creditsPerUnit: supplies per unit
  * - storm damage:       hit points per tick to anything inside the storm
  * - dir:                whole degrees, 0-359
- * - modifiers, wyrms.params: integer per-mille (1100 = 110%, 1000 = 100%)
+ * - modifiers:          integer per-mille (1100 = 110%, 1000 = 100%)
+ * - wyrm.* (unit def):  ranges and radius in thousandths of a tile, speeds in thousandths of a tile per tick
+ * - wyrms.params:       warningRange in thousandths of a tile
  * - cost, hp, damage, power: whole numbers
  */
 import { z } from "zod";
 import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
-import { MAX_BUILD_TIME, MAX_COST, MAX_HP } from "./limits";
+import {
+  MAX_BUILD_TIME,
+  MAX_COST,
+  MAX_HP,
+  MAX_WYRM_DEVOUR_RANGE,
+  MAX_WYRM_HUNT_RANGE,
+  MAX_WYRM_ROAM_RADIUS,
+  MAX_WYRM_SPEED,
+  MIN_WYRM_HUNT_RANGE,
+  MIN_WYRM_ROAM_RADIUS,
+} from "./limits";
 
 const nonEmpty = z.string().min(1);
 export const DefIdSchema = z
@@ -98,7 +110,15 @@ export const StructureDefSchema = z
     path: ["refine"],
   });
 
-export const UnitDefSchema = z.strictObject({
+const WyrmBehaviorSchema = z.strictObject({
+  roamSpeed: positive.max(MAX_WYRM_SPEED),
+  huntSpeed: positive.max(MAX_WYRM_SPEED),
+  huntRange: signedInt.min(MIN_WYRM_HUNT_RANGE).max(MAX_WYRM_HUNT_RANGE),
+  devourRange: count.max(MAX_WYRM_DEVOUR_RANGE),
+  roamRadius: signedInt.min(MIN_WYRM_ROAM_RADIUS).max(MAX_WYRM_ROAM_RADIUS),
+});
+
+const UnitObjectSchema = z.strictObject({
   id: DefIdSchema,
   name: nonEmpty,
   class: UnitClassSchema,
@@ -110,8 +130,17 @@ export const UnitDefSchema = z.strictObject({
   weapon: WeaponDefSchema.optional(),
   harvest: z.strictObject({ capacity: positive, rate: positive }).optional(),
   lift: z.strictObject({ capacity: positive }).optional(),
+  wyrm: WyrmBehaviorSchema.optional(),
   producedBy: idList,
 });
+
+export const UnitDefSchema = UnitObjectSchema.refine(
+  (unit) => (unit.class === "worm") === (unit.wyrm !== undefined),
+  {
+    error: "a unit has a wyrm block if and only if its class is worm",
+    path: ["wyrm"],
+  },
+);
 
 const TiledMapSchema = z
   .strictObject({ width: positive, height: positive, tiles: z.array(TerrainSchema) })
