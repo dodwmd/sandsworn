@@ -85,6 +85,14 @@ describe("findPath", () => {
     ]);
   });
 
+  it("prefers the lowest index even when a higher index tied first", () => {
+    const { steps } = findPath(grid(5), { x: 0, y: 1 }, { x: 2, y: 0 });
+    expect(steps).toEqual([
+      { x: 1, y: 0 },
+      { x: 2, y: 0 },
+    ]);
+  });
+
   it("returns an empty path when already there", () => {
     expect(findPath(grid(3), { x: 1, y: 1 }, { x: 1, y: 1 })).toEqual({
       reachable: true,
@@ -95,6 +103,8 @@ describe("findPath", () => {
   it("rejects out of bounds endpoints", () => {
     expect(findPath(grid(3), { x: 0, y: 0 }, { x: 5, y: 5 }).reachable).toBe(false);
     expect(findPath(grid(3), { x: -1, y: 0 }, { x: 1, y: 1 }).reachable).toBe(false);
+    expect(findPath(grid(3), { x: 3, y: 0 }, { x: 0, y: 2 }).reachable).toBe(false);
+    expect(findPath(grid(3), { x: 0, y: 2 }, { x: 3, y: 0 }).reachable).toBe(false);
   });
 
   it("rejects a blocked target", () => {
