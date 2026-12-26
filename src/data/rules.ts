@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseOrThrow } from "./parseOrThrow";
 
 /*
  * Production rules shared by every faction.
@@ -13,8 +14,5 @@ const RulesSchema = z.strictObject({
 export type ProductionRules = z.infer<typeof RulesSchema>;
 
 export function loadRules(raw: unknown): ProductionRules {
-  const result = RulesSchema.safeParse(raw);
-  if (result.success) return result.data;
-  const details = result.error.issues.map((issue) => issue.message).join("; ");
-  throw new Error(`Invalid rules: ${details}`);
+  return parseOrThrow(RulesSchema, raw, "rules");
 }
