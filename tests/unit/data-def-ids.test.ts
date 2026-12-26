@@ -18,8 +18,11 @@ const idSources: IdSource[] = [
   { field: "structures[].id", ids: structures.map((structure) => structure.id) },
   { field: "units[].id", ids: units.map((unit) => unit.id) },
   { field: "level.enemy.faction", ids: [level.enemy.faction] },
-  { field: "level.enemy.buildOrder", ids: level.enemy.buildOrder },
-  { field: "level.enemy.waves[].units", ids: level.enemy.waves.flatMap((wave) => wave.units) },
+  { field: "level.enemy.buildOrder", ids: Object.values(level.enemy.buildOrder).flat() },
+  {
+    field: "level.enemy.waves[].units",
+    ids: level.enemy.waves.flatMap((wave) => Object.values(wave.units).flat()),
+  },
 ];
 
 describe("content ids against the sim defId check", () => {

@@ -11,6 +11,7 @@ import { installGameSystems } from "../../src/sim/gameSystems";
 import { hashWorld } from "../../src/sim/hash";
 import { Sim } from "../../src/sim/tick";
 import { createWorld, spawnEntity } from "../../src/sim/world";
+import { requireLevel } from "../unit/support/shippedData";
 
 const data = loadGameData({ factions, structures, units, levels: [levels], story });
 const defs = createDefLookup(data);
@@ -27,7 +28,7 @@ function buildSim(): Sim {
     isAI: id === 1,
   }));
   const sim = new Sim(createWorld({ width: 24, height: 24, seed: 1, players }));
-  installGameSystems(sim, data);
+  installGameSystems(sim, data, requireLevel(data, "level-01"));
   for (const [id, x, y] of [
     ["yard", 1, 1],
     ["power", 5, 1],

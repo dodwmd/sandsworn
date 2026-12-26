@@ -1,4 +1,5 @@
 import type { GameData } from "../data/loader";
+import type { LevelDef } from "../data/schema";
 import { loadRules } from "../data/rules";
 import rulesJson from "../data/rules.json";
 import { createDefLookup } from "./defs";
@@ -9,11 +10,18 @@ import { installProduction } from "./production";
 import { sightTable } from "./sight";
 import type { Sim } from "./tick";
 import { defSpeedTable } from "./unitSpeeds";
+import { installVibration } from "./vibrationEmitter";
+import { installWyrms } from "./wyrm";
+import { warningRangeOf, wyrmTable } from "./wyrmParams";
 
-export function installGameSystems(sim: Sim, data: GameData): void {
+export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): void {
   const defs = createDefLookup(data);
   const footprints = footprintTable(data, defs);
   installMovement(sim, defSpeedTable(data, defs), footprints);
-  installProduction(sim, defs, loadRules(rulesJson));
+  const rules = loadRules(rulesJson);
+  const table = wyrmTable(data);
+  installVibration(sim, table, rules.moveVibration);
+  installWyrms(sim, table, warningRangeOf(level.wyrms.params));
+  installProduction(sim, defs, rules);
   installFog(sim, defs, sightTable(data));
 }

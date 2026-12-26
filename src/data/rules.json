@@ -1,4 +1,5 @@
 {
   "lowPowerBuildSpeed": 500,
-  "queueLimit": 5
+  "queueLimit": 5,
+  "moveVibration": 4
 }

@@ -1,6 +1,6 @@
+import { TICKS_PER_SECOND } from "../shared/tickRate";
 import type { CueId } from "./audio";
 
-const TICKS_PER_SECOND = 20;
 const REARM_MARGIN = 2;
 const SECTOR_COUNT = 8;
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
