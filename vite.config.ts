@@ -30,6 +30,7 @@ export default defineConfig({
         "src/data/**",
         "src/shared/**",
         "src/game/**",
+        "src/worker/**",
         "src/ui/**/*.ts",
         "src/render/**/*.ts",
       ],
