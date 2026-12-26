@@ -10,7 +10,7 @@ function tsFiles(dir: string): string[] {
   });
 }
 
-describe("purity layers are scanned", () => {
+describe("purity lint globs target existing source dirs", () => {
   it.each(["src/sim", "src/shared"])("%s contains source files", (dir) => {
     expect(tsFiles(dir).length).toBeGreaterThan(0);
   });

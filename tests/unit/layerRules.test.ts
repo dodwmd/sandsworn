@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { cruise, type ICruiseResult, type IConfiguration } from "dependency-cruiser";
 
 const config = createRequire(import.meta.url)("../../.dependency-cruiser.cjs") as IConfiguration;
@@ -13,6 +13,7 @@ describe("dependency-cruiser layer rules", () => {
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "layer-rules-"));
+    symlinkSync(resolve("node_modules"), join(root, "node_modules"));
   });
 
   afterEach(() => {
@@ -67,4 +68,13 @@ describe("dependency-cruiser layer rules", () => {
       expect(found).toContain("shared-is-neutral");
     },
   );
+
+  it.each(["shared", "sim", "ai"])("rejects src/%s importing Babylon", async (layer) => {
+    const entry = `src/${layer}/engine.ts`;
+    const found = await violations(
+      { [entry]: 'import { Vector3 } from "@babylonjs/core";\nexport const V = Vector3;\n' },
+      entry,
+    );
+    expect(found).toContain(layer === "shared" ? "shared-is-neutral" : "sim-is-pure");
+  });
 });

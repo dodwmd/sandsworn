@@ -1,3 +1,5 @@
+const BABYLON = "node_modules/.*@babylonjs/";
+
 /** Architecture rules: the sim is pure; layers only depend downwards. */
 module.exports = {
   forbidden: [
@@ -7,7 +9,7 @@ module.exports = {
       comment: "Simulation must not depend on rendering, UI, game shell, worker or the 3D engine.",
       severity: "error",
       from: { path: "^src/(sim|ai)" },
-      to: { path: "^src/(render|ui|game|worker)|^node_modules/@babylonjs" },
+      to: { path: ["^src/(render|ui|game|worker)", BABYLON] },
     },
     {
       name: "data-is-pure",
@@ -27,7 +29,7 @@ module.exports = {
       comment: "Shared code may be imported by every layer and imports nothing from them.",
       severity: "error",
       from: { path: "^src/shared" },
-      to: { path: "^src/(sim|ai|render|ui|game|worker|data)|^node_modules/@babylonjs" },
+      to: { path: ["^src/(sim|ai|render|ui|game|worker|data)", BABYLON] },
     },
     {
       name: "no-orphans",
