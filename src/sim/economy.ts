@@ -99,7 +99,7 @@ class Economy {
   private retargetGlint(id: number, retries: number): void {
     const cell = nearestGlint(this.world.grid, tileOf(this.world, id), this.cellOf(id));
     if (cell) this.goTo(id, cell, HarvestState.ToGlint, retries);
-    else if (this.world.store.cargo[id] > 0) this.headHome(id, retries);
+    else if (this.world.store.cargo[id] > 0) this.headHome(id);
     else this.idle(id);
   }
 
