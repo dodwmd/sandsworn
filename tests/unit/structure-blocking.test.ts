@@ -133,6 +133,34 @@ describe("structures placed and destroyed at runtime", () => {
   });
 });
 
+describe("goal assignment sees the structures standing at the time of the order", () => {
+  it("lands exactly on a footprint tile once the structure is freed after an earlier order", () => {
+    const { sim, structureId } = yardSim("yard");
+    const first = infantry(sim, 2, 2);
+    sim.submit({ type: "move", unitIds: [first], x: 11, y: 11 }, 0);
+    sim.step();
+    sim.world.store.free(structureId);
+    const second = infantry(sim, 2, 3);
+    sim.submit({ type: "move", unitIds: [second], x: 11, y: 11 }, 0);
+    sim.step();
+    const { destX, destY } = sim.world.store;
+    expect([destX[second], destY[second]]).toEqual([11, 11]);
+  });
+
+  it("keeps a goal outside a yard placed after an earlier order", () => {
+    const sim = makeShippedSim(SIZE);
+    const first = infantry(sim, 2, 2);
+    sim.submit({ type: "move", unitIds: [first], x: 11, y: 11 }, 0);
+    sim.step();
+    placeStructure(sim, "yard", ANCHOR, ANCHOR);
+    const second = infantry(sim, 2, 3);
+    sim.submit({ type: "move", unitIds: [second], x: 11, y: 11 }, 0);
+    sim.step();
+    const { destX, destY } = sim.world.store;
+    expect(inside(footprintRect("yard", ANCHOR, ANCHOR), destX[second], destY[second])).toBe(false);
+  });
+});
+
 describe("a crowd around a yard at shipped speeds", () => {
   it("never enters the footprint and every unit arrives", () => {
     const { sim, rect } = yardSim("yard");
