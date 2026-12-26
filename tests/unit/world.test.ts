@@ -5,6 +5,7 @@ import {
   drainEvents,
   spawnEntity,
   type Player,
+  type SimEvent,
   type WorldInit,
 } from "../../src/sim/world";
 import type { Terrain } from "../../src/sim/terrain";
@@ -46,6 +47,10 @@ describe("createWorld", () => {
     expect(w.grid.terrain(1, 1)).toBe("rock");
     expect(w.grid.terrain(0, 0)).toBe("sand");
   });
+  it("rejects tiles whose length does not match the grid", () => {
+    const tiles: Terrain[] = Array.from({ length: 47 }, (): Terrain => "sand");
+    expect(() => createWorld({ ...init, tiles })).toThrow();
+  });
   it("copies players so init is not mutated", () => {
     const w = createWorld(init);
     w.players[0].supplies = 1;
@@ -58,9 +63,14 @@ describe("spawn and despawn", () => {
     const w = createWorld(init);
     const id = spawnEntity(w, { def: 3, kind: 1, owner: 1, x: 5, y: 6, hp: 90 });
     expect(w.store.isAlive(id)).toBe(true);
-    expect([w.store.def[id], w.store.owner[id], w.store.x[id], w.store.hp[id]]).toEqual([
-      3, 1, 5, 90,
-    ]);
+    expect([
+      w.store.def[id],
+      w.store.kind[id],
+      w.store.owner[id],
+      w.store.x[id],
+      w.store.y[id],
+      w.store.hp[id],
+    ]).toEqual([3, 1, 1, 5, 6, 90]);
     despawnEntity(w, id);
     expect(w.store.isAlive(id)).toBe(false);
   });
@@ -69,8 +79,16 @@ describe("spawn and despawn", () => {
 describe("events", () => {
   it("drains and clears", () => {
     const w = createWorld(init);
-    w.events.push("wyrmWarning", "victory");
-    expect(drainEvents(w)).toEqual(["wyrmWarning", "victory"]);
+    const events: SimEvent[] = [
+      { type: "wyrmWarning", x: 3, y: 4 },
+      { type: "unitDevoured", id: 7 },
+      { type: "structureDestroyed", id: 8 },
+      { type: "buildComplete", id: 9 },
+      { type: "victory", player: 0 },
+      { type: "defeat", player: 1 },
+    ];
+    w.events.push(...events);
+    expect(drainEvents(w)).toEqual(events);
     expect(w.events).toEqual([]);
     expect(drainEvents(w)).toEqual([]);
   });

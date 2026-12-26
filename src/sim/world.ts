@@ -5,7 +5,12 @@ import { Grid, type Terrain } from "./terrain";
 const ENTITY_CAPACITY = 4096;
 
 export type SimEvent =
-  "wyrmWarning" | "unitDevoured" | "structureDestroyed" | "buildComplete" | "victory" | "defeat";
+  | { type: "wyrmWarning"; x: number; y: number }
+  | { type: "unitDevoured"; id: number }
+  | { type: "structureDestroyed"; id: number }
+  | { type: "buildComplete"; id: number }
+  | { type: "victory"; player: number }
+  | { type: "defeat"; player: number };
 
 export interface Player {
   id: number;
@@ -43,8 +48,11 @@ export interface World {
 }
 
 function applyTiles(grid: Grid, tiles: readonly Terrain[]): void {
-  for (let y = 0; y < grid.height; y++) {
-    for (let x = 0; x < grid.width; x++) grid.setTerrain(x, y, tiles[grid.idx(x, y)]);
+  if (tiles.length !== grid.width * grid.height) {
+    throw new Error(`tiles length ${tiles.length} does not match ${grid.width}x${grid.height}`);
+  }
+  for (let i = 0; i < tiles.length; i++) {
+    grid.setTerrain(i % grid.width, Math.floor(i / grid.width), tiles[i]);
   }
 }
 
