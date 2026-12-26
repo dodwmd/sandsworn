@@ -1,23 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Scene } from "@babylonjs/core/scene";
 import {
   EDGE_PAN_MARGIN,
   PAN_SPEED_PER_ZOOM,
   applyZoom,
   edgePanInput,
 } from "../../src/render/cameraMath";
-import { bindCameraInput, createRtsCamera } from "../../src/render/camera";
-
-const bounds = { width: 64, height: 48 };
+import { fire, setupCameraFixture } from "./helpers/cameraFixture";
 
 describe("edgePanInput", () => {
   const view = { width: 800, height: 600 };
   const m = EDGE_PAN_MARGIN;
   const at = (x: number, y: number): object => edgePanInput({ x, y }, view);
-  it("is zero with no pointer", () => {
-    expect(edgePanInput(null, view)).toEqual({ right: 0, forward: 0 });
-  });
   it("is zero in the middle of the canvas", () => {
     expect(at(400, 300)).toEqual({ right: 0, forward: 0 });
   });
@@ -55,30 +48,9 @@ describe("edge panning input binding", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
-  const fire = (target: EventTarget, type: string, props: object): void => {
-    target.dispatchEvent(Object.assign(new Event(type), props));
-  };
-  const setup = (): {
-    win: EventTarget;
-    canvas: HTMLCanvasElement;
-    scene: Scene;
-    rts: ReturnType<typeof createRtsCamera>;
-    unbind: () => void;
-  } => {
-    const win = new EventTarget();
-    vi.stubGlobal("window", win);
-    const canvas = Object.assign(new EventTarget(), {
-      clientWidth: 800,
-      clientHeight: 600,
-    }) as unknown as HTMLCanvasElement;
-    const engine = new NullEngine();
-    vi.spyOn(engine, "getDeltaTime").mockReturnValue(100);
-    const scene = new Scene(engine);
-    const rts = createRtsCamera(scene, bounds);
-    return { win, canvas, scene, rts, unbind: bindCameraInput(rts, canvas) };
-  };
-  const move = (target: EventTarget, x: number, y: number): void => {
-    fire(target, "mousemove", { offsetX: x, offsetY: y, movementX: 0, movementY: 0 });
+  const setup = setupCameraFixture;
+  const move = (target: EventTarget, x: number, y: number, pointerType = "mouse"): void => {
+    fire(target, "pointermove", { offsetX: x, offsetY: y, pointerType });
   };
   it("pans at key speed for a frame with the pointer in a band", () => {
     const { canvas, scene, rts } = setup();
@@ -125,7 +97,7 @@ describe("edge panning input binding", () => {
   it("stops when the pointer leaves the canvas", () => {
     const { canvas, scene, rts } = setup();
     move(canvas, 0, 300);
-    fire(canvas, "mouseleave", {});
+    fire(canvas, "pointerleave", {});
     scene.render();
     expect(rts.state.targetX).toBe(32);
   });
@@ -136,10 +108,10 @@ describe("edge panning input binding", () => {
     scene.render();
     expect(rts.state.targetX).toBe(32);
   });
-  it("reads the canvas size at move time", () => {
+  it("reads the canvas size when the frame runs", () => {
     const { canvas, scene, rts } = setup();
-    Object.assign(canvas, { clientWidth: 400, clientHeight: 200 });
     move(canvas, 399, 100);
+    Object.assign(canvas, { clientWidth: 400, clientHeight: 200 });
     scene.render();
     expect(rts.state.targetX).toBeGreaterThan(32);
     expect(rts.state.targetZ).toBe(24);
@@ -152,5 +124,28 @@ describe("edge panning input binding", () => {
     move(canvas, 0, 300);
     scene.render();
     expect(rts.state.targetX).toBe(32);
+  });
+  it.each(["touch", "pen"])("does not pan for %s pointers", (pointerType) => {
+    const { canvas, scene, rts } = setup();
+    move(canvas, 0, 300, pointerType);
+    scene.render();
+    expect(rts.state.targetX).toBe(32);
+  });
+  it("stops panning when a touch pointer follows the mouse", () => {
+    const { canvas, scene, rts } = setup();
+    move(canvas, 0, 300);
+    move(canvas, 0, 300, "touch");
+    scene.render();
+    expect(rts.state.targetX).toBe(32);
+  });
+  it("does not edge pan during a middle button drag and resumes after", () => {
+    const { win, canvas, scene, rts } = setup();
+    fire(canvas, "mousedown", { button: 1 });
+    move(canvas, 0, 300);
+    scene.render();
+    expect(rts.state.targetX).toBe(32);
+    fire(win, "mouseup", {});
+    scene.render();
+    expect(rts.state.targetX).toBeLessThan(32);
   });
 });

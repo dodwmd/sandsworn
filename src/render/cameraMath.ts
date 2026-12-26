@@ -41,11 +41,10 @@ function edgeAxis(position: number, extent: number): number {
   return position > extent - EDGE_PAN_MARGIN ? 1 : 0;
 }
 
-export function edgePanInput(pointer: PointerPosition | null, viewport: Viewport): PanInput {
-  if (!pointer) return { right: 0, forward: 0 };
+export function edgePanInput(pointer: PointerPosition, viewport: Viewport): PanInput {
   return {
     right: edgeAxis(pointer.x, viewport.width),
-    forward: 0 - edgeAxis(pointer.y, viewport.height),
+    forward: edgeAxis(viewport.height - pointer.y, viewport.height),
   };
 }
 

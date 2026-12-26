@@ -19,8 +19,9 @@ import {
   stepCamera,
   zoomByWheel,
 } from "../../src/render/camera";
+import { cameraBounds, fire, setupCameraFixture } from "./helpers/cameraFixture";
 
-const bounds = { width: 64, height: 48 };
+const bounds = cameraBounds;
 
 describe("cameraMath", () => {
   it("starts centred on the map", () => {
@@ -106,6 +107,15 @@ describe("rts camera", () => {
     stepCamera(rts, new Set(["KeyA"]), 0.1, { right: 1, forward: 0 });
     expect(rts.state.targetX).toBe(32);
   });
+  it("keeps a held key plus a diagonal edge input at 45 degrees", () => {
+    const rts = make();
+    const { zoom } = rts.state;
+    stepCamera(rts, new Set(["KeyD", "KeyW"]), 0.1, { right: 1, forward: 1 });
+    const dx = rts.state.targetX - 32;
+    const dz = rts.state.targetZ - 24;
+    expect(dx).toBeCloseTo(dz);
+    expect(Math.hypot(dx, dz)).toBeCloseTo(PAN_SPEED_PER_ZOOM * zoom * 0.1);
+  });
   it("steps and drags within bounds", () => {
     const rts = make();
     stepCamera(rts, new Set(["KeyW", "KeyE"]), 0.5);
@@ -120,30 +130,7 @@ describe("camera input binding", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
-  const fire = (target: EventTarget, type: string, props: object): Event => {
-    const event = Object.assign(new Event(type, { cancelable: true }), props);
-    target.dispatchEvent(event);
-    return event;
-  };
-  const setup = (): {
-    win: EventTarget;
-    canvas: HTMLCanvasElement;
-    scene: Scene;
-    rts: ReturnType<typeof createRtsCamera>;
-    unbind: () => void;
-  } => {
-    const win = new EventTarget();
-    vi.stubGlobal("window", win);
-    const canvas = Object.assign(new EventTarget(), {
-      clientWidth: 800,
-      clientHeight: 600,
-    }) as unknown as HTMLCanvasElement;
-    const engine = new NullEngine();
-    vi.spyOn(engine, "getDeltaTime").mockReturnValue(100);
-    const scene = new Scene(engine);
-    const rts = createRtsCamera(scene, bounds);
-    return { win, canvas, scene, rts, unbind: bindCameraInput(rts, canvas) };
-  };
+  const setup = setupCameraFixture;
 
   it("moves with held keys on each rendered frame", () => {
     const { win, scene, rts } = setup();
@@ -224,15 +211,21 @@ describe("camera input binding", () => {
     const { canvas } = setup();
     expect(fire(canvas, "mousedown", { button: 0 }).defaultPrevented).toBe(false);
   });
-  it("clears held keys and dragging on window blur", () => {
-    const { win, canvas, scene, rts } = setup();
+  it("clears held keys on window blur", () => {
+    const { win, scene, rts } = setup();
     fire(win, "keydown", { code: "KeyW" });
-    fire(canvas, "mousedown", { button: 1 });
     fire(win, "blur", {});
     const { targetX, targetZ } = rts.state;
     scene.render();
-    fire(win, "mousemove", { movementX: -50, movementY: 0 });
     expect([rts.state.targetX, rts.state.targetZ]).toEqual([targetX, targetZ]);
+  });
+  it("ends a drag on window blur", () => {
+    const { win, canvas, rts } = setup();
+    fire(canvas, "mousedown", { button: 1 });
+    fire(win, "blur", {});
+    const { targetX } = rts.state;
+    fire(win, "mousemove", { movementX: -50, movementY: 0 });
+    expect(rts.state.targetX).toBe(targetX);
   });
   it("ignores all input after unbind", () => {
     const { win, canvas, scene, rts, unbind } = setup();
@@ -258,8 +251,8 @@ describe("camera input binding", () => {
     unbind();
     const types = new Set(added.mock.calls.map(([type]) => type));
     expect(types).toEqual(new Set(["blur", "keydown", "keyup", "mousemove", "mouseup"]));
-    for (const [type, handler] of added.mock.calls) {
-      expect(removed).toHaveBeenCalledWith(type, handler);
+    for (const args of added.mock.calls) {
+      expect(removed).toHaveBeenCalledWith(...args);
     }
   });
   it("removes every canvas listener it added on unbind", () => {
@@ -270,9 +263,9 @@ describe("camera input binding", () => {
     const unbind = bindCameraInput(createRtsCamera(new Scene(new NullEngine()), bounds), canvas);
     unbind();
     const types = new Set(added.mock.calls.map(([type]) => type));
-    expect(types).toEqual(new Set(["wheel", "mousedown", "mousemove", "mouseleave"]));
-    for (const [type, handler] of added.mock.calls) {
-      expect(removed).toHaveBeenCalledWith(type, handler);
+    expect(types).toEqual(new Set(["wheel", "mousedown", "pointermove", "pointerleave"]));
+    for (const args of added.mock.calls) {
+      expect(removed).toHaveBeenCalledWith(...args);
     }
   });
   it("registers the wheel listener as non-passive so preventDefault works", () => {

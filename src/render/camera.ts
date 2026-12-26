@@ -8,12 +8,18 @@ import {
   applyZoom,
   panByOffset,
   createCameraState,
-  edgePanInput,
   type PanInput,
-  type PointerPosition,
   type CameraBounds,
   type CameraState,
 } from "./cameraMath";
+import {
+  NO_PAN,
+  createDragTracker,
+  createEdgeTracker,
+  createKeyTracker,
+  listen,
+  registerListeners,
+} from "./cameraTrackers";
 
 const TILT = Math.PI / 3;
 const ROTATE_SPEED = Math.PI / 2;
@@ -23,7 +29,6 @@ const LINE_DELTA_PIXELS = 16;
 const PAGE_DELTA_PIXELS = 400;
 const DOM_DELTA_LINE = 1;
 const DOM_DELTA_PAGE = 2;
-const MIDDLE_BUTTON = 1;
 
 export interface RtsCamera {
   readonly camera: ArcRotateCamera;
@@ -82,8 +87,6 @@ export function rotateDirection(held: ReadonlySet<string>): number {
   return Math.sign(sum);
 }
 
-const NO_PAN: PanInput = { right: 0, forward: 0 };
-
 function combinePan(keys: PanInput, edge: PanInput): PanInput {
   return {
     right: Math.sign(keys.right + edge.right),
@@ -123,82 +126,34 @@ export function dragPan(rts: RtsCamera, dx: number, dy: number): void {
   syncCamera(rts);
 }
 
-interface EdgeTracker {
-  current: () => PanInput;
-  reset: () => void;
-  dispose: () => void;
-}
-
-function createEdgeTracker(canvas: HTMLCanvasElement): EdgeTracker {
-  let edge: PanInput = NO_PAN;
-  const reset = (): void => {
-    edge = NO_PAN;
-  };
-  const onMove = (e: MouseEvent): void => {
-    const pointer: PointerPosition = { x: e.offsetX, y: e.offsetY };
-    edge = edgePanInput(pointer, { width: canvas.clientWidth, height: canvas.clientHeight });
-  };
-  canvas.addEventListener("mousemove", onMove);
-  canvas.addEventListener("mouseleave", reset);
-  return {
-    current: () => edge,
-    reset,
-    dispose: () => {
-      canvas.removeEventListener("mousemove", onMove);
-      canvas.removeEventListener("mouseleave", reset);
-    },
-  };
-}
-
 export function bindCameraInput(rts: RtsCamera, canvas: HTMLCanvasElement): () => void {
-  const held = new Set<string>();
-  let dragging = false;
+  const keys = createKeyTracker(window);
+  const drag = createDragTracker(canvas, window);
   const edge = createEdgeTracker(canvas);
+  const trackers = [keys, drag, edge];
   const scene = rts.camera.getScene();
-  const onKeyDown = (e: KeyboardEvent): void => {
-    held.add(e.code);
-  };
-  const onKeyUp = (e: KeyboardEvent): void => {
-    held.delete(e.code);
-  };
-  const onBlur = (): void => {
-    held.clear();
-    dragging = false;
-    edge.reset();
+  const onMouseMove = (e: MouseEvent): void => {
+    if (drag.current()) dragPan(rts, e.movementX, e.movementY);
   };
   const onWheel = (e: WheelEvent): void => {
     e.preventDefault();
     zoomByWheel(rts, wheelPixels(e.deltaY, e.deltaMode));
   };
-  const onMouseDown = (e: MouseEvent): void => {
-    dragging = e.button === MIDDLE_BUTTON;
-    if (dragging) e.preventDefault();
-  };
-  const onMouseUp = (): void => {
-    dragging = false;
-  };
-  const onMouseMove = (e: MouseEvent): void => {
-    if (dragging) dragPan(rts, e.movementX, e.movementY);
-  };
   const frame: Observer<Scene> = scene.onBeforeRenderObservable.add(() => {
-    stepCamera(rts, held, scene.getEngine().getDeltaTime() / 1000, edge.current());
+    const seconds = scene.getEngine().getDeltaTime() / 1000;
+    stepCamera(rts, keys.current(), seconds, drag.current() ? NO_PAN : edge.current());
   });
-  window.addEventListener("keydown", onKeyDown);
-  window.addEventListener("keyup", onKeyUp);
-  window.addEventListener("blur", onBlur);
-  window.addEventListener("mouseup", onMouseUp);
-  window.addEventListener("mousemove", onMouseMove);
-  canvas.addEventListener("wheel", onWheel, { passive: false });
-  canvas.addEventListener("mousedown", onMouseDown);
+  const listeners = [
+    ...trackers.flatMap((tracker) => tracker.listeners),
+    listen(window, "blur", () => {
+      for (const tracker of trackers) tracker.reset();
+    }),
+    listen(window, "mousemove", onMouseMove),
+    listen(canvas, "wheel", onWheel, { passive: false }),
+  ];
+  const unregister = registerListeners(listeners);
   return () => {
     scene.onBeforeRenderObservable.remove(frame);
-    window.removeEventListener("keydown", onKeyDown);
-    window.removeEventListener("keyup", onKeyUp);
-    window.removeEventListener("blur", onBlur);
-    window.removeEventListener("mouseup", onMouseUp);
-    window.removeEventListener("mousemove", onMouseMove);
-    canvas.removeEventListener("wheel", onWheel);
-    canvas.removeEventListener("mousedown", onMouseDown);
-    edge.dispose();
+    unregister();
   };
 }
