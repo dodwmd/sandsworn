@@ -62,7 +62,7 @@ describe("Sim command handlers", () => {
       called = true;
       return null;
     });
-    sim.submit({ type: "nonsense" } as unknown as Command, 0);
+    sim.submit({ type: "nonsense" }, 0);
     const events = sim.step();
     expect(called).toBe(false);
     expect(events).toContainEqual({ type: "commandRejected", reason: "unknownCommand", player: 0 });

@@ -12,15 +12,21 @@ export interface Transport {
 }
 
 export type SnapshotListener = (snapshot: SnapshotMessage) => void;
+export type ErrorListener = (message: string) => void;
 
 export class SimClient {
   private pending: GameCommand[] = [];
   private readonly listeners: SnapshotListener[] = [];
+  private readonly errorListeners: ErrorListener[] = [];
 
   constructor(private readonly transport: Transport) {
     transport.onmessage = (event) => {
-      if (event.data.type !== "snapshot") return;
-      for (const listener of this.listeners) listener(event.data);
+      const { data } = event;
+      if (data.type === "error") {
+        for (const listener of this.errorListeners) listener(data.message);
+        return;
+      }
+      for (const listener of this.listeners) listener(data);
     };
   }
 
@@ -40,5 +46,9 @@ export class SimClient {
 
   onSnapshot(listener: SnapshotListener): void {
     this.listeners.push(listener);
+  }
+
+  onError(listener: ErrorListener): void {
+    this.errorListeners.push(listener);
   }
 }

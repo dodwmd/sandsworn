@@ -39,7 +39,7 @@ export class Sim {
     return structuredClone(this.applied);
   }
 
-  submit(command: Command, player: number): void {
+  submit(command: unknown, player: number): void {
     try {
       this.queue.push({ player, command: sanitizeCommand(command) });
     } catch {
