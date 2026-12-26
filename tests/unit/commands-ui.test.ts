@@ -66,6 +66,10 @@ describe("contextOrder", () => {
     });
   });
 
+  it("moves harvesters to a plain ground cell instead of harvesting", () => {
+    expect(contextOrder([unit(1, "harvester")], ground(7, 8), ME)).toMatchObject({ type: "move" });
+  });
+
   it("moves to a glint cell when no harvester is selected", () => {
     expect(contextOrder([unit(1)], glint(7, 8), ME)).toMatchObject({ type: "move" });
   });
@@ -258,6 +262,7 @@ describe("resolveSelection", () => {
   it("drops invalid ids and mismatched lookups", () => {
     expect(resolveSelection([-1, 1.5, Number.NaN], lookup)).toEqual([]);
     expect(resolveSelection([1], () => unit(2))).toEqual([]);
+    expect(resolveSelection([-1, 1.5, Number.NaN], (id) => unit(id))).toEqual([]);
   });
 
   it("is bounded", () => {
