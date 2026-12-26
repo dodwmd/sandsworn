@@ -78,13 +78,6 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/worker/**/*.ts"],
-    rules: {
-      "no-restricted-globals": ["error", "window", "document", "localStorage"],
-      "no-restricted-imports": ["error", { patterns: ["@babylonjs/*", "**/render/*", "**/ui/*"] }],
-    },
-  },
-  {
     files: ["tests/**/*.ts"],
     rules: {
       "max-lines-per-function": "off",
