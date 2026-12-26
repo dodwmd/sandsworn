@@ -1,4 +1,4 @@
 export function throwNonError(): never {
-  const value: unknown = JSON.parse('"plain"');
+  const value: unknown = "plain";
   throw value;
 }
