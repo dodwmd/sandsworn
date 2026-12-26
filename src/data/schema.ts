@@ -4,7 +4,7 @@
  * - speed, storm speed: thousandths of a tile per tick (1000 = 1 tile/tick)
  * - range, sight:       thousandths of a tile (3000 = 3 tiles)
  * - width, storm width, glintFields.radius, map and footprint sizes: whole tiles
- * - cooldown, buildTime, warnTicks, startTick, wave tick: simulation ticks
+ * - cooldown, buildTime, warnTicks, startTick, wave tick, waveGraceTicks: simulation ticks
  * - harvest.rate:       resource units per tick; harvest.capacity, lift.capacity,
  *                       glintFields.amount: whole resource units / carried units
  * - storm damage:       hit points per tick to anything inside the storm
@@ -14,6 +14,7 @@
  */
 import { z } from "zod";
 import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
+import { MAX_BUILD_TIME, MAX_COST, MAX_HP } from "./limits";
 
 const nonEmpty = z.string().min(1);
 export const DefIdSchema = z
@@ -29,6 +30,9 @@ const positive = signedInt.positive();
 const degrees = signedInt.min(0).lt(360);
 const perMilleRecord = z.record(z.string(), signedInt);
 const point = z.strictObject({ x: count, y: count });
+const cost = count.max(MAX_COST);
+const buildTime = count.max(MAX_BUILD_TIME);
+const hitPoints = positive.max(MAX_HP);
 
 export const StructureFunctionSchema = z.enum([
   "yard",
@@ -75,9 +79,9 @@ export const StructureDefSchema = z.strictObject({
   id: DefIdSchema,
   name: nonEmpty,
   footprint: z.strictObject({ w: positive, h: positive }),
-  cost: count,
-  buildTime: count,
-  hp: positive,
+  cost,
+  buildTime,
+  hp: hitPoints,
   sight: count,
   power: signedInt,
   requires: idList,
@@ -91,9 +95,9 @@ export const UnitDefSchema = z.strictObject({
   id: DefIdSchema,
   name: nonEmpty,
   class: UnitClassSchema,
-  cost: count,
-  buildTime: count,
-  hp: positive,
+  cost,
+  buildTime,
+  hp: hitPoints,
   speed: count,
   sight: count,
   weapon: WeaponDefSchema.optional(),
@@ -123,6 +127,7 @@ const EnemyDefSchema = z.strictObject({
   start: point,
   buildOrder: idList,
   waves: z.array(z.strictObject({ tick: count, units: idList })),
+  waveGraceTicks: count.optional(),
 });
 
 const GlintFieldSchema = z.strictObject({ x: count, y: count, radius: positive, amount: positive });

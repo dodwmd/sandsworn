@@ -8,7 +8,15 @@ export type RejectReason =
   | "invalidTarget"
   | "invalidTile"
   | "unknownCommand"
-  | "malformedCommand";
+  | "malformedCommand"
+  | "unknownDefinition"
+  | "notAllowed"
+  | "requirementsUnmet"
+  | "notEnoughSupplies"
+  | "queueFull"
+  | "notProducer"
+  | "notReady"
+  | "unknownItem";
 
 export interface QueuedCommand {
   player: number;

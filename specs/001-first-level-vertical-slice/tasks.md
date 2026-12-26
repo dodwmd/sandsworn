@@ -32,7 +32,7 @@
 - [x] T020a [P] Replace the A* open list with a typed binary heap `src/sim/nodeHeap.ts` (tests in `tests/unit/nodeHeap.test.ts`, `tests/unit/pathfindingHeap.test.ts`)
 - [x] T021 [P] Failing determinism/replay test (record commands, replay, compare hash) in `tests/integration/replay.test.ts`
 - [x] T022 Implement `src/sim/hash.ts` and make T021 pass
-- [ ] T023 [P] Web worker host `src/worker/sim.worker.ts` + `src/game/simClient.ts` with message protocol (contracts/sim-api.md) and snapshot interpolation tests in `tests/unit/interp.test.ts` (protocol.ts, simClient.ts and interp.test.ts exist; `src/worker` pending)
+- [x] T023 [P] Web worker host `src/worker/sim.worker.ts` + `src/game/simClient.ts` with message protocol (contracts/sim-api.md) and snapshot interpolation tests in `tests/unit/interp.test.ts`
 
 ## Phase 3: US1 Complete level loop (P1) 🎯 MVP
 
@@ -40,26 +40,26 @@
 
 - [x] T024 [P] [US1] Author `src/data/structures.json`, `src/data/units.json` (infantry, scout buggy, medium tank, artillery, harvester, lifter, sandwyrm) for both factions
 - [ ] T025 [P] [US1] Failing economy tests (mine, capacity, unload→credits, depletion, loaded loss) `tests/unit/economy.test.ts`
-- [ ] T026 [P] [US1] Failing production+power tests (queue, progress, pause, low power slows, prerequisites, cancel) `tests/unit/production.test.ts`
+- [x] T026 [P] [US1] Failing production+power tests (queue, progress, pause, low power slows, prerequisites, cancel) `tests/unit/production.test.ts`
 - [ ] T027 [P] [US1] Failing combat tests (range, cooldown, damage types, rock-paper-scissors from data) `tests/unit/combat.test.ts`
 - [ ] T028 [P] [US1] Failing movement/orders tests (move, attack, attack-move, stop, hold, avoidance) `tests/unit/orders.test.ts`
 - [ ] T029 [P] [US1] Failing victory/defeat tests `tests/unit/victory.test.ts`
 - [ ] T030 [US1] Implement `src/sim/orders.ts`, `avoidance.ts`
 - [ ] T031 [US1] Implement `src/sim/economy.ts`
-- [ ] T032 [US1] Implement `src/sim/production.ts`, `power.ts` (cite data-model.md `StructureDef.power`, `UnitDef.producedBy`)
+- [x] T032 [US1] Implement `src/sim/production.ts`, `power.ts` (cite data-model.md `StructureDef.power`, `UnitDef.producedBy`)
 - [ ] T033 [US1] Implement `src/sim/combat.ts`
 - [ ] T034 [US1] Implement `src/sim/victory.ts`
 - [x] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start)
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
 - [x] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
 - [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
-- [ ] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene bootstrap, loop and interpolation exist; snapshot sync into the scene pending)
+- [ ] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene bootstrap, loop and interpolation exist; snapshot sync into the scene pending, mapping wire owner 255 to neutral via ownerFromWire tracked in #142)
 - [x] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts`
 
 ## Phase 4: US2 Concrete placement (P1)
 
-- [x] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, cost, occupied) `tests/unit/placement.test.ts` (cost cases are not yet tested; the cost check arrives with production in #23)
-- [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; starting slabs still pending)
+- [x] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, structure cost, occupied) `tests/unit/placement.test.ts` (structure cost only; slab cost moved to T042)
+- [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; starting slabs and slab cost still pending: slab cost needs a data field and a `placeSlab` handler)
 - [x] T043 [P] [US2] Placement ghost `src/render/ghost.ts`; mode wiring `src/ui/placement.ts`
 
 ## Phase 5: US3 Sandwyrms and lifters (P1)
@@ -68,13 +68,13 @@
 - [ ] T045 [P] [US3] Failing wyrm tests (roam, hunt, sand-only, devour, safe on rock/slab, warning, determinism) `tests/unit/wyrm.test.ts`
 - [ ] T046 [P] [US3] Failing lifter tests `tests/unit/lifter.test.ts`
 - [ ] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts` (vibration.ts done; wyrm.ts and lifter.ts pending)
-- [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts` (wyrm warning model in src/ui/alerts.ts done; src/render/wyrm.ts and src/ui/commands.ts pending)
+- [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts` (wyrm warning model in src/ui/alerts.ts and lifter commands in src/ui/commands.ts done; src/render/wyrm.ts pending)
 
 ## Phase 6: US6 RTS controls (P1)
 
 - [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts`
 - [x] T050 [P] [US6] Picking `src/render/picking.ts`
-- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts; box/click wiring and src/ui/commands.ts pending; #117)
+- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts and order translation in src/ui/commands.ts done; box/click wiring pending; #117)
 - [x] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
 - [x] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
 
@@ -93,7 +93,7 @@
 ## Phase 9: US7 Enemy AI (P2)
 
 - [x] T060 [P] [US7] Failing AI tests (build order, harvesters, waves, command-only) `tests/unit/ai-*.test.ts`
-- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch done; level-data grace and enemy supplies pending; #124, #92)
+- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch and enemyConfigFromLevel done; running the AI in the game loop pending, #143; enemy supplies pending, #92)
 - [ ] T062 [US7] Integration test idle player gets attacked `tests/integration/ai-attack.test.ts`
 
 ## Phase 10: US8 Glass storms (P2)

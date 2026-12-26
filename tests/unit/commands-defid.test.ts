@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { Command } from "../../src/sim/commands";
 import { MAX_DEF_ID_LENGTH } from "../../src/shared/def-id";
 import { makeSim, rejections } from "./sim-fixture";
 
@@ -46,14 +45,14 @@ const badIds: [string, unknown][] = [
 describe.each(defFields)("$name", ({ build }) => {
   it.each(goodIds)("accepts the string id %s", (id) => {
     const { sim, mine } = makeSim();
-    sim.submit(build(id, mine) as Command, 0);
+    sim.submit(build(id, mine), 0);
     expect(sim.step()).toEqual([]);
     expect(sim.log).toHaveLength(1);
   });
 
   it("accepts an id at the maximum length", () => {
     const { sim, mine } = makeSim();
-    sim.submit(build("a".repeat(MAX_DEF_ID_LENGTH), mine) as Command, 0);
+    sim.submit(build("a".repeat(MAX_DEF_ID_LENGTH), mine), 0);
     expect(sim.step()).toEqual([]);
   });
 

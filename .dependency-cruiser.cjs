@@ -12,6 +12,13 @@ module.exports = {
       to: { path: ["^src/(render|ui|game|worker)", BABYLON] },
     },
     {
+      name: "ai-does-not-import-sim",
+      comment: "The AI consumes snapshots and emits commands; it never imports the simulation.",
+      severity: "error",
+      from: { path: "^src/ai" },
+      to: { path: "^src/sim" },
+    },
+    {
       name: "data-is-pure",
       severity: "error",
       from: { path: "^src/data" },
@@ -23,6 +30,20 @@ module.exports = {
       severity: "error",
       from: { path: "^src/(render|ui)" },
       to: { path: "^src/(sim|ai|worker)" },
+    },
+    {
+      name: "game-does-not-import-worker",
+      comment: "The game layer reaches the worker only through new Worker(new URL(...)).",
+      severity: "error",
+      from: { path: "^src/game" },
+      to: { path: "^src/worker" },
+    },
+    {
+      name: "worker-is-headless",
+      comment: "The worker host must not depend on rendering, UI or the 3D engine.",
+      severity: "error",
+      from: { path: "^src/worker" },
+      to: { path: ["^src/(render|ui)", BABYLON] },
     },
     {
       name: "shared-is-neutral",
