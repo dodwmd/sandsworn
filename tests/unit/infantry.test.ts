@@ -5,7 +5,12 @@ import {
   meshSpec,
   type InfantryLimb,
 } from "../../src/render/meshes";
-import { WALK_FRAME_COUNT, bakeWalkCycle, frameAt } from "../../src/render/infantry";
+import {
+  WALK_FRAME_COUNT,
+  bakeWalkCycle,
+  bakeWalkNormals,
+  frameAt,
+} from "../../src/render/infantry";
 
 const base = meshSpec("infantry").positions;
 const VERTEX_COUNT = base.length / 3;
@@ -211,7 +216,66 @@ describe("bakeWalkCycle", () => {
   });
 
   it("rejects fewer than two frames", () => {
-    expect(() => bakeWalkCycle(1)).toThrow();
+    expect(() => bakeWalkCycle(1)).toThrow("a walk cycle needs at least two frames");
+  });
+
+  it("rejects a non-integer frame count", () => {
+    expect(() => bakeWalkCycle(2.5)).toThrow("a walk cycle needs at least two frames");
+    expect(() => bakeWalkNormals(2.5)).toThrow("a walk cycle needs at least two frames");
+  });
+});
+
+describe("bakeWalkNormals", () => {
+  const normals = bakeWalkNormals(8);
+  const baseNormals = meshSpec("infantry").normals;
+  const swingAngle = (frame: number, limb: InfantryLimb): number =>
+    Math.sin((2 * Math.PI * frame) / 8) * 0.5 * (limb.role === "leg" ? -limb.side : limb.side);
+
+  it("returns one normal set per frame matching the base normals", () => {
+    expect(normals).toHaveLength(8);
+    for (const frame of normals) expect(frame).toHaveLength(baseNormals.length);
+  });
+
+  it("frame 0 equals the base normals", () => {
+    for (let i = 0; i < baseNormals.length; i++)
+      expect(normals[0][i]).toBeCloseTo(baseNormals[i], 5);
+  });
+
+  it("keeps every normal unit length", () => {
+    for (const frame of normals) {
+      for (let v = 0; v < VERTEX_COUNT; v++) {
+        const length = Math.hypot(frame[v * 3], frame[v * 3 + 1], frame[v * 3 + 2]);
+        expect(length).toBeCloseTo(1, 4);
+      }
+    }
+  });
+
+  it("rotates limb normals with the limb and leaves the body fixed", () => {
+    const frame = QUARTER_FRAME;
+    for (const limb of INFANTRY_LIMBS) {
+      const angle = swingAngle(frame, limb);
+      for (const v of limbVertices(limb)) {
+        const [, ny, nz] = [0, 1, 2].map((a) => baseNormals[v * 3 + a]);
+        expect(normals[frame][v * 3 + 1]).toBeCloseTo(
+          ny * Math.cos(angle) - nz * Math.sin(angle),
+          5,
+        );
+        expect(normals[frame][v * 3 + 2]).toBeCloseTo(
+          ny * Math.sin(angle) + nz * Math.cos(angle),
+          5,
+        );
+      }
+    }
+    for (let i = LIMB_VERTEX_COUNT * 3; i < baseNormals.length; i++) {
+      expect(normals[frame][i]).toBe(baseNormals[i]);
+    }
+  });
+
+  it("actually turns some limb normals", () => {
+    const turned = limbVertices(INFANTRY_LIMBS[0]).some(
+      (v) => Math.abs(normals[QUARTER_FRAME][v * 3 + 2] - baseNormals[v * 3 + 2]) > 0.1,
+    );
+    expect(turned).toBe(true);
   });
 });
 
@@ -220,6 +284,10 @@ describe("frameAt", () => {
 
   it("is deterministic", () => {
     expect(frameAt(37, 0.3)).toBe(frameAt(37, 0.3));
+  });
+
+  it.each([0, -1, 1.5, Number.NaN])("rejects frame count %s", (count) => {
+    expect(() => frameAt(5, 0.5, count)).toThrow("frameCount must be a positive integer");
   });
 
   it("stays on frame 0 when stationary", () => {
