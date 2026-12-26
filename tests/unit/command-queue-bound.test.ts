@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { CommandQueue, MAX_QUEUED_COMMANDS } from "../../src/sim/commands";
-import type { InitMessage, ServerMessage } from "../../src/game/protocol";
+import type { GameCommand, ServerMessage } from "../../src/game/protocol";
 import { SimClient, type Transport } from "../../src/game/simClient";
 import { attachSimHost, type WorkerScope } from "../../src/worker/attach";
 import type { Sim } from "../../src/sim/tick";
 import { SIM_STEP_MS } from "../../src/worker/stepLoop";
 import { makeSim } from "./sim-fixture";
-import { fakeClock, fakeScheduler, makeTestSim } from "./support/workerFixtures";
+import { fakeClock, fakeScheduler, initMessage, makeTestSim } from "./support/workerFixtures";
 
 const entry = (player: number, n = 0): { player: number; command: unknown } => ({
   player,
@@ -98,15 +98,14 @@ describe("Sim command bound", () => {
 
 function pausedRig(): {
   client: SimClient;
-  sim: () => Sim;
+  sim: Sim;
   events: { type: string; reason?: string }[];
   elapse: (ms: number) => void;
 } {
   const clock = fakeClock();
   const scheduler = fakeScheduler();
   const events: { type: string; reason?: string }[] = [];
-  let created: Sim | undefined;
-  const createSim = (init: InitMessage): Sim => (created = makeTestSim(init));
+  const sim = makeTestSim(initMessage);
   let deliver: Transport["onmessage"] = null;
   const scope: WorkerScope = {
     onmessage: null,
@@ -114,7 +113,7 @@ function pausedRig(): {
       deliver?.({ data: message });
     },
   };
-  attachSimHost(scope, { now: clock.now, schedule: scheduler.schedule, createSim });
+  attachSimHost(scope, { now: clock.now, schedule: scheduler.schedule, createSim: () => sim });
   const transport: Transport = {
     postMessage: (message) => scope.onmessage?.({ data: structuredClone(message) }),
     get onmessage() {
@@ -129,7 +128,7 @@ function pausedRig(): {
   client.init({ level: "test", factions: ["a", "b"], seed: 7 });
   return {
     client,
-    sim: () => created as Sim,
+    sim,
     events,
     elapse: (ms) => {
       clock.advance(ms);
@@ -138,7 +137,7 @@ function pausedRig(): {
   };
 }
 
-function submitInBatches(client: SimClient, total: number, command: unknown): void {
+function submitInBatches(client: SimClient, total: number, command: GameCommand): void {
   for (let sent = 0; sent < total; sent += 100) {
     const batch = Math.min(100, total - sent);
     client.submit(Array.from({ length: batch }, () => command));
@@ -153,12 +152,12 @@ describe("paused loop growth through the worker host", () => {
     const total = MAX_QUEUED_COMMANDS - 24;
     submitInBatches(client, total, { type: "stop", unitIds: [0] });
     elapse(SIM_STEP_MS * 4);
-    expect(sim().log).toHaveLength(0);
+    expect(sim.log).toHaveLength(0);
     client.resume();
     elapse(SIM_STEP_MS);
     expect(events.filter((e) => e.type === "commandRejected")).toEqual([]);
-    expect(sim().log).toHaveLength(total);
-    expect(sim().log.every((l) => l.player === 0)).toBe(true);
+    expect(sim.log).toHaveLength(total);
+    expect(sim.log.every((l) => l.player === 0)).toBe(true);
   });
 
   it("applies the kept commands and rejects the overflow once after resume", () => {
@@ -169,7 +168,7 @@ describe("paused loop growth through the worker host", () => {
     expect(events).toEqual([]);
     client.resume();
     elapse(SIM_STEP_MS);
-    expect(sim().log).toHaveLength(MAX_QUEUED_COMMANDS);
+    expect(sim.log).toHaveLength(MAX_QUEUED_COMMANDS);
     expect(events.filter((e) => e.type === "commandRejected")).toEqual([
       { type: "commandRejected", reason: "tooManyCommands", player: 0 },
     ]);
