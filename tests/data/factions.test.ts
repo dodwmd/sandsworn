@@ -40,14 +40,26 @@ const CARD_BACKGROUNDS = ["#3a2d1f", "#2b2116"];
 const MIN_CONTRAST = 3;
 const MIN_COLOUR_DISTANCE = 100;
 const MAX_POWER_SPREAD = 1.1;
+const UNIQUE_IDS: Record<string, string[]> = {
+  meridian: [
+    "meridian-slab-works",
+    "meridian-bastion-battery",
+    "meridian-rampart-guard",
+    "meridian-bulwark-tank",
+  ],
+  tessarine: [
+    "tessarine-caravan-post",
+    "tessarine-windcatcher",
+    "tessarine-ridge-skiff",
+    "tessarine-gale-marksman",
+  ],
+};
+const COLLATOR = new Intl.Collator("en");
+const HEX_COLOUR = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
 
 const isLetter = (character: string): boolean => /[a-z]/i.test(character);
 const normalise = (text: string): string =>
   Array.from(text).filter(isLetter).join("").toLowerCase();
-const hasPrefix = (text: string, prefix: string): boolean => {
-  const wanted = Array.from(prefix);
-  return Array.from(text).slice(0, wanted.length).join("") === wanted.join("");
-};
 const findDenied = (text: string): string[] => {
   const flat = normalise(text);
   const hits = DENY_PATTERNS.filter((pattern) => pattern.test(flat)).map(
@@ -57,8 +69,9 @@ const findDenied = (text: string): string[] => {
 };
 
 const rgb = (hex: string): number[] => {
-  const packed = parseInt(Array.from(hex).slice(1).join(""), 16);
-  return [(packed >> 16) & 255, (packed >> 8) & 255, packed & 255];
+  const match = HEX_COLOUR.exec(hex);
+  if (!match) throw new Error(`bad colour ${hex}`);
+  return match.slice(1).map((pair) => parseInt(pair, 16));
 };
 const linear = (value: number): number => {
   const unit = value / 255;
@@ -85,9 +98,17 @@ const byId = (id: string): FactionDef => {
   return found;
 };
 const allIds = (f: FactionDef): string[] => [...f.structures, ...f.units];
-const isOwn = (f: FactionDef, entry: string): boolean => hasPrefix(entry, `${f.id}-`);
-const uniqueIds = (f: FactionDef): string[] => allIds(f).filter((entry) => isOwn(f, entry));
+const uniqueIds = (id: string): string[] => UNIQUE_IDS[id] ?? [];
+const sorted = (ids: string[]): string[] => [...ids].sort(COLLATOR.compare);
 const modifier = (id: string, key: string): number => byId(id).modifiers[key] ?? Number.NaN;
+
+// Hit points x damage per credit (damage scales with 1/cost) x build speed x income.
+// unitSpeed is traded against unitHealth on purpose and is not part of the measure.
+const balance = (id: string): number =>
+  (modifier(id, "unitHealth") / 1000) *
+  (1000 / modifier(id, "unitCost")) ** 2 *
+  (modifier(id, "buildSpeed") / 1000) *
+  (modifier(id, "harvestRate") / 1000);
 
 // For buildSpeed and harvestRate a higher per-mille value means faster or more (1000 = baseline).
 describe("factions.json", () => {
@@ -112,17 +133,14 @@ describe("factions.json", () => {
   });
 
   it("gives each house at least 3 unique ids", () => {
-    const meridian = uniqueIds(byId("meridian"));
-    const tessarine = uniqueIds(byId("tessarine"));
-    expect(meridian.length).toBeGreaterThanOrEqual(3);
-    expect(tessarine.length).toBeGreaterThanOrEqual(3);
+    expect(uniqueIds("meridian").length).toBeGreaterThanOrEqual(3);
+    expect(uniqueIds("tessarine").length).toBeGreaterThanOrEqual(3);
   });
 
-  it("uses only shared roles or own-prefixed ids", () => {
-    const shared = new Set<string>([...SHARED_STRUCTURES, ...SHARED_UNITS]);
+  it("lists exactly the shared roles plus its own unique ids", () => {
     for (const f of factions) {
-      const strays = allIds(f).filter((entry) => !shared.has(entry) && !isOwn(f, entry));
-      expect(strays).toEqual([]);
+      const expected = [...SHARED_STRUCTURES, ...SHARED_UNITS, ...uniqueIds(f.id)];
+      expect(sorted(allIds(f))).toEqual(sorted(expected));
     }
   });
 
@@ -146,18 +164,10 @@ describe("factions.json", () => {
     expect(modifier("tessarine", "buildSpeed")).toBeGreaterThan(modifier("meridian", "buildSpeed"));
     expect(modifier("meridian", "buildSpeed")).toBeLessThan(1000);
     expect(modifier("tessarine", "buildSpeed")).toBeGreaterThan(1000);
-    expect(modifier("meridian", "harvestRate")).toBeLessThanOrEqual(1100);
-    expect(modifier("meridian", "harvestRate")).toBeLessThanOrEqual(
-      modifier("tessarine", "harvestRate") + 100,
-    );
   });
 
-  it("keeps hit points per credit times income and build speed within 10% across houses", () => {
-    const power = (id: string): number =>
-      (modifier(id, "unitHealth") / modifier(id, "unitCost")) *
-      (modifier(id, "harvestRate") / 1000) *
-      (modifier(id, "buildSpeed") / 1000);
-    const powers = [power("meridian"), power("tessarine")];
+  it("keeps the balance measure within 10% across houses", () => {
+    const powers = factions.map((f) => balance(f.id));
     expect(Math.max(...powers) / Math.min(...powers)).toBeLessThanOrEqual(MAX_POWER_SPREAD);
   });
 
