@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   clearProgress,
-  isRecord,
   loadProgress,
   markLevelComplete,
   saveProgress,
@@ -155,20 +154,6 @@ describe("clearProgress", () => {
     localStorage.setItem(KEY, "x");
     expect(clearProgress()).toBe(true);
     expect(localStorage.getItem(KEY)).toBeNull();
-  });
-});
-
-describe("isRecord", () => {
-  it.each([
-    [{}, true],
-    [{ a: 1 }, true],
-    [null, false],
-    [[], false],
-    ["text", false],
-    [5, false],
-    [undefined, false],
-  ])("classifies %j as %s", (value, expected) => {
-    expect(isRecord(value)).toBe(expected);
   });
 });
 

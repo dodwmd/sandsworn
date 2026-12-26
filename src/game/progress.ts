@@ -13,9 +13,7 @@ function emptyProgress(): CampaignProgress {
   return { version: CURRENT_VERSION, completedLevels: {}, lastFaction: null };
 }
 
-export function isRecord(
-  value: unknown,
-): value is Partial<Record<keyof CampaignProgress, unknown>> {
+function isRecord(value: unknown): value is Partial<Record<keyof CampaignProgress, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -48,14 +46,18 @@ function resolveStorage(storage?: ProgressStorage): ProgressStorage {
   return storage ?? globalThis.localStorage;
 }
 
-export function loadProgress(storage?: ProgressStorage): CampaignProgress {
+function readRaw(storage?: ProgressStorage): unknown {
   try {
     const raw = resolveStorage(storage).getItem(STORAGE_KEY);
-    const parsed: unknown = JSON.parse(raw ?? "null");
-    return isStoredProgress(parsed) ? normalise(parsed) : emptyProgress();
+    return JSON.parse(raw ?? "null");
   } catch {
-    return emptyProgress();
+    return null;
   }
+}
+
+export function loadProgress(storage?: ProgressStorage): CampaignProgress {
+  const parsed = readRaw(storage);
+  return isStoredProgress(parsed) ? normalise(parsed) : emptyProgress();
 }
 
 export function saveProgress(progress: CampaignProgress, storage?: ProgressStorage): boolean {
