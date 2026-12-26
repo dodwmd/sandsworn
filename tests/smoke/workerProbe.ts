@@ -1,0 +1,79 @@
+import type { Cdp } from "./cdp.ts";
+
+export interface WorkerReport {
+  readonly workers: number;
+  readonly snapshots: readonly { readonly at: number; readonly tick: number }[];
+  readonly now: number;
+}
+
+const WINDOW_MS = 2000;
+const MIN_SNAPSHOTS = 30;
+const MAX_SNAPSHOTS = 50;
+
+interface Recording {
+  workers: number;
+  snapshots: { at: number; tick: number }[];
+}
+
+interface WrapScope {
+  Worker: new (...args: never[]) => EventTarget;
+  __workerProbe?: Recording;
+}
+
+export function wrapWorker(scope: WrapScope, clock: { now(): number }): void {
+  const probe: Recording = { workers: 0, snapshots: [] };
+  scope.__workerProbe = probe;
+  const Original = scope.Worker;
+  scope.Worker = class extends Original {
+    constructor(...args: never[]) {
+      super(...args);
+      probe.workers += 1;
+      this.addEventListener("message", (event) => {
+        const data = (event as MessageEvent<{ type?: string; tick: number } | null>).data;
+        if (data?.type === "snapshot") probe.snapshots.push({ at: clock.now(), tick: data.tick });
+      });
+    }
+  };
+}
+
+export const WORKER_WRAPPER = `(${wrapWorker.toString()})(window, performance)`;
+
+const READ_REPORT = `(() => {
+  const probe = window.__workerProbe;
+  return probe ? { ...probe, now: performance.now() } : undefined;
+})()`;
+
+export async function installWorkerProbe(page: Cdp): Promise<void> {
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: WORKER_WRAPPER });
+}
+
+export async function readWorkerReport(page: Cdp): Promise<WorkerReport> {
+  const reply = await page.send("Runtime.evaluate", {
+    expression: READ_REPORT,
+    returnByValue: true,
+  });
+  const value = (reply.result as { value?: WorkerReport } | undefined)?.value;
+  return value ?? { workers: 0, snapshots: [], now: 0 };
+}
+
+function rateProblem(report: WorkerReport): string | undefined {
+  const arrived = report.snapshots.filter((s) => s.at > report.now - WINDOW_MS).length;
+  if (arrived >= MIN_SNAPSHOTS && arrived <= MAX_SNAPSHOTS) return undefined;
+  return `worker snapshots: ${String(arrived)} arrived in the last ${String(WINDOW_MS)} ms, expected ${String(MIN_SNAPSHOTS)} to ${String(MAX_SNAPSHOTS)} (about 20 Hz)`;
+}
+
+function tickProblem(report: WorkerReport): string | undefined {
+  for (let index = 1; index < report.snapshots.length; index++) {
+    const before = report.snapshots[index - 1].tick;
+    const after = report.snapshots[index].tick;
+    if (after <= before) {
+      return `worker snapshots: tick did not advance (tick ${String(after)} after tick ${String(before)})`;
+    }
+  }
+  return undefined;
+}
+
+export function workerProblems(report: WorkerReport): string[] {
+  if (report.workers === 0) return [];
+  return [rateProblem(report), tickProblem(report)].filter((p) => p !== undefined);
+}

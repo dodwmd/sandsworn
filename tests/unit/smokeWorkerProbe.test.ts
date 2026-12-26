@@ -1,8 +1,8 @@
-import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import type { Cdp } from "../smoke/cdp.ts";
 import {
   WORKER_WRAPPER,
+  wrapWorker,
   installWorkerProbe,
   readWorkerReport,
   workerProblems,
@@ -88,7 +88,7 @@ function wrapped(clock: () => number): {
   window: Record<string, unknown>;
 } {
   const window: Record<string, unknown> = { Worker: FakeWorker };
-  runInNewContext(WORKER_WRAPPER, { window, performance: { now: clock } });
+  wrapWorker(window as never, { now: clock });
   return { Worker: window.Worker as typeof FakeWorker, window };
 }
 
@@ -117,11 +117,12 @@ describe("worker wrapper script", () => {
   it("counts each worker and keeps the original behaviour", () => {
     const { Worker, window } = wrapped(() => 0);
     const first = new Worker();
-    new Worker();
+    const second = new Worker();
     first.postMessage("hi");
     expect(first.sent).toEqual(["hi"]);
     expect((window.__workerProbe as { workers: number }).workers).toBe(2);
     expect(first).toBeInstanceOf(FakeWorker);
+    expect(second).toBeInstanceOf(FakeWorker);
   });
 });
 
