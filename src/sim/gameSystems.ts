@@ -3,6 +3,7 @@ import { loadRules } from "../data/rules";
 import rulesJson from "../data/rules.json";
 import { createDefLookup } from "./defs";
 import { installFog } from "./fogSystem";
+import { footprintTable } from "./footprints";
 import { installMovement } from "./movement";
 import { installProduction } from "./production";
 import { sightTable } from "./sight";
@@ -11,7 +12,8 @@ import { defSpeedTable } from "./unitSpeeds";
 
 export function installGameSystems(sim: Sim, data: GameData): void {
   const defs = createDefLookup(data);
-  installMovement(sim, defSpeedTable(data, defs));
+  const footprints = footprintTable(data, defs);
+  installMovement(sim, defSpeedTable(data, defs), footprints);
   installProduction(sim, defs, loadRules(rulesJson));
   installFog(sim, defs, sightTable(data));
 }

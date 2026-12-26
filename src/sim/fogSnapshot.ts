@@ -1,11 +1,7 @@
 import { toInt } from "./fixed";
 import type { Fog } from "./fog";
+import type { Footprint } from "./footprints";
 import type { World } from "./world";
-
-export interface Footprint {
-  readonly w: number;
-  readonly h: number;
-}
 
 interface Anchor {
   readonly x: number;
