@@ -34,7 +34,7 @@ function buildSim(): Sim {
     ["barracks", 8, 1],
   ] as const) {
     const entry = defs.structure(id);
-    if (!entry) throw new Error(id);
+    if (!entry) throw new Error(`${id} missing from shipped data`);
     const at = { x: fromInt(x), y: fromInt(y) };
     spawnEntity(sim.world, {
       def: entry.index,

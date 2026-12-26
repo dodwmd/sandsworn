@@ -118,7 +118,7 @@ describe("production with the shipped data", () => {
     const lookup = createDefLookup(data);
     const yard = lookup.structure("yard");
     const power = data.structures.get("power");
-    if (!yard || !power) throw new Error("data");
+    if (!yard || !power) throw new Error("yard or power missing from shipped data");
     spawnEntity(sim.world, {
       def: yard.index,
       kind: EntityKind.structure,
@@ -137,7 +137,7 @@ describe("production with the shipped data", () => {
   it("charges only whole supplies that progress has earned", () => {
     const sim = shippedSim();
     const yard = createDefLookup(data).structure("yard");
-    if (!yard) throw new Error("data");
+    if (!yard) throw new Error("yard missing from shipped data");
     const base = {
       def: yard.index,
       kind: EntityKind.structure,

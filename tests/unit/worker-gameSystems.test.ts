@@ -10,6 +10,7 @@ import type { Sim } from "../../src/sim/tick";
 import { spawnEntity } from "../../src/sim/world";
 import { SimHost } from "../../src/worker/host";
 import { createSimFromInit, createSimFromLevel } from "../../src/worker/simFactory";
+import { requireLevel } from "./support/shippedData";
 import { recordingPort } from "./support/workerFixtures";
 
 const data = loadGameData(rawGameContent);
@@ -20,7 +21,6 @@ const INIT: InitMessage = {
   factions: ["meridian", "tessarine"],
   seed: 3,
 };
-const SHIPPED_QUEUE_LIMIT = 5;
 const PROGRESS_TICKS = 10;
 const GOAL = { x: 9, y: 12 };
 const TICK_LIMIT = 900;
@@ -57,10 +57,6 @@ function hostedGame(): { host: SimHost; sim: Sim; barracks: number; scout: numbe
       "hostedGame: the init factory did not run or did not spawn the barracks and scout",
     );
   return { host, sim: built.sim, barracks: built.barracks, scout: built.scout };
-}
-
-function shippedLowPowerBuildSpeed(): number {
-  return rulesJson.lowPowerBuildSpeed;
 }
 
 function progressAfter(withPower: boolean): number {
@@ -133,9 +129,7 @@ describe("a sim built by the worker factory", () => {
   });
 
   it("also installs all three systems through createSimFromLevel, once", () => {
-    const level = data.levels.get(INIT.level);
-    if (!level) throw new Error("level");
-    const sim = createSimFromLevel(INIT, level);
+    const sim = createSimFromLevel(INIT, requireLevel(data, INIT.level));
     expect(sim.systems).toHaveLength(2);
     expect(sim.handlers).toHaveLength(2);
     expect(sim.view(0)).toBeDefined();
@@ -158,17 +152,17 @@ describe("a sim built by the worker factory", () => {
     spawn(sim, "yard", 0, [1, 1]);
     spawn(sim, "power", 0, [5, 1]);
     const barracks = spawn(sim, "barracks", 0, [8, 1]);
-    const rejections = Array.from({ length: SHIPPED_QUEUE_LIMIT + 1 }, () => {
+    const rejections = Array.from({ length: rulesJson.queueLimit + 1 }, () => {
       sim.submit({ type: "queueUnit", player: 0, producerId: barracks, unitId: "infantry" }, 0);
       return sim.step().flatMap((e) => (e.type === "commandRejected" ? [e.reason] : []));
     });
-    expect(rejections.slice(0, SHIPPED_QUEUE_LIMIT).flat()).toEqual([]);
-    expect(rejections[SHIPPED_QUEUE_LIMIT]).toEqual(["queueFull"]);
+    expect(rejections.slice(0, rulesJson.queueLimit).flat()).toEqual([]);
+    expect(rejections[rulesJson.queueLimit]).toEqual(["queueFull"]);
   });
 
-  it("builds at the shipped low-power rate, half the full rate", () => {
+  it("builds at the shipped low-power rate", () => {
     const full = progressAfter(true);
     const slowed = progressAfter(false);
-    expect(slowed * 1000).toBe(full * shippedLowPowerBuildSpeed());
+    expect(slowed * 1000).toBe(full * rulesJson.lowPowerBuildSpeed);
   });
 });
