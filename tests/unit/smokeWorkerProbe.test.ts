@@ -1,9 +1,11 @@
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import type { Cdp } from "../smoke/cdp.ts";
 import {
   WORKER_WRAPPER,
   wrapWorker,
   installWorkerProbe,
+  navigateWithProbe,
   readWorkerReport,
   workerProblems,
   type WorkerReport,
@@ -22,6 +24,10 @@ function steady(count: number, gapMs = EVERY_MS, endAt = 10000): WorkerReport {
 describe("worker snapshot verdict", () => {
   it("passes a 20 Hz stream", () => {
     expect(workerProblems(steady(100))).toEqual([]);
+  });
+
+  it("fails when the probe was never installed", () => {
+    expect(workerProblems(undefined)).toEqual(["worker probe was not installed"]);
   });
 
   it("passes when no worker was started", () => {
@@ -76,6 +82,14 @@ describe("worker snapshot verdict", () => {
     expect(workerProblems({ ...report, snapshots })[0]).toMatch(/tick 0 after tick 1/);
   });
 
+  it("fails ticks that go backwards only at the end of the stream", () => {
+    const report = steady(100);
+    const snapshots = report.snapshots.map((s, i) => (i === 99 ? { ...s, tick: 5 } : s));
+    expect(workerProblems({ ...report, snapshots })).toEqual([
+      "worker snapshots: tick did not advance (tick 5 after tick 99)",
+    ]);
+  });
+
   it("fails a tick that repeats", () => {
     const report = steady(100);
     const snapshots = report.snapshots.map((s, i) => (i === 91 ? { ...s, tick: 91 } : s));
@@ -85,7 +99,10 @@ describe("worker snapshot verdict", () => {
 
 class FakeWorker extends EventTarget {
   sent: unknown[] = [];
-  constructor(readonly url?: string) {
+  constructor(
+    readonly url?: string,
+    readonly options?: { type: string },
+  ) {
     super();
   }
   postMessage(message: unknown): void {
@@ -126,14 +143,27 @@ describe("worker wrapper script", () => {
 
   it("counts each worker and keeps the original behaviour", () => {
     const { Worker, window } = wrapped(() => 0);
-    const first = new Worker("sim.js");
+    const first = new Worker("sim.js", { type: "module" });
     const second = new Worker();
     first.postMessage("hi");
     expect(first.sent).toEqual(["hi"]);
     expect(first.url).toBe("sim.js");
+    expect(first.options).toEqual({ type: "module" });
     expect((window.__workerProbe as { workers: number }).workers).toBe(2);
     expect(first).toBeInstanceOf(FakeWorker);
     expect(second).toBeInstanceOf(FakeWorker);
+  });
+});
+
+describe("worker wrapper source", () => {
+  it("runs on its own in a page with only window and performance", () => {
+    class PageWorker extends EventTarget {}
+    const window: Record<string, unknown> = { Worker: PageWorker };
+    runInNewContext(WORKER_WRAPPER, { window, performance: { now: () => 1234.5 } });
+    const Wrapped = window.Worker as typeof PageWorker;
+    const worker = new Wrapped();
+    worker.dispatchEvent(new MessageEvent("message", { data: { type: "snapshot", tick: 3 } }));
+    expect(window.__workerProbe).toEqual({ workers: 1, snapshots: [{ at: 1234.5, tick: 3 }] });
   });
 });
 
@@ -169,8 +199,17 @@ describe("worker probe over cdp", () => {
     expect(sent.expression).toContain("performance.now()");
   });
 
-  it("reads a page without the wrapper as no worker", async () => {
-    const report = await readWorkerReport(fakePage(undefined, []));
-    expect(report).toEqual({ workers: 0, snapshots: [], now: 0 });
+  it("reads a page without the wrapper as no report", async () => {
+    expect(await readWorkerReport(fakePage(undefined, []))).toBeUndefined();
+  });
+
+  it("installs the wrapper before navigating", async () => {
+    const calls: Call[] = [];
+    await navigateWithProbe(fakePage(undefined, calls), "http://localhost/");
+    expect(calls.map(([method]) => method)).toEqual([
+      "Page.addScriptToEvaluateOnNewDocument",
+      "Page.navigate",
+    ]);
+    expect(calls[1][1]).toEqual({ url: "http://localhost/" });
   });
 });
