@@ -64,8 +64,8 @@ export function panByOffset(
 ): CameraState {
   const sin = Math.sin(state.rotation);
   const cos = Math.cos(state.rotation);
-  const dx = offset.right * cos + offset.forward * sin;
-  const dz = offset.forward * cos - offset.right * sin;
+  const dx = offset.right * cos - offset.forward * sin;
+  const dz = -offset.forward * cos - offset.right * sin;
   return {
     ...state,
     targetX: clamp(state.targetX + dx, 0, bounds.width),

@@ -66,7 +66,7 @@ describe("edge panning input binding", () => {
     move(canvas, 0, 0);
     step();
     expect(32 - rts.state.targetX).toBeGreaterThan(0);
-    expect(rts.state.targetZ - 24).toBeGreaterThan(0);
+    expect(24 - rts.state.targetZ).toBeGreaterThan(0);
     expect(Math.hypot(rts.state.targetX - 32, rts.state.targetZ - 24)).toBeCloseTo(
       PAN_SPEED_PER_ZOOM * zoom * 0.1,
     );
@@ -75,7 +75,7 @@ describe("edge panning input binding", () => {
     const { canvas, step, rts } = setup();
     move(canvas, 400, 599);
     step();
-    expect(rts.state.targetZ).toBeLessThan(24);
+    expect(rts.state.targetZ).toBeGreaterThan(24);
   });
   it("scales with zoom", () => {
     const travel = (zoomDelta: number): number => {

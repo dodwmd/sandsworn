@@ -77,7 +77,7 @@ describe("render loop", () => {
     engine.activeRenderLoops[0]?.();
     expect(game.rts.state.targetZ).toBe(HEIGHT / 2);
     engine.activeRenderLoops[0]?.();
-    expect(game.rts.state.targetZ).toBeGreaterThan(HEIGHT / 2);
+    expect(game.rts.state.targetZ).toBeLessThan(HEIGHT / 2);
   });
 
   it("stop is safe to call twice", () => {

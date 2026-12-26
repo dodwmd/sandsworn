@@ -155,7 +155,7 @@ describe("game scene", () => {
     const { game } = makeGame();
     press(win, "KeyW");
     game.step(0.1);
-    expect(game.rts.state.targetZ).toBeGreaterThan(HEIGHT / 2);
+    expect(game.rts.state.targetZ).toBeLessThan(HEIGHT / 2);
   });
 
   it("removes every listener it added to window and canvas on dispose", () => {
