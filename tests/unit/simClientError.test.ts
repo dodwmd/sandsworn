@@ -82,4 +82,30 @@ describe("SimClient unsubscribe", () => {
     deliver({ type: "error", message: "x" });
     expect(seen).toEqual(["first", "second"]);
   });
+
+  it("still reaches later snapshot listeners when one unsubscribes while being called", () => {
+    const { client, deliver } = makeClient();
+    const seen: string[] = [];
+    const stopFirst = client.onSnapshot(() => {
+      seen.push("first");
+      stopFirst();
+    });
+    client.onSnapshot(() => seen.push("second"));
+    deliver({
+      type: "snapshot",
+      tick: 1,
+      entities: {
+        id: new Uint32Array(0),
+        x: new Float32Array(0),
+        y: new Float32Array(0),
+        hp: new Int32Array(0),
+        owner: new Uint8Array(0),
+        def: new Uint16Array(0),
+        kind: new Uint8Array(0),
+      },
+      events: [],
+      vis: new Uint8Array(0),
+    });
+    expect(seen).toEqual(["first", "second"]);
+  });
 });
