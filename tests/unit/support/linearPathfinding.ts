@@ -23,6 +23,8 @@ const DIRECTIONS: readonly (readonly [number, number])[] = [
   [-1, -1],
 ];
 
+export const linearStats = { comparisons: 0 };
+
 const UNREACHABLE: PathResult = { reachable: false, steps: [] };
 
 class AStar {
@@ -78,6 +80,7 @@ class AStar {
 
   private isBetter(a: OpenNode | undefined, b: OpenNode | undefined): boolean {
     if (!a || !b) return false;
+    linearStats.comparisons++;
     return a.score < b.score || (a.score === b.score && a.index < b.index);
   }
 

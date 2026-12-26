@@ -52,6 +52,14 @@ describe("NodeHeap", () => {
     expect(heap.isEmpty()).toBe(true);
   });
 
+  it("throws a RangeError when popping an empty heap", () => {
+    expect(() => new NodeHeap().pop()).toThrow(RangeError);
+    const heap = filled([{ index: 1, score: 1 }]);
+    heap.pop();
+    expect(() => heap.pop()).toThrow(RangeError);
+    expect(heap.isEmpty()).toBe(true);
+  });
+
   it("keeps duplicate entries for the same index", () => {
     const heap = filled([
       { index: 5, score: 8 },

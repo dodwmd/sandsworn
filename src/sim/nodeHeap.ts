@@ -18,6 +18,7 @@ export class NodeHeap {
   }
 
   pop(): number {
+    if (this.length === 0) throw new RangeError("pop from an empty NodeHeap");
     const top = this.indices[0];
     this.length--;
     this.indices[0] = this.indices[this.length];
