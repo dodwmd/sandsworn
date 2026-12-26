@@ -13,8 +13,12 @@ import {
 afterEach(disposeHarness);
 
 const WIRE_NEUTRAL = 255;
+const TANK_KIND = 1;
 
-function snapshotOf(owners: readonly number[]): SnapshotMessage {
+function snapshotOf(
+  owners: readonly number[],
+  kindOf: (row: number) => number = (row) => row % 3,
+): SnapshotMessage {
   const count = owners.length;
   return {
     type: "snapshot",
@@ -26,7 +30,7 @@ function snapshotOf(owners: readonly number[]): SnapshotMessage {
       hp: new Int32Array(count).fill(1),
       owner: Uint8Array.from(owners),
       def: new Uint16Array(count),
-      kind: new Uint8Array(count).fill(1),
+      kind: Uint8Array.from(owners, (_, i) => kindOf(i)),
     },
     events: [],
     vis: new Uint8Array(0),
@@ -35,7 +39,7 @@ function snapshotOf(owners: readonly number[]): SnapshotMessage {
 
 function colorAt(slot: number, owners: readonly number[]): number[] {
   const { scene, layer } = setup();
-  layer.sync(snapshotToRenderEntities(snapshotOf(owners)), 0);
+  layer.sync(snapshotToRenderEntities(snapshotOf(owners, () => TANK_KIND)), 0);
   const at = slot * COLOR_STRIDE;
   return Array.from(colorBuffer(byName(scene, "entity-tank")).slice(at, at + 3));
 }
@@ -56,12 +60,12 @@ describe("snapshotToRenderEntities", () => {
   });
 
   it("maps owners to -1 and copies the other columns by row", () => {
-    const rows = snapshotToRenderEntities(snapshotOf([3, WIRE_NEUTRAL]));
-    expect(rows.owner).toEqual([3, -1]);
-    expect(rows.id).toEqual([10, 11]);
-    expect(rows.x).toEqual([0, 2]);
-    expect(rows.y).toEqual([0, 3]);
-    expect(rows.kind).toEqual([1, 1]);
-    expect(rows.moving).toEqual([false, false]);
+    const rows = snapshotToRenderEntities(snapshotOf([3, WIRE_NEUTRAL, 7, 9]));
+    expect(rows.owner).toEqual([3, -1, 7, 9]);
+    expect(rows.id).toEqual([10, 11, 12, 13]);
+    expect(rows.x).toEqual([0, 2, 4, 6]);
+    expect(rows.y).toEqual([0, 3, 6, 9]);
+    expect(rows.kind).toEqual([0, 1, 2, 0]);
+    expect(rows.moving).toEqual([false, false, false, false]);
   });
 });
