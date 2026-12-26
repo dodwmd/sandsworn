@@ -25,6 +25,20 @@ module.exports = {
       to: { path: "^src/(sim|ai|worker)" },
     },
     {
+      name: "game-does-not-import-worker",
+      comment: "The game layer reaches the worker only through new Worker(new URL(...)).",
+      severity: "error",
+      from: { path: "^src/game" },
+      to: { path: "^src/worker" },
+    },
+    {
+      name: "worker-is-headless",
+      comment: "The worker host must not depend on rendering, UI or the 3D engine.",
+      severity: "error",
+      from: { path: "^src/worker" },
+      to: { path: ["^src/(render|ui)", BABYLON] },
+    },
+    {
       name: "shared-is-neutral",
       comment: "Shared code may be imported by every layer and imports nothing from them.",
       severity: "error",

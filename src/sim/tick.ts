@@ -1,4 +1,4 @@
-import { CommandQueue, type Command, type LoggedCommand } from "./commands";
+import { CommandQueue, type LoggedCommand } from "./commands";
 import { createMovementSystem } from "./movement";
 import { applyOrder } from "./orders";
 import { sanitizeCommand } from "./sanitize";
@@ -34,7 +34,7 @@ export class Sim {
     return structuredClone(this.applied);
   }
 
-  submit(command: Command, player: number): void {
+  submit(command: unknown, player: number): void {
     try {
       this.queue.push({ player, command: sanitizeCommand(command) });
     } catch {

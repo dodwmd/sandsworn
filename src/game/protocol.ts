@@ -20,6 +20,12 @@ interface CommandsMessage {
   readonly cmds: readonly GameCommand[];
 }
 
+const NEUTRAL_WIRE_OWNER = 255;
+
+export function ownerFromWire(owner: number): number {
+  return owner === NEUTRAL_WIRE_OWNER ? -1 : owner;
+}
+
 interface EntityColumns {
   readonly id: Uint32Array;
   readonly x: Float32Array;
