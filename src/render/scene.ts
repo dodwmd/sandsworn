@@ -66,12 +66,11 @@ function assembleScene(options: GameSceneOptions, scene: Scene): GameScene {
   };
 }
 
-function disposeAfterFailure(scene: Scene): boolean {
+function disposeAfterFailure(scene: Scene): void {
   try {
     scene.dispose();
-    return true;
   } catch {
-    return false;
+    // a cleanup failure must not replace the original construction error
   }
 }
 

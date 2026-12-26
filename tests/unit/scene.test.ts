@@ -7,14 +7,17 @@ import { createGameScene, type GameScene, type GameSceneOptions } from "../../sr
 import { bindResize, startRenderLoop } from "../../src/render/loop";
 import { SLAB_COLOR } from "../../src/render/terrainData";
 
-const terrainFault = vi.hoisted(() => ({ active: false }));
+const terrainFault = vi.hoisted(() => ({ active: false, thrown: undefined as Error | undefined }));
 
 vi.mock("../../src/render/terrain", async (importOriginal) => {
   const actual = await importOriginal<typeof TerrainModule>();
   return {
     ...actual,
     createTerrainMesh: (...args: Parameters<typeof actual.createTerrainMesh>) => {
-      if (terrainFault.active) throw new Error("terrain failed");
+      if (terrainFault.active) {
+        terrainFault.thrown = new Error("terrain failed");
+        throw terrainFault.thrown;
+      }
       return actual.createTerrainMesh(...args);
     },
   };
@@ -243,7 +246,14 @@ describe("game scene", () => {
       throw new Error("dispose failed");
     });
     try {
-      expect(() => createGameScene(optionsFor(engine))).toThrow("terrain failed");
+      let caught: unknown;
+      try {
+        createGameScene(optionsFor(engine));
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBe(terrainFault.thrown);
+      expect(caught).toHaveProperty("message", "terrain failed");
       expect(dispose).toHaveBeenCalledTimes(1);
     } finally {
       dispose.mockRestore();
