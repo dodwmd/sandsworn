@@ -24,4 +24,9 @@ describe("SpatialHash", () => {
     h.clear();
     expect(h.query(fromInt(7), fromInt(7), fromInt(20))).toEqual([]);
   });
+  it("ignores inserts and finds nothing in a world with no cells", () => {
+    const h = new SpatialHash(0, 0, 4);
+    h.insert(1, fromInt(0), fromInt(0));
+    expect(h.query(fromInt(0), fromInt(0), fromInt(10))).toEqual([]);
+  });
 });

@@ -208,6 +208,13 @@ describe("ownerColor", () => {
     }
   });
 
+  it.each([Number.NaN, 0.5, Number.POSITIVE_INFINITY])(
+    "falls back to neutral for the unassignable owner %s",
+    (owner) => {
+      expect(ownerColor(owner)).toEqual(NEUTRAL_COLOR);
+    },
+  );
+
   it("treats any negative owner as neutral", () => {
     expect(ownerColor(-5)).toEqual(ownerColor(NEUTRAL_OWNER));
   });
