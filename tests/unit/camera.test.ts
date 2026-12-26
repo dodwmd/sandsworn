@@ -135,20 +135,20 @@ describe("camera input binding", () => {
   const setup = setupCameraFixture;
 
   it("moves with held keys on each rendered frame", () => {
-    const { win, scene, rts } = setup();
+    const { win, step, rts } = setup();
     fire(win, "keydown", { code: "KeyW" });
-    scene.render();
+    step();
     expect(rts.state.targetZ).toBeGreaterThan(24);
     fire(win, "keyup", { code: "KeyW" });
     const z = rts.state.targetZ;
-    scene.render();
+    step();
     expect(rts.state.targetZ).toBe(z);
   });
   it("moves exactly speed times zoom times elapsed seconds in a frame", () => {
-    const { win, scene, rts } = setup();
+    const { win, step, rts } = setup();
     const { targetZ, zoom } = rts.state;
     fire(win, "keydown", { code: "KeyW" });
-    scene.render();
+    step();
     expect(rts.state.targetZ - targetZ).toBeCloseTo(PAN_SPEED_PER_ZOOM * zoom * 0.1);
   });
   it("zooms out when the wheel scrolls down", () => {
@@ -214,11 +214,11 @@ describe("camera input binding", () => {
     expect(fire(canvas, "mousedown", { button: 0 }).defaultPrevented).toBe(false);
   });
   it("clears held keys on window blur", () => {
-    const { win, scene, rts } = setup();
+    const { win, step, rts } = setup();
     fire(win, "keydown", { code: "KeyW" });
     fire(win, "blur", {});
     const { targetX, targetZ } = rts.state;
-    scene.render();
+    step();
     expect([rts.state.targetX, rts.state.targetZ]).toEqual([targetX, targetZ]);
   });
   it("ends a drag on window blur", () => {
@@ -230,13 +230,13 @@ describe("camera input binding", () => {
     expect(rts.state.targetX).toBe(targetX);
   });
   it("ignores all input after unbind", () => {
-    const { win, canvas, scene, rts, unbind } = setup();
+    const { win, canvas, step, rts, unbind } = setup();
     fire(win, "keydown", { code: "KeyW" });
     fire(canvas, "mousedown", { button: 1 });
     unbind();
     const before = rts.state;
     fire(canvas, "wheel", { deltaY: 100, deltaMode: 0 });
-    scene.render();
+    step();
     fire(win, "mousemove", { movementX: -50, movementY: 0 });
     expect(rts.state).toEqual(before);
   });
@@ -246,11 +246,11 @@ describe("camera input binding", () => {
     const added = vi.spyOn(win, "addEventListener");
     const removed = vi.spyOn(win, "removeEventListener");
     const scene = new Scene(new NullEngine());
-    const unbind = bindCameraInput(
+    const input = bindCameraInput(
       createRtsCamera(scene, bounds),
       new EventTarget() as HTMLCanvasElement,
     );
-    unbind();
+    input.dispose();
     const types = new Set(added.mock.calls.map(([type]) => type));
     expect(types).toEqual(new Set(["blur", "keydown", "keyup", "mousemove", "mouseup"]));
     for (const args of added.mock.calls) {
@@ -262,8 +262,8 @@ describe("camera input binding", () => {
     const canvas = new EventTarget() as HTMLCanvasElement;
     const added = vi.spyOn(canvas, "addEventListener");
     const removed = vi.spyOn(canvas, "removeEventListener");
-    const unbind = bindCameraInput(createRtsCamera(new Scene(new NullEngine()), bounds), canvas);
-    unbind();
+    const input = bindCameraInput(createRtsCamera(new Scene(new NullEngine()), bounds), canvas);
+    input.dispose();
     const types = new Set(added.mock.calls.map(([type]) => type));
     expect(types).toEqual(new Set(["wheel", "mousedown", "pointermove", "pointerleave"]));
     for (const args of added.mock.calls) {

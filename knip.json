@@ -1,4 +1,9 @@
 {
-  "entry": ["src/main.ts", "tests/**/*.test.ts", "tests/perf/**/*.bench.ts"],
+  "entry": [
+    "src/main.ts",
+    "tests/smoke/smoke.ts",
+    "tests/**/*.test.ts",
+    "tests/perf/**/*.bench.ts"
+  ],
   "project": ["src/**/*.ts", "tests/**/*.ts"]
 }
