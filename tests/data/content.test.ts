@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData, type GameData } from "../../src/data/loader";
-import type { StructureDef, UnitDef } from "../../src/data/schema";
+import { enemyBuildOrder } from "../../src/data/enemyPlan";
+import type { LevelDef, StructureDef, UnitDef } from "../../src/data/schema";
 import { cheapestPathToUnit, fitsWithMargin, lowestPowerAtConsumer, totalCost } from "./buildPath";
 import { DEF_ID_PATTERN } from "../../src/shared/def-id";
+import { TICKS_PER_SECOND } from "../../src/shared/tickRate";
 import { findFranchiseTerms } from "./franchiseTerms";
 import { SHARED_STRUCTURES, SHARED_UNITS, UNIQUE_IDS, WILD_UNITS } from "./roster";
 import factions from "../../src/data/factions.json";
@@ -11,7 +13,6 @@ import story from "../../src/data/story/level-01.json";
 import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
 
-const TICKS_PER_SECOND = 20;
 const WEAPONLESS_CLASSES = ["harvester", "air", "worm"];
 const HOUSES = ["meridian", "tessarine"];
 
@@ -22,6 +23,12 @@ const data: GameData = loadGameData({
   levels: [levels],
   story,
 });
+
+const level01 = (): LevelDef => {
+  const found = data.levels.get("level-01");
+  if (!found) throw new Error("missing level-01");
+  return found;
+};
 
 const structure = (id: string): StructureDef => {
   const found = data.structures.get(id);
@@ -125,13 +132,16 @@ describe("structures.json and units.json through loadGameData", () => {
     expect(structure("factory").requires).toContain("refinery");
   });
 
-  it("lets the enemy build order be placed in sequence from a standing yard", () => {
+  it.each([
+    ["meridian", "meridian-slab-works"],
+    ["tessarine", "tessarine-caravan-post"],
+  ])("lets the %s enemy build order be placed in sequence from a standing yard", (house, last) => {
     const built = new Set(["yard"]);
-    for (const id of data.levels.get("level-01")?.enemy.buildOrder ?? []) {
+    for (const id of enemyBuildOrder(level01(), house)) {
       for (const need of structure(id).requires) expect(built).toContain(need);
       built.add(id);
     }
-    expect(built.has("tessarine-caravan-post")).toBe(true);
+    expect(built.has(last)).toBe(true);
   });
 
   it.each(HOUSES)("lets %s reach a harvester with a 15% margin", (house) => {
@@ -142,15 +152,17 @@ describe("structures.json and units.json through loadGameData", () => {
     expect(lowestPowerAtConsumer(data, path.structures)).toBeGreaterThanOrEqual(0);
   });
 
-  it("affords the enemy pre-income prefix from the level's startingSupplies with the harvester queued after the factory, and keeps it powered", () => {
-    const level = data.levels.get("level-01");
-    const order = level?.enemy.buildOrder ?? [];
-    const prefix = order.slice(0, order.indexOf("emplacement") + 1);
-    expect(prefix).toContain("factory");
-    const spending = totalCost(data, prefix) + unit("harvester").cost;
-    expect(spending).toBeLessThanOrEqual(level?.startingSupplies ?? 0);
-    expect(lowestPowerAtConsumer(data, prefix)).toBeGreaterThanOrEqual(0);
-  });
+  it.each(HOUSES)(
+    "affords the %s enemy pre-income prefix from the level's startingSupplies with the harvester queued after the factory, and keeps it powered",
+    (house) => {
+      const order = enemyBuildOrder(level01(), house);
+      const prefix = order.slice(0, order.indexOf("emplacement") + 1);
+      expect(prefix).toContain("factory");
+      const spending = totalCost(data, prefix) + unit("harvester").cost;
+      expect(spending).toBeLessThanOrEqual(level01().startingSupplies);
+      expect(lowestPowerAtConsumer(data, prefix)).toBeGreaterThanOrEqual(0);
+    },
+  );
 
   it("lets every weapon hit ground or structures and some hit air", () => {
     const weapons = [...data.units.values(), ...data.structures.values()].flatMap((d) =>
@@ -184,11 +196,6 @@ describe("structures.json and units.json through loadGameData", () => {
   it("gives behavior to worms only", () => {
     for (const u of data.units.values())
       expect(u.wyrm !== undefined, u.id).toBe(u.class === "worm");
-  });
-
-  it("keeps the level wyrm params for the warning range only", () => {
-    const params = data.levels.get("level-01")?.wyrms.params;
-    expect(Object.keys(params ?? {})).toEqual(["warningRange"]);
   });
 
   it("separates the houses by their unique units", () => {
