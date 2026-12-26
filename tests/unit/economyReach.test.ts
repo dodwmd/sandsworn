@@ -69,8 +69,8 @@ describe("approaches", () => {
   it("lists the cell and its eight neighbours", () => {
     const tiles = approaches({ x: 5, y: 7 }).map(({ x, y }) => `${x},${y}`);
     const expected = ["4,6", "5,6", "6,6", "4,7", "5,7", "6,7", "4,8", "5,8", "6,8"];
-    expect(tiles.toSorted((a, b) => a.localeCompare(b))).toEqual(
-      expected.toSorted((a, b) => a.localeCompare(b)),
+    expect([...tiles].sort((a, b) => a.localeCompare(b))).toEqual(
+      [...expected].sort((a, b) => a.localeCompare(b)),
     );
   });
 });
