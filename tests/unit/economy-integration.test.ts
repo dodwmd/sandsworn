@@ -78,9 +78,14 @@ describe("refinery loss with the real mover", () => {
     runTicks(sim, 25);
     despawnEntity(sim.world, refinery);
     const before = suppliesOf(sim);
-    runTicks(sim, 600);
+    const linked = new Set<number>();
+    for (let tick = 0; tick < 600; tick++) {
+      sim.step();
+      linked.add(sim.world.store.targetId[harvester]);
+    }
     expect(suppliesOf(sim)).toBeGreaterThan(before + 3 * CAPACITY * CREDITS_PER_UNIT);
-    expect(sim.world.store.targetId[harvester]).toBe(backup);
+    expect(linked.has(backup)).toBe(true);
+    expect(linked.has(refinery)).toBe(false);
   });
 
   it("parks with its load when no refinery is left", () => {

@@ -96,8 +96,9 @@ export function makeEconomySim({ harvest, movement = true, size = 24 }: SimOptio
   const tables = harvest ? tablesFor(harvest) : TABLES;
   const defs = harvest ? createDefLookup(tables) : DEFS;
   const sim = new Sim(createWorld({ width: size, height: size, seed: 3, players: players() }));
-  if (movement) installMovement(sim, defSpeedTable(tables, defs), footprintTable(tables, defs));
-  installEconomy(sim, economyTables(tables, defs));
+  const footprints = footprintTable(tables, defs);
+  if (movement) installMovement(sim, defSpeedTable(tables, defs), footprints);
+  installEconomy(sim, economyTables(tables, defs), footprints);
   return sim;
 }
 

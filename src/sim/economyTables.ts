@@ -7,8 +7,6 @@ export interface EconomyTables {
   readonly rate: Int32Array;
   readonly unloadRate: Int32Array;
   readonly creditsPerUnit: Int32Array;
-  readonly footprintW: Int32Array;
-  readonly footprintH: Int32Array;
 }
 
 export interface HarvesterSpec {
@@ -19,8 +17,6 @@ export interface HarvesterSpec {
 export interface RefinerySpec {
   readonly unloadRate: number;
   readonly creditsPerUnit: number;
-  readonly footprintW: number;
-  readonly footprintH: number;
 }
 
 type Tables = Pick<DefTables, "structures" | "units">;
@@ -35,15 +31,11 @@ export function economyTables(tables: Tables, defs: DefLookup): EconomyTables {
     defs.unitAt(index)?.harvest;
   const refine = (index: number): { unloadRate: number; creditsPerUnit: number } | undefined =>
     defs.structureAt(index)?.refine;
-  const footprint = (index: number): { w: number; h: number } | undefined =>
-    defs.structureAt(index)?.footprint;
   return {
     capacity: column(tables, (i) => Math.min(harvest(i)?.capacity ?? 0, MAX_CARGO)),
     rate: column(tables, (i) => Math.min(harvest(i)?.rate ?? 0, MAX_CARGO)),
     unloadRate: column(tables, (i) => refine(i)?.unloadRate ?? 0),
     creditsPerUnit: column(tables, (i) => refine(i)?.creditsPerUnit ?? 0),
-    footprintW: column(tables, (i) => footprint(i)?.w ?? 0),
-    footprintH: column(tables, (i) => footprint(i)?.h ?? 0),
   };
 }
 
@@ -61,7 +53,5 @@ export function refinerySpecAt(tables: EconomyTables, def: number): RefinerySpec
   return {
     unloadRate: tables.unloadRate[def],
     creditsPerUnit: tables.creditsPerUnit[def],
-    footprintW: tables.footprintW[def],
-    footprintH: tables.footprintH[def],
   };
 }

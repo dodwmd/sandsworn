@@ -102,7 +102,7 @@ describe("harvester destroyed", () => {
   it("loses its cargo without paying anyone", () => {
     const { sim, harvester } = scene();
     order(sim, [harvester]);
-    runTicks(sim, 12);
+    for (let i = 0; i < 60 && cargoOf(sim, harvester) === 0; i++) sim.step();
     expect(cargoOf(sim, harvester)).toBeGreaterThan(0);
     despawnEntity(sim.world, harvester);
     runTicks(sim, 60);

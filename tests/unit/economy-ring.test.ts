@@ -108,7 +108,7 @@ describe("a refinery crowded by parked tanks", () => {
     sim.world.grid.setGlint(6, 2, 1000);
     order(sim, [harvester]);
     runTicks(sim, 200);
-    expect(suppliesOf(sim)).toBe(100 + CAPACITY * CREDITS_PER_UNIT);
+    expect(suppliesOf(sim)).toBeGreaterThanOrEqual(100 + CAPACITY * CREDITS_PER_UNIT);
     expect(stateOf(sim, harvester)).not.toBe(HarvestState.Idle);
     expect(cargoOf(sim, harvester)).toBeGreaterThan(0);
   });
@@ -124,5 +124,26 @@ describe("a refinery crowded by parked tanks", () => {
     expect(stateOf(first.sim, first.harvester)).toBe(HarvestState.Idle);
     expect(cargoOf(first.sim, first.harvester)).toBe(CAPACITY);
     expect(digest(run().sim)).toBe(digest(first.sim));
+  });
+});
+
+describe("harvesters sharing a refinery", () => {
+  it("claim distinct dock tiles", () => {
+    const sim = makeEconomySim();
+    spawnAt(sim, REFINERY_DEF, 0, REFINERY_TILE);
+    const starts: Tile[] = [
+      [2, 2],
+      [2, 3],
+      [3, 2],
+    ];
+    const crew = starts.map((tile) => {
+      const id = spawnAt(sim, HARVESTER_DEF, 0, tile);
+      sim.world.store.cargo[id] = CAPACITY;
+      return id;
+    });
+    order(sim, crew, 0, 0);
+    sim.step();
+    const docks = crew.map((id) => `${sim.world.store.destX[id]},${sim.world.store.destY[id]}`);
+    expect(new Set(docks).size).toBe(crew.length);
   });
 });

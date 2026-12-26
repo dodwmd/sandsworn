@@ -4,6 +4,8 @@ import type { Point } from "./pathfinding";
 import type { Grid } from "./terrain";
 import type { World } from "./world";
 
+export const REACH = 1;
+
 export interface RefineryTarget {
   readonly id: number;
   readonly spec: RefinerySpec;
