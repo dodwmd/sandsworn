@@ -5,9 +5,10 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
 ## Definitions (static)
 
 - **FactionDef**: `id`, `name`, `description`, `playStyle`, `color`, `structures: id[]`, `units: id[]`, `modifiers` (e.g. build speed, harvest rate), `specialAbility?`.
-- **StructureDef**: `id`, `name`, `footprint {w,h}`, `cost`, `buildTime`, `hp`, `sight`, `power` (+produce / -consume), `requires: id[]`, `function` (`yard|power|refinery|barracks|factory|airpad|turret|special`), `produces: unitId[]`, `weapon?`, `factionOnly?`.
-- **UnitDef**: `id`, `name`, `class` (`infantry|vehicle|harvester|air|worm`), `cost`, `buildTime`, `hp`, `speed`, `sight`, `weapon?`, `harvest? {capacity, rate}`, `lift? {capacity}`, `wyrm? {roamSpeed, huntSpeed, huntRange, devourRange, roamRadius, devourCooldown}` (present iff `class` is `worm`), `producedBy`.
-- **WeaponDef**: `damage`, `range`, `cooldown`, `targets: (ground|air|structure)[]` (non-empty, no duplicates; a weapon may list several).
+- **StructureDef**: `id`, `name`, `footprint {w,h}`, `cost`, `buildTime`, `hp`, `armour` (`light|heavy|fortified`), `sight`, `power` (+produce / -consume), `requires: id[]`, `function` (`yard|power|refinery|barracks|factory|airpad|turret|special`), `produces: unitId[]`, `weapon?`, `factionOnly?`.
+- **UnitDef**: `id`, `name`, `class` (`infantry|vehicle|harvester|air|worm`), `cost`, `buildTime`, `hp`, `armour`, `speed`, `sight`, `weapon?`, `harvest? {capacity, rate}`, `lift? {capacity}`, `wyrm? {roamSpeed, huntSpeed, huntRange, devourRange, roamRadius, devourCooldown}` (present iff `class` is `worm`), `producedBy`.
+- **WeaponDef**: `damage`, `damageType` (`small-arms|armour-piercing|explosive`), `range`, `cooldown`, `targets: (ground|air|structure)[]` (non-empty, no duplicates; a weapon may list several).
+- **DamageMultipliers** (`src/data/damageMultipliers.json`): `damageType -> armour -> per-mille multiplier`, exhaustive; shared by all factions, so it is not a field of any def.
 - **LevelDef**: `id`, `name`, `map {width,height,tiles|generator+seed}`, `playerStart {x,y}`, `startingSupplies`, `enemy {faction, start, buildOrder, waves, waveGraceTicks?}`, `glintFields`, `wyrms {count, spawn, params}`, `winCondition`, `loseCondition`, `storyRefs`.
 - **StoryBeat**: `id`, `levelId`, `factionId`, `kind` (`briefing|debrief-win|debrief-lose`), `title`, `paragraphs[]`, `speaker?`.
 

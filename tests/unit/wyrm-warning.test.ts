@@ -72,7 +72,43 @@ describe("wyrm warning", () => {
     sim.world.store.owner[enemy] = 1;
     const neutral = spawnPrey(sim, 4, 8);
     sim.world.store.owner[neutral] = NEUTRAL;
+    const enemyHut = spawnHut(sim, 3, 7);
+    sim.world.store.owner[enemyHut] = 1;
+    const neutralHut = spawnHut(sim, 4, 7);
+    sim.world.store.owner[neutralHut] = NEUTRAL;
     expect(warnings(sim.step())).toEqual([]);
+  });
+
+  describe("when the human player is not player 0", () => {
+    const HUMAN = 5;
+
+    function twoPlayerRig(): Rig {
+      const result = huntingRig();
+      const base = { factionId: "a", supplies: 0, powerProduced: 0, powerUsed: 0 };
+      result.sim.world.players.splice(
+        0,
+        1,
+        { ...base, id: 0, isAI: true },
+        { ...base, id: HUMAN, isAI: false },
+      );
+      return result;
+    }
+
+    it("is silent for assets owned by an AI player with id 0", () => {
+      const { sim } = twoPlayerRig();
+      spawnPrey(sim, 3, 8);
+      spawnHut(sim, 3, 7);
+      expect(warnings(sim.step())).toEqual([]);
+    });
+
+    it("warns for a unit and for a structure owned by the human player", () => {
+      const unit = twoPlayerRig();
+      unit.sim.world.store.owner[spawnPrey(unit.sim, 3, 8)] = HUMAN;
+      expect(warnings(unit.sim.step())).toHaveLength(1);
+      const structure = twoPlayerRig();
+      structure.sim.world.store.owner[spawnHut(structure.sim, 3, 8)] = HUMAN;
+      expect(warnings(structure.sim.step())).toHaveLength(1);
+    });
   });
 
   it("warns again after the condition lapses and returns", () => {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_MOVE_VIBRATION } from "./limits";
+import { parseOrThrow } from "./parseOrThrow";
 
 /*
  * Rules shared by every faction.
@@ -17,8 +18,5 @@ export type Rules = z.infer<typeof RulesSchema>;
 export type ProductionRules = Pick<Rules, "lowPowerBuildSpeed" | "queueLimit">;
 
 export function loadRules(raw: unknown): Rules {
-  const result = RulesSchema.safeParse(raw);
-  if (result.success) return result.data;
-  const details = result.error.issues.map((issue) => issue.message).join("; ");
-  throw new Error(`Invalid rules: ${details}`);
+  return parseOrThrow(RulesSchema, raw, "rules");
 }

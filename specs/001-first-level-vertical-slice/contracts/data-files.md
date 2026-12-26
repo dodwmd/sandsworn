@@ -8,6 +8,7 @@
 | `src/data/levels/*.json` | `LevelDef` | One file per level |
 | `src/data/story/*.json` | `StoryBeat[]` | One file per level |
 | `src/data/rules.json` | `Rules` (`src/data/rules.ts`; `ProductionRules` is a `Pick` of it) | `lowPowerBuildSpeed` (per-mille, 1 to 1000), `queueLimit` and `moveVibration` (1 to 255, equal to the sim `MAX_VIBRATION`); loaded by `loadRules`, separate from `loadGameData` |
+| `src/data/damageMultipliers.json` | `DamageMultipliers` (`src/data/damageMultipliers.ts`) | Per-mille multiplier for every `damageType` against every `armour` class (0 to 10,000, exhaustive); loaded by `loadDamageMultipliers`, read through `damageMultiplier` in `src/sim/damage.ts` (throws `RangeError` for an unknown class) |
 
 Rules enforced at load (and by tests): every def id (and every reference to one) matches the shared def-id rule in `src/shared/def-id.ts` (`^[a-z][a-z0-9-]{0,63}$`, the same check the sim applies to commands); unique ids; all referenced ids exist; each faction can
 build a refinery, a harvester source, a production structure and a turret; each level has a
@@ -15,6 +16,8 @@ reachable glint field and a rock start area; story has a briefing and both debri
 Adding a level or faction MUST NOT require edits under `src/sim`.
 
 Production bounds (`src/data/limits.ts`, enforced by the schema): `cost` at most 1,000,000, `buildTime` at most 10,000 ticks, `hp` at least 1 and at most 1,000,000. Faction `buildSpeed` and `unitHealth` modifiers are 1 to 10,000 and `unitCost` is 0 to 10,000 per-mille when present (checked by `createDefLookup`). These keep `cost * progress` an exact integer.
+
+Damage types and armour: every weapon has a `damageType` (`small-arms|armour-piercing|explosive`) and every unit and structure def has an `armour` class (`light|heavy|fortified`); both enums live in `src/data/schema.ts`. The multiplier table is what makes the roster rock-paper-scissors. Neither is world state, so the world hash is unaffected.
 
 Weapons: `targets` is a non-empty array of `ground|air|structure` without duplicates; a weapon
 hits any listed kind. Unit weapons are optional, so the wild sandwyrm has none (the devour rule
