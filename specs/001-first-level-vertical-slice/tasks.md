@@ -64,7 +64,7 @@
 
 ## Phase 5: US3 Sandwyrms and lifters (P1)
 
-- [ ] T044 [P] [US3] Failing vibration tests `tests/unit/vibration.test.ts`
+- [x] T044 [P] [US3] Failing vibration tests `tests/unit/vibration.test.ts`
 - [ ] T045 [P] [US3] Failing wyrm tests (roam, hunt, sand-only, devour, safe on rock/slab, warning, determinism) `tests/unit/wyrm.test.ts`
 - [ ] T046 [P] [US3] Failing lifter tests `tests/unit/lifter.test.ts`
 - [ ] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts`
@@ -73,16 +73,16 @@
 ## Phase 6: US6 RTS controls (P1)
 
 - [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts`
-- [ ] T050 [P] [US6] Picking `src/render/picking.ts`
+- [x] T050 [P] [US6] Picking `src/render/picking.ts`
 - [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts`
-- [ ] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
+- [x] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
 - [ ] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
 
 ## Phase 7: US4 Two factions (P2)
 
-- [ ] T054 [US4] Author `src/data/factions.json`, with Meridian Combine (slow, armoured) and Tessarine Clans (fast, cheap, light) rosters and unique entries (3+ each)
+- [x] T054 [US4] Author `src/data/factions.json`, with Meridian Combine (slow, armoured) and Tessarine Clans (fast, cheap, light) rosters and unique entries (3+ each)
 - [ ] T055 [US4] Test asymmetry and both can win `tests/integration/factions.test.ts`
-- [ ] T056 [US4] Faction select screen `src/ui/faction-select.ts`; sidebar filtered by faction
+- [ ] T056 [US4] Faction select screen `src/ui/faction-select.ts`; sidebar filtered by faction (screen done; sidebar filtering by faction pending)
 
 ## Phase 8: US5 Story (P2)
 
@@ -98,14 +98,14 @@
 
 ## Phase 10: US8 Glass storms (P2)
 
-- [ ] T063 [P] [US8] Failing storm tests (warning timer, damage in open, shelter near structure/rock) `tests/unit/storm.test.ts`
+- [x] T063 [P] [US8] Failing storm tests (warning timer, damage in open, shelter near structure/rock) `tests/unit/storm.test.ts`
 - [ ] T064 [US8] Implement `src/sim/storm.ts`; storm schedule in level data
 - [ ] T065 [P] [US8] Storm render + countdown UI `src/render/storm.ts`, `src/ui/alerts.ts`
 
 ## Phase 11: US9 Fog of war (P2)
 
-- [ ] T066 [P] [US9] Failing fog tests (visible, explored dim, hidden, AI obeys) `tests/unit/fog.test.ts`
-- [ ] T067 [US9] Implement `src/sim/fog.ts`
+- [ ] T066 [P] [US9] Failing fog tests (visible, explored dim, hidden, AI obeys) `tests/unit/fog.test.ts` (visible, explored and hidden covered; AI obeys fog pending until the AI exists)
+- [x] T067 [US9] Implement `src/sim/fog.ts`
 - [ ] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot
 
 ## Phase 12: Polish
@@ -113,9 +113,9 @@
 - [ ] T069 [P] `assets/README.md` Blender→GLB pipeline and `src/render/models.ts` GLB loading with procedural fallback
 - [ ] T070 [P] Data-only extension test `tests/data/extension.test.ts` (SC-007)
 - [ ] T071 Performance gate: 300 units at 60 fps; profile and fix (SC-006)
-- [ ] T072 [P] Procedural audio cues `src/ui/audio.ts`
+- [x] T072 [P] Procedural audio cues `src/ui/audio.ts`
 - [ ] T073 Run quickstart.md scenarios, fix gaps
-- [ ] T074 [P] Top-level `README.md`
+- [x] T074 [P] Top-level `README.md`
 
 ## Dependencies
 

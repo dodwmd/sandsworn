@@ -2,13 +2,13 @@
 
 ## Prerequisites
 - Enter the dev shell: `direnv allow` (or `nix-shell`). Provides Node, pnpm, Blender and tools.
-- `pnpm install`
+- `make setup`
 
 ## Commands
-- `pnpm dev`: run at the printed local URL.
-- `pnpm test`: run unit, integration and data tests.
-- `pnpm typecheck`: `tsc --noEmit`.
-- `pnpm build`: production build.
+- `make run`: run at the printed local URL.
+- `make test`: run unit, integration and data tests.
+- `make quality`: typecheck, lint, format, dependency, dead-code and duplication checks.
+- `make build`: typecheck and production build.
 
 ## Validation scenarios
 1. **Full flow (spec US1, US5)**: open the app, choose each faction, read the briefing, play to victory and to defeat; debrief appears and progress persists after reload.
@@ -17,5 +17,5 @@
 4. **Factions (US4)**: compare build menus; each faction shows 3+ unique entries.
 5. **Controls (US6)**: box select, move, attack, minimap click, camera pan/zoom.
 6. **AI (US7)**: stay idle for 10 minutes; enemy builds and attacks.
-7. **Determinism (SC-008)**: `pnpm test tests/integration/determinism` replays a seed and command log twice with equal hashes.
+7. **Determinism (SC-008)**: `make test ARGS="tests/integration/replay.test.ts"` replays a seed and command log twice with equal hashes.
 8. **Data-only extension (SC-007)**: the test level in `tests/data` loads and runs with no sim edits.
