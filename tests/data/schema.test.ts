@@ -20,7 +20,13 @@ import {
   type WeaponDef,
 } from "../../src/data/schema";
 
-const weapon: WeaponDef = { damage: 10, range: 4000, cooldown: 20, targets: ["ground"] };
+const weapon: WeaponDef = {
+  damage: 10,
+  damageType: "small-arms",
+  range: 4000,
+  cooldown: 20,
+  targets: ["ground"],
+};
 
 const faction: FactionDef = {
   id: "dune-clan",
@@ -41,6 +47,7 @@ const structure: StructureDef = {
   cost: 0,
   buildTime: 100,
   hp: 1000,
+  armour: "light",
   sight: 5000,
   power: 10,
   requires: [],
@@ -56,6 +63,7 @@ const unit: UnitDef = {
   cost: 100,
   buildTime: 50,
   hp: 80,
+  armour: "light",
   speed: 250,
   sight: 6000,
   weapon,

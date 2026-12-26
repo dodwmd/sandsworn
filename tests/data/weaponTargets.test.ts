@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { WeaponDefSchema, type WeaponDef } from "../../src/data/schema";
 
-const weapon: WeaponDef = { damage: 10, range: 4000, cooldown: 20, targets: ["ground"] };
+const weapon: WeaponDef = {
+  damage: 10,
+  damageType: "small-arms",
+  range: 4000,
+  cooldown: 20,
+  targets: ["ground"],
+};
 
 describe("weapon targets", () => {
   const parseTargets = (targets: unknown): z.ZodSafeParseResult<WeaponDef> =>

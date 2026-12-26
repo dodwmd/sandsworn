@@ -12,6 +12,7 @@
  *                       glintFields.amount: whole resource units / carried units
  * - storm damage:       hit points per tick to anything inside the storm
  * - dir:                whole degrees, 0-359
+ * - damage multipliers: integer per-mille per damage type and armour class (damageMultipliers.json)
  * - modifiers:          integer per-mille (1100 = 110%, 1000 = 100%)
  * - wyrm.* (unit def):  ranges and radius in thousandths of a tile, speeds in thousandths of a tile per tick
  * - wyrms.params:       warningRange (required) in thousandths of a tile, 1000 to 100000
@@ -69,6 +70,8 @@ export const StructureFunctionSchema = z.enum([
 export const UnitClassSchema = z.enum(["infantry", "vehicle", "harvester", "air", "worm"]);
 export const StoryBeatKindSchema = z.enum(["briefing", "debrief-win", "debrief-lose"]);
 export const WeaponTargetSchema = z.enum(["ground", "air", "structure"]);
+export const DamageTypeSchema = z.enum(["small-arms", "armour-piercing", "explosive"]);
+export const ArmourClassSchema = z.enum(["light", "heavy", "fortified"]);
 
 const WeaponTargetListSchema = z
   .array(WeaponTargetSchema)
@@ -79,6 +82,7 @@ const WeaponTargetListSchema = z
 
 export const WeaponDefSchema = z.strictObject({
   damage: positive,
+  damageType: DamageTypeSchema,
   range: positive,
   cooldown: positive,
   targets: WeaponTargetListSchema,
@@ -105,6 +109,7 @@ export const StructureDefSchema = z.strictObject({
   cost,
   buildTime,
   hp: hitPoints,
+  armour: ArmourClassSchema,
   sight: count,
   power: signedInt,
   requires: idList,
@@ -129,6 +134,7 @@ const UnitObjectSchema = z.strictObject({
   cost,
   buildTime,
   hp: hitPoints,
+  armour: ArmourClassSchema,
   speed: count,
   sight: count,
   weapon: WeaponDefSchema.optional(),
