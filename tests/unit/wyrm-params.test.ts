@@ -119,7 +119,7 @@ describe("installWyrms", () => {
 
   it("runs beside the movement system without being moved by it", () => {
     const sim = new Sim(createWorld({ width: SIZE, height: SIZE, seed: 1, players: [] }));
-    installMovement(sim, new Int32Array(wyrmTable(source).length));
+    installMovement(sim, new Int32Array(wyrmTable(source).length), []);
     const vibration = new Vibration(SIZE, SIZE);
     installWyrms(sim, wyrmTable(source), vibration);
     const id = spawnWyrm(sim, 2, 6);
