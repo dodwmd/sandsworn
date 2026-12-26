@@ -76,7 +76,7 @@
 - [x] T050 [P] [US6] Picking `src/render/picking.ts`
 - [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts`
 - [ ] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
-- [ ] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
+- [x] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
 
 ## Phase 7: US4 Two factions (P2)
 
