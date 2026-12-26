@@ -49,6 +49,28 @@ describe("findPath", () => {
     expect(steps).toHaveLength(3);
   });
 
+  it("prefers straight moves when a diagonal detour costs more than sqrt2", () => {
+    const edge = (x: number, y: number): boolean => x === 1 && y === 0;
+    const around = findPath(grid(5), { x: 0, y: 0 }, { x: 4, y: 1 }, { blocked: edge });
+    expect(around.steps).toEqual([
+      { x: 0, y: 1 },
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+      { x: 3, y: 1 },
+      { x: 4, y: 1 },
+    ]);
+    const pillar = (x: number, y: number): boolean => x === 1 && y <= 1;
+    const cheaper = findPath(grid(5), { x: 0, y: 0 }, { x: 4, y: 0 }, { blocked: pillar });
+    expect(cheaper.steps).toEqual([
+      { x: 0, y: 1 },
+      { x: 0, y: 2 },
+      { x: 1, y: 2 },
+      { x: 2, y: 2 },
+      { x: 3, y: 1 },
+      { x: 4, y: 0 },
+    ]);
+  });
+
   it("is deterministic", () => {
     const a = findPath(grid(20), { x: 0, y: 0 }, { x: 19, y: 19 });
     const b = findPath(grid(20), { x: 0, y: 0 }, { x: 19, y: 19 });
@@ -107,7 +129,7 @@ describe("findPath", () => {
   });
 
   it("uses no floating point math", () => {
-    const source = readFileSync("src/sim/pathfinding.ts", "utf8");
+    const source = readFileSync(new URL("../../src/sim/pathfinding.ts", import.meta.url), "utf8");
     expect(source).not.toMatch(/Math\.(sqrt|SQRT2)|Float64Array|Infinity/);
   });
 });
