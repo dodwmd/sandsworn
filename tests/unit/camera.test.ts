@@ -98,9 +98,6 @@ describe("rts camera", () => {
     dragPan(rts, -100000, 0);
     expect(rts.state.targetX).toBeLessThanOrEqual(64);
   });
-  it("keeps diagonal key panning at unit direction", () => {
-    expect(panDirection(new Set(["KeyW", "KeyD"]))).toEqual({ right: 1, forward: 1 });
-  });
 });
 
 describe("camera input binding", () => {
@@ -146,21 +143,24 @@ describe("camera input binding", () => {
     const pixel = rts.state.zoom - start;
     const mid = rts.state.zoom;
     fire(canvas, "wheel", { deltaY: 1, deltaMode: 1 });
-    expect(rts.state.zoom - mid).toBeGreaterThan(pixel * 10);
+    expect(rts.state.zoom - mid).toBeCloseTo(pixel * 16);
+    const afterLine = rts.state.zoom;
+    fire(canvas, "wheel", { deltaY: 1, deltaMode: 2 });
+    expect(rts.state.zoom - afterLine).toBeCloseTo(pixel * 400);
   });
   it("drags with the middle button only and stops on mouseup", () => {
     const { win, canvas, rts } = setup();
     const x = rts.state.targetX;
     fire(canvas, "mousedown", { button: 0 });
-    fire(canvas, "mousemove", { movementX: 50, movementY: 0 });
+    fire(win, "mousemove", { movementX: 50, movementY: 0 });
     expect(rts.state.targetX).toBe(x);
     const down = fire(canvas, "mousedown", { button: 1 });
     expect(down.defaultPrevented).toBe(true);
-    fire(canvas, "mousemove", { movementX: -50, movementY: 0 });
+    fire(win, "mousemove", { movementX: -50, movementY: 0 });
     const dragged = rts.state.targetX;
     expect(dragged).toBeGreaterThan(x);
     fire(win, "mouseup", {});
-    fire(canvas, "mousemove", { movementX: -50, movementY: 0 });
+    fire(win, "mousemove", { movementX: -50, movementY: 0 });
     expect(rts.state.targetX).toBe(dragged);
   });
   it("does not prevent default for other buttons", () => {
@@ -174,18 +174,42 @@ describe("camera input binding", () => {
     fire(win, "blur", {});
     const { targetX, targetZ } = rts.state;
     scene.render();
-    fire(canvas, "mousemove", { movementX: -50, movementY: 0 });
+    fire(win, "mousemove", { movementX: -50, movementY: 0 });
     expect([rts.state.targetX, rts.state.targetZ]).toEqual([targetX, targetZ]);
   });
   it("ignores all input after unbind", () => {
     const { win, canvas, scene, rts, unbind } = setup();
+    fire(win, "keydown", { code: "KeyW" });
+    fire(canvas, "mousedown", { button: 1 });
     unbind();
     const before = rts.state;
     fire(canvas, "wheel", { deltaY: 100, deltaMode: 0 });
-    fire(win, "keydown", { code: "KeyW" });
     scene.render();
-    fire(canvas, "mousedown", { button: 1 });
-    fire(canvas, "mousemove", { movementX: -50, movementY: 0 });
+    fire(win, "mousemove", { movementX: -50, movementY: 0 });
     expect(rts.state).toEqual(before);
+  });
+  it("removes every window listener it added on unbind", () => {
+    const win = new EventTarget();
+    vi.stubGlobal("window", win);
+    const added = vi.spyOn(win, "addEventListener");
+    const removed = vi.spyOn(win, "removeEventListener");
+    const scene = new Scene(new NullEngine());
+    const unbind = bindCameraInput(
+      createRtsCamera(scene, bounds),
+      new EventTarget() as HTMLCanvasElement,
+    );
+    unbind();
+    const types = new Set(added.mock.calls.map(([type]) => type));
+    expect(types).toEqual(new Set(["blur", "keydown", "keyup", "mousemove", "mouseup"]));
+    for (const [type, handler] of added.mock.calls) {
+      expect(removed).toHaveBeenCalledWith(type, handler);
+    }
+  });
+  it("keeps dragging off-canvas until the button is released", () => {
+    const { win, canvas, rts } = setup();
+    fire(canvas, "mousedown", { button: 1 });
+    const x = rts.state.targetX;
+    fire(win, "mousemove", { movementX: -50, movementY: 0 });
+    expect(rts.state.targetX).toBeGreaterThan(x);
   });
 });

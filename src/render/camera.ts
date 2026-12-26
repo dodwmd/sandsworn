@@ -86,8 +86,8 @@ export function stepCamera(rts: RtsCamera, held: ReadonlySet<string>, seconds: n
   syncCamera(rts);
 }
 
-export function zoomByWheel(rts: RtsCamera, deltaY: number): void {
-  rts.state = applyZoom(rts.state, deltaY * WHEEL_ZOOM_STEP);
+export function zoomByWheel(rts: RtsCamera, pixels: number): void {
+  rts.state = applyZoom(rts.state, pixels * WHEEL_ZOOM_STEP);
   syncCamera(rts);
 }
 
@@ -141,17 +141,17 @@ export function bindCameraInput(rts: RtsCamera, canvas: HTMLCanvasElement): () =
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
   window.addEventListener("mouseup", onMouseUp);
+  window.addEventListener("mousemove", onMouseMove);
   canvas.addEventListener("wheel", onWheel, { passive: false });
   canvas.addEventListener("mousedown", onMouseDown);
-  canvas.addEventListener("mousemove", onMouseMove);
   return () => {
     scene.onBeforeRenderObservable.remove(frame);
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("keyup", onKeyUp);
     window.removeEventListener("blur", onBlur);
     window.removeEventListener("mouseup", onMouseUp);
+    window.removeEventListener("mousemove", onMouseMove);
     canvas.removeEventListener("wheel", onWheel);
     canvas.removeEventListener("mousedown", onMouseDown);
-    canvas.removeEventListener("mousemove", onMouseMove);
   };
 }
