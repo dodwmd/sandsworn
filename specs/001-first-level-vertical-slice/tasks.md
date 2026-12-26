@@ -18,7 +18,7 @@
 - [x] T007 [P] mulberry32 in `src/sim/rng.ts`
 - [x] T008 [P] Fixed-point tests (mul, div, sqrt, lerp, determinism) in `tests/unit/fixed.test.ts`
 - [x] T009 Implement 16.16 fixed-point helpers in `src/sim/fixed.ts`
-- [ ] T010 [P] Zod schemas for FactionDef, StructureDef, UnitDef, WeaponDef, LevelDef, StoryBeat, StormDef in `src/data/schema.ts`, citing data-model.md `StructureDef.function`, `UnitDef.class`, `StoryBeat.kind`, `Tile.terrain`
+- [x] T010 [P] Zod schemas for FactionDef, StructureDef, UnitDef, WeaponDef, LevelDef, StoryBeat, StormDef in `src/data/schema.ts`, citing data-model.md `StructureDef.function`, `UnitDef.class`, `StoryBeat.kind`, `Tile.terrain`
 - [ ] T011 Failing loader tests (unique ids, cross-refs, faction can build refinery/production/turret, story coverage) in `tests/data/loader.test.ts`
 - [ ] T012 Implement `src/data/loader.ts`
 - [x] T013 [P] Grid on typed arrays (terrain Uint8, glint Int32, slab Uint8) tests+impl: update `tests/unit/terrain.test.ts`, `src/sim/terrain.ts`
