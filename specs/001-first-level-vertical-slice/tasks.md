@@ -19,8 +19,8 @@
 - [x] T008 [P] Fixed-point tests (mul, div, sqrt, lerp, determinism) in `tests/unit/fixed.test.ts`
 - [x] T009 Implement 16.16 fixed-point helpers in `src/sim/fixed.ts`
 - [x] T010 [P] Zod schemas for FactionDef, StructureDef, UnitDef, WeaponDef, LevelDef, StoryBeat, StormDef in `src/data/schema.ts`, citing data-model.md `StructureDef.function`, `UnitDef.class`, `StoryBeat.kind`, `Tile.terrain`
-- [ ] T011 Failing loader tests (unique ids, cross-refs, faction can build refinery/production/turret, story coverage) in `tests/data/loader.test.ts`
-- [ ] T012 Implement `src/data/loader.ts`
+- [x] T011 Failing loader tests (unique ids, cross-refs, faction can build refinery/production/turret, story coverage) in `tests/data/loader.test.ts`
+- [x] T012 Implement `src/data/loader.ts`
 - [x] T013 [P] Grid on typed arrays (terrain Uint8, glint Int32, slab Uint8) tests+impl: update `tests/unit/terrain.test.ts`, `src/sim/terrain.ts`
 - [x] T014 [P] Failing entity-store tests (alloc/free/generation, flat typed arrays, iteration order) in `tests/unit/entities.test.ts`
 - [x] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState)
@@ -88,7 +88,7 @@
 
 - [x] T057 [P] [US5] Original story JSON `src/data/story/level-01.json`
 - [x] T058 [P] [US5] Failing progress tests `tests/unit/progress.test.ts`; implement `src/game/progress.ts`
-- [ ] T059 [US5] Title, briefing, debrief screens `src/ui/screens.ts`; app state machine `src/game/app.ts`
+- [ ] T059 [US5] Title, briefing, debrief screens `src/ui/screens.ts`; app state machine `src/game/app.ts` (state machine done in src/game/app.ts; screens wiring into src/main.ts and the Retry button from PR #74 pending)
 
 ## Phase 9: US7 Enemy AI (P2)
 
