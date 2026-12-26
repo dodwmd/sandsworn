@@ -84,6 +84,7 @@ export const StructureDefSchema = z
     cost,
     buildTime,
     hp: hitPoints,
+    sight: count,
     power: signedInt,
     requires: idList,
     function: StructureFunctionSchema,

@@ -35,7 +35,7 @@ export class SimHost {
     const { sim } = this;
     if (!sim) return;
     try {
-      const { message, transfer } = buildSnapshot(sim, sim.step());
+      const { message, transfer } = buildSnapshot(sim, sim.step(), LOCAL_PLAYER);
       this.port.postMessage(message, transfer);
     } catch (error) {
       this.sim = undefined;

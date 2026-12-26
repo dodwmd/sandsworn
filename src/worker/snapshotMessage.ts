@@ -8,10 +8,10 @@ export interface OutgoingSnapshot {
   readonly transfer: ArrayBuffer[];
 }
 
-function livingRows(alive: Readonly<Uint8Array>): number[] {
+function livingRows(alive: Readonly<Uint8Array>, visible: Set<number> | undefined): number[] {
   const rows: number[] = [];
   alive.forEach((flag, row) => {
-    if (flag !== 0) rows.push(row);
+    if (flag !== 0 && (!visible || visible.has(row))) rows.push(row);
   });
   return rows;
 }
@@ -28,9 +28,14 @@ function gather<T extends Record<number, number>>(
   return target;
 }
 
-export function buildSnapshot(sim: Sim, events: readonly SimEvent[]): OutgoingSnapshot {
+export function buildSnapshot(
+  sim: Sim,
+  events: readonly SimEvent[],
+  player: number,
+): OutgoingSnapshot {
   const snap = sim.snapshot();
-  const rows = livingRows(snap.alive);
+  const view = sim.view(player);
+  const rows = livingRows(snap.alive, view && new Set(view.entityIds));
   const count = rows.length;
   const entities = {
     id: Uint32Array.from(rows),
@@ -41,7 +46,7 @@ export function buildSnapshot(sim: Sim, events: readonly SimEvent[]): OutgoingSn
     def: gather(new Uint16Array(count), snap.def, rows),
     kind: gather(new Uint8Array(count), snap.kind, rows),
   };
-  const vis = new Uint8Array(0);
+  const vis = view?.vis ?? new Uint8Array(0);
   const columns = [...Object.values(entities), vis];
   return {
     message: { type: "snapshot", tick: snap.tick, entities, events: [...events], vis },

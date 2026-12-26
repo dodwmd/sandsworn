@@ -33,6 +33,7 @@ function structure(id: string, fn: string, cost: number, extra: Raw = {}): Raw {
     cost,
     buildTime: cost + 1,
     hp: cost + 100,
+    sight: 4000,
     power: -cost,
     requires: [],
     function: fn,
