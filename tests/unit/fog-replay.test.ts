@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EXPLORED } from "../../src/shared/fogState";
 import { fromInt } from "../../src/sim/fixed";
-import { fogVis } from "../../src/sim/fogSnapshot";
 import { hashWorld } from "../../src/sim/hash";
 import { SCOUT, withFog } from "./support/fogFixture";
 
@@ -14,7 +13,7 @@ function walk(route: readonly number[]): { grids: number[][]; hash: string } {
     world.store.x[id] = fromInt(route[Math.min(++step, route.length - 1)]);
   });
   route.forEach(() => sim.step());
-  const grids = [0, 1].map((player) => [...fogVis(sim.fog ?? fail(), player)]);
+  const grids = [0, 1].map((player) => [...(sim.fog ?? fail()).snapshotGrid(player)]);
   return { grids, hash: hashWorld(sim.world) };
 }
 

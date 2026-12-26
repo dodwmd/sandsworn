@@ -22,16 +22,6 @@ export interface DefLookup {
   unitAt(index: number): UnitDef | undefined;
 }
 
-function indexAll<T extends { id: string }>(
-  defs: ReadonlyMap<string, T>,
-  offset: number,
-): Map<string, Indexed<T>> {
-  const indexed = new Map<string, Indexed<T>>();
-  let index = offset;
-  for (const def of defs.values()) indexed.set(def.id, { index: index++, def });
-  return indexed;
-}
-
 interface ModifierRange {
   readonly key: string;
   readonly min: number;
@@ -54,26 +44,53 @@ function checkFactionModifiers(faction: FactionDef): void {
   }
 }
 
+export type OrderedDef<S, U> =
+  { readonly kind: "structure"; readonly def: S } | { readonly kind: "unit"; readonly def: U };
+
+/**
+ * The single definition of the entity `def` index: a def's index is its position in this list
+ * (structures in data order, then units in data order). Anything that needs a table or lookup
+ * keyed by `def` must derive its order from here.
+ */
 export function defsInIndexOrder<S, U>(
   structures: ReadonlyMap<string, S>,
   units: ReadonlyMap<string, U>,
-): (S | U)[] {
-  return [...structures.values(), ...units.values()];
+): OrderedDef<S, U>[] {
+  return [
+    ...[...structures.values()].map((def): OrderedDef<S, U> => ({ kind: "structure", def })),
+    ...[...units.values()].map((def): OrderedDef<S, U> => ({ kind: "unit", def })),
+  ];
 }
 
-/** The one registry of entity `def` indexes: structures in data order first, then units in data order. */
+type OrderedEntry = OrderedDef<StructureDef, UnitDef> | undefined;
+
+function indexById<T extends { id: string }>(
+  ordered: readonly OrderedEntry[],
+  pick: (entry: OrderedEntry) => T | undefined,
+): Map<string, Indexed<T>> {
+  const indexed = new Map<string, Indexed<T>>();
+  ordered.forEach((entry, index) => {
+    const def = pick(entry);
+    if (def) indexed.set(def.id, { index, def });
+  });
+  return indexed;
+}
+
+const pickStructure = (entry: OrderedEntry): StructureDef | undefined =>
+  entry?.kind === "structure" ? entry.def : undefined;
+const pickUnit = (entry: OrderedEntry): UnitDef | undefined =>
+  entry?.kind === "unit" ? entry.def : undefined;
+
 export function createDefLookup(tables: DefTables): DefLookup {
   for (const faction of tables.factions.values()) checkFactionModifiers(faction);
-  const structures = indexAll(tables.structures, 0);
-  const units = indexAll(tables.units, tables.structures.size);
-  const structureList = [...tables.structures.values()];
-  const unitList = [...tables.units.values()];
+  const ordered: readonly OrderedEntry[] = defsInIndexOrder(tables.structures, tables.units);
+  const structures = indexById(ordered, pickStructure);
+  const units = indexById(ordered, pickUnit);
   return {
     faction: (id) => tables.factions.get(id),
     structure: (id) => structures.get(id),
     unit: (id) => units.get(id),
-    structureAt: (index) => (index < 0 ? undefined : structureList.at(index)),
-    unitAt: (index) =>
-      index < structureList.length ? undefined : unitList.at(index - structureList.length),
+    structureAt: (index) => pickStructure(ordered[index]),
+    unitAt: (index) => pickUnit(ordered[index]),
   };
 }

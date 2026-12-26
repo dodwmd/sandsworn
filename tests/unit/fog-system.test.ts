@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { EXPLORED, HIDDEN, VISIBLE } from "../../src/shared/fogState";
 import { fromInt } from "../../src/sim/fixed";
 import { installFog } from "../../src/sim/fogSystem";
-import { fogVis } from "../../src/sim/fogSnapshot";
 import { sightTable } from "../../src/sim/sight";
 import { defs, FORT, HALL, HUT, SCOUT, setup, tables, withFog } from "./support/fogFixture";
 
@@ -32,8 +31,8 @@ describe("fog system", () => {
     const { sim, fog, add } = withFog();
     add(2, SCOUT, 5, 5);
     sim.step();
-    expect(fogVis(fog, 0).every((cell) => cell === HIDDEN)).toBe(true);
-    expect(fogVis(fog, 1).every((cell) => cell === HIDDEN)).toBe(true);
+    expect(fog.snapshotGrid(0).every((cell) => cell === HIDDEN)).toBe(true);
+    expect(fog.snapshotGrid(1).every((cell) => cell === HIDDEN)).toBe(true);
   });
 
   it("keeps cells explored after the viewer dies", () => {
@@ -60,9 +59,9 @@ describe("fog system", () => {
     add(0, SCOUT, 4, 4);
     add(1, SCOUT, 25, 25);
     sim.step();
-    expect(fogVis(fog, 1)).not.toEqual(fogVis(fog, 0));
-    expect(fogVis(fog, 1)[25 * 32 + 25]).toBe(VISIBLE);
-    expect(fogVis(fog, 0)[25 * 32 + 25]).toBe(HIDDEN);
+    expect(fog.snapshotGrid(1)).not.toEqual(fog.snapshotGrid(0));
+    expect(fog.snapshotGrid(1)[25 * 32 + 25]).toBe(VISIBLE);
+    expect(fog.snapshotGrid(0)[25 * 32 + 25]).toBe(HIDDEN);
   });
 });
 
@@ -71,9 +70,9 @@ describe("fog on a non-square map", () => {
     const { sim, fog, add } = withFog(20, 6);
     add(0, SCOUT, 18, 5);
     sim.step();
-    expect(fogVis(fog, 0)).toHaveLength(120);
+    expect(fog.snapshotGrid(0)).toHaveLength(120);
     expect(fog.stateAt(0, 18, 5)).toBe(VISIBLE);
-    expect(fogVis(fog, 0)[5 * 20 + 18]).toBe(VISIBLE);
+    expect(fog.snapshotGrid(0)[5 * 20 + 18]).toBe(VISIBLE);
     expect(fog.stateAt(0, 19, 5)).toBe(VISIBLE);
   });
 });
@@ -149,5 +148,21 @@ describe("fog timing and failure", () => {
     expect(() => installFog(sim, defs, sightTable(tables))).toThrow(
       "structure entity has no structure def",
     );
+  });
+});
+
+describe("fog def -1", () => {
+  it("fails fast instead of wrapping to the last entry", () => {
+    const { sim, add } = withFog();
+    const id = add(0, SCOUT, 5, 5);
+    sim.world.store.def[id] = -1;
+    expect(() => sim.step()).toThrow("no sight entry for def -1");
+  });
+
+  it("fails fast on the first def index past the table", () => {
+    const { sim, add } = withFog();
+    const id = add(0, SCOUT, 5, 5);
+    sim.world.store.def[id] = SCOUT + 1;
+    expect(() => sim.step()).toThrow("no sight entry for def 4");
   });
 });

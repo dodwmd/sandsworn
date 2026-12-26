@@ -12,7 +12,7 @@ export interface SightSource {
 }
 
 export function sightTable({ structures, units }: SightSource): Int32Array {
-  return Int32Array.from(defsInIndexOrder(structures, units), (def) =>
+  return Int32Array.from(defsInIndexOrder(structures, units), ({ def }) =>
     Math.floor(def.sight / THOUSANDTHS_PER_TILE),
   );
 }
