@@ -4,7 +4,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { ESLint } from "eslint";
 
 const SHARED_DIR = "src/shared";
-const SLOW_FIRST_LINT_MS = 60_000;
 
 const findSharedSourceFile = (): string => {
   const sources = readdirSync(SHARED_DIR)
@@ -17,39 +16,45 @@ const findSharedSourceFile = (): string => {
   return join(SHARED_DIR, first);
 };
 
-describe("eslint purity rules cover src/shared", { timeout: SLOW_FIRST_LINT_MS }, () => {
-  let eslint: ESLint;
-  let filePath: string;
+type RuleEntry = [number, ...unknown[]];
+type Rules = Record<string, RuleEntry>;
 
-  beforeAll(() => {
-    eslint = new ESLint();
-    filePath = findSharedSourceFile();
+const optionsOf = (entry: RuleEntry | undefined): unknown[] => entry?.slice(1) ?? [];
+
+const isErrorLevel = (entry: RuleEntry | undefined): boolean => entry?.[0] === 2;
+
+describe("eslint purity rules cover src/shared", () => {
+  let rules: Rules;
+
+  beforeAll(async () => {
+    const config = await new ESLint().calculateConfigForFile(findSharedSourceFile());
+    rules = (config as { rules?: Rules } | undefined)?.rules ?? {};
   });
 
-  const lintShared = async (source: string): Promise<string[]> => {
-    const [result] = await eslint.lintText(source, { filePath });
-    return result.messages.map((m) => m.ruleId ?? "");
-  };
+  const restrictedProperties = (): string[] =>
+    optionsOf(rules["no-restricted-properties"]).map((o) => {
+      const { object, property } = o as { object: string; property: string };
+      return `${object}.${property}`;
+    });
 
-  it("accepts plain constants", async () => {
-    expect(await lintShared("export const A = 1 as const;\n")).toEqual([]);
-  });
-
-  it("rejects Math.random", async () => {
-    expect(await lintShared("export const r = Math.random();\n")).toContain(
-      "no-restricted-properties",
+  it("restricts wall-clock and random properties as errors", () => {
+    expect(isErrorLevel(rules["no-restricted-properties"])).toBe(true);
+    expect(restrictedProperties()).toEqual(
+      expect.arrayContaining(["Math.random", "Date.now", "performance.now"]),
     );
   });
 
-  it("rejects Date.now", async () => {
-    expect(await lintShared("export const t = Date.now();\n")).toContain(
-      "no-restricted-properties",
+  it("restricts DOM globals as errors", () => {
+    expect(isErrorLevel(rules["no-restricted-globals"])).toBe(true);
+    expect(optionsOf(rules["no-restricted-globals"])).toEqual(
+      expect.arrayContaining(["window", "document", "localStorage"]),
     );
   });
 
-  it("rejects DOM globals", async () => {
-    expect(await lintShared("export const w = document.body.clientWidth;\n")).toContain(
-      "no-restricted-globals",
+  it("restricts render, ui, game and babylon imports as errors", () => {
+    expect(isErrorLevel(rules["no-restricted-imports"])).toBe(true);
+    expect(JSON.stringify(optionsOf(rules["no-restricted-imports"]))).toEqual(
+      expect.stringContaining("@babylonjs/*"),
     );
   });
 });
