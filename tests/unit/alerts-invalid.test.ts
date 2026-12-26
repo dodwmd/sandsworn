@@ -1,24 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  INITIAL_ALERT_STATE,
-  advanceAlerts,
-  wyrmAlert,
-  type AlertConfig,
-  type AlertInput,
-  type Point,
-} from "../../src/ui/alerts";
-
-const at = (id: number, x: number, y: number): Point => ({ id, x, y });
-const config: AlertConfig = { warnDistance: 10, wyrmBannerTicks: 60 };
-
-function input(wyrmX: number | null, overrides: Partial<AlertInput> = {}): AlertInput {
-  return {
-    storm: null,
-    wyrms: wyrmX === null ? [] : [at(7, wyrmX, 0)],
-    ownUnits: [at(1, 0, 0)],
-    ...overrides,
-  };
-}
+import { INITIAL_ALERT_STATE, advanceAlerts, wyrmAlert } from "../../src/ui/alerts";
+import { at, config, input } from "./support/alertFixtures";
 
 describe("unusable alert input", () => {
   const unit = [at(1, 1, 0)];
@@ -40,7 +22,7 @@ describe("unusable alert input", () => {
   });
 
   it("raises no banner for a negative warnDistance", () => {
-    const negative: AlertConfig = { warnDistance: -5, wyrmBannerTicks: 60 };
+    const negative = { ...config, warnDistance: -5 };
     const result = advanceAlerts(INITIAL_ALERT_STATE, input(1), negative, 0);
     expect(result.alerts).toEqual([]);
   });

@@ -5,24 +5,10 @@ import {
   advanceAlerts,
   stormAlert,
   wyrmAlert,
-  type AlertConfig,
   type AlertInput,
   type AlertState,
-  type Point,
-  type StormTiming,
 } from "../../src/ui/alerts";
-
-function schedule(overrides: Partial<StormTiming> = {}): StormTiming {
-  return {
-    startTick: 1000,
-    warningTicks: 300,
-    durationTicks: 400,
-    unitDirection: { x: 0, y: -1 },
-    ...overrides,
-  };
-}
-
-const at = (id: number, x: number, y: number): Point => ({ id, x, y });
+import { at, config, input, schedule } from "./support/alertFixtures";
 
 describe("stormAlert phases", () => {
   it("is null while idle, one tick before warning starts", () => {
@@ -125,18 +111,6 @@ describe("wyrmAlert", () => {
   });
 });
 
-const config: AlertConfig = { warnDistance: 10, wyrmBannerTicks: 60 };
-const nobody: Point[] = [];
-
-function input(wyrmX: number | null, overrides: Partial<AlertInput> = {}): AlertInput {
-  return {
-    storm: null,
-    wyrms: wyrmX === null ? nobody : [at(7, wyrmX, 0)],
-    ownUnits: [at(1, 0, 0)],
-    ...overrides,
-  };
-}
-
 function step(
   state: AlertState,
   tick: number,
@@ -199,11 +173,8 @@ describe("wyrm warning fires once per approach", () => {
   });
 
   it("tracks wyrms independently", () => {
-    const two = (xa: number, xb: number): AlertInput => ({
-      storm: null,
-      wyrms: [at(7, xa, 0), at(8, xb, 0)],
-      ownUnits: [at(1, 0, 0)],
-    });
+    const two = (xa: number, xb: number): AlertInput =>
+      input(null, { wyrms: [at(7, xa, 0), at(8, xb, 0)] });
     let result = advanceAlerts(INITIAL_ALERT_STATE, two(9, 40), config, 0);
     expect(result.alerts[0]).toMatchObject({ wyrmId: 7 });
     result = advanceAlerts(result.state, two(9, 5), config, 200);
@@ -211,11 +182,7 @@ describe("wyrm warning fires once per approach", () => {
   });
 
   it("raises a single alert when two wyrms arrive together, nearest first", () => {
-    const both: AlertInput = {
-      storm: null,
-      wyrms: [at(7, 9, 0), at(8, 4, 0)],
-      ownUnits: [at(1, 0, 0)],
-    };
+    const both = input(null, { wyrms: [at(7, 9, 0), at(8, 4, 0)] });
     const first = advanceAlerts(INITIAL_ALERT_STATE, both, config, 0);
     expect(first.alerts).toHaveLength(1);
     expect(first.alerts[0]).toMatchObject({ wyrmId: 8 });

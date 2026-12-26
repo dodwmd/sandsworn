@@ -1,15 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { stormAlert, type StormTiming } from "../../src/ui/alerts";
-
-function schedule(overrides: Partial<StormTiming> = {}): StormTiming {
-  return {
-    startTick: 1000,
-    warningTicks: 300,
-    durationTicks: 400,
-    unitDirection: { x: 0, y: -1 },
-    ...overrides,
-  };
-}
+import { stormPhase, type StormSchedule } from "../../src/sim/storm";
+import { stormAlert } from "../../src/ui/alerts";
+import { schedule } from "./support/alertFixtures";
 
 describe("stormAlert direction", () => {
   const labelFor = (x: number, y: number): string | undefined => {
@@ -57,19 +49,35 @@ describe("stormAlert direction", () => {
     expect(labelFor(0, 0)).toBe("none");
     expect(labelFor(NaN, 1)).toBe("none");
     expect(labelFor(1, Infinity)).toBe("none");
+    expect(labelFor(1, -Infinity)).toBe("none");
+    expect(labelFor(Infinity, 0)).toBe("none");
+    expect(labelFor(-Infinity, 0)).toBe("none");
   });
 });
 
 describe("stormAlert phase thresholds match the sim schedule", () => {
-  const sim = schedule({ startTick: 100, warningTicks: 20, durationTicks: 50 });
-  const phaseOf = (tick: number): string | undefined => stormAlert(sim, tick)?.phase;
+  const alertPhaseToSim = { warning: "warning", active: "active" } as const;
+  const schedules = [
+    { startTick: 100, warningTicks: 20, durationTicks: 50 },
+    { startTick: 137, warningTicks: 41, durationTicks: 13 },
+    { startTick: 60, warningTicks: 60, durationTicks: 1 },
+  ];
 
-  it("uses the same boundaries as stormPhase in the sim tests", () => {
-    expect(phaseOf(79)).toBeUndefined();
-    expect(phaseOf(80)).toBe("warning");
-    expect(phaseOf(99)).toBe("warning");
-    expect(phaseOf(100)).toBe("active");
-    expect(phaseOf(149)).toBe("active");
-    expect(phaseOf(150)).toBeUndefined();
+  it.each(schedules)("agrees with stormPhase at every tick for %o", (timing) => {
+    const alertSchedule = schedule(timing);
+    const simSchedule: StormSchedule = {
+      ...alertSchedule,
+      speed: 0,
+      startOffset: 0,
+      width: 0,
+      damagePerTick: 0,
+    };
+    for (let tick = 0; tick <= 220; tick++) {
+      const phase = stormAlert(alertSchedule, tick)?.phase;
+      const simPhase = stormPhase(simSchedule, tick);
+      const expected =
+        simPhase === "idle" || simPhase === "done" ? undefined : alertPhaseToSim[simPhase];
+      expect(phase, `tick ${tick}`).toBe(expected);
+    }
   });
 });
