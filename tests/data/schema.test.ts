@@ -103,10 +103,17 @@ const storm: StormDef = {
   damage: 2,
 };
 
-function firstPath(schema: z.ZodType, value: unknown): string {
+function leafPaths(issues: readonly z.core.$ZodIssue[], prefix: PropertyKey[] = []): string[] {
+  return issues.flatMap((issue) => {
+    const path = [...prefix, ...issue.path];
+    if (issue.code !== "invalid_union") return [path.join(".")];
+    return issue.errors.flatMap((branch) => leafPaths(branch, path));
+  });
+}
+
+function failingPaths(schema: z.ZodType, value: unknown): string[] {
   const result = schema.safeParse(value);
-  if (result.success) return "";
-  return result.error.issues[0]?.path.join(".") ?? "";
+  return result.success ? [] : leafPaths(result.error.issues);
 }
 
 const cases: [string, z.ZodType, object][] = [
@@ -130,9 +137,122 @@ describe("valid samples", () => {
   });
 });
 
+interface Entry {
+  name: string;
+  schema: z.ZodType;
+  sample: object;
+}
+
+const entries: Entry[] = [
+  { name: "weapon", schema: WeaponDefSchema, sample: weapon },
+  { name: "faction", schema: FactionDefSchema, sample: faction },
+  { name: "structure", schema: StructureDefSchema, sample: structure },
+  { name: "unit", schema: UnitDefSchema, sample: unit },
+  { name: "level", schema: LevelDefSchema, sample: level },
+  { name: "story beat", schema: StoryBeatSchema, sample: beat },
+  { name: "storm", schema: StormDefSchema, sample: storm },
+];
+
+const generatedMapLevel = {
+  ...level,
+  map: { width: 4, height: 4, generator: "dunes", seed: 1 },
+};
+
+const at = (...keys: string[]): string[] => keys;
+
+const objectPaths: [string, z.ZodType, object, string[]][] = [
+  ...entries.map((e): [string, z.ZodType, object, string[]] => [e.name, e.schema, e.sample, at()]),
+  ["structure.footprint", StructureDefSchema, structure, at("footprint")],
+  ["structure.weapon", StructureDefSchema, structure, at("weapon")],
+  ["unit.weapon", UnitDefSchema, unit, at("weapon")],
+  ["unit.harvest", UnitDefSchema, unit, at("harvest")],
+  ["unit.lift", UnitDefSchema, unit, at("lift")],
+  ["level.map (tiled)", LevelDefSchema, level, at("map")],
+  ["level.map (generated)", LevelDefSchema, generatedMapLevel, at("map")],
+  ["level.playerStart", LevelDefSchema, level, at("playerStart")],
+  ["level.enemy", LevelDefSchema, level, at("enemy")],
+  ["level.enemy.start", LevelDefSchema, level, at("enemy", "start")],
+  ["level.enemy.waves[0]", LevelDefSchema, level, at("enemy", "waves", "0")],
+  ["level.glintFields[0]", LevelDefSchema, level, at("glintFields", "0")],
+  ["level.wyrms", LevelDefSchema, level, at("wyrms")],
+  ["level.wyrms.spawn[0]", LevelDefSchema, level, at("wyrms", "spawn", "0")],
+];
+
+const numberPaths: [string, z.ZodType, object, string[]][] = [
+  ["weapon.damage", WeaponDefSchema, weapon, at("damage")],
+  ["weapon.range", WeaponDefSchema, weapon, at("range")],
+  ["weapon.cooldown", WeaponDefSchema, weapon, at("cooldown")],
+  ["structure.cost", StructureDefSchema, structure, at("cost")],
+  ["structure.buildTime", StructureDefSchema, structure, at("buildTime")],
+  ["structure.hp", StructureDefSchema, structure, at("hp")],
+  ["structure.power", StructureDefSchema, structure, at("power")],
+  ["structure.footprint.w", StructureDefSchema, structure, at("footprint", "w")],
+  ["structure.footprint.h", StructureDefSchema, structure, at("footprint", "h")],
+  ["unit.cost", UnitDefSchema, unit, at("cost")],
+  ["unit.buildTime", UnitDefSchema, unit, at("buildTime")],
+  ["unit.hp", UnitDefSchema, unit, at("hp")],
+  ["unit.speed", UnitDefSchema, unit, at("speed")],
+  ["unit.sight", UnitDefSchema, unit, at("sight")],
+  ["unit.harvest.capacity", UnitDefSchema, unit, at("harvest", "capacity")],
+  ["unit.harvest.rate", UnitDefSchema, unit, at("harvest", "rate")],
+  ["unit.lift.capacity", UnitDefSchema, unit, at("lift", "capacity")],
+  ["faction.modifiers", FactionDefSchema, faction, at("modifiers", "harvestRate")],
+  ["storm.warnTicks", StormDefSchema, storm, at("warnTicks")],
+  ["storm.startTick", StormDefSchema, storm, at("startTick")],
+  ["storm.dir", StormDefSchema, storm, at("dir")],
+  ["storm.speed", StormDefSchema, storm, at("speed")],
+  ["storm.width", StormDefSchema, storm, at("width")],
+  ["storm.damage", StormDefSchema, storm, at("damage")],
+  ["level.map.width", LevelDefSchema, level, at("map", "width")],
+  ["level.map.height", LevelDefSchema, level, at("map", "height")],
+  ["generated map.width", LevelDefSchema, generatedMapLevel, at("map", "width")],
+  ["generated map.height", LevelDefSchema, generatedMapLevel, at("map", "height")],
+  ["generated map.seed", LevelDefSchema, generatedMapLevel, at("map", "seed")],
+  ["level.playerStart.x", LevelDefSchema, level, at("playerStart", "x")],
+  ["level.playerStart.y", LevelDefSchema, level, at("playerStart", "y")],
+  ["level.startingSupplies", LevelDefSchema, level, at("startingSupplies")],
+  ["level.enemy.start.x", LevelDefSchema, level, at("enemy", "start", "x")],
+  ["level.enemy.start.y", LevelDefSchema, level, at("enemy", "start", "y")],
+  ["level.enemy.waves[0].tick", LevelDefSchema, level, at("enemy", "waves", "0", "tick")],
+  ["level.glintFields[0].x", LevelDefSchema, level, at("glintFields", "0", "x")],
+  ["level.glintFields[0].y", LevelDefSchema, level, at("glintFields", "0", "y")],
+  ["level.glintFields[0].radius", LevelDefSchema, level, at("glintFields", "0", "radius")],
+  ["level.glintFields[0].amount", LevelDefSchema, level, at("glintFields", "0", "amount")],
+  ["level.wyrms.count", LevelDefSchema, level, at("wyrms", "count")],
+  ["level.wyrms.spawn[0].x", LevelDefSchema, level, at("wyrms", "spawn", "0", "x")],
+  ["level.wyrms.spawn[0].y", LevelDefSchema, level, at("wyrms", "spawn", "0", "y")],
+  ["level.wyrms.params", LevelDefSchema, level, at("wyrms", "params", "hunger")],
+];
+
+function withValueAt(root: unknown, keys: string[], value: unknown): unknown {
+  if (keys.length === 0) return value;
+  const [head = "", ...rest] = keys;
+  const copy = structuredClone(root) as Record<string, unknown>;
+  copy[head] = withValueAt(copy[head], rest, value);
+  return copy;
+}
+
+function valueAt(root: unknown, keys: string[]): unknown {
+  return keys.reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], root);
+}
+
 describe("strictness", () => {
-  it.each(cases)("%s rejects unknown keys", (_name, schema, sample) => {
-    expect(schema.safeParse({ ...sample, typo: 1 }).success).toBe(false);
+  it.each(objectPaths)("%s rejects unknown keys", (_name, schema, sample, path) => {
+    const object = valueAt(sample, path) as object;
+    const mutated = withValueAt(sample, path, { ...object, typo: 1 });
+    expect(schema.safeParse(mutated).success).toBe(false);
+  });
+
+  it("rejects a map with both tiles and generator", () => {
+    const map = { ...level.map, generator: "dunes", seed: 1 };
+    expect(LevelDefSchema.safeParse({ ...level, map }).success).toBe(false);
+  });
+});
+
+describe("integers only", () => {
+  it.each(numberPaths)("%s rejects a float", (_name, schema, sample, path) => {
+    const mutated = withValueAt(sample, path, 1.5);
+    expect(failingPaths(schema, mutated)).toContain(path.join("."));
   });
 });
 
@@ -145,33 +265,20 @@ describe("rejections report the failing path", () => {
     ["negative cost", UnitDefSchema, { ...unit, cost: -1 }, "cost"],
     ["zero hp", StructureDefSchema, { ...structure, hp: 0 }, "hp"],
     ["negative hp", StructureDefSchema, { ...structure, hp: -5 }, "hp"],
-    [
-      "non-integer footprint",
-      StructureDefSchema,
-      { ...structure, footprint: { w: 1.5, h: 2 } },
-      "footprint.w",
-    ],
-    [
-      "non-integer count",
-      LevelDefSchema,
-      { ...level, wyrms: { ...level.wyrms, count: 1.5 } },
-      "wyrms.count",
-    ],
     ["dir below range", StormDefSchema, { ...storm, dir: -1 }, "dir"],
     ["dir above range", StormDefSchema, { ...storm, dir: 360 }, "dir"],
     ["bad color", FactionDefSchema, { ...faction, color: "red" }, "color"],
+    ["fractional power", StructureDefSchema, { ...structure, power: 1.5 }, "power"],
+    ["fractional dir", StormDefSchema, { ...storm, dir: 90.5 }, "dir"],
     [
-      "float modifier",
-      FactionDefSchema,
-      { ...faction, modifiers: { harvestRate: 1.1 } },
-      "modifiers.harvestRate",
-    ],
-    [
-      "float wyrm param",
+      "fractional seed",
       LevelDefSchema,
-      { ...level, wyrms: { ...level.wyrms, params: { hunger: 0.5 } } },
-      "wyrms.params.hunger",
+      { ...level, map: { width: 4, height: 4, generator: "dunes", seed: 0.5 } },
+      "map.seed",
     ],
+    ["empty id", UnitDefSchema, { ...unit, id: "" }, "id"],
+    ["no paragraphs", StoryBeatSchema, { ...beat, paragraphs: [] }, "paragraphs"],
+    ["empty paragraph", StoryBeatSchema, { ...beat, paragraphs: [""] }, "paragraphs.0"],
     [
       "tile count mismatch",
       LevelDefSchema,
@@ -181,32 +288,7 @@ describe("rejections report the failing path", () => {
   ];
 
   it.each(rejected)("%s", (_name, schema, value, path) => {
-    expect(firstPath(schema, value)).toBe(path);
-  });
-});
-
-describe("nested strictness", () => {
-  const withTypo: [string, z.ZodType, object][] = [
-    ["footprint", StructureDefSchema, { ...structure, footprint: { w: 1, h: 1, d: 1 } }],
-    ["structure weapon", StructureDefSchema, { ...structure, weapon: { ...weapon, typo: 1 } }],
-    ["unit weapon", UnitDefSchema, { ...unit, weapon: { ...weapon, typo: 1 } }],
-    ["unit harvest", UnitDefSchema, { ...unit, harvest: { capacity: 1, rate: 1, typo: 1 } }],
-    ["tiled map", LevelDefSchema, { ...level, map: { ...level.map, typo: 1 } }],
-    [
-      "generated map",
-      LevelDefSchema,
-      { ...level, map: { width: 4, height: 4, generator: "dunes", seed: 1, typo: 1 } },
-    ],
-    ["enemy", LevelDefSchema, { ...level, enemy: { ...level.enemy, typo: 1 } }],
-  ];
-
-  it.each(withTypo)("%s rejects unknown keys", (_name, schema, value) => {
-    expect(schema.safeParse(value).success).toBe(false);
-  });
-
-  it("rejects a map with both tiles and generator", () => {
-    const map = { ...level.map, generator: "dunes", seed: 1 };
-    expect(LevelDefSchema.safeParse({ ...level, map }).success).toBe(false);
+    expect(failingPaths(schema, value)).toContain(path);
   });
 });
 

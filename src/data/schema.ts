@@ -16,10 +16,12 @@ import { z } from "zod";
 
 const nonEmpty = z.string().min(1);
 const idList = z.array(nonEmpty);
-const perMilleRecord = z.record(z.string(), z.number().int());
-const count = z.number().int().nonnegative();
-const positive = z.number().int().positive();
-const point = z.object({ x: count, y: count }).strict();
+const signedInt = z.number().int();
+const count = signedInt.nonnegative();
+const positive = signedInt.positive();
+const degrees = signedInt.min(0).lt(360);
+const perMilleRecord = z.record(z.string(), signedInt);
+const point = z.strictObject({ x: count, y: count });
 
 export const StructureFunctionSchema = z.enum([
   "yard",
@@ -36,136 +38,118 @@ export const StoryBeatKindSchema = z.enum(["briefing", "debrief-win", "debrief-l
 export const TerrainSchema = z.enum(["sand", "rock", "glint"]);
 export const WeaponTargetSchema = z.enum(["ground", "air", "structure"]);
 
-export const WeaponDefSchema = z
-  .object({
-    damage: positive,
-    range: positive,
-    cooldown: positive,
-    targets: WeaponTargetSchema,
-  })
-  .strict();
+export const WeaponDefSchema = z.strictObject({
+  damage: positive,
+  range: positive,
+  cooldown: positive,
+  targets: WeaponTargetSchema,
+});
 
-export const FactionDefSchema = z
-  .object({
-    id: nonEmpty,
-    name: nonEmpty,
-    description: z.string(),
-    playStyle: z.string(),
-    color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "color must be #rrggbb"),
-    structures: idList,
-    units: idList,
-    modifiers: perMilleRecord,
-    specialAbility: nonEmpty.optional(),
-  })
-  .strict();
+export const FactionDefSchema = z.strictObject({
+  id: nonEmpty,
+  name: nonEmpty,
+  description: z.string(),
+  playStyle: z.string(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "color must be #rrggbb"),
+  structures: idList,
+  units: idList,
+  modifiers: perMilleRecord,
+  specialAbility: nonEmpty.optional(),
+});
 
-export const StructureDefSchema = z
-  .object({
-    id: nonEmpty,
-    name: nonEmpty,
-    footprint: z.object({ w: positive, h: positive }).strict(),
-    cost: count,
-    buildTime: count,
-    hp: positive,
-    power: z.number().int(),
-    requires: idList,
-    function: StructureFunctionSchema,
-    produces: idList,
-    weapon: WeaponDefSchema.optional(),
-    factionOnly: nonEmpty.optional(),
-  })
-  .strict();
+export const StructureDefSchema = z.strictObject({
+  id: nonEmpty,
+  name: nonEmpty,
+  footprint: z.strictObject({ w: positive, h: positive }),
+  cost: count,
+  buildTime: count,
+  hp: positive,
+  power: signedInt,
+  requires: idList,
+  function: StructureFunctionSchema,
+  produces: idList,
+  weapon: WeaponDefSchema.optional(),
+  factionOnly: nonEmpty.optional(),
+});
 
-export const UnitDefSchema = z
-  .object({
-    id: nonEmpty,
-    name: nonEmpty,
-    class: UnitClassSchema,
-    cost: count,
-    buildTime: count,
-    hp: positive,
-    speed: count,
-    sight: count,
-    weapon: WeaponDefSchema.optional(),
-    harvest: z.object({ capacity: positive, rate: positive }).strict().optional(),
-    lift: z.object({ capacity: positive }).strict().optional(),
-    producedBy: idList,
-  })
-  .strict();
+export const UnitDefSchema = z.strictObject({
+  id: nonEmpty,
+  name: nonEmpty,
+  class: UnitClassSchema,
+  cost: count,
+  buildTime: count,
+  hp: positive,
+  speed: count,
+  sight: count,
+  weapon: WeaponDefSchema.optional(),
+  harvest: z.strictObject({ capacity: positive, rate: positive }).optional(),
+  lift: z.strictObject({ capacity: positive }).optional(),
+  producedBy: idList,
+});
 
 const TiledMapSchema = z
-  .object({ width: positive, height: positive, tiles: z.array(TerrainSchema) })
-  .strict()
+  .strictObject({ width: positive, height: positive, tiles: z.array(TerrainSchema) })
   .refine((m) => m.tiles.length === m.width * m.height, {
     error: "tiles length must equal width * height",
     path: ["tiles"],
   });
 
-const GeneratedMapSchema = z
-  .object({ width: positive, height: positive, generator: nonEmpty, seed: z.number().int() })
-  .strict();
+const GeneratedMapSchema = z.strictObject({
+  width: positive,
+  height: positive,
+  generator: nonEmpty,
+  seed: signedInt,
+});
 
 const MapDefSchema = z.union([TiledMapSchema, GeneratedMapSchema]);
 
-const EnemyDefSchema = z
-  .object({
-    faction: nonEmpty,
-    start: point,
-    buildOrder: idList,
-    waves: z.array(z.object({ tick: count, units: idList }).strict()),
-  })
-  .strict();
+const EnemyDefSchema = z.strictObject({
+  faction: nonEmpty,
+  start: point,
+  buildOrder: idList,
+  waves: z.array(z.strictObject({ tick: count, units: idList })),
+});
 
-const GlintFieldSchema = z
-  .object({ x: count, y: count, radius: positive, amount: positive })
-  .strict();
+const GlintFieldSchema = z.strictObject({ x: count, y: count, radius: positive, amount: positive });
 
-const WyrmsDefSchema = z
-  .object({
-    count,
-    spawn: z.array(point),
-    params: perMilleRecord,
-  })
-  .strict();
+const WyrmsDefSchema = z.strictObject({
+  count,
+  spawn: z.array(point),
+  params: perMilleRecord,
+});
 
-export const LevelDefSchema = z
-  .object({
-    id: nonEmpty,
-    name: nonEmpty,
-    map: MapDefSchema,
-    playerStart: point,
-    startingSupplies: count,
-    enemy: EnemyDefSchema,
-    glintFields: z.array(GlintFieldSchema),
-    wyrms: WyrmsDefSchema,
-    winCondition: nonEmpty,
-    loseCondition: nonEmpty,
-    storyRefs: idList,
-  })
-  .strict();
+export const LevelDefSchema = z.strictObject({
+  id: nonEmpty,
+  name: nonEmpty,
+  map: MapDefSchema,
+  playerStart: point,
+  startingSupplies: count,
+  enemy: EnemyDefSchema,
+  glintFields: z.array(GlintFieldSchema),
+  wyrms: WyrmsDefSchema,
+  winCondition: nonEmpty,
+  loseCondition: nonEmpty,
+  storyRefs: idList,
+});
 
-export const StoryBeatSchema = z
-  .object({
-    id: nonEmpty,
-    levelId: nonEmpty,
-    factionId: nonEmpty,
-    kind: StoryBeatKindSchema,
-    title: nonEmpty,
-    paragraphs: z.array(z.string().min(1)).min(1),
-    speaker: nonEmpty.optional(),
-  })
-  .strict();
+export const StoryBeatSchema = z.strictObject({
+  id: nonEmpty,
+  levelId: nonEmpty,
+  factionId: nonEmpty,
+  kind: StoryBeatKindSchema,
+  title: nonEmpty,
+  paragraphs: z.array(z.string().min(1)).min(1),
+  speaker: nonEmpty.optional(),
+});
 
-export const StormDefSchema = z
-  .object({
-    warnTicks: count,
-    startTick: count,
-    dir: z.number().int().min(0).lt(360),
-    speed: positive,
-    width: positive,
-    damage: count,
-  })
-  .strict();
+export const StormDefSchema = z.strictObject({
+  warnTicks: count,
+  startTick: count,
+  dir: degrees,
+  speed: positive,
+  width: positive,
+  damage: count,
+});
 
 export type FactionDef = z.infer<typeof FactionDefSchema>;
 export type StructureDef = z.infer<typeof StructureDefSchema>;
