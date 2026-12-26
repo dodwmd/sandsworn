@@ -3,7 +3,8 @@ import factions from "../../src/data/factions.json";
 import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
 import level from "../../src/data/levels/level-01.json";
-import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH, isDefId } from "../../src/sim/def-id";
+import { DefIdSchema } from "../../src/data/schema";
+import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH, isDefId } from "../../src/shared/def-id";
 
 interface IdSource {
   field: string;
@@ -35,6 +36,17 @@ describe("content ids against the sim defId check", () => {
   it("keeps the exported pattern and length limit in step", () => {
     expect(DEF_ID_PATTERN.test("a".repeat(MAX_DEF_ID_LENGTH))).toBe(true);
     expect(DEF_ID_PATTERN.test("a".repeat(MAX_DEF_ID_LENGTH + 1))).toBe(false);
+  });
+
+  it("accepts exactly what the sim accepts", () => {
+    const probes = ["tank", "Mk2_tank", "a".repeat(64), "a".repeat(65), "", "2x", "-x", "é", "x y"];
+    for (const probe of probes) {
+      expect(DefIdSchema.safeParse(probe).success).toBe(isDefId(probe));
+    }
+  });
+
+  it.each(["a", "z", "az09-za", "z9"])("accepts the class boundary id %s", (id) => {
+    expect(isDefId(id)).toBe(true);
   });
 
   it("pins the length limit to the contract", () => {

@@ -13,9 +13,16 @@
  * - cost, hp, damage, power: whole numbers
  */
 import { z } from "zod";
+import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
 
 const nonEmpty = z.string().min(1);
-const idList = z.array(nonEmpty);
+export const DefIdSchema = z
+  .string()
+  .regex(
+    DEF_ID_PATTERN,
+    `id must be lowercase letters, digits and hyphens, start with a letter, at most ${String(MAX_DEF_ID_LENGTH)} characters`,
+  );
+const idList = z.array(DefIdSchema);
 const signedInt = z.number().int();
 const count = signedInt.nonnegative();
 const positive = signedInt.positive();
@@ -53,7 +60,7 @@ export const WeaponDefSchema = z.strictObject({
 });
 
 export const FactionDefSchema = z.strictObject({
-  id: nonEmpty,
+  id: DefIdSchema,
   name: nonEmpty,
   description: z.string(),
   playStyle: z.string(),
@@ -65,7 +72,7 @@ export const FactionDefSchema = z.strictObject({
 });
 
 export const StructureDefSchema = z.strictObject({
-  id: nonEmpty,
+  id: DefIdSchema,
   name: nonEmpty,
   footprint: z.strictObject({ w: positive, h: positive }),
   cost: count,
@@ -76,11 +83,11 @@ export const StructureDefSchema = z.strictObject({
   function: StructureFunctionSchema,
   produces: idList,
   weapon: WeaponDefSchema.optional(),
-  factionOnly: nonEmpty.optional(),
+  factionOnly: DefIdSchema.optional(),
 });
 
 export const UnitDefSchema = z.strictObject({
-  id: nonEmpty,
+  id: DefIdSchema,
   name: nonEmpty,
   class: UnitClassSchema,
   cost: count,
@@ -111,7 +118,7 @@ const GeneratedMapSchema = z.strictObject({
 const MapDefSchema = z.union([TiledMapSchema, GeneratedMapSchema]);
 
 const EnemyDefSchema = z.strictObject({
-  faction: nonEmpty,
+  faction: DefIdSchema,
   start: point,
   buildOrder: idList,
   waves: z.array(z.strictObject({ tick: count, units: idList })),
@@ -126,7 +133,7 @@ const WyrmsDefSchema = z.strictObject({
 });
 
 export const LevelDefSchema = z.strictObject({
-  id: nonEmpty,
+  id: DefIdSchema,
   name: nonEmpty,
   map: MapDefSchema,
   playerStart: point,
@@ -140,9 +147,9 @@ export const LevelDefSchema = z.strictObject({
 });
 
 export const StoryBeatSchema = z.strictObject({
-  id: nonEmpty,
-  levelId: nonEmpty,
-  factionId: nonEmpty,
+  id: DefIdSchema,
+  levelId: DefIdSchema,
+  factionId: DefIdSchema,
   kind: StoryBeatKindSchema,
   title: nonEmpty,
   paragraphs: z.array(z.string().min(1)).min(1),
