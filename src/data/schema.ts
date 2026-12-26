@@ -78,6 +78,7 @@ export const StructureDefSchema = z.strictObject({
   cost: count,
   buildTime: count,
   hp: positive,
+  sight: count,
   power: signedInt,
   requires: idList,
   function: StructureFunctionSchema,

@@ -104,9 +104,9 @@
 
 ## Phase 11: US9 Fog of war (P2)
 
-- [ ] T066 [P] [US9] Failing fog tests (visible, explored dim, hidden, AI obeys) `tests/unit/fog.test.ts` (visible, explored and hidden covered; AI obeys fog pending until the AI exists)
+- [x] T066 [P] [US9] Failing fog tests (visible, explored dim, hidden, AI obeys) `tests/unit/fog.test.ts`, `tests/unit/fog-system.test.ts`
 - [x] T067 [US9] Implement `src/sim/fog.ts`
-- [ ] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot (render/fog.ts done; enemies not yet hidden in the snapshot)
+- [ ] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot (render/fog.ts and the sim-side visible-entity filter in `src/sim/fogSnapshot.ts` done; applying it in the worker snapshot message pending)
 
 ## Phase 12: Polish
 

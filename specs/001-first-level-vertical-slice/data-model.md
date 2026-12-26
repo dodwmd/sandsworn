@@ -5,7 +5,7 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
 ## Definitions (static)
 
 - **FactionDef**: `id`, `name`, `description`, `playStyle`, `color`, `structures: id[]`, `units: id[]`, `modifiers` (e.g. build speed, harvest rate), `specialAbility?`.
-- **StructureDef**: `id`, `name`, `footprint {w,h}`, `cost`, `buildTime`, `hp`, `power` (+produce / -consume), `requires: id[]`, `function` (`yard|power|refinery|barracks|factory|airpad|turret|special`), `produces: unitId[]`, `weapon?`, `factionOnly?`.
+- **StructureDef**: `id`, `name`, `footprint {w,h}`, `cost`, `buildTime`, `hp`, `sight`, `power` (+produce / -consume), `requires: id[]`, `function` (`yard|power|refinery|barracks|factory|airpad|turret|special`), `produces: unitId[]`, `weapon?`, `factionOnly?`.
 - **UnitDef**: `id`, `name`, `class` (`infantry|vehicle|harvester|air|worm`), `cost`, `buildTime`, `hp`, `speed`, `sight`, `weapon?`, `harvest? {capacity, rate}`, `lift? {capacity}`, `producedBy`.
 - **WeaponDef**: `damage`, `range`, `cooldown`, `targets: (ground|air|structure)[]` (non-empty, no duplicates; a weapon may list several).
 - **LevelDef**: `id`, `name`, `map {width,height,tiles|generator+seed}`, `playerStart {x,y}`, `startingSupplies`, `enemy {faction, start, buildOrder, waves}`, `glintFields`, `wyrms {count, spawn, params}`, `winCondition`, `loseCondition`, `storyRefs`.
