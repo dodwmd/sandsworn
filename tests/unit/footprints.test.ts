@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
 import { EntityKind } from "../../src/sim/defs";
+import { Occupancy } from "../../src/sim/avoidance";
+import { assignDistinctGoals } from "../../src/sim/goals";
 import { occupiedTiles } from "../../src/sim/occupancy";
 import {
   structureFootprint,
@@ -67,15 +69,6 @@ describe("entityFootprint", () => {
     expect(entityFootprint(lookup, sim.world.store, walker)).toEqual({ w: 1, h: 1 });
     expect(entityFootprint(lookup, sim.world.store, yard)).toEqual({ w: 3, h: 3 });
   });
-
-  it("fails loudly on a structure entity whose def is a unit", () => {
-    const sim = makeShippedSim(8);
-    const walker = infantry(sim, 1, 1);
-    sim.world.store.kind[walker] = 2;
-    expect(() => entityFootprint(lookup, sim.world.store, walker)).toThrow(
-      "structure entity has no structure def",
-    );
-  });
 });
 
 describe("a structure entity whose def index belongs to a unit", () => {
@@ -103,13 +96,37 @@ describe("a structure entity whose def index belongs to a unit", () => {
     for (const consumer of consumers) expect(consumer).toThrow(RangeError);
   });
 
-  it("is refused when goals are assigned and when movement claims tiles", () => {
+  it("is refused when goals are assigned", () => {
+    const { sim } = corrupted();
+    const walker = infantry(sim, 3, 3);
+    const table = footprintTable(shipped, lookup);
+    expect(() => {
+      assignDistinctGoals(sim.world, [walker], { x: 5, y: 5 }, table);
+    }).toThrow(RangeError);
+  });
+
+  it("is refused when movement claims tiles", () => {
+    const { sim } = corrupted();
+    const table = footprintTable(shipped, lookup);
+    expect(() => Occupancy.from(sim.world, table)).toThrow(RangeError);
+  });
+
+  it("is refused by the whole sim step", () => {
     const { sim } = corrupted();
     const walker = infantry(sim, 3, 3);
     sim.submit({ type: "move", unitIds: [walker], x: 5, y: 5 }, 0);
     expect(() => {
       sim.step();
     }).toThrow(RangeError);
+  });
+});
+
+describe("footprintAt", () => {
+  it("refuses a fractional, a negative and an out-of-range def", () => {
+    const table = footprintTable(shipped, lookup);
+    for (const def of [1.5, -1, table.length]) {
+      expect(() => footprintAt(table, def)).toThrow("no footprint entry for def");
+    }
   });
 });
 

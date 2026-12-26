@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { EntityKind } from "../../src/sim/defs";
+import { fromInt } from "../../src/sim/fixed";
+import type { Footprint } from "../../src/sim/footprints";
+import { assignDistinctGoals } from "../../src/sim/goals";
+import { createWorld, spawnEntity } from "../../src/sim/world";
 import { hashWorld } from "../../src/sim/hash";
 import { Order } from "../../src/sim/orderState";
 import type { Sim } from "../../src/sim/tick";
@@ -16,6 +21,7 @@ import {
 const SIZE = 24;
 const ANCHOR = 10;
 const TICK_CAP = 1500;
+const GROUP = 6;
 const SHIPPED = ["yard", "power", "refinery", "factory"] as const;
 
 function yardSim(defId: string): { sim: Sim; rect: Rect; structureId: number } {
@@ -198,5 +204,46 @@ describe("replay determinism with structures", () => {
 
   it("produces the same hash on every tick across two runs", () => {
     expect(hashes()).toEqual(hashes());
+  });
+});
+
+describe("a group's goals stay outside a structure that is not square or not on the diagonal", () => {
+  const cases: readonly [string, Footprint, number, number, number, number][] = [
+    ["3x2 refinery at (10,4)", { w: 3, h: 2 }, 10, 4, 11, 5],
+    ["2x3 structure at (4,10)", { w: 2, h: 3 }, 4, 10, 5, 11],
+    ["3x2 structure at the top-right edge", { w: 3, h: 2 }, 21, 0, 22, 1],
+    ["2x3 structure at the bottom-left edge", { w: 2, h: 3 }, 0, 21, 1, 22],
+  ];
+
+  it.each(cases)("%s", (_label, size, x, y, targetX, targetY) => {
+    const world = createWorld({ width: SIZE, height: SIZE, seed: 1, players: [] });
+    spawnEntity(world, {
+      def: 0,
+      kind: EntityKind.structure,
+      owner: 0,
+      x: fromInt(x),
+      y: fromInt(y),
+      hp: 1,
+    });
+    const ids = Array.from({ length: GROUP }, (_, index) =>
+      spawnEntity(world, {
+        def: 1,
+        kind: EntityKind.unit,
+        owner: 0,
+        x: fromInt(index),
+        y: fromInt(SIZE - 1),
+        hp: 1,
+      }),
+    );
+    assignDistinctGoals(world, ids, { x: targetX, y: targetY }, [size]);
+    for (const id of ids) {
+      expect(
+        inside({ x, y, w: size.w, h: size.h }, world.store.destX[id], world.store.destY[id]),
+      ).toBe(false);
+    }
+    const goals = new Set(
+      ids.map((id) => `${String(world.store.destX[id])},${String(world.store.destY[id])}`),
+    );
+    expect(goals.size).toBe(GROUP);
   });
 });
