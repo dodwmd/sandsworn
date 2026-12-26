@@ -1,0 +1,48 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Scene } from "@babylonjs/core/scene";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
+import { buildTerrainGeometry, SLAB_COLOR } from "../../src/render/terrainData";
+import { createTerrainMesh, updateSlabs } from "../../src/render/terrain";
+
+const FLOATS_PER_TILE_COLOR = 16;
+const engines: NullEngine[] = [];
+
+function makeScene(): Scene {
+  const engine = new NullEngine();
+  engines.push(engine);
+  return new Scene(engine);
+}
+
+afterEach(() => {
+  engines.splice(0).forEach((e) => {
+    e.dispose();
+  });
+});
+
+describe("terrain mesh", () => {
+  const terrain = new Uint8Array([0, 1, 2, 1, 2, 0]);
+
+  it("builds a mesh from geometry with up-facing normals", () => {
+    const scene = makeScene();
+    const geometry = buildTerrainGeometry(3, 2, terrain, new Uint8Array(6));
+    const mesh = createTerrainMesh(scene, geometry);
+    expect(mesh.getTotalVertices()).toBe(24);
+    expect(mesh.getTotalIndices()).toBe(36);
+    const normals = mesh.getVerticesData(VertexBuffer.NormalKind) ?? [];
+    expect(normals).toHaveLength(72);
+    for (let i = 1; i < normals.length; i += 3) expect(normals[i]).toBeCloseTo(1);
+  });
+
+  it("refreshes colours in place on updateSlabs", () => {
+    const scene = makeScene();
+    const mesh = createTerrainMesh(scene, buildTerrainGeometry(3, 2, terrain, new Uint8Array(6)));
+    const positionsBefore = mesh.getVerticesData(VertexBuffer.PositionKind);
+    updateSlabs(mesh, terrain, new Uint8Array([0, 0, 0, 0, 1, 0]));
+    const colors = mesh.getVerticesData(VertexBuffer.ColorKind) ?? [];
+    const start = 4 * FLOATS_PER_TILE_COLOR;
+    expect(Array.from(colors.slice(start, start + 4))).toEqual(Array.from(SLAB_COLOR));
+    expect(mesh.getVerticesData(VertexBuffer.PositionKind)).toEqual(positionsBefore);
+    expect(scene.meshes).toHaveLength(1);
+  });
+});
