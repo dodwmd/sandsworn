@@ -1,13 +1,14 @@
 # Sim Boundary Contract
 
 ```text
-createWorld(levelDef, data, seed) -> World
+createWorld(init: WorldInit)       -> World         (WorldInit: width, height, seed, players[], tiles?)
 submit(world, command)             -> void          (queued)
 step(world)                        -> Event[]       (advance exactly one tick)
 snapshot(world)                    -> ReadonlyWorld (render/UI read-only view)
 hash(world)                        -> string        (determinism checks)
 ```
 
+- A LevelDef-to-WorldInit adapter lands with the level loader (T012).
 - Render and UI never mutate `World`; they call `submit`.
 - The game loop accumulates real time and calls `step` at a fixed 20 Hz; render interpolates.
 - `src/sim` and `src/ai` MUST NOT import from `src/render`, `src/ui`, `@babylonjs/*`, or DOM types.
