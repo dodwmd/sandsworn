@@ -111,4 +111,16 @@ describe("entity layer capacity", () => {
     expect(colorBuffer(tank).length / COLOR_STRIDE).toBe(64);
     expect(translationOf(tank, 32)).toEqual([32, 0, 65]);
   });
+
+  it.each([
+    [0, 40],
+    [3, 100],
+  ])("grows from %i to %i tanks in one sync past a plain doubling", (before, count) => {
+    const { scene, layer } = setup();
+    if (before > 0) layer.sync(tanks(before), 0);
+    layer.sync(tanks(count), 1);
+    const tank = byName(scene, "entity-tank");
+    expect(colorBuffer(tank).length / COLOR_STRIDE).toBeGreaterThanOrEqual(count);
+    expectSlot(tank, count - 1, [count - 1, 2 * (count - 1) + 1, 0]);
+  });
 });

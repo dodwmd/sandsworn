@@ -58,7 +58,7 @@ interface ThinInstanceStorage {
   readonly _thinInstanceDataStorage: { readonly matrixData: Float32Array | null };
 }
 
-function matrixData(mesh: Mesh): Float32Array {
+export function matrixData(mesh: Mesh): Float32Array {
   const data = (mesh as unknown as ThinInstanceStorage)._thinInstanceDataStorage.matrixData;
   if (!data) throw new Error("no instance matrices");
   return data;

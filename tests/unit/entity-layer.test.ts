@@ -107,12 +107,26 @@ describe("entity layer lifecycle", () => {
     expect(upload).toHaveBeenCalledWith(VertexBuffer.ColorInstanceKind);
   });
 
-  it("rejects columns of different lengths", () => {
-    const { layer } = setup();
-    const ragged = { ...entities([[1, 3, 8, 0, 1, false]]), owner: [] };
-    expect(() => {
-      layer.sync(ragged, 0);
-    }).toThrow(RangeError);
+  describe.each(["x", "y", "owner", "kind", "moving"] as const)("column %s", (name) => {
+    const base = (): RenderEntities => entities([[1, 3, 8, 0, 1, false]]);
+    const withColumn = (length: number): RenderEntities => ({
+      ...base(),
+      [name]: Array.from({ length }, () => (name === "moving" ? false : 0)),
+    });
+
+    it("rejects a column shorter than id", () => {
+      const { layer } = setup();
+      expect(() => {
+        layer.sync(withColumn(0), 0);
+      }).toThrow(RangeError);
+    });
+
+    it("rejects a column longer than id", () => {
+      const { layer } = setup();
+      expect(() => {
+        layer.sync(withColumn(2), 0);
+      }).toThrow(RangeError);
+    });
   });
 
   it("disposes twice safely and rebuilds on the next sync", () => {

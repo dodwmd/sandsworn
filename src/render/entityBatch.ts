@@ -61,7 +61,6 @@ export function reserve(batch: EntityBatch, needed: number): void {
 
 export function placeInstance(batch: EntityBatch, slot: number, x: number, y: number): void {
   const base = slot * MATRIX_STRIDE;
-  batch.matrices.fill(0, base, base + MATRIX_STRIDE);
   for (let d = 0; d < 4; d++) batch.matrices[base + d * 5] = 1;
   batch.matrices[base + TRANSLATION_X] = x;
   batch.matrices[base + TRANSLATION_X + 2] = y;
