@@ -174,4 +174,53 @@ describe("createSnapshotFeed", () => {
     feed.step(0.025);
     expect(lastSync(synced).entities.x[0]).toBeCloseTo(7.5, 5);
   });
+
+  it("does not slow interpolation for frames that ran before a start-up burst", () => {
+    const { synced, deliver, feed } = setup();
+    feed.step(0.1);
+    feed.step(0.1);
+    feed.step(0.1);
+    deliver(snapshotOfRows(1, [row(1, 0)]));
+    deliver(snapshotOfRows(2, [row(1, 10)]));
+    feed.step(0.05);
+    expect(lastSync(synced).entities.x).toEqual([10]);
+  });
+
+  it("does not crawl after a long pause between snapshots", () => {
+    const { synced, deliver, feed } = setup();
+    deliver(snapshotOfRows(1, [row(1, 0)]));
+    feed.step(0.1);
+    deliver(snapshotOfRows(2, [row(1, 10)]));
+    feed.step(30);
+    deliver(snapshotOfRows(3, [row(1, 20)]));
+    feed.step(0.1);
+    expect(lastSync(synced).entities.x).toEqual([15]);
+  });
+
+  it("follows a shrinking arrival interval", () => {
+    const { synced, deliver, feed } = setup();
+    deliver(snapshotOfRows(1, [row(1, 0)]));
+    feed.step(0.2);
+    deliver(snapshotOfRows(2, [row(1, 10)]));
+    feed.step(0.05);
+    deliver(snapshotOfRows(3, [row(1, 20)]));
+    feed.step(0.025);
+    expect(lastSync(synced).entities.x).toEqual([15]);
+  });
+
+  it("shows the only snapshot at its own position on a zero-length frame", () => {
+    const { synced, deliver, feed } = setup();
+    deliver(snapshotOfRows(1, [row(1, 3, 4)]));
+    feed.step(0);
+    expect(lastSync(synced).entities.x).toEqual([3]);
+    expect(lastSync(synced).entities.y).toEqual([4]);
+  });
+
+  it("stays finite on a zero-length frame after a burst before the first frame", () => {
+    const { synced, deliver, feed } = setup();
+    deliver(snapshotOfRows(1, [row(1, 0)]));
+    deliver(snapshotOfRows(2, [row(1, 10)]));
+    feed.step(0);
+    expect(lastSync(synced).entities.x).toEqual([10]);
+  });
 });
