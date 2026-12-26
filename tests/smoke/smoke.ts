@@ -138,11 +138,11 @@ async function run(): Promise<string[]> {
   const site = await serve(resolve(import.meta.dirname, "../../dist"));
   sites.push(site);
   try {
-    return await runCapturingFailure(
-      (holder) => inspect(holder, site.url),
-      process.env.SMOKE_SCREENSHOT,
-      note,
-    );
+    return await runCapturingFailure((holder) => inspect(holder, site.url), {
+      path: process.env.SMOKE_SCREENSHOT,
+      log: note,
+      interrupted: () => interruptedWith !== undefined,
+    });
   } finally {
     await releaseEverything();
   }

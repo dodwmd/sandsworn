@@ -32,16 +32,21 @@ export async function saveFailureScreenshot(
   }
 }
 
+export interface FailureCapture {
+  path: string | undefined;
+  log: (line: string) => void;
+  interrupted: () => boolean;
+}
+
 export async function runCapturingFailure<T>(
   work: (holder: PageHolder) => Promise<T>,
-  path: string | undefined,
-  log: (line: string) => void,
+  capture: FailureCapture,
 ): Promise<T> {
   const holder: PageHolder = {};
   try {
     return await work(holder);
   } catch (error) {
-    await saveFailureScreenshot(holder.page, path, log);
+    if (!capture.interrupted()) await saveFailureScreenshot(holder.page, capture.path, capture.log);
     throw error;
   }
 }

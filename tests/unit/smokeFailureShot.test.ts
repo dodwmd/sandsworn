@@ -3,7 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connect, type Cdp } from "../smoke/cdp.ts";
-import { runCapturingFailure, saveFailureScreenshot } from "../smoke/failureShot.ts";
+import {
+  runCapturingFailure,
+  saveFailureScreenshot,
+  type FailureCapture,
+} from "../smoke/failureShot.ts";
 import { FakeWebSocket } from "./support/fakeWebSocket";
 
 const PNG_BASE64 = Buffer.from("png-bytes").toString("base64");
@@ -25,13 +29,10 @@ function pageReplying(reply: () => Promise<Record<string, unknown>>): Cdp {
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "ssw-shot-"));
   notes = [];
-  vi.stubGlobal("WebSocket", FakeWebSocket);
 });
 
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
-  vi.unstubAllGlobals();
-  FakeWebSocket.opened.length = 0;
 });
 
 describe("failure screenshot", () => {
@@ -49,6 +50,12 @@ describe("failure screenshot", () => {
     const timeout = send.mock.calls[0]?.[2] as number;
     expect(timeout).toBeGreaterThan(0);
     expect(timeout).toBeLessThan(CDP_CALL_TIMEOUT_MS / 2);
+  });
+
+  it("asks for a PNG", async () => {
+    const page = pageReplying(() => Promise.resolve({ data: PNG_BASE64 }));
+    await saveFailureScreenshot(page, join(dir, "shot.png"), log);
+    expect(send.mock.calls[0]?.slice(0, 2)).toEqual(["Page.captureScreenshot", { format: "png" }]);
   });
 
   it("writes nothing and says so when no page exists", async () => {
@@ -84,10 +91,13 @@ describe("failure screenshot", () => {
 describe("failure screenshot on a silent browser", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeWebSocket);
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
+    FakeWebSocket.opened.length = 0;
   });
 
   it("gives up within the bound and leaves no timer alive", async () => {
@@ -100,31 +110,49 @@ describe("failure screenshot on a silent browser", () => {
   });
 });
 
+function capture(path: string | undefined, interrupted = false): FailureCapture {
+  return { path, log, interrupted: () => interrupted };
+}
+
 describe("runCapturingFailure", () => {
   it("returns the result and takes no screenshot on success", async () => {
     const result = await runCapturingFailure(
       () => Promise.resolve(["fine"]),
-      join(dir, "s.png"),
-      log,
+      capture(join(dir, "s.png")),
     );
     expect(result).toEqual(["fine"]);
     expect(notes).toEqual([]);
   });
 
-  it("screenshots the page then rethrows the original error", async () => {
+  it("waits for the screenshot reply before rethrowing the original error", async () => {
+    vi.useFakeTimers();
     const path = join(dir, "s.png");
-    const page = pageReplying(() => Promise.resolve({ data: PNG_BASE64 }));
-    const original = new Error("playThrough exploded");
-    const failing = runCapturingFailure(
-      (holder) => {
-        holder.page = page;
-        return Promise.reject(original);
-      },
-      path,
-      log,
+    const order: string[] = [];
+    const page = pageReplying(
+      () =>
+        new Promise((done) => {
+          setTimeout(() => {
+            order.push("written");
+            done({ data: PNG_BASE64 });
+          }, 1000);
+        }),
     );
-    await expect(failing).rejects.toBe(original);
-    expect(existsSync(path)).toBe(true);
+    const original = new Error("playThrough exploded");
+    const failing = runCapturingFailure((holder) => {
+      holder.page = page;
+      return Promise.reject(original);
+    }, capture(path));
+    const outcome = failing.catch((error: unknown) => {
+      order.push("rejected");
+      return error;
+    });
+    await vi.advanceTimersByTimeAsync(999);
+    expect(order).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await outcome).toBe(original);
+    expect(order).toEqual(["written", "rejected"]);
+    expect(readFileSync(path, "utf8")).toBe("png-bytes");
+    vi.useRealTimers();
   });
 
   it("rethrows the original error even when the screenshot fails too", async () => {
@@ -135,17 +163,34 @@ describe("runCapturingFailure", () => {
         holder.page = page;
         return Promise.reject(original);
       },
-      join(dir, "s.png"),
-      log,
+      capture(join(dir, "s.png")),
     );
     await expect(failing).rejects.toBe(original);
   });
 
   it("notes a missing page and rethrows when Chrome never launched", async () => {
     const original = new Error("browser exited before listening");
-    const failing = runCapturingFailure(() => Promise.reject(original), join(dir, "s.png"), log);
+    const failing = runCapturingFailure(
+      () => Promise.reject(original),
+      capture(join(dir, "s.png")),
+    );
     await expect(failing).rejects.toBe(original);
     expect(notes.join("\n")).toMatch(/no browser page/);
     expect(existsSync(join(dir, "s.png"))).toBe(false);
+  });
+
+  it("takes no screenshot and prints nothing when an interrupt has started", async () => {
+    const page = pageReplying(() => Promise.resolve({ data: PNG_BASE64 }));
+    const original = new Error("Page.enable: the browser connection failed");
+    const failing = runCapturingFailure(
+      (holder) => {
+        holder.page = page;
+        return Promise.reject(original);
+      },
+      capture(join(dir, "s.png"), true),
+    );
+    await expect(failing).rejects.toBe(original);
+    expect(send).not.toHaveBeenCalled();
+    expect(notes).toEqual([]);
   });
 });
