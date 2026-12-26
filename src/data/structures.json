@@ -1,8 +1,11 @@
 [
   {
     "id": "yard",
-    "name": "Construction Yard",
-    "footprint": { "w": 3, "h": 3 },
+    "name": "Founding Yard",
+    "footprint": {
+      "w": 3,
+      "h": 3
+    },
     "cost": 2000,
     "buildTime": 900,
     "hp": 3000,
@@ -14,8 +17,11 @@
   {
     "id": "power",
     "name": "Power Plant",
-    "footprint": { "w": 2, "h": 2 },
-    "cost": 300,
+    "footprint": {
+      "w": 2,
+      "h": 2
+    },
+    "cost": 150,
     "buildTime": 200,
     "hp": 800,
     "power": 100,
@@ -26,8 +32,11 @@
   {
     "id": "refinery",
     "name": "Refinery",
-    "footprint": { "w": 3, "h": 2 },
-    "cost": 1000,
+    "footprint": {
+      "w": 3,
+      "h": 2
+    },
+    "cost": 450,
     "buildTime": 400,
     "hp": 1200,
     "power": -30,
@@ -38,8 +47,11 @@
   {
     "id": "barracks",
     "name": "Barracks",
-    "footprint": { "w": 2, "h": 2 },
-    "cost": 400,
+    "footprint": {
+      "w": 2,
+      "h": 2
+    },
+    "cost": 200,
     "buildTime": 250,
     "hp": 1000,
     "power": -20,
@@ -50,8 +62,11 @@
   {
     "id": "factory",
     "name": "Vehicle Factory",
-    "footprint": { "w": 3, "h": 2 },
-    "cost": 1000,
+    "footprint": {
+      "w": 3,
+      "h": 2
+    },
+    "cost": 450,
     "buildTime": 500,
     "hp": 1500,
     "power": -40,
@@ -60,23 +75,34 @@
     "produces": ["scout-buggy", "medium-tank", "artillery", "harvester", "lifter"]
   },
   {
-    "id": "turret",
-    "name": "Gun Turret",
-    "footprint": { "w": 1, "h": 1 },
-    "cost": 500,
+    "id": "emplacement",
+    "name": "Watch Emplacement",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "cost": 200,
     "buildTime": 300,
     "hp": 600,
     "power": -20,
     "requires": ["barracks"],
     "function": "turret",
     "produces": [],
-    "weapon": { "damage": 25, "range": 7000, "cooldown": 20, "targets": "ground" }
+    "weapon": {
+      "damage": 25,
+      "range": 7000,
+      "cooldown": 20,
+      "targets": ["ground", "air"]
+    }
   },
   {
     "id": "meridian-slab-works",
     "name": "Slab Works",
-    "footprint": { "w": 3, "h": 2 },
-    "cost": 1200,
+    "footprint": {
+      "w": 3,
+      "h": 2
+    },
+    "cost": 1000,
     "buildTime": 500,
     "hp": 1800,
     "power": -40,
@@ -88,22 +114,33 @@
   {
     "id": "meridian-bastion-battery",
     "name": "Bastion Battery",
-    "footprint": { "w": 2, "h": 2 },
-    "cost": 900,
+    "footprint": {
+      "w": 2,
+      "h": 2
+    },
+    "cost": 700,
     "buildTime": 500,
     "hp": 1800,
     "power": -40,
-    "requires": ["turret"],
+    "requires": ["emplacement"],
     "function": "turret",
     "produces": [],
-    "weapon": { "damage": 45, "range": 9000, "cooldown": 30, "targets": "ground" },
+    "weapon": {
+      "damage": 45,
+      "range": 9000,
+      "cooldown": 30,
+      "targets": ["ground", "air"]
+    },
     "factionOnly": "meridian"
   },
   {
     "id": "tessarine-caravan-post",
     "name": "Caravan Post",
-    "footprint": { "w": 2, "h": 2 },
-    "cost": 600,
+    "footprint": {
+      "w": 2,
+      "h": 2
+    },
+    "cost": 300,
     "buildTime": 250,
     "hp": 700,
     "power": -20,
@@ -113,10 +150,13 @@
     "factionOnly": "tessarine"
   },
   {
-    "id": "tessarine-windcatcher",
-    "name": "Windcatcher",
-    "footprint": { "w": 2, "h": 2 },
-    "cost": 200,
+    "id": "tessarine-dust-sail",
+    "name": "Dust Sail",
+    "footprint": {
+      "w": 2,
+      "h": 2
+    },
+    "cost": 120,
     "buildTime": 120,
     "hp": 500,
     "power": 140,

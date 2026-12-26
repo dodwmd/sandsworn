@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData, type GameData } from "../../src/data/loader";
 import type { StructureDef, UnitDef } from "../../src/data/schema";
+import { cheapestPathToUnit, fitsWithMargin, lowestPowerAtConsumer, totalCost } from "./buildPath";
 import { findFranchiseTerms } from "./franchiseTerms";
+import { SHARED_STRUCTURES, SHARED_UNITS, UNIQUE_IDS, WILD_UNITS } from "./roster";
 import factions from "../../src/data/factions.json";
 import levels from "../../src/data/levels/level-01.json";
 import story from "../../src/data/story/level-01.json";
@@ -10,6 +12,8 @@ import units from "../../src/data/units.json";
 
 const DEF_ID = /^[a-z][a-z0-9-]{0,63}$/;
 const TICKS_PER_SECOND = 20;
+const WEAPONLESS_CLASSES = ["harvester", "air", "worm"];
+const HOUSES = ["meridian", "tessarine"];
 
 const data: GameData = loadGameData({
   factions,
@@ -32,36 +36,12 @@ const unit = (id: string): UnitDef => {
 const sorted = (ids: Iterable<string>): string[] => [...ids].sort((a, b) => a.localeCompare(b));
 
 describe("structures.json and units.json through loadGameData", () => {
-  it("defines the eight structures and eleven units the houses use", () => {
-    expect(sorted(data.structures.keys())).toEqual(
-      sorted([
-        "yard",
-        "power",
-        "refinery",
-        "barracks",
-        "factory",
-        "turret",
-        "meridian-slab-works",
-        "meridian-bastion-battery",
-        "tessarine-caravan-post",
-        "tessarine-windcatcher",
-      ]),
-    );
-    expect(sorted(data.units.keys())).toEqual(
-      sorted([
-        "infantry",
-        "scout-buggy",
-        "medium-tank",
-        "artillery",
-        "harvester",
-        "lifter",
-        "sandwyrm",
-        "meridian-rampart-guard",
-        "meridian-bulwark-tank",
-        "tessarine-ridge-skiff",
-        "tessarine-gale-marksman",
-      ]),
-    );
+  it("defines exactly the shared, house-unique and wild defs", () => {
+    const uniques = Object.values(UNIQUE_IDS).flat();
+    const isStructure = (id: string): boolean => data.structures.has(id);
+    const expected = [...SHARED_STRUCTURES, ...SHARED_UNITS, ...uniques, ...WILD_UNITS];
+    expect(sorted([...data.structures.keys(), ...data.units.keys()])).toEqual(sorted(expected));
+    expect(expected.filter(isStructure)).toHaveLength(data.structures.size);
   });
 
   it("lists every structure and unit in some house roster except the wild sandwyrm", () => {
@@ -74,7 +54,7 @@ describe("structures.json and units.json through loadGameData", () => {
     expect(orphans).toEqual(["sandwyrm"]);
   });
 
-  it("uses ids the sim accepts and no franchise terms", () => {
+  it("uses lowercase kebab ids and no franchise terms", () => {
     const defs = [...data.structures.values(), ...data.units.values()];
     for (const def of defs) {
       expect(def.id).toMatch(DEF_ID);
@@ -101,17 +81,14 @@ describe("structures.json and units.json through loadGameData", () => {
     expect(structure("meridian-slab-works").factionOnly).toBe("meridian");
     expect(structure("meridian-bastion-battery").factionOnly).toBe("meridian");
     expect(structure("tessarine-caravan-post").factionOnly).toBe("tessarine");
-    expect(structure("tessarine-windcatcher").factionOnly).toBe("tessarine");
+    expect(structure("tessarine-dust-sail").factionOnly).toBe("tessarine");
     expect(unit("meridian-bulwark-tank").producedBy).toEqual(["meridian-slab-works"]);
     expect(unit("tessarine-ridge-skiff").producedBy).toEqual(["tessarine-caravan-post"]);
   });
 
   it("gives the shared roles their functions", () => {
     const functions = Object.fromEntries(
-      ["yard", "power", "refinery", "barracks", "factory", "turret"].map((id) => [
-        id,
-        structure(id).function,
-      ]),
+      SHARED_STRUCTURES.map((id) => [id, structure(id).function]),
     );
     expect(functions).toEqual({
       yard: "yard",
@@ -119,7 +96,7 @@ describe("structures.json and units.json through loadGameData", () => {
       refinery: "refinery",
       barracks: "barracks",
       factory: "factory",
-      turret: "turret",
+      emplacement: "turret",
     });
   });
 
@@ -128,10 +105,10 @@ describe("structures.json and units.json through loadGameData", () => {
     expect(unit("harvester").harvest).toBeDefined();
     expect(unit("lifter").class).toBe("air");
     expect(unit("lifter").lift).toBeDefined();
-    for (const id of ["infantry", "scout-buggy", "medium-tank", "artillery", "sandwyrm"]) {
-      expect(unit(id).weapon).toBeDefined();
+    for (const u of data.units.values()) {
+      expect(u.weapon !== undefined, u.id).toBe(!WEAPONLESS_CLASSES.includes(u.class));
     }
-    expect(structure("turret").weapon).toBeDefined();
+    expect(structure("emplacement").weapon).toBeDefined();
     expect(structure("meridian-bastion-battery").weapon).toBeDefined();
   });
 
@@ -157,9 +134,44 @@ describe("structures.json and units.json through loadGameData", () => {
     expect(built.has("tessarine-caravan-post")).toBe(true);
   });
 
-  it("makes the starting economy affordable", () => {
+  it.each(HOUSES)("lets %s reach a harvester with a 15% margin", (house) => {
     const supplies = data.levels.get("level-01")?.startingSupplies ?? 0;
-    expect(structure("power").cost + structure("refinery").cost).toBeLessThanOrEqual(supplies);
+    const path = cheapestPathToUnit(data, house, "harvester");
+    expect(path.structures).toEqual(["power", "refinery", "factory"]);
+    expect(fitsWithMargin(path.total, supplies)).toBe(true);
+    expect(lowestPowerAtConsumer(data, path.structures)).toBeGreaterThanOrEqual(0);
+  });
+
+  it("affords the enemy pre-income prefix from the level's startingSupplies with the harvester queued after the factory, and keeps it powered", () => {
+    const level = data.levels.get("level-01");
+    const order = level?.enemy.buildOrder ?? [];
+    const prefix = order.slice(0, order.indexOf("emplacement") + 1);
+    expect(prefix).toContain("factory");
+    const spending = totalCost(data, prefix) + unit("harvester").cost;
+    expect(spending).toBeLessThanOrEqual(level?.startingSupplies ?? 0);
+    expect(lowestPowerAtConsumer(data, prefix)).toBeGreaterThanOrEqual(0);
+  });
+
+  it("lets every weapon hit ground or structures and some hit air", () => {
+    const weapons = [...data.units.values(), ...data.structures.values()].flatMap((d) =>
+      d.weapon ? [{ id: d.id, targets: d.weapon.targets }] : [],
+    );
+    for (const w of weapons) expect(w.targets.some((x) => x !== "air")).toBe(true);
+    expect(weapons.filter((w) => w.targets.includes("air")).map((w) => w.id)).toEqual([
+      "emplacement",
+      "meridian-bastion-battery",
+    ]);
+  });
+
+  it("lets every armed unit damage buildings", () => {
+    const combat = [...data.units.values()].filter((u) => u.weapon);
+    for (const u of combat) expect(u.weapon?.targets, u.id).toContain("structure");
+  });
+
+  it("leaves the sandwyrm weaponless with its speed owned by the level", () => {
+    expect(unit("sandwyrm").weapon).toBeUndefined();
+    expect(unit("sandwyrm").speed).toBe(0);
+    expect(data.levels.get("level-01")?.wyrms.params.roamSpeed).toBeGreaterThan(0);
   });
 
   it("separates the houses by their unique units", () => {
@@ -168,14 +180,14 @@ describe("structures.json and units.json through loadGameData", () => {
     expect(meridianTank.hp).toBeGreaterThan(skiff.hp);
     expect(skiff.speed).toBeGreaterThan(meridianTank.speed);
     expect(skiff.cost).toBeLessThan(meridianTank.cost);
-    expect(structure("tessarine-windcatcher").power).toBeGreaterThan(structure("power").power);
+    expect(structure("tessarine-dust-sail").power).toBeGreaterThan(structure("power").power);
   });
 
   it("orders unit roles sensibly", () => {
     expect(unit("scout-buggy").speed).toBeGreaterThan(unit("medium-tank").speed);
     expect(unit("medium-tank").hp).toBeGreaterThan(unit("infantry").hp);
     expect(unit("artillery").weapon?.range).toBeGreaterThan(unit("medium-tank").weapon?.range ?? 0);
-    expect(unit("artillery").weapon?.targets).toBe("structure");
+    expect(sorted(unit("artillery").weapon?.targets ?? [])).toEqual(["ground", "structure"]);
     expect(unit("sandwyrm").hp).toBeGreaterThan(unit("medium-tank").hp);
   });
 

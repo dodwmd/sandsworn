@@ -1,4 +1,4 @@
-const DENYLIST = [
+export const DENYLIST = [
   "spice",
   "melange",
   "dune",
@@ -52,6 +52,10 @@ const DENYLIST = [
   "devastator",
   "sonic tank",
   "windtrap",
+  "windcatcher",
+  "gun turret",
+  "construction yard",
+  "heavy factory",
 ];
 
 const APOSTROPHES = /[\u2018\u2019]/g;

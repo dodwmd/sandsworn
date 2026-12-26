@@ -8,7 +8,12 @@
     "hp": 100,
     "speed": 60,
     "sight": 5000,
-    "weapon": { "damage": 10, "range": 4000, "cooldown": 12, "targets": "ground" },
+    "weapon": {
+      "damage": 10,
+      "range": 4000,
+      "cooldown": 12,
+      "targets": ["ground", "structure"]
+    },
     "producedBy": ["barracks"]
   },
   {
@@ -20,7 +25,12 @@
     "hp": 150,
     "speed": 180,
     "sight": 9000,
-    "weapon": { "damage": 8, "range": 5000, "cooldown": 8, "targets": "ground" },
+    "weapon": {
+      "damage": 8,
+      "range": 5000,
+      "cooldown": 8,
+      "targets": ["ground", "structure"]
+    },
     "producedBy": ["factory"]
   },
   {
@@ -32,7 +42,12 @@
     "hp": 500,
     "speed": 90,
     "sight": 7000,
-    "weapon": { "damage": 40, "range": 6000, "cooldown": 30, "targets": "ground" },
+    "weapon": {
+      "damage": 40,
+      "range": 6000,
+      "cooldown": 30,
+      "targets": ["ground", "structure"]
+    },
     "producedBy": ["factory"]
   },
   {
@@ -44,19 +59,27 @@
     "hp": 200,
     "speed": 70,
     "sight": 7000,
-    "weapon": { "damage": 60, "range": 12000, "cooldown": 60, "targets": "structure" },
+    "weapon": {
+      "damage": 60,
+      "range": 12000,
+      "cooldown": 60,
+      "targets": ["structure", "ground"]
+    },
     "producedBy": ["factory"]
   },
   {
     "id": "harvester",
     "name": "Glint Harvester",
     "class": "harvester",
-    "cost": 800,
+    "cost": 400,
     "buildTime": 400,
     "hp": 400,
     "speed": 80,
     "sight": 5000,
-    "harvest": { "capacity": 500, "rate": 2 },
+    "harvest": {
+      "capacity": 500,
+      "rate": 2
+    },
     "producedBy": ["factory"]
   },
   {
@@ -68,7 +91,9 @@
     "hp": 250,
     "speed": 200,
     "sight": 8000,
-    "lift": { "capacity": 1 },
+    "lift": {
+      "capacity": 1
+    },
     "producedBy": ["factory"]
   },
   {
@@ -78,9 +103,8 @@
     "cost": 0,
     "buildTime": 0,
     "hp": 3000,
-    "speed": 400,
+    "speed": 0,
     "sight": 20000,
-    "weapon": { "damage": 500, "range": 2000, "cooldown": 40, "targets": "ground" },
     "producedBy": []
   },
   {
@@ -92,7 +116,12 @@
     "hp": 220,
     "speed": 50,
     "sight": 5000,
-    "weapon": { "damage": 14, "range": 4500, "cooldown": 14, "targets": "ground" },
+    "weapon": {
+      "damage": 14,
+      "range": 4500,
+      "cooldown": 14,
+      "targets": ["ground", "structure"]
+    },
     "producedBy": ["meridian-slab-works"]
   },
   {
@@ -104,7 +133,12 @@
     "hp": 900,
     "speed": 70,
     "sight": 7000,
-    "weapon": { "damage": 55, "range": 6500, "cooldown": 36, "targets": "ground" },
+    "weapon": {
+      "damage": 55,
+      "range": 6500,
+      "cooldown": 36,
+      "targets": ["ground", "structure"]
+    },
     "producedBy": ["meridian-slab-works"]
   },
   {
@@ -116,7 +150,12 @@
     "hp": 120,
     "speed": 240,
     "sight": 9000,
-    "weapon": { "damage": 10, "range": 5000, "cooldown": 8, "targets": "ground" },
+    "weapon": {
+      "damage": 10,
+      "range": 5000,
+      "cooldown": 8,
+      "targets": ["ground", "structure"]
+    },
     "producedBy": ["tessarine-caravan-post"]
   },
   {
@@ -128,7 +167,12 @@
     "hp": 70,
     "speed": 90,
     "sight": 8000,
-    "weapon": { "damage": 22, "range": 8000, "cooldown": 20, "targets": "ground" },
+    "weapon": {
+      "damage": 22,
+      "range": 8000,
+      "cooldown": 20,
+      "targets": ["ground", "structure"]
+    },
     "producedBy": ["tessarine-caravan-post"]
   }
 ]
