@@ -25,11 +25,10 @@ describe("loadDamageMultipliers", () => {
 
   it("gives each damage type a different armour class it is strongest against", () => {
     const table = loadDamageMultipliers(multipliersJson);
-    const strongest = damageTypes.map((type) =>
-      armourClasses.reduce((best, armour) =>
-        table[type][armour] > table[type][best] ? armour : best,
-      ),
-    );
+    const strongest = damageTypes.map((type) => {
+      const row = armourClasses.map((armour) => table[type][armour]);
+      return armourClasses[row.indexOf(Math.max(...row))];
+    });
     expect(new Set(strongest).size).toBe(damageTypes.length);
   });
 

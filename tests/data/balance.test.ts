@@ -54,7 +54,7 @@ describe("combat unit balance", () => {
     const housesWithCombatUnits = [...shipped.factions.values()].filter((faction) =>
       combatUnits.some((unit) => faction.units.includes(unit.id)),
     );
-    expect(housesWithCombatUnits.length).toBe(2);
+    expect(housesWithCombatUnits).toHaveLength(2);
   });
 
   it("keeps the hp x damage / cost^2 index within the allowed spread", () => {

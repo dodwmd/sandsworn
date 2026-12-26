@@ -18,6 +18,10 @@ const [unit] = [...shipped.units.values()];
 const [structure] = [...shipped.structures.values()];
 const weapon = { damage: 10, range: 4000, cooldown: 20, targets: ["ground"] };
 
+function withoutArmour(def: object): object {
+  return Object.fromEntries(Object.entries(def).filter(([key]) => key !== "armour"));
+}
+
 describe("damage types and armour classes", () => {
   it("defines the classes once, as enums with several members", () => {
     expect(DamageTypeSchema.options.length).toBeGreaterThan(1);
@@ -35,8 +39,8 @@ describe("damage types and armour classes", () => {
   });
 
   it("requires an armour class on units and structures", () => {
-    const { armour: _unitArmour, ...bareUnit } = unit;
-    const { armour: _structureArmour, ...bareStructure } = structure;
+    const bareUnit = withoutArmour(unit);
+    const bareStructure = withoutArmour(structure);
     expect(UnitDefSchema.safeParse(bareUnit).success).toBe(false);
     expect(StructureDefSchema.safeParse(bareStructure).success).toBe(false);
   });
