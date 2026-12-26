@@ -1,9 +1,19 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { showFactionSelect, type FactionCard } from "../../src/ui/faction-select";
-import { showBriefing, showDebrief, showTitle, type StoryBeat } from "../../src/ui/screens";
+import {
+  showBriefing,
+  showDebrief,
+  showTitle,
+  type DebriefActions,
+  type StoryBeat,
+} from "../../src/ui/screens";
 
-const beat: StoryBeat = { title: "T1", paragraphs: ["p1", "p2"], speaker: "S1" };
+const beat: StoryBeat = {
+  title: "Dust Falls",
+  paragraphs: ["The wind rises.", "Hold the ridge."],
+  speaker: "Warden Ilva",
+};
 const factions: FactionCard[] = [
   { id: "a", name: "Alpha", description: "d-a", playStyle: "ps-a", color: "#ff0000" },
   { id: "b", name: "Beta", description: "d-b", playStyle: "ps-b", color: "#00ff00" },
@@ -15,9 +25,16 @@ let root: HTMLElement;
 beforeEach(() => {
   root = document.createElement("div");
   root.textContent = "stale";
+  document.body.replaceChildren(root);
 });
 
-function debriefActions(): { onContinue: () => void; onRetry: () => void } {
+function expectBeatRendered(): void {
+  for (const text of [beat.title, beat.speaker ?? "", ...beat.paragraphs]) {
+    expect(root.textContent).toContain(text);
+  }
+}
+
+function debriefActions(): DebriefActions {
   return { onContinue: vi.fn(), onRetry: vi.fn() };
 }
 
@@ -47,8 +64,8 @@ describe("title", () => {
 describe("briefing and debrief", () => {
   it("renders title, speaker and paragraphs", () => {
     showBriefing(root, beat, vi.fn());
-    expect(root.querySelector("h1")?.textContent).toBe("T1");
-    expect(root.querySelector(".ui-speaker")?.textContent).toBe("S1");
+    expect(root.querySelector("h1")?.textContent).toBe("Dust Falls");
+    expect(root.querySelector(".ui-speaker")?.textContent).toBe("Warden Ilva");
     expect(root.querySelectorAll(".ui-text")).toHaveLength(2);
   });
 
@@ -66,8 +83,9 @@ describe("briefing and debrief", () => {
 
   it("win debrief shows the outcome and only Continue", () => {
     const actions = debriefActions();
-    showDebrief(root, beat, "won", actions);
-    expect(root.querySelector(".ui-outcome")?.textContent).toBe("won");
+    showDebrief(root, beat, "victory", actions);
+    expect(root.querySelector(".ui-outcome")?.textContent).toBe("Victory");
+    expectBeatRendered();
     expect(buttonLabels()).toEqual(["Continue"]);
     clickButton();
     expect(actions.onContinue).toHaveBeenCalledOnce();
@@ -75,13 +93,15 @@ describe("briefing and debrief", () => {
   });
 
   it("lose debrief offers Continue and Retry", () => {
-    showDebrief(root, beat, "lost", debriefActions());
+    showDebrief(root, beat, "defeat", debriefActions());
+    expect(root.querySelector(".ui-outcome")?.textContent).toBe("Defeat");
+    expectBeatRendered();
     expect(buttonLabels()).toEqual(["Continue", "Retry"]);
   });
 
   it("each lose button fires only its own callback once", () => {
     const actions = debriefActions();
-    showDebrief(root, beat, "lost", actions);
+    showDebrief(root, beat, "defeat", actions);
     clickButton(1);
     expect(actions.onRetry).toHaveBeenCalledOnce();
     expect(actions.onContinue).not.toHaveBeenCalled();
@@ -90,18 +110,15 @@ describe("briefing and debrief", () => {
     expect(actions.onRetry).toHaveBeenCalledOnce();
   });
 
-  it("debrief buttons are focusable with accessible names", () => {
-    showDebrief(root, beat, "lost", debriefActions());
-    for (const node of root.querySelectorAll("button")) {
-      expect(node.tabIndex).toBeGreaterThanOrEqual(0);
-      expect(node.disabled).toBe(false);
-      expect(node.textContent.trim()).not.toBe("");
-    }
+  it("debrief focuses Continue on mount", () => {
+    showDebrief(root, beat, "defeat", debriefActions());
+    expect(document.activeElement).toBe(root.querySelector("button"));
+    expect(document.activeElement?.textContent).toBe("Continue");
   });
 
   it("dismissed debrief no longer fires callbacks", () => {
     const actions = debriefActions();
-    const dispose = showDebrief(root, beat, "lost", actions);
+    const dispose = showDebrief(root, beat, "defeat", actions);
     const [continueButton, retryButton] = root.querySelectorAll("button");
     dispose();
     continueButton.click();
@@ -117,7 +134,7 @@ describe("briefing and debrief", () => {
   });
 
   it("dispose removes the screen", () => {
-    showDebrief(root, beat, "lost", debriefActions())();
+    showDebrief(root, beat, "defeat", debriefActions())();
     expect(root.children).toHaveLength(0);
   });
 });
@@ -169,7 +186,7 @@ describe("dispose", () => {
     const disposeTitle = showTitle(root, vi.fn());
     showBriefing(root, beat, vi.fn());
     disposeTitle();
-    expect(root.querySelector("h1")?.textContent).toBe("T1");
+    expect(root.querySelector("h1")?.textContent).toBe("Dust Falls");
   });
 
   it("is safe to call twice", () => {
