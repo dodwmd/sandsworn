@@ -48,21 +48,6 @@ export class Occupancy {
     return (x, y) => !this.isFreeFor(id, x, y) && this.isParked(this.owners[this.grid.idx(x, y)]);
   }
 
-  rotate(ring: readonly number[]): void {
-    const { store, paths } = this.world;
-    const tiles = ring.map((id) => ({ x: toInt(store.x[id]), y: toInt(store.y[id]) }));
-    ring.forEach((id, index) => {
-      this.place(id, tiles[(index + 1) % ring.length]);
-      paths.advance(id);
-    });
-  }
-
-  private place(id: number, tile: Point): void {
-    this.world.store.x[id] = fromInt(tile.x);
-    this.world.store.y[id] = fromInt(tile.y);
-    this.claim(id, tile.x, tile.y);
-  }
-
   ownerAt(x: number, y: number): number {
     return this.owners[this.grid.idx(x, y)];
   }

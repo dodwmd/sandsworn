@@ -11,7 +11,18 @@ export class DeadlockBreaker {
 
   breakRing(id: number): void {
     const ring = this.ringThrough(id);
-    if (ring) this.occupancy.rotate(ring);
+    if (ring) this.rotate(ring);
+  }
+
+  private rotate(ring: readonly number[]): void {
+    const { store, paths } = this.world;
+    const tiles = ring.map((id) => ({ x: store.x[id], y: store.y[id] }));
+    ring.forEach((id, index) => {
+      const next = tiles[(index + 1) % ring.length];
+      store.x[id] = next.x;
+      store.y[id] = next.y;
+      paths.advance(id);
+    });
   }
 
   private ringThrough(id: number): number[] | null {
