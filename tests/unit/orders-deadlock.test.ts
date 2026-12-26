@@ -22,6 +22,7 @@ function sendAlong(sim: Sim, id: number, steps: { x: number; y: number }[]): voi
 function ringOf(corners: number[][]): {
   step: () => void;
   tiles: () => number[][];
+  orders: () => number[];
   start: number[][];
 } {
   const sim = makeSim(undefined, 8);
@@ -33,6 +34,7 @@ function ringOf(corners: number[][]): {
   return {
     step: () => sim.step(),
     tiles: () => ids.map((id) => tile(sim, id)),
+    orders: () => ids.map((id) => sim.world.store.order[id]),
     start: corners,
   };
 }
@@ -106,7 +108,7 @@ describe("deadlock breaking", () => {
     const sim = makeSim();
     const walker = unit(sim, 0, 0);
     const spent = unit(sim, 1, 0);
-    sim.world.store.def[spent] = 9;
+    sim.world.store.def[spent] = 1;
     sendAlong(sim, spent, [{ x: 0, y: 0 }]);
     sim.world.paths.advance(spent);
     sendAlong(sim, walker, [{ x: 1, y: 0 }]);
@@ -121,7 +123,7 @@ describe("deadlock breaking", () => {
     const sim = makeSim();
     const lead = unit(sim, 2, 1);
     const follower = unit(sim, 1, 1);
-    sim.world.store.def[lead] = 9;
+    sim.world.store.def[lead] = 1;
     sendAlong(sim, lead, [{ x: 3, y: 1 }]);
     sendAlong(sim, follower, [{ x: 2, y: 1 }]);
     for (let tick = 0; tick < 12; tick++) sim.step();
@@ -140,17 +142,22 @@ describe("deadlock breaking", () => {
     expect(tile(sim, follower)).toEqual([2, 1]);
   });
 
-  it("gives up after waiting a long time behind a unit that never moves on", () => {
-    const sim = makeSim();
-    const stuck = unit(sim, 2, 1);
-    sim.world.store.def[stuck] = 9;
-    sendAlong(sim, stuck, [{ x: 3, y: 1 }]);
-    const waiter = unit(sim, 1, 1);
-    sendAlong(sim, waiter, [{ x: 2, y: 1 }]);
-    for (let tick = 0; tick < 1199; tick++) sim.step();
-    expect(sim.world.store.order[waiter]).toBe(Order.Move);
-    sim.step();
-    expect(sim.world.store.order[waiter]).toBe(Order.Idle);
-    expect(tile(sim, waiter)).toEqual([1, 1]);
+  it("gives up on a ring too large to rotate only after waiting a long time", () => {
+    const nine = ringOf([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [3, 1],
+      [3, 2],
+      [2, 2],
+      [1, 2],
+      [0, 2],
+      [0, 1],
+    ]);
+    for (let tick = 0; tick < 1199; tick++) nine.step();
+    expect(nine.orders()).toEqual(Array<number>(9).fill(Order.Move));
+    nine.step();
+    expect(nine.orders()).toEqual(Array<number>(9).fill(Order.Idle));
+    expect(nine.tiles()).toEqual(nine.start);
   });
 });

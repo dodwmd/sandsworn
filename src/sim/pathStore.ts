@@ -28,7 +28,11 @@ export class PathStore {
   }
 
   next(id: number): Point {
-    const index = this.tiles.get(id)?.[this.cursor[id]] ?? 0;
+    const path = this.tiles.get(id);
+    if (!path) throw new Error(`entity ${String(id)} has no path`);
+    if (this.cursor[id] >= path.length)
+      throw new Error(`path of entity ${String(id)} is exhausted`);
+    const index = path[this.cursor[id]];
     return { x: index % this.width, y: Math.floor(index / this.width) };
   }
 

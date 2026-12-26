@@ -46,7 +46,6 @@ describe("PathStore", () => {
     store.clear(1);
     expect(store.has(1)).toBe(false);
     expect(store.exhausted(1)).toBe(true);
-    expect(store.next(1)).toEqual({ x: 0, y: 0 });
   });
 
   it("restarts from the first tile when a path is reassigned", () => {

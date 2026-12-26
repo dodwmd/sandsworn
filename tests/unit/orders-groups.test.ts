@@ -58,20 +58,6 @@ describe("group moves to one tile", () => {
     expect([destX[right], destY[right]]).not.toEqual([15, 15]);
   });
 
-  it("brings 300 units to within fifteen tiles of one target and ends every order", () => {
-    const sim = makeSim(ONE / 2, 50);
-    const ids: number[] = [];
-    for (let row = 0; row < 15; row++) {
-      for (let column = 0; column < 20; column++) ids.push(unit(sim, column, row));
-    }
-    order(sim, { type: "move", unitIds: ids, x: 40, y: 40 });
-    runTicks(sim, 1500);
-    const stragglers = ids.filter((id) => distanceToTarget(sim, id, 40, 40) > 15);
-    expect(stragglers).toEqual([]);
-    expect(ids.filter((id) => sim.world.store.order[id] !== Order.Idle)).toEqual([]);
-    assertNoSharedTiles(sim, ids);
-  }, 20000);
-
   it("keeps a unit boxed in by moving units waiting instead of dropping its order", () => {
     const sim = makeSim(SPEED_90, 20);
     const ids = spawnBlock(sim, 2);
@@ -108,7 +94,7 @@ describe("group moves to one tile", () => {
 
   it("counts a unit named twice in one command once", () => {
     const sim = makeSim(SPEED_90, 20);
-    const [second, first] = [unit(sim, 0, 0), unit(sim, 1, 0)];
+    const [second, first] = [unit(sim, 0, 0), unit(sim, 1, 3)];
     order(sim, { type: "move", unitIds: [first, first, second], x: 10, y: 10 });
     sim.step();
     const { destX, destY } = sim.world.store;

@@ -1,5 +1,5 @@
 import { Occupancy, stepOrigin } from "./avoidance";
-import { DeadlockBreaker } from "./deadlock";
+import { BlockPolicy, Verdict } from "./blocking";
 import { ONE, fmul, fromInt, fsqrt, toInt } from "./fixed";
 import { NEAREST_FREE_RADIUS } from "./goals";
 import { findNearestFree } from "./nearestFree";
@@ -11,21 +11,18 @@ import type { World } from "./world";
 
 const SQRT_TWO = fsqrt(fromInt(2));
 const SQRT_HALF = fsqrt(ONE >> 1);
-const BLOCK_PATIENCE = 3;
-const MAX_REPATHS = 4;
-const GIVE_UP_TICKS = 1200;
 export const PLANS_PER_TICK = 8;
 
 class Mover {
   private plansLeft = PLANS_PER_TICK;
-  private readonly breaker: DeadlockBreaker;
+  private readonly policy: BlockPolicy;
 
   constructor(
     private readonly world: World,
     private readonly occupancy: Occupancy,
     private readonly speeds: Int32Array,
   ) {
-    this.breaker = new DeadlockBreaker(world, occupancy);
+    this.policy = new BlockPolicy(world, occupancy);
   }
 
   update(id: number): void {
@@ -33,7 +30,10 @@ class Mover {
   }
 
   private speedOf(id: number): number {
-    return this.speeds.at(this.world.store.def[id]) ?? 0;
+    const def = this.world.store.def[id];
+    const speed = def >= 0 ? this.speeds[def] : undefined;
+    if (speed === undefined) throw new Error(`def ${String(def)} has no entry in the speed table`);
+    return speed;
   }
 
   private run(id: number, budget: number): void {
@@ -113,18 +113,7 @@ class Mover {
   }
 
   private onBlocked(id: number, obstacle: Point): boolean {
-    const { store, paths } = this.world;
-    store.blockedTicks[id]++;
-    const waited = store.blockedTicks[id];
-    if (waited >= GIVE_UP_TICKS) return this.finish(id);
-    if (waited % BLOCK_PATIENCE !== 0) return false;
-    const owner = this.occupancy.ownerAt(obstacle.x, obstacle.y);
-    if (this.occupancy.isParked(owner)) {
-      if (store.repaths[id] >= MAX_REPATHS) return this.finish(id);
-      store.repaths[id]++;
-      paths.clear(id);
-    } else this.breaker.breakRing(id);
-    return false;
+    return this.policy.resolve(id, obstacle) === Verdict.GiveUp ? this.finish(id) : false;
   }
 
   private travel(id: number, budget: number): number {
