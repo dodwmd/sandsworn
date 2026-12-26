@@ -4,6 +4,7 @@ import { createDefLookup, EntityKind, type DefLookup, type DefTables } from "../
 import { installEconomy } from "../../../src/sim/economy";
 import { economyTables } from "../../../src/sim/economyTables";
 import { fromInt } from "../../../src/sim/fixed";
+import { footprintTable } from "../../../src/sim/footprints";
 import { installMovement } from "../../../src/sim/movement";
 import { Sim } from "../../../src/sim/tick";
 import { defSpeedTable } from "../../../src/sim/unitSpeeds";
@@ -95,7 +96,7 @@ export function makeEconomySim({ harvest, movement = true, size = 24 }: SimOptio
   const tables = harvest ? tablesFor(harvest) : TABLES;
   const defs = harvest ? createDefLookup(tables) : DEFS;
   const sim = new Sim(createWorld({ width: size, height: size, seed: 3, players: players() }));
-  if (movement) installMovement(sim, defSpeedTable(tables, defs));
+  if (movement) installMovement(sim, defSpeedTable(tables, defs), footprintTable(tables, defs));
   installEconomy(sim, economyTables(tables, defs));
   return sim;
 }
