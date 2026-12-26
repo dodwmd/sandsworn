@@ -6,7 +6,7 @@
 
 ## Commands
 - `make run`: run at the printed local URL.
-- `make test`: run unit, data, UI and perf tests.
+- `make test`: Run unit, data, perf and UI tests.
 - `make quality`: typecheck, lint, format, dependency, dead-code and duplication checks.
 - `make build`: typecheck and production build.
 

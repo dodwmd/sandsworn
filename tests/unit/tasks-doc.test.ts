@@ -8,12 +8,15 @@ interface Task {
   id: string;
   done: boolean;
   paths: string[];
+  note: string | undefined;
 }
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const TASKS_FILE = resolve(REPO_ROOT, "specs/001-first-level-vertical-slice/tasks.md");
 const CHECKBOX_LINE = /^\s*[-*+]\s+\[/;
 const TASK_LINE = /^- \[([ xX])\] (T\d+[a-z]?) (.*)$/;
+const TRAILING_NOTE = /\(([^()]*)\)\s*$/;
+const PENDING_WORD = /\bpending\b/i;
 const CODE_SPAN = /`([^`]+)`/g;
 const PATH_LIKE = /^[\w./-]+$/;
 const FILE_EXTENSION = /\.(ts|tsx|js|json|md|html|css|glb|blend|ya?ml)$/;
@@ -42,7 +45,9 @@ function parseTasks(markdown: string): Task[] {
   for (const line of markdown.split("\n")) {
     const match = TASK_LINE.exec(line);
     if (match !== null) {
-      tasks.push({ id: match[2], done: match[1] !== " ", paths: pathsIn(match[3]) });
+      const text = match[3];
+      const note = TRAILING_NOTE.exec(text)?.[1];
+      tasks.push({ id: match[2], done: match[1] !== " ", paths: pathsIn(text), note });
     } else if (CHECKBOX_LINE.test(line)) {
       malformed.push(line);
     }
@@ -61,10 +66,16 @@ function duplicatedIds(tasks: Task[]): string[] {
   return [...duplicates];
 }
 
-function finishedButUnticked(tasks: Task[], root: string): string[] {
+function unnotedPartialTasks(tasks: Task[], root: string): string[] {
   return tasks
-    .filter((task) => !task.done && task.paths.length > 0)
+    .filter((task) => !task.done && task.paths.length > 0 && task.note === undefined)
     .filter((task) => task.paths.every((path) => existsSync(resolve(root, path))))
+    .map((task) => task.id);
+}
+
+function tickedWithPendingNote(tasks: Task[]): string[] {
+  return tasks
+    .filter((task) => task.done && PENDING_WORD.test(task.note ?? ""))
     .map((task) => task.id);
 }
 
@@ -156,6 +167,14 @@ describe("tasks.md", () => {
   it("only ticks tasks whose referenced files exist", () => {
     expect(missingPaths(tasks, REPO_ROOT)).toEqual([]);
   });
+
+  it("notes what is pending on every unticked task whose files all exist", () => {
+    expect(unnotedPartialTasks(tasks, REPO_ROOT)).toEqual([]);
+  });
+
+  it("leaves no pending note on a ticked task", () => {
+    expect(tickedWithPendingNote(tasks)).toEqual([]);
+  });
 });
 
 describe("missingPaths", () => {
@@ -188,16 +207,31 @@ describe("missingPaths", () => {
   it("accepts an unticked task whose notes name only issues", () => {
     const tasks = parseTasks("- [ ] T001 `src/sim/absent.ts` (pending; #14)");
     expect(missingPaths(tasks, root)).toEqual([]);
-    expect(finishedButUnticked(tasks, root)).toEqual([]);
+    expect(unnotedPartialTasks(tasks, root)).toEqual([]);
   });
 
-  it("reports an unticked task whose every path exists as finished but unticked", () => {
+  it("reports an unticked task with every path present and no note", () => {
     const tasks = parseTasks("- [ ] T001 `src/sim/present.ts`, `present.ts`");
-    expect(finishedButUnticked(tasks, root)).toEqual(["T001"]);
+    expect(unnotedPartialTasks(tasks, root)).toEqual(["T001"]);
+  });
+
+  it("accepts an unticked task with every path present and a note", () => {
+    const tasks = parseTasks("- [ ] T001 `src/sim/present.ts` (wiring pending)");
+    expect(unnotedPartialTasks(tasks, root)).toEqual([]);
   });
 
   it("does not report an unticked task with a missing path", () => {
     const tasks = parseTasks("- [ ] T001 `src/sim/present.ts`, `absent.ts`");
-    expect(finishedButUnticked(tasks, root)).toEqual([]);
+    expect(unnotedPartialTasks(tasks, root)).toEqual([]);
+  });
+
+  it("reports a ticked task whose note says pending", () => {
+    const tasks = parseTasks("- [x] T001 `src/sim/present.ts` (wiring pending)");
+    expect(tickedWithPendingNote(tasks)).toEqual(["T001"]);
+  });
+
+  it("accepts a ticked task without a pending note", () => {
+    const tasks = parseTasks("- [x] T001 `src/sim/present.ts` (done in #5)\n- [x] T002 plain");
+    expect(tickedWithPendingNote(tasks)).toEqual([]);
   });
 });
