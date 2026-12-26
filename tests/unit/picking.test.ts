@@ -42,6 +42,7 @@ describe("rayGroundCell", () => {
 
   it("returns null for a ray that starts below the ground", () => {
     expect(rayGroundCell({ x: 1, y: -2, z: 1 }, { x: 0, y: -1, z: 0 }, 10, 10)).toBeNull();
+    expect(rayGroundCell({ x: 1, y: -2, z: 1 }, { x: 0, y: 1, z: 0 }, 10, 10)).toBeNull();
   });
 });
 
@@ -97,21 +98,21 @@ describe("boxSelect", () => {
     expect(boxSelect(points, { x0: 500, y0: 500, x1: 501, y1: 501 })).toEqual([]);
   });
 
-  it("treats a wide-but-short or tall-but-narrow rect as a box", () => {
-    const spread: ScreenPoint[] = [
-      { id: 1, sx: 10, sy: 51, owner: 0 },
-      { id: 2, sx: 90, sy: 51, owner: 0 },
-      { id: 3, sx: 51, sy: 10, owner: 0 },
-      { id: 4, sx: 51, sy: 90, owner: 0 },
-    ];
-    expect(boxSelect(spread, { x0: 0, y0: 50, x1: 100, y1: 52 })).toEqual([1, 2]);
-    expect(boxSelect(spread, { x0: 50, y0: 0, x1: 52, y1: 100 })).toEqual([3, 4]);
-  });
-
-  it("switches from click to box exactly at the default drag threshold", () => {
-    const nearby: ScreenPoint[] = [{ id: 1, sx: 210, sy: 202, owner: 0 }];
-    expect(boxSelect(nearby, { x0: 200, y0: 200, x1: 204, y1: 204 })).toEqual([]);
-    expect(boxSelect(nearby, { x0: 200, y0: 200, x1: 203.5, y1: 203.5 })).toEqual([1]);
+  it.each([
+    { width: 4, height: 4, mode: "box" },
+    { width: 4, height: 1, mode: "box" },
+    { width: 1, height: 4, mode: "box" },
+    { width: 3.5, height: 4, mode: "box" },
+    { width: 4, height: 3.5, mode: "box" },
+    { width: 100, height: 2, mode: "box" },
+    { width: 2, height: 100, mode: "box" },
+    { width: 3.5, height: 3.5, mode: "click" },
+    { width: 3.5, height: 1, mode: "click" },
+    { width: 1, height: 3.5, mode: "click" },
+  ])("treats a $width x $height rect as a $mode", ({ width, height, mode }) => {
+    const outsideButNearCenter: ScreenPoint[] = [{ id: 1, sx: 205, sy: 196, owner: 0 }];
+    const rect = { x0: 200, y0: 200, x1: 200 + width, y1: 200 + height };
+    expect(boxSelect(outsideButNearCenter, rect)).toEqual(mode === "click" ? [1] : []);
   });
 
   it("uses the default click tolerance when none is given", () => {
@@ -124,12 +125,25 @@ describe("boxSelect", () => {
     expect(boxSelect(at(12.5), tiny)).toEqual([]);
   });
 
-  it("includes points lying exactly on the box edge", () => {
-    const edge: ScreenPoint[] = [
-      { id: 1, sx: 10, sy: 50, owner: 0 },
-      { id: 2, sx: 90, sy: 90, owner: 0 },
-      { id: 3, sx: 91, sy: 50, owner: 0 },
-    ];
-    expect(boxSelect(edge, { x0: 10, y0: 10, x1: 90, y1: 90 })).toEqual([1, 2]);
+  it.each([
+    { edge: "x0", sx: 10, sy: 50 },
+    { edge: "x1", sx: 90, sy: 50 },
+    { edge: "y0", sx: 50, sy: 20 },
+    { edge: "y1", sx: 50, sy: 80 },
+  ])("includes a point lying exactly on the $edge edge", ({ sx, sy }) => {
+    expect(boxSelect([{ id: 1, sx, sy, owner: 0 }], { x0: 10, y0: 20, x1: 90, y1: 80 })).toEqual([
+      1,
+    ]);
+  });
+
+  it.each([
+    { edge: "x0", sx: 9, sy: 50 },
+    { edge: "x1", sx: 91, sy: 50 },
+    { edge: "y0", sx: 50, sy: 19 },
+    { edge: "y1", sx: 50, sy: 81 },
+  ])("excludes a point just outside the $edge edge", ({ sx, sy }) => {
+    expect(boxSelect([{ id: 1, sx, sy, owner: 0 }], { x0: 10, y0: 20, x1: 90, y1: 80 })).toEqual(
+      [],
+    );
   });
 });
