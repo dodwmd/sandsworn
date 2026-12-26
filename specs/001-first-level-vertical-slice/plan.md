@@ -72,6 +72,7 @@ src/
 │   ├── terrain.ts fog.ts spatial.ts pathfinding.ts avoidance.ts
 │   ├── economy.ts production.ts placement.ts power.ts combat.ts orders.ts
 │   ├── wyrm.ts vibration.ts lifter.ts storm.ts victory.ts
+├── shared/         # import-free constants shared by sim, render and ui (fog state codes)
 ├── ai/             # enemy AI (reads snapshot, emits commands)
 ├── worker/         # sim.worker.ts: owns World, 20 Hz loop, message protocol (commands in, snapshots out)
 ├── data/           # factions.json units.json structures.json levels/*.json story/*.json schema.ts loader.ts
@@ -85,5 +86,7 @@ public/models/      # GLB assets
 assets/             # Blender sources + README
 ```
 
-**Structure Decision**: Single Vite project. The `sim`, `ai` and `worker` logic directories are forbidden from
-importing `render` or `ui` (enforced by a lint-style test scanning imports).
+**Structure Decision**: Single Vite project. The `sim` and `ai` logic directories are forbidden from
+importing `render`, `ui`, `game`, `worker` or Babylon (enforced by dependency-cruiser and the ESLint purity block, run by `make deps` and `make lint` and checked by purityLint.test.ts and layerRules.test.ts; ESLint does not yet cover `worker`, tracked in #113). The `shared` directory holds
+import-free constants and is held to the same purity rules as the sim, under the `shared-is-neutral` rule
+(no layer or Babylon imports).
