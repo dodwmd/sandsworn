@@ -44,6 +44,18 @@ export class SimClient {
     this.pending = [];
   }
 
+  pause(): void {
+    this.transport.postMessage({ type: "control", action: "pause" });
+  }
+
+  resume(): void {
+    this.transport.postMessage({ type: "control", action: "resume" });
+  }
+
+  setSpeed(multiplier: number): void {
+    this.transport.postMessage({ type: "control", action: "speed", value: multiplier });
+  }
+
   onSnapshot(listener: SnapshotListener): void {
     this.listeners.push(listener);
   }
