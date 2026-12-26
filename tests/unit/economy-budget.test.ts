@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PATIENCE_TICKS, POLL_TICKS } from "../../src/sim/harvestGiveUp";
 import { HarvestState } from "../../src/sim/harvestState";
 import { fromInt } from "../../src/sim/fixed";
 import { Order } from "../../src/sim/orderState";
@@ -137,24 +136,6 @@ describe("the retry budget restarts at every new leg", () => {
     expect(store.retries[harvester]).toBe(0);
   });
 
-  it("goes idle with its cargo when the dock budget is spent and no patience is left", () => {
-    const { sim, harvester } = started(CAPACITY);
-    sim.world.store.timer[harvester] = 0;
-    sim.world.store.retries[harvester] = 3;
-    sim.world.store.order[harvester] = Order.Idle;
-    sim.step();
-    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
-  });
-
-  it("waits when the dock budget is spent and patience is left", () => {
-    const { sim, harvester } = started(CAPACITY);
-    sim.world.store.retries[harvester] = 3;
-    sim.world.store.order[harvester] = Order.Idle;
-    sim.step();
-    expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
-    expect(sim.world.store.retries[harvester]).toBe(0);
-  });
-
   it("goes home with its cargo when the glint budget is spent", () => {
     const { sim, harvester } = started(5, true);
     sim.world.store.retries[harvester] = 3;
@@ -193,28 +174,6 @@ describe("the retry budget restarts at every new leg", () => {
   });
 });
 
-describe("the patience timer", () => {
-  it("is full when the trip home begins", () => {
-    const sim = makeEconomySim({ movement: false });
-    spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
-    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
-    sim.world.store.cargo[harvester] = CAPACITY;
-    order(sim, [harvester]);
-    sim.step();
-    expect(sim.world.store.timer[harvester]).toBe(PATIENCE_TICKS);
-  });
-
-  it("is not spent while the harvester travels", () => {
-    const sim = makeEconomySim({ harvesterSpeed: 200 });
-    spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
-    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
-    sim.world.store.cargo[harvester] = CAPACITY;
-    order(sim, [harvester]);
-    runTicks(sim, 5);
-    expect(sim.world.store.timer[harvester]).toBe(PATIENCE_TICKS);
-  });
-});
-
 describe("a failed route to a reachable glint cell waits for a free approach", () => {
   function failedAtField(cargo = 0): { sim: Sim; harvester: number } {
     const sim = makeEconomySim({ movement: false });
@@ -236,45 +195,25 @@ describe("a failed route to a reachable glint cell waits for a free approach", (
     expect(sim.world.store.retries[harvester]).toBe(0);
   });
 
-  it("tries the cell again at the next poll", () => {
+  it("tries the cell again when the poll timer falls due", () => {
     const { sim, harvester } = failedAtField();
-    sim.world.store.timer[harvester] = POLL_TICKS + 1;
+    sim.world.store.timer[harvester] = 1;
     sim.step();
     expect(stateOf(sim, harvester)).toBe(HarvestState.ToGlint);
     expect(sim.world.store.order[harvester]).toBe(Order.Move);
   });
 
-  it("does not try again between polls", () => {
+  it("does not try again before the poll timer falls due", () => {
     const { sim, harvester } = failedAtField();
-    sim.world.store.timer[harvester] = POLL_TICKS + 3;
+    sim.world.store.timer[harvester] = 3;
     sim.step();
     expect(stateOf(sim, harvester)).toBe(HarvestState.WaitingForCell);
   });
 
-  it("goes idle when its patience runs out without cargo", () => {
-    const { sim, harvester } = failedAtField();
-    sim.world.store.timer[harvester] = 1;
-    sim.step();
-    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
-  });
-
-  it("takes its cargo home when its patience runs out", () => {
+  it("keeps its cargo and its place in line while it waits", () => {
     const { sim, harvester } = failedAtField(5);
-    sim.world.store.timer[harvester] = 1;
-    sim.step();
-    expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
-    expect(sim.world.store.timer[harvester]).toBe(PATIENCE_TICKS);
-  });
-
-  it("gives up at once when patience is already spent", () => {
-    const sim = makeEconomySim({ movement: false });
-    sim.world.grid.setGlint(6, 2, 100);
-    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
-    order(sim, [harvester]);
-    sim.step();
-    sim.world.store.timer[harvester] = 0;
-    sim.world.store.order[harvester] = Order.Idle;
-    sim.step();
-    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
+    runTicks(sim, 2000);
+    expect(sim.world.store.cargo[harvester]).toBe(5);
+    expect(stateOf(sim, harvester)).not.toBe(HarvestState.Idle);
   });
 });

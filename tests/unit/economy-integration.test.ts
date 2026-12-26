@@ -146,11 +146,11 @@ describe("a harvester parked in a corridor", () => {
     return { sim, blocker, follower };
   }
 
-  it("makes the follower give up and idle instead of looping forever", () => {
+  it("makes the follower give up and wait instead of looping forever", () => {
     const { sim, blocker, follower } = corridor();
     order(sim, [follower], 22, 4);
     runTicks(sim, 80);
-    expect(stateOf(sim, follower)).toBe(HarvestState.Idle);
+    expect(stateOf(sim, follower)).toBe(HarvestState.WaitingForCell);
     expect(sim.world.store.order[follower]).toBe(Order.Idle);
     expect(toInt(sim.world.store.x[follower])).toBe(11);
     expect(stateOf(sim, blocker)).toBe(HarvestState.Idle);
@@ -167,7 +167,7 @@ describe("a harvester parked in a corridor", () => {
 });
 
 describe("system order", () => {
-  it("sees an unreachable goal in the same tick the mover gives up", () => {
+  it("sees the failed route in the same tick the mover gives up", () => {
     const sim = makeEconomySim();
     sim.world.grid.setGlint(20, 5, 100);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [5, 5]);
@@ -185,6 +185,6 @@ describe("system order", () => {
     }
     order(sim, [harvester], 20, 5);
     sim.step();
-    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.WaitingForCell);
   });
 });

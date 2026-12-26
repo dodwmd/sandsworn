@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EntityStore } from "../../src/sim/entities";
-import {
-  HarvestGiveUp,
-  MAX_RETRIES,
-  PATIENCE_TICKS,
-  POLL_TICKS,
-} from "../../src/sim/harvestGiveUp";
+import { HarvestGiveUp, MAX_RETRIES, POLL_TICKS } from "../../src/sim/harvestGiveUp";
 
 function setup(): { store: EntityStore; policy: HarvestGiveUp; id: number } {
   const store = new EntityStore(4);
@@ -13,8 +8,8 @@ function setup(): { store: EntityStore; policy: HarvestGiveUp; id: number } {
 }
 
 describe("the policy constants", () => {
-  it("allow three re-picks, 1200 ticks of patience and a poll every 10 ticks", () => {
-    expect([MAX_RETRIES, PATIENCE_TICKS, POLL_TICKS]).toEqual([3, 1200, 10]);
+  it("allow three re-picks and a poll every 10 ticks", () => {
+    expect([MAX_RETRIES, POLL_TICKS]).toEqual([3, 10]);
   });
 });
 
@@ -47,49 +42,36 @@ describe("the failure ledger", () => {
     expect(policy.recordFailure(id, 1)).toBe(false);
   });
 
-  it("starts a leg with no failures and full patience", () => {
+  it("starts a leg with no failures", () => {
     const { store, policy, id } = setup();
     policy.recordFailure(id, 3);
-    store.timer[id] = 4;
     policy.startLeg(id);
     expect(policy.failedTargets(id)).toEqual([]);
     expect(store.retries[id]).toBe(0);
-    expect(store.timer[id]).toBe(PATIENCE_TICKS);
-  });
-
-  it("restarts the budget without refilling the patience", () => {
-    const { store, policy, id } = setup();
-    policy.recordFailure(id, 3);
-    store.timer[id] = 42;
-    policy.restartBudget(id);
-    expect(store.retries[id]).toBe(0);
-    expect(store.timer[id]).toBe(42);
   });
 });
 
-describe("patience", () => {
-  it("is spent one tick at a time and reports a poll on every interval", () => {
-    const { store, policy, id } = setup();
-    store.timer[id] = 2 * POLL_TICKS + 1;
-    expect(policy.spendPatience(id)).toBe("poll");
-    expect(policy.spendPatience(id)).toBe("holding");
-    store.timer[id] = POLL_TICKS + 1;
-    expect(policy.spendPatience(id)).toBe("poll");
+describe("the wait timer", () => {
+  it("falls due once per poll interval", () => {
+    const { policy, id } = setup();
+    policy.beginWait(id);
+    const due = Array.from({ length: 2 * POLL_TICKS }, () => policy.pollDue(id));
+    expect(due.indexOf(true)).toBe(POLL_TICKS - 1);
+    expect(due.lastIndexOf(true)).toBe(2 * POLL_TICKS - 1);
+    expect(due.filter(Boolean)).toHaveLength(2);
   });
 
-  it("expires when the timer reaches zero", () => {
+  it("starts a full interval when a wait begins", () => {
     const { store, policy, id } = setup();
-    store.timer[id] = 2;
-    expect(policy.spendPatience(id)).toBe("holding");
-    expect(policy.spendPatience(id)).toBe("expired");
-    expect(store.timer[id]).toBe(0);
+    store.timer[id] = 3;
+    policy.beginWait(id);
+    expect(store.timer[id]).toBe(POLL_TICKS);
   });
 
-  it("is available while the timer is above zero", () => {
+  it("falls due when the timer is already spent", () => {
     const { store, policy, id } = setup();
-    store.timer[id] = 1;
-    expect(policy.hasPatience(id)).toBe(true);
     store.timer[id] = 0;
-    expect(policy.hasPatience(id)).toBe(false);
+    expect(policy.pollDue(id)).toBe(true);
+    expect(store.timer[id]).toBe(POLL_TICKS);
   });
 });

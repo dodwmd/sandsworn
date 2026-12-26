@@ -1,5 +1,6 @@
 import type { Command, RejectReason } from "./commands";
 import { dockTileFor, touchesFootprint, type DockContext } from "./economyDock";
+import { isWalledOff } from "./economyReach";
 import {
   REACH,
   nearestGlint,
@@ -65,6 +66,9 @@ class Economy {
       case HarvestState.Waiting:
         this.waitForFreeDock(id);
         break;
+      case HarvestState.WaitingForCell:
+        this.waitForFreeCell(id);
+        break;
       default:
         break;
     }
@@ -125,12 +129,37 @@ class Economy {
   }
 
   private onFailedRoute(id: number): void {
-    const { grid } = this.world;
+    if (this.world.store.state[id] === HarvestState.ToRefinery) this.onFailedDock(id);
+    else this.onFailedGlint(id);
+  }
+
+  private onFailedDock(id: number): void {
     const cell = this.cellOf(id);
-    const hasBudget = this.giveUp.recordFailure(id, grid.idx(cell.x, cell.y));
-    if (this.world.store.state[id] === HarvestState.ToRefinery) this.redock(id, hasBudget);
-    else if (hasBudget) this.retargetGlint(id);
-    else this.noGlintLeft(id);
+    const hasBudget = this.giveUp.recordFailure(id, this.world.grid.idx(cell.x, cell.y));
+    this.redock(id, hasBudget);
+  }
+
+  private onFailedGlint(id: number): void {
+    const cell = this.cellOf(id);
+    if (!isWalledOff(this.dockContext, tileOf(this.world, id), cell)) this.waitForCell(id);
+    else if (this.giveUp.recordFailure(id, this.world.grid.idx(cell.x, cell.y))) {
+      this.retargetGlint(id);
+    } else this.noGlintLeft(id);
+  }
+
+  private waitForCell(id: number): void {
+    if (!this.giveUp.hasPatience(id)) {
+      this.noGlintLeft(id);
+      return;
+    }
+    issueStop(this.world, id);
+    this.world.store.state[id] = HarvestState.WaitingForCell;
+  }
+
+  private waitForFreeCell(id: number): void {
+    const patience = this.giveUp.spendPatience(id);
+    if (patience === "expired") this.noGlintLeft(id);
+    else if (patience === "poll") this.retargetGlint(id);
   }
 
   private redock(id: number, hasBudget: boolean): void {

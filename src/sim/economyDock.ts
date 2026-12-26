@@ -12,7 +12,7 @@ export interface DockContext {
   readonly footprints: readonly Footprint[];
 }
 
-function keyOf(world: World, tile: Point): number {
+export function keyOf(world: World, tile: Point): number {
   return world.grid.idx(tile.x, tile.y);
 }
 
@@ -35,7 +35,7 @@ function surroundings(world: World, origin: Point, size: Footprint): Point[] {
   return tiles;
 }
 
-function tilesHeldBy(
+export function tilesHeldBy(
   world: World,
   footprints: readonly Footprint[],
   harvester: number,

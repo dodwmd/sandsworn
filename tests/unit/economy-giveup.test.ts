@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
-import { PATIENCE_TICKS, POLL_TICKS } from "../../src/sim/harvestGiveUp";
 import { HarvestState } from "../../src/sim/harvestState";
 import type { Sim } from "../../src/sim/tick";
 import { despawnEntity } from "../../src/sim/world";
@@ -123,19 +122,15 @@ describe("a harvester whose dock tile is taken re-picks another ring tile", () =
     expect(retriesUsed(sim, harvester)).toBe(0);
   });
 
-  it("goes idle exactly when its patience is spent", () => {
+  it("keeps waiting however long the ring stays held", () => {
     const sim = makeEconomySim({ harvesterSpeed: 200 });
     spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
     for (const tile of RING) spawnAt(sim, TANK_DEF, 0, tile);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester], 0, 0);
-    sim.step();
+    runTicks(sim, 5000);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
-    runTicks(sim, PATIENCE_TICKS - 2);
-    expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
-    sim.step();
-    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
     expect(cargoOf(sim, harvester)).toBe(CAPACITY);
   });
 
@@ -153,7 +148,7 @@ describe("a harvester whose dock tile is taken re-picks another ring tile", () =
     expect(suppliesOf(sim)).toBe(START_SUPPLIES + CAPACITY * CREDITS_PER_UNIT);
   });
 
-  it("looks for a free tile only every poll interval while it waits", () => {
+  it("looks for a free tile only when the poll timer falls due", () => {
     const sim = makeEconomySim({ harvesterSpeed: 200 });
     spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
     const tanks = RING.map((tile) => spawnAt(sim, TANK_DEF, 0, tile));
@@ -161,11 +156,10 @@ describe("a harvester whose dock tile is taken re-picks another ring tile", () =
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester], 0, 0);
     sim.step();
-    sim.world.store.timer[harvester] = 3 * POLL_TICKS + 5;
+    sim.world.store.timer[harvester] = 5;
     despawnEntity(sim.world, tanks[0]);
     runTicks(sim, 4);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
-    sim.world.store.timer[harvester] = POLL_TICKS + 1;
     sim.step();
     expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
   });
