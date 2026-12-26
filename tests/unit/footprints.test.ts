@@ -39,19 +39,6 @@ describe("footprintTable", () => {
   });
 });
 
-describe("footprintAt", () => {
-  it("fails loudly for a def outside the table", () => {
-    const table = footprintTable(shipped, lookup);
-    expect(() => footprintAt(table, table.length)).toThrow("no footprint entry for def");
-    expect(() => footprintAt(table, -1)).toThrow("no footprint entry for def");
-  });
-
-  it("returns the entry at the def index", () => {
-    const table = footprintTable(shipped, lookup);
-    expect(footprintAt(table, 0)).toEqual(structures[0].footprint);
-  });
-});
-
 describe("structureFootprint", () => {
   it("fails loudly for an index no structure owns", () => {
     expect(() => structureFootprint(lookup, 9999)).toThrow("no structure def at index");
@@ -122,6 +109,11 @@ describe("a structure entity whose def index belongs to a unit", () => {
 });
 
 describe("footprintAt", () => {
+  it("returns the entry at the def index", () => {
+    const table = footprintTable(shipped, lookup);
+    expect(footprintAt(table, 0)).toEqual(structures[0].footprint);
+  });
+
   it("refuses a fractional, a negative and an out-of-range def", () => {
     const table = footprintTable(shipped, lookup);
     for (const def of [1.5, -1, table.length]) {

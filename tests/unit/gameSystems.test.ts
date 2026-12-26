@@ -7,6 +7,7 @@ import { installGameSystems } from "../../src/sim/gameSystems";
 import { Sim } from "../../src/sim/tick";
 import { createWorld } from "../../src/sim/world";
 import { spawnShipped, withUnitBuildTime } from "./support/shippedData";
+import { footprintRect, inside } from "./support/yardFixture";
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
@@ -81,4 +82,24 @@ describe("installGameSystems", () => {
       }).toEqual(SPAWN_AFTER_MOVEMENT);
     },
   );
+
+  it("keeps a marching unit off every tile of a multi-tile structure", () => {
+    const sim = newSim();
+    const barracks = footprintRect("barracks", 10, 10);
+    expect(barracks.w * barracks.h).toBeGreaterThan(1);
+    place(sim, "barracks", barracks.x, barracks.y);
+    const walker = place(sim, "infantry", barracks.x - 4, barracks.y + 1);
+    sim.submit(
+      { type: "move", unitIds: [walker], x: barracks.x + barracks.w + 3, y: barracks.y + 1 },
+      0,
+    );
+    for (let tick = 0; tick < TICK_LIMIT; tick++) {
+      sim.step();
+      const at = { x: toInt(sim.world.store.x[walker]), y: toInt(sim.world.store.y[walker]) };
+      expect(inside(barracks, at.x, at.y), `tick ${String(tick)} at ${JSON.stringify(at)}`).toBe(
+        false,
+      );
+    }
+    expect(toInt(sim.world.store.x[walker])).toBe(barracks.x + barracks.w + 3);
+  });
 });

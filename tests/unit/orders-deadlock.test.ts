@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { Order } from "../../src/sim/orderState";
-import { assertNoSharedTiles, makeSim, order, tile, unit } from "./support/orderFixture";
+import {
+  IMMOBILE_UNIT_DEF,
+  assertNoSharedTiles,
+  makeSim,
+  order,
+  tile,
+  unit,
+} from "./support/orderFixture";
 import type { Sim } from "../../src/sim/tick";
 
 function heldRow(sim: Sim, row: number, from: number, to: number): void {
@@ -108,7 +115,7 @@ describe("deadlock breaking", () => {
     const sim = makeSim();
     const walker = unit(sim, 0, 0);
     const spent = unit(sim, 1, 0);
-    sim.world.store.def[spent] = 1;
+    sim.world.store.def[spent] = IMMOBILE_UNIT_DEF;
     sendAlong(sim, spent, [{ x: 0, y: 0 }]);
     sim.world.paths.advance(spent);
     sendAlong(sim, walker, [{ x: 1, y: 0 }]);
@@ -125,7 +132,7 @@ describe("deadlock breaking", () => {
     heldRow(sim, 6, 0, 9);
     const lead = unit(sim, 5, 5);
     const follower = unit(sim, 4, 5);
-    sim.world.store.def[lead] = 0;
+    sim.world.store.def[lead] = IMMOBILE_UNIT_DEF;
     order(sim, { type: "move", unitIds: [lead], x: 9, y: 5 });
     order(sim, { type: "move", unitIds: [follower], x: 8, y: 5 });
     for (let tick = 0; tick < 40; tick++) sim.step();

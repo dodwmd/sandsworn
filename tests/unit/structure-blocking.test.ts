@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { EntityKind } from "../../src/sim/defs";
-import { fromInt } from "../../src/sim/fixed";
+import { fromInt, toInt } from "../../src/sim/fixed";
 import type { Footprint } from "../../src/sim/footprints";
 import { assignDistinctGoals } from "../../src/sim/goals";
 import type { Point } from "../../src/sim/pathfinding";
 import { createWorld, spawnEntity } from "../../src/sim/world";
+import { STRUCTURE_DEF, UNIT_DEF } from "./support/orderFixture";
 import { hashWorld } from "../../src/sim/hash";
 import { Order } from "../../src/sim/orderState";
 import type { Sim } from "../../src/sim/tick";
-import { toInt } from "../../src/sim/fixed";
 import {
   footprintRect,
   infantry,
@@ -245,7 +245,7 @@ const OFF_DIAGONAL: readonly OffDiagonalCase[] = [
 function goalsAroundStructure({ size, anchor, target }: OffDiagonalCase): Point[] {
   const world = createWorld({ width: SIZE, height: SIZE, seed: 1, players: [] });
   spawnEntity(world, {
-    def: 0,
+    def: STRUCTURE_DEF,
     kind: EntityKind.structure,
     owner: 0,
     x: fromInt(anchor.x),
@@ -254,7 +254,7 @@ function goalsAroundStructure({ size, anchor, target }: OffDiagonalCase): Point[
   });
   const ids = Array.from({ length: GROUP }, (_, index) =>
     spawnEntity(world, {
-      def: 1,
+      def: UNIT_DEF,
       kind: EntityKind.unit,
       owner: 0,
       x: fromInt(index),
