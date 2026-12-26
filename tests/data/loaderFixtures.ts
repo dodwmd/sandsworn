@@ -8,7 +8,13 @@ export interface RawData {
   story: RawList;
 }
 
-const weapon = { damage: 11, range: 5000, cooldown: 7, targets: ["ground"] };
+const weapon = {
+  damage: 11,
+  damageType: "small-arms",
+  range: 5000,
+  cooldown: 7,
+  targets: ["ground"],
+};
 export const kinds = ["briefing", "debrief-win", "debrief-lose"];
 
 function faction(id: string, color: string, extra: Raw = {}): Raw {
@@ -33,6 +39,7 @@ function structure(id: string, fn: string, cost: number, extra: Raw = {}): Raw {
     cost,
     buildTime: cost + 1,
     hp: cost + 100,
+    armour: "light",
     sight: 4000,
     power: -cost,
     requires: [],
@@ -50,6 +57,7 @@ export function unit(id: string, cls: string, cost: number, extra: Raw = {}): Ra
     cost,
     buildTime: cost + 2,
     hp: cost + 50,
+    armour: "light",
     speed: cost + 3,
     sight: cost + 4000,
     producedBy: ["barracks"],

@@ -9,6 +9,7 @@
  *                       glintFields.amount: whole resource units / carried units
  * - storm damage:       hit points per tick to anything inside the storm
  * - dir:                whole degrees, 0-359
+ * - damage multipliers: integer per-mille per damage type and armour class (damageMultipliers.json)
  * - modifiers:          integer per-mille (1100 = 110%, 1000 = 100%)
  * - wyrm.* (unit def):  ranges and radius in thousandths of a tile, speeds in thousandths of a tile per tick
  * - wyrms.params:       warningRange in thousandths of a tile
@@ -60,6 +61,8 @@ export const UnitClassSchema = z.enum(["infantry", "vehicle", "harvester", "air"
 export const StoryBeatKindSchema = z.enum(["briefing", "debrief-win", "debrief-lose"]);
 export const TerrainSchema = z.enum(["sand", "rock", "glint"]);
 export const WeaponTargetSchema = z.enum(["ground", "air", "structure"]);
+export const DamageTypeSchema = z.enum(["small-arms", "armour-piercing", "explosive"]);
+export const ArmourClassSchema = z.enum(["light", "heavy", "fortified"]);
 
 const WeaponTargetListSchema = z
   .array(WeaponTargetSchema)
@@ -70,6 +73,7 @@ const WeaponTargetListSchema = z
 
 export const WeaponDefSchema = z.strictObject({
   damage: positive,
+  damageType: DamageTypeSchema,
   range: positive,
   cooldown: positive,
   targets: WeaponTargetListSchema,
@@ -94,6 +98,7 @@ export const StructureDefSchema = z.strictObject({
   cost,
   buildTime,
   hp: hitPoints,
+  armour: ArmourClassSchema,
   sight: count,
   power: signedInt,
   requires: idList,
@@ -118,6 +123,7 @@ const UnitObjectSchema = z.strictObject({
   cost,
   buildTime,
   hp: hitPoints,
+  armour: ArmourClassSchema,
   speed: count,
   sight: count,
   weapon: WeaponDefSchema.optional(),
@@ -203,6 +209,8 @@ export const StormDefSchema = z.strictObject({
 export type FactionDef = z.infer<typeof FactionDefSchema>;
 export type StructureDef = z.infer<typeof StructureDefSchema>;
 export type UnitDef = z.infer<typeof UnitDefSchema>;
+export type DamageType = z.infer<typeof DamageTypeSchema>;
+export type ArmourClass = z.infer<typeof ArmourClassSchema>;
 export type WeaponDef = z.infer<typeof WeaponDefSchema>;
 export type LevelDef = z.infer<typeof LevelDefSchema>;
 export type StoryBeat = z.infer<typeof StoryBeatSchema>;

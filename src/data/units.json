@@ -5,11 +5,13 @@
     "class": "infantry",
     "cost": 100,
     "buildTime": 120,
-    "hp": 100,
+    "hp": 80,
+    "armour": "light",
     "speed": 60,
     "sight": 5000,
     "weapon": {
-      "damage": 10,
+      "damage": 6,
+      "damageType": "small-arms",
       "range": 4000,
       "cooldown": 12,
       "targets": ["ground", "structure"]
@@ -23,10 +25,12 @@
     "cost": 250,
     "buildTime": 200,
     "hp": 150,
+    "armour": "light",
     "speed": 180,
     "sight": 9000,
     "weapon": {
       "damage": 8,
+      "damageType": "small-arms",
       "range": 5000,
       "cooldown": 8,
       "targets": ["ground", "structure"]
@@ -39,11 +43,13 @@
     "class": "vehicle",
     "cost": 600,
     "buildTime": 400,
-    "hp": 500,
+    "hp": 550,
+    "armour": "heavy",
     "speed": 90,
     "sight": 7000,
     "weapon": {
-      "damage": 40,
+      "damage": 45,
+      "damageType": "armour-piercing",
       "range": 6000,
       "cooldown": 30,
       "targets": ["ground", "structure"]
@@ -56,13 +62,15 @@
     "class": "vehicle",
     "cost": 700,
     "buildTime": 450,
-    "hp": 200,
+    "hp": 300,
+    "armour": "heavy",
     "speed": 70,
     "sight": 7000,
     "weapon": {
-      "damage": 60,
+      "damage": 150,
+      "damageType": "explosive",
       "range": 12000,
-      "cooldown": 60,
+      "cooldown": 48,
       "targets": ["structure", "ground"]
     },
     "producedBy": ["factory"]
@@ -74,6 +82,7 @@
     "cost": 400,
     "buildTime": 400,
     "hp": 400,
+    "armour": "heavy",
     "speed": 80,
     "sight": 5000,
     "harvest": {
@@ -89,6 +98,7 @@
     "cost": 500,
     "buildTime": 350,
     "hp": 250,
+    "armour": "light",
     "speed": 200,
     "sight": 8000,
     "lift": {
@@ -103,6 +113,7 @@
     "cost": 0,
     "buildTime": 0,
     "hp": 3000,
+    "armour": "heavy",
     "speed": 0,
     "sight": 20000,
     "wyrm": {
@@ -120,11 +131,13 @@
     "class": "infantry",
     "cost": 160,
     "buildTime": 160,
-    "hp": 220,
+    "hp": 180,
+    "armour": "light",
     "speed": 50,
     "sight": 5000,
     "weapon": {
-      "damage": 14,
+      "damage": 9,
+      "damageType": "small-arms",
       "range": 4500,
       "cooldown": 14,
       "targets": ["ground", "structure"]
@@ -137,11 +150,13 @@
     "class": "vehicle",
     "cost": 900,
     "buildTime": 550,
-    "hp": 900,
+    "hp": 1100,
+    "armour": "heavy",
     "speed": 70,
     "sight": 7000,
     "weapon": {
-      "damage": 55,
+      "damage": 60,
+      "damageType": "armour-piercing",
       "range": 6500,
       "cooldown": 36,
       "targets": ["ground", "structure"]
@@ -154,11 +169,13 @@
     "class": "vehicle",
     "cost": 300,
     "buildTime": 180,
-    "hp": 120,
+    "hp": 130,
+    "armour": "light",
     "speed": 240,
     "sight": 9000,
     "weapon": {
-      "damage": 10,
+      "damage": 12,
+      "damageType": "small-arms",
       "range": 5000,
       "cooldown": 8,
       "targets": ["ground", "structure"]
@@ -172,10 +189,12 @@
     "cost": 140,
     "buildTime": 140,
     "hp": 70,
+    "armour": "light",
     "speed": 90,
     "sight": 8000,
     "weapon": {
-      "damage": 22,
+      "damage": 18,
+      "damageType": "armour-piercing",
       "range": 8000,
       "cooldown": 20,
       "targets": ["ground", "structure"]
