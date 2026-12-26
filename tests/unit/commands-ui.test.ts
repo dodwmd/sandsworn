@@ -13,10 +13,10 @@ import type { ClickTarget, SelectedUnit, UnitClass } from "../../src/ui/commands
 const ME = 1;
 type Kind = "infantry" | "harvester" | "air" | "vehicle";
 const presets: Record<Kind, Omit<SelectedUnit, "id" | "owner">> = {
-  infantry: { unitClass: "infantry", armed: true, lifts: false, harvests: false },
-  vehicle: { unitClass: "vehicle", armed: true, lifts: false, harvests: false },
-  harvester: { unitClass: "harvester", armed: false, lifts: false, harvests: true },
-  air: { unitClass: "air", armed: false, lifts: true, harvests: false },
+  infantry: { armed: true, lifts: false, harvests: false },
+  vehicle: { armed: true, lifts: false, harvests: false },
+  harvester: { armed: false, lifts: false, harvests: true },
+  air: { armed: false, lifts: true, harvests: false },
 };
 const unit = (
   id: number,
@@ -26,14 +26,12 @@ const unit = (
 ): SelectedUnit => ({ id, owner, ...presets[kind], ...traits });
 const ground = (x: number, y: number): ClickTarget => ({ kind: "ground", x, y });
 const glint = (x: number, y: number): ClickTarget => ({ kind: "glint", x, y });
-const entity = (id: number, owner: number, unitClass?: UnitClass, x = 6, y = 7): ClickTarget => ({
-  kind: "entity",
-  id,
-  owner,
-  unitClass,
-  x,
-  y,
-});
+const entity = (
+  id: number,
+  owner: number,
+  unitClass?: UnitClass,
+  cell: { x: number; y: number } = { x: 6, y: 7 },
+): ClickTarget => ({ kind: "entity", id, owner, unitClass, ...cell });
 
 describe("contextOrder", () => {
   it("moves the selection to a ground cell, ids sorted", () => {
@@ -90,7 +88,7 @@ describe("contextOrder", () => {
   });
 
   it("moves to an own structure or unit cell when right-clicked", () => {
-    expect(contextOrder([unit(1)], entity(20, ME, undefined, 9, 3), ME)).toEqual({
+    expect(contextOrder([unit(1)], entity(20, ME, undefined, { x: 9, y: 3 }), ME)).toEqual({
       type: "move",
       unitIds: [1],
       x: 9,
@@ -105,7 +103,9 @@ describe("contextOrder", () => {
   });
 
   it("returns nothing when the entity fallback has a bad cell or no own units", () => {
-    expect(contextOrder([unit(1)], entity(9, 2, undefined, 1.5, 2), ME)).toBeUndefined();
+    expect(
+      contextOrder([unit(1, "air")], entity(9, 2, undefined, { x: 1.5, y: 2 }), ME),
+    ).toBeUndefined();
     expect(contextOrder([unit(1, "infantry", 2)], entity(9, 2), ME)).toBeUndefined();
   });
 

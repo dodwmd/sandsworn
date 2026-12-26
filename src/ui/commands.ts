@@ -1,32 +1,45 @@
 import type { UnitDef } from "../data/schema";
-import type { GameCommand } from "../game/protocol";
+import type { Cell } from "../render/picking";
 
 export type UnitClass = UnitDef["class"];
 
 export interface SelectedUnit {
   readonly id: number;
   readonly owner: number;
-  readonly unitClass: UnitClass;
+  readonly armed: boolean;
+  readonly lifts: boolean;
+  readonly harvests: boolean;
 }
 
-export interface Cell {
-  readonly x: number;
-  readonly y: number;
-}
+type EntityTarget = Cell & {
+  readonly kind: "entity";
+  readonly id: number;
+  readonly owner: number;
+  readonly unitClass: UnitClass | undefined;
+};
 
 export type ClickTarget =
-  | { readonly kind: "ground"; readonly x: number; readonly y: number }
-  | { readonly kind: "glint"; readonly x: number; readonly y: number }
+  (Cell & { readonly kind: "ground" }) | (Cell & { readonly kind: "glint" }) | EntityTarget;
+
+export type UnitCommand =
   | {
-      readonly kind: "entity";
-      readonly id: number;
-      readonly owner: number;
-      readonly unitClass: UnitClass | undefined;
+      readonly type: "move" | "attackMove" | "harvest";
+      readonly unitIds: number[];
+      readonly x: number;
+      readonly y: number;
+    }
+  | { readonly type: "attack"; readonly unitIds: number[]; readonly targetId: number }
+  | { readonly type: "stop" | "holdPosition"; readonly unitIds: number[] }
+  | { readonly type: "liftPickup"; readonly lifterId: number; readonly targetId: number }
+  | {
+      readonly type: "liftDrop";
+      readonly lifterId: number;
+      readonly x: number;
+      readonly y: number;
     };
 
 export const MAX_SELECTION = 4096;
 
-const UNARMED: readonly UnitClass[] = ["harvester", "air"];
 const CARRIABLE: readonly UnitClass[] = ["vehicle", "harvester"];
 
 const isNonNegativeInteger = (n: number): boolean => Number.isInteger(n) && n >= 0;
@@ -57,57 +70,47 @@ function ownUnits(selection: readonly SelectedUnit[], player: number): SelectedU
 
 const ids = (units: readonly SelectedUnit[]): number[] => units.map((unit) => unit.id);
 
-function unitsCommand(
-  type: string,
-  units: readonly SelectedUnit[],
-  extra: Record<string, number>,
-): GameCommand | undefined {
-  return units.length === 0 ? undefined : { type, unitIds: ids(units), ...extra };
-}
-
 function cellCommand(
-  type: string,
-  selection: readonly SelectedUnit[],
+  type: "move" | "attackMove" | "harvest",
+  units: readonly SelectedUnit[],
   cell: Cell,
-  player: number,
-): GameCommand | undefined {
-  if (!isCell(cell)) return undefined;
-  return unitsCommand(type, ownUnits(selection, player), { x: cell.x, y: cell.y });
+): UnitCommand | undefined {
+  if (units.length === 0 || !isCell(cell)) return undefined;
+  return { type, unitIds: ids(units), x: cell.x, y: cell.y };
 }
 
 function attackOrder(
   selection: readonly SelectedUnit[],
   targetId: number,
   player: number,
-): GameCommand | undefined {
-  const armed = ownUnits(selection, player).filter((u) => !UNARMED.includes(u.unitClass));
-  return isNonNegativeInteger(targetId) ? unitsCommand("attack", armed, { targetId }) : undefined;
+): UnitCommand | undefined {
+  const armed = ownUnits(selection, player).filter((u) => u.armed);
+  if (armed.length === 0 || !isNonNegativeInteger(targetId)) return undefined;
+  return { type: "attack", unitIds: ids(armed), targetId };
 }
 
 function harvestOrder(
   selection: readonly SelectedUnit[],
   cell: Cell,
   player: number,
-): GameCommand | undefined {
-  if (!isCell(cell)) return undefined;
-  const harvesters = ownUnits(selection, player).filter((u) => u.unitClass === "harvester");
-  return unitsCommand("harvest", harvesters, { x: cell.x, y: cell.y });
+): UnitCommand | undefined {
+  const harvesters = ownUnits(selection, player).filter((u) => u.harvests);
+  return cellCommand("harvest", harvesters, cell);
 }
 
 function soleLifter(selection: readonly SelectedUnit[], player: number): SelectedUnit | undefined {
   const own = ownUnits(selection, player);
   const [only] = own;
-  return own.length === 1 && only.unitClass === "air" ? only : undefined;
+  return own.length === 1 && only.lifts ? only : undefined;
 }
 
 function pickupOrder(
   selection: readonly SelectedUnit[],
-  target: Extract<ClickTarget, { kind: "entity" }>,
+  target: EntityTarget,
   player: number,
-): GameCommand | undefined {
+): UnitCommand | undefined {
   const lifter = soleLifter(selection, player);
   const carriable =
-    target.owner === player &&
     target.unitClass !== undefined &&
     CARRIABLE.includes(target.unitClass) &&
     target.id !== lifter?.id;
@@ -118,53 +121,64 @@ function pickupOrder(
 
 function entityOrder(
   selection: readonly SelectedUnit[],
-  target: Extract<ClickTarget, { kind: "entity" }>,
+  target: EntityTarget,
   player: number,
-): GameCommand | undefined {
-  return target.owner === player
-    ? pickupOrder(selection, target, player)
-    : attackOrder(selection, target.id, player);
+): UnitCommand | undefined {
+  const specific =
+    target.owner === player
+      ? pickupOrder(selection, target, player)
+      : attackOrder(selection, target.id, player);
+  return specific ?? cellCommand("move", ownUnits(selection, player), target);
 }
 
 export function contextOrder(
   selection: readonly SelectedUnit[],
   target: ClickTarget,
   player: number,
-): GameCommand | undefined {
+): UnitCommand | undefined {
   if (target.kind === "entity") return entityOrder(selection, target, player);
   const harvest = target.kind === "glint" ? harvestOrder(selection, target, player) : undefined;
-  return harvest ?? cellCommand("move", selection, target, player);
+  return harvest ?? cellCommand("move", ownUnits(selection, player), target);
 }
 
 export function attackMoveOrder(
   selection: readonly SelectedUnit[],
   cell: Cell,
   player: number,
-): GameCommand | undefined {
-  return cellCommand("attackMove", selection, cell, player);
+): UnitCommand | undefined {
+  return cellCommand("attackMove", ownUnits(selection, player), cell);
 }
 
 export function liftDropOrder(
   selection: readonly SelectedUnit[],
   cell: Cell,
   player: number,
-): GameCommand | undefined {
+): UnitCommand | undefined {
   const lifter = soleLifter(selection, player);
   return lifter && isCell(cell)
     ? { type: "liftDrop", lifterId: lifter.id, x: cell.x, y: cell.y }
     : undefined;
 }
 
+function unitsOnly(
+  type: "stop" | "holdPosition",
+  selection: readonly SelectedUnit[],
+  player: number,
+): UnitCommand | undefined {
+  const own = ownUnits(selection, player);
+  return own.length === 0 ? undefined : { type, unitIds: ids(own) };
+}
+
 export function stopOrder(
   selection: readonly SelectedUnit[],
   player: number,
-): GameCommand | undefined {
-  return unitsCommand("stop", ownUnits(selection, player), {});
+): UnitCommand | undefined {
+  return unitsOnly("stop", selection, player);
 }
 
 export function holdOrder(
   selection: readonly SelectedUnit[],
   player: number,
-): GameCommand | undefined {
-  return unitsCommand("holdPosition", ownUnits(selection, player), {});
+): UnitCommand | undefined {
+  return unitsOnly("holdPosition", selection, player);
 }
