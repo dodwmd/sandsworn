@@ -7,9 +7,11 @@ sim.submit(command, player)   -> void          (queued; sanitized copy; invalid 
 sim.step()                    -> SimEvent[]    (advance exactly one tick)
 sim.snapshot()                -> Snapshot      (render/UI read-only view)
 sim.log                       -> LoggedCommand[] (copy of applied {tick, player, command} entries)
-hashWorld(world)              -> string        (8 hex digits, FNV-1a over tick, rngState, players, grid and entity columns for all slots below the high-water mark, dead ones included; determinism checks)
+hashWorld(world)              -> string        (8 hex digits, FNV-1a over tick, rngState, players, grid, production and entity columns for all slots below the high-water mark, dead ones included; determinism checks)
 ```
 
+- `sim.systems` run in order after commands; `sim.handlers` run in order for every validated command and the first rejection wins (nothing a handler does before accepting may change state, because a rejected command is not logged). Systems and features register handlers rather than editing the tick.
+- Entity positions are 16.16 fixed point (`fromInt`, `toInt`). Entity `def` indexes come from the single `createDefLookup` registry: structures in data order, then units in data order (see data-model.md).
 - A LevelDef-to-WorldInit adapter lands with the level loader (T012).
 - Render and UI never mutate `World`; they call `submit`.
 - The game loop accumulates real time and calls `step` at a fixed 20 Hz; render interpolates.
