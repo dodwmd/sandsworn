@@ -18,17 +18,17 @@
 - [x] T007 [P] mulberry32 in `src/sim/rng.ts`
 - [x] T008 [P] Fixed-point tests (mul, div, sqrt, lerp, determinism) in `tests/unit/fixed.test.ts`
 - [x] T009 Implement 16.16 fixed-point helpers in `src/sim/fixed.ts`
-- [ ] T010 [P] Zod schemas for FactionDef, StructureDef, UnitDef, WeaponDef, LevelDef, StoryBeat, StormDef in `src/data/schema.ts`, citing data-model.md `StructureDef.function`, `UnitDef.class`, `StoryBeat.kind`, `Tile.terrain`
+- [x] T010 [P] Zod schemas for FactionDef, StructureDef, UnitDef, WeaponDef, LevelDef, StoryBeat, StormDef in `src/data/schema.ts`, citing data-model.md `StructureDef.function`, `UnitDef.class`, `StoryBeat.kind`, `Tile.terrain`
 - [ ] T011 Failing loader tests (unique ids, cross-refs, faction can build refinery/production/turret, story coverage) in `tests/data/loader.test.ts`
 - [ ] T012 Implement `src/data/loader.ts`
 - [x] T013 [P] Grid on typed arrays (terrain Uint8, glint Int32, slab Uint8) tests+impl: update `tests/unit/terrain.test.ts`, `src/sim/terrain.ts`
 - [x] T014 [P] Failing entity-store tests (alloc/free/generation, flat typed arrays, iteration order) in `tests/unit/entities.test.ts`
-- [ ] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState)
+- [x] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState)
 - [x] T016 [P] Failing spatial-hash tests (insert, radius query, determinism) in `tests/unit/spatial.test.ts`
 - [x] T017 Implement `src/sim/spatial.ts`
 - [ ] T018 [P] Failing command queue tests in `tests/unit/commands.test.ts`
 - [ ] T019 Implement `src/sim/commands.ts` and `src/sim/tick.ts` (`Sim` class: submit, step, snapshot)
-- [ ] T020 [P] Failing A* tests (typed grid, fixed-point costs) and implement `src/sim/pathfinding.ts` (existing float A* tests kept as base)
+- [x] T020 [P] Failing A* tests (typed grid, fixed-point costs) and implement `src/sim/pathfinding.ts` (existing float A* tests kept as base)
 - [ ] T021 [P] Failing determinism/replay test (record commands, replay, compare hash) in `tests/integration/replay.test.ts`
 - [ ] T022 Implement `src/sim/hash.ts` and make T021 pass
 - [ ] T023 [P] Web worker host `src/worker/sim.worker.ts` + `src/game/simClient.ts` with message protocol (contracts/sim-api.md) and snapshot interpolation tests in `tests/unit/interp.test.ts`
@@ -71,7 +71,7 @@
 
 ## Phase 6: US6 RTS controls (P1)
 
-- [ ] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts`
+- [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts`
 - [ ] T050 [P] [US6] Picking `src/render/picking.ts`
 - [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts`
 - [ ] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
