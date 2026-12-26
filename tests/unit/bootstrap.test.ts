@@ -319,4 +319,14 @@ describe("bootstrapDocument", () => {
     dispose();
     expect(workers.created[0].closed).toBe(1);
   });
+
+  it("seats the player as the house they chose", () => {
+    launch();
+    click("Start");
+    click("Play The Tessarine Clans");
+    click("Continue");
+    expect(workers.created[0].posted).toMatchObject([
+      { factions: ["tessarine", expect.anything()] },
+    ]);
+  });
 });

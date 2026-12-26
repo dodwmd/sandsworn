@@ -70,4 +70,16 @@ describe("SimClient unsubscribe", () => {
     deliver({ type: "error", message: "x" });
     expect(seen).toEqual(["b:x"]);
   });
+
+  it("still reaches later listeners when one unsubscribes while being called", () => {
+    const { client, deliver } = makeClient();
+    const seen: string[] = [];
+    const stopFirst = client.onError(() => {
+      seen.push("first");
+      stopFirst();
+    });
+    client.onError(() => seen.push("second"));
+    deliver({ type: "error", message: "x" });
+    expect(seen).toEqual(["first", "second"]);
+  });
 });

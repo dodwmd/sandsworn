@@ -149,4 +149,15 @@ describe("createSnapshotFeed", () => {
     feed.step(0.016);
     expect(synced).toHaveLength(0);
   });
+
+  it("ignores a repeated tick without restarting the interpolation", () => {
+    const { synced, deliver, feed } = setup();
+    deliver(snapshotOfRows(1, [row(1, 0)]));
+    feed.step(0.1);
+    deliver(snapshotOfRows(2, [row(1, 10)]));
+    feed.step(0.05);
+    deliver(snapshotOfRows(2, [row(1, 99)]));
+    feed.step(0.025);
+    expect(lastSync(synced).entities.x).toEqual([7.5]);
+  });
 });

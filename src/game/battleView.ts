@@ -41,7 +41,6 @@ export function startBattleView(
     stopped = true;
     stopLoop();
     feed.dispose();
-    layer.dispose();
     game.dispose();
   };
 }

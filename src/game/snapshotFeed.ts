@@ -19,7 +19,7 @@ export function createSnapshotFeed(source: SnapshotSource, layer: EntityLayer): 
   let interval = 0;
   const unsubscribe = source.onSnapshot((snapshot) => {
     if (latest && snapshot.tick <= latest.tick) return;
-    interval = latest ? sinceArrival : 0;
+    interval = sinceArrival;
     sinceArrival = 0;
     latest = snapshot;
     buffer.push(snapshot);
