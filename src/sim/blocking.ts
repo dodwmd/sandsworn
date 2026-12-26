@@ -9,11 +9,13 @@ const MAX_REPATHS = 4;
 const GIVE_UP_TICKS = 1200;
 const STALLED = -2;
 const PROGRESSING = -3;
+const ON_TRAIL = -4;
 
 export const Verdict = { Wait: 0, GiveUp: 1 } as const;
 
 export class BlockPolicy {
   private readonly breaker: DeadlockBreaker;
+  private readonly verdicts = new Map<number, number>();
 
   constructor(
     private readonly world: World,
@@ -45,21 +47,28 @@ export class BlockPolicy {
   }
 
   private isStalled(blocker: number): boolean {
-    const seen = new Set<number>();
-    let link = blocker;
+    const trail: number[] = [];
+    const stalled = this.follow(blocker, trail);
+    for (const node of trail) this.verdicts.set(node, stalled ? STALLED : PROGRESSING);
+    return stalled;
+  }
+
+  private follow(start: number, trail: number[]): boolean {
+    let link = start;
     while (link >= 0) {
-      seen.add(link);
-      link = this.linkFrom(link, seen);
+      const known = this.verdicts.get(link);
+      if (known !== undefined) return known !== PROGRESSING;
+      this.verdicts.set(link, ON_TRAIL);
+      trail.push(link);
+      link = this.linkFrom(link);
     }
     return link === STALLED;
   }
 
-  private linkFrom(node: number, seen: ReadonlySet<number>): number {
+  private linkFrom(node: number): number {
     if (this.occupancy.isParked(node)) return STALLED;
     if (this.world.store.stepping[node] !== Stepping.Idle) return PROGRESSING;
-    const next = this.waitingOn(node);
-    if (next === FREE) return PROGRESSING;
-    return seen.has(next) ? STALLED : next;
+    return this.waitingOn(node);
   }
 
   private waitingOn(id: number): number {

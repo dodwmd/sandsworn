@@ -26,7 +26,13 @@ class Mover {
   }
 
   update(id: number): void {
-    this.run(id, this.speedOf(id));
+    const speed = this.speedOf(id);
+    if (speed === 0) this.settleImmobile(id);
+    else this.run(id, speed);
+  }
+
+  private settleImmobile(id: number): void {
+    if (isMovingOrder(this.world.store.order[id])) this.finish(id);
   }
 
   private speedOf(id: number): number {
