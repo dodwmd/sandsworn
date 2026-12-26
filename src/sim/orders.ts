@@ -1,4 +1,5 @@
 import type { Command } from "./commands";
+import type { Footprint } from "./footprints";
 import { assignDistinctGoals } from "./goals";
 import { Order, Stepping } from "./orderState";
 import type { World } from "./world";
@@ -27,31 +28,33 @@ export function issueStop(world: World, id: number): void {
   resetOrder(world, id, Order.Idle);
 }
 
+type MoveCommand = Extract<Command, { type: "move" | "attackMove" }>;
+
 function moveGroup(
   world: World,
-  unitIds: readonly number[],
+  command: MoveCommand,
   order: number,
-  target: { x: number; y: number },
+  footprints: readonly Footprint[],
 ): void {
-  const ids = [...new Set(unitIds)].sort((a, b) => a - b);
+  const ids = [...new Set(command.unitIds)].sort((a, b) => a - b);
   for (const id of ids) {
     resetOrder(world, id, order);
-    setDestination(world, id, target.x, target.y);
+    setDestination(world, id, command.x, command.y);
   }
-  assignDistinctGoals(world, ids, target);
+  assignDistinctGoals(world, ids, command, footprints);
 }
 
 function setAll(world: World, ids: readonly number[], order: number): void {
   for (const id of ids) resetOrder(world, id, order);
 }
 
-export function applyOrder(world: World, command: Command): void {
+export function applyOrder(world: World, command: Command, footprints: readonly Footprint[]): void {
   switch (command.type) {
     case "move":
-      moveGroup(world, command.unitIds, Order.Move, command);
+      moveGroup(world, command, Order.Move, footprints);
       break;
     case "attackMove":
-      moveGroup(world, command.unitIds, Order.AttackMove, command);
+      moveGroup(world, command, Order.AttackMove, footprints);
       break;
     case "attack":
       setAll(world, command.unitIds, Order.Attack);

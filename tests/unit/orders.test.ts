@@ -3,6 +3,7 @@ import { ONE, fromInt } from "../../src/sim/fixed";
 import { Order } from "../../src/sim/orderState";
 import { spawnEntity } from "../../src/sim/world";
 import {
+  IMMOBILE_UNIT_DEF,
   assertNoSharedTiles,
   makeSim,
   order,
@@ -98,8 +99,8 @@ describe("move orders", () => {
 
   it("fails loudly for a definition exactly one past the speed table", () => {
     const sim = makeSim();
-    spawnEntity(sim.world, { def: 2, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
-    expect(() => sim.step()).toThrow(/def 2/);
+    spawnEntity(sim.world, { def: IMMOBILE_UNIT_DEF + 1, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
+    expect(() => sim.step()).toThrow(new RegExp(`def ${String(IMMOBILE_UNIT_DEF + 1)}`));
   });
 
   it("fails loudly for a negative definition instead of wrapping to the table end", () => {
