@@ -73,7 +73,7 @@
 ## Phase 6: US6 RTS controls (P1)
 
 - [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts`
-- [ ] T050 [P] [US6] Picking `src/render/picking.ts`
+- [x] T050 [P] [US6] Picking `src/render/picking.ts`
 - [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts`
 - [ ] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
 - [x] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
