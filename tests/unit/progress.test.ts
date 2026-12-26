@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   clearProgress,
+  isRecord,
   loadProgress,
   markLevelComplete,
   saveProgress,
@@ -98,6 +99,11 @@ describe("loadProgress", () => {
     expect(loadProgress(throwingStorage)).toEqual(empty);
   });
 
+  it("drops unknown extra keys", () => {
+    const raw = JSON.stringify({ ...sample, extra: 1 });
+    expect(loadProgress(storageWith(raw))).toStrictEqual(sample);
+  });
+
   it("defaults to globalThis.localStorage", () => {
     localStorage.setItem(KEY, JSON.stringify(sample));
     expect(loadProgress()).toEqual(sample);
@@ -140,16 +146,52 @@ describe("clearProgress", () => {
     expect(loadProgress(storage)).toEqual(empty);
   });
 
-  it("does not throw when storage throws", () => {
-    expect(() => {
-      clearProgress(throwingStorage);
-    }).not.toThrow();
+  it("returns true on success and false when storage throws", () => {
+    expect(clearProgress(new MemoryStorage())).toBe(true);
+    expect(clearProgress(throwingStorage)).toBe(false);
   });
 
   it("defaults to globalThis.localStorage", () => {
     localStorage.setItem(KEY, "x");
-    clearProgress();
+    expect(clearProgress()).toBe(true);
     expect(localStorage.getItem(KEY)).toBeNull();
+  });
+});
+
+describe("isRecord", () => {
+  it.each([
+    [{}, true],
+    [{ a: 1 }, true],
+    [null, false],
+    [[], false],
+    ["text", false],
+    [5, false],
+    [undefined, false],
+  ])("classifies %j as %s", (value, expected) => {
+    expect(isRecord(value)).toBe(expected);
+  });
+});
+
+describe("blocked localStorage", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+
+  beforeEach(() => {
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get: () => {
+        throw new Error("SecurityError");
+      },
+    });
+  });
+
+  afterEach(() => {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+  });
+
+  it("load returns the default, save and clear return false", () => {
+    expect(loadProgress()).toEqual(empty);
+    expect(saveProgress(sample)).toBe(false);
+    expect(clearProgress()).toBe(false);
   });
 });
 

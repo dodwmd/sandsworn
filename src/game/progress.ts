@@ -13,7 +13,9 @@ function emptyProgress(): CampaignProgress {
   return { version: CURRENT_VERSION, completedLevels: {}, lastFaction: null };
 }
 
-function isRecord(value: unknown): value is Partial<Record<keyof CampaignProgress, unknown>> {
+export function isRecord(
+  value: unknown,
+): value is Partial<Record<keyof CampaignProgress, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -25,7 +27,7 @@ function isCompletedLevels(value: unknown): value is Record<string, string[]> {
   return isRecord(value) && Object.values(value).every(isStringArray);
 }
 
-function isCampaignProgress(value: unknown): value is CampaignProgress {
+function isStoredProgress(value: unknown): value is CampaignProgress {
   return (
     isRecord(value) &&
     value.version === CURRENT_VERSION &&
@@ -34,41 +36,43 @@ function isCampaignProgress(value: unknown): value is CampaignProgress {
   );
 }
 
-function parseProgress(raw: string | null): CampaignProgress {
-  if (raw === null) return emptyProgress();
+function normalise(stored: CampaignProgress): CampaignProgress {
+  return {
+    version: stored.version,
+    completedLevels: stored.completedLevels,
+    lastFaction: stored.lastFaction,
+  };
+}
+
+function resolveStorage(storage?: ProgressStorage): ProgressStorage {
+  return storage ?? globalThis.localStorage;
+}
+
+export function loadProgress(storage?: ProgressStorage): CampaignProgress {
   try {
-    const parsed: unknown = JSON.parse(raw);
-    return isCampaignProgress(parsed) ? parsed : emptyProgress();
+    const raw = resolveStorage(storage).getItem(STORAGE_KEY);
+    const parsed: unknown = JSON.parse(raw ?? "null");
+    return isStoredProgress(parsed) ? normalise(parsed) : emptyProgress();
   } catch {
     return emptyProgress();
   }
 }
 
-export function loadProgress(storage: ProgressStorage = globalThis.localStorage): CampaignProgress {
+export function saveProgress(progress: CampaignProgress, storage?: ProgressStorage): boolean {
   try {
-    return parseProgress(storage.getItem(STORAGE_KEY));
-  } catch {
-    return emptyProgress();
-  }
-}
-
-export function saveProgress(
-  progress: CampaignProgress,
-  storage: ProgressStorage = globalThis.localStorage,
-): boolean {
-  try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    resolveStorage(storage).setItem(STORAGE_KEY, JSON.stringify(progress));
     return true;
   } catch {
     return false;
   }
 }
 
-export function clearProgress(storage: ProgressStorage = globalThis.localStorage): void {
+export function clearProgress(storage?: ProgressStorage): boolean {
   try {
-    storage.removeItem(STORAGE_KEY);
+    resolveStorage(storage).removeItem(STORAGE_KEY);
+    return true;
   } catch {
-    return;
+    return false;
   }
 }
 
