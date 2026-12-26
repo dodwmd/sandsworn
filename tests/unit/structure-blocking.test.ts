@@ -3,6 +3,7 @@ import { EntityKind } from "../../src/sim/defs";
 import { fromInt } from "../../src/sim/fixed";
 import type { Footprint } from "../../src/sim/footprints";
 import { assignDistinctGoals } from "../../src/sim/goals";
+import type { Point } from "../../src/sim/pathfinding";
 import { createWorld, spawnEntity } from "../../src/sim/world";
 import { hashWorld } from "../../src/sim/hash";
 import { Order } from "../../src/sim/orderState";
@@ -207,43 +208,69 @@ describe("replay determinism with structures", () => {
   });
 });
 
-describe("a group's goals stay outside a structure that is not square or not on the diagonal", () => {
-  const cases: readonly [string, Footprint, number, number, number, number][] = [
-    ["3x2 refinery at (10,4)", { w: 3, h: 2 }, 10, 4, 11, 5],
-    ["2x3 structure at (4,10)", { w: 2, h: 3 }, 4, 10, 5, 11],
-    ["3x2 structure at the top-right edge", { w: 3, h: 2 }, 21, 0, 22, 1],
-    ["2x3 structure at the bottom-left edge", { w: 2, h: 3 }, 0, 21, 1, 22],
-  ];
+interface OffDiagonalCase {
+  label: string;
+  size: Footprint;
+  anchor: Point;
+  target: Point;
+}
 
-  it.each(cases)("%s", (_label, size, x, y, targetX, targetY) => {
-    const world = createWorld({ width: SIZE, height: SIZE, seed: 1, players: [] });
+const OFF_DIAGONAL: readonly OffDiagonalCase[] = [
+  {
+    label: "3x2 refinery at (10,4)",
+    size: { w: 3, h: 2 },
+    anchor: { x: 10, y: 4 },
+    target: { x: 11, y: 5 },
+  },
+  {
+    label: "2x3 structure at (4,10)",
+    size: { w: 2, h: 3 },
+    anchor: { x: 4, y: 10 },
+    target: { x: 5, y: 11 },
+  },
+  {
+    label: "3x2 structure at the top-right edge",
+    size: { w: 3, h: 2 },
+    anchor: { x: 21, y: 0 },
+    target: { x: 22, y: 1 },
+  },
+  {
+    label: "2x3 structure at the bottom-left edge",
+    size: { w: 2, h: 3 },
+    anchor: { x: 0, y: 21 },
+    target: { x: 1, y: 22 },
+  },
+];
+
+function goalsAroundStructure({ size, anchor, target }: OffDiagonalCase): Point[] {
+  const world = createWorld({ width: SIZE, height: SIZE, seed: 1, players: [] });
+  spawnEntity(world, {
+    def: 0,
+    kind: EntityKind.structure,
+    owner: 0,
+    x: fromInt(anchor.x),
+    y: fromInt(anchor.y),
+    hp: 1,
+  });
+  const ids = Array.from({ length: GROUP }, (_, index) =>
     spawnEntity(world, {
-      def: 0,
-      kind: EntityKind.structure,
+      def: 1,
+      kind: EntityKind.unit,
       owner: 0,
-      x: fromInt(x),
-      y: fromInt(y),
+      x: fromInt(index),
+      y: fromInt(SIZE - 1),
       hp: 1,
-    });
-    const ids = Array.from({ length: GROUP }, (_, index) =>
-      spawnEntity(world, {
-        def: 1,
-        kind: EntityKind.unit,
-        owner: 0,
-        x: fromInt(index),
-        y: fromInt(SIZE - 1),
-        hp: 1,
-      }),
-    );
-    assignDistinctGoals(world, ids, { x: targetX, y: targetY }, [size]);
-    for (const id of ids) {
-      expect(
-        inside({ x, y, w: size.w, h: size.h }, world.store.destX[id], world.store.destY[id]),
-      ).toBe(false);
-    }
-    const goals = new Set(
-      ids.map((id) => `${String(world.store.destX[id])},${String(world.store.destY[id])}`),
-    );
-    expect(goals.size).toBe(GROUP);
+    }),
+  );
+  assignDistinctGoals(world, ids, target, [size]);
+  return ids.map((id) => ({ x: world.store.destX[id], y: world.store.destY[id] }));
+}
+
+describe("a group's goals stay outside a structure that is not square or not on the diagonal", () => {
+  it.each(OFF_DIAGONAL)("$label", (scenario) => {
+    const goals = goalsAroundStructure(scenario);
+    const rect = { ...scenario.anchor, ...scenario.size };
+    for (const goal of goals) expect(inside(rect, goal.x, goal.y)).toBe(false);
+    expect(new Set(goals.map(({ x, y }) => `${String(x)},${String(y)}`)).size).toBe(GROUP);
   });
 });

@@ -5,7 +5,7 @@ import { makeSim, order, tile, unit } from "./support/orderFixture";
 import { rejections } from "./sim-fixture";
 
 const STRUCTURE = 2;
-const STRUCTURE_DEF = 1;
+const STRUCTURE_DEF = 0;
 
 describe("orders and entity kinds", () => {
   it("rejects a move that names a structure", () => {
