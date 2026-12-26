@@ -34,6 +34,11 @@ describe("canPlaceSlab", () => {
     const g = slabbedGrid(3, 2, 1, 1);
     expect(canPlaceSlab(g, 3, 2)).toEqual({ ok: false, reason: "alreadySlab" });
   });
+  it("reports notRock before alreadySlab on a slabbed sand tile", () => {
+    const g = new Grid(W, H);
+    g.setSlab(4, 2, true);
+    expect(canPlaceSlab(g, 4, 2)).toEqual({ ok: false, reason: "notRock" });
+  });
   it("rejects every side out of bounds, accepts the corner tiles", () => {
     const g = new Grid(W, H);
     g.setTerrain(W - 1, H - 1, "rock");

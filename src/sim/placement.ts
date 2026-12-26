@@ -3,16 +3,16 @@ import type { Grid } from "./terrain";
 type SlabRejection = "outOfBounds" | "notRock" | "alreadySlab";
 type StructureRejection = "outOfBounds" | "noSlab" | "occupied";
 
-export interface SlabResult {
-  readonly ok: boolean;
-  readonly reason?: SlabRejection;
-}
+export type SlabResult =
+  { readonly ok: true } | { readonly ok: false; readonly reason: SlabRejection };
 
-export interface StructureResult {
-  readonly ok: boolean;
-  readonly reason?: StructureRejection;
-  readonly tiles?: readonly number[];
-}
+export type StructureResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly reason: StructureRejection;
+      readonly tiles: readonly number[];
+    };
 
 export interface Footprint {
   readonly x: number;
@@ -21,7 +21,8 @@ export interface Footprint {
   readonly h: number;
 }
 
-const OK = { ok: true } as const;
+const PLACEABLE_SLAB: SlabResult = { ok: true };
+const PLACEABLE: StructureResult = { ok: true };
 
 function slabRejection(grid: Grid, x: number, y: number): SlabRejection | undefined {
   if (!grid.inBounds(x, y)) return "outOfBounds";
@@ -32,7 +33,7 @@ function slabRejection(grid: Grid, x: number, y: number): SlabRejection | undefi
 
 export function canPlaceSlab(grid: Grid, x: number, y: number): SlabResult {
   const reason = slabRejection(grid, x, y);
-  return reason === undefined ? OK : { ok: false, reason };
+  return reason === undefined ? PLACEABLE_SLAB : { ok: false, reason };
 }
 
 function footprintInBounds(grid: Grid, f: Footprint): boolean {
@@ -45,17 +46,19 @@ function offendingTiles(
   grid: Grid,
   f: Footprint,
   isOccupied: (tileIndex: number) => boolean,
-): { tiles: number[]; missingSlab: boolean } {
+): number[] {
   const tiles: number[] = [];
-  let missingSlab = false;
   for (let ty = f.y; ty < f.y + f.h; ty++) {
     for (let tx = f.x; tx < f.x + f.w; tx++) {
-      const slabbed = grid.slab(tx, ty);
-      if (!slabbed) missingSlab = true;
-      if (!slabbed || isOccupied(grid.idx(tx, ty))) tiles.push(grid.idx(tx, ty));
+      const index = grid.idx(tx, ty);
+      if (grid.slabs[index] === 0 || isOccupied(index)) tiles.push(index);
     }
   }
-  return { tiles, missingSlab };
+  return tiles;
+}
+
+function reject(reason: StructureRejection, tiles: readonly number[]): StructureResult {
+  return { ok: false, reason, tiles };
 }
 
 export function canPlaceStructure(
@@ -63,10 +66,9 @@ export function canPlaceStructure(
   footprint: Footprint,
   isOccupied: (tileIndex: number) => boolean,
 ): StructureResult {
-  if (!footprintInBounds(grid, footprint)) {
-    return { ok: false, reason: "outOfBounds", tiles: [] };
-  }
-  const { tiles, missingSlab } = offendingTiles(grid, footprint, isOccupied);
-  if (tiles.length === 0) return OK;
-  return { ok: false, reason: missingSlab ? "noSlab" : "occupied", tiles };
+  if (!footprintInBounds(grid, footprint)) return reject("outOfBounds", []);
+  const tiles = offendingTiles(grid, footprint, isOccupied);
+  if (tiles.length === 0) return PLACEABLE;
+  const missingSlab = tiles.some((index) => grid.slabs[index] === 0);
+  return reject(missingSlab ? "noSlab" : "occupied", tiles);
 }
