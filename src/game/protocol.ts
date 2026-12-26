@@ -1,0 +1,41 @@
+export interface GameCommand {
+  readonly type: string;
+  readonly [field: string]: unknown;
+}
+
+interface GameEvent {
+  readonly type: string;
+  readonly [field: string]: unknown;
+}
+
+export interface InitMessage {
+  readonly type: "init";
+  readonly level: unknown;
+  readonly factions: readonly string[];
+  readonly seed: number;
+}
+
+interface CommandsMessage {
+  readonly type: "commands";
+  readonly cmds: readonly GameCommand[];
+}
+
+interface EntityColumns {
+  readonly id: Uint32Array;
+  readonly x: Float32Array;
+  readonly y: Float32Array;
+  readonly hp: Int32Array;
+  readonly owner: Uint8Array;
+  readonly def: Uint16Array;
+  readonly kind: Uint8Array;
+}
+
+export interface SnapshotMessage {
+  readonly type: "snapshot";
+  readonly tick: number;
+  readonly entities: EntityColumns;
+  readonly events: readonly GameEvent[];
+}
+
+export type ClientMessage = InitMessage | CommandsMessage;
+export type ServerMessage = SnapshotMessage;
