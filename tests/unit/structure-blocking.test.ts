@@ -83,6 +83,16 @@ describe("goals around a structure", () => {
     }
   });
 
+  it("keeps a goal on a tile where another unit stands, since only structures reserve goals", () => {
+    const { sim } = yardSim("yard");
+    infantry(sim, 4, 4);
+    const mover = infantry(sim, 2, 2);
+    sim.submit({ type: "move", unitIds: [mover], x: 4, y: 4 }, 0);
+    sim.step();
+    const { destX, destY } = sim.world.store;
+    expect([destX[mover], destY[mover]]).toEqual([4, 4]);
+  });
+
   it("lets a unit stand on every tile adjacent to the footprint", () => {
     const { rect } = yardSim("yard");
     const ring: [number, number][] = [];
