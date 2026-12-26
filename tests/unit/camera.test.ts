@@ -139,7 +139,8 @@ describe("camera input binding", () => {
   it("zooms with the wheel, scaled by deltaMode", () => {
     const { canvas, rts } = setup();
     const start = rts.state.zoom;
-    fire(canvas, "wheel", { deltaY: 1, deltaMode: 0 });
+    const wheel = fire(canvas, "wheel", { deltaY: 1, deltaMode: 0 });
+    expect(wheel.defaultPrevented).toBe(true);
     const pixel = rts.state.zoom - start;
     const mid = rts.state.zoom;
     fire(canvas, "wheel", { deltaY: 1, deltaMode: 1 });
