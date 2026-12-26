@@ -13,6 +13,7 @@ function indexOf(key: string | symbol): number | undefined {
 
 export interface ProbeOptions {
   endlessIterator?: boolean;
+  iteratorItems?: unknown[];
 }
 
 export function boundedProbe(
@@ -34,6 +35,7 @@ export function boundedProbe(
     }
     return index;
   };
+  const yielded = options.iteratorItems ?? items;
   const countingIterator = (): Iterator<unknown> => {
     let steps = 0;
     return {
@@ -43,8 +45,8 @@ export function boundedProbe(
           exceeded = true;
           throw new Error(`iterator budget of ${String(indexBudget)} exceeded: unbounded copy`);
         }
-        const done = !options.endlessIterator && steps > items.length;
-        return { done, value: items[steps - 1] } as IteratorResult<unknown>;
+        const done = !options.endlessIterator && steps > yielded.length;
+        return { done, value: yielded[steps - 1] } as IteratorResult<unknown>;
       },
     };
   };

@@ -38,9 +38,12 @@ describe("array copying", () => {
   });
 
   it("copies indexed contents even when the iterator disagrees", () => {
-    const { sim } = makeSim();
-    const lying = Object.assign([999], { [Symbol.iterator]: () => ["mine"][Symbol.iterator]() });
-    expect(rejections(sim, { type: "stop", unitIds: lying }, 0)).toEqual(["unknownUnit"]);
+    const { sim, mine } = makeSim();
+    const probe = boundedProbe([mine, mine], [2], cap, { iteratorItems: [999] });
+    sim.submit({ type: "stop", unitIds: probe.source as number[] }, 0);
+    expect(sim.step()).toEqual([]);
+    expect(probe.budgetExceeded()).toBe(false);
+    expect(sim.log[0].command).toEqual({ type: "stop", unitIds: [mine, mine] });
   });
 
   it("accepts an array exactly at the cap and rejects one past it", () => {
