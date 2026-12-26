@@ -7,7 +7,7 @@ const ALPHA_CHANNEL = 3;
 const CHANNELS = 4;
 
 function alphaFor(state: number): number {
-  const alpha = ALPHA_BY_STATE[state] as number | undefined;
+  const alpha = ALPHA_BY_STATE.at(state);
   if (alpha === undefined) throw new RangeError(`unknown fog state ${String(state)}`);
   return alpha;
 }
@@ -18,12 +18,20 @@ function requireSize(actual: number, expected: number, what: string): void {
   }
 }
 
+function requireDimension(value: number, what: string): void {
+  if (!Number.isInteger(value) || value < 0) {
+    throw new RangeError(`${what} must be a non-negative integer, got ${String(value)}`);
+  }
+}
+
 export function fogOverlay(
   states: Uint8Array,
   width: number,
   height: number,
   out?: Uint8ClampedArray,
 ): Uint8ClampedArray {
+  requireDimension(width, "width");
+  requireDimension(height, "height");
   const cells = width * height;
   requireSize(states.length, cells, "fog states");
   const buffer = out ?? new Uint8ClampedArray(cells * CHANNELS);

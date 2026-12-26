@@ -48,10 +48,30 @@ describe("fogOverlay", () => {
     expect(fogOverlay(states(), WIDTH, HEIGHT)).toEqual(fogOverlay(states(), WIDTH, HEIGHT));
   });
 
-  it("rejects an unknown state code", () => {
+  it.each([3, 255])("rejects unknown state code %i", (code) => {
     const bad = states();
-    bad[4] = 3;
+    bad[4] = code;
     expect(() => fogOverlay(bad, WIDTH, HEIGHT)).toThrow(RangeError);
+  });
+
+  it("rejects a fractional width or height", () => {
+    expect(() => fogOverlay(new Uint8Array(3), 1.5, 2)).toThrow(RangeError);
+    expect(() => fogOverlay(new Uint8Array(3), 2, 1.5)).toThrow(RangeError);
+  });
+
+  it("rejects a negative width or height", () => {
+    expect(() => fogOverlay(new Uint8Array(3), -1, -3)).toThrow(RangeError);
+    expect(() => fogOverlay(new Uint8Array(0), -2, 0)).toThrow(RangeError);
+    expect(() => fogOverlay(new Uint8Array(0), 0, -2)).toThrow(RangeError);
+  });
+
+  it("rejects NaN and infinite dimensions", () => {
+    expect(() => fogOverlay(new Uint8Array(0), Number.NaN, 0)).toThrow(RangeError);
+    expect(() => fogOverlay(new Uint8Array(0), 0, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+  });
+
+  it("accepts an empty map", () => {
+    expect(fogOverlay(new Uint8Array(0), 0, 5)).toHaveLength(0);
   });
 
   it("rejects a state array that does not match the dimensions", () => {
