@@ -114,15 +114,58 @@ describe("wyrm devouring", () => {
 
   describe("judges a unit by the tile it stands in when it straddles a tile edge", () => {
     type Point = readonly [number, number];
-    const cases: readonly (readonly [string, Point, Point, Point, boolean])[] = [
-      ["x, rock behind the edge", [5, 5], [4, 5], [fromInt(4) + ONE - 1, fromInt(5)], false],
-      ["x, sand before the rock edge", [5, 5], [6, 5], [fromInt(6) - 1, fromInt(5)], true],
-      ["y, rock behind the edge", [5, 5], [5, 4], [fromInt(5), fromInt(4) + ONE - 1], false],
-      ["y, sand before the rock edge", [5, 5], [5, 6], [fromInt(5), fromInt(6) - 1], true],
-      ["x, rock at the map edge", [1, 5], [0, 5], [ONE - 1, fromInt(5)], false],
-      ["y, rock at the map edge", [5, 1], [5, 0], [fromInt(5), ONE - 1], false],
+    interface Straddle {
+      readonly label: string;
+      readonly wyrm: Point;
+      readonly rock: Point;
+      readonly position: Point;
+      readonly devoured: boolean;
+    }
+    const cases: readonly Straddle[] = [
+      {
+        label: "x, rock behind the edge",
+        wyrm: [5, 5],
+        rock: [4, 5],
+        position: [fromInt(4) + ONE - 1, fromInt(5)],
+        devoured: false,
+      },
+      {
+        label: "x, sand before the rock edge",
+        wyrm: [5, 5],
+        rock: [6, 5],
+        position: [fromInt(6) - 1, fromInt(5)],
+        devoured: true,
+      },
+      {
+        label: "y, rock behind the edge",
+        wyrm: [5, 5],
+        rock: [5, 4],
+        position: [fromInt(5), fromInt(4) + ONE - 1],
+        devoured: false,
+      },
+      {
+        label: "y, sand before the rock edge",
+        wyrm: [5, 5],
+        rock: [5, 6],
+        position: [fromInt(5), fromInt(6) - 1],
+        devoured: true,
+      },
+      {
+        label: "x, rock at the map edge",
+        wyrm: [1, 5],
+        rock: [0, 5],
+        position: [ONE - 1, fromInt(5)],
+        devoured: false,
+      },
+      {
+        label: "y, rock at the map edge",
+        wyrm: [5, 1],
+        rock: [5, 0],
+        position: [fromInt(5), ONE - 1],
+        devoured: false,
+      },
     ];
-    it.each(cases)("%s", (_label, wyrm, rock, position, devoured) => {
+    it.each(cases)("$label", ({ wyrm, rock, position, devoured }) => {
       const { sim } = rig(1, tilesWith([rock]));
       spawnWyrm(sim, wyrm[0], wyrm[1]);
       const prey = spawnPrey(sim, 11, 11);
