@@ -26,13 +26,32 @@ describe("EntityStore", () => {
     expect(s.gen[c]).toBe(gen + 1);
     expect(s.isAlive(c)).toBe(true);
   });
-  it("clears fields on alloc", () => {
+  const resetFieldNames = [
+    "def",
+    "kind",
+    "owner",
+    "x",
+    "y",
+    "hp",
+    "order",
+    "destX",
+    "destY",
+    "cooldown",
+    "cargo",
+    "state",
+    "timer",
+  ] as const;
+  const dirtyFieldNames = [...resetFieldNames, "targetId"] as const;
+  it.each(dirtyFieldNames)("resets %s to its default on realloc", (field) => {
     const s = new EntityStore(4);
     const a = s.alloc();
-    s.hp[a] = 9;
+    dirtyFieldNames.forEach((name, i) => {
+      s[name][a] = i + 1;
+    });
     s.free(a);
     const b = s.alloc();
-    expect(s.hp[b]).toBe(0);
+    expect(b).toBe(a);
+    expect(s[field][b]).toBe(field === "targetId" ? -1 : 0);
   });
   it("iterates alive entities in id order", () => {
     const s = new EntityStore(8);
