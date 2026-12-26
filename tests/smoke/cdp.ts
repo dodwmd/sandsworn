@@ -1,5 +1,9 @@
 export interface Cdp {
-  send(method: string, params?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  send(
+    method: string,
+    params?: Record<string, unknown>,
+    timeoutMs?: number,
+  ): Promise<Record<string, unknown>>;
   onEvent(handler: (method: string, params: Record<string, unknown>) => void): void;
   close(): void;
 }
@@ -55,7 +59,7 @@ export async function connect(url: string, callTimeoutMs = CALL_TIMEOUT_MS): Pro
   socket.addEventListener("error", lose("the browser connection failed"));
   let nextId = 0;
   return {
-    send(method, params = {}) {
+    send(method, params = {}, timeoutMs = callTimeoutMs) {
       const id = ++nextId;
       return new Promise((resolve, reject) => {
         if (closed) {
@@ -64,8 +68,8 @@ export async function connect(url: string, callTimeoutMs = CALL_TIMEOUT_MS): Pro
         }
         const timer = setTimeout(() => {
           pending.delete(id);
-          reject(new Error(`${method}: no reply within ${String(callTimeoutMs)} ms`));
-        }, callTimeoutMs);
+          reject(new Error(`${method}: no reply within ${String(timeoutMs)} ms`));
+        }, timeoutMs);
         pending.set(id, (outcome) => {
           clearTimeout(timer);
           pending.delete(id);

@@ -104,3 +104,21 @@ describe("smoke cdp client", () => {
     });
   });
 });
+
+describe("per-call timeout", () => {
+  beforeEach(() => {
+    vi.stubGlobal("WebSocket", FakeWebSocket);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    FakeWebSocket.opened.length = 0;
+  });
+
+  it("lets one call give up sooner than the connection default", async () => {
+    const page = await connect("wss://fake", 60000);
+    await expect(page.send("Page.captureScreenshot", {}, 20)).rejects.toThrow(
+      /Page.captureScreenshot: no reply within 20 ms/,
+    );
+  });
+});

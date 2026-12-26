@@ -1,7 +1,7 @@
-import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { closeAll, launch } from "./browser.ts";
 import { connect, type Cdp } from "./cdp.ts";
+import { runCapturingFailure, saveScreenshot, type PageHolder } from "./failureShot.ts";
 import { cameraProblems } from "./input.ts";
 import { serve } from "./staticServer.ts";
 
@@ -79,11 +79,6 @@ async function playThrough(page: Cdp, url: string): Promise<string | undefined> 
   return typeof alert === "string" ? `error screen: ${alert}` : undefined;
 }
 
-async function saveScreenshot(page: Cdp, path: string): Promise<void> {
-  const shot = await page.send("Page.captureScreenshot", { format: "png" });
-  writeFileSync(path, Buffer.from(String(shot.data), "base64"));
-}
-
 const sites: { close(): void }[] = [];
 
 let releasing: Promise<void> | undefined;
@@ -121,20 +116,33 @@ function releaseOnInterrupt(): void {
   }
 }
 
+async function inspect(holder: PageHolder, url: string): Promise<string[]> {
+  const browser = await launch(process.env.CHROMIUM ?? "chromium");
+  const page = await connect(await findPage(browser.port));
+  holder.page = page;
+  const problems = collectProblems(page);
+  const screen = await playThrough(page, url);
+  if (screen) problems.push(screen);
+  else problems.push(...(await cameraProblems(page)));
+  const shotPath = process.env.SMOKE_SCREENSHOT;
+  if (shotPath) await saveScreenshot(page, shotPath);
+  page.close();
+  return problems;
+}
+
+const note = (line: string): void => {
+  process.stderr.write(`${line}\n`);
+};
+
 async function run(): Promise<string[]> {
   const site = await serve(resolve(import.meta.dirname, "../../dist"));
   sites.push(site);
   try {
-    const browser = await launch(process.env.CHROMIUM ?? "chromium");
-    const page = await connect(await findPage(browser.port));
-    const problems = collectProblems(page);
-    const screen = await playThrough(page, site.url);
-    if (screen) problems.push(screen);
-    else problems.push(...(await cameraProblems(page)));
-    const shotPath = process.env.SMOKE_SCREENSHOT;
-    if (shotPath) await saveScreenshot(page, shotPath);
-    page.close();
-    return problems;
+    return await runCapturingFailure(
+      (holder) => inspect(holder, site.url),
+      process.env.SMOKE_SCREENSHOT,
+      note,
+    );
   } finally {
     await releaseEverything();
   }
