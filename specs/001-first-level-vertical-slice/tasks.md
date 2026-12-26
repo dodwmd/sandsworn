@@ -39,13 +39,13 @@
 **Independent Test**: scripted sim scenario builds, harvests, trains, destroys enemy yard → victory; loses yard → defeat.
 
 - [x] T024 [P] [US1] Author `src/data/structures.json`, `src/data/units.json` (infantry, scout buggy, medium tank, artillery, harvester, lifter, sandwyrm) for both factions
-- [ ] T025 [P] [US1] Failing economy tests (mine, capacity, unload→credits, depletion, loaded loss) `tests/unit/economy.test.ts`
+- [x] T025 [P] [US1] Failing economy tests (mine, capacity, unload→credits, depletion, loaded loss) `tests/unit/economy.test.ts`
 - [ ] T026 [P] [US1] Failing production+power tests (queue, progress, pause, low power slows, prerequisites, cancel) `tests/unit/production.test.ts`
 - [ ] T027 [P] [US1] Failing combat tests (range, cooldown, damage types, rock-paper-scissors from data) `tests/unit/combat.test.ts`
 - [ ] T028 [P] [US1] Failing movement/orders tests (move, attack, attack-move, stop, hold, avoidance) `tests/unit/orders.test.ts`
 - [ ] T029 [P] [US1] Failing victory/defeat tests `tests/unit/victory.test.ts`
 - [ ] T030 [US1] Implement `src/sim/orders.ts`, `avoidance.ts`
-- [ ] T031 [US1] Implement `src/sim/economy.ts`
+- [x] T031 [US1] Implement `src/sim/economy.ts`
 - [ ] T032 [US1] Implement `src/sim/production.ts`, `power.ts` (cite data-model.md `StructureDef.power`, `UnitDef.producedBy`)
 - [ ] T033 [US1] Implement `src/sim/combat.ts`
 - [ ] T034 [US1] Implement `src/sim/victory.ts`

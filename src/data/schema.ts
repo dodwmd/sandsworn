@@ -7,6 +7,7 @@
  * - cooldown, buildTime, warnTicks, startTick, wave tick: simulation ticks
  * - harvest.rate:       resource units per tick; harvest.capacity, lift.capacity,
  *                       glintFields.amount: whole resource units / carried units
+ * - refine.unloadRate: carried units unloaded per tick; refine.creditsPerUnit: supplies per unit
  * - storm damage:       hit points per tick to anything inside the storm
  * - dir:                whole degrees, 0-359
  * - modifiers, wyrms.params: integer per-mille (1100 = 110%, 1000 = 100%)
@@ -75,6 +76,7 @@ export const StructureDefSchema = z.strictObject({
   requires: idList,
   function: StructureFunctionSchema,
   produces: idList,
+  refine: z.strictObject({ unloadRate: positive, creditsPerUnit: positive }).optional(),
   weapon: WeaponDefSchema.optional(),
   factionOnly: nonEmpty.optional(),
 });

@@ -42,7 +42,8 @@
     "power": -30,
     "requires": ["power"],
     "function": "refinery",
-    "produces": []
+    "produces": [],
+    "refine": { "unloadRate": 10, "creditsPerUnit": 2 }
   },
   {
     "id": "barracks",

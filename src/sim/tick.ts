@@ -1,3 +1,4 @@
+import { applyHarvest } from "./economy";
 import { CommandQueue, type Command, type LoggedCommand } from "./commands";
 import { sanitizeCommand } from "./sanitize";
 import { validateCommand } from "./validation";
@@ -66,6 +67,7 @@ export class Sim {
         this.world.events.push({ type: "commandRejected", reason: verdict.reason, player });
       } else {
         this.applied.push({ tick: this.world.tick, player, command: verdict.command });
+        applyHarvest(this.world, verdict.command);
       }
     }
   }
