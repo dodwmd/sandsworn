@@ -1,12 +1,13 @@
 import { Occupancy, stepOrigin } from "./avoidance";
 import { BlockPolicy, Verdict } from "./blocking";
 import { ONE, fmul, fromInt, fsqrt, toInt } from "./fixed";
+import type { Footprint } from "./footprints";
 import { NEAREST_FREE_RADIUS } from "./goals";
 import { findNearestFree } from "./nearestFree";
 import { findPath, type PathResult, type Point } from "./pathfinding";
 import { Order, Stepping, isMovingOrder } from "./orderState";
 import { applyOrder } from "./orders";
-import type { CommandHandler, Sim } from "./tick";
+import type { Sim } from "./tick";
 import type { World } from "./world";
 
 const SQRT_TWO = fsqrt(fromInt(2));
@@ -153,19 +154,24 @@ class Mover {
   }
 }
 
-function createMovementSystem(speeds: Int32Array): (world: World) => void {
+function createMovementSystem(
+  speeds: Int32Array,
+  footprints: readonly Footprint[],
+): (world: World) => void {
   return (world) => {
-    const mover = new Mover(world, Occupancy.from(world), speeds);
+    const mover = new Mover(world, Occupancy.from(world, footprints), speeds);
     for (const id of world.store.alive()) mover.update(id);
   };
 }
 
-const orderHandler: CommandHandler = (world, _player, command) => {
-  applyOrder(world, command);
-  return null;
-};
-
-export function installMovement(sim: Sim, speeds: Int32Array): void {
-  sim.systems.push(createMovementSystem(speeds));
-  sim.handlers.push(orderHandler);
+export function installMovement(
+  sim: Sim,
+  speeds: Int32Array,
+  footprints: readonly Footprint[],
+): void {
+  sim.systems.push(createMovementSystem(speeds, footprints));
+  sim.handlers.push((world, _player, command) => {
+    applyOrder(world, command, footprints);
+    return null;
+  });
 }
