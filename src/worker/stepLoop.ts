@@ -1,4 +1,6 @@
-export const SIM_STEP_MS = 50;
+import { TICKS_PER_SECOND } from "../shared/tickRate";
+
+export const SIM_STEP_MS = 1000 / TICKS_PER_SECOND;
 export const MAX_STEPS_PER_WAKE = 5;
 export const MAX_SPEED = 8;
 
