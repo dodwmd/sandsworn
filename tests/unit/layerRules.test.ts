@@ -2,11 +2,95 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { cruise, type ICruiseResult, type IConfiguration } from "dependency-cruiser";
 
 const config = createRequire(import.meta.url)("../../.dependency-cruiser.cjs") as IConfiguration;
+interface ForbiddenRule {
+  name: string;
+  severity: string;
+  from: { path?: string | string[] };
+  to: { path?: string | string[] };
+}
+
+const forbiddenRules = (config.forbidden ?? []) as unknown as ForbiddenRule[];
 const SHARED = { "src/shared/codes.ts": "export const A = 1;\n" };
+const BABYLON = "@babylonjs/core";
+const NON_LAYER_RULES = new Set(["no-orphans"]);
+
+interface RuleCase {
+  rule: string;
+  fromFile: string;
+  toFile: string;
+  cyclic?: boolean;
+}
+
+const file = (layer: string): string => `src/${layer}/f.ts`;
+const target = (layer: string): string => (layer === "babylon" ? BABYLON : file(layer));
+
+function cross(rule: string, froms: string[], tos: string[]): RuleCase[] {
+  return froms.flatMap((from) =>
+    tos.map((to) => ({ rule, fromFile: file(from), toFile: target(to) })),
+  );
+}
+
+const RULE_CASES: RuleCase[] = [
+  { rule: "no-circular", fromFile: "src/game/a.ts", toFile: "src/game/b.ts", cyclic: true },
+  ...cross("sim-is-pure", ["sim", "ai"], ["render", "ui", "game", "worker", "babylon"]),
+  ...cross("data-is-pure", ["data"], ["render", "ui", "game", "worker", "sim", "ai"]),
+  ...cross("render-ui-dont-mutate-sim", ["render", "ui"], ["sim", "ai", "worker"]),
+  ...cross(
+    "shared-is-neutral",
+    ["shared"],
+    ["sim", "ai", "render", "ui", "game", "worker", "data", "babylon"],
+  ),
+];
+
+function layersOf(pattern: string): string[] {
+  if (pattern.includes("@babylonjs")) return ["babylon"];
+  const group = /^\^src\/\(?([a-z|]+)\)?/.exec(pattern);
+  if (!group?.[1]) throw new Error(`unrecognised path pattern ${pattern}`);
+  return group[1].split("|");
+}
+
+function layersOfAll(path: string | string[] | undefined): string[] {
+  return [path ?? []].flat().flatMap(layersOf);
+}
+
+function layerOfFile(name: string): string {
+  return name.startsWith("src/") ? (name.split("/")[1] ?? "") : "babylon";
+}
+
+function configCombinations(): string[] {
+  return forbiddenRules
+    .filter((r) => r.name !== "no-circular" && !NON_LAYER_RULES.has(r.name))
+    .flatMap((r) =>
+      layersOfAll(r.from.path).flatMap((from) =>
+        layersOfAll(r.to.path).map((to) => `${r.name}:${from}>${to}`),
+      ),
+    );
+}
+
+function tableCombinations(): string[] {
+  return RULE_CASES.filter((c) => !c.cyclic).map(
+    (c) => `${c.rule}:${layerOfFile(c.fromFile)}>${layerOfFile(c.toFile)}`,
+  );
+}
+
+const moduleOf = (path: string): string => `./${basename(path, ".ts")}`;
+
+function sourcesFor({ fromFile, toFile, cyclic }: RuleCase): Record<string, string> {
+  if (!toFile.startsWith("src/")) {
+    return { [fromFile]: `import "${toFile}";\nexport const F = 1;\n` };
+  }
+  const relative = `../${toFile.split("/").slice(1).join("/")}`;
+  const specifier = dirname(fromFile) === dirname(toFile) ? moduleOf(toFile) : relative;
+  const back = cyclic ? `import "${moduleOf(fromFile)}";\n` : "";
+  return {
+    [fromFile]: `import "${specifier}";\nexport const F = 1;\n`,
+    [toFile]: `${back}export const T = 1;\n`,
+  };
+}
 
 describe("dependency-cruiser layer rules", () => {
   let root = "";
@@ -33,15 +117,9 @@ describe("dependency-cruiser layer rules", () => {
     );
   }
 
-  it("rejects a render file importing sim", async () => {
-    const found = await violations(
-      {
-        "src/sim/s.ts": "export const S = 1;\n",
-        "src/render/r.ts": 'import { S } from "../sim/s";\nexport const R = S;\n',
-      },
-      "src/render/r.ts",
-    );
-    expect(found).toContain("render-ui-dont-mutate-sim:error");
+  it.each(RULE_CASES)("$rule rejects $fromFile importing $toFile", async (ruleCase) => {
+    const found = await violations(sourcesFor(ruleCase), ruleCase.fromFile);
+    expect(found).toContain(`${ruleCase.rule}:error`);
   });
 
   it.each(["render", "ui", "sim"])("accepts a %s file importing src/shared", async (layer) => {
@@ -54,27 +132,25 @@ describe("dependency-cruiser layer rules", () => {
     );
     expect(found).toEqual([]);
   });
+});
 
-  it.each(["sim", "render", "ui", "game", "data", "ai", "worker"])(
-    "rejects src/shared importing %s",
-    async (layer) => {
-      const found = await violations(
-        {
-          [`src/${layer}/x.ts`]: "export const X = 1;\n",
-          "src/shared/bad.ts": `import { X } from "../${layer}/x";\nexport const B = X;\n`,
-        },
-        "src/shared/bad.ts",
-      );
-      expect(found).toContain("shared-is-neutral:error");
-    },
-  );
+describe("layer rule table guard", () => {
+  const layerRules = forbiddenRules.filter((r) => !NON_LAYER_RULES.has(r.name));
 
-  it.each(["shared", "sim", "ai"])("rejects src/%s importing Babylon", async (layer) => {
-    const entry = `src/${layer}/engine.ts`;
-    const found = await violations(
-      { [entry]: 'import { Vector3 } from "@babylonjs/core";\nexport const V = Vector3;\n' },
-      entry,
+  it("lists exactly the config's layer rules, all at error severity", () => {
+    const tabled = [...new Set(RULE_CASES.map((c) => c.rule))].sort((a, b) => a.localeCompare(b));
+    expect(layerRules.map((r) => r.name).sort((a, b) => a.localeCompare(b))).toEqual(tabled);
+    expect(layerRules.filter((r) => r.severity !== "error")).toEqual([]);
+  });
+
+  it("exercises every from and to path alternative of every rule", () => {
+    expect([...tableCombinations()].sort((a, b) => a.localeCompare(b))).toEqual(
+      [...new Set(configCombinations())].sort((a, b) => a.localeCompare(b)),
     );
-    expect(found).toContain(layer === "shared" ? "shared-is-neutral:error" : "sim-is-pure:error");
+  });
+
+  it("exempts only no-orphans, a warn-level hygiene check rather than a layer rule", () => {
+    const exempt = forbiddenRules.filter((r) => NON_LAYER_RULES.has(r.name));
+    expect(exempt.map((r) => r.severity)).toEqual(["warn"]);
   });
 });
