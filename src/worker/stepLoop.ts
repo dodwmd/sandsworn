@@ -33,6 +33,7 @@ export class FixedStepLoop {
   }
 
   resume(): void {
+    if (!this.paused) return;
     this.lastWakeMs = this.now();
     this.paused = false;
   }
