@@ -2,68 +2,15 @@ import { describe, expect, it } from "vitest";
 import factionsJson from "../../src/data/factions.json";
 import { FactionDefSchema, type FactionDef } from "../../src/data/schema";
 import type { FactionCard } from "../../src/ui/faction-select";
+import { findFranchiseTerms } from "./franchiseTerms";
+import { SHARED_STRUCTURES, SHARED_UNITS, UNIQUE_IDS } from "./roster";
 
-const SHARED_STRUCTURES = ["yard", "power", "refinery", "barracks", "factory", "turret"];
-const SHARED_UNITS = ["infantry", "scout-buggy", "medium-tank", "artillery", "harvester", "lifter"];
 const MODIFIER_KEYS = ["buildSpeed", "harvestRate", "unitSpeed", "unitCost", "unitHealth"];
-const DENYLIST = [
-  "atreides",
-  "harkonnen",
-  "fremen",
-  "arrakis",
-  "arrakeen",
-  "spice",
-  "melange",
-  "sardaukar",
-  "ornithopter",
-  "carryall",
-  "sandworm",
-  "shaihulud",
-  "stillsuit",
-  "kwisatz",
-  "benegesserit",
-  "mentat",
-  "padishah",
-  "ordos",
-  "corrino",
-  "sietch",
-  "landsraad",
-  "choam",
-  "windtrap",
-  "thumper",
-  "crysknife",
-  "tleilax",
-];
-const DENY_PATTERNS = DENYLIST.map((term) => new RegExp(term));
-const FRANCHISE_WORD = /\bdune\b/i;
 const CARD_BACKGROUNDS = ["#3a2d1f", "#2b2116"];
 const MIN_CONTRAST = 3;
 const MIN_COLOUR_DISTANCE = 100;
 const MAX_POWER_SPREAD = 1.1;
-const UNIQUE_IDS: Record<string, string[]> = {
-  meridian: [
-    "meridian-slab-works",
-    "meridian-bastion-battery",
-    "meridian-rampart-guard",
-    "meridian-bulwark-tank",
-  ],
-  tessarine: [
-    "tessarine-caravan-post",
-    "tessarine-windcatcher",
-    "tessarine-ridge-skiff",
-    "tessarine-gale-marksman",
-  ],
-};
 const HEX_COLOUR = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
-
-const normalise = (text: string): string => text.replace(/[^a-z]/gi, "").toLowerCase();
-const findDenied = (text: string): string[] => {
-  const flat = normalise(text);
-  const hits = DENY_PATTERNS.filter((pattern) => pattern.test(flat)).map(
-    (pattern) => pattern.source,
-  );
-  return FRANCHISE_WORD.test(text) ? [...hits, "dune"] : hits;
-};
 
 const rgb = (hex: string): number[] => {
   const match = HEX_COLOUR.exec(hex);
@@ -197,27 +144,10 @@ describe("factions.json", () => {
     }
   });
 
-  it("normalises case, hyphens, spaces and punctuation before matching", () => {
-    expect(findDenied("Bene-Gesserit")).toEqual(["benegesserit"]);
-    expect(findDenied("Shai Hulud")).toEqual(["shaihulud"]);
-    expect(findDenied("ORDOS")).toEqual(["ordos"]);
-    expect(findDenied("Sh.ai_Hu lud")).toEqual(["shaihulud"]);
-  });
-
-  it("blocks the franchise name as a word but allows ordinary words containing it", () => {
-    expect(findDenied("Dune")).toEqual(["dune"]);
-    expect(findDenied("the dune-sea")).toEqual(["dune"]);
-    expect(findDenied("rolling dunes and redundancy")).toEqual([]);
-  });
-
-  it("detects every denylisted term", () => {
-    for (const term of DENYLIST) expect(findDenied(term.toUpperCase())).toContain(term);
-  });
-
   it("contains no denylisted terms in any text field or id", () => {
     for (const f of factions) {
       const texts = [f.id, f.name, f.description, f.playStyle, ...allIds(f)];
-      for (const text of texts) expect(findDenied(text)).toEqual([]);
+      for (const text of texts) expect(findFranchiseTerms([text])).toEqual([]);
     }
   });
 });

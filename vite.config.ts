@@ -31,8 +31,9 @@ export default defineConfig({
         "src/shared/**",
         "src/game/**",
         "src/ui/**/*.ts",
+        "src/render/**/*.ts",
       ],
-      thresholds: { lines: 85, functions: 85, branches: 80, statements: 85 },
+      thresholds: { lines: 85, functions: 85, branches: 80, statements: 85, perFile: true },
     },
   },
 });
