@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HarvestState } from "../../src/sim/harvestState";
+import { Order } from "../../src/sim/orderState";
 import {
   CAPACITY,
   CREDITS_PER_UNIT,
@@ -91,6 +92,7 @@ describe("ring tile target", () => {
 
   it("waits instead of walking to a held tile when the ring is full", () => {
     const { sim, harvester } = crowdedScene(ringTiles());
+    sim.world.store.order[harvester] = Order.Move;
     order(sim, [harvester], 0, 0);
     sim.step();
     expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
@@ -134,6 +136,7 @@ describe("ring edge cases", () => {
     order(sim, [harvester], 0, 0);
     sim.step();
     expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([3, 4]);
+    expect(sim.world.store.retries[harvester]).toBe(0);
   });
 
   it("keeps its own tile when it already stands on the ring", () => {

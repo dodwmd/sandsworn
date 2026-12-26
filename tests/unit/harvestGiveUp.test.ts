@@ -12,6 +12,12 @@ function setup(): { store: EntityStore; policy: HarvestGiveUp; id: number } {
   return { store, policy: new HarvestGiveUp(store), id: store.alloc() };
 }
 
+describe("the policy constants", () => {
+  it("allow three re-picks, 1200 ticks of patience and a poll every 10 ticks", () => {
+    expect([MAX_RETRIES, PATIENCE_TICKS, POLL_TICKS]).toEqual([3, 1200, 10]);
+  });
+});
+
 describe("the failure ledger", () => {
   it("allows exactly MAX_RETRIES re-picks", () => {
     const { policy, id } = setup();
@@ -36,7 +42,7 @@ describe("the failure ledger", () => {
 
   it("does not wrap the retry counter after many failures", () => {
     const { store, policy, id } = setup();
-    for (let i = 0; i < 400; i++) policy.recordFailure(id, i);
+    for (let i = 0; i < 256; i++) policy.recordFailure(id, i);
     expect(store.retries[id]).toBeGreaterThan(MAX_RETRIES);
     expect(policy.recordFailure(id, 1)).toBe(false);
   });

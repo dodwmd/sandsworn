@@ -69,4 +69,28 @@ describe("connectedGlint", () => {
     ]);
     expect(connectedGlint(grid, [grid.idx(11, 3)]).size).toBe(1);
   });
+
+  it("walks a grid wider than it is tall", () => {
+    const grid = new Grid(20, 6);
+    for (const [x, y] of [
+      [15, 2],
+      [16, 3],
+      [3, 5],
+    ])
+      grid.setGlint(x, y, 10);
+    const found = connectedGlint(grid, [grid.idx(15, 2)]);
+    expect([...found].sort((a, b) => a - b)).toEqual([grid.idx(15, 2), grid.idx(16, 3)]);
+  });
+
+  it("walks a grid taller than it is wide", () => {
+    const grid = new Grid(6, 20);
+    for (const [x, y] of [
+      [2, 15],
+      [3, 16],
+      [5, 3],
+    ])
+      grid.setGlint(x, y, 10);
+    const found = connectedGlint(grid, [grid.idx(2, 15)]);
+    expect([...found].sort((a, b) => a - b)).toEqual([grid.idx(2, 15), grid.idx(3, 16)]);
+  });
 });
