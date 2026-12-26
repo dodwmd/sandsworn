@@ -1,0 +1,141 @@
+export type Raw = Record<string, unknown>;
+export type RawList = Raw[];
+export interface RawData {
+  factions: RawList;
+  structures: RawList;
+  units: RawList;
+  levels: RawList;
+  story: RawList;
+}
+
+const weapon = { damage: 11, range: 5000, cooldown: 7, targets: "ground" };
+export const kinds = ["briefing", "debrief-win", "debrief-lose"];
+
+function faction(id: string, color: string, extra: Raw = {}): Raw {
+  return {
+    id,
+    name: `${id} house`,
+    description: `${id} description`,
+    playStyle: `${id} style`,
+    color,
+    structures: ["yard", "power", "refinery", "barracks", "turret"],
+    units: ["harvester", "trooper"],
+    modifiers: { harvest: 1100 },
+    ...extra,
+  };
+}
+
+function structure(id: string, fn: string, cost: number, extra: Raw = {}): Raw {
+  return {
+    id,
+    name: `${id} name`,
+    footprint: { w: 2, h: 2 },
+    cost,
+    buildTime: cost + 1,
+    hp: cost + 100,
+    power: -cost,
+    requires: [],
+    function: fn,
+    produces: [],
+    ...extra,
+  };
+}
+
+export function unit(id: string, cls: string, cost: number, extra: Raw = {}): Raw {
+  return {
+    id,
+    name: `${id} name`,
+    class: cls,
+    cost,
+    buildTime: cost + 2,
+    hp: cost + 50,
+    speed: cost + 3,
+    sight: cost + 4000,
+    producedBy: ["barracks"],
+    ...extra,
+  };
+}
+
+export const tiles = [
+  "rock",
+  "rock",
+  "sand",
+  "sand",
+  "rock",
+  "sand",
+  "sand",
+  "glint",
+  "sand",
+  "sand",
+  "glint",
+  "glint",
+];
+
+export function level(id: string, storyRefs: string[], extra: Raw = {}): Raw {
+  return {
+    id,
+    name: `${id} name`,
+    map: { width: 4, height: 3, tiles },
+    playerStart: { x: 0, y: 0 },
+    startingSupplies: 1500,
+    enemy: {
+      faction: "ember",
+      start: { x: 3, y: 2 },
+      buildOrder: ["power", "turret"],
+      waves: [{ tick: 900, units: ["trooper"] }],
+    },
+    glintFields: [{ x: 3, y: 2, radius: 1, amount: 4000 }],
+    wyrms: { count: 2, spawn: [{ x: 2, y: 1 }], params: { hunger: 1200 } },
+    winCondition: "destroyAll",
+    loseCondition: "loseYard",
+    storyRefs,
+    ...extra,
+  };
+}
+
+export function beat(levelId: string, factionId: string, kind: string): Raw {
+  return {
+    id: `${levelId}-${factionId}-${kind}`,
+    levelId,
+    factionId,
+    kind,
+    title: `${kind} for ${factionId}`,
+    paragraphs: [`${levelId} ${factionId} ${kind} text`],
+  };
+}
+
+function storyFor(levelId: string): RawList {
+  return ["ash", "ember"].flatMap((f) => kinds.map((k) => beat(levelId, f, k)));
+}
+
+export function validData(): RawData {
+  const story = storyFor("dunes");
+  return {
+    factions: [faction("ash", "#aa0011"), faction("ember", "#22bb33")],
+    structures: [
+      structure("yard", "yard", 100, { produces: ["harvester"] }),
+      structure("power", "power", 200, { requires: ["yard"] }),
+      structure("refinery", "refinery", 300, { requires: ["power"] }),
+      structure("barracks", "barracks", 400, { requires: ["yard"], produces: ["trooper"] }),
+      structure("turret", "turret", 500, { requires: ["barracks"], weapon }),
+    ],
+    units: [
+      unit("harvester", "harvester", 600, {
+        producedBy: ["yard"],
+        harvest: { capacity: 700, rate: 3 },
+      }),
+      unit("trooper", "infantry", 800, { weapon }),
+    ],
+    levels: [
+      level(
+        "dunes",
+        story.map((b) => b.id as string),
+      ),
+    ],
+    story,
+  };
+}
+
+export function patch(list: RawList, index: number, changes: Raw): void {
+  list[index] = { ...list[index], ...changes };
+}
