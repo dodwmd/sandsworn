@@ -1,74 +1,53 @@
 import { describe, expect, it } from "vitest";
-import structures from "../../src/data/structures.json";
-import units from "../../src/data/units.json";
 import { EXPLORED, HIDDEN, VISIBLE } from "../../src/shared/fogState";
 import { fromInt } from "../../src/sim/fixed";
-import type { Fog } from "../../src/sim/fog";
 import { installFog } from "../../src/sim/fogSystem";
-import { fogVis, visibleEntityIds } from "../../src/sim/fogSnapshot";
+import { fogVis } from "../../src/sim/fogSnapshot";
 import { sightTable } from "../../src/sim/sight";
-import { Sim } from "../../src/sim/tick";
-import { createWorld, despawnEntity, spawnEntity, type Player } from "../../src/sim/world";
-
-const UNIT = 1;
-const STRUCTURE = 2;
-const players: Player[] = [
-  { id: 0, factionId: "a", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
-  { id: 1, factionId: "b", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
-];
-const tables = { unit: Int32Array.of(3), structure: Int32Array.of(2) };
-
-type AddEntity = (owner: number, kind: number, x: number, y: number) => number;
-
-function setup(size = 32, sight = tables): { sim: Sim; fog: Fog; add: AddEntity } {
-  const sim = new Sim(createWorld({ width: size, height: size, seed: 1, players }));
-  const fog = installFog(sim, sight);
-  const add = (owner: number, kind: number, x: number, y: number): number =>
-    spawnEntity(sim.world, { def: 0, kind, owner, x: fromInt(x), y: fromInt(y), hp: 10 });
-  return { sim, fog, add };
-}
-
-describe("sightTable", () => {
-  it("converts thousandths of a tile to whole tiles by definition order", () => {
-    expect([...sightTable([{ sight: 5000 }, { sight: 1999 }, { sight: 0 }])]).toEqual([5, 1, 0]);
-  });
-
-  it("gives every shipped unit and structure a positive sight", () => {
-    expect([...sightTable(units)].every((tiles) => tiles > 0)).toBe(true);
-    expect([...sightTable(structures)].every((tiles) => tiles > 0)).toBe(true);
-  });
-});
+import { defs, FORT, HALL, HUT, SCOUT, setup, tables, withFog } from "./support/fogFixture";
 
 describe("fog system", () => {
-  it("reveals cells within a unit's sight radius", () => {
-    const { sim, fog, add } = setup();
-    add(0, UNIT, 10, 10);
+  it("reveals cells within a unit's sight radius for its owner only", () => {
+    const { sim, fog, add } = withFog();
+    add(0, SCOUT, 10, 10);
     sim.step();
     expect(fog.stateAt(0, 13, 10)).toBe(VISIBLE);
     expect(fog.stateAt(0, 14, 10)).toBe(HIDDEN);
     expect(fog.stateAt(1, 10, 10)).toBe(HIDDEN);
   });
 
-  it("reveals cells within a structure's sight radius", () => {
-    const { sim, fog, add } = setup();
-    add(1, STRUCTURE, 20, 20);
+  it("reveals for the last player too and for neither when unowned", () => {
+    const { sim, fog, add } = withFog();
+    add(1, HUT, 20, 20);
+    add(-1, SCOUT, 5, 5);
+    add(2, SCOUT, 5, 5);
     sim.step();
     expect(fog.stateAt(1, 22, 20)).toBe(VISIBLE);
     expect(fog.stateAt(1, 23, 20)).toBe(HIDDEN);
+    expect(fog.stateAt(1, 5, 5)).toBe(HIDDEN);
+    expect(fog.stateAt(0, 5, 5)).toBe(HIDDEN);
   });
 
-  it("keeps cells explored after the viewer leaves or dies", () => {
-    const { sim, fog, add } = setup();
-    const id = add(0, UNIT, 10, 10);
+  it("does not reveal for an owner past the last player", () => {
+    const { sim, fog, add } = withFog();
+    add(2, SCOUT, 5, 5);
     sim.step();
-    despawnEntity(sim.world, id);
+    expect(fogVis(fog, 0).every((cell) => cell === HIDDEN)).toBe(true);
+    expect(fogVis(fog, 1).every((cell) => cell === HIDDEN)).toBe(true);
+  });
+
+  it("keeps cells explored after the viewer dies", () => {
+    const { sim, fog, add } = withFog();
+    const id = add(0, SCOUT, 10, 10);
+    sim.step();
+    sim.world.store.owner[id] = -1;
     sim.step();
     expect(fog.stateAt(0, 10, 10)).toBe(EXPLORED);
   });
 
   it("follows a unit as it moves", () => {
-    const { sim, fog, add } = setup();
-    const id = add(0, UNIT, 10, 10);
+    const { sim, fog, add } = withFog();
+    const id = add(0, SCOUT, 10, 10);
     sim.step();
     sim.world.store.x[id] = fromInt(20);
     sim.step();
@@ -76,109 +55,99 @@ describe("fog system", () => {
     expect(fog.stateAt(0, 20, 10)).toBe(VISIBLE);
   });
 
-  it("treats an out-of-table definition as seeing only its own cell", () => {
-    const { sim, fog, add } = setup();
-    const id = add(0, UNIT, 5, 5);
-    sim.world.store.def[id] = 1;
+  it("reveals each player's own grid", () => {
+    const { sim, fog, add } = withFog();
+    add(0, SCOUT, 4, 4);
+    add(1, SCOUT, 25, 25);
     sim.step();
-    expect(fog.stateAt(0, 5, 5)).toBe(VISIBLE);
-    expect(fog.stateAt(0, 6, 5)).toBe(HIDDEN);
-  });
-
-  it("ignores entities with no valid owner", () => {
-    const { sim, fog, add } = setup();
-    add(-1, UNIT, 5, 5);
-    add(7, UNIT, 5, 5);
-    sim.step();
-    expect(fog.stateAt(0, 5, 5)).toBe(HIDDEN);
-  });
-
-  it("is deterministic", () => {
-    const run = (): number[] => {
-      const { sim, fog, add } = setup();
-      add(0, UNIT, 3, 4);
-      add(1, STRUCTURE, 25, 9);
-      for (let i = 0; i < 3; i++) sim.step();
-      return [...fogVis(fog, 0), ...fogVis(fog, 1)];
-    };
-    expect(run()).toEqual(run());
+    expect(fogVis(fog, 1)).not.toEqual(fogVis(fog, 0));
+    expect(fogVis(fog, 1)[25 * 32 + 25]).toBe(VISIBLE);
+    expect(fogVis(fog, 0)[25 * 32 + 25]).toBe(HIDDEN);
   });
 });
 
-describe("fog-filtered visibility", () => {
-  it("includes own entities, visible enemies and omits enemies in fog", () => {
-    const { sim, fog, add } = setup();
-    const mine = add(0, UNIT, 10, 10);
-    const near = add(1, UNIT, 12, 10);
-    const far = add(1, UNIT, 25, 25);
+describe("fog on a non-square map", () => {
+  it("indexes cells by the map width and height", () => {
+    const { sim, fog, add } = withFog(20, 6);
+    add(0, SCOUT, 18, 5);
     sim.step();
-    expect([...visibleEntityIds(sim.world, fog, 0)]).toEqual([mine, near]);
-    expect([...visibleEntityIds(sim.world, fog, 1)]).toEqual([mine, near, far]);
+    expect(fogVis(fog, 0)).toHaveLength(120);
+    expect(fog.stateAt(0, 18, 5)).toBe(VISIBLE);
+    expect(fogVis(fog, 0)[5 * 20 + 18]).toBe(VISIBLE);
+    expect(fog.stateAt(0, 19, 5)).toBe(VISIBLE);
+  });
+});
+
+describe("structure sight from the footprint centre", () => {
+  it("reveals around the centre of a multi-tile structure", () => {
+    const { sim, fog, add } = withFog();
+    add(0, FORT, 10, 10);
+    sim.step();
+    expect(fog.stateAt(0, 13, 11)).toBe(VISIBLE);
+    expect(fog.stateAt(0, 8, 11)).toBe(HIDDEN);
+    expect(fog.stateAt(0, 11, 9)).toBe(VISIBLE);
+    expect(fog.stateAt(0, 11, 8)).toBe(HIDDEN);
   });
 
-  it("applies the same rule to the AI player", () => {
-    const { sim, fog, add } = setup();
-    const human = add(0, UNIT, 10, 10);
-    const ai = add(1, UNIT, 11, 10);
+  it("uses width for x and height for y on a non-square footprint", () => {
+    const { sim, fog, add } = withFog();
+    add(0, HALL, 10, 10);
     sim.step();
-    expect(visibleEntityIds(sim.world, fog, 1)).toContain(human);
-    sim.world.store.x[ai] = fromInt(30);
-    sim.step();
-    expect(visibleEntityIds(sim.world, fog, 1)).not.toContain(human);
+    expect(fog.stateAt(0, 14, 10)).toBe(VISIBLE);
+    expect(fog.stateAt(0, 12, 8)).toBe(VISIBLE);
+    expect(fog.stateAt(0, 12, 7)).toBe(HIDDEN);
+    expect(fog.stateAt(0, 12, 13)).toBe(HIDDEN);
   });
 
-  it("hides an enemy that walks out of sight but keeps the cell explored", () => {
-    const { sim, fog, add } = setup();
-    add(0, UNIT, 10, 10);
-    const enemy = add(1, UNIT, 12, 10);
+  it("reveals a one-tile structure from its own tile", () => {
+    const { sim, fog, add } = withFog();
+    add(0, HUT, 10, 10);
     sim.step();
-    sim.world.store.x[enemy] = fromInt(28);
-    sim.step();
-    expect(visibleEntityIds(sim.world, fog, 0)).not.toContain(enemy);
     expect(fog.stateAt(0, 12, 10)).toBe(VISIBLE);
-  });
-
-  it("omits dead entities and out-of-map entities", () => {
-    const { sim, fog, add } = setup();
-    add(0, UNIT, 10, 10);
-    const dead = add(0, UNIT, 11, 10);
-    const outside = add(1, UNIT, 40, 40);
-    despawnEntity(sim.world, dead);
-    sim.step();
-    const ids = visibleEntityIds(sim.world, fog, 0);
-    expect(ids).not.toContain(dead);
-    expect(ids).not.toContain(outside);
-  });
-
-  it("always includes the player's own entities, even off the map", () => {
-    const { sim, fog, add } = setup();
-    const own = add(0, UNIT, 40, 40);
-    sim.step();
-    expect(visibleEntityIds(sim.world, fog, 0)).toContain(own);
-  });
-
-  it("exposes the player's fog grid as the snapshot vis array", () => {
-    const { sim, fog, add } = setup(8);
-    add(0, UNIT, 1, 1);
-    sim.step();
-    const vis = fogVis(fog, 0);
-    expect(vis).toHaveLength(64);
-    expect(vis[9]).toBe(VISIBLE);
-    expect(vis[63]).toBe(HIDDEN);
+    expect(fog.stateAt(0, 8, 10)).toBe(VISIBLE);
+    expect(fog.stateAt(0, 13, 10)).toBe(HIDDEN);
   });
 });
 
-describe("fog system on a full-size map", () => {
-  it("keeps visible cells bounded by the sight discs of 300 units on 128x128", () => {
-    const { sim, fog, add } = setup(128, { unit: Int32Array.of(9), structure: Int32Array.of(9) });
-    for (let i = 0; i < 150; i++) add(0, UNIT, (i * 7) % 128, (i * 13) % 128);
-    for (let i = 0; i < 150; i++) add(1, UNIT, (i * 11) % 128, (i * 5) % 128);
+describe("fog timing and failure", () => {
+  it("is already revealed at install, before any step", () => {
+    const { sim, add } = setup();
+    add(0, SCOUT, 10, 10);
+    const fog = installFog(sim, defs, sightTable(tables));
+    expect(fog.stateAt(0, 10, 10)).toBe(VISIBLE);
+  });
+
+  it("runs after every other system however it was registered", () => {
+    const { sim, fog, add } = withFog();
+    const id = add(0, SCOUT, 10, 10);
     sim.step();
-    const first = fogVis(fog, 0);
+    sim.systems.push((world) => {
+      world.store.x[id] = fromInt(20);
+    });
     sim.step();
-    const visible = first.filter((cell) => cell === VISIBLE).length;
-    expect(fogVis(fog, 0)).toEqual(first);
-    expect(visible).toBeGreaterThan(150);
-    expect(visible).toBeLessThanOrEqual(150 * 253);
+    expect(fog.stateAt(0, 20, 10)).toBe(VISIBLE);
+    expect(fog.stateAt(0, 10, 10)).toBe(EXPLORED);
+  });
+
+  it("fails fast on an entity whose def has no sight entry", () => {
+    const { sim, add } = withFog();
+    const id = add(0, SCOUT, 5, 5);
+    sim.world.store.def[id] = 99;
+    expect(() => sim.step()).toThrow("no sight entry for def 99");
+  });
+
+  it("fails fast at install on an entity with a def the table lacks", () => {
+    const { sim, add } = setup();
+    add(0, 99, 5, 5);
+    expect(() => installFog(sim, defs, sightTable(tables))).toThrow("no sight entry for def 99");
+  });
+
+  it("fails fast on a structure entity whose def is not a structure", () => {
+    const { sim, add } = setup();
+    const id = add(0, SCOUT, 5, 5);
+    sim.world.store.kind[id] = 2;
+    expect(() => installFog(sim, defs, sightTable(tables))).toThrow(
+      "structure entity has no structure def",
+    );
   });
 });

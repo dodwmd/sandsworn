@@ -12,6 +12,6 @@ export function visibleEntityIds(world: World, fog: Fog, player: number): Int32A
   return Int32Array.from(ids);
 }
 
-export function fogVis(fog: Fog, player: number): Uint8Array {
+export function fogVis(fog: Fog, player: number): Uint8Array<ArrayBuffer> {
   return fog.snapshotGrid(player);
 }

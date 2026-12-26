@@ -54,6 +54,13 @@ function checkFactionModifiers(faction: FactionDef): void {
   }
 }
 
+export function defsInIndexOrder<S, U>(
+  structures: ReadonlyMap<string, S>,
+  units: ReadonlyMap<string, U>,
+): (S | U)[] {
+  return [...structures.values(), ...units.values()];
+}
+
 /** The one registry of entity `def` indexes: structures in data order first, then units in data order. */
 export function createDefLookup(tables: DefTables): DefLookup {
   for (const faction of tables.factions.values()) checkFactionModifiers(faction);

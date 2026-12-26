@@ -1,14 +1,18 @@
+import { defsInIndexOrder } from "./defs";
+
 const THOUSANDTHS_PER_TILE = 1000;
 
-export interface SightDef {
+interface SightDef {
   readonly sight: number;
 }
 
-export interface SightTables {
-  readonly unit: Int32Array;
-  readonly structure: Int32Array;
+export interface SightSource {
+  readonly structures: ReadonlyMap<string, SightDef>;
+  readonly units: ReadonlyMap<string, SightDef>;
 }
 
-export function sightTable(defs: readonly SightDef[]): Int32Array {
-  return Int32Array.from(defs, (def) => Math.floor(def.sight / THOUSANDTHS_PER_TILE));
+export function sightTable({ structures, units }: SightSource): Int32Array {
+  return Int32Array.from(defsInIndexOrder(structures, units), (def) =>
+    Math.floor(def.sight / THOUSANDTHS_PER_TILE),
+  );
 }

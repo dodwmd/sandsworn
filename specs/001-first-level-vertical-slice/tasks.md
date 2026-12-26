@@ -106,7 +106,7 @@
 
 - [x] T066 [P] [US9] Failing fog tests (visible, explored dim, hidden, AI obeys) `tests/unit/fog.test.ts`, `tests/unit/fog-system.test.ts`
 - [x] T067 [US9] Implement `src/sim/fog.ts`
-- [ ] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot (render/fog.ts and the sim-side visible-entity filter in `src/sim/fogSnapshot.ts` done; applying it in the worker snapshot message pending)
+- [ ] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot (render/fog.ts, the sim fog system and the fog-filtered worker snapshot with its vis grid are done; feeding vis to the overlay and minimap on the main thread pending #147)
 
 ## Phase 12: Polish
 

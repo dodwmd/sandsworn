@@ -6,6 +6,9 @@ import story01 from "../data/story/level-01.json";
 import structures from "../data/structures.json";
 import units from "../data/units.json";
 import type { InitMessage } from "../game/protocol";
+import { createDefLookup } from "../sim/defs";
+import { installFog } from "../sim/fogSystem";
+import { sightTable } from "../sim/sight";
 import { Sim } from "../sim/tick";
 import { createWorld, type Player } from "../sim/world";
 
@@ -47,5 +50,7 @@ export function createSimFromInit(init: InitMessage): Sim {
   if (!level) throw new Error(`unknown level '${init.level}'`);
   const unknown = init.factions.find((id) => !data.factions.has(id));
   if (unknown !== undefined) throw new Error(`unknown faction '${unknown}'`);
-  return createSimFromLevel(init, level);
+  const sim = createSimFromLevel(init, level);
+  installFog(sim, createDefLookup(data), sightTable(data));
+  return sim;
 }
