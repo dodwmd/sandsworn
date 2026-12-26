@@ -55,6 +55,20 @@ describe("createSimFromInit", () => {
     expect(sim.world.store.x[id]).toBe(Math.floor((60 * ONE) / 1000));
   });
 
+  it("spawns both yards from the level data into the first snapshot", () => {
+    const sim = createSimFromInit({
+      type: "init",
+      level: "level-01",
+      factions: ["meridian", "tessarine"],
+      seed: 5,
+    });
+    const snap = sim.snapshot();
+    expect(Array.from(snap.alive)).toEqual([1, 1]);
+    expect(Array.from(snap.owner)).toEqual([0, 1]);
+    expect(Array.from(snap.x)).toEqual([14 * ONE, 82 * ONE]);
+    expect(Array.from(snap.y)).toEqual([80 * ONE, 14 * ONE]);
+  });
+
   it("rejects an unknown level", () => {
     expect(() =>
       createSimFromInit({ type: "init", level: "nope", factions: ["a"], seed: 1 }),
@@ -66,12 +80,10 @@ describe("createSimFromInit", () => {
       ...shippedLevel(),
       id: "tiny",
       startingSupplies: 0,
+      startingSlabs: [],
       map: { width: 2, height: 1, tiles: ["sand", "rock"] },
     } satisfies LevelDef;
-    const sim = createSimFromLevel(
-      { type: "init", level: "tiny", factions: ["a"], seed: 1 },
-      level,
-    );
+    const sim = createSimFromLevel({ type: "init", level: "tiny", factions: [], seed: 1 }, level);
     expect([sim.world.grid.terrain(0, 0), sim.world.grid.terrain(1, 0)]).toEqual(["sand", "rock"]);
   });
 
