@@ -13,15 +13,15 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
 
 ## Runtime state (sim; stored as flat typed arrays, fixed-point ints)
 
-- **World**: `tick`, `rngState`, `tiles[]`, `entities` (map by id), `players[]`, `nextId`, `events[]`.
+- **World**: `tick`, `rngState`, `grid` (tiles), `store` (EntityStore: entities and id allocation), `players[]`, `events[]`.
 - **Tile**: `terrain` (`sand|rock|glint`), `glint` amount, `slab: boolean`, `occupant?`.
-- **Player**: `id`, `factionId`, `supplies`, `powerProduced`, `powerUsed`, `isAI`, `productionQueues`.
+- **Player**: `id`, `factionId`, `supplies`, `powerProduced`, `powerUsed`, `isAI` (`productionQueues` is added by the production issue).
 - **Structure/Unit entity**: `id`, `defId`, `owner`, `x,y`, `hp`, `order`, `path`, `cooldown`, `cargo?`, `carriedBy?`.
 - **Wyrm entity**: `id`, `x,y`, `state` (`roam|hunt|surface|submerge`), `targetId?`, `timer`.
 - **Vibration map**: per-tile intensity with decay.
 - **Storm**: `id`, `warnTicks`, `startTick`, `dir`, `speed`, `width`, `damage`.
 - **Visibility**: per-player `Uint8Array` (0 hidden, 1 explored, 2 visible).
-- **Event**: `wyrmWarning|unitDevoured|structureDestroyed|buildComplete|victory|defeat|...` consumed by render/UI.
+- **Event**: tagged union on `type`: `wyrmWarning{x,y}|unitDevoured{id}|structureDestroyed{id}|buildComplete{id}|victory{player}|defeat{player}`, consumed by render/UI.
 
 ## Persistence
 

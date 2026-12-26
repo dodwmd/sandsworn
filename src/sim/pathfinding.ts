@@ -1,3 +1,6 @@
+import { ONE, fromInt, fsqrt } from "./fixed";
+import type { Grid } from "./terrain";
+
 export interface Point {
   x: number;
   y: number;
@@ -8,12 +11,20 @@ export interface PathResult {
   steps: Point[];
 }
 
-export type Passable = (x: number, y: number) => boolean;
+export interface PathOptions {
+  blocked?: (x: number, y: number) => boolean;
+  safeOnly?: boolean;
+}
+
+type Walkable = (x: number, y: number) => boolean;
 
 interface OpenNode {
   index: number;
   score: number;
 }
+
+const DIAGONAL_COST = fsqrt(fromInt(2));
+const UNSEEN = 0x7fffffff;
 
 const DIRECTIONS: readonly (readonly [number, number])[] = [
   [0, -1],
@@ -29,19 +40,20 @@ const DIRECTIONS: readonly (readonly [number, number])[] = [
 const UNREACHABLE: PathResult = { reachable: false, steps: [] };
 
 class AStar {
-  private readonly cost: Float64Array;
+  private readonly width: number;
+  private readonly cost: Int32Array;
   private readonly previous: Int32Array;
   private readonly closed: Uint8Array;
   private readonly open: OpenNode[] = [];
 
   constructor(
-    private readonly width: number,
-    private readonly height: number,
+    grid: Grid,
     private readonly goal: Point,
-    private readonly passable: Passable,
+    private readonly walkable: Walkable,
   ) {
-    const size = width * height;
-    this.cost = new Float64Array(size).fill(Infinity);
+    const size = grid.width * grid.height;
+    this.width = grid.width;
+    this.cost = new Int32Array(size).fill(UNSEEN);
     this.previous = new Int32Array(size).fill(-1);
     this.closed = new Uint8Array(size);
   }
@@ -67,7 +79,7 @@ class AStar {
   private heuristic(x: number, y: number): number {
     const dx = Math.abs(x - this.goal.x);
     const dy = Math.abs(y - this.goal.y);
-    return dx + dy + (Math.SQRT2 - 2) * Math.min(dx, dy);
+    return (dx + dy) * ONE + (DIAGONAL_COST - 2 * ONE) * Math.min(dx, dy);
   }
 
   private popBest(): OpenNode | undefined {
@@ -92,18 +104,15 @@ class AStar {
   }
 
   private canStep(cx: number, cy: number, dx: number, dy: number): boolean {
-    const nx = cx + dx;
-    const ny = cy + dy;
-    if (nx < 0 || ny < 0 || nx >= this.width || ny >= this.height) return false;
-    if (!this.passable(nx, ny)) return false;
+    if (!this.walkable(cx + dx, cy + dy)) return false;
     const diagonal = dx !== 0 && dy !== 0;
-    return !diagonal || (this.passable(cx + dx, cy) && this.passable(cx, cy + dy));
+    return !diagonal || (this.walkable(cx + dx, cy) && this.walkable(cx, cy + dy));
   }
 
   private relax(from: number, nx: number, ny: number, diagonal: boolean): void {
     const next = this.indexOf(nx, ny);
     if (this.closed[next] === 1) return;
-    const newCost = this.cost[from] + (diagonal ? Math.SQRT2 : 1);
+    const newCost = this.cost[from] + (diagonal ? DIAGONAL_COST : ONE);
     if (newCost >= this.cost[next]) return;
     this.cost[next] = newCost;
     this.previous[next] = from;
@@ -119,13 +128,20 @@ class AStar {
   }
 }
 
+function walkability(grid: Grid, { blocked, safeOnly }: PathOptions): Walkable {
+  return (x, y) =>
+    grid.inBounds(x, y) && (!safeOnly || grid.isSafe(x, y)) && !(blocked?.(x, y) ?? false);
+}
+
 export function findPath(
-  size: { width: number; height: number },
+  grid: Grid,
   from: Point,
   to: Point,
-  passable: Passable,
+  options: PathOptions = {},
 ): PathResult {
+  if (!grid.inBounds(from.x, from.y)) return UNREACHABLE;
   if (from.x === to.x && from.y === to.y) return { reachable: true, steps: [] };
-  if (!passable(to.x, to.y)) return UNREACHABLE;
-  return new AStar(size.width, size.height, to, passable).run(from);
+  const walkable = walkability(grid, options);
+  if (!walkable(to.x, to.y)) return UNREACHABLE;
+  return new AStar(grid, to, walkable).run(from);
 }
