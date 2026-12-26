@@ -1,4 +1,3 @@
-import { EntityKind } from "./defs";
 import { toInt } from "./fixed";
 import type { World } from "./world";
 import { WyrmState } from "./wyrmMove";
@@ -7,23 +6,26 @@ import { chebyshev } from "./wyrmPrey";
 const SILENT = 0;
 const WARNED = 1;
 
-function isPlayerAsset(world: World, id: number): boolean {
-  const { store, players } = world;
-  const isAsset = store.kind[id] === EntityKind.unit || store.kind[id] === EntityKind.structure;
-  return isAsset && players.some((player) => player.id === store.owner[id] && !player.isAI);
+export function humanOwners(world: World): ReadonlySet<number> {
+  return new Set(world.players.filter((player) => !player.isAI).map((player) => player.id));
 }
 
-function hasPlayerAssetWithin(world: World, wyrm: number, range: number): boolean {
+function hasAssetWithin(world: World, wyrm: number, range: number, owners: ReadonlySet<number>) {
   for (const id of world.store.alive()) {
-    if (isPlayerAsset(world, id) && chebyshev(world, wyrm, id) <= range) return true;
+    if (owners.has(world.store.owner[id]) && chebyshev(world, wyrm, id) <= range) return true;
   }
   return false;
 }
 
-export function warnOfHunt(world: World, wyrm: number, range: number): void {
+export function warnOfHunt(
+  world: World,
+  wyrm: number,
+  range: number,
+  owners: ReadonlySet<number>,
+): void {
   const { store, events } = world;
   const threatening =
-    store.state[wyrm] === WyrmState.Hunt && hasPlayerAssetWithin(world, wyrm, range);
+    store.state[wyrm] === WyrmState.Hunt && hasAssetWithin(world, wyrm, range, owners);
   if (threatening && store.timer[wyrm] === SILENT) {
     events.push({ type: "wyrmWarning", x: toInt(store.x[wyrm]), y: toInt(store.y[wyrm]) });
   }

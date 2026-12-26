@@ -29,6 +29,7 @@ export interface GameRun {
   readonly sim: Sim;
   readonly hashes: string[];
   readonly events: SimEvent[];
+  readonly eventTicks: Record<string, number[]>;
 }
 
 export function buildGameSim(seed: number): Sim {
@@ -45,12 +46,15 @@ export function buildGameSim(seed: number): Sim {
 export function runGame(sim: Sim, commands: readonly LoggedCommand[]): GameRun {
   const hashes: string[] = [];
   const events: SimEvent[] = [];
+  const eventTicks: Record<string, number[]> = {};
   for (let tick = 0; tick < GAME_TICKS; tick++) {
     for (const entry of commands.filter((candidate) => candidate.tick === tick)) {
       sim.submit(entry.command, entry.player);
     }
-    events.push(...sim.step());
+    const stepped = sim.step();
+    events.push(...stepped);
+    for (const { type } of stepped) (eventTicks[type] ??= []).push(tick);
     hashes.push(hashWorld(sim.world));
   }
-  return { sim, hashes, events };
+  return { sim, hashes, events, eventTicks };
 }

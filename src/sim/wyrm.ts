@@ -5,7 +5,7 @@ import type { World } from "./world";
 import { moveWyrm } from "./wyrmMove";
 import { wyrmParamsOf, type WyrmParams, type WyrmTable } from "./wyrmParams";
 import { devourNearest } from "./wyrmPrey";
-import { warnOfHunt } from "./wyrmWarning";
+import { humanOwners, warnOfHunt } from "./wyrmWarning";
 
 function peakNear(
   world: World,
@@ -27,12 +27,13 @@ function devourWhenReady(world: World, table: WyrmTable, id: number, params: Wyr
 
 function createWyrmSystem(table: WyrmTable, warningRange: number): System {
   return (world) => {
+    const owners = humanOwners(world);
     for (const id of world.store.alive()) {
       const params = wyrmParamsOf(table, world.store.def[id]);
       if (params === null) continue;
       devourWhenReady(world, table, id, params);
       moveWyrm(world, id, params, peakNear(world, id, params, world.vibration));
-      warnOfHunt(world, id, warningRange);
+      warnOfHunt(world, id, warningRange, owners);
     }
   };
 }
