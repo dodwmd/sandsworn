@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { findNearestFree } from "../../src/sim/nearestFree";
 import { Grid } from "../../src/sim/terrain";
+import { allQueries, bruteForceNearest, seededRandom } from "./support/bruteForceNearest";
+import { CountingGrid } from "./support/countingGrid";
 
 const wide = (): Grid => new Grid(9, 5);
 const none = (): boolean => false;
@@ -103,17 +105,75 @@ describe("findNearestFree", () => {
     "tests each cell at most once on a fully blocked map with maxRadius %s",
     (maxRadius) => {
       const seen = new Set<string>();
-      let calls = 0;
       const blocked = (x: number, y: number): boolean => {
-        calls++;
         seen.add(`${x},${y}`);
         return true;
       };
-      expect(findNearestFree(wide(), { x: 4, y: 2 }, blocked, maxRadius)).toBeNull();
-      expect(calls).toBe(45);
+      const grid = new CountingGrid(9, 5, 1000);
+      expect(findNearestFree(grid, { x: 4, y: 2 }, blocked, maxRadius)).toBeNull();
       expect(seen.size).toBe(45);
     },
   );
+
+  it.each([2 ** 31, Number.POSITIVE_INFINITY, 2000])(
+    "does not scan empty rings beyond the map edge with maxRadius %s",
+    (maxRadius) => {
+      const grid = new CountingGrid(9, 5, 1000);
+      expect(findNearestFree(grid, { x: 4, y: 2 }, all, maxRadius)).toBeNull();
+      expect(grid.reads).toBeLessThan(100);
+    },
+  );
+
+  describe("edge distance in each direction", () => {
+    const onlyFree =
+      (fx: number, fy: number) =>
+      (x: number, y: number): boolean =>
+        x !== fx || y !== fy;
+
+    it("reaches the left edge", () => {
+      expect(findNearestFree(wide(), { x: 8, y: 2 }, onlyFree(0, 2), 8)).toEqual({ x: 0, y: 2 });
+    });
+
+    it("reaches the right edge", () => {
+      expect(findNearestFree(wide(), { x: 0, y: 2 }, onlyFree(8, 2), 8)).toEqual({ x: 8, y: 2 });
+    });
+
+    it("reaches the bottom edge of a tall map", () => {
+      expect(findNearestFree(new Grid(3, 8), { x: 1, y: 0 }, onlyFree(0, 7), 8)).toEqual({
+        x: 0,
+        y: 7,
+      });
+    });
+
+    it("reaches the top edge of a tall map", () => {
+      expect(findNearestFree(new Grid(3, 8), { x: 1, y: 7 }, onlyFree(0, 0), 8)).toEqual({
+        x: 0,
+        y: 0,
+      });
+    });
+  });
+
+  it("matches a brute-force reference on small maps", () => {
+    const rand = seededRandom(12345);
+    for (const [w, h] of [
+      [1, 1],
+      [2, 2],
+      [1, 7],
+      [7, 1],
+      [9, 5],
+      [4, 6],
+      [3, 8],
+    ]) {
+      const walls = Array.from({ length: w * h }, () => rand() < 0.8);
+      const blocked = (x: number, y: number): boolean => walls[y * w + x];
+      for (const query of allQueries(w, h)) {
+        const expected = bruteForceNearest(new Grid(w, h), query.from, blocked, query.radius);
+        expect(findNearestFree(new Grid(w, h), query.from, blocked, query.radius)).toEqual(
+          expected,
+        );
+      }
+    }
+  });
 
   it("bounds the work for a huge radius when the start is free", () => {
     let calls = 0;

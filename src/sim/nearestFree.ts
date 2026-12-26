@@ -43,8 +43,8 @@ function firstFreeInRing(
 function ringColumns(grid: Grid, centerX: number, radius: number, fullRow: boolean): number[] {
   const left = centerX - radius;
   const right = centerX + radius;
-  if (!fullRow) return [left, right].filter((x) => grid.inBounds(x, 0));
+  if (!fullRow) return [left, right].filter((x) => x >= 0 && x < grid.width);
   const first = Math.max(0, left);
   const last = Math.min(grid.width - 1, right);
-  return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i);
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 }
