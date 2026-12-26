@@ -3,7 +3,7 @@
 Player UI and AI both submit commands to the sim; the sim applies them at the start of a tick,
 in submission order. Commands are plain serializable objects (replay logs are arrays of
 `{tick, player, command}`; rejected commands are not logged). Commands are submitted as
-`submit(command, player)`. Invalid commands, including unknown types and malformed payloads, are
+`sim.submit(command, player)`; only the known fields of each command type are kept. Invalid commands, including unknown types and malformed payloads, are
 rejected with a `commandRejected{reason, player}` event, never thrown. Reasons: `unknownUnit`,
 `wrongOwner`, `invalidTarget`, `invalidTile`, `unknownCommand`, `malformedCommand`.
 `unitIds` must be non-empty, and every x,y must be an integer tile inside the grid.

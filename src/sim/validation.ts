@@ -1,4 +1,5 @@
 import type { Command, RejectReason } from "./commands";
+import { isKnownType } from "./sanitize";
 import type { World } from "./world";
 
 type Check = RejectReason | null;
@@ -41,6 +42,15 @@ function checkEnemy(world: World, targetId: number, issuer: number): Check {
   return alive && world.store.owner[targetId] !== issuer ? null : "invalidTarget";
 }
 
+function checkPickupTarget(
+  world: World,
+  command: Extract<Command, { type: "liftPickup" }>,
+  issuer: number,
+): Check {
+  if (command.targetId === command.lifterId) return "invalidTarget";
+  return checkEntity(world, command.targetId, issuer);
+}
+
 const validators: Validators = {
   move: (w, c, p) => checkEntities(w, c.unitIds, p) ?? checkTile(w, c.x, c.y),
   attackMove: (w, c, p) => checkEntities(w, c.unitIds, p) ?? checkTile(w, c.x, c.y),
@@ -53,7 +63,7 @@ const validators: Validators = {
   placeSlab: (w, c, p) => checkPlayer(w, c.player, p) ?? checkTile(w, c.x, c.y),
   cancelQueue: (w, c, p) => checkPlayer(w, c.player, p),
   queueUnit: (w, c, p) => checkPlayer(w, c.player, p) ?? checkEntity(w, c.producerId, p),
-  liftPickup: (w, c, p) => checkEntity(w, c.lifterId, p) ?? checkEntity(w, c.targetId, p),
+  liftPickup: (w, c, p) => checkEntity(w, c.lifterId, p) ?? checkPickupTarget(w, c, p),
   liftDrop: (w, c, p) => checkEntity(w, c.lifterId, p) ?? checkTile(w, c.x, c.y),
   setRally: (w, c, p) => checkEntity(w, c.producerId, p) ?? checkTile(w, c.x, c.y),
   sell: (w, c, p) => checkEntity(w, c.structureId, p),
@@ -61,8 +71,7 @@ const validators: Validators = {
 
 function hasKnownType(command: unknown): command is Command {
   if (typeof command !== "object" || command === null) return false;
-  const { type } = command as { type?: unknown };
-  return typeof type === "string" && Object.hasOwn(validators, type);
+  return isKnownType((command as { type?: unknown }).type);
 }
 
 export function validateCommand(world: World, command: unknown, issuer: number): Check {

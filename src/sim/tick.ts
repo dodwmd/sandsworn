@@ -1,4 +1,5 @@
 import { CommandQueue, type Command, type LoggedCommand } from "./commands";
+import { sanitizeCommand } from "./sanitize";
 import { validateCommand } from "./validation";
 import { drainEvents, type SimEvent, type World } from "./world";
 
@@ -27,7 +28,11 @@ export class Sim {
   }
 
   submit(command: Command, player: number): void {
-    this.queue.push({ player, command: structuredClone(command) });
+    try {
+      this.queue.push({ player, command: sanitizeCommand(command) });
+    } catch {
+      this.queue.push({ player, command: null, rejection: "malformedCommand" });
+    }
   }
 
   step(): SimEvent[] {
@@ -53,10 +58,10 @@ export class Sim {
   }
 
   private applyQueuedCommands(): void {
-    for (const { player, command } of this.queue.drain()) {
-      const reason = validateCommand(this.world, command, player);
+    for (const { player, command, rejection } of this.queue.drain()) {
+      const reason = rejection ?? validateCommand(this.world, command, player);
       if (reason) this.world.events.push({ type: "commandRejected", reason, player });
-      else this.applied.push({ tick: this.world.tick, player, command });
+      else this.applied.push({ tick: this.world.tick, player, command: command as Command });
     }
   }
 }

@@ -1,26 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Sim } from "../../src/sim/tick";
 import type { Command } from "../../src/sim/commands";
-import { createWorld, spawnEntity, type Player } from "../../src/sim/world";
-
-const players: Player[] = [
-  { id: 0, factionId: "a", supplies: 100, powerProduced: 10, powerUsed: 4, isAI: false },
-  { id: 1, factionId: "b", supplies: 50, powerProduced: 0, powerUsed: 0, isAI: true },
-];
-
-function makeSim(): { sim: Sim; mine: number; mine2: number; theirs: number } {
-  const sim = new Sim(createWorld({ width: 8, height: 8, seed: 7, players }));
-  const spawn = (owner: number, x: number): number =>
-    spawnEntity(sim.world, { def: 3, kind: 1, owner, x, y: 5, hp: 90 });
-  return { sim, mine: spawn(0, 11), mine2: spawn(0, 12), theirs: spawn(1, 13) };
-}
-
-function rejections(sim: Sim, command: unknown, player: number): string[] {
-  sim.submit(command as Command, player);
-  const events = sim.step();
-  expect(sim.log).toHaveLength(0);
-  return events.flatMap((e) => (e.type === "commandRejected" ? [e.reason] : []));
-}
+import { spawnEntity } from "../../src/sim/world";
+import { makeSim, rejections } from "./sim-fixture";
 
 describe("untrusted payloads", () => {
   const prototypeKeys = ["toString", "constructor", "hasOwnProperty", "__proto__", "valueOf"];
@@ -33,8 +14,16 @@ describe("untrusted payloads", () => {
   });
 
   it("rejects non-object commands and non-string types", () => {
-    const { sim } = makeSim();
-    for (const bad of [null, undefined, 5, "stop", {}, { type: 3 }]) {
+    const { sim, mine } = makeSim();
+    for (const bad of [
+      null,
+      undefined,
+      5,
+      "stop",
+      {},
+      { type: 3 },
+      { type: ["stop"], unitIds: [mine] },
+    ]) {
       expect(rejections(sim, bad, 0)).toEqual(["unknownCommand"]);
     }
   });
@@ -81,6 +70,69 @@ describe("untrusted payloads", () => {
     ]);
     expect(sim.log).toHaveLength(1);
     expect(sim.log[0].command).toEqual({ type: "stop", unitIds: [mine] });
+  });
+});
+
+describe("uncopyable payloads", () => {
+  it("rejects commands holding functions or symbols as malformed", () => {
+    const { sim, mine } = makeSim();
+    const bad = [
+      { type: "move", unitIds: [mine], x: () => 1, y: 1 },
+      { type: "stop", unitIds: [Symbol("id")] },
+      { type: "stop", unitIds: [() => mine] },
+    ];
+    for (const command of bad) expect(rejections(sim, command, 0)).toEqual(["malformedCommand"]);
+  });
+
+  it("rejects commands with throwing getters as malformed", () => {
+    const { sim } = makeSim();
+    const hostile = {
+      type: "stop",
+      get unitIds(): number[] {
+        throw new Error("boom");
+      },
+    };
+    expect(rejections(sim, hostile, 0)).toEqual(["malformedCommand"]);
+  });
+
+  it("rejects proxies whose traps throw as malformed", () => {
+    const { sim, mine } = makeSim();
+    const trap = {
+      get(): never {
+        throw new Error("boom");
+      },
+    };
+    const proxy = new Proxy({ type: "stop", unitIds: [mine] }, trap);
+    expect(rejections(sim, proxy, 0)).toEqual(["malformedCommand"]);
+  });
+
+  it("keeps applying later commands after a malformed one", () => {
+    const { sim, mine } = makeSim();
+    sim.submit({ type: "stop", unitIds: [Symbol("id")] } as unknown as Command, 0);
+    sim.submit({ type: "stop", unitIds: [mine] }, 0);
+    expect(sim.step()).toEqual([
+      { type: "commandRejected", reason: "malformedCommand", player: 0 },
+    ]);
+    expect(sim.log).toHaveLength(1);
+  });
+});
+
+describe("replay log content", () => {
+  it("logs only known fields, as plain JSON data", () => {
+    const { sim, mine } = makeSim();
+    const cyclic: Record<string, unknown> = { type: "move", unitIds: [mine], x: 1, y: 2 };
+    cyclic.self = cyclic;
+    cyclic.when = new Date(0);
+    sim.submit(cyclic as unknown as Command, 0);
+    sim.step();
+    expect(sim.log[0].command).toEqual({ type: "move", unitIds: [mine], x: 1, y: 2 });
+    expect(JSON.parse(JSON.stringify(sim.log))).toEqual(sim.log);
+  });
+
+  it("rejects known fields that carry non-plain values", () => {
+    const { sim, mine } = makeSim();
+    const dated = { type: "move", unitIds: [mine], x: new Date(0), y: 2 };
+    expect(rejections(sim, dated, 0)).toEqual(["invalidTile"]);
   });
 });
 
@@ -163,6 +215,12 @@ describe("ownership from the other side", () => {
     const asOne: Command = { type: "queueUnit", player: 1, producerId: mine, unitId: 2 };
     expect(rejections(sim, asZero, 1)).toEqual(["wrongOwner"]);
     expect(rejections(sim, asOne, 0)).toEqual(["wrongOwner"]);
+  });
+
+  it("rejects a lifter picking itself up", () => {
+    const { sim, mine } = makeSim();
+    const cmd: Command = { type: "liftPickup", lifterId: mine, targetId: mine };
+    expect(rejections(sim, cmd, 0)).toEqual(["invalidTarget"]);
   });
 
   it("rejects lift pickups of enemy vehicles", () => {

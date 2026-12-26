@@ -25,11 +25,14 @@ export type RejectReason =
 
 export interface QueuedCommand {
   player: number;
-  command: Command;
+  command: unknown;
+  rejection?: RejectReason;
 }
 
-export interface LoggedCommand extends QueuedCommand {
+export interface LoggedCommand {
   tick: number;
+  player: number;
+  command: Command;
 }
 
 export class CommandQueue {
