@@ -45,7 +45,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/sim/**/*.ts", "src/ai/**/*.ts"],
+    files: ["src/sim/**/*.ts", "src/ai/**/*.ts", "src/shared/**/*.ts"],
     rules: {
       "no-restricted-globals": ["error", "window", "document", "localStorage"],
       "no-restricted-properties": [
