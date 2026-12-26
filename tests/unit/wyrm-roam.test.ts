@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ONE, fromInt, toInt } from "../../src/sim/fixed";
 import { Rng } from "../../src/sim/rng";
-import { ROAM_ATTEMPTS, WyrmState } from "../../src/sim/wyrmMove";
+import { WyrmState } from "../../src/sim/wyrmMove";
 import type { Sim } from "../../src/sim/tick";
 import type { Terrain } from "../../src/sim/terrain";
 import {
@@ -133,7 +133,7 @@ describe("wyrm roam goal draw", () => {
     spawnWyrm(sim, 6, 6);
     sim.step();
     const rng = new Rng(1);
-    for (let draw = 0; draw < 2 * ROAM_ATTEMPTS; draw++) rng.int(-radius, radius);
+    for (let draw = 0; draw < 2 * 8; draw++) rng.int(-radius, radius);
     expect(sim.world.rngState).toBe(rng.state);
   });
 });
