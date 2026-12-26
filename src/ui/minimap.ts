@@ -41,28 +41,27 @@ const OPAQUE = 255;
 
 const clamp = (v: number, max: number): number => Math.min(Math.max(v, 0), max - 1);
 
-const scaleDown = (v: number, from: number, to: number): number =>
-  clamp(Math.floor((v * to) / from), to);
+export function cellToPixel(cell: number, mapExtent: number, minimapExtent: number): number {
+  const scaled = (cell * minimapExtent) / mapExtent;
+  return clamp(mapExtent < minimapExtent ? Math.ceil(scaled) : Math.floor(scaled), minimapExtent);
+}
 
-const scaleUp = (v: number, from: number, to: number): number =>
-  clamp(Math.ceil((v * to) / from), to);
-
-const scaleToCell = (pixel: number, minimapExtent: number, mapExtent: number): number =>
-  mapExtent > minimapExtent
-    ? scaleUp(pixel, minimapExtent, mapExtent)
-    : scaleDown(pixel, minimapExtent, mapExtent);
+export function pixelToCell(pixel: number, minimapExtent: number, mapExtent: number): number {
+  const scaled = (pixel * mapExtent) / minimapExtent;
+  return clamp(mapExtent > minimapExtent ? Math.ceil(scaled) : Math.floor(scaled), mapExtent);
+}
 
 export function worldToMinimap(world: Point, map: Size, minimap: Size): Point {
   return {
-    x: scaleDown(world.x, map.width, minimap.width),
-    y: scaleDown(world.y, map.height, minimap.height),
+    x: cellToPixel(world.x, map.width, minimap.width),
+    y: cellToPixel(world.y, map.height, minimap.height),
   };
 }
 
 export function minimapToWorld(pixel: Point, map: Size, minimap: Size): Point {
   return {
-    x: scaleToCell(pixel.x, minimap.width, map.width),
-    y: scaleToCell(pixel.y, minimap.height, map.height),
+    x: pixelToCell(pixel.x, minimap.width, map.width),
+    y: pixelToCell(pixel.y, minimap.height, map.height),
   };
 }
 
@@ -93,8 +92,12 @@ function putPixel(out: Uint8ClampedArray, offset: number, color: Rgb, shade: num
   out[offset + 3] = OPAQUE;
 }
 
-function paintCell(input: MinimapInput, cell: Point, out: Uint8ClampedArray, offset: number): void {
-  const index = cellIndex(cell, input.map);
+function paintCell(
+  input: MinimapInput,
+  index: number,
+  out: Uint8ClampedArray,
+  offset: number,
+): void {
   const fog = input.fog[index] ?? FOG_HIDDEN;
   const base = TERRAIN_COLORS[input.terrain[index] ?? 0] ?? FALLBACK_COLOR;
   if (fog === FOG_HIDDEN) putPixel(out, offset, BLACK, 0);
@@ -109,12 +112,20 @@ function isDrawn(input: MinimapInput, entity: MinimapEntity): boolean {
   return input.fog[cellIndex(entityCell(entity), input.map)] === FOG_VISIBLE;
 }
 
+function columnCells(input: MinimapInput): Int32Array {
+  const { width } = input.size;
+  const cells = new Int32Array(width);
+  for (let x = 0; x < width; x++) cells[x] = pixelToCell(x, width, input.map.width);
+  return cells;
+}
+
 function drawTerrain(input: MinimapInput, out: Uint8ClampedArray): void {
   const { width, height } = input.size;
+  const columns = columnCells(input);
   for (let y = 0; y < height; y++) {
+    const rowStart = pixelToCell(y, height, input.map.height) * input.map.width;
     for (let x = 0; x < width; x++) {
-      const cell = minimapToWorld({ x, y }, input.map, input.size);
-      paintCell(input, cell, out, (y * width + x) * 4);
+      paintCell(input, rowStart + (columns[x] ?? 0), out, (y * width + x) * 4);
     }
   }
 }

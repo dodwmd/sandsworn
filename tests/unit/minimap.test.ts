@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   cameraViewportCorners,
+  cellToPixel,
   minimapToWorld,
+  pixelToCell,
   renderMinimap,
   worldToMinimap,
   type MinimapInput,
@@ -9,6 +11,28 @@ import {
 
 const wideMap = { width: 8, height: 4 };
 const wideMinimap = { width: 16, height: 8 };
+
+const axisSizes = Array.from({ length: 20 }, (_, i) => i + 1);
+const sizePairs = axisSizes.flatMap((mapExtent) =>
+  axisSizes.map((minimapExtent) => [mapExtent, minimapExtent] as const),
+);
+
+describe("axis transforms", () => {
+  it.each(sizePairs)("map %i on minimap %i stays in bounds and round-trips", (n, m) => {
+    for (let p = 0; p < m; p++) {
+      const cell = pixelToCell(p, m, n);
+      expect(cell).toBeGreaterThanOrEqual(0);
+      expect(cell).toBeLessThan(n);
+      if (n >= m) expect(cellToPixel(cell, n, m)).toBe(p);
+    }
+    for (let c = 0; c < n; c++) {
+      const pixel = cellToPixel(c, n, m);
+      expect(pixel).toBeGreaterThanOrEqual(0);
+      expect(pixel).toBeLessThan(m);
+      if (m >= n) expect(pixelToCell(pixel, m, n)).toBe(c);
+    }
+  });
+});
 
 describe("minimap transforms", () => {
   it("round-trips a world cell through a non-square minimap", () => {
@@ -33,21 +57,10 @@ describe("minimap transforms", () => {
   it("maps a smaller map onto a larger minimap with a fractional ratio", () => {
     const tiny = { width: 3, height: 3 };
     const large = { width: 5, height: 7 };
-    expect(worldToMinimap({ x: 1, y: 1 }, tiny, large)).toEqual({ x: 1, y: 2 });
-    expect(worldToMinimap({ x: 2, y: 2 }, tiny, large)).toEqual({ x: 3, y: 4 });
-    expect(minimapToWorld({ x: 1, y: 2 }, tiny, large)).toEqual({ x: 0, y: 0 });
+    expect(worldToMinimap({ x: 1, y: 1 }, tiny, large)).toEqual({ x: 2, y: 3 });
+    expect(worldToMinimap({ x: 2, y: 2 }, tiny, large)).toEqual({ x: 4, y: 5 });
+    expect(minimapToWorld({ x: 2, y: 3 }, tiny, large)).toEqual({ x: 1, y: 1 });
     expect(minimapToWorld({ x: 4, y: 6 }, tiny, large)).toEqual({ x: 2, y: 2 });
-  });
-
-  it("gives a clicked pixel a cell whose own pixel is that pixel on a shrinking minimap", () => {
-    const big = { width: 10, height: 7 };
-    const small = { width: 4, height: 3 };
-    for (let y = 0; y < small.height; y++) {
-      for (let x = 0; x < small.width; x++) {
-        const cell = minimapToWorld({ x, y }, big, small);
-        expect(worldToMinimap(cell, big, small)).toEqual({ x, y });
-      }
-    }
   });
 
   it("clamps out-of-range inputs to bounds", () => {
@@ -151,7 +164,7 @@ describe("renderMinimap", () => {
     ];
     const out = renderMinimap(baseInput({ fog, entities }));
     expect(pixel(out, 1, 1)).toEqual([255, 0, 0, 255]);
-    expect(pixel(out, 3, 3)).not.toEqual([255, 0, 0, 255]);
+    expect(pixel(out, 3, 3)).toEqual([107, 91, 59, 255]);
   });
 
   it("draws an owned dot in a hidden cell", () => {
