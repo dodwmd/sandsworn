@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Order } from "../../src/sim/orderState";
 import { spawnEntity } from "../../src/sim/world";
-import { makeSim, order, tile, unit } from "./support/orderFixture";
+import { IMMOBILE_UNIT_DEF, makeSim, order, tile, unit } from "./support/orderFixture";
 import { rejections } from "./sim-fixture";
 
 const STRUCTURE = 2;
-const STRUCTURE_DEF = 1;
+const STRUCTURE_DEF = 0;
 
 describe("orders and entity kinds", () => {
   it("rejects a move that names a structure", () => {
@@ -73,8 +73,8 @@ describe("orders and entity kinds", () => {
     const sim = makeSim();
     const mover = unit(sim, 3, 3);
     const holder = unit(sim, 5, 5);
-    sim.world.store.def[mover] = 1;
-    sim.world.store.def[holder] = 1;
+    sim.world.store.def[mover] = IMMOBILE_UNIT_DEF;
+    sim.world.store.def[holder] = IMMOBILE_UNIT_DEF;
     order(sim, { type: "move", unitIds: [mover], x: 8, y: 8 });
     order(sim, { type: "holdPosition", unitIds: [holder] });
     sim.step();

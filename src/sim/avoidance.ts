@@ -1,4 +1,6 @@
+import { EntityKind } from "./defs";
 import { fromInt, toInt } from "./fixed";
+import { tilesOfEntity, type Footprint } from "./footprints";
 import type { Point } from "./pathfinding";
 import { Stepping, isMovingOrder } from "./orderState";
 import type { World } from "./world";
@@ -18,13 +20,16 @@ export class Occupancy {
   private readonly owners: Int32Array;
   private readonly grid: World["grid"];
 
-  private constructor(private readonly world: World) {
+  private constructor(
+    private readonly world: World,
+    private readonly footprints: readonly Footprint[],
+  ) {
     this.grid = world.grid;
     this.owners = new Int32Array(this.grid.width * this.grid.height).fill(FREE);
   }
 
-  static from(world: World): Occupancy {
-    const occupancy = new Occupancy(world);
+  static from(world: World, footprints: readonly Footprint[]): Occupancy {
+    const occupancy = new Occupancy(world, footprints);
     for (const id of world.store.alive()) occupancy.claimBody(world, id);
     return occupancy;
   }
@@ -59,6 +64,10 @@ export class Occupancy {
 
   private claimBody(world: World, id: number): void {
     const { store, paths } = world;
+    if (store.kind[id] === EntityKind.structure) {
+      this.claimFootprint(id);
+      return;
+    }
     if (store.stepping[id] === Stepping.Idle) {
       this.claim(id, toInt(store.x[id]), toInt(store.y[id]));
       return;
@@ -67,5 +76,9 @@ export class Occupancy {
     const target = paths.next(id);
     this.claim(id, origin.x, origin.y);
     this.claim(id, target.x, target.y);
+  }
+
+  private claimFootprint(id: number): void {
+    for (const { x, y } of tilesOfEntity(this.world, this.footprints, id)) this.claim(id, x, y);
   }
 }
