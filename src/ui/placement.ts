@@ -21,13 +21,13 @@ export type PlacementState =
   | { readonly kind: "placingSlab" }
   | { readonly kind: "placingStructure"; readonly structureId: string };
 
+type ActiveState = Exclude<PlacementState, { readonly kind: "idle" }>;
+
 interface Hover {
   readonly x: number;
   readonly y: number;
   readonly cells: readonly GhostCell[];
 }
-
-type CommandBuilder = (cell: { x: number; y: number }) => PlacementCommand;
 
 const SLAB_FOOTPRINT: GhostFootprint = { w: 1, h: 1 };
 const IDLE: PlacementState = { kind: "idle" };
@@ -36,7 +36,6 @@ export class PlacementMode {
   private current: PlacementState = IDLE;
   private footprint: GhostFootprint = SLAB_FOOTPRINT;
   private hovered: Hover | undefined;
-  private builder: CommandBuilder | undefined;
 
   constructor(private readonly player: number) {}
 
@@ -49,47 +48,52 @@ export class PlacementMode {
   }
 
   enterStructure(structureId: string, footprint: GhostFootprint): void {
-    const player = this.player;
-    this.begin({ kind: "placingStructure", structureId }, footprint, ({ x, y }) => ({
-      type: "placeStructure",
-      player,
-      structureId,
-      x,
-      y,
-    }));
+    this.begin({ kind: "placingStructure", structureId }, footprint);
   }
 
   enterSlab(): void {
-    const player = this.player;
-    this.begin({ kind: "placingSlab" }, SLAB_FOOTPRINT, ({ x, y }) => ({
-      type: "placeSlab",
-      player,
-      x,
-      y,
-    }));
+    this.begin({ kind: "placingSlab" }, SLAB_FOOTPRINT);
   }
 
   hover(x: number, y: number, area: PlacementArea): void {
     if (this.current.kind === "idle") return;
+    this.hovered = undefined;
     this.hovered = { x, y, cells: ghostCells(area, this.footprint, x, y) };
   }
 
-  confirm(): PlacementCommand | undefined {
-    const hovered = this.hovered;
-    const command = hovered && ghostIsValid(hovered.cells) ? this.builder?.(hovered) : undefined;
-    if (command?.type === "placeStructure") this.cancel();
+  confirm(area: PlacementArea): PlacementCommand | undefined {
+    const { hovered, current } = this;
+    const cells = hovered ? ghostCells(area, this.footprint, hovered.x, hovered.y) : [];
+    if (hovered) this.hovered = { ...hovered, cells };
+    const command =
+      hovered && current.kind !== "idle" && ghostIsValid(cells)
+        ? this.buildCommand(current, hovered)
+        : undefined;
+    if (command && current.kind === "placingStructure") this.cancel();
     return command;
   }
 
   cancel(): void {
     this.current = IDLE;
-    this.builder = undefined;
     this.hovered = undefined;
   }
 
-  private begin(state: PlacementState, footprint: GhostFootprint, builder: CommandBuilder): void {
+  private buildCommand(state: ActiveState, hover: Hover): PlacementCommand {
+    return state.kind === "placingStructure"
+      ? this.structureCommand(state.structureId, hover)
+      : this.slabCommand(hover);
+  }
+
+  private structureCommand(structureId: string, { x, y }: Hover): PlacementCommand {
+    return { type: "placeStructure", player: this.player, structureId, x, y };
+  }
+
+  private slabCommand({ x, y }: Hover): PlacementCommand {
+    return { type: "placeSlab", player: this.player, x, y };
+  }
+
+  private begin(state: PlacementState, footprint: GhostFootprint): void {
     this.current = state;
-    this.builder = builder;
     this.footprint = footprint;
     this.hovered = undefined;
   }

@@ -26,6 +26,7 @@ export function ghostCells(
   x: number,
   y: number,
 ): GhostCell[] {
+  if (![x, y, footprint.w, footprint.h].every(Number.isInteger)) return [];
   const cells: GhostCell[] = [];
   for (let row = y; row < y + footprint.h; row++) {
     for (let column = x; column < x + footprint.w; column++) {

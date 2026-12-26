@@ -34,7 +34,7 @@ describe("PlacementMode transitions", () => {
     const mode = new PlacementMode(3);
     mode.hover(2, 2, open);
     expect(mode.ghost).toEqual([]);
-    expect(mode.confirm()).toBeUndefined();
+    expect(mode.confirm(open)).toBeUndefined();
   });
 
   it("cancel returns to idle and clears the ghost", () => {
@@ -43,7 +43,7 @@ describe("PlacementMode transitions", () => {
     mode.cancel();
     expect(mode.state).toEqual({ kind: "idle" });
     expect(mode.ghost).toEqual([]);
-    expect(mode.confirm()).toBeUndefined();
+    expect(mode.confirm(open)).toBeUndefined();
   });
 
   it("cancel from slab mode returns to idle", () => {
@@ -52,7 +52,7 @@ describe("PlacementMode transitions", () => {
     mode.hover(1, 1, open);
     mode.cancel();
     expect(mode.state).toEqual({ kind: "idle" });
-    expect(mode.confirm()).toBeUndefined();
+    expect(mode.confirm(open)).toBeUndefined();
   });
 
   it("entering a mode discards the previous hover", () => {
@@ -60,7 +60,7 @@ describe("PlacementMode transitions", () => {
     mode.hover(2, 2, open);
     mode.enterSlab();
     expect(mode.ghost).toEqual([]);
-    expect(mode.confirm()).toBeUndefined();
+    expect(mode.confirm(open)).toBeUndefined();
   });
 });
 
@@ -91,7 +91,7 @@ describe("PlacementMode confirm", () => {
   it("emits placeStructure at the hovered cell and returns to idle", () => {
     const mode = structureMode();
     mode.hover(5, 4, open);
-    expect(mode.confirm()).toEqual({
+    expect(mode.confirm(open)).toEqual({
       type: "placeStructure",
       player: 3,
       structureId: "refinery",
@@ -104,35 +104,127 @@ describe("PlacementMode confirm", () => {
   it("emits nothing and stays in mode when one footprint cell is invalid", () => {
     const mode = structureMode();
     mode.hover(5, 4, blockedAt(7, 5));
-    expect(mode.confirm()).toBeUndefined();
+    expect(mode.confirm(blockedAt(7, 5))).toBeUndefined();
     expect(mode.state).toEqual({ kind: "placingStructure", structureId: "refinery" });
   });
 
   it("emits nothing before any hover", () => {
-    expect(structureMode().confirm()).toBeUndefined();
+    expect(structureMode().confirm(open)).toBeUndefined();
   });
 
   it("emits nothing when fully invalid", () => {
     const mode = structureMode();
     mode.hover(5, 4, closed);
-    expect(mode.confirm()).toBeUndefined();
+    expect(mode.confirm(closed)).toBeUndefined();
   });
 
   it("emits placeSlab and stays in slab mode for repeats", () => {
     const mode = new PlacementMode(3);
     mode.enterSlab();
     mode.hover(7, 3, open);
-    expect(mode.confirm()).toEqual({ type: "placeSlab", player: 3, x: 7, y: 3 });
+    expect(mode.confirm(open)).toEqual({ type: "placeSlab", player: 3, x: 7, y: 3 });
     expect(mode.state).toEqual({ kind: "placingSlab" });
     mode.hover(8, 6, open);
-    expect(mode.confirm()).toEqual({ type: "placeSlab", player: 3, x: 8, y: 6 });
+    expect(mode.confirm(open)).toEqual({ type: "placeSlab", player: 3, x: 8, y: 6 });
   });
 
   it("emits no slab command on an invalid cell", () => {
     const mode = new PlacementMode(3);
     mode.enterSlab();
     mode.hover(7, 3, closed);
-    expect(mode.confirm()).toBeUndefined();
+    expect(mode.confirm(closed)).toBeUndefined();
     expect(mode.state).toEqual({ kind: "placingSlab" });
+  });
+});
+
+describe("PlacementMode confirm at click time", () => {
+  it("re-validates against the current area", () => {
+    const mode = new PlacementMode(3);
+    mode.enterSlab();
+    mode.hover(1, 1, open);
+    expect(mode.confirm(closed)).toBeUndefined();
+    expect(mode.state).toEqual({ kind: "placingSlab" });
+    expect(mode.ghost).toEqual([{ x: 1, y: 1, valid: false }]);
+  });
+
+  it("emits once the world allows the hovered cell again", () => {
+    const mode = new PlacementMode(3);
+    mode.enterSlab();
+    mode.hover(1, 1, closed);
+    expect(mode.confirm(open)).toEqual({ type: "placeSlab", player: 3, x: 1, y: 1 });
+  });
+
+  it("re-validates structure footprints and stays in mode", () => {
+    const mode = structureMode();
+    mode.hover(5, 4, open);
+    expect(mode.confirm(blockedAt(6, 5))).toBeUndefined();
+    expect(mode.state).toEqual({ kind: "placingStructure", structureId: "refinery" });
+  });
+});
+
+describe("PlacementMode hover failures", () => {
+  it("clears the previous cell when the area throws", () => {
+    const mode = new PlacementMode(3);
+    mode.enterSlab();
+    mode.hover(4, 4, open);
+    const throwing: PlacementArea = {
+      width: 12,
+      height: 9,
+      isValid: () => {
+        throw new Error("boom");
+      },
+    };
+    expect(() => {
+      mode.hover(5, 5, throwing);
+    }).toThrow("boom");
+    expect(mode.ghost).toEqual([]);
+    expect(mode.confirm(open)).toBeUndefined();
+  });
+});
+
+describe("PlacementMode non-integer coordinates", () => {
+  it.each([2.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "rejects slab x %s",
+    (x) => {
+      const mode = new PlacementMode(3);
+      mode.enterSlab();
+      mode.hover(x, 3, open);
+      expect(mode.confirm(open)).toBeUndefined();
+    },
+  );
+
+  it.each([3.25, Number.NaN, Number.POSITIVE_INFINITY])("rejects slab y %s", (y) => {
+    const mode = new PlacementMode(3);
+    mode.enterSlab();
+    mode.hover(2, y, open);
+    expect(mode.confirm(open)).toBeUndefined();
+  });
+
+  it("rejects fractional footprint sizes", () => {
+    for (const footprint of [
+      { w: 1.5, h: 2 },
+      { w: 2, h: 1.5 },
+    ]) {
+      const mode = new PlacementMode(3);
+      mode.enterStructure("refinery", footprint);
+      mode.hover(2, 2, open);
+      expect(mode.confirm(open)).toBeUndefined();
+    }
+  });
+
+  it("accepts negative zero as the origin cell", () => {
+    const mode = new PlacementMode(3);
+    mode.enterSlab();
+    mode.hover(-0, -0, open);
+    expect(mode.confirm(open)).toMatchObject({ type: "placeSlab" });
+  });
+
+  it("returns to idle only for structures", () => {
+    const mode = structureMode();
+    mode.hover(1, 1, open);
+    mode.confirm(open);
+    expect(mode.state).toEqual({ kind: "idle" });
+    mode.hover(1, 1, open);
+    expect(mode.confirm(open)).toBeUndefined();
   });
 });

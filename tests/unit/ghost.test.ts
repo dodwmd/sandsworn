@@ -61,3 +61,23 @@ describe("ghostIsValid", () => {
     expect(ghostIsValid([])).toBe(false);
   });
 });
+
+describe("ghostCells integer guard", () => {
+  it.each([
+    [2.5, 3, 1, 1],
+    [2, 3.5, 1, 1],
+    [2, 3, 1.5, 1],
+    [2, 3, 1, 1.5],
+    [Number.NaN, 3, 1, 1],
+    [2, Number.POSITIVE_INFINITY, 1, 1],
+    [2, 3, 1, Number.POSITIVE_INFINITY],
+  ])("returns no cells for x=%s y=%s w=%s h=%s", (x, y, w, h) => {
+    const cells = ghostCells(area(8, 8), { w, h }, x, y);
+    expect(cells).toEqual([]);
+    expect(ghostIsValid(cells)).toBe(false);
+  });
+
+  it("keeps negative zero as a valid cell", () => {
+    expect(ghostIsValid(ghostCells(area(8, 8), { w: 1, h: 1 }, -0, -0))).toBe(true);
+  });
+});
