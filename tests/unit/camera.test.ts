@@ -218,6 +218,13 @@ describe("camera input binding", () => {
       expect(removed).toHaveBeenCalledWith(type, handler);
     }
   });
+  it("registers the wheel listener as non-passive so preventDefault works", () => {
+    vi.stubGlobal("window", new EventTarget());
+    const canvas = new EventTarget() as HTMLCanvasElement;
+    const added = vi.spyOn(canvas, "addEventListener");
+    bindCameraInput(createRtsCamera(new Scene(new NullEngine()), bounds), canvas);
+    expect(added).toHaveBeenCalledWith("wheel", expect.any(Function), { passive: false });
+  });
   it("keeps dragging off-canvas until the button is released", () => {
     const { win, canvas, rts } = setup();
     fire(canvas, "mousedown", { button: 1 });
