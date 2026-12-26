@@ -1,9 +1,19 @@
 import { expect, it } from "vitest";
+import { buildColumn } from "../unit/support/column";
 import { buildScenario, queryNeighbours, routeAll, vibrateAll } from "./scenario";
 import { formatTiming, measure } from "./timing";
 
 const QUERY_RADIUS_TILES = 6;
 const ITERATIONS = 30;
+const COLUMN_TICKS = 100;
+const COLUMN_BUDGET_MS = 25;
+
+function columnTick(): () => void {
+  const sim = buildColumn();
+  return () => {
+    sim.step();
+  };
+}
 
 it("reports ms per operation for 300 units on a 96x96 grid", () => {
   const scenario = buildScenario({ seed: 1 });
@@ -17,7 +27,9 @@ it("reports ms per operation for 300 units on a 96x96 grid", () => {
     measure("vibration emit + decay, 300 sources", ITERATIONS, () => {
       vibrateAll(scenario);
     }),
+    measure("sim tick, 1000-unit single-file column", COLUMN_TICKS, columnTick()),
   ];
   process.stdout.write(`\n${timings.map(formatTiming).join("")}\n`);
+  expect(timings[timings.length - 1].meanMs).toBeLessThan(COLUMN_BUDGET_MS);
   expect(timings.every(({ meanMs }) => Number.isFinite(meanMs))).toBe(true);
 });
