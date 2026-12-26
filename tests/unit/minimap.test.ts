@@ -188,4 +188,79 @@ describe("renderMinimap", () => {
     expect(pixel(out, 0, 0)).toEqual([214, 183, 118, 255]);
     expect(pixel(out, 1, 0)).toEqual([214, 183, 118, 255]);
   });
+
+  describe("when the map and minimap sizes differ", () => {
+    const sand = [214, 183, 118, 255];
+    const rock = [110, 96, 86, 255];
+    const glint = [232, 120, 40, 255];
+    const dimSand = [107, 91, 59, 255];
+    const dimRock = [55, 48, 43, 255];
+    const dimGlint = [116, 60, 20, 255];
+    const enemy = [255, 0, 0, 255];
+
+    const at = (buf: Uint8ClampedArray, width: number, x: number, y: number): number[] =>
+      Array.from(buf.slice((y * width + x) * 4, (y * width + x) * 4 + 4));
+
+    const rows = (buf: Uint8ClampedArray, size: { width: number; height: number }): number[][][] =>
+      Array.from({ length: size.height }, (_, y) =>
+        Array.from({ length: size.width }, (_, x) => at(buf, size.width, x, y)),
+      );
+
+    it("renders a 3x2 map on a 5x3 minimap with exact colours", () => {
+      const out = renderMinimap({
+        map: { width: 3, height: 2 },
+        size: { width: 5, height: 3 },
+        terrain: Uint8Array.from([0, 1, 2, 0, 1, 2]),
+        fog: Uint8Array.from([2, 2, 2, 1, 1, 1]),
+        entities: [],
+        viewerOwner: 0,
+        ownerColors: colors,
+      });
+      expect(rows(out, { width: 5, height: 3 })).toEqual([
+        [sand, sand, rock, rock, glint],
+        [sand, sand, rock, rock, glint],
+        [dimSand, dimSand, dimRock, dimRock, dimGlint],
+      ]);
+    });
+
+    it("renders a 7x2 map on a 3x5 minimap and draws a visible enemy in the last row", () => {
+      const fog = new Uint8Array(14).fill(1);
+      fog[13] = 2;
+      const out = renderMinimap({
+        map: { width: 7, height: 2 },
+        size: { width: 3, height: 5 },
+        terrain: Uint8Array.from({ length: 14 }, (_, i) => i % 3),
+        fog,
+        entities: [{ cellX: 6, cellY: 1, owner: 1 }],
+        viewerOwner: 0,
+        ownerColors: colors,
+      });
+      expect(rows(out, { width: 3, height: 5 })).toEqual([
+        [dimSand, dimSand, dimGlint],
+        [dimSand, dimSand, dimGlint],
+        [dimSand, dimSand, dimGlint],
+        [dimRock, dimRock, enemy],
+        [dimRock, dimRock, dimSand],
+      ]);
+    });
+
+    it("renders a tall 2x4 map on a 3x3 minimap and looks up fog for an enemy in the last row", () => {
+      const fog = new Uint8Array(8).fill(1);
+      fog[7] = 2;
+      const out = renderMinimap({
+        map: { width: 2, height: 4 },
+        size: { width: 3, height: 3 },
+        terrain: Uint8Array.from({ length: 8 }, (_, i) => i % 3),
+        fog,
+        entities: [{ cellX: 1, cellY: 3, owner: 1 }],
+        viewerOwner: 0,
+        ownerColors: colors,
+      });
+      expect(rows(out, { width: 3, height: 3 })).toEqual([
+        [dimSand, dimSand, dimRock],
+        [dimRock, dimRock, dimGlint],
+        [dimSand, dimSand, enemy],
+      ]);
+    });
+  });
 });
