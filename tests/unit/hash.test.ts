@@ -170,7 +170,21 @@ describe("hashWorld", () => {
     expect(hashWorld(recycledTwice)).not.toBe(hashWorld(recycledOnce));
   });
 
-  it("hashes a dead slot's non-generation columns too, as the live range is hashed whole", () => {
+  it("distinguishes multi-character strings that differ after the first character", () => {
+    const digestOf = (value: string): string => {
+      const hash = new Fnv1a();
+      hash.text(value);
+      return hash.digest();
+    };
+    expect(digestOf("ab")).not.toBe(digestOf("ac"));
+    const first = makeWorld();
+    const second = makeWorld();
+    first.players[0].factionId = "ab";
+    second.players[0].factionId = "ac";
+    expect(hashWorld(first)).not.toBe(hashWorld(second));
+  });
+
+  it("hashes a dead slot's non-generation columns too, as every slot below the high-water mark is hashed", () => {
     const clean = makeWorld();
     const dirty = makeWorld();
     despawnEntity(clean, 1);

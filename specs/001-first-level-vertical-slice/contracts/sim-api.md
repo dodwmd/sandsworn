@@ -7,7 +7,7 @@ sim.submit(command, player)   -> void          (queued; sanitized copy; invalid 
 sim.step()                    -> SimEvent[]    (advance exactly one tick)
 sim.snapshot()                -> Snapshot      (render/UI read-only view)
 sim.log                       -> LoggedCommand[] (copy of applied {tick, player, command} entries)
-hashWorld(world)              -> string        (8 hex digits, FNV-1a over tick, rngState, players, grid and live-range entity columns; determinism checks)
+hashWorld(world)              -> string        (8 hex digits, FNV-1a over tick, rngState, players, grid and entity columns for all slots below the high-water mark, dead ones included; determinism checks)
 ```
 
 - A LevelDef-to-WorldInit adapter lands with the level loader (T012).
