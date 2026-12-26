@@ -2,7 +2,10 @@ import { rawGameContent } from "../data/content";
 import { loadGameData, type GameData } from "../data/loader";
 import type { LevelDef } from "../data/schema";
 import type { InitMessage } from "../game/protocol";
+import { createDefLookup } from "../sim/defs";
+import { installMovement } from "../sim/movement";
 import { Sim } from "../sim/tick";
+import { defSpeedTable } from "../sim/unitSpeeds";
 import { createWorld, type Player } from "../sim/world";
 
 let content: GameData | undefined;
@@ -26,7 +29,7 @@ function playersFor(init: InitMessage, level: LevelDef): Player[] {
 export function createSimFromLevel(init: InitMessage, level: LevelDef): Sim {
   const { map } = level;
   if (!("tiles" in map)) throw new Error(`level '${level.id}' uses a generated map`);
-  return new Sim(
+  const sim = new Sim(
     createWorld({
       width: map.width,
       height: map.height,
@@ -35,6 +38,9 @@ export function createSimFromLevel(init: InitMessage, level: LevelDef): Sim {
       tiles: map.tiles,
     }),
   );
+  const data = gameData();
+  installMovement(sim, defSpeedTable(data, createDefLookup(data)));
+  return sim;
 }
 
 export function createSimFromInit(init: InitMessage): Sim {

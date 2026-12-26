@@ -35,7 +35,7 @@ function sortedNames(names: readonly string[]): string[] {
   return copy;
 }
 
-const hashedWorldFields = ["grid", "players", "production", "rngState", "store", "tick"];
+const hashedWorldFields = ["grid", "paths", "players", "production", "rngState", "store", "tick"];
 const excludedWorldFields = ["events"];
 
 const queueItem: QueueItem = {
@@ -132,7 +132,7 @@ describe("hashWorld", () => {
   });
 
   it("matches the pinned algorithm output", () => {
-    expect(hashWorld(makeWorld())).toBe("4eee8b8e");
+    expect(hashWorld(makeWorld())).toBe("ffbb056e");
   });
 
   it("zero-pads digests below 0x10000000 to eight characters", () => {

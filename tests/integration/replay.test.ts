@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fromInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
 import { buildSim, run, script, TICKS } from "./support/replayScenario";
 
@@ -18,7 +19,7 @@ describe("replay determinism", () => {
     run(sim, script);
     expect(sim.log).toHaveLength(script.length);
     expect(sim.world.store.x[0]).toBeGreaterThan(unitZeroStartX);
-    expect(sim.world.store.x[0]).toBeLessThanOrEqual(12);
+    expect(sim.world.store.x[0]).toBeLessThanOrEqual(fromInt(12));
     expect(spawnTile(2)).not.toEqual(unitTwoSpawn);
   });
 
@@ -54,10 +55,10 @@ describe("replay determinism", () => {
   it("matches the pinned golden hashes", () => {
     const hashes = run(buildSim(42), script);
     expect([hashes[0], hashes[9], hashes[19], hashes[TICKS - 1]]).toEqual([
-      "b712f2e3",
-      "e7043149",
-      "2d47dcfe",
-      "004b3fa0",
+      "1a0c57e1",
+      "823b3b71",
+      "1cd20309",
+      "1b78285f",
     ]);
   });
 });
