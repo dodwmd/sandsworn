@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { EntityKind } from "../../src/sim/defs";
 import { ONE, fromInt } from "../../src/sim/fixed";
 import { despawnEntity, type SimEvent } from "../../src/sim/world";
 import { isTargetable } from "../../src/sim/wyrmPrey";
@@ -190,6 +191,7 @@ describe("wyrm devouring", () => {
     const gone = spawnPrey(sim, 1, 1);
     const live = spawnPrey(sim, 3, 3);
     despawnEntity(sim.world, gone);
+    sim.world.store.kind[gone] = EntityKind.unit;
     expect(isTargetable(sim.world, gone)).toBe(false);
     expect(isTargetable(sim.world, live)).toBe(true);
   });
