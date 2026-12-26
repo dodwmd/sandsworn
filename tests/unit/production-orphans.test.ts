@@ -68,8 +68,8 @@ describe("orphaned production", () => {
     const replayReasons = replay
       .step()
       .flatMap((e) => (e.type === "commandRejected" ? [e.reason] : []));
-    expect(liveReasons).toEqual(["notReady", "notEnoughSupplies"]);
-    expect(applied).toEqual([]);
+    expect(liveReasons).toEqual(["notReady"]);
+    expect(applied.map((entry) => entry.command.type)).toEqual(["queueStructure"]);
     expect(replayReasons).toEqual([]);
     expect(supplies(live)).toBe(supplies(replay));
     expect(itemsOf(live)).toEqual(itemsOf(replay));
@@ -182,5 +182,28 @@ describe("orphaned production", () => {
     stepAll(sim, 5);
     expect(entitiesOfDef(sim, "hauler")).toHaveLength(0);
     expect(itemsOf(sim)).toHaveLength(0);
+  });
+
+  it("does not count a dead works' unpaid cost as owed while its spent is unrefunded", () => {
+    const { sim, works } = withWorks();
+    queueUnit(sim, works, "grunt");
+    sim.world.store.free(works);
+    expect(addStructure(sim, "works", 0, [14, 2])).toBe(works);
+    sim.world.players[0].supplies = 100;
+    const [handler] = sim.handlers;
+    const command = { type: "queueUnit", player: 0, producerId: works, unitId: "grunt" } as const;
+    expect(handler(sim.world, 0, command)).toBeNull();
+  });
+
+  it("does not let a command cancel a dead works' item before the sweep refunds it", () => {
+    const { sim, works } = withWorks();
+    queueUnit(sim, works, "grunt");
+    const [item] = itemsOf(sim);
+    sim.world.store.free(works);
+    const [handler] = sim.handlers;
+    const command = { type: "cancelQueue", player: 0, itemId: item.id } as const;
+    const before = supplies(sim);
+    expect(handler(sim.world, 0, command)).toBe("unknownItem");
+    expect(supplies(sim)).toBe(before);
   });
 });

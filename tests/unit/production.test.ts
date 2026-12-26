@@ -264,6 +264,6 @@ describe("power and low power", () => {
     addStructure(sim, "tap", 1, [10, 2]);
     queueStructure(sim, "plant", 1);
     stepAll(sim, 5);
-    expect(itemsOf(sim)[0].progress).toBeGreaterThanOrEqual(5);
+    expect(itemsOf(sim)[0].progress).toBe(6);
   });
 });

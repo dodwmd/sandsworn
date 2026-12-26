@@ -28,7 +28,7 @@ house), `requirementsUnmet`, `notEnoughSupplies` (supplies minus what already qu
 Production: structures queue per player and units per producer, at most `queueLimit` items each
 (`src/data/rules.json`). The first unfinished item of a queue builds; supplies are charged each
 tick in proportion to progress and progress pauses while they run short. Progress per tick is the
-faction `buildSpeed` per-mille, multiplied by `lowPowerBuildSpeed` while a player uses more power
+faction `buildSpeed` per-mille, multiplied by `lowPowerBuildSpeed` (progress is at least 1 per tick) while a player uses more power
 than it produces. A finished structure waits as ready (`buildComplete` carries the queue item id)
 until `placeStructure` puts it on a free slab footprint; a finished unit spawns at the producer's
 rally point, or the cell below it, moved to the nearest free cell (`buildComplete` carries the

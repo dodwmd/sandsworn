@@ -3,6 +3,7 @@ import type { RejectReason } from "./commands";
 import { EntityKind } from "./defs";
 import type { ProductionContext } from "./production-context";
 import { credit, modifierOf, scaled, totalProgress } from "./production-math";
+import { isLiveItem } from "./production-sweep";
 import { STRUCTURE_QUEUE, type QueueItem } from "./production-state";
 import type { Player } from "./world";
 
@@ -30,10 +31,11 @@ function belongsToQueue(
   producerId: number,
   player: number,
 ): boolean {
+  if (!isLiveItem(ctx.world, item)) return false;
   if (producerId === STRUCTURE_QUEUE) {
     return item.producerId === STRUCTURE_QUEUE && item.player === player;
   }
-  return item.producerId === producerId && item.producerGen === ctx.world.store.gen[producerId];
+  return item.producerId === producerId;
 }
 
 function queueLength(ctx: ProductionContext, producerId: number, player: number): number {
@@ -49,7 +51,7 @@ function enqueue(ctx: ProductionContext, item: Omit<QueueItem, "id">): void {
 function committedSupplies(ctx: ProductionContext, player: number): number {
   let owed = 0;
   for (const item of ctx.world.production.items) {
-    if (item.player === player) owed += item.cost - item.spent;
+    if (item.player === player && isLiveItem(ctx.world, item)) owed += item.cost - item.spent;
   }
   return owed;
 }
@@ -139,7 +141,9 @@ export function queueUnit(
 
 export function cancelQueue(ctx: ProductionContext, player: Player, itemId: number): Verdict {
   const { items } = ctx.world.production;
-  const position = items.findIndex((item) => item.id === itemId && item.player === player.id);
+  const position = items.findIndex(
+    (item) => item.id === itemId && item.player === player.id && isLiveItem(ctx.world, item),
+  );
   if (position < 0) return "unknownItem";
   credit(player, items[position].spent);
   items.splice(position, 1);
