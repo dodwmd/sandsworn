@@ -53,7 +53,7 @@ export function runGame(sim: Sim, commands: readonly LoggedCommand[]): GameRun {
     }
     const stepped = sim.step();
     events.push(...stepped);
-    for (const { type } of stepped) (eventTicks[type] ??= []).push(tick);
+    for (const { type } of stepped) eventTicks[type] = [...(eventTicks[type] ?? []), tick];
     hashes.push(hashWorld(sim.world));
   }
   return { sim, hashes, events, eventTicks };

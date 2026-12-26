@@ -10,7 +10,12 @@ export function humanOwners(world: World): ReadonlySet<number> {
   return new Set(world.players.filter((player) => !player.isAI).map((player) => player.id));
 }
 
-function hasAssetWithin(world: World, wyrm: number, range: number, owners: ReadonlySet<number>) {
+function hasAssetWithin(
+  world: World,
+  wyrm: number,
+  range: number,
+  owners: ReadonlySet<number>,
+): boolean {
   for (const id of world.store.alive()) {
     if (owners.has(world.store.owner[id]) && chebyshev(world, wyrm, id) <= range) return true;
   }
