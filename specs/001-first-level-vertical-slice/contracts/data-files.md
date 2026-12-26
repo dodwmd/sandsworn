@@ -25,7 +25,7 @@ parameters are the optional unit field `wyrm` (`roamSpeed`, `huntSpeed`, `huntRa
 `worm`. Bounds (`src/data/limits.ts`): speeds 1 to 1000 (at most one tile per tick, so a step cannot jump a rock
 tile), `huntRange` 1000 to 100,000 (at least one whole tile after rounding down) (the wyrm only hunts the strongest vibration within this Chebyshev
 range, rounded down to whole tiles), `devourRange` 0 to 10,000, `roamRadius` 1000 to 100,000 (whole tiles after
-rounding down, so at least one). A unit def with a `wyrm` block is a wyrm. Every other unit def is prey except `class` `air`: aircraft hovering over sand are safe (`prey` flag in the `wyrmTable` entry). Level `wyrms.params` holds only `warningRange` (thousandths of a tile).
+rounding down, so at least one). A unit def with a `wyrm` block is a wyrm. Every other unit def is prey except `class` `air`: aircraft hovering over sand are safe (`prey` flag in the `wyrmTable` entry). Level `wyrms.params` holds only `warningRange`, required, an integer from 1000 to 100000 thousandths of a tile.
 
 Wave grace: `enemy.waveGraceTicks` is an optional non-negative integer, in ticks. A wave launches
 with whatever is idle once `tick >= wave.tick + waveGraceTicks`. `enemyConfigFromLevel` in

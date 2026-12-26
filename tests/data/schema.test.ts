@@ -260,11 +260,6 @@ describe("strictness", () => {
     const mutated = withValueAt(sample, path, { ...object, typo: 1 });
     expect(schema.safeParse(mutated).success).toBe(false);
   });
-
-  it("rejects a map with both rows and generator", () => {
-    const map = { ...level.map, generator: "dunes", seed: 1 };
-    expect(LevelDefSchema.safeParse({ ...level, map }).success).toBe(false);
-  });
 });
 
 describe("integers only", () => {

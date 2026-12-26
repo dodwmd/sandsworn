@@ -293,10 +293,8 @@ describe("level-01 wyrms", () => {
     }
   });
 
-  it("has positive roam and warning parameters", () => {
-    expect(Object.keys(level.wyrms.params).length).toBeGreaterThan(0);
-    for (const value of Object.values(level.wyrms.params)) expect(value).toBeGreaterThan(0);
-    expect(level.wyrms.params.warningRange).toBeDefined();
+  it("warns 12 tiles ahead of a hunting wyrm", () => {
+    expect(level.wyrms.params).toEqual({ warningRange: 12000 });
   });
 });
 
