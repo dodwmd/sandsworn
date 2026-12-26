@@ -96,7 +96,7 @@ const byId = (id: string): FactionDef => {
 };
 const allIds = (f: FactionDef): string[] => [...f.structures, ...f.units];
 const uniqueIds = (id: string): string[] => UNIQUE_IDS[id] ?? [];
-const sorted = (ids: string[]): string[] => [...ids].sort((a, b) => a.localeCompare(b));
+const sorted = (ids: string[]): string[] => [...ids].sort((a, b) => a.localeCompare(b, "en"));
 const modifier = (id: string, key: string): number => byId(id).modifiers[key] ?? Number.NaN;
 
 // Hit points x damage per credit (damage scales with 1/cost) x build speed x income.
