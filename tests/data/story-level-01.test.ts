@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { StoryBeatSchema } from "../../src/data/schema";
 import type { StoryBeat as ScreenBeat } from "../../src/ui/screens";
 import beats from "../../src/data/story/level-01.json";
@@ -33,11 +33,60 @@ const DENYLIST = [
   "landsraad",
   "guild navigator",
   "imperium",
+  "sietch",
+  "thumper",
+  "carryall",
+  "kanly",
+  "gom jabbar",
+  "lisan al-gaib",
+  "kralizec",
+  "fedaykin",
+  "naib",
+  "bashar",
+  "ghola",
+  "face dancer",
+  "choam",
+  "ixian",
+  "tleilaxu",
+  "shaddam",
+  "leto",
+  "stilgar",
+  "chani",
+  "wormsign",
+  "water of life",
+  "mind-killer",
+  "deviator",
+  "devastator",
+  "sonic tank",
+  "windtrap",
 ];
+const MAX_PARAGRAPH_LENGTH = 400;
 
 type Beat = (typeof beats)[number];
 
-const asScreenBeats: ScreenBeat[] = beats;
+const typedBeats: ScreenBeat[] = beats;
+
+const APOSTROPHES = /[\u2018\u2019]/g;
+const NON_LETTER_RUNS = /[^a-z]+/g;
+
+function normalise(parts: readonly string[]): string {
+  return parts
+    .join(" ")
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(APOSTROPHES, "'")
+    .replace(NON_LETTER_RUNS, " ")
+    .trim();
+}
+
+function findFranchiseTerms(parts: readonly string[]): string[] {
+  const haystack = normalise(parts);
+  return DENYLIST.filter((term) => new RegExp(`\\b${normalise([term])}`).test(haystack));
+}
+
+function checkedText(beat: Beat): string[] {
+  return [beat.title, beat.speaker, ...beat.paragraphs];
+}
 
 function beatFor(factionId: string, kind: string): Beat {
   const found = beats.find((beat) => beat.factionId === factionId && beat.kind === kind);
@@ -47,6 +96,10 @@ function beatFor(factionId: string, kind: string): Beat {
 
 function textOf(beat: Beat): string {
   return [beat.title, ...beat.paragraphs].join("\n").toLowerCase();
+}
+
+function beatsOf(factionId: string): Beat[] {
+  return beats.filter((beat) => beat.factionId === factionId);
 }
 
 describe("level-01 story beats", () => {
@@ -89,13 +142,34 @@ describe("level-01 story beats", () => {
     }
   });
 
-  it("contains no franchise terms", () => {
-    for (const beat of beats) {
-      for (const term of DENYLIST) {
-        const pattern = new RegExp(`(^|[^a-z])${term}([^a-z]|$)`);
-        expect(textOf(beat), term).not.toMatch(pattern);
-      }
+  it("contains no franchise terms in title, speaker or paragraphs", () => {
+    for (const beat of beats) expect(findFranchiseTerms(checkedText(beat)), beat.id).toEqual([]);
+  });
+
+  it("does not flag generic vocabulary", () => {
+    expect(findFranchiseTerms(["Harvesters feed the refinery and the silos."])).toEqual([]);
+  });
+
+  it("catches terms in the speaker field", () => {
+    expect(
+      findFranchiseTerms(checkedText({ ...beatFor("meridian", "briefing"), speaker: "Stilgar" })),
+    ).toContain("stilgar");
+  });
+
+  it("catches plurals and suffixes", () => {
+    for (const text of ["spices", "the dunes", "sandworms", "mentats", "stillsuits"]) {
+      expect(findFranchiseTerms([text]), text).not.toEqual([]);
     }
+  });
+
+  it("catches curly apostrophes", () => {
+    expect(findFranchiseTerms(["Muad\u2019dib"])).toContain("muad'dib");
+  });
+
+  it("catches spacing and hyphen variants", () => {
+    expect(findFranchiseTerms(["shai hulud"])).toContain("shai-hulud");
+    expect(findFranchiseTerms(["Shai   Hulud"])).toContain("shai-hulud");
+    expect(findFranchiseTerms(["Gom-Jabbar"])).toContain("gom jabbar");
   });
 
   it("names each house in its own briefing and mentions glint", () => {
@@ -115,7 +189,27 @@ describe("level-01 story beats", () => {
   });
 
   it("is assignable to the screen beat shape", () => {
-    expect(asScreenBeats).toHaveLength(6);
+    expectTypeOf(typedBeats).toEqualTypeOf<ScreenBeat[]>();
+  });
+
+  it("derives each id from level, faction and kind", () => {
+    for (const beat of beats) {
+      expect(beat.id).toBe(`${beat.levelId}-${beat.factionId}-${beat.kind}`);
+    }
+  });
+
+  it("uses one speaker per house and different speakers across houses", () => {
+    const speakers = FACTIONS.map((factionId) => new Set(beatsOf(factionId).map((b) => b.speaker)));
+    for (const speaker of speakers) expect(speaker.size).toBe(1);
+    expect(speakers[0]).not.toEqual(speakers[1]);
+  });
+
+  it("keeps paragraphs within the layout budget", () => {
+    for (const beat of beats) {
+      for (const paragraph of beat.paragraphs) {
+        expect(paragraph.length).toBeLessThanOrEqual(MAX_PARAGRAPH_LENGTH);
+      }
+    }
   });
 
   it("validates against the StoryBeat schema", () => {

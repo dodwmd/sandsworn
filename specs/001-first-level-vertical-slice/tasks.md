@@ -85,7 +85,7 @@
 
 ## Phase 8: US5 Story (P2)
 
-- [ ] T057 [P] [US5] Original story JSON `src/data/story/level-01.json`
+- [x] T057 [P] [US5] Original story JSON `src/data/story/level-01.json`
 - [ ] T058 [P] [US5] Failing progress tests `tests/unit/progress.test.ts`; implement `src/game/progress.ts`
 - [ ] T059 [US5] Title, briefing, debrief screens `src/ui/screens.ts`; app state machine `src/game/app.ts`
 
