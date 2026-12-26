@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { planEnemyCommands } from "../../src/ai/enemy";
 import type { AiCommand, AiMemory } from "../../src/ai/types";
+import { enemyWaves } from "../../src/data/enemyPlan";
 import { LevelDefSchema } from "../../src/data/schema";
 import levelData from "../../src/data/levels/level-01.json";
 import { built, config, plan, snapshot, unit } from "./support/aiFixtures";
@@ -75,7 +76,7 @@ describe("invalid launched wave memory", () => {
 });
 
 describe("level-01 wave 1 with units arriving one at a time", () => {
-  const level = LevelDefSchema.parse(levelData).enemy.waves;
+  const level = enemyWaves(LevelDefSchema.parse(levelData), "tessarine");
   const first = level[0];
   const run = (arrivalEvery: number): ReturnType<typeof simulate> =>
     simulate({

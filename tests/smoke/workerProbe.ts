@@ -1,3 +1,4 @@
+import { TICKS_PER_SECOND } from "../../src/shared/tickRate.ts";
 import type { Cdp } from "./cdp.ts";
 
 export interface WorkerReport {
@@ -7,8 +8,9 @@ export interface WorkerReport {
 }
 
 const WINDOW_MS = 2000;
-const MIN_SNAPSHOTS = 30;
-const MAX_SNAPSHOTS = 50;
+const EXPECTED_SNAPSHOTS = (TICKS_PER_SECOND * WINDOW_MS) / 1000;
+const MIN_SNAPSHOTS = Math.floor(0.75 * EXPECTED_SNAPSHOTS);
+const MAX_SNAPSHOTS = Math.ceil(1.25 * EXPECTED_SNAPSHOTS);
 
 interface Recording {
   workers: number;
@@ -73,7 +75,7 @@ export async function readWorkerReport(page: Cdp): Promise<WorkerReport | undefi
 function rateProblem(report: WorkerReport): string | undefined {
   const arrived = report.snapshots.filter((s) => s.at > report.now - WINDOW_MS).length;
   if (arrived >= MIN_SNAPSHOTS && arrived <= MAX_SNAPSHOTS) return undefined;
-  return `worker snapshots: ${String(arrived)} arrived in the last ${String(WINDOW_MS)} ms, expected ${String(MIN_SNAPSHOTS)} to ${String(MAX_SNAPSHOTS)} (about 20 Hz)`;
+  return `worker snapshots: ${String(arrived)} arrived in the last ${String(WINDOW_MS)} ms, expected ${String(MIN_SNAPSHOTS)} to ${String(MAX_SNAPSHOTS)} (about ${String(TICKS_PER_SECOND)} Hz)`;
 }
 
 function tickProblem(report: WorkerReport): string | undefined {

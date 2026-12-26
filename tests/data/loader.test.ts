@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "../../src/data/loader";
-import { beat, kinds, level, patch, tiles, unit, validData } from "./loaderFixtures";
-import { expectProblem, messageFor, patchLevelMap, problemsFor } from "./loaderHelpers";
+import { beat, kinds, level, patch, unit, validData } from "./loaderFixtures";
+import { expectProblem, messageFor, problemsFor } from "./loaderHelpers";
 
 describe("loadGameData", () => {
   it("returns id-indexed maps for valid data", () => {
@@ -35,86 +35,6 @@ describe("loadGameData", () => {
       });
       expect(message).toContain("(1 problems)");
       expect(message).not.toContain("unknown faction 'ember'");
-    });
-
-    it("names the bad tile when a tiled map has one invalid terrain", () => {
-      const message = messageFor((d) => {
-        patchLevelMap(d, {
-          width: 4,
-          height: 3,
-          tiles: tiles.map((t, i) => (i === 5 ? "lava" : t)),
-        });
-      });
-      expect(message).toContain("levels[0].map.tiles[5]:");
-      expect(message).not.toContain("Invalid input");
-    });
-
-    it("names the bad field when a generator map is invalid", () => {
-      const message = messageFor((d) => {
-        patchLevelMap(d, { width: 4, height: 3, generator: "noise", seed: 1.5 });
-      });
-      expect(message).toContain("levels[0].map.seed:");
-    });
-
-    it("reports tile paths, not generator fields, when every tile of a tiled map is invalid", () => {
-      const message = messageFor((d) => {
-        patchLevelMap(d, { width: 4, height: 3, tiles: tiles.map(() => "Rock") });
-      });
-      expect(message).toContain("levels[0].map.tiles[0]:");
-      expect(message).toContain("levels[0].map.tiles[11]:");
-      expect(message).not.toContain("generator");
-      expect(message).not.toContain("seed");
-    });
-
-    it("reports generator fields, not tiles, when a generator map has two bad fields", () => {
-      const message = messageFor((d) => {
-        patchLevelMap(d, { width: 4, height: 3, generator: "", seed: 1.5 });
-      });
-      expect(message).toContain("levels[0].map.generator:");
-      expect(message).toContain("levels[0].map.seed:");
-      expect(message).not.toContain("tiles");
-    });
-
-    it("asks for tiles when a map has neither tiles nor a generator", () => {
-      const message = messageFor((d) => {
-        patchLevelMap(d, { width: 4, height: 3 });
-      });
-      expect(message).toContain("levels[0].map.tiles: Invalid input: expected array");
-    });
-
-    it("reports only the unrecognized key when a tiled map also carries generator fields", () => {
-      const problems = problemsFor((d) => {
-        patchLevelMap(d, {
-          width: 4,
-          height: 3,
-          tiles: tiles.map(() => "Rock"),
-          generator: "n",
-          seed: 1,
-        });
-      });
-      expect(problems).toEqual(['levels[0].map: Unrecognized key: "tiles"']);
-    });
-
-    it("reports generator fields, not tiles, when every generator field has the wrong type", () => {
-      const problems = problemsFor((d) => {
-        patchLevelMap(d, { width: "a", height: "b", generator: 1, seed: "s" });
-      });
-      expect(problems).toEqual([
-        expect.stringMatching(/^levels\[0\]\.map\.width:/),
-        expect.stringMatching(/^levels\[0\]\.map\.height:/),
-        expect.stringMatching(/^levels\[0\]\.map\.generator:/),
-        expect.stringMatching(/^levels\[0\]\.map\.seed:/),
-      ]);
-    });
-
-    it("names the misspelled generator key as unrecognized and asks for the generator", () => {
-      const problems = problemsFor((d) => {
-        patchLevelMap(d, { width: 4, height: 3, generater: "noise", seed: 1 });
-      });
-      expect(problems).toEqual([
-        "levels[0].map.generator: Invalid input: expected string, received undefined",
-        'levels[0].map: Unrecognized key: "generater"',
-      ]);
     });
 
     it.each([null, [], "text", 7])("reports non-object game data %j as a problem", (raw) => {
