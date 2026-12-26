@@ -25,7 +25,7 @@ export function nearestGlint(grid: Grid, from: Point, skip?: Point): Point | nul
   for (let index = 0; index < grid.glints.length; index++) {
     if (grid.glints[index] <= 0) continue;
     const cell = { x: index % grid.width, y: Math.floor(index / grid.width) };
-    if (skip && cell.x === skip.x && cell.y === skip.y) continue;
+    if (cell.x === skip?.x && cell.y === skip.y) continue;
     const distance = squaredDistance(cell, from);
     if (distance < bestDistance) {
       best = cell;

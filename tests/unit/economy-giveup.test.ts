@@ -24,9 +24,7 @@ type Tile = readonly [number, number];
 
 const START_SUPPLIES = 100;
 const RING: Tile[] = [9, 10, 11, 12, 13].flatMap((x) =>
-  [3, 4, 5, 6]
-    .filter((y) => !(x >= 10 && x < 13 && y >= 4 && y < 6))
-    .map((y): Tile => [x, y]),
+  [3, 4, 5, 6].filter((y) => !(x >= 10 && x < 13 && y >= 4 && y < 6)).map((y): Tile => [x, y]),
 );
 
 function totalCargo(sim: Sim, ids: readonly number[]): number {
@@ -74,7 +72,12 @@ describe("a harvester whose dock tile is taken re-picks another ring tile", () =
   it("delivers after the field is depleted and harvesters are parked on the ring", () => {
     const sim = makeEconomySim({ harvesterSpeed: 200 });
     spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
-    const ringTop: Tile[] = [[9, 3], [10, 3], [11, 3], [12, 3]];
+    const ringTop: Tile[] = [
+      [9, 3],
+      [10, 3],
+      [11, 3],
+      [12, 3],
+    ];
     const parked = ringTop.map((tile) => spawnAt(sim, HARVESTER_DEF, 0, tile));
     const loaded = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
     sim.world.store.cargo[loaded] = CAPACITY;
@@ -100,7 +103,14 @@ describe("a harvester whose dock tile is taken re-picks another ring tile", () =
 });
 
 describe("the crowd scenarios keep delivering", () => {
-  const FIELDS: Tile[] = [[2, 10], [21, 10], [11, 2], [11, 21], [2, 2], [21, 21]];
+  const FIELDS: Tile[] = [
+    [2, 10],
+    [21, 10],
+    [11, 2],
+    [11, 21],
+    [2, 2],
+    [21, 21],
+  ];
 
   function slowSix(): { sim: Sim; ids: number[] } {
     const sim = makeEconomySim({ harvesterSpeed: 200 });
@@ -136,11 +146,29 @@ describe("the crowd scenarios keep delivering", () => {
   function crowd(): { sim: Sim; ids: number[] } {
     const sim = makeEconomySim({ harvesterSpeed: 250 });
     spawnAt(sim, REFINERY_DEF, 0, [10, 10]);
-    const tanks: Tile[] = [[9, 9], [11, 9], [13, 10], [9, 12], [12, 12], [8, 8], [14, 12], [10, 13]];
+    const tanks: Tile[] = [
+      [9, 9],
+      [11, 9],
+      [13, 10],
+      [9, 12],
+      [12, 12],
+      [8, 8],
+      [14, 12],
+      [10, 13],
+    ];
     for (const tile of tanks) spawnAt(sim, TANK_DEF, 0, tile);
     sim.world.grid.setGlint(3, 3, 3000);
     sim.world.grid.setGlint(20, 20, 3000);
-    const starts: Tile[] = [[2, 2], [4, 2], [2, 4], [4, 4], [19, 19], [21, 19], [19, 21], [21, 21]];
+    const starts: Tile[] = [
+      [2, 2],
+      [4, 2],
+      [2, 4],
+      [4, 4],
+      [19, 19],
+      [21, 19],
+      [19, 21],
+      [21, 21],
+    ];
     const ids = starts.map((tile) => spawnAt(sim, HARVESTER_DEF, 0, tile));
     sim.submit(harvestCommand(ids.slice(0, 4), 3, 3), 0);
     sim.submit(harvestCommand(ids.slice(4), 20, 20), 0);
@@ -164,7 +192,13 @@ describe("the crowd scenarios keep delivering", () => {
 });
 
 describe("a harvester whose glint cell is unreachable tries another field", () => {
-  const WALL: Tile[] = [[5, 4], [7, 4], [4, 6], [7, 6], [5, 7]];
+  const WALL: Tile[] = [
+    [5, 4],
+    [7, 4],
+    [4, 6],
+    [7, 6],
+    [5, 7],
+  ];
 
   it("mines the reachable field and leaves the walled one alone", () => {
     const sim = makeEconomySim({ harvesterSpeed: 200 });

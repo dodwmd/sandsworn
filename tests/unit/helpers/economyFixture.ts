@@ -65,7 +65,10 @@ export function tablesFor(
       }),
       structure("turret", { function: "turret" }),
     ]),
-    units: byId([unit("harvester", { class: "harvester", harvest, speed: harvesterSpeed }), unit("tank", {})]),
+    units: byId([
+      unit("harvester", { class: "harvester", harvest, speed: harvesterSpeed }),
+      unit("tank", {}),
+    ]),
   };
 }
 
