@@ -32,7 +32,7 @@
 - [x] T020a [P] Replace the A* open list with a typed binary heap `src/sim/nodeHeap.ts` (tests in `tests/unit/nodeHeap.test.ts`, `tests/unit/pathfindingHeap.test.ts`)
 - [ ] T021 [P] Failing determinism/replay test (record commands, replay, compare hash) in `tests/integration/replay.test.ts`
 - [ ] T022 Implement `src/sim/hash.ts` and make T021 pass
-- [ ] T023 [P] Web worker host `src/worker/sim.worker.ts` + `src/game/simClient.ts` with message protocol (contracts/sim-api.md) and snapshot interpolation tests in `tests/unit/interp.test.ts`
+- [ ] T023 [P] Web worker host `src/worker/sim.worker.ts` + `src/game/simClient.ts` with message protocol (contracts/sim-api.md) and snapshot interpolation tests in `tests/unit/interp.test.ts` (protocol.ts, simClient.ts and interp.test.ts exist; `src/worker` pending)
 
 ## Phase 3: US1 Complete level loop (P1) 🎯 MVP
 
@@ -51,10 +51,10 @@
 - [ ] T034 [US1] Implement `src/sim/victory.ts`
 - [x] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start)
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
-- [ ] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
+- [ ] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts` (meshes.ts and infantry.ts exist; instancing is in open PR #95)
 - [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
-- [ ] T039 [US1] Scene, snapshot sync, interpolation in `src/render/scene.ts`; loop in `src/game/loop.ts`
-- [ ] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts`
+- [ ] T039 [US1] Scene, snapshot sync, interpolation in `src/render/scene.ts`; loop in `src/game/loop.ts` (src/render/scene.ts and loop.ts exist; snapshot sync and `src/game/loop.ts` pending)
+- [x] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts`
 
 ## Phase 4: US2 Concrete placement (P1)
 
@@ -67,14 +67,14 @@
 - [x] T044 [P] [US3] Failing vibration tests `tests/unit/vibration.test.ts`
 - [ ] T045 [P] [US3] Failing wyrm tests (roam, hunt, sand-only, devour, safe on rock/slab, warning, determinism) `tests/unit/wyrm.test.ts`
 - [ ] T046 [P] [US3] Failing lifter tests `tests/unit/lifter.test.ts`
-- [ ] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts`
+- [ ] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts` (vibration.ts done; wyrm.ts and lifter.ts pending)
 - [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts`
 
 ## Phase 6: US6 RTS controls (P1)
 
 - [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts`
 - [x] T050 [P] [US6] Picking `src/render/picking.ts`
-- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts`
+- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection.ts has the logic; `src/ui/commands.ts` pending)
 - [x] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
 - [ ] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
 
@@ -99,18 +99,18 @@
 ## Phase 10: US8 Glass storms (P2)
 
 - [x] T063 [P] [US8] Failing storm tests (warning timer, damage in open, shelter near structure/rock) `tests/unit/storm.test.ts`
-- [ ] T064 [US8] Implement `src/sim/storm.ts`; storm schedule in level data
+- [ ] T064 [US8] Implement `src/sim/storm.ts`; storm schedule in level data (storm.ts done; level-01 has no storm schedule yet)
 - [ ] T065 [P] [US8] Storm render + countdown UI `src/render/storm.ts`, `src/ui/alerts.ts`
 
 ## Phase 11: US9 Fog of war (P2)
 
 - [ ] T066 [P] [US9] Failing fog tests (visible, explored dim, hidden, AI obeys) `tests/unit/fog.test.ts` (visible, explored and hidden covered; AI obeys fog pending until the AI exists)
 - [x] T067 [US9] Implement `src/sim/fog.ts`
-- [ ] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot
+- [ ] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot (render/fog.ts done; enemies not yet hidden in the snapshot)
 
 ## Phase 12: Polish
 
-- [ ] T069 [P] `assets/README.md` Blender→GLB pipeline and `src/render/models.ts` GLB loading with procedural fallback
+- [ ] T069 [P] `assets/README.md` Blender→GLB pipeline and `src/render/models.ts` GLB loading with procedural fallback (assets/README.md exists; `src/render/models.ts` pending)
 - [ ] T070 [P] Data-only extension test `tests/data/extension.test.ts` (SC-007)
 - [ ] T071 Performance gate: 300 units at 60 fps; profile and fix (SC-006)
 - [x] T072 [P] Procedural audio cues `src/ui/audio.ts`

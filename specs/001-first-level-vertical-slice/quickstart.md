@@ -17,5 +17,5 @@
 4. **Factions (US4)**: compare build menus; each faction shows 3+ unique entries.
 5. **Controls (US6)**: box select, move, attack, minimap click, camera pan/zoom.
 6. **AI (US7)**: stay idle for 10 minutes; enemy builds and attacks.
-7. **Determinism (SC-008)**: `make test ARGS="tests/integration/replay.test.ts"` replays a seed and command log twice with equal hashes.
+7. **Determinism (SC-008)** (after T021): `make test ARGS="tests/integration/replay.test.ts"` replays a seed and command log twice with equal hashes.
 8. **Data-only extension (SC-007)**: the test level in `tests/data` loads and runs with no sim edits.

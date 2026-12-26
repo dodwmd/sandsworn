@@ -17,7 +17,7 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 | --------------- | --------------------------------------------- |
 | `make setup`    | Install dependencies                          |
 | `make run`      | Start the Vite dev server                     |
-| `make test`     | Run unit tests                                |
+| `make test`     | Run unit, data and UI tests                   |
 | `make coverage` | Run tests with coverage thresholds            |
 | `make build`    | Typecheck and produce a production build      |
 | `make preview`  | Serve the production build                    |
@@ -27,10 +27,10 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 ## Project layout
 
 - `src/sim`: deterministic simulation (terrain, pathfinding, spatial grid, entities, world state, vibration, fixed-point maths, seeded RNG).
-- `src/render`: Babylon.js rendering (planned, not yet present).
+- `src/render`: Babylon.js rendering (terrain, camera, picking, ghost, fog overlay, scene).
 - `src/ui`: DOM screens (HUD planned).
 - `src/game`: worker protocol, snapshot interpolation and the client that talks to the sim worker.
-- `src/data`: JSON definitions for factions, units, structures, levels and story (planned, not yet present).
+- `src/data`: JSON definitions and loader for factions, levels and story.
 - `src/ai`: skirmish opponent (planned, not yet present).
 - `src/worker`: web worker entry that hosts the sim (planned, not yet present).
 - `assets/`: Blender sources and the [asset pipeline](assets/README.md).
