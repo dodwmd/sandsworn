@@ -28,7 +28,7 @@
 - [x] T017 Implement `src/sim/spatial.ts`
 - [ ] T018 [P] Failing command queue tests in `tests/unit/commands.test.ts`
 - [ ] T019 Implement `src/sim/commands.ts` and `src/sim/tick.ts` (`Sim` class: submit, step, snapshot)
-- [ ] T020 [P] Failing A* tests (typed grid, fixed-point costs) and implement `src/sim/pathfinding.ts` (existing float A* tests kept as base)
+- [x] T020 [P] Failing A* tests (typed grid, fixed-point costs) and implement `src/sim/pathfinding.ts` (existing float A* tests kept as base)
 - [ ] T021 [P] Failing determinism/replay test (record commands, replay, compare hash) in `tests/integration/replay.test.ts`
 - [ ] T022 Implement `src/sim/hash.ts` and make T021 pass
 - [ ] T023 [P] Web worker host `src/worker/sim.worker.ts` + `src/game/simClient.ts` with message protocol (contracts/sim-api.md) and snapshot interpolation tests in `tests/unit/interp.test.ts`
