@@ -127,6 +127,9 @@ describe("default config", () => {
 });
 
 describe("wyrm warning fires once per approach", () => {
+  const two = (xa: number, xb: number): AlertInput =>
+    input(null, { wyrms: [at(7, xa, 0), at(8, xb, 0)] });
+
   it("fires on entering range and not again while staying in range", () => {
     const first = step(INITIAL_ALERT_STATE, 10, 9);
     expect(first.alerts).toHaveLength(1);
@@ -173,8 +176,6 @@ describe("wyrm warning fires once per approach", () => {
   });
 
   it("tracks wyrms independently", () => {
-    const two = (xa: number, xb: number): AlertInput =>
-      input(null, { wyrms: [at(7, xa, 0), at(8, xb, 0)] });
     let result = advanceAlerts(INITIAL_ALERT_STATE, two(9, 40), config, 0);
     expect(result.alerts[0]).toMatchObject({ wyrmId: 7 });
     result = advanceAlerts(result.state, two(9, 5), config, 200);
@@ -184,8 +185,6 @@ describe("wyrm warning fires once per approach", () => {
   });
 
   it("stays silent for a lingering wyrm when the other one leaves, in either order", () => {
-    const two = (xa: number, xb: number): AlertInput =>
-      input(null, { wyrms: [at(7, xa, 0), at(8, xb, 0)] });
     let result = advanceAlerts(INITIAL_ALERT_STATE, two(40, 8), config, 0);
     result = advanceAlerts(result.state, two(5, 8), config, 200);
     result = advanceAlerts(result.state, two(40, 8), config, 400);
@@ -193,8 +192,6 @@ describe("wyrm warning fires once per approach", () => {
   });
 
   it("stays silent while two wyrms remain in range and swap which is nearest", () => {
-    const two = (xa: number, xb: number): AlertInput =>
-      input(null, { wyrms: [at(7, xa, 0), at(8, xb, 0)] });
     let result = advanceAlerts(INITIAL_ALERT_STATE, two(5, 9), config, 0);
     result = advanceAlerts(result.state, two(9, 5), config, 200);
     result = advanceAlerts(result.state, two(5, 9), config, 400);
