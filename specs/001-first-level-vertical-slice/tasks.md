@@ -52,7 +52,7 @@
 - [ ] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start)
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
 - [ ] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
-- [ ] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
+- [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
 - [ ] T039 [US1] Scene, snapshot sync, interpolation in `src/render/scene.ts`; loop in `src/game/loop.ts`
 - [ ] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts`
 
@@ -86,7 +86,7 @@
 
 ## Phase 8: US5 Story (P2)
 
-- [ ] T057 [P] [US5] Original story JSON `src/data/story/level-01.json`
+- [x] T057 [P] [US5] Original story JSON `src/data/story/level-01.json`
 - [x] T058 [P] [US5] Failing progress tests `tests/unit/progress.test.ts`; implement `src/game/progress.ts`
 - [ ] T059 [US5] Title, briefing, debrief screens `src/ui/screens.ts`; app state machine `src/game/app.ts`
 
