@@ -7,11 +7,19 @@ describe("replay determinism", () => {
     expect(run(buildSim(42), script)).toEqual(run(buildSim(42), script));
   });
 
-  it("applies every scripted command and changes state each tick it moves", () => {
+  it("applies every scripted command and moves the units it orders", () => {
     const sim = buildSim(42);
-    const hashes = run(sim, script);
+    const spawnTile = (id: number): number[] => [sim.world.store.x[id], sim.world.store.y[id]];
+    const unitTwoSpawn = spawnTile(2);
+    const unitZeroStartX = sim.world.store.x[0];
+    const beforeCommand = buildSim(42);
+    run(beforeCommand, script, 4);
+    expect([beforeCommand.world.store.x[2], beforeCommand.world.store.y[2]]).toEqual(unitTwoSpawn);
+    run(sim, script);
     expect(sim.log).toHaveLength(script.length);
-    expect(new Set(hashes).size).toBe(TICKS);
+    expect(sim.world.store.x[0]).toBeGreaterThan(unitZeroStartX);
+    expect(sim.world.store.x[0]).toBeLessThanOrEqual(12);
+    expect(spawnTile(2)).not.toEqual(unitTwoSpawn);
   });
 
   it("replays the recorded log into a fresh sim with the same hashes", () => {

@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { EntityStore } from "../../src/sim/entities";
 import { hashWorld } from "../../src/sim/hash";
-import { createWorld, spawnEntity, type Player, type World } from "../../src/sim/world";
+import { Fnv1a } from "../../src/sim/fnv1a";
+import {
+  createWorld,
+  despawnEntity,
+  spawnEntity,
+  type Player,
+  type World,
+} from "../../src/sim/world";
 
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 100, powerProduced: 10, powerUsed: 4, isAI: false },
@@ -41,6 +48,12 @@ describe("hashWorld", () => {
 
   it("matches the pinned algorithm output", () => {
     expect(hashWorld(makeWorld())).toBe("1f209eee");
+  });
+
+  it("zero-pads digests below 0x10000000 to eight characters", () => {
+    const hash = new Fnv1a();
+    hash.int(4);
+    expect(hash.digest()).toBe("0ae4f8d1");
   });
 
   it("is equal for identical state", () => {
@@ -143,6 +156,27 @@ describe("hashWorld", () => {
     resized.store.x[5000] = 77;
     small.store.x[4000] = 55;
     expect(hashWorld(resized)).toBe(hashWorld(small));
+  });
+
+  it("hashes dead slots below the high-water mark because their generation shapes future handles", () => {
+    const recycledOnce = makeWorld();
+    const recycledTwice = makeWorld();
+    despawnEntity(recycledOnce, 1);
+    despawnEntity(recycledTwice, 1);
+    const reborn = spawnEntity(recycledTwice, { def: 1, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
+    despawnEntity(recycledTwice, reborn);
+    expect([...recycledOnce.store.alive()]).toEqual([...recycledTwice.store.alive()]);
+    expect(recycledOnce.store.highWater).toBe(recycledTwice.store.highWater);
+    expect(hashWorld(recycledTwice)).not.toBe(hashWorld(recycledOnce));
+  });
+
+  it("hashes a dead slot's non-generation columns too, as the live range is hashed whole", () => {
+    const clean = makeWorld();
+    const dirty = makeWorld();
+    despawnEntity(clean, 1);
+    despawnEntity(dirty, 1);
+    dirty.store.x[1] = 9;
+    expect(hashWorld(dirty)).not.toBe(hashWorld(clean));
   });
 
   it("ignores transient events", () => {
