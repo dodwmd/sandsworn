@@ -65,9 +65,9 @@ describe("failure screenshot", () => {
     expect(notes.join("\n")).toMatch(/no browser page/);
   });
 
-  it("does nothing when no screenshot path is configured", async () => {
+  it.each([undefined, ""])("does nothing when the screenshot path is %j", async (path) => {
     const page = pageReplying(() => Promise.resolve({ data: PNG_BASE64 }));
-    await saveFailureScreenshot(page, undefined, log);
+    await saveFailureScreenshot(page, path, log);
     expect(send).not.toHaveBeenCalled();
     expect(notes).toEqual([]);
   });
@@ -114,18 +114,16 @@ function capture(path: string | undefined, interrupted = false): FailureCapture 
   return { path, log, interrupted: () => interrupted };
 }
 
-describe("runCapturingFailure", () => {
-  it("returns the result and takes no screenshot on success", async () => {
-    const result = await runCapturingFailure(
-      () => Promise.resolve(["fine"]),
-      capture(join(dir, "s.png")),
-    );
-    expect(result).toEqual(["fine"]);
-    expect(notes).toEqual([]);
+describe("runCapturingFailure ordering", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("waits for the screenshot reply before rethrowing the original error", async () => {
-    vi.useFakeTimers();
     const path = join(dir, "s.png");
     const order: string[] = [];
     const page = pageReplying(
@@ -152,7 +150,17 @@ describe("runCapturingFailure", () => {
     expect(await outcome).toBe(original);
     expect(order).toEqual(["written", "rejected"]);
     expect(readFileSync(path, "utf8")).toBe("png-bytes");
-    vi.useRealTimers();
+  });
+});
+
+describe("runCapturingFailure", () => {
+  it("returns the result and takes no screenshot on success", async () => {
+    const result = await runCapturingFailure(
+      () => Promise.resolve(["fine"]),
+      capture(join(dir, "s.png")),
+    );
+    expect(result).toEqual(["fine"]);
+    expect(notes).toEqual([]);
   });
 
   it("rethrows the original error even when the screenshot fails too", async () => {
