@@ -2,13 +2,13 @@
 
 ## Prerequisites
 - Enter the dev shell: `direnv allow` (or `nix-shell`). Provides Node, pnpm, Blender and tools.
-- `pnpm install`
+- `make setup`
 
 ## Commands
-- `pnpm dev`: run at the printed local URL.
-- `pnpm test`: run unit, integration and data tests.
-- `pnpm typecheck`: `tsc --noEmit`.
-- `pnpm build`: production build.
+- `make run`: run at the printed local URL.
+- `make test`: Run unit, data, perf and UI tests.
+- `make quality`: typecheck, lint, format, dependency, dead-code and duplication checks.
+- `make build`: typecheck and production build.
 
 ## Validation scenarios
 1. **Full flow (spec US1, US5)**: open the app, choose each faction, read the briefing, play to victory and to defeat; debrief appears and progress persists after reload.
