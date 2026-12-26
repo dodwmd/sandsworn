@@ -29,6 +29,7 @@ const structure = (id: string, patch: Partial<StructureDef>): StructureDef => ({
   cost: 100,
   buildTime: 10,
   hp: 500,
+  sight: 4000,
   power: 0,
   requires: [],
   function: "special",

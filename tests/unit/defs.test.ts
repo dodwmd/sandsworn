@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_PRODUCTION_MODIFIER } from "../../src/data/limits";
-import { createDefLookup } from "../../src/sim/defs";
+import { createDefLookup, defsInIndexOrder } from "../../src/sim/defs";
 import { DEFS } from "./support/productionFixture";
 
 const STRUCTURE_COUNT = ["yard", "plant", "works", "blue-only", "tap"].length;
@@ -66,5 +66,21 @@ describe("createDefLookup faction modifiers", () => {
       withModifiers({ buildSpeed: 1, unitHealth: MAX_PRODUCTION_MODIFIER, unitCost: 0 }),
     ).not.toThrow();
     expect(withModifiers({})).not.toThrow();
+  });
+});
+
+describe("defsInIndexOrder", () => {
+  it("is the order createDefLookup indexes by: structures then units, position is the index", () => {
+    const structures = new Map([
+      ["s1", { id: "s1" }],
+      ["s2", { id: "s2" }],
+    ]);
+    const units = new Map([["u1", { id: "u1" }]]);
+    const ordered = defsInIndexOrder(structures, units);
+    expect(ordered.map((entry) => `${entry.kind}:${entry.def.id}`)).toEqual([
+      "structure:s1",
+      "structure:s2",
+      "unit:u1",
+    ]);
   });
 });

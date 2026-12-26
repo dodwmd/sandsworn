@@ -43,6 +43,7 @@ const structure: StructureDef = {
   cost: 0,
   buildTime: 100,
   hp: 1000,
+  sight: 5000,
   power: 10,
   requires: [],
   function: "yard",
