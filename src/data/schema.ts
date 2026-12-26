@@ -14,7 +14,16 @@
  */
 import { z } from "zod";
 import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
-import { MAX_BUILD_TIME, MAX_COST, MAX_HP } from "./limits";
+import {
+  MAX_BUILD_TIME,
+  MAX_COST,
+  MAX_HP,
+  MAX_WYRM_DEVOUR_RANGE,
+  MAX_WYRM_HUNT_RANGE,
+  MAX_WYRM_ROAM_RADIUS,
+  MAX_WYRM_SPEED,
+  MIN_WYRM_ROAM_RADIUS,
+} from "./limits";
 
 const nonEmpty = z.string().min(1);
 export const DefIdSchema = z
@@ -92,13 +101,14 @@ export const StructureDefSchema = z.strictObject({
 });
 
 const WyrmBehaviorSchema = z.strictObject({
-  roamSpeed: positive,
-  huntSpeed: positive,
-  devourRange: positive,
-  roamRadius: positive,
+  roamSpeed: positive.max(MAX_WYRM_SPEED),
+  huntSpeed: positive.max(MAX_WYRM_SPEED),
+  huntRange: positive.max(MAX_WYRM_HUNT_RANGE),
+  devourRange: count.max(MAX_WYRM_DEVOUR_RANGE),
+  roamRadius: signedInt.min(MIN_WYRM_ROAM_RADIUS).max(MAX_WYRM_ROAM_RADIUS),
 });
 
-export const UnitDefSchema = z.strictObject({
+const UnitObjectSchema = z.strictObject({
   id: DefIdSchema,
   name: nonEmpty,
   class: UnitClassSchema,
@@ -113,6 +123,14 @@ export const UnitDefSchema = z.strictObject({
   wyrm: WyrmBehaviorSchema.optional(),
   producedBy: idList,
 });
+
+export const UnitDefSchema = UnitObjectSchema.refine(
+  (unit) => (unit.class === "worm") === (unit.wyrm !== undefined),
+  {
+    error: "a unit has a wyrm block if and only if its class is worm",
+    path: ["wyrm"],
+  },
+);
 
 const TiledMapSchema = z
   .strictObject({ width: positive, height: positive, tiles: z.array(TerrainSchema) })

@@ -50,25 +50,19 @@ export class Vibration {
   }
 
   strongest(): VibrationPeak {
-    const index = this.peakIndex();
-    return {
-      x: index % this.width,
-      y: Math.floor(index / this.width),
-      value: this.cells[index] ?? 0,
-    };
+    return this.strongestWithin(0, 0, Math.max(this.width, this.height));
   }
 
-  private peakIndex(): number {
-    let best = 0;
-    let bestIndex = 0;
-    for (let i = 0; i < this.cells.length; i++) {
-      const value = this.cells[i] ?? 0;
-      if (value > best) {
-        best = value;
-        bestIndex = i;
+  /** Chebyshev window of `range` cells around x,y; the first cell in grid order wins ties. */
+  strongestWithin(x: number, y: number, range: number): VibrationPeak {
+    let best: VibrationPeak = { x: 0, y: 0, value: 0 };
+    for (let cy = Math.max(0, y - range); cy <= Math.min(this.height - 1, y + range); cy++) {
+      for (let cx = Math.max(0, x - range); cx <= Math.min(this.width - 1, x + range); cx++) {
+        const value = this.cells[cy * this.width + cx] ?? 0;
+        if (value > best.value) best = { x: cx, y: cy, value };
       }
     }
-    return bestIndex;
+    return best;
   }
 
   private raise(x: number, y: number, amount: number): void {

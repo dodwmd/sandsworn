@@ -188,7 +188,10 @@ describe("structures.json and units.json through loadGameData", () => {
 
   it("keeps the level wyrm params for the warning and vibration ranges only", () => {
     const params = data.levels.get("level-01")?.wyrms.params;
-    expect(Object.keys(params ?? {}).sort()).toEqual(["vibrationRange", "warningRange"]);
+    expect(Object.keys(params ?? {}).sort((a, b) => a.localeCompare(b))).toEqual([
+      "vibrationRange",
+      "warningRange",
+    ]);
     expect(params?.vibrationRange).toBe(unit("sandwyrm").wyrm?.huntRange);
   });
 

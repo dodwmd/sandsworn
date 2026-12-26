@@ -6,7 +6,7 @@ import type { VibrationPeak } from "./vibration";
 import type { WyrmParams } from "./wyrmParams";
 import type { World } from "./world";
 
-const WyrmState = { Idle: 0, Roam: 1, Hunt: 2 } as const;
+export const WyrmState = { Idle: 0, Roam: 1, Hunt: 2 } as const;
 const ROAM_ATTEMPTS = 8;
 
 function isOpenSand(grid: Grid, x: number, y: number): boolean {
@@ -85,8 +85,6 @@ function roam(world: World, id: number, params: WyrmParams): void {
 function hunt(world: World, id: number, params: WyrmParams, peak: VibrationPeak): void {
   const { store } = world;
   store.state[id] = WyrmState.Hunt;
-  store.destX[id] = peak.x;
-  store.destY[id] = peak.y;
   advance(world, id, peak, params.huntSpeed);
 }
 

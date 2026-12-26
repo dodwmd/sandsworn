@@ -6,6 +6,7 @@ const THOUSANDTHS_PER_TILE = 1000;
 export interface WyrmParams {
   readonly roamSpeed: number;
   readonly huntSpeed: number;
+  readonly huntRange: number;
   readonly devourRange: number;
   readonly roamRadius: number;
 }
@@ -16,6 +17,7 @@ interface WyrmDefSource {
   readonly wyrm?: {
     readonly roamSpeed: number;
     readonly huntSpeed: number;
+    readonly huntRange: number;
     readonly devourRange: number;
     readonly roamRadius: number;
   };
@@ -29,12 +31,15 @@ export interface WyrmSource {
 const toFixed = (thousandths: number): number =>
   Math.floor((thousandths * ONE) / THOUSANDTHS_PER_TILE);
 
+const toTiles = (thousandths: number): number => Math.floor(thousandths / THOUSANDTHS_PER_TILE);
+
 function paramsOf(wyrm: NonNullable<WyrmDefSource["wyrm"]>): WyrmParams {
   return {
     roamSpeed: toFixed(wyrm.roamSpeed),
     huntSpeed: toFixed(wyrm.huntSpeed),
+    huntRange: toTiles(wyrm.huntRange),
     devourRange: toFixed(wyrm.devourRange),
-    roamRadius: Math.floor(wyrm.roamRadius / THOUSANDTHS_PER_TILE),
+    roamRadius: toTiles(wyrm.roamRadius),
   };
 }
 

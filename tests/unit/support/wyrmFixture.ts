@@ -27,7 +27,7 @@ export const fixtureBehavior: WyrmBehavior = {
   roamRadius: 3000,
 };
 
-export function sourceWith(behavior: WyrmBehavior): WyrmSource {
+function sourceWith(behavior: WyrmBehavior): WyrmSource {
   return {
     structures: new Map([["hut", {}]]),
     units: new Map([

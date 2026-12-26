@@ -66,7 +66,7 @@ describe("wyrmTable", () => {
     const table = wyrmTable({ structures: shippedStructures, units: shippedUnits });
     const sandwyrm = shippedUnits.get("sandwyrm");
     const index = defsInIndexOrder(shippedStructures, shippedUnits).findIndex(
-      (entry) => entry.def === sandwyrm,
+      (entry) => entry.kind === "unit" && entry.def === sandwyrm,
     );
     expect(table.flatMap((entry, at) => (entry === null ? [] : [at]))).toEqual([index]);
     expect(table[index]).toEqual({

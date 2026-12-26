@@ -66,19 +66,6 @@ const unit: UnitDef = {
   producedBy: ["factory"],
 };
 
-const wyrmUnit: UnitDef = {
-  id: "sandwyrm",
-  name: "Sandwyrm",
-  class: "worm",
-  cost: 0,
-  buildTime: 0,
-  hp: 3000,
-  speed: 0,
-  sight: 20000,
-  wyrm: { roamSpeed: 400, huntSpeed: 900, huntRange: 20000, devourRange: 1500, roamRadius: 8000 },
-  producedBy: [],
-};
-
 const level: LevelDef = {
   id: "l1",
   name: "First Dune",
@@ -141,7 +128,6 @@ const entries: Entry[] = [
   { name: "faction", schema: FactionDefSchema, sample: faction },
   { name: "structure", schema: StructureDefSchema, sample: structure },
   { name: "unit", schema: UnitDefSchema, sample: unit },
-  { name: "wyrm unit", schema: UnitDefSchema, sample: wyrmUnit },
   { name: "level", schema: LevelDefSchema, sample: level },
   { name: "story beat", schema: StoryBeatSchema, sample: beat },
   { name: "storm", schema: StormDefSchema, sample: storm },
@@ -175,7 +161,6 @@ const objectPaths: [string, z.ZodType, object, string[]][] = [
   ["unit.weapon", UnitDefSchema, unit, at("weapon")],
   ["unit.harvest", UnitDefSchema, unit, at("harvest")],
   ["unit.lift", UnitDefSchema, unit, at("lift")],
-  ["unit.wyrm", UnitDefSchema, wyrmUnit, at("wyrm")],
   ["level.map (tiled)", LevelDefSchema, level, at("map")],
   ["level.map (generated)", LevelDefSchema, generatedMapLevel, at("map")],
   ["level.playerStart", LevelDefSchema, level, at("playerStart")],
@@ -205,11 +190,6 @@ const numberPaths: [string, z.ZodType, object, string[]][] = [
   ["unit.harvest.capacity", UnitDefSchema, unit, at("harvest", "capacity")],
   ["unit.harvest.rate", UnitDefSchema, unit, at("harvest", "rate")],
   ["unit.lift.capacity", UnitDefSchema, unit, at("lift", "capacity")],
-  ["unit.wyrm.roamSpeed", UnitDefSchema, wyrmUnit, at("wyrm", "roamSpeed")],
-  ["unit.wyrm.huntSpeed", UnitDefSchema, wyrmUnit, at("wyrm", "huntSpeed")],
-  ["unit.wyrm.huntRange", UnitDefSchema, wyrmUnit, at("wyrm", "huntRange")],
-  ["unit.wyrm.devourRange", UnitDefSchema, wyrmUnit, at("wyrm", "devourRange")],
-  ["unit.wyrm.roamRadius", UnitDefSchema, wyrmUnit, at("wyrm", "roamRadius")],
   ["faction.modifiers", FactionDefSchema, faction, at("modifiers", "harvestRate")],
   ["storm.warnTicks", StormDefSchema, storm, at("warnTicks")],
   ["storm.startTick", StormDefSchema, storm, at("startTick")],
@@ -303,60 +283,6 @@ describe("rejections report the failing path", () => {
 
   it.each(rejected)("%s", (_name, schema, value, path) => {
     expect(failingPaths(schema, value)).toContain(path);
-  });
-});
-
-function withWyrm(patch: Partial<NonNullable<UnitDef["wyrm"]>>): UnitDef {
-  return { ...wyrmUnit, wyrm: { ...(wyrmUnit.wyrm as object), ...patch } as UnitDef["wyrm"] };
-}
-
-describe("wyrm behavior", () => {
-  const rejectedBounds: [string, UnitDef][] = [
-    ["roamSpeed 0", withWyrm({ roamSpeed: 0 })],
-    ["roamSpeed over one tile per tick", withWyrm({ roamSpeed: 1001 })],
-    ["huntSpeed 0", withWyrm({ huntSpeed: 0 })],
-    ["huntSpeed over one tile per tick", withWyrm({ huntSpeed: 1001 })],
-    ["huntRange 0", withWyrm({ huntRange: 0 })],
-    ["huntRange over the maximum", withWyrm({ huntRange: 100_001 })],
-    ["negative devourRange", withWyrm({ devourRange: -1 })],
-    ["devourRange over the maximum", withWyrm({ devourRange: 10_001 })],
-    ["roamRadius under one tile", withWyrm({ roamRadius: 999 })],
-    ["roamRadius over the maximum", withWyrm({ roamRadius: 100_001 })],
-  ];
-
-  it.each(rejectedBounds)("rejects %s", (_name, def) => {
-    expect(UnitDefSchema.safeParse(def).success).toBe(false);
-  });
-
-  it("accepts every bound exactly", () => {
-    const edges = [
-      { roamSpeed: 1, huntSpeed: 1000, huntRange: 1, devourRange: 0, roamRadius: 1000 },
-      {
-        roamSpeed: 1000,
-        huntSpeed: 1,
-        huntRange: 100_000,
-        devourRange: 10_000,
-        roamRadius: 100_000,
-      },
-    ];
-    for (const edge of edges) expect(UnitDefSchema.safeParse(withWyrm(edge)).success).toBe(true);
-  });
-
-  const { wyrm, ...withoutWyrm } = wyrmUnit;
-  const combinations: [string, object, boolean][] = [
-    ["worm with a wyrm block", wyrmUnit, true],
-    ["worm without a wyrm block", withoutWyrm, false],
-    ["vehicle with a wyrm block", { ...unit, wyrm }, false],
-    ["vehicle without a wyrm block", unit, true],
-  ];
-
-  it.each(combinations)("%s", (_name, def, accepted) => {
-    expect(UnitDefSchema.safeParse(def).success).toBe(accepted);
-  });
-
-  it("reports the missing or stray block on the wyrm path", () => {
-    expect(failingPaths(UnitDefSchema, withoutWyrm)).toContain("wyrm");
-    expect(failingPaths(UnitDefSchema, { ...unit, wyrm })).toContain("wyrm");
   });
 });
 

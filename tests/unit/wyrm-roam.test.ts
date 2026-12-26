@@ -98,7 +98,7 @@ function collectPicks(sim: Sim, id: number, ticks: number): Pick[] {
   return picks;
 }
 
-const PINNED = { goal: [0, 0], rngState: 0 };
+const PINNED = { goal: [7, 3], rngState: 3_663_131_627 };
 
 describe("wyrm roam goal draw", () => {
   const radius = fixtureBehavior.roamRadius / 1000;

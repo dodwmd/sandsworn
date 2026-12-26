@@ -1,17 +1,28 @@
 import type { Sim, System } from "./tick";
-import type { Vibration } from "./vibration";
+import { toInt } from "./fixed";
+import type { Vibration, VibrationPeak } from "./vibration";
+import type { World } from "./world";
 import { moveWyrm } from "./wyrmMove";
-import { wyrmParamsOf, type WyrmTable } from "./wyrmParams";
+import { wyrmParamsOf, type WyrmParams, type WyrmTable } from "./wyrmParams";
 import { devourNearest } from "./wyrmPrey";
+
+function peakNear(
+  world: World,
+  id: number,
+  params: WyrmParams,
+  vibration: Vibration,
+): VibrationPeak {
+  const { x, y } = world.store;
+  return vibration.strongestWithin(toInt(x[id]), toInt(y[id]), params.huntRange);
+}
 
 function createWyrmSystem(table: WyrmTable, vibration: Vibration): System {
   return (world) => {
-    const peak = vibration.strongest();
     for (const id of world.store.alive()) {
       const params = wyrmParamsOf(table, world.store.def[id]);
       if (params === null) continue;
       devourNearest(world, table, id, params.devourRange);
-      moveWyrm(world, id, params, peak);
+      moveWyrm(world, id, params, peakNear(world, id, params, vibration));
     }
   };
 }
