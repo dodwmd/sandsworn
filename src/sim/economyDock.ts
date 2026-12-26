@@ -73,22 +73,29 @@ function nearestTo(candidates: readonly Point[], from: Point): Point | null {
   return best;
 }
 
+export type DockChoice =
+  | { readonly kind: "tile"; readonly tile: Point }
+  | { readonly kind: "contested" }
+  | { readonly kind: "walled" };
+
 export function dockTileFor(
   context: DockContext,
   harvester: number,
   refinery: number,
-): Point | null {
+  failed: readonly number[],
+): DockChoice {
   const { world, footprints } = context;
   const size = footprintAt(footprints, world.store.def[refinery]);
   const surround = surroundings(world, tileOf(world, refinery), size);
   const structures = tilesHeldBy(world, footprints, harvester, EntityKind.structure);
   const reachable = surround.filter((tile) => !structures.has(keyOf(world, tile)));
+  if (reachable.length === 0) return { kind: "walled" };
   const units = tilesHeldBy(world, footprints, harvester, EntityKind.unit);
   const claimed = claimedDocks(context, harvester);
   const free = reachable.filter((tile) => {
     const key = keyOf(world, tile);
-    return !units.has(key) && !claimed.has(key);
+    return !units.has(key) && !claimed.has(key) && !failed.includes(key);
   });
-  const from = tileOf(world, harvester);
-  return nearestTo(free, from) ?? nearestTo(reachable, from);
+  const tile = nearestTo(free, tileOf(world, harvester));
+  return tile ? { kind: "tile", tile } : { kind: "contested" };
 }

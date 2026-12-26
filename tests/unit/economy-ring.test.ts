@@ -89,8 +89,12 @@ describe("ring tile target", () => {
     expect(destinationAfterOrder([...west, ...top, edge, edgeBelow, ...bottom])).toEqual([13, 6]);
   });
 
-  it("falls back to the nearest ring tile ignoring units when the ring is full", () => {
-    expect(destinationAfterOrder(ringTiles())).toEqual([9, 3]);
+  it("waits instead of walking to a held tile when the ring is full", () => {
+    const { sim, harvester } = crowdedScene(ringTiles());
+    order(sim, [harvester], 0, 0);
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
+    expect(sim.world.store.order[harvester]).toBe(0);
   });
 
   it("avoids ring tiles lying under another structure", () => {
@@ -120,7 +124,6 @@ describe("ring edge cases", () => {
       [3, 1],
       [3, 2],
       [3, 3],
-      [3, 4],
       [0, 4],
       [1, 4],
       [2, 4],
@@ -130,7 +133,7 @@ describe("ring edge cases", () => {
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester], 0, 0);
     sim.step();
-    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([0, 4]);
+    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([3, 4]);
   });
 
   it("keeps its own tile when it already stands on the ring", () => {

@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import { connectedGlint } from "../../src/sim/glintField";
 import { Grid } from "../../src/sim/terrain";
 
-function gridWith(cells: readonly (readonly [number, number])[]) {
+type Cells = readonly (readonly [number, number])[];
+
+function gridWith(cells: Cells): Grid {
   const grid = new Grid(12, 12);
   for (const [x, y] of cells) grid.setGlint(x, y, 10);
   return grid;
 }
 
-function keys(grid: ReturnType<typeof gridWith>, cells: readonly (readonly [number, number])[]) {
+function keys(grid: Grid, cells: Cells): number[] {
   return cells.map(([x, y]) => grid.idx(x, y)).sort((a, b) => a - b);
 }
 

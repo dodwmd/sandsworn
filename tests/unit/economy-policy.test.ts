@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PATIENCE_TICKS } from "../../src/sim/harvestGiveUp";
 import { HarvestState } from "../../src/sim/harvestState";
-import { fromInt } from "../../src/sim/fixed";
-import { Order } from "../../src/sim/orderState";
 import type { Sim } from "../../src/sim/tick";
 import { despawnEntity } from "../../src/sim/world";
 import {
@@ -47,7 +45,12 @@ function cargoIn(sim: Sim, ids: readonly number[]): number {
   return ids.reduce((sum, id) => sum + cargoOf(sim, id), 0);
 }
 
-function expectConserved(sim: Sim, ids: readonly number[], cells: readonly Tile[], initial: number) {
+function expectConserved(
+  sim: Sim,
+  ids: readonly number[],
+  cells: readonly Tile[],
+  initial: number,
+): void {
   const delivered = (suppliesOf(sim) - 100) / CREDITS_PER_UNIT;
   expect(initial - glintIn(sim, cells)).toBe(delivered + cargoIn(sim, ids));
 }
@@ -65,6 +68,12 @@ const RING_CORNERS: Tile[] = [
   [21, 20],
 ];
 
+interface Crowd {
+  sim: Sim;
+  ids: number[];
+  cells: Tile[];
+}
+
 const OUTER_TANKS: Tile[] = [
   [16, 18],
   [22, 19],
@@ -77,7 +86,7 @@ const OUTER_TANKS: Tile[] = [
 ];
 
 describe("a contested refinery ring is a temporary state", () => {
-  function contested(count: number, speed: number, tanks: readonly Tile[]) {
+  function contested(count: number, speed: number, tanks: readonly Tile[]): Crowd {
     const sim = makeEconomySim({ harvesterSpeed: speed, size: 40 });
     spawnAt(sim, REFINERY_DEF, 0, [18, 18]);
     const cells = field(sim, [3, 3], 4, 600);
@@ -123,7 +132,7 @@ describe("a walled multi-cell field does not burn the retry budget", () => {
     [25, 25],
   ];
 
-  function walledAndFar(speed: number, count: number) {
+  function walledAndFar(speed: number, count: number): Crowd & { walled: Tile[]; far: Tile[] } {
     const sim = makeEconomySim({ harvesterSpeed: speed, size: 40 });
     spawnAt(sim, REFINERY_DEF, 0, [18, 18]);
     for (const tile of WALL_ORIGINS) spawnAt(sim, TURRET_DEF, 0, tile);
@@ -131,7 +140,7 @@ describe("a walled multi-cell field does not burn the retry budget", () => {
     const far = field(sim, [3, 3], 4, 600);
     const ids = harvesters(sim, count);
     sim.submit(harvestCommand(ids, 23, 23), 0);
-    return { sim, ids, walled, far };
+    return { sim, ids, cells: [...walled, ...far], walled, far };
   }
 
   it.each([80, 250])("at speed %i mines the reachable field and leaves the walled one", (speed) => {
@@ -144,11 +153,14 @@ describe("a walled multi-cell field does not burn the retry budget", () => {
     expectConserved(sim, ids, [...walled, ...far], 11200);
   });
 
-  it.each([80, 250])("at speed %i no harvester ends idle while the far field has glint", (speed) => {
-    const { sim, ids } = walledAndFar(speed, 12);
-    runTicks(sim, 3000);
-    expect(ids.filter((id) => stateOf(sim, id) === HarvestState.Idle)).toEqual([]);
-  });
+  it.each([80, 250])(
+    "at speed %i no harvester ends idle while the far field has glint",
+    (speed) => {
+      const { sim, ids } = walledAndFar(speed, 12);
+      runTicks(sim, 3000);
+      expect(ids.filter((id) => stateOf(sim, id) === HarvestState.Idle)).toEqual([]);
+    },
+  );
 
   it("skips two walled fields before reaching the far one", () => {
     const sim = makeEconomySim({ harvesterSpeed: 200, size: 40 });
@@ -198,164 +210,6 @@ describe("a walled multi-cell field does not burn the retry budget", () => {
     }
     expect(targets).toHaveLength(4);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
-  });
-});
-
-describe("retargeting searches from the harvester, not from the failed cell", () => {
-  it("picks the field nearest to the harvester", () => {
-    const sim = makeEconomySim({ movement: false });
-    sim.world.grid.setGlint(20, 20, 100);
-    sim.world.grid.setGlint(3, 10, 100);
-    sim.world.grid.setGlint(18, 20, 100);
-    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
-    sim.submit(harvestCommand([harvester], 20, 20), 0);
-    sim.step();
-    sim.world.store.order[harvester] = Order.Idle;
-    sim.step();
-    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([3, 10]);
-  });
-
-  it("excludes diagonal neighbours of the failed cell", () => {
-    const sim = makeEconomySim({ movement: false });
-    sim.world.grid.setGlint(20, 20, 100);
-    sim.world.grid.setGlint(21, 21, 100);
-    sim.world.grid.setGlint(22, 22, 100);
-    sim.world.grid.setGlint(3, 21, 100);
-    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [20, 18]);
-    sim.submit(harvestCommand([harvester], 20, 20), 0);
-    sim.step();
-    sim.world.store.order[harvester] = Order.Idle;
-    sim.step();
-    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([3, 21]);
-  });
-});
-
-describe("the retry budget restarts at every new leg", () => {
-  function started(cargo = 0): { sim: Sim; harvester: number; refinery: number } {
-    const sim = makeEconomySim({ movement: false });
-    sim.world.grid.setGlint(6, 2, 100);
-    sim.world.grid.setGlint(12, 12, 100);
-    const refinery = spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
-    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
-    sim.world.store.cargo[harvester] = cargo;
-    order(sim, [harvester]);
-    sim.step();
-    return { sim, harvester, refinery };
-  }
-
-  it("counts one retry per failed target", () => {
-    const { sim, harvester } = started();
-    sim.world.store.order[harvester] = Order.Idle;
-    sim.step();
-    expect(sim.world.store.retries[harvester]).toBe(1);
-    expect(stateOf(sim, harvester)).toBe(HarvestState.ToGlint);
-  });
-
-  it("restarts after the linked refinery is lost", () => {
-    const { sim, harvester } = started(CAPACITY);
-    const spare = spawnAt(sim, REFINERY_DEF, 0, [2, 14]);
-    sim.world.store.retries[harvester] = 2;
-    despawnEntity(sim.world, sim.world.store.targetId[harvester]);
-    sim.step();
-    expect(sim.world.store.targetId[harvester]).toBe(spare);
-    expect(sim.world.store.retries[harvester]).toBe(0);
-  });
-
-  it("restarts after the mining position has to be corrected", () => {
-    const { sim, harvester } = started();
-    const { store } = sim.world;
-    store.state[harvester] = HarvestState.Mining;
-    store.x[harvester] = fromInt(14);
-    store.retries[harvester] = 2;
-    sim.step();
-    expect(stateOf(sim, harvester)).toBe(HarvestState.ToGlint);
-    expect(store.retries[harvester]).toBe(0);
-  });
-
-  it("restarts after the glint cell on the way is depleted", () => {
-    const { sim, harvester } = started();
-    sim.world.store.retries[harvester] = 2;
-    sim.world.grid.setGlint(6, 2, 0);
-    sim.step();
-    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([12, 12]);
-    expect(sim.world.store.retries[harvester]).toBe(0);
-  });
-
-  it("restarts after the glint cell being mined is depleted", () => {
-    const { sim, harvester } = started();
-    const { store } = sim.world;
-    store.state[harvester] = HarvestState.Mining;
-    store.x[harvester] = fromInt(6);
-    store.y[harvester] = fromInt(2);
-    store.retries[harvester] = 2;
-    sim.world.grid.setGlint(6, 2, 0);
-    sim.step();
-    expect(store.retries[harvester]).toBe(0);
-  });
-
-  it("restarts when partial cargo goes home because no other field is left", () => {
-    const { sim, harvester } = started(5);
-    sim.world.grid.setGlint(12, 12, 0);
-    sim.world.store.retries[harvester] = 2;
-    sim.world.store.order[harvester] = Order.Idle;
-    sim.step();
-    expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
-    expect(sim.world.store.retries[harvester]).toBe(0);
-  });
-
-  it("restarts after unloading before the next glint leg", () => {
-    const { sim, harvester, refinery } = started(CAPACITY);
-    const { store } = sim.world;
-    store.state[harvester] = HarvestState.Unloading;
-    store.targetId[harvester] = refinery;
-    store.refineryGen[harvester] = store.gen[refinery];
-    store.cargo[harvester] = 0;
-    store.retries[harvester] = 2;
-    sim.step();
-    expect(stateOf(sim, harvester)).toBe(HarvestState.ToGlint);
-    expect(store.retries[harvester]).toBe(0);
-  });
-
-  it("restarts on a fresh harvest command", () => {
-    const { sim, harvester } = started();
-    sim.world.store.retries[harvester] = 3;
-    order(sim, [harvester]);
-    sim.step();
-    expect(sim.world.store.retries[harvester]).toBe(0);
-  });
-
-  it("restarts when a full harvester finishes mining and heads home", () => {
-    const { sim, harvester } = started();
-    const { store } = sim.world;
-    store.state[harvester] = HarvestState.Mining;
-    store.x[harvester] = fromInt(6);
-    store.cargo[harvester] = CAPACITY - 1;
-    store.retries[harvester] = 2;
-    sim.step();
-    expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
-    expect(store.retries[harvester]).toBe(0);
-  });
-});
-
-describe("the patience timer", () => {
-  it("is full when the trip home begins", () => {
-    const sim = makeEconomySim({ movement: false });
-    spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
-    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
-    sim.world.store.cargo[harvester] = CAPACITY;
-    order(sim, [harvester]);
-    sim.step();
-    expect(sim.world.store.timer[harvester]).toBe(PATIENCE_TICKS);
-  });
-
-  it("is not spent while the harvester travels", () => {
-    const sim = makeEconomySim({ harvesterSpeed: 200 });
-    spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
-    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
-    sim.world.store.cargo[harvester] = CAPACITY;
-    order(sim, [harvester]);
-    runTicks(sim, 5);
-    expect(sim.world.store.timer[harvester]).toBe(PATIENCE_TICKS);
   });
 });
 

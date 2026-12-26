@@ -4,4 +4,5 @@ export const HarvestState = {
   Mining: 2,
   ToRefinery: 3,
   Unloading: 4,
+  Waiting: 5,
 } as const;

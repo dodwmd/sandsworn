@@ -132,7 +132,7 @@ describe("hashWorld", () => {
   });
 
   it("matches the pinned algorithm output", () => {
-    expect(hashWorld(makeWorld())).toBe("ffbb056e");
+    expect(hashWorld(makeWorld())).toBe("923fb42e");
   });
 
   it("zero-pads digests below 0x10000000 to eight characters", () => {
@@ -154,7 +154,17 @@ describe("hashWorld", () => {
 
   it("discovers typed-array columns but not private bookkeeping", () => {
     const names = storeColumnNames(makeWorld());
-    expect(names).toEqual(expect.arrayContaining(["aliveFlags", "timer", "retries", "refineryGen", "failedFirst", "failedSecond", "failedThird"]));
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "aliveFlags",
+        "timer",
+        "retries",
+        "refineryGen",
+        "failedFirst",
+        "failedSecond",
+        "failedThird",
+      ]),
+    );
     expect(names).not.toContain("resetFields");
   });
 
