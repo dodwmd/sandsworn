@@ -42,14 +42,15 @@ describe("createWorld", () => {
   });
   it("applies optional tiles", () => {
     const tiles: Terrain[] = Array.from({ length: 48 }, (): Terrain => "sand");
-    tiles[9] = "rock";
+    tiles[10] = "rock";
     const w = createWorld({ ...init, tiles });
-    expect(w.grid.terrain(1, 1)).toBe("rock");
+    expect(w.grid.terrain(2, 1)).toBe("rock");
+    expect(w.grid.terrain(1, 2)).toBe("sand");
     expect(w.grid.terrain(0, 0)).toBe("sand");
   });
   it("rejects tiles whose length does not match the grid", () => {
     const tiles: Terrain[] = Array.from({ length: 47 }, (): Terrain => "sand");
-    expect(() => createWorld({ ...init, tiles })).toThrow();
+    expect(() => createWorld({ ...init, tiles })).toThrow(/tiles length 47/);
   });
   it("copies players so init is not mutated", () => {
     const w = createWorld(init);
@@ -61,7 +62,7 @@ describe("createWorld", () => {
 describe("spawn and despawn", () => {
   it("goes through the entity store", () => {
     const w = createWorld(init);
-    const id = spawnEntity(w, { def: 3, kind: 1, owner: 1, x: 5, y: 6, hp: 90 });
+    const id = spawnEntity(w, { def: 3, kind: 2, owner: 1, x: 5, y: 6, hp: 90 });
     expect(w.store.isAlive(id)).toBe(true);
     expect([
       w.store.def[id],
@@ -70,7 +71,7 @@ describe("spawn and despawn", () => {
       w.store.x[id],
       w.store.y[id],
       w.store.hp[id],
-    ]).toEqual([3, 1, 1, 5, 6, 90]);
+    ]).toEqual([3, 2, 1, 5, 6, 90]);
     despawnEntity(w, id);
     expect(w.store.isAlive(id)).toBe(false);
   });
