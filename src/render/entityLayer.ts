@@ -1,9 +1,17 @@
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import type { Scene } from "@babylonjs/core/scene";
-import { createBatch, fillBatch, type EntityBatch, type Placement } from "./entityBatch";
+import {
+  commitBatch,
+  createBatch,
+  placeInstance,
+  reserve,
+  tintInstance,
+  type EntityBatch,
+} from "./entityBatch";
 import { bakeWalkCycle, bakeWalkNormals, frameAt, WALK_FRAME_COUNT } from "./infantry";
 import type { MeshKind } from "./meshes";
 
+/** Parallel columns, all the same length; `id` only defines the count and is not drawn. */
 export interface RenderEntities {
   readonly id: readonly number[];
   readonly x: readonly number[];
@@ -27,22 +35,24 @@ function batchKey(kind: MeshKind, moving: boolean): string {
   return moving ? WALKING : STANDING;
 }
 
-function groupPlacements(
+function assertAligned(entities: RenderEntities): void {
+  const expected = entities.id.length;
+  const columns = [entities.x, entities.y, entities.owner, entities.kind, entities.moving];
+  if (columns.some((column) => column.length !== expected)) {
+    throw new RangeError(`RenderEntities columns must all have length ${String(expected)}`);
+  }
+}
+
+function countByKey(
   entities: RenderEntities,
-  kindOf: (kindIndex: number) => MeshKind,
-): Map<string, Placement[]> {
-  const groups = new Map<string, Placement[]>();
-  entities.id.forEach((_, i) => {
-    const kind = kindOf(entities.kind[i] ?? 0);
-    const key = batchKey(kind, entities.moving[i] ?? false);
-    const placement = {
-      x: entities.x[i] ?? 0,
-      y: entities.y[i] ?? 0,
-      owner: entities.owner[i] ?? 0,
-    };
-    groups.set(key, [...(groups.get(key) ?? []), placement]);
-  });
-  return groups;
+  keyAt: (index: number) => string,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (let i = 0; i < entities.id.length; i++) {
+    const key = keyAt(i);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
 }
 
 /**
@@ -52,11 +62,10 @@ function groupPlacements(
 function createWalkAnimator(): (batch: EntityBatch, tick: number) => void {
   const positions = bakeWalkCycle(WALK_FRAME_COUNT);
   const normals = bakeWalkNormals(WALK_FRAME_COUNT);
-  let applied = 0;
   return (batch, tick) => {
     const frame = frameAt(tick, INFANTRY_TILES_PER_TICK, WALK_FRAME_COUNT);
-    if (frame === applied) return;
-    applied = frame;
+    if (frame === batch.appliedFrame) return;
+    batch.appliedFrame = frame;
     batch.mesh.updateVerticesData(VertexBuffer.PositionKind, positions[frame] ?? []);
     batch.mesh.updateVerticesData(VertexBuffer.NormalKind, normals[frame] ?? []);
   };
@@ -78,14 +87,34 @@ export function createEntityLayer(
     return created;
   }
 
+  function writeEntities(
+    entities: RenderEntities,
+    keyAt: (index: number) => string,
+    counts: Map<string, number>,
+  ): void {
+    const cursors = new Map<string, number>();
+    for (let i = 0; i < entities.id.length; i++) {
+      const key = keyAt(i);
+      const slot = cursors.get(key) ?? 0;
+      cursors.set(key, slot + 1);
+      const batch = batchFor(key);
+      placeInstance(batch, slot, entities.x[i], entities.y[i]);
+      tintInstance(batch, slot, entities.owner[i]);
+    }
+    for (const [key, batch] of batches) {
+      commitBatch(batch, counts.get(key) ?? 0);
+    }
+  }
+
   return {
     sync(entities, tick) {
-      const groups = groupPlacements(entities, kindOf);
-      for (const key of groups.keys()) batchFor(key);
-      for (const [key, batch] of batches) {
-        fillBatch(batch, groups.get(key) ?? []);
-        if (key === WALKING) animate(batch, tick);
-      }
+      assertAligned(entities);
+      const keyAt = (i: number): string => batchKey(kindOf(entities.kind[i]), entities.moving[i]);
+      const counts = countByKey(entities, keyAt);
+      for (const [key, count] of counts) reserve(batchFor(key), count);
+      writeEntities(entities, keyAt, counts);
+      const walking = batches.get(WALKING);
+      if (walking) animate(walking, tick);
     },
     dispose() {
       for (const batch of batches.values()) batch.mesh.dispose();

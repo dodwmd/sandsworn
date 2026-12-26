@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
@@ -14,7 +14,7 @@ import {
   frameAt,
   WALK_FRAME_COUNT,
 } from "../../src/render/infantry";
-import { meshSpec, ownerColor, UNIT_KINDS, type MeshKind } from "../../src/render/meshes";
+import { meshSpec, ownerColor, type MeshKind } from "../../src/render/meshes";
 
 const KINDS: readonly MeshKind[] = ["infantry", "tank", "refinery"];
 const kindOf = (index: number): MeshKind => KINDS[index] ?? "infantry";
@@ -52,10 +52,6 @@ function entities(
 
 function meshes(scene: Scene): Mesh[] {
   return scene.meshes.filter((m) => m instanceof Mesh);
-}
-
-function liveInstances(mesh: Mesh): number {
-  return mesh.thinInstanceCount;
 }
 
 function instanceData(mesh: Mesh, kind: string): Float32Array {
@@ -115,8 +111,8 @@ describe("entity layer source meshes", () => {
     expect(Array.from(positionsOf(tank))).toEqual(Array.from(spec.positions));
     expect(Array.from(normalsOf(tank))).toEqual(Array.from(spec.normals));
     expect(Array.from(tank.getIndices() ?? [])).toEqual(Array.from(spec.indices));
-    expect(liveInstances(tank)).toBe(3);
-    expect(liveInstances(byName(scene, "entity-refinery"))).toBe(1);
+    expect(tank.thinInstanceCount).toBe(3);
+    expect(byName(scene, "entity-refinery").thinInstanceCount).toBe(1);
   });
 
   it("places map tile (x, y) at world (x, 0, y)", () => {
@@ -153,10 +149,10 @@ describe("entity layer lifecycle", () => {
     layer.sync(entities([a, b]), 0);
     const tank = byName(scene, "entity-tank");
     layer.sync(entities([b]), 1);
-    expect(liveInstances(tank)).toBe(1);
+    expect(tank.thinInstanceCount).toBe(1);
     expect(translationOf(tank, 0)).toEqual([6, 0, 2]);
     layer.sync(entities([a, b]), 2);
-    expect(liveInstances(tank)).toBe(2);
+    expect(tank.thinInstanceCount).toBe(2);
     expect(meshes(scene)).toHaveLength(1);
   });
 
@@ -164,7 +160,59 @@ describe("entity layer lifecycle", () => {
     const { scene, layer } = setup();
     layer.sync(entities([[1, 3, 8, 0, 2, false]]), 0);
     layer.sync(entities([]), 1);
-    expect(liveInstances(byName(scene, "entity-refinery"))).toBe(0);
+    const refinery = byName(scene, "entity-refinery");
+    expect(refinery.thinInstanceCount).toBe(0);
+    expect(refinery.isVisible).toBe(false);
+  });
+
+  it("shows a kind again when entities return", () => {
+    const { scene, layer } = setup();
+    layer.sync(entities([[1, 3, 8, 0, 2, false]]), 0);
+    layer.sync(entities([]), 1);
+    layer.sync(entities([[1, 3, 8, 0, 2, false]]), 2);
+    expect(byName(scene, "entity-refinery").isVisible).toBe(true);
+  });
+
+  it("uploads both instance buffers to the GPU on every sync", () => {
+    const { scene, layer } = setup();
+    layer.sync(entities([[1, 3, 8, 0, 1, false]]), 0);
+    const tank = byName(scene, "entity-tank");
+    const upload = vi.spyOn(tank, "thinInstanceBufferUpdated");
+    layer.sync(entities([[1, 4, 8, 1, 1, false]]), 1);
+    expect(upload).toHaveBeenCalledWith("matrix");
+    expect(upload).toHaveBeenCalledWith(VertexBuffer.ColorInstanceKind);
+  });
+
+  it("rejects columns of different lengths", () => {
+    const { layer } = setup();
+    const ragged = { ...entities([[1, 3, 8, 0, 1, false]]), owner: [] };
+    expect(() => {
+      layer.sync(ragged, 0);
+    }).toThrow(RangeError);
+  });
+
+  it("disposes twice safely and rebuilds on the next sync", () => {
+    const { scene, layer } = setup();
+    layer.sync(entities([[1, 3, 8, 0, 1, true]]), 0);
+    layer.dispose();
+    layer.dispose();
+    expect(meshes(scene)).toHaveLength(0);
+    layer.sync(entities([[1, 5, 6, 0, 1, true]]), 1);
+    const tank = byName(scene, "entity-tank");
+    expect(meshes(scene)).toHaveLength(1);
+    expect(translationOf(tank, 0)).toEqual([5, 0, 6]);
+  });
+
+  it("applies the walk frame to a walking mesh rebuilt after dispose", () => {
+    const { scene, layer } = setup();
+    const walker = [1, 4, 9, 0, 0, true] as const;
+    layer.sync(entities([walker]), 3);
+    layer.dispose();
+    layer.sync(entities([walker]), 3);
+    const frame = frameAt(3, WALK_TILES_PER_TICK, WALK_FRAME_COUNT);
+    expect(Array.from(positionsOf(byName(scene, "entity-infantry")))).toEqual(
+      Array.from(bakeWalkCycle(WALK_FRAME_COUNT)[frame] ?? []),
+    );
   });
 
   it("grows the instance buffers and never shrinks them below the live count", () => {
@@ -188,7 +236,7 @@ describe("entity layer lifecycle", () => {
     layer.sync(many(5), 3);
     expect(capacity()).toBe(large);
     const tank = byName(scene, "entity-tank");
-    expect(liveInstances(tank)).toBe(5);
+    expect(tank.thinInstanceCount).toBe(5);
     expect(tank.thinInstanceGetWorldMatrices()).toHaveLength(5);
   });
 
@@ -238,11 +286,14 @@ describe("infantry walk cycle", () => {
     layer.sync(entities([walker, stander]), 3);
     const walking = byName(scene, "entity-infantry");
     const standing = byName(scene, "entity-infantry-idle");
-    expect(liveInstances(walking)).toBe(1);
-    expect(liveInstances(standing)).toBe(1);
+    expect(walking.thinInstanceCount).toBe(1);
+    expect(standing.thinInstanceCount).toBe(1);
     expect(translationOf(standing, 0)).toEqual([7, 0, 3]);
     expect(Array.from(positionsOf(standing))).toEqual(Array.from(meshSpec("infantry").positions));
     expect(positionsOf(walking)).not.toEqual(positionsOf(standing));
+    for (const tick of [4, 5, 6, 7]) layer.sync(entities([walker, stander]), tick);
+    expect(Array.from(positionsOf(standing))).toEqual(Array.from(meshSpec("infantry").positions));
+    expect(Array.from(normalsOf(standing))).toEqual(Array.from(meshSpec("infantry").normals));
   });
 
   it("never animates non-infantry kinds", () => {
@@ -254,6 +305,5 @@ describe("infantry walk cycle", () => {
     layer.sync(entities([moving]), 6);
     expect(positionsOf(tank)).toEqual(first);
     expect(Array.from(first)).toEqual(Array.from(meshSpec("tank").positions));
-    expect(UNIT_KINDS).toContain("tank");
   });
 });
