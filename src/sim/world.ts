@@ -10,7 +10,8 @@ export type SimEvent =
   | { type: "structureDestroyed"; id: number }
   | { type: "buildComplete"; id: number }
   | { type: "victory"; player: number }
-  | { type: "defeat"; player: number };
+  | { type: "defeat"; player: number }
+  | { type: "commandRejected"; reason: string };
 
 export interface Player {
   id: number;

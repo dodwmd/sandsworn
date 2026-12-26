@@ -26,8 +26,8 @@
 - [x] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState)
 - [x] T016 [P] Failing spatial-hash tests (insert, radius query, determinism) in `tests/unit/spatial.test.ts`
 - [x] T017 Implement `src/sim/spatial.ts`
-- [ ] T018 [P] Failing command queue tests in `tests/unit/commands.test.ts`
-- [ ] T019 Implement `src/sim/commands.ts` and `src/sim/tick.ts` (`Sim` class: submit, step, snapshot)
+- [x] T018 [P] Failing command queue tests in `tests/unit/commands.test.ts`
+- [x] T019 Implement `src/sim/commands.ts` and `src/sim/tick.ts` (`Sim` class: submit, step, snapshot)
 - [ ] T020 [P] Failing A* tests (typed grid, fixed-point costs) and implement `src/sim/pathfinding.ts` (existing float A* tests kept as base)
 - [ ] T021 [P] Failing determinism/replay test (record commands, replay, compare hash) in `tests/integration/replay.test.ts`
 - [ ] T022 Implement `src/sim/hash.ts` and make T021 pass
