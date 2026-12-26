@@ -6,7 +6,7 @@ All names, art, audio and story text are original. The original-IP rule is in `.
 
 ## Prerequisites
 
-- Node.js 22 and pnpm. `nix-shell` (see `shell.nix`) provides both, plus Blender for asset work. `.envrc` enables direnv.
+- Node.js 22 and pnpm. `nix-shell` (see `shell.nix`) provides both, plus Blender for asset work. `.envrc` enables direnv; run `direnv allow` once to load it.
 - Install dependencies with `make setup`.
 
 ## Commands
@@ -24,25 +24,28 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 | `make quality`  | Typecheck, lint, format, deps, dead code, dup |
 | `make ci`       | Everything CI runs                            |
 
-Pass test arguments with `make test ARGS="tests/unit/fixed.test.ts"`. Targets can be chained: `make test build run`. The scripts in `package.json` also work, for example `pnpm dev`.
+`make help` lists every target and its options.
 
 ## Project layout
 
 - `src/sim`: deterministic simulation (terrain, pathfinding, entities, fixed-point maths, seeded RNG).
 - `src/render`: Babylon.js rendering (planned, not yet present).
-- `src/ui`: DOM screens and HUD.
+- `src/ui`: DOM screens (HUD planned).
 - `src/game`: worker protocol, snapshot interpolation and the client that talks to the sim worker.
 - `src/data`: JSON definitions for factions, units, structures, levels and story (planned, not yet present).
+- `src/ai`: skirmish opponent (planned, not yet present).
+- `src/worker`: web worker entry that hosts the sim (planned, not yet present).
 - `assets/`: Blender sources and the [asset pipeline](assets/README.md).
+- `tests/`: unit and UI tests (Vitest).
 - `specs/`: Spec Kit specification, plan and tasks for the current feature.
 
 ## Determinism rule
 
-The simulation runs in a web worker and must be reproducible. It uses a seeded RNG and fixed-point arithmetic, never `Math.random`, wall-clock time or floating-point state. Sim and AI code never imports render, UI, game, worker, Babylon or DOM code. The dependency-cruiser layer rules enforce this in `make ci`.
+The simulation advances on a fixed 20 Hz tick and must be reproducible. It is planned to run in a web worker (not yet present). It uses a seeded RNG and fixed-point arithmetic, never `Math.random`, wall-clock time or floating-point state. Sim and AI code never imports render, UI, game, worker, Babylon or DOM code. The dependency-cruiser layer rules enforce this in `make ci`.
 
 ## Content as data
 
-Houses, units, structures, levels and story text are defined in data files, separate from game logic (FR-021). Adding a unit means adding data, not changing sim code.
+Factions, units, structures, levels and story text are defined in data files, separate from game logic (FR-021). Adding a unit means adding data, not changing sim code.
 
 ## Contributing
 
