@@ -93,4 +93,11 @@ describe("snapshotToRenderEntities", () => {
     expect(rows.x).toEqual([2.5, 2.25]);
     expect(rows.moving).toEqual([true, false]);
   });
+
+  it("rejects a frame view that lacks an entity of the snapshot", () => {
+    const snapshot = snapshotOf([1]);
+    expect(() =>
+      snapshotToRenderEntities(snapshot, { positions: new Map(), moving: new Set() }),
+    ).toThrow(/entity 10 is in the snapshot/);
+  });
 });

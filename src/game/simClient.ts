@@ -11,8 +11,17 @@ export interface Transport {
   onmessage: ((event: { readonly data: ServerMessage }) => void) | null;
 }
 
+export type Unsubscribe = () => void;
 export type SnapshotListener = (snapshot: SnapshotMessage) => void;
 export type ErrorListener = (message: string) => void;
+
+function subscribe<T>(listeners: T[], listener: T): Unsubscribe {
+  listeners.push(listener);
+  return () => {
+    const index = listeners.indexOf(listener);
+    if (index >= 0) listeners.splice(index, 1);
+  };
+}
 
 export class SimClient {
   private pending: GameCommand[] = [];
@@ -23,10 +32,10 @@ export class SimClient {
     transport.onmessage = (event) => {
       const { data } = event;
       if (data.type === "error") {
-        for (const listener of this.errorListeners) listener(data.message);
+        for (const listener of [...this.errorListeners]) listener(data.message);
         return;
       }
-      for (const listener of this.listeners) listener(data);
+      for (const listener of [...this.listeners]) listener(data);
     };
   }
 
@@ -56,11 +65,11 @@ export class SimClient {
     this.transport.postMessage({ type: "control", action: "speed", value: multiplier });
   }
 
-  onSnapshot(listener: SnapshotListener): void {
-    this.listeners.push(listener);
+  onSnapshot(listener: SnapshotListener): Unsubscribe {
+    return subscribe(this.listeners, listener);
   }
 
-  onError(listener: ErrorListener): void {
-    this.errorListeners.push(listener);
+  onError(listener: ErrorListener): Unsubscribe {
+    return subscribe(this.errorListeners, listener);
   }
 }

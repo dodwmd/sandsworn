@@ -43,9 +43,8 @@ function setup(): {
 
 const row = (id: number, x: number, y = 0, owner = 0): Row => ({ id, x, y, owner });
 const lastSync = (synced: Synced[]): Synced => {
-  const last = synced[synced.length - 1];
-  if (!last) throw new Error("nothing synced");
-  return last;
+  if (synced.length === 0) throw new Error("nothing synced");
+  return synced[synced.length - 1];
 };
 
 describe("createSnapshotFeed", () => {

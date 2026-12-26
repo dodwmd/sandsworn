@@ -7,7 +7,7 @@ export interface FakeWorkerTransport extends WorkerTransport {
   deliver(message: ServerMessage): void;
 }
 
-export function fakeWorkerTransport(): FakeWorkerTransport {
+function fakeWorkerTransport(): FakeWorkerTransport {
   const transport: FakeWorkerTransport = {
     posted: [],
     closed: 0,

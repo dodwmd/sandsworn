@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { startBattleView } from "../../src/game/battleView";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type { SnapshotMessage } from "../../src/game/protocol";
-import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
 import { COLOR_STRIDE, colorBuffer } from "./support/entityLayerHarness";
 import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
@@ -35,8 +35,10 @@ function deliver(tick: number, rows: readonly Row[]): void {
   for (const listener of listeners) listener(snapshotOfRows(tick, rows));
 }
 
-function batch(harness: EngineHarness, name: string): Mesh | null {
-  return harness.engine.scenes[0].getMeshByName(name) as Mesh | null;
+function batch(harness: EngineHarness, name: string): Mesh {
+  const found = harness.engine.scenes[0].getMeshByName(name);
+  if (!(found instanceof Mesh)) throw new Error(`no batch ${name}`);
+  return found;
 }
 
 function start(): { harness: EngineHarness; stop: () => void; canvas: HTMLCanvasElement } {
@@ -132,8 +134,8 @@ describe("startBattleView", () => {
     ]);
     harness.frame();
     const standing = batch(harness, "entity-infantry-idle");
-    expect(standing?.thinInstanceCount).toBe(2);
-    const neutral = Array.from(colorBuffer(standing as Mesh).slice(COLOR_STRIDE, COLOR_STRIDE + 3));
+    expect(standing.thinInstanceCount).toBe(2);
+    const neutral = Array.from(colorBuffer(standing).slice(COLOR_STRIDE, COLOR_STRIDE + 3));
     expect(neutral).toEqual([0.6, 0.6, 0.6].map((v) => Math.fround(v)));
   });
 
@@ -149,14 +151,14 @@ describe("startBattleView", () => {
       { id: 2, x: 5, y: 5 },
     ]);
     harness.frame();
-    expect(batch(harness, "entity-infantry")?.thinInstanceCount).toBe(1);
-    expect(batch(harness, "entity-infantry-idle")?.thinInstanceCount).toBe(1);
+    expect(batch(harness, "entity-infantry").thinInstanceCount).toBe(1);
+    expect(batch(harness, "entity-infantry-idle").thinInstanceCount).toBe(1);
   });
 
   it("draws nothing before the first snapshot", () => {
     const { harness } = start();
     harness.frame();
-    expect(batch(harness, "entity-infantry")).toBeNull();
+    expect(harness.engine.scenes[0].getMeshByName("entity-infantry")).toBeNull();
   });
 
   it("subscribes once and unsubscribes on stop", () => {

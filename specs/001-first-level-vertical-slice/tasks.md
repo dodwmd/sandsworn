@@ -53,7 +53,7 @@
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
 - [x] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
 - [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
-- [ ] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene, loop and frame clock mounted by #116 in `src/render/loop.ts` and `src/render/frameClock.ts`; snapshot to render rows adapter with wire owner 255 mapped to neutral via ownerFromWire in `src/game/snapshotRender.ts` by #142; feeding it from the SimClient into the scene and deriving moving flags pending, tracked in #156)
+- [x] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene, loop and frame clock mounted by #116 in `src/render/loop.ts` and `src/render/frameClock.ts`; snapshot to render rows adapter with wire owner 255 mapped to neutral via ownerFromWire in `src/game/snapshotRender.ts` by #142; snapshots fed from the SimClient through SnapshotBuffer and the adapter into the entity layer, moving flags derived from position change, by #156; fog and minimap from the snapshot vis tracked in #147)
 - [x] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts`
 
 ## Phase 4: US2 Concrete placement (P1)
