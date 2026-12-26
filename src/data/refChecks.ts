@@ -1,4 +1,5 @@
 import type { GameData, Report } from "./gameData";
+import { oppositeNeedsOneOther } from "./enemyPlan";
 import {
   OPPOSITE_FACTION,
   type FactionDef,
@@ -90,6 +91,9 @@ function checkEnemyRefs(refs: Refs, level: LevelDef, path: string): void {
   const { faction, buildOrder, waves } = level.enemy;
   const required = faction === OPPOSITE_FACTION ? refs.factionIds : [faction];
   if (faction !== OPPOSITE_FACTION) refs.faction(`${path}.enemy.faction`, [faction]);
+  else if (refs.factionIds.length !== 2) {
+    refs.report(`${path}.enemy.faction: ${oppositeNeedsOneOther(refs.factionIds.length - 1)}`);
+  }
   checkIdLists(refs, buildOrder, {
     path: `${path}.enemy.buildOrder`,
     check: refs.structure,

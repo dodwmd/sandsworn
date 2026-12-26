@@ -31,6 +31,28 @@ describe("enemy faction", () => {
   });
 });
 
+describe("opposite needs exactly two houses", () => {
+  const houseAt = (id: string): Raw => ({ ...validData().factions[0], id });
+
+  it("rejects a roster of one", () => {
+    expect(
+      problemsFor((d) => {
+        patchEnemy(d, { faction: "opposite" });
+        d.factions.splice(1);
+      }),
+    ).toContain("levels[0].enemy.faction: 'opposite' needs exactly one other faction, found 0");
+  });
+
+  it("rejects a roster of three", () => {
+    expect(
+      problemsFor((d) => {
+        patchEnemy(d, { faction: "opposite" });
+        d.factions.push(houseAt("dust"));
+      }),
+    ).toContain("levels[0].enemy.faction: 'opposite' needs exactly one other faction, found 2");
+  });
+});
+
 describe("enemy build order per faction", () => {
   it("accepts an entry for each house when the enemy is opposite", () => {
     expect(
@@ -47,6 +69,25 @@ describe("enemy build order per faction", () => {
         patchEnemy(d, { faction: "opposite", buildOrder: { ash: ["power"] } });
       }),
     ).toEqual(["levels[0].enemy.buildOrder: no entry for faction 'ember'"]);
+  });
+
+  it("reports every house when the build order is empty and the enemy is opposite", () => {
+    expect(
+      problemsFor((d) => {
+        patchEnemy(d, { faction: "opposite", buildOrder: {} });
+      }),
+    ).toEqual([
+      "levels[0].enemy.buildOrder: no entry for faction 'ash'",
+      "levels[0].enemy.buildOrder: no entry for faction 'ember'",
+    ]);
+  });
+
+  it("reports the first house when only the last has a build order", () => {
+    expect(
+      problemsFor((d) => {
+        patchEnemy(d, { faction: "opposite", buildOrder: { ember: ["power"] } });
+      }),
+    ).toEqual(["levels[0].enemy.buildOrder: no entry for faction 'ash'"]);
   });
 
   it("needs only the named faction covered", () => {
@@ -92,6 +133,26 @@ describe("enemy waves per faction", () => {
         patchEnemy(d, { faction: "opposite", waves: [{ tick: 20, units: { ash: ["trooper"] } }] });
       }),
     ).toEqual(["levels[0].enemy.waves[0].units: no entry for faction 'ember'"]);
+  });
+
+  it("reports the first house when only the last has wave units", () => {
+    expect(
+      problemsFor((d) => {
+        patchEnemy(d, {
+          faction: "opposite",
+          waves: [{ tick: 20, units: { ember: ["trooper"] } }],
+        });
+      }),
+    ).toEqual(["levels[0].enemy.waves[0].units: no entry for faction 'ash'"]);
+  });
+
+  it("accepts an empty wave list for a house", () => {
+    expect(
+      loadsWith({
+        faction: "opposite",
+        waves: [{ tick: 20, units: { ash: ["trooper"], ember: [] } }],
+      }),
+    ).toBe(true);
   });
 
   it("reports an unknown unit under its faction", () => {

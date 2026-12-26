@@ -23,6 +23,12 @@ describe("loadGameData map errors", () => {
     }, "levels[0].map.rows: 2 rows, expected 3");
   });
 
+  it("rejects more rows than the height", () => {
+    expectProblem((d) => {
+      patch(d.levels, 0, { map: { width: 2, height: 1, rows: ["..", ".."] } });
+    }, "levels[0].map.rows: 2 rows, expected 1");
+  });
+
   it("names the bad field when a generator map is invalid", () => {
     const message = messageFor((d) => {
       patchLevelMap(d, { width: 4, height: 3, generator: "noise", seed: 1.5 });

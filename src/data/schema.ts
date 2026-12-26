@@ -66,7 +66,6 @@ export const StructureFunctionSchema = z.enum([
 ]);
 export const UnitClassSchema = z.enum(["infantry", "vehicle", "harvester", "air", "worm"]);
 export const StoryBeatKindSchema = z.enum(["briefing", "debrief-win", "debrief-lose"]);
-export const TerrainSchema = z.enum(["sand", "rock", "glint"]);
 export const WeaponTargetSchema = z.enum(["ground", "air", "structure"]);
 
 const WeaponTargetListSchema = z

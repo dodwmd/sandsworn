@@ -22,7 +22,7 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
   - `def` is an index into one table built by `createDefLookup` (`src/sim/defs.ts`): every structure in `structures.json` order first (0 to S-1), then every unit in `units.json` order (S to S+U-1). `structureAt(index)` and `unitAt(index)` answer for their own range only; `structure(id).index` and `unit(id).index` give the index. Every system (production, movement, economy) uses this one lookup; no system may number definitions another way.
 - **Wyrm entity**: `id`, `x,y`, `state` (`roam|hunt|surface|submerge`), `targetId?`, `timer`.
 - **Vibration map**: per-tile intensity with decay.
-- **Storm**: `id`, `warnTicks`, `startTick`, `dir`, `speed`, `width`, `damage`.
+- **Storm**: `StormSchedule` in `src/sim/storm.ts` (`startTick`, `warningTicks`, `durationTicks`, `unitDirection`, `speed`, `startOffset`, `width`, `damagePerTick`).
 - **Visibility**: per-player `Uint8Array` (0 hidden, 1 explored, 2 visible).
 - **Event**: tagged union on `type`: `wyrmWarning{x,y}|unitDevoured{id}|unitDied{id}|structureDestroyed{id}|buildComplete{id}|victory{player}|defeat{player}|commandRejected{reason,player}`, consumed by render/UI.
 - **Command ids**: fields naming a StructureDef or UnitDef (`structureId`, `unitId` in production commands) carry the string `id` of the definition; fields naming runtime entities carry numeric entity ids (see contracts/commands.md).

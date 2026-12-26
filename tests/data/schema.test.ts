@@ -8,7 +8,6 @@ import {
   StoryBeatSchema,
   StructureDefSchema,
   StructureFunctionSchema,
-  TerrainSchema,
   UnitClassSchema,
   UnitDefSchema,
   WeaponDefSchema,
@@ -308,7 +307,6 @@ describe("enums", () => {
     ]);
     expect(UnitClassSchema.options).toEqual(["infantry", "vehicle", "harvester", "air", "worm"]);
     expect(StoryBeatKindSchema.options).toEqual(["briefing", "debrief-win", "debrief-lose"]);
-    expect(TerrainSchema.options).toEqual(["sand", "rock", "glint"]);
     expect(WeaponTargetSchema.options).toEqual(["ground", "air", "structure"]);
   });
 });

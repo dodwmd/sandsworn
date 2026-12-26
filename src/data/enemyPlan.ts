@@ -7,6 +7,10 @@ export interface PlannedWave {
   units: string[];
 }
 
+export function oppositeNeedsOneOther(found: number): string {
+  return `'${OPPOSITE_FACTION}' needs exactly one other faction, found ${String(found)}`;
+}
+
 export function resolveEnemyFaction(
   level: LevelDef,
   playerFaction: string,
@@ -19,9 +23,7 @@ export function resolveEnemyFaction(
   }
   const others = roster.filter((id) => id !== playerFaction);
   if (others.length !== 1) {
-    throw new Error(
-      `'${OPPOSITE_FACTION}' needs exactly one other faction, found ${String(others.length)}`,
-    );
+    throw new Error(oppositeNeedsOneOther(others.length));
   }
   return others[0];
 }

@@ -174,6 +174,14 @@ describe("starting slabs", () => {
     ).toEqual(["levels[0].startingSlabs[0]: slab at (3,2) 2x1 is outside the map"]);
   });
 
+  it("rejects a slab that leaves only through the bottom edge", () => {
+    expect(
+      problemsFor((d) => {
+        patch(d.levels, 0, { startingSlabs: [{ x: 0, y: 2, w: 1, h: 2 }] });
+      }),
+    ).toEqual(["levels[0].startingSlabs[0]: slab at (0,2) 1x2 is outside the map"]);
+  });
+
   it("reports each bad slab by index", () => {
     expect(
       problemsFor((d) => {

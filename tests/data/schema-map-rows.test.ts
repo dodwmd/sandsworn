@@ -57,6 +57,13 @@ describe("map rows", () => {
     });
   });
 
+  it("reports an extra row", () => {
+    expect(messages({ width: 2, height: 1, rows: ["..", ".."] })).toContainEqual({
+      path: "map.rows",
+      message: "2 rows, expected 1",
+    });
+  });
+
   it("reports a row of the wrong width at its index", () => {
     expect(messages({ width: 2, height: 2, rows: ["..", "..."] })).toContainEqual({
       path: "map.rows.1",
