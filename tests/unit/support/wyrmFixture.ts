@@ -4,7 +4,7 @@ import { EntityKind, defsInIndexOrder } from "../../../src/sim/defs";
 import { fromInt } from "../../../src/sim/fixed";
 import { Sim } from "../../../src/sim/tick";
 import type { Terrain } from "../../../src/sim/terrain";
-import { Vibration } from "../../../src/sim/vibration";
+import type { Vibration } from "../../../src/sim/vibration";
 import { createWorld, spawnEntity, type Player } from "../../../src/sim/world";
 import { installWyrms } from "../../../src/sim/wyrm";
 import { wyrmTable, type WyrmSource } from "../../../src/sim/wyrmParams";
@@ -17,6 +17,7 @@ export interface WyrmBehavior {
   readonly huntRange: number;
   readonly devourRange: number;
   readonly roamRadius: number;
+  readonly devourCooldown: number;
 }
 
 export const fixtureBehavior: WyrmBehavior = {
@@ -25,7 +26,10 @@ export const fixtureBehavior: WyrmBehavior = {
   huntRange: 4000,
   devourRange: 1000,
   roamRadius: 3000,
+  devourCooldown: 1,
 };
+
+export const WARNING_RANGE = fromInt(3);
 
 function sourceWith(behavior: WyrmBehavior): WyrmSource {
   return {
@@ -63,12 +67,16 @@ export interface Rig {
   readonly vibration: Vibration;
 }
 
-export function rig(seed = 1, tiles?: readonly Terrain[], behavior = fixtureBehavior): Rig {
+export function rig(
+  seed = 1,
+  tiles?: readonly Terrain[],
+  behavior = fixtureBehavior,
+  warningRange = WARNING_RANGE,
+): Rig {
   const world = createWorld({ width: SIZE, height: SIZE, seed, players, tiles });
   const sim = new Sim(world);
-  const vibration = new Vibration(SIZE, SIZE);
-  installWyrms(sim, wyrmTable(sourceWith(behavior)), vibration);
-  return { sim, vibration };
+  installWyrms(sim, wyrmTable(sourceWith(behavior)), warningRange);
+  return { sim, vibration: world.vibration };
 }
 
 export function setPeak(vibration: Vibration, x: number, y: number, value: number): void {

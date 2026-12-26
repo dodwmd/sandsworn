@@ -22,6 +22,7 @@ import {
   send,
   stepAll,
 } from "./support/productionFixture";
+import { requireLevel } from "./support/shippedData";
 
 function digest(sim: Sim): string {
   const { alive, def, owner, x, y, hp } = sim.snapshot();
@@ -109,7 +110,7 @@ describe("production with the shipped data", () => {
       isAI: id === 1,
     }));
     const sim = new SimClass(createWorld({ width: 32, height: 32, seed: 1, players }));
-    installGameSystems(sim, data);
+    installGameSystems(sim, data, requireLevel(data, "level-01"));
     return sim;
   }
 

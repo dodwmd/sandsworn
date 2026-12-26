@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData, type GameData } from "../../src/data/loader";
 import { createDefLookup } from "../../src/sim/defs";
-import { toInt } from "../../src/sim/fixed";
+import { fromInt, toInt } from "../../src/sim/fixed";
 import { installGameSystems } from "../../src/sim/gameSystems";
 import { Sim } from "../../src/sim/tick";
+import { WyrmState } from "../../src/sim/wyrmMove";
 import { createWorld } from "../../src/sim/world";
-import { spawnShipped, withUnitBuildTime } from "./support/shippedData";
+import { requireLevel, spawnShipped, withUnitBuildTime } from "./support/shippedData";
 import { footprintRect, inside } from "./support/yardFixture";
 
 const data = loadGameData(rawGameContent);
@@ -26,7 +27,7 @@ function newSim(gameData: GameData = data): Sim {
     { id: 0, factionId: "meridian", supplies: 5000, powerProduced: 0, powerUsed: 0, isAI: false },
   ];
   const sim = new Sim(createWorld({ width: 32, height: 32, seed: 1, players }));
-  installGameSystems(sim, gameData);
+  installGameSystems(sim, gameData, requireLevel(gameData, "level-01"));
   return sim;
 }
 
@@ -49,9 +50,9 @@ function completesOnNextStep(sim: Sim): boolean {
 }
 
 describe("installGameSystems", () => {
-  it("installs movement and production once each and the Sim-owned fog layer", () => {
+  it("installs movement, vibration, wyrms and production once each and the Sim-owned fog layer", () => {
     const sim = newSim();
-    expect(sim.systems).toHaveLength(2);
+    expect(sim.systems).toHaveLength(4);
     expect(sim.handlers).toHaveLength(2);
     expect(sim.fog).toBeDefined();
   });
@@ -82,6 +83,43 @@ describe("installGameSystems", () => {
       }).toEqual(SPAWN_AFTER_MOVEMENT);
     },
   );
+
+  it("emits vibration for a unit that starts moving this tick (vibration after movement)", () => {
+    const sim = newSim();
+    const walker = place(sim, "infantry", 4, 4);
+    sim.step();
+    expect(sim.world.vibration.strongest().value).toBe(0);
+    sim.submit({ type: "move", unitIds: [walker], x: 12, y: 4 }, 0);
+    sim.step();
+    expect(sim.world.vibration.strongest().value).toBeGreaterThan(0);
+  });
+
+  it("lets a wyrm hunt, and warn about, this tick's vibration (wyrms after vibration)", () => {
+    const sim = newSim();
+    const wyrm = place(sim, "sandwyrm", 10, 4);
+    sim.world.store.owner[wyrm] = -1;
+    const walker = place(sim, "infantry", 4, 4);
+    sim.submit({ type: "move", unitIds: [walker], x: 4, y: 12 }, 0);
+    const events = sim.step();
+    expect(sim.world.store.state[wyrm]).toBe(WyrmState.Hunt);
+    expect(events).toContainEqual({ type: "wyrmWarning", x: 9, y: 4 });
+  });
+
+  it("runs wyrms before production: a unit spawned next to a wyrm survives its spawn tick", () => {
+    const sim = newSim();
+    place(sim, "power", 1, 1);
+    const barracks = place(sim, "barracks", 8, 1);
+    const wyrm = place(sim, "sandwyrm", 20, 20);
+    sim.world.store.owner[wyrm] = -1;
+    sim.submit({ type: "queueUnit", player: 0, producerId: barracks, unitId: "infantry" }, 0);
+    sim.step();
+    for (let tick = 0; tick < TICK_LIMIT && !completesOnNextStep(sim); tick++) sim.step();
+    sim.world.store.x[wyrm] = fromInt(SPAWN_AFTER_MOVEMENT.x);
+    sim.world.store.y[wyrm] = fromInt(SPAWN_AFTER_MOVEMENT.y + 1);
+    expect(sim.step().map((event) => event.type)).not.toContain("unitDevoured");
+    expect(infantryOtherThan(sim, -1)).toHaveLength(1);
+    expect(sim.step().map((event) => event.type)).toContain("unitDevoured");
+  });
 
   it("keeps a marching unit off every tile of a multi-tile structure", () => {
     const sim = newSim();
