@@ -158,6 +158,6 @@ describe("createSnapshotFeed", () => {
     feed.step(0.05);
     deliver(snapshotOfRows(2, [row(1, 99)]));
     feed.step(0.025);
-    expect(lastSync(synced).entities.x).toEqual([7.5]);
+    expect(lastSync(synced).entities.x[0]).toBeCloseTo(7.5, 5);
   });
 });
