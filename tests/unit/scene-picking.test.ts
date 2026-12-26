@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NullEngine, NullEngineOptions } from "@babylonjs/core/Engines/nullEngine";
+import type { Scene } from "@babylonjs/core/scene";
+import { createRenderScene } from "../../src/render/renderScene";
 import { Viewport } from "@babylonjs/core/Maths/math.viewport";
-import { Scene } from "@babylonjs/core/scene";
 import { createRtsCamera, type RtsCamera } from "../../src/render/camera";
 import { rayGroundCell } from "../../src/render/picking";
 import { cellAtScreen, createProjector } from "../../src/render/scenePicking";
@@ -38,7 +39,7 @@ function fixture(options: FixtureOptions = {}): Fixture {
   const engine = new NullEngine(bufferOptions());
   vi.spyOn(engine, "getHardwareScalingLevel").mockReturnValue(scaling);
   engines.push(engine);
-  const scene = new Scene(engine);
+  const scene = createRenderScene(engine);
   const rts = createRtsCamera(scene, MAP);
   const viewport = options.viewport ?? new Viewport(0, 0, 1, 1);
   rts.camera.viewport = viewport;
@@ -87,11 +88,11 @@ describe("cellAtScreen", () => {
     expect(cellAtScreen(f.scene, { sx, sy }, MAP)).toEqual(expected);
   });
 
-  it("uses the 3D convention: higher cell y is higher on screen", () => {
+  it("uses the north-up convention: lower cell y is higher on screen", () => {
     const f = fixture();
     const above = cellAtScreen(f.scene, { sx: f.cx, sy: f.cy - 20 }, MAP);
     const below = cellAtScreen(f.scene, { sx: f.cx, sy: f.cy + 20 }, MAP);
-    expect(above?.y).toBeGreaterThan(below?.y ?? Infinity);
+    expect(above?.y).toBeLessThan(below?.y ?? -Infinity);
   });
 
   it("returns null when the ray points at the sky", () => {
@@ -114,10 +115,10 @@ describe("createProjector", () => {
     expect(point.sy).toBeCloseTo(f.cy, 3);
   });
 
-  it("places higher world z higher on screen and larger x further right", () => {
+  it("places lower world z higher on screen and larger x further right", () => {
     const f = fixture();
     const centre = project(f, 12, 7);
-    expect(project(f, 12, 9).sy).toBeLessThan(centre.sy);
+    expect(project(f, 12, 5).sy).toBeLessThan(centre.sy);
     expect(project(f, 15, 7).sx).toBeGreaterThan(centre.sx);
   });
 
