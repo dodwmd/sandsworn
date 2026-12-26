@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applySelection, toggleSelection } from "../../src/ui/selection";
 
 describe("applySelection", () => {
-  it("replaces the selection by default", () => {
+  it("replaces the selection in replace mode", () => {
     expect(applySelection([1, 2], [4, 3], "replace")).toEqual([3, 4]);
   });
 

@@ -97,6 +97,23 @@ describe("boxSelect", () => {
     expect(boxSelect(points, { x0: 500, y0: 500, x1: 501, y1: 501 })).toEqual([]);
   });
 
+  it("treats a wide-but-short or tall-but-narrow rect as a box", () => {
+    const spread: ScreenPoint[] = [
+      { id: 1, sx: 10, sy: 51, owner: 0 },
+      { id: 2, sx: 90, sy: 51, owner: 0 },
+      { id: 3, sx: 51, sy: 10, owner: 0 },
+      { id: 4, sx: 51, sy: 90, owner: 0 },
+    ];
+    expect(boxSelect(spread, { x0: 0, y0: 50, x1: 100, y1: 52 })).toEqual([1, 2]);
+    expect(boxSelect(spread, { x0: 50, y0: 0, x1: 52, y1: 100 })).toEqual([3, 4]);
+  });
+
+  it("switches from click to box exactly at the default drag threshold", () => {
+    const nearby: ScreenPoint[] = [{ id: 1, sx: 210, sy: 202, owner: 0 }];
+    expect(boxSelect(nearby, { x0: 200, y0: 200, x1: 204, y1: 204 })).toEqual([]);
+    expect(boxSelect(nearby, { x0: 200, y0: 200, x1: 203.5, y1: 203.5 })).toEqual([1]);
+  });
+
   it("uses the default click tolerance when none is given", () => {
     const tiny = { x0: 200, y0: 200, x1: 201, y1: 201 };
     const at = (distance: number): ScreenPoint[] => [
