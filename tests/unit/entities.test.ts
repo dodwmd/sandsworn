@@ -26,13 +26,32 @@ describe("EntityStore", () => {
     expect(s.gen[c]).toBe(gen + 1);
     expect(s.isAlive(c)).toBe(true);
   });
-  it("clears fields on alloc", () => {
+  const resetFieldNames = [
+    "def",
+    "kind",
+    "owner",
+    "x",
+    "y",
+    "hp",
+    "order",
+    "destX",
+    "destY",
+    "cooldown",
+    "cargo",
+    "state",
+    "timer",
+  ] as const;
+  const dirtyFieldNames = [...resetFieldNames, "targetId"] as const;
+  it.each(dirtyFieldNames)("resets %s to its default on realloc", (field) => {
     const s = new EntityStore(4);
     const a = s.alloc();
-    s.hp[a] = 9;
+    dirtyFieldNames.forEach((name, i) => {
+      s[name][a] = i + 1;
+    });
     s.free(a);
     const b = s.alloc();
-    expect(s.hp[b]).toBe(0);
+    expect(b).toBe(a);
+    expect(s[field][b]).toBe(field === "targetId" ? -1 : 0);
   });
   it("iterates alive entities in id order", () => {
     const s = new EntityStore(8);
@@ -44,5 +63,72 @@ describe("EntityStore", () => {
     const s = new EntityStore(1);
     s.alloc();
     expect(() => s.alloc()).toThrow();
+  });
+  it("tracks the high-water mark across alloc, free and realloc", () => {
+    const s = new EntityStore(8);
+    expect(s.highWater).toBe(0);
+    const ids = [s.alloc(), s.alloc(), s.alloc()];
+    expect(s.highWater).toBe(3);
+    s.free(ids[2]);
+    expect(s.highWater).toBe(3);
+    expect(s.alloc()).toBe(ids[2]);
+    expect(s.highWater).toBe(3);
+    expect(s.alloc()).toBe(3);
+    expect(s.highWater).toBe(4);
+  });
+  it("hands out freed ids lowest-first regardless of free order", () => {
+    const s = new EntityStore(8);
+    for (let i = 0; i < 5; i++) s.alloc();
+    s.free(3);
+    s.free(1);
+    s.free(4);
+    expect([s.alloc(), s.alloc(), s.alloc()]).toEqual([1, 3, 4]);
+    expect(s.alloc()).toBe(5);
+  });
+  it("ignores freeing a dead or never-allocated id", () => {
+    const s = new EntityStore(4);
+    const a = s.alloc();
+    s.free(a);
+    const gen = s.gen[a];
+    s.free(a);
+    s.free(3);
+    expect(s.gen[a]).toBe(gen);
+    expect(s.alloc()).toBe(a);
+    expect(s.alloc()).toBe(1);
+  });
+  it("reports ids outside the allocated range as not alive", () => {
+    const s = new EntityStore(4);
+    s.alloc();
+    expect(s.isAlive(-1)).toBe(false);
+    expect(s.isAlive(1)).toBe(false);
+    expect(s.isAlive(99)).toBe(false);
+  });
+  it("wraps generation at 16 bits", () => {
+    const s = new EntityStore(2);
+    const a = s.alloc();
+    s.gen[a] = 0x0fff;
+    s.free(a);
+    expect(s.gen[a]).toBe(0x1000);
+    expect(s.alloc()).toBe(a);
+    s.gen[a] = 0xfffe;
+    s.free(a);
+    expect(s.gen[a]).toBe(0xffff);
+    expect(s.alloc()).toBe(a);
+    s.free(a);
+    expect(s.gen[a]).toBe(0);
+  });
+  it("starts allocated ids with targetId -1", () => {
+    const s = new EntityStore(2);
+    const a = s.alloc();
+    const b = s.alloc();
+    expect(s.targetId[a]).toBe(-1);
+    expect(s.targetId[b]).toBe(-1);
+  });
+  it("resets targetId to -1 on free", () => {
+    const s = new EntityStore(2);
+    const a = s.alloc();
+    s.targetId[a] = 5;
+    s.free(a);
+    expect(s.targetId[a]).toBe(-1);
   });
 });
