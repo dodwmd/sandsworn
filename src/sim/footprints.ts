@@ -12,11 +12,10 @@ export interface Footprint {
 
 const UNIT_FOOTPRINT: Footprint = { w: 1, h: 1 };
 
-export function defFootprint(defs: DefLookup, index: number): Footprint {
+export function structureFootprint(defs: DefLookup, index: number): Footprint {
   const structure = defs.structureAt(index);
-  if (structure) return structure.footprint;
-  if (defs.unitAt(index)) return UNIT_FOOTPRINT;
-  throw new RangeError(`no def at index ${String(index)}`);
+  if (!structure) throw new RangeError(`no structure def at index ${String(index)}`);
+  return structure.footprint;
 }
 
 export function entityFootprint(defs: DefLookup, store: EntityStore, id: number): Footprint {
@@ -27,11 +26,12 @@ export function entityFootprint(defs: DefLookup, store: EntityStore, id: number)
 }
 
 export function footprintTable(
-  tables: Pick<DefTables, "structures" | "units">,
+  tables: Pick<DefTables, "structures">,
   defs: DefLookup,
 ): readonly Footprint[] {
-  const count = tables.structures.size + tables.units.size;
-  return Array.from({ length: count }, (_, index) => defFootprint(defs, index));
+  return Array.from({ length: tables.structures.size }, (_, index) =>
+    structureFootprint(defs, index),
+  );
 }
 
 export function footprintAt(table: readonly Footprint[], def: number): Footprint {
@@ -43,7 +43,9 @@ export function footprintAt(table: readonly Footprint[], def: number): Footprint
 
 export function tilesOfEntity(world: World, table: readonly Footprint[], id: number): Point[] {
   const { store, grid } = world;
-  return footprintTiles(grid, store, id, footprintAt(table, store.def[id]));
+  const size =
+    store.kind[id] === EntityKind.structure ? footprintAt(table, store.def[id]) : UNIT_FOOTPRINT;
+  return footprintTiles(grid, store, id, size);
 }
 
 export function footprintTiles(

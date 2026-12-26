@@ -4,7 +4,7 @@ import units from "../../src/data/units.json";
 import { EntityKind } from "../../src/sim/defs";
 import { occupiedTiles } from "../../src/sim/occupancy";
 import {
-  defFootprint,
+  structureFootprint,
   entityFootprint,
   footprintAt,
   footprintTable,
@@ -32,7 +32,7 @@ describe("footprintTable", () => {
   it("agrees with the def lookup for every structure def", () => {
     const table = footprintTable(shipped, lookup);
     table.forEach((entry, index) => {
-      expect(entry).toEqual(defFootprint(lookup, index));
+      expect(entry).toEqual(structureFootprint(lookup, index));
     });
   });
 });
@@ -50,9 +50,12 @@ describe("footprintAt", () => {
   });
 });
 
-describe("defFootprint", () => {
-  it("fails loudly for an index no def owns", () => {
-    expect(() => defFootprint(lookup, 9999)).toThrow("no def at index");
+describe("structureFootprint", () => {
+  it("fails loudly for an index no structure owns", () => {
+    expect(() => structureFootprint(lookup, 9999)).toThrow("no structure def at index");
+    expect(() => structureFootprint(lookup, structures.length)).toThrow(
+      "no structure def at index",
+    );
   });
 });
 
