@@ -68,4 +68,18 @@ describe("orders and entity kinds", () => {
     for (let tick = 0; tick < 3; tick++) sim.step();
     expect(tile(sim, walker)).toEqual([2, 0]);
   });
+
+  it("ends a move order on a unit that cannot move but keeps its hold order", () => {
+    const sim = makeSim();
+    const mover = unit(sim, 3, 3);
+    const holder = unit(sim, 5, 5);
+    sim.world.store.def[mover] = 1;
+    sim.world.store.def[holder] = 1;
+    order(sim, { type: "move", unitIds: [mover], x: 8, y: 8 });
+    order(sim, { type: "holdPosition", unitIds: [holder] });
+    sim.step();
+    expect(sim.world.store.order[mover]).toBe(Order.Idle);
+    expect(sim.world.store.order[holder]).toBe(Order.Hold);
+    expect(tile(sim, mover)).toEqual([3, 3]);
+  });
 });

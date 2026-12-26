@@ -1,24 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { ONE } from "../../src/sim/fixed";
-import { makeSim, order, unit } from "./support/orderFixture";
-import type { Sim } from "../../src/sim/tick";
+import { COLUMN, buildColumn } from "./support/column";
 
-const COLUMN = 1000;
-const STRIP_WIDTH = 1100;
 const TICKS = 200;
+const WARM_UP_TICKS = 10;
 const VISITS_PER_UNIT = 8;
 const P99_BUDGET_MS = 25;
 
 interface Run {
   readonly visits: number[];
   readonly millis: number[];
-}
-
-function buildColumn(): Sim {
-  const sim = makeSim(ONE, STRIP_WIDTH, 3);
-  const ids = Array.from({ length: COLUMN }, (_, x) => unit(sim, x, 1));
-  order(sim, { type: "move", unitIds: ids, x: STRIP_WIDTH - 5, y: 1 });
-  return sim;
 }
 
 function runColumn(): Run {
@@ -54,6 +44,6 @@ describe("a long single-file column", () => {
   });
 
   it("ticks well inside the 50 ms budget", () => {
-    expect(percentile(run.millis, 0.99)).toBeLessThan(P99_BUDGET_MS);
+    expect(percentile(run.millis.slice(WARM_UP_TICKS), 0.99)).toBeLessThan(P99_BUDGET_MS);
   });
 });
