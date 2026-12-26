@@ -1,0 +1,47 @@
+.ui-screen {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  min-height: 100vh;
+  padding: 2rem;
+  color: #f2e6cf;
+  background: #2b2116;
+  font-family: system-ui, sans-serif;
+}
+
+.ui-title {
+  margin: 0;
+  font-size: 2.5rem;
+}
+
+.ui-text {
+  max-width: 40rem;
+  line-height: 1.5;
+}
+
+.ui-speaker,
+.ui-outcome,
+.ui-playstyle {
+  font-style: italic;
+  opacity: 0.8;
+}
+
+.ui-card {
+  max-width: 28rem;
+  padding: 1rem;
+  border: 2px solid;
+  border-radius: 0.5rem;
+  background: #3a2d1f;
+}
+
+.ui-button {
+  padding: 0.5rem 1.5rem;
+  border: 0;
+  border-radius: 0.25rem;
+  color: #2b2116;
+  background: #e0b45c;
+  font-size: 1rem;
+  cursor: pointer;
+}
