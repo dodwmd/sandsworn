@@ -36,12 +36,21 @@ export function wrapWorker(scope: WrapScope, clock: { now(): number }): void {
   };
 }
 
-export const WORKER_WRAPPER = `(${wrapWorker.toString()})(window, performance)`;
+export function readProbe(
+  scope: { __workerProbe?: Recording },
+  clock: { now(): number },
+): WorkerReport | undefined {
+  const probe = scope.__workerProbe;
+  return probe ? { ...probe, now: clock.now() } : undefined;
+}
 
-const READ_REPORT = `(() => {
-  const probe = window.__workerProbe;
-  return probe ? { ...probe, now: performance.now() } : undefined;
-})()`;
+function pageScript(script: (scope: never, clock: never) => unknown): string {
+  return `(${script.toString()})(window, performance)`;
+}
+
+export const WORKER_WRAPPER = pageScript(wrapWorker);
+
+export const READ_REPORT = pageScript(readProbe);
 
 export async function installWorkerProbe(page: Cdp): Promise<void> {
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: WORKER_WRAPPER });
