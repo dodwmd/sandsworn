@@ -1,16 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "../../src/data/loader";
-import { loadRules } from "../../src/data/rules";
 import factions from "../../src/data/factions.json";
 import levels from "../../src/data/levels/level-01.json";
 import story from "../../src/data/story/level-01.json";
 import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
-import rulesJson from "../../src/data/rules.json";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { fromInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
-import { installProduction } from "../../src/sim/production";
+import { installGameSystems } from "../../src/sim/gameSystems";
 import type { Sim } from "../../src/sim/tick";
 import { Sim as SimClass } from "../../src/sim/tick";
 import { createWorld, spawnEntity } from "../../src/sim/world";
@@ -100,7 +98,6 @@ describe("production determinism", () => {
 
 describe("production with the shipped data", () => {
   const data = loadGameData({ factions, structures, units, levels: [levels], story });
-  const rules = loadRules(rulesJson);
 
   function shippedSim(): Sim {
     const players = ["meridian", "tessarine"].map((factionId, id) => ({
@@ -112,7 +109,7 @@ describe("production with the shipped data", () => {
       isAI: id === 1,
     }));
     const sim = new SimClass(createWorld({ width: 32, height: 32, seed: 1, players }));
-    installProduction(sim, createDefLookup(data), rules);
+    installGameSystems(sim, data);
     return sim;
   }
 
@@ -121,7 +118,7 @@ describe("production with the shipped data", () => {
     const lookup = createDefLookup(data);
     const yard = lookup.structure("yard");
     const power = data.structures.get("power");
-    if (!yard || !power) throw new Error("data");
+    if (!yard || !power) throw new Error("yard or power missing from shipped data");
     spawnEntity(sim.world, {
       def: yard.index,
       kind: EntityKind.structure,
@@ -140,7 +137,7 @@ describe("production with the shipped data", () => {
   it("charges only whole supplies that progress has earned", () => {
     const sim = shippedSim();
     const yard = createDefLookup(data).structure("yard");
-    if (!yard) throw new Error("data");
+    if (!yard) throw new Error("yard missing from shipped data");
     const base = {
       def: yard.index,
       kind: EntityKind.structure,
