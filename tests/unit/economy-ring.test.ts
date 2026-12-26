@@ -149,6 +149,7 @@ describe("ring edge cases", () => {
     sim.step();
     const first = [sim.world.store.destX[harvester], sim.world.store.destY[harvester]];
     order(sim, [harvester], 0, 0);
+    sim.step();
     expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual(first);
   });
 
