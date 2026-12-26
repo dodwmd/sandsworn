@@ -73,6 +73,12 @@ async function terminate(child: ChildProcess): Promise<void> {
   if (groupAlive(pid)) process.kill(-pid, "SIGKILL");
 }
 
+const live = new Set<() => Promise<void>>();
+
+export async function closeAll(): Promise<void> {
+  await Promise.all([...live].map((release) => release()));
+}
+
 export async function launch(executable: string): Promise<Browser> {
   const profile = mkdtempSync(join(tmpdir(), "sandsworn-smoke-"));
   const child = spawn(executable, [...FLAGS, `--user-data-dir=${profile}`, "about:blank"], {
@@ -80,6 +86,7 @@ export async function launch(executable: string): Promise<Browser> {
     detached: true,
   });
   const release = async (): Promise<void> => {
+    live.delete(release);
     await terminate(child);
     rmSync(profile, {
       recursive: true,
@@ -88,6 +95,7 @@ export async function launch(executable: string): Promise<Browser> {
       retryDelay: RM_RETRY_MS,
     });
   };
+  live.add(release);
   try {
     return { port: await readPort(child), close: release };
   } catch (error) {

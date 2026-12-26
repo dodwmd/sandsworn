@@ -1,0 +1,52 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { connect } from "../smoke/cdp.ts";
+import { FakeWebSocket } from "./support/fakeWebSocket";
+
+function remote(): FakeWebSocket {
+  const socket = FakeWebSocket.opened.at(-1);
+  if (!socket) throw new Error("no socket was opened");
+  return socket;
+}
+
+beforeEach(() => {
+  vi.stubGlobal("WebSocket", FakeWebSocket);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  FakeWebSocket.opened.length = 0;
+});
+
+describe("smoke cdp client", () => {
+  it("rejects a pending call when the socket closes mid-call", async () => {
+    const page = await connect("wss://fake");
+    const call = page.send("Runtime.enable");
+    remote().close();
+    await expect(call).rejects.toThrow(/Runtime.enable: .*closed/);
+  });
+
+  it("rejects a pending call when the socket fails mid-call", async () => {
+    const page = await connect("wss://fake");
+    const call = page.send("Runtime.enable");
+    remote().fail();
+    await expect(call).rejects.toThrow(/Runtime.enable: .*failed/);
+  });
+
+  it("rejects a call made after the connection is gone", async () => {
+    const page = await connect("wss://fake");
+    remote().close();
+    await expect(page.send("Page.enable")).rejects.toThrow(/Page.enable: .*closed/);
+  });
+
+  it("rejects a call that gets no reply within the timeout", async () => {
+    const page = await connect("wss://fake", 20);
+    await expect(page.send("Page.enable")).rejects.toThrow(/Page.enable: no reply within 20 ms/);
+  });
+
+  it("resolves a call with the matching reply", async () => {
+    const page = await connect("wss://fake");
+    const call = page.send("Page.enable");
+    remote().dispatchEvent(new MessageEvent("message", { data: '{"id":1,"result":{"ok":true}}' }));
+    await expect(call).resolves.toEqual({ ok: true });
+  });
+});

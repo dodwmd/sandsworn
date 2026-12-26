@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { launch } from "./browser.ts";
+import { closeAll, launch } from "./browser.ts";
 import { connect, type Cdp } from "./cdp.ts";
 import { cameraProblems } from "./input.ts";
 import { serve } from "./staticServer.ts";
@@ -9,6 +9,8 @@ const SETTLE_MS = 3000;
 const STEP_MS = 400;
 const POLL_MS = 100;
 const WAIT_MS = 10000;
+const EXIT_SIGINT = 130;
+const EXIT_SIGTERM = 143;
 const JOURNEY = ["Start", "Play The Meridian Combine", "Continue"];
 
 const sleep = (ms: number): Promise<void> =>
@@ -82,10 +84,48 @@ async function saveScreenshot(page: Cdp, path: string): Promise<void> {
   writeFileSync(path, Buffer.from(String(shot.data), "base64"));
 }
 
+const sites: { close(): void }[] = [];
+
+let releasing: Promise<void> | undefined;
+let interruptedWith: number | undefined;
+
+async function release(): Promise<void> {
+  await closeAll();
+  for (const site of sites.splice(0)) site.close();
+}
+
+function releaseEverything(): Promise<void> {
+  releasing ??= release();
+  return releasing;
+}
+
+function releaseThenExit(code: number): void {
+  interruptedWith ??= code;
+  void releaseEverything().finally(() => {
+    process.exit(interruptedWith);
+  });
+}
+
+function releaseOnInterrupt(): void {
+  process.once("SIGINT", () => {
+    releaseThenExit(EXIT_SIGINT);
+  });
+  process.once("SIGTERM", () => {
+    releaseThenExit(EXIT_SIGTERM);
+  });
+  for (const event of ["uncaughtException", "unhandledRejection"] as const) {
+    process.once(event, (reason: unknown) => {
+      process.stderr.write(`smoke aborted: ${String(reason)}\n`);
+      releaseThenExit(1);
+    });
+  }
+}
+
 async function run(): Promise<string[]> {
   const site = await serve(resolve(import.meta.dirname, "../../dist"));
-  const browser = await launch(process.env.CHROMIUM ?? "chromium");
+  sites.push(site);
   try {
+    const browser = await launch(process.env.CHROMIUM ?? "chromium");
     const page = await connect(await findPage(browser.port));
     const problems = collectProblems(page);
     const screen = await playThrough(page, site.url);
@@ -96,18 +136,20 @@ async function run(): Promise<string[]> {
     page.close();
     return problems;
   } finally {
-    await browser.close();
-    site.close();
+    await releaseEverything();
   }
 }
 
+releaseOnInterrupt();
 const problems = await run().catch((error: unknown) => [
   `smoke could not run: ${error instanceof Error ? error.message : String(error)}`,
 ]);
-if (problems.length > 0) {
-  process.stderr.write(`smoke FAILED\n${problems.join("\n")}\n`);
-  process.exit(1);
+if (interruptedWith === undefined) {
+  if (problems.length > 0) {
+    process.stderr.write(`smoke FAILED\n${problems.join("\n")}\n`);
+    process.exit(1);
+  }
+  process.stdout.write(
+    "smoke passed: title -> house -> briefing -> battle rendered, pan key and wheel zoom moved the view, no errors\n",
+  );
 }
-process.stdout.write(
-  "smoke passed: title -> house -> briefing -> battle rendered, pan key and wheel zoom moved the view, no errors\n",
-);

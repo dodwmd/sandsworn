@@ -161,6 +161,15 @@ describe("bootstrap", () => {
     expect(root.querySelector("h1")?.textContent).toBe("Sandsworn stopped unexpectedly");
   });
 
+  it("ignores dispatch after a start-up failure and leaves the alert", () => {
+    const failedStart = bootstrap({ canvas, root, raw: {}, createEngine: () => harness.engine });
+    started = failedStart;
+    failedStart.dispatch({ type: "start" });
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+    expect(root.querySelector("button")).toBeNull();
+    expect(harness.engine.scenes).toHaveLength(0);
+  });
+
   it("titles a start-up failure as such", () => {
     started = bootstrap({ canvas, root, raw: {}, createEngine: () => harness.engine });
     expect(root.querySelector("h1")?.textContent).toBe("Sandsworn could not start");

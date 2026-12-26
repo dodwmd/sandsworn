@@ -12,9 +12,13 @@ interface Message {
   error?: { message: string };
 }
 
-export async function connect(url: string): Promise<Cdp> {
-  const socket = new WebSocket(url);
-  await new Promise<void>((resolve, reject) => {
+type EventHandler = (method: string, params: Record<string, unknown>) => void;
+type Pending = Map<number, (outcome: Message | Error) => void>;
+
+const CALL_TIMEOUT_MS = 30000;
+
+function opened(socket: WebSocket, url: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
     socket.addEventListener("open", () => {
       resolve();
     });
@@ -22,25 +26,54 @@ export async function connect(url: string): Promise<Cdp> {
       reject(new Error(`cannot connect to ${url}`));
     });
   });
-  const pending = new Map<number, (message: Message) => void>();
-  const handlers: ((method: string, params: Record<string, unknown>) => void)[] = [];
+}
+
+function rejectAll(pending: Pending, reason: string): void {
+  const outcomes = [...pending.values()];
+  pending.clear();
+  for (const settle of outcomes) settle(new Error(reason));
+}
+
+function route(message: Message, pending: Pending, handlers: EventHandler[]): void {
+  if (message.id !== undefined) pending.get(message.id)?.(message);
+  else if (message.method)
+    for (const handler of handlers) handler(message.method, message.params ?? {});
+}
+
+export async function connect(url: string, callTimeoutMs = CALL_TIMEOUT_MS): Promise<Cdp> {
+  const socket = new WebSocket(url);
+  await opened(socket, url);
+  const pending: Pending = new Map();
+  const handlers: EventHandler[] = [];
+  let closed = false;
+  const lose = (reason: string) => () => {
+    closed = true;
+    rejectAll(pending, reason);
+  };
   socket.addEventListener("message", (event) => {
-    const message = JSON.parse(String(event.data)) as Message;
-    if (message.id !== undefined) pending.get(message.id)?.(message);
-    else if (message.method)
-      handlers.forEach((handler) => {
-        handler(message.method ?? "", message.params ?? {});
-      });
+    route(JSON.parse(String(event.data)) as Message, pending, handlers);
   });
+  socket.addEventListener("close", lose("the browser connection closed"));
+  socket.addEventListener("error", lose("the browser connection failed"));
   let nextId = 0;
   return {
     send(method, params = {}) {
       const id = ++nextId;
       return new Promise((resolve, reject) => {
-        pending.set(id, (message) => {
+        if (closed) {
+          reject(new Error(`${method}: the browser connection is closed`));
+          return;
+        }
+        const timer = setTimeout(() => {
           pending.delete(id);
-          if (message.error) reject(new Error(`${method}: ${message.error.message}`));
-          else resolve(message.result ?? {});
+          reject(new Error(`${method}: no reply within ${String(callTimeoutMs)} ms`));
+        }, callTimeoutMs);
+        pending.set(id, (outcome) => {
+          clearTimeout(timer);
+          pending.delete(id);
+          if (outcome instanceof Error) reject(new Error(`${method}: ${outcome.message}`));
+          else if (outcome.error) reject(new Error(`${method}: ${outcome.error.message}`));
+          else resolve(outcome.result ?? {});
         });
         socket.send(JSON.stringify({ id, method, params }));
       });
