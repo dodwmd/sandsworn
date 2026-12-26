@@ -15,8 +15,8 @@ function makeSim(): { sim: Sim; mine: number; mine2: number; theirs: number } {
   return { sim, mine: spawn(0, 11), mine2: spawn(0, 12), theirs: spawn(1, 13) };
 }
 
-function rejections(sim: Sim, command: Command, player: number): string[] {
-  sim.submit(command, player);
+function rejections(sim: Sim, command: unknown, player: number): string[] {
+  sim.submit(command as Command, player);
   const events = sim.step();
   expect(sim.log).toHaveLength(0);
   return events.flatMap((e) => (e.type === "commandRejected" ? [e.reason] : []));
@@ -205,8 +205,8 @@ describe("command rejection", () => {
     sim.submit({ type: "sell", structureId: mine + 100 }, 0);
     expect(sim.step()).toEqual([
       { type: "victory", player: 0 },
-      { type: "commandRejected", reason: "unknownUnit" },
-      { type: "commandRejected", reason: "unknownUnit" },
+      { type: "commandRejected", reason: "unknownUnit", player: 0 },
+      { type: "commandRejected", reason: "unknownUnit", player: 0 },
     ]);
     expect(sim.step()).toEqual([]);
   });

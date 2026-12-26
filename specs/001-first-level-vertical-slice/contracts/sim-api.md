@@ -2,7 +2,7 @@
 
 ```text
 createWorld(init: WorldInit)       -> World         (WorldInit: width, height, seed, players[], tiles?)
-submit(world, command)             -> void          (queued)
+sim.submit(command, player)       -> void          (queued; copied on submit)
 step(world)                        -> Event[]       (advance exactly one tick)
 snapshot(world)                    -> ReadonlyWorld (render/UI read-only view)
 hash(world)                        -> string        (determinism checks)

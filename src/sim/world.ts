@@ -1,3 +1,4 @@
+import type { RejectReason } from "./commands";
 import { EntityStore } from "./entities";
 import { Rng } from "./rng";
 import { Grid, type Terrain } from "./terrain";
@@ -11,7 +12,7 @@ export type SimEvent =
   | { type: "buildComplete"; id: number }
   | { type: "victory"; player: number }
   | { type: "defeat"; player: number }
-  | { type: "commandRejected"; reason: string };
+  | { type: "commandRejected"; reason: RejectReason; player: number };
 
 export interface Player {
   id: number;

@@ -1,4 +1,5 @@
-import { CommandQueue, validateCommand, type Command, type LoggedCommand } from "./commands";
+import { CommandQueue, type Command, type LoggedCommand } from "./commands";
+import { validateCommand } from "./validation";
 import { drainEvents, type SimEvent, type World } from "./world";
 
 export type System = (world: World) => void;
@@ -22,11 +23,11 @@ export class Sim {
   constructor(readonly world: World) {}
 
   get log(): LoggedCommand[] {
-    return [...this.applied];
+    return structuredClone(this.applied);
   }
 
   submit(command: Command, player: number): void {
-    this.queue.push({ player, command });
+    this.queue.push({ player, command: structuredClone(command) });
   }
 
   step(): SimEvent[] {
@@ -54,7 +55,7 @@ export class Sim {
   private applyQueuedCommands(): void {
     for (const { player, command } of this.queue.drain()) {
       const reason = validateCommand(this.world, command, player);
-      if (reason) this.world.events.push({ type: "commandRejected", reason });
+      if (reason) this.world.events.push({ type: "commandRejected", reason, player });
       else this.applied.push({ tick: this.world.tick, player, command });
     }
   }

@@ -2,7 +2,11 @@
 
 Player UI and AI both submit commands to the sim; the sim applies them at the start of a tick,
 in submission order. Commands are plain serializable objects (replay logs are arrays of
-`{tick, command}`). Invalid commands are rejected with an event, never thrown.
+`{tick, player, command}`; rejected commands are not logged). Commands are submitted as
+`submit(command, player)`. Invalid commands, including unknown types and malformed payloads, are
+rejected with a `commandRejected{reason, player}` event, never thrown. Reasons: `unknownUnit`,
+`wrongOwner`, `invalidTarget`, `invalidTile`, `unknownCommand`, `malformedCommand`.
+`unitIds` must be non-empty, and every x,y must be an integer tile inside the grid.
 
 | Command | Fields | Rule |
 |---------|--------|------|
@@ -17,7 +21,7 @@ in submission order. Commands are plain serializable objects (replay logs are ar
 | `placeSlab` | `player, x, y` | Rock only, not already slab; cost |
 | `queueUnit` | `player, producerId, unitId` | Producer must list unit |
 | `cancelQueue` | `player, itemId` | Refunds spent amount |
-| `liftPickup` | `lifterId, targetId` | Vehicle, not already carried |
+| `liftPickup` | `lifterId, targetId` | Own lifter and own target vehicle, not already carried |
 | `liftDrop` | `lifterId, x, y` | Drop on rock/slab or sand |
 | `setRally` | `producerId, x, y` | Rally point |
 | `sell` | `structureId` | Optional, refund fraction |

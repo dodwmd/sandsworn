@@ -60,15 +60,28 @@ describe("Sim.snapshot", () => {
     expect([...snap.alive]).toEqual([1, 1]);
   });
 
-  it("is detached from the live world", () => {
-    const sim = makeSim();
-    const id = spawnEntity(sim.world, { def: 1, kind: 1, owner: 0, x: 10, y: 20, hp: 30 });
-    const snap = sim.snapshot();
-    sim.world.store.x[id] = 99;
-    expect(snap.x[id]).toBe(10);
-    (snap.x as Int32Array)[id] = 77;
-    expect(sim.world.store.x[id]).toBe(99);
-  });
+  it.each(["alive", "def", "kind", "owner", "x", "y", "hp"] as const)(
+    "detaches %s from the live world",
+    (field) => {
+      const sim = makeSim();
+      const id = spawnEntity(sim.world, { def: 1, kind: 1, owner: 0, x: 10, y: 20, hp: 30 });
+      const live = {
+        alive: sim.world.store.aliveFlags,
+        def: sim.world.store.def,
+        kind: sim.world.store.kind,
+        owner: sim.world.store.owner,
+        x: sim.world.store.x,
+        y: sim.world.store.y,
+        hp: sim.world.store.hp,
+      }[field];
+      const snap = sim.snapshot()[field] as Uint8Array;
+      const before = snap[id];
+      live[id] = 100;
+      expect(snap[id]).toBe(before);
+      snap[id] = 77;
+      expect(live[id]).toBe(100);
+    },
+  );
 
   it("marks freed entities not alive", () => {
     const sim = makeSim();
