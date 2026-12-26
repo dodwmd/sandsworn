@@ -205,6 +205,19 @@ describe("camera input binding", () => {
       expect(removed).toHaveBeenCalledWith(type, handler);
     }
   });
+  it("removes every canvas listener it added on unbind", () => {
+    vi.stubGlobal("window", new EventTarget());
+    const canvas = new EventTarget() as HTMLCanvasElement;
+    const added = vi.spyOn(canvas, "addEventListener");
+    const removed = vi.spyOn(canvas, "removeEventListener");
+    const unbind = bindCameraInput(createRtsCamera(new Scene(new NullEngine()), bounds), canvas);
+    unbind();
+    const types = new Set(added.mock.calls.map(([type]) => type));
+    expect(types).toEqual(new Set(["wheel", "mousedown"]));
+    for (const [type, handler] of added.mock.calls) {
+      expect(removed).toHaveBeenCalledWith(type, handler);
+    }
+  });
   it("keeps dragging off-canvas until the button is released", () => {
     const { win, canvas, rts } = setup();
     fire(canvas, "mousedown", { button: 1 });
