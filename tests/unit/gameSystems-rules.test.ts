@@ -1,0 +1,30 @@
+import { describe, expect, it, vi } from "vitest";
+import { rawGameContent } from "../../src/data/content";
+import { loadGameData } from "../../src/data/loader";
+import { createDefLookup } from "../../src/sim/defs";
+import { toInt } from "../../src/sim/fixed";
+import { installGameSystems } from "../../src/sim/gameSystems";
+import { Sim } from "../../src/sim/tick";
+import { createWorld } from "../../src/sim/world";
+import { requireLevel, spawnShipped } from "./support/shippedData";
+
+const MOVE_VIBRATION = 9;
+
+vi.mock("../../src/data/rules.json", () => ({
+  default: { lowPowerBuildSpeed: 500, queueLimit: 5, moveVibration: 9 },
+}));
+
+describe("installGameSystems with other rules", () => {
+  it("emits the moveVibration of rules.json, whatever its value", () => {
+    const data = loadGameData(rawGameContent);
+    const players = [
+      { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
+    ];
+    const sim = new Sim(createWorld({ width: 32, height: 32, seed: 1, players }));
+    installGameSystems(sim, data, requireLevel(data, "level-01"));
+    const walker = spawnShipped(sim, createDefLookup(data), "infantry", { owner: 0, x: 5, y: 2 });
+    sim.submit({ type: "move", unitIds: [walker], x: 12, y: 2 }, 0);
+    sim.step();
+    expect(sim.world.vibration.at(toInt(sim.world.store.x[walker]), 2)).toBe(MOVE_VIBRATION);
+  });
+});

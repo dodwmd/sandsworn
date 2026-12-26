@@ -59,15 +59,15 @@
 ## Phase 4: US2 Concrete placement (P1)
 
 - [x] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, structure cost, occupied) `tests/unit/placement.test.ts` (structure cost only; slab cost moved to T042)
-- [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; starting slabs and slab cost still pending: slab cost needs a data field and a `placeSlab` handler)
+- [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; `startingSlabs` schema, loader rock check and level-01 slabs done in #92; slab cost still pending: it needs a data field and a `placeSlab` handler)
 - [x] T043 [P] [US2] Placement ghost `src/render/ghost.ts`; mode wiring `src/ui/placement.ts`
 
 ## Phase 5: US3 Sandwyrms and lifters (P1)
 
 - [x] T044 [P] [US3] Failing vibration tests `tests/unit/vibration.test.ts`
-- [ ] T045 [P] [US3] Failing wyrm tests (roam, hunt, sand-only, devour, safe on rock/slab, warning, determinism) `tests/unit/wyrm.test.ts` (done in #70 except the wyrmWarning event, pending)
+- [x] T045 [P] [US3] Failing wyrm tests (roam, hunt, sand-only, devour, safe on rock/slab, warning, determinism) `tests/unit/wyrm.test.ts` (done in #70; wyrmWarning and the devour cooldown in #166)
 - [ ] T046 [P] [US3] Failing lifter tests `tests/unit/lifter.test.ts`
-- [ ] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts` (vibration.ts done; wyrm.ts done in #70, wyrmWarning emission and vibration emission pending; lifter.ts pending)
+- [ ] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts` (vibration.ts, wyrm.ts and the wyrmWarning and movement vibration emission done, #70 and #166; harvesting and weapon vibration join with the economy and combat systems; lifter.ts pending)
 - [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts` (wyrm warning model in src/ui/alerts.ts and lifter commands in src/ui/commands.ts done; src/render/wyrm.ts pending)
 
 ## Phase 6: US6 RTS controls (P1)
@@ -93,13 +93,13 @@
 ## Phase 9: US7 Enemy AI (P2)
 
 - [x] T060 [P] [US7] Failing AI tests (build order, harvesters, waves, command-only) `tests/unit/ai-*.test.ts`
-- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch and enemyConfigFromLevel done; running the AI in the game loop pending, #143; enemy supplies pending, #92)
+- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch and enemyConfigFromLevel done; running the AI in the game loop pending, #143; enemy supplies decided: the enemy starts with level startingSupplies, no field, #92; the opposite house resolved by `resolveEnemyFaction`, which the battle host must call, #180)
 - [ ] T062 [US7] Integration test idle player gets attacked `tests/integration/ai-attack.test.ts`
 
 ## Phase 10: US8 Glass storms (P2)
 
 - [x] T063 [P] [US8] Failing storm tests (warning timer, damage in open, shelter near structure/rock) `tests/unit/storm.test.ts`, `tests/unit/storm-system.test.ts`
-- [ ] T064 [US8] Implement `src/sim/storm.ts`, `src/sim/stormSystem.ts`; storm schedule in level data (storm.ts and the sim storm system done; level-01 has no storm schedule yet, #55; installing the system in the game worker pending, #163)
+- [ ] T064 [US8] Implement `src/sim/storm.ts`, `src/sim/stormSystem.ts`; storm schedule in level data (storm.ts and the sim storm system done; `storms: StormDef[]` in the level schema done, #92; level-01 has an empty schedule, the real one is authored in #55; converting StormDef to the sim StormSchedule and installing the system in the game worker pending, #163)
 - [ ] T065 [P] [US8] Storm render + countdown UI `src/render/storm.ts`, `src/ui/alerts.ts` (storm countdown model in src/ui/alerts.ts done; src/render/storm.ts pending)
 
 ## Phase 11: US9 Fog of war (P2)

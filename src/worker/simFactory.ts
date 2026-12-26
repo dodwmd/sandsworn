@@ -36,7 +36,7 @@ export function createSimFromLevel(init: InitMessage, level: LevelDef): Sim {
       tiles: map.tiles,
     }),
   );
-  installGameSystems(sim, gameData());
+  installGameSystems(sim, gameData(), level);
   return sim;
 }
 

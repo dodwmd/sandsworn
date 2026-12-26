@@ -35,7 +35,7 @@ describe("levels", () => {
       patchLevelMap(data, { width: 5, height: 5, tiles: ["rock", ...lonelyGlint.slice(1)] });
       patch(data.levels, 0, {
         enemy: { faction: "ember", start: { x: 4, y: 4 }, buildOrder: [], waves: [] },
-        wyrms: { count: 0, spawn: [], params: {} },
+        wyrms: { count: 0, spawn: [], params: { warningRange: 12000 } },
         glintFields: [{ x, y, radius: 1, amount: 1 }],
       });
       return data;
@@ -72,7 +72,7 @@ describe("levels", () => {
       });
       patch(data.levels, 0, {
         enemy: { faction: "ember", start: { x: 5, y: 2 }, buildOrder: [], waves: [] },
-        wyrms: { count: 0, spawn: [], params: {} },
+        wyrms: { count: 0, spawn: [], params: { warningRange: 12000 } },
         glintFields: [{ x, y, radius: 1, amount: 1 }],
       });
       return data;
@@ -138,7 +138,7 @@ describe("levels", () => {
             { x: 1, y: 1 },
             { x: 99, y: 99 },
           ],
-          params: {},
+          params: { warningRange: 12000 },
         },
       },
     ],
@@ -148,5 +148,50 @@ describe("levels", () => {
         patch(d.levels, 0, changes);
       }),
     ).toEqual([`levels[0].${path}: (99,99) is outside the map`]);
+  });
+});
+
+describe("starting slabs", () => {
+  it("accepts a slab on rock", () => {
+    const data = validData();
+    patch(data.levels, 0, { startingSlabs: [{ x: 0, y: 0, w: 1, h: 2 }] });
+    expect(() => loadGameData(data)).not.toThrow();
+  });
+
+  it("rejects a slab that covers sand", () => {
+    expect(
+      problemsFor((d) => {
+        patch(d.levels, 0, { startingSlabs: [{ x: 0, y: 0, w: 3, h: 1 }] });
+      }),
+    ).toEqual(["levels[0].startingSlabs[0]: slab at (0,0) 3x1 covers non-rock tile (2,0)"]);
+  });
+
+  it("rejects a slab that leaves the map", () => {
+    expect(
+      problemsFor((d) => {
+        patch(d.levels, 0, { startingSlabs: [{ x: 3, y: 2, w: 2, h: 1 }] });
+      }),
+    ).toEqual(["levels[0].startingSlabs[0]: slab at (3,2) 2x1 is outside the map"]);
+  });
+
+  it("rejects a slab that leaves only through the bottom edge", () => {
+    expect(
+      problemsFor((d) => {
+        patch(d.levels, 0, { startingSlabs: [{ x: 0, y: 2, w: 1, h: 2 }] });
+      }),
+    ).toEqual(["levels[0].startingSlabs[0]: slab at (0,2) 1x2 is outside the map"]);
+  });
+
+  it("reports each bad slab by index", () => {
+    expect(
+      problemsFor((d) => {
+        patch(d.levels, 0, {
+          startingSlabs: [
+            { x: 0, y: 0, w: 1, h: 1 },
+            { x: 2, y: 0, w: 1, h: 1 },
+          ],
+        });
+      }),
+    ).toEqual(["levels[0].startingSlabs[1]: slab at (2,0) 1x1 covers non-rock tile (2,0)"]);
   });
 });

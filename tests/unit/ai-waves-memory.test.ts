@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { planEnemyCommands } from "../../src/ai/enemy";
 import { EMPTY_AI_MEMORY, type AiMemory } from "../../src/ai/types";
+import { enemyWaves } from "../../src/data/enemyPlan";
 import { LevelDefSchema } from "../../src/data/schema";
 import levelData from "../../src/data/levels/level-01.json";
 import { built, config, plan, snapshot, unit } from "./support/aiFixtures";
 import { simulate } from "./support/aiWorld";
 
-const level01 = LevelDefSchema.parse(levelData).enemy.waves;
+const level01 = enemyWaves(LevelDefSchema.parse(levelData), "tessarine");
 const harvester = unit(46, "harvester", "harvesting");
 const economy = built("power", "refinery", "barracks", "factory");
 const [first, second, third] = level01;
