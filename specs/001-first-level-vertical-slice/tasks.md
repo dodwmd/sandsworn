@@ -57,8 +57,8 @@
 
 ## Phase 4: US2 Concrete placement (P1)
 
-- [ ] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, cost, occupied) `tests/unit/placement.test.ts`
-- [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data
+- [x] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, cost, occupied) `tests/unit/placement.test.ts` (cost tests deferred to the production/command issue)
+- [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; starting slabs still pending)
 - [ ] T043 [P] [US2] Placement ghost `src/render/ghost.ts`; mode wiring `src/ui/placement.ts`
 
 ## Phase 5: US3 Sandwyrms and lifters (P1)
@@ -71,7 +71,7 @@
 
 ## Phase 6: US6 RTS controls (P1)
 
-- [ ] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts`
+- [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts`
 - [ ] T050 [P] [US6] Picking `src/render/picking.ts`
 - [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts`
 - [ ] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
@@ -86,7 +86,7 @@
 ## Phase 8: US5 Story (P2)
 
 - [ ] T057 [P] [US5] Original story JSON `src/data/story/level-01.json`
-- [ ] T058 [P] [US5] Failing progress tests `tests/unit/progress.test.ts`; implement `src/game/progress.ts`
+- [x] T058 [P] [US5] Failing progress tests `tests/unit/progress.test.ts`; implement `src/game/progress.ts`
 - [ ] T059 [US5] Title, briefing, debrief screens `src/ui/screens.ts`; app state machine `src/game/app.ts`
 
 ## Phase 9: US7 Enemy AI (P2)
