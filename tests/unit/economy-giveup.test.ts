@@ -274,4 +274,15 @@ describe("a harvester whose glint cell is unreachable tries another field", () =
     runTicks(sim, 600);
     expect(suppliesOf(sim)).toBe(START_SUPPLIES + 5 * CREDITS_PER_UNIT);
   });
+  it("idles without walking home when it carries nothing and the only field is unreachable", () => {
+    const sim = makeEconomySim({ harvesterSpeed: 200 });
+    for (const tile of WALL) spawnAt(sim, TURRET_DEF, 0, tile);
+    spawnAt(sim, REFINERY_DEF, 0, [14, 10]);
+    sim.world.grid.setGlint(6, 6, 500);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 6]);
+    sim.submit(harvestCommand([harvester], 6, 6), 0);
+    runTicks(sim, 600);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
+    expect(suppliesOf(sim)).toBe(START_SUPPLIES);
+  });
 });
