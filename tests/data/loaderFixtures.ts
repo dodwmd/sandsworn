@@ -8,7 +8,13 @@ export interface RawData {
   story: RawList;
 }
 
-const weapon = { damage: 11, range: 5000, cooldown: 7, targets: ["ground"] };
+const weapon = {
+  damage: 11,
+  damageType: "small-arms",
+  range: 5000,
+  cooldown: 7,
+  targets: ["ground"],
+};
 export const kinds = ["briefing", "debrief-win", "debrief-lose"];
 
 function faction(id: string, color: string, extra: Raw = {}): Raw {
@@ -33,6 +39,7 @@ function structure(id: string, fn: string, cost: number, extra: Raw = {}): Raw {
     cost,
     buildTime: cost + 1,
     hp: cost + 100,
+    armour: "light",
     sight: 4000,
     power: -cost,
     requires: [],
@@ -50,6 +57,7 @@ export function unit(id: string, cls: string, cost: number, extra: Raw = {}): Ra
     cost,
     buildTime: cost + 2,
     hp: cost + 50,
+    armour: "light",
     speed: cost + 3,
     sight: cost + 4000,
     producedBy: ["barracks"],
@@ -72,13 +80,24 @@ export const tiles = [
   "glint",
 ];
 
+const LEGEND_CHARS: Record<string, string> = { sand: ".", rock: "#", glint: "g" };
+
+export function rowsOf(terrain: readonly string[], width: number): string[] {
+  const chars = terrain.map((t) => LEGEND_CHARS[t]);
+  return Array.from({ length: chars.length / width }, (_, y) =>
+    chars.slice(y * width, (y + 1) * width).join(""),
+  );
+}
+
 export function level(id: string, storyRefs: string[], extra: Raw = {}): Raw {
   return {
     id,
     name: `${id} name`,
-    map: { width: 4, height: 3, tiles },
+    map: { width: 4, height: 3, rows: rowsOf(tiles, 4) },
     playerStart: { x: 0, y: 0 },
     startingSupplies: 1500,
+    startingSlabs: [{ x: 0, y: 0, w: 1, h: 1 }],
+    storms: [],
     enemy: {
       faction: "ember",
       start: { x: 3, y: 2 },
@@ -86,9 +105,9 @@ export function level(id: string, storyRefs: string[], extra: Raw = {}): Raw {
       waves: [{ tick: 900, units: ["trooper"] }],
     },
     glintFields: [{ x: 3, y: 2, radius: 1, amount: 4000 }],
-    wyrms: { count: 2, spawn: [{ x: 2, y: 1 }], params: { hunger: 1200 } },
-    winCondition: "destroyAll",
-    loseCondition: "loseYard",
+    wyrms: { count: 2, spawn: [{ x: 2, y: 1 }], params: { warningRange: 12000 } },
+    winCondition: "destroy-all-enemy-structures",
+    loseCondition: "lose-all-player-structures",
     storyRefs,
     ...extra,
   };

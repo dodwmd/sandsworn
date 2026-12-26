@@ -1,10 +1,13 @@
 export const MAX_COST = 1_000_000;
+export const MAX_DAMAGE_MULTIPLIER = 10_000;
 export const MAX_BUILD_TIME = 10_000;
 export const MAX_HP = 1_000_000;
 export const MAX_PRODUCTION_MODIFIER = 10_000;
 export const MAX_WYRM_SPEED = 1000;
 export const MIN_WYRM_HUNT_RANGE = 1000;
 export const MAX_WYRM_HUNT_RANGE = 100_000;
+export const MIN_WARNING_RANGE = 1000;
+export const MAX_WARNING_RANGE = 100_000;
 export const MAX_WYRM_DEVOUR_RANGE = 10_000;
 export const MIN_WYRM_ROAM_RADIUS = 1000;
 export const MAX_WYRM_ROAM_RADIUS = 100_000;

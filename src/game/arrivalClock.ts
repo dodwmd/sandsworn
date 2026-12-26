@@ -1,4 +1,4 @@
-import { SIM_STEP_MS } from "../shared/simStep";
+import { SIM_STEP_MS } from "../shared/tickRate";
 
 const STEPS_BEFORE_STALL = 4;
 

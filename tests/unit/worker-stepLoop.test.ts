@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FixedStepLoop, MAX_STEPS_PER_WAKE } from "../../src/worker/stepLoop";
-import { SIM_STEP_MS } from "../../src/shared/simStep";
+import { SIM_STEP_MS } from "../../src/shared/tickRate";
 import { fakeClock } from "./support/workerFixtures";
 
 function makeLoop(): {

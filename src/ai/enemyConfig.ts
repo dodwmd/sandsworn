@@ -1,3 +1,4 @@
+import { enemyBuildOrder, enemyWaves } from "../data/enemyPlan";
 import type { LevelDef, StructureDef, UnitDef } from "../data/schema";
 import { DEFAULT_WAVE_GRACE_TICKS } from "./types";
 import type { EnemyConfig } from "./types";
@@ -6,10 +7,11 @@ export function enemyConfigFromLevel(
   level: LevelDef,
   structures: readonly StructureDef[],
   units: readonly UnitDef[],
+  enemyFaction: string,
 ): EnemyConfig {
   return {
-    buildOrder: level.enemy.buildOrder,
-    waves: level.enemy.waves,
+    buildOrder: enemyBuildOrder(level, enemyFaction),
+    waves: enemyWaves(level, enemyFaction),
     structures: structures.map(({ id, cost, requires, function: role, produces }) => ({
       id,
       cost,

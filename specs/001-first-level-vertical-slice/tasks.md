@@ -59,7 +59,7 @@
 ## Phase 4: US2 Concrete placement (P1)
 
 - [x] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, structure cost, occupied) `tests/unit/placement.test.ts` (structure cost only; slab cost moved to T042)
-- [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; starting slabs and slab cost still pending: slab cost needs a data field and a `placeSlab` handler)
+- [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; `startingSlabs` schema, loader rock check and level-01 slabs done in #92; slab cost still pending: it needs a data field and a `placeSlab` handler)
 - [x] T043 [P] [US2] Placement ghost `src/render/ghost.ts`; mode wiring `src/ui/placement.ts`
 
 ## Phase 5: US3 Sandwyrms and lifters (P1)
@@ -72,7 +72,7 @@
 
 ## Phase 6: US6 RTS controls (P1)
 
-- [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts`
+- [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts` (north-up default orientation settled in #94)
 - [x] T050 [P] [US6] Picking `src/render/picking.ts`
 - [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts and order translation in src/ui/commands.ts done; box/click wiring pending; #117)
 - [x] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
@@ -93,13 +93,13 @@
 ## Phase 9: US7 Enemy AI (P2)
 
 - [x] T060 [P] [US7] Failing AI tests (build order, harvesters, waves, command-only) `tests/unit/ai-*.test.ts`
-- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch and enemyConfigFromLevel done; running the AI in the game loop pending, #143; enemy supplies pending, #92)
+- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch and enemyConfigFromLevel done; running the AI in the game loop pending, #143; enemy supplies decided: the enemy starts with level startingSupplies, no field, #92; the opposite house resolved by `resolveEnemyFaction`, which the battle host must call, #180)
 - [ ] T062 [US7] Integration test idle player gets attacked `tests/integration/ai-attack.test.ts`
 
 ## Phase 10: US8 Glass storms (P2)
 
 - [x] T063 [P] [US8] Failing storm tests (warning timer, damage in open, shelter near structure/rock) `tests/unit/storm.test.ts`, `tests/unit/storm-system.test.ts`
-- [ ] T064 [US8] Implement `src/sim/storm.ts`, `src/sim/stormSystem.ts`; storm schedule in level data (storm.ts and the sim storm system done; level-01 has no storm schedule yet, #55; installing the system in the game worker pending, #163)
+- [ ] T064 [US8] Implement `src/sim/storm.ts`, `src/sim/stormSystem.ts`; storm schedule in level data (storm.ts and the sim storm system done; `storms: StormDef[]` in the level schema done, #92; level-01 has an empty schedule, the real one is authored in #55; converting StormDef to the sim StormSchedule and installing the system in the game worker pending, #163)
 - [ ] T065 [P] [US8] Storm render + countdown UI `src/render/storm.ts`, `src/ui/alerts.ts` (storm countdown model in src/ui/alerts.ts done; src/render/storm.ts pending)
 
 ## Phase 11: US9 Fog of war (P2)

@@ -20,6 +20,7 @@ function unitWithSpeed(id: string, speed: number): UnitDef {
     cost: 1,
     buildTime: 1,
     hp: 1,
+    armour: "light",
     speed,
     sight: 1,
     producedBy: [],
