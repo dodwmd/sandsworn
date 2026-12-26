@@ -1,6 +1,6 @@
 import { fieldsOf, isKnownType, type Command, type FieldKind } from "./command-schema";
 import type { RejectReason } from "./commands";
-import { isDefId } from "./def-id";
+import { isDefId } from "../shared/def-id";
 import type { World } from "./world";
 
 type Check = RejectReason | null;

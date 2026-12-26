@@ -1,0 +1,65 @@
+import type { EntityStore } from "./entities";
+import { Fnv1a } from "./fnv1a";
+import type { Grid } from "./terrain";
+import type { Player, World } from "./world";
+
+type Column = ArrayLike<number>;
+
+function mixColumn(hash: Fnv1a, column: Column, length: number): void {
+  for (let i = 0; i < length; i++) hash.int(column[i]);
+}
+
+function mixGrid(hash: Fnv1a, grid: Grid): void {
+  const cells = grid.width * grid.height;
+  hash.int(grid.width);
+  hash.int(grid.height);
+  mixColumn(hash, grid.terrains, cells);
+  mixColumn(hash, grid.glints, cells);
+  mixColumn(hash, grid.slabs, cells);
+}
+
+function mixPlayer(hash: Fnv1a, player: Player): void {
+  hash.int(player.id);
+  hash.text(player.factionId);
+  hash.int(player.supplies);
+  hash.int(player.powerProduced);
+  hash.int(player.powerUsed);
+  hash.int(player.isAI ? 1 : 0);
+}
+
+function entityColumns(store: EntityStore): Column[] {
+  return [
+    store.aliveFlags,
+    store.gen,
+    store.def,
+    store.kind,
+    store.owner,
+    store.x,
+    store.y,
+    store.hp,
+    store.order,
+    store.targetId,
+    store.destX,
+    store.destY,
+    store.cooldown,
+    store.cargo,
+    store.state,
+    store.timer,
+  ];
+}
+
+function mixStore(hash: Fnv1a, store: EntityStore): void {
+  hash.int(store.highWater);
+  for (const column of entityColumns(store)) mixColumn(hash, column, store.highWater);
+}
+
+export function hashWorld(world: World): string {
+  const hash = new Fnv1a();
+  hash.int(world.tick);
+  hash.int(world.rngState);
+  hash.int(world.players.length);
+  for (const player of world.players) mixPlayer(hash, player);
+  mixGrid(hash, world.grid);
+  mixStore(hash, world.store);
+  return hash.digest();
+}
