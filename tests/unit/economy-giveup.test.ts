@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { fromInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
+import { PATIENCE_TICKS, POLL_TICKS } from "../../src/sim/harvestGiveUp";
 import { HarvestState } from "../../src/sim/harvestState";
 import type { Sim } from "../../src/sim/tick";
+import { despawnEntity } from "../../src/sim/world";
 import {
   CAPACITY,
   CREDITS_PER_UNIT,
@@ -50,7 +52,7 @@ function idleWithCargo(sim: Sim, ids: readonly number[]): number[] {
 }
 
 function retriesUsed(sim: Sim, id: number): number {
-  return sim.world.store.timer[id] >> 16;
+  return sim.world.store.retries[id];
 }
 
 function moveTo(sim: Sim, id: number, [x, y]: Tile): void {
@@ -109,7 +111,7 @@ describe("a harvester whose dock tile is taken re-picks another ring tile", () =
     expect(suppliesOf(sim)).toBe(START_SUPPLIES + CAPACITY * CREDITS_PER_UNIT);
   });
 
-  it("stops after a bounded number of retries when every ring tile is held", () => {
+  it("waits on the spot while every ring tile is held, keeping its cargo and its budget", () => {
     const sim = makeEconomySim({ harvesterSpeed: 200 });
     spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
     for (const tile of RING) spawnAt(sim, TANK_DEF, 0, tile);
@@ -117,9 +119,56 @@ describe("a harvester whose dock tile is taken re-picks another ring tile", () =
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester], 0, 0);
     runTicks(sim, 600);
-    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
     expect(cargoOf(sim, harvester)).toBe(CAPACITY);
     expect(retriesUsed(sim, harvester)).toBe(0);
+  });
+
+  it("goes idle exactly when its patience is spent", () => {
+    const sim = makeEconomySim({ harvesterSpeed: 200 });
+    spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
+    for (const tile of RING) spawnAt(sim, TANK_DEF, 0, tile);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    sim.world.store.cargo[harvester] = CAPACITY;
+    order(sim, [harvester], 0, 0);
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
+    runTicks(sim, PATIENCE_TICKS - 2);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
+    expect(cargoOf(sim, harvester)).toBe(CAPACITY);
+  });
+
+  it("delivers once the blocking units leave while it waits", () => {
+    const sim = makeEconomySim({ harvesterSpeed: 200 });
+    spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
+    const tanks = RING.map((tile) => spawnAt(sim, TANK_DEF, 0, tile));
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    sim.world.store.cargo[harvester] = CAPACITY;
+    order(sim, [harvester], 0, 0);
+    runTicks(sim, 300);
+    for (const tank of tanks) despawnEntity(sim.world, tank);
+    runTicks(sim, 400);
+    expect(cargoOf(sim, harvester)).toBe(0);
+    expect(suppliesOf(sim)).toBe(START_SUPPLIES + CAPACITY * CREDITS_PER_UNIT);
+  });
+
+  it("looks for a free tile only every poll interval while it waits", () => {
+    const sim = makeEconomySim({ harvesterSpeed: 200 });
+    spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
+    const tanks = RING.map((tile) => spawnAt(sim, TANK_DEF, 0, tile));
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    sim.world.store.cargo[harvester] = CAPACITY;
+    order(sim, [harvester], 0, 0);
+    sim.step();
+    sim.world.store.timer[harvester] = 3 * POLL_TICKS + 5;
+    despawnEntity(sim.world, tanks[0]);
+    runTicks(sim, 4);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
+    sim.world.store.timer[harvester] = POLL_TICKS + 1;
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
   });
 });
 
@@ -250,7 +299,7 @@ describe("a harvester whose glint cell is unreachable tries another field", () =
     return { sim, harvester };
   }
 
-  it("stops after three re-picks between two unreachable fields", () => {
+  it("tries each unreachable field once and idles when none is left", () => {
     const { sim, harvester } = twoWalledFields();
     const targets: string[] = [];
     for (let tick = 0; tick < 1500; tick++) {
@@ -259,7 +308,7 @@ describe("a harvester whose glint cell is unreachable tries another field", () =
       const target = `${destX[harvester]},${destY[harvester]}`;
       if (targets.at(-1) !== target) targets.push(target);
     }
-    expect(targets).toEqual(["6,6", "6,16", "6,6", "6,16"]);
+    expect(targets).toEqual(["6,6", "6,16"]);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
   });
 

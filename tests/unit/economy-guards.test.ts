@@ -96,7 +96,7 @@ describe("unloading needs the harvester at the refinery", () => {
     sim.world.store.cargo[harvester] = CAPACITY;
     sim.world.store.state[harvester] = HarvestState.Unloading;
     sim.world.store.targetId[harvester] = refinery;
-    sim.world.store.timer[harvester] = sim.world.store.gen[refinery];
+    sim.world.store.refineryGen[harvester] = sim.world.store.gen[refinery];
     sim.step();
     expect(suppliesOf(sim)).toBe(100);
     expect(cargoOf(sim, harvester)).toBe(CAPACITY);
@@ -128,13 +128,13 @@ describe("stale refinery links", () => {
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester]);
     runTicks(sim, 1);
-    const generation = sim.world.store.timer[harvester];
+    const generation = sim.world.store.refineryGen[harvester];
     despawnEntity(sim.world, refinery);
     const reborn = spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
     expect(reborn).toBe(refinery);
     runTicks(sim, 1);
-    expect(sim.world.store.timer[harvester]).toBe(sim.world.store.gen[reborn]);
-    expect(sim.world.store.timer[harvester]).not.toBe(generation);
+    expect(sim.world.store.refineryGen[harvester]).toBe(sim.world.store.gen[reborn]);
+    expect(sim.world.store.refineryGen[harvester]).not.toBe(generation);
   });
 
   it("does not take a unit that reuses the slot for a refinery", () => {

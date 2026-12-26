@@ -40,6 +40,11 @@ describe("EntityStore", () => {
     "cargo",
     "state",
     "timer",
+    "retries",
+    "refineryGen",
+    "failedFirst",
+    "failedSecond",
+    "failedThird",
   ] as const;
   const dirtyFieldNames = [...resetFieldNames, "targetId"] as const;
   it.each(dirtyFieldNames)("resets %s to its default on realloc", (field) => {

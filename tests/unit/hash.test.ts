@@ -154,7 +154,7 @@ describe("hashWorld", () => {
 
   it("discovers typed-array columns but not private bookkeeping", () => {
     const names = storeColumnNames(makeWorld());
-    expect(names).toEqual(expect.arrayContaining(["aliveFlags", "timer"]));
+    expect(names).toEqual(expect.arrayContaining(["aliveFlags", "timer", "retries", "refineryGen", "failedFirst", "failedSecond", "failedThird"]));
     expect(names).not.toContain("resetFields");
   });
 

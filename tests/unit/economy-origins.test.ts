@@ -81,7 +81,7 @@ describe("trusting refinery links", () => {
     order(sim, [harvester]);
     sim.step();
     despawnEntity(sim.world, refinery);
-    sim.world.store.gen[refinery] = sim.world.store.timer[harvester];
+    sim.world.store.gen[refinery] = sim.world.store.refineryGen[harvester];
     sim.step();
     expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
   });
