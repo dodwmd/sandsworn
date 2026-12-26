@@ -1,8 +1,9 @@
+import type { RejectReason } from "./commands";
 import { EntityStore } from "./entities";
 import { Rng } from "./rng";
 import { Grid, type Terrain } from "./terrain";
 
-const ENTITY_CAPACITY = 4096;
+export const ENTITY_CAPACITY = 4096;
 
 export type SimEvent =
   | { type: "wyrmWarning"; x: number; y: number }
@@ -10,7 +11,8 @@ export type SimEvent =
   | { type: "structureDestroyed"; id: number }
   | { type: "buildComplete"; id: number }
   | { type: "victory"; player: number }
-  | { type: "defeat"; player: number };
+  | { type: "defeat"; player: number }
+  | { type: "commandRejected"; reason: RejectReason; player: number };
 
 export interface Player {
   id: number;
