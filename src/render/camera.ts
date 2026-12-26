@@ -44,7 +44,6 @@ function syncCamera(rts: RtsCamera): void {
 }
 
 export function createRtsCamera(scene: Scene, bounds: CameraBounds): RtsCamera {
-  scene.useRightHandedSystem = true;
   const state = createCameraState(bounds);
   const camera = new ArcRotateCamera("rts", 0, TILT, state.zoom, Vector3.Zero(), scene);
   const rts: RtsCamera = { camera, bounds, state };

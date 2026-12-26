@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NullEngine, NullEngineOptions } from "@babylonjs/core/Engines/nullEngine";
+import type { Scene } from "@babylonjs/core/scene";
+import { createRenderScene } from "../../src/render/renderScene";
 import { Viewport } from "@babylonjs/core/Maths/math.viewport";
-import { Scene } from "@babylonjs/core/scene";
 import { createRtsCamera, type RtsCamera } from "../../src/render/camera";
 import { rayGroundCell } from "../../src/render/picking";
 import { cellAtScreen, createProjector } from "../../src/render/scenePicking";
@@ -38,7 +39,7 @@ function fixture(options: FixtureOptions = {}): Fixture {
   const engine = new NullEngine(bufferOptions());
   vi.spyOn(engine, "getHardwareScalingLevel").mockReturnValue(scaling);
   engines.push(engine);
-  const scene = new Scene(engine);
+  const scene = createRenderScene(engine);
   const rts = createRtsCamera(scene, MAP);
   const viewport = options.viewport ?? new Viewport(0, 0, 1, 1);
   rts.camera.viewport = viewport;

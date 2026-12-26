@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Scene } from "@babylonjs/core/scene";
+import { createRenderScene } from "../../src/render/renderScene";
 import {
   MAX_ZOOM,
   MIN_ZOOM,
@@ -68,7 +68,7 @@ describe("cameraMath", () => {
 
 describe("rts camera", () => {
   const make = (): ReturnType<typeof createRtsCamera> =>
-    createRtsCamera(new Scene(new NullEngine()), bounds);
+    createRtsCamera(createRenderScene(new NullEngine()), bounds);
   it("maps keys to directions", () => {
     expect(panDirection(new Set(["KeyW", "ArrowUp", "KeyD"]))).toEqual({ right: 1, forward: 1 });
     expect(rotateDirection(new Set(["KeyE"]))).toBe(1);
@@ -245,7 +245,7 @@ describe("camera input binding", () => {
     vi.stubGlobal("window", win);
     const added = vi.spyOn(win, "addEventListener");
     const removed = vi.spyOn(win, "removeEventListener");
-    const scene = new Scene(new NullEngine());
+    const scene = createRenderScene(new NullEngine());
     const input = bindCameraInput(
       createRtsCamera(scene, bounds),
       new EventTarget() as HTMLCanvasElement,
@@ -262,7 +262,10 @@ describe("camera input binding", () => {
     const canvas = new EventTarget() as HTMLCanvasElement;
     const added = vi.spyOn(canvas, "addEventListener");
     const removed = vi.spyOn(canvas, "removeEventListener");
-    const input = bindCameraInput(createRtsCamera(new Scene(new NullEngine()), bounds), canvas);
+    const input = bindCameraInput(
+      createRtsCamera(createRenderScene(new NullEngine()), bounds),
+      canvas,
+    );
     input.dispose();
     const types = new Set(added.mock.calls.map(([type]) => type));
     expect(types).toEqual(new Set(["wheel", "mousedown", "pointermove", "pointerleave"]));
@@ -274,7 +277,7 @@ describe("camera input binding", () => {
     vi.stubGlobal("window", new EventTarget());
     const canvas = new EventTarget() as HTMLCanvasElement;
     const added = vi.spyOn(canvas, "addEventListener");
-    bindCameraInput(createRtsCamera(new Scene(new NullEngine()), bounds), canvas);
+    bindCameraInput(createRtsCamera(createRenderScene(new NullEngine()), bounds), canvas);
     expect(added).toHaveBeenCalledWith("wheel", expect.any(Function), { passive: false });
   });
   it("keeps dragging off-canvas until the button is released", () => {

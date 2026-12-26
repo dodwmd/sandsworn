@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Scene } from "@babylonjs/core/scene";
+import type { Scene } from "@babylonjs/core/scene";
+import { createRenderScene } from "../../src/render/renderScene";
 import { createRtsCamera, dragPan, stepCamera, type RtsCamera } from "../../src/render/camera";
 import { edgePanInput } from "../../src/render/cameraMath";
 import { cellAtScreen, createProjector } from "../../src/render/scenePicking";
@@ -24,7 +25,7 @@ interface View {
 function view(): View {
   const engine = new NullEngine();
   engines.push(engine);
-  const scene = new Scene(engine);
+  const scene = createRenderScene(engine);
   return { engine, scene, rts: createRtsCamera(scene, MAP) };
 }
 
