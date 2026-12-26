@@ -32,6 +32,7 @@ function structure(id: string, overrides: Partial<StructureDef> = {}): Structure
     cost: 130,
     buildTime: 70,
     hp: 500,
+    sight: 4000,
     power: 0,
     requires: [],
     function: "special",

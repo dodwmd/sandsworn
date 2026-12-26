@@ -1,5 +1,6 @@
 import type { ClientMessage, GameCommand, InitMessage } from "../game/protocol";
 import { readArrayLike } from "../sim/read-array";
+import { MAX_SPEED } from "./stepLoop";
 
 export const MAX_COMMANDS_PER_MESSAGE = 256;
 export const MAX_FACTIONS = 8;
@@ -48,10 +49,24 @@ function parseCommands(source: object): ParseResult {
   return { ok: true, message: { type: "commands", cmds } };
 }
 
+function parseControl(source: object): ParseResult {
+  const action = ownField(source, "action");
+  if (action === "pause" || action === "resume") {
+    return { ok: true, message: { type: "control", action } };
+  }
+  if (action !== "speed") return reject("control.action must be pause, resume or speed");
+  const value = ownField(source, "value");
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > MAX_SPEED) {
+    return reject(`control.value must be a speed in (0, ${String(MAX_SPEED)}]`);
+  }
+  return { ok: true, message: { type: "control", action, value } };
+}
+
 function parseTyped(source: object): ParseResult {
   const type = ownField(source, "type");
   if (type === "init") return parseInit(source);
   if (type === "commands") return parseCommands(source);
+  if (type === "control") return parseControl(source);
   return reject("unknown message type");
 }
 

@@ -1,5 +1,6 @@
 import type { EntityStore } from "./entities";
 import { Fnv1a } from "./fnv1a";
+import type { PathStore } from "./pathStore";
 import type { ProductionState, QueueItem } from "./production-state";
 import type { Grid } from "./terrain";
 import type { Player, World } from "./world";
@@ -46,12 +47,26 @@ function entityColumns(store: EntityStore): Column[] {
     store.cargo,
     store.state,
     store.timer,
+    store.stepping,
+    store.blockedTicks,
+    store.repaths,
   ];
 }
 
 function mixStore(hash: Fnv1a, store: EntityStore): void {
   hash.int(store.highWater);
   for (const column of entityColumns(store)) mixColumn(hash, column, store.highWater);
+}
+
+function mixPaths(hash: Fnv1a, paths: PathStore, highWater: number): void {
+  for (let id = 0; id < highWater; id++) hash.int(paths.cursorOf(id));
+  const entries = paths.entriesByAscendingId();
+  hash.int(entries.length);
+  for (const [id, tiles] of entries) {
+    hash.int(id);
+    hash.int(tiles.length);
+    mixColumn(hash, tiles, tiles.length);
+  }
 }
 
 function mixQueueItem(hash: Fnv1a, item: QueueItem): void {
@@ -91,6 +106,7 @@ export function hashWorld(world: World): string {
   for (const player of world.players) mixPlayer(hash, player);
   mixGrid(hash, world.grid);
   mixStore(hash, world.store);
+  mixPaths(hash, world.paths, world.store.highWater);
   mixProduction(hash, world.production);
   return hash.digest();
 }

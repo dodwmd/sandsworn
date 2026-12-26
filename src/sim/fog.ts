@@ -25,7 +25,7 @@ export class Fog {
     for (const viewer of viewers) this.reveal(cells, viewer);
   }
 
-  snapshotGrid(player: number): Uint8Array {
+  snapshotGrid(player: number): Uint8Array<ArrayBuffer> {
     return this.cells(player).slice();
   }
 

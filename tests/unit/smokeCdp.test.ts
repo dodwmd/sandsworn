@@ -102,5 +102,46 @@ describe("smoke cdp client", () => {
       await Promise.all([first, second]);
       expect(vi.getTimerCount()).toBe(0);
     });
+
+    async function settledAfter(
+      page: Awaited<ReturnType<typeof connect>>,
+      timeoutMs: number | undefined,
+      underMs: number,
+      overMs: number,
+    ): Promise<[boolean, boolean]> {
+      let settled = false;
+      const call = page.send("Page.enable", {}, timeoutMs).catch(() => undefined);
+      void call.then(() => {
+        settled = true;
+      });
+      await vi.advanceTimersByTimeAsync(underMs);
+      const under = settled;
+      await vi.advanceTimersByTimeAsync(overMs);
+      return [under, settled];
+    }
+
+    it("gives up on a per-call timeout exactly at the bound", async () => {
+      const page = await connect("wss://fake", 60000);
+      expect(await settledAfter(page, 20, 19, 1)).toEqual([false, true]);
+    });
+
+    it("gives up on the connection default exactly at the bound", async () => {
+      const page = await connect("wss://fake", 1000);
+      expect(await settledAfter(page, undefined, 999, 1)).toEqual([false, true]);
+    });
+
+    it("uses 30000 ms when no timeout is given anywhere", async () => {
+      const page = await connect("wss://fake");
+      expect(await settledAfter(page, undefined, 29999, 1)).toEqual([false, true]);
+    });
+
+    it("reports the per-call timeout in the message", async () => {
+      const page = await connect("wss://fake", 60000);
+      const call = expect(page.send("Page.captureScreenshot", {}, 20)).rejects.toThrow(
+        /Page.captureScreenshot: no reply within 20 ms/,
+      );
+      await vi.advanceTimersByTimeAsync(20);
+      await call;
+    });
   });
 });

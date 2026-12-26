@@ -5,11 +5,19 @@ import {
   type QueuedCommand,
   type RejectReason,
 } from "./commands";
+import type { Fog } from "./fog";
+import { visibleEntityIds, type FootprintOf } from "./fogSnapshot";
 import { sanitizeCommand } from "./sanitize";
 import { validateCommand } from "./validation";
 import { drainEvents, type SimEvent, type World } from "./world";
 
 export type System = (world: World) => void;
+
+export interface FogLayer {
+  readonly fog: Fog;
+  readonly update: System;
+  readonly footprintOf: FootprintOf;
+}
 export type CommandHandler = (
   world: World,
   player: number,
@@ -27,16 +35,41 @@ export interface Snapshot {
   readonly hp: Readonly<Int32Array>;
 }
 
+export interface PlayerView {
+  readonly vis: Uint8Array<ArrayBuffer>;
+  readonly entityIds: Int32Array;
+}
+
 export class Sim {
   readonly systems: System[] = [];
   readonly handlers: CommandHandler[] = [];
   private readonly queue = new CommandQueue();
   private readonly applied: LoggedCommand[] = [];
+  private fogLayer: FogLayer | undefined;
 
   constructor(readonly world: World) {}
 
+  get fog(): Fog | undefined {
+    return this.fogLayer?.fog;
+  }
+
   get log(): LoggedCommand[] {
     return structuredClone(this.applied);
+  }
+
+  attachFog(layer: FogLayer): void {
+    this.fogLayer = layer;
+    layer.update(this.world);
+  }
+
+  view(player: number): PlayerView | undefined {
+    const layer = this.fogLayer;
+    if (!layer) return undefined;
+    const { fog, footprintOf } = layer;
+    return {
+      vis: fog.snapshotGrid(player),
+      entityIds: visibleEntityIds(this.world, fog, player, footprintOf),
+    };
   }
 
   submit(command: unknown, player: number): void {
@@ -50,6 +83,7 @@ export class Sim {
   step(): SimEvent[] {
     this.applyQueuedCommands();
     for (const system of this.systems) system(this.world);
+    this.fogLayer?.update(this.world);
     this.world.tick++;
     return drainEvents(this.world);
   }

@@ -1,5 +1,6 @@
 import { EntityKind } from "./defs";
 import { fromInt, toInt } from "./fixed";
+import { entityFootprint } from "./footprints";
 import { findNearestFree } from "./nearestFree";
 import type { ProductionContext } from "./production-context";
 import type { Cell, QueueItem } from "./production-state";
@@ -9,7 +10,7 @@ function exitCell(ctx: ProductionContext, producerId: number): Cell {
   const { store, grid, production } = ctx.world;
   const rally = production.rally.get(producerId);
   if (rally) return rally;
-  const height = ctx.defs.structureAt(store.def[producerId])?.footprint.h ?? 1;
+  const { h: height } = entityFootprint(ctx.defs, store, producerId);
   const below = toInt(store.y[producerId]) + height;
   return { x: toInt(store.x[producerId]), y: Math.min(grid.height - 1, below) };
 }

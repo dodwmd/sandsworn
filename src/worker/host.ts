@@ -1,4 +1,10 @@
-import type { GameCommand, InitMessage, ServerMessage } from "../game/protocol";
+import type {
+  ClientMessage,
+  ControlMessage,
+  GameCommand,
+  InitMessage,
+  ServerMessage,
+} from "../game/protocol";
 import type { Sim } from "../sim/tick";
 import { parseClientMessage } from "./messages";
 import { buildSnapshot } from "./snapshotMessage";
@@ -9,6 +15,12 @@ export interface HostPort {
   postMessage(message: ServerMessage, transfer: ArrayBuffer[]): void;
 }
 
+export interface LoopControl {
+  pause(): void;
+  resume(): void;
+  setSpeed(multiplier: number): void;
+}
+
 export type SimFactory = (init: InitMessage) => Sim;
 
 const describe = (error: unknown): string =>
@@ -17,6 +29,7 @@ const describe = (error: unknown): string =>
 export class SimHost {
   private sim: Sim | undefined;
   private disposed = false;
+  private loop: LoopControl | undefined;
 
   constructor(
     private readonly port: HostPort,
@@ -27,15 +40,18 @@ export class SimHost {
     if (this.disposed) return;
     const parsed = parseClientMessage(data);
     if (!parsed.ok) this.fail(parsed.error);
-    else if (parsed.message.type === "init") this.initialise(parsed.message);
-    else this.submit(parsed.message.cmds);
+    else this.route(parsed.message);
+  }
+
+  bindLoop(loop: LoopControl): void {
+    this.loop = loop;
   }
 
   tick(): void {
     const { sim } = this;
     if (!sim) return;
     try {
-      const { message, transfer } = buildSnapshot(sim, sim.step());
+      const { message, transfer } = buildSnapshot(sim, sim.step(), LOCAL_PLAYER);
       this.port.postMessage(message, transfer);
     } catch (error) {
       this.sim = undefined;
@@ -46,6 +62,25 @@ export class SimHost {
   dispose(): void {
     this.disposed = true;
     this.sim = undefined;
+  }
+
+  private route(message: ClientMessage): void {
+    if (message.type === "init") this.initialise(message);
+    else if (message.type === "control") this.control(message);
+    else this.submit(message.cmds);
+  }
+
+  private control(message: ControlMessage): void {
+    const { loop } = this;
+    if (!loop) {
+      this.fail("control received without a running loop");
+    } else if (message.action === "speed") {
+      loop.setSpeed(message.value);
+    } else if (message.action === "pause") {
+      loop.pause();
+    } else {
+      loop.resume();
+    }
   }
 
   private initialise(init: InitMessage): void {

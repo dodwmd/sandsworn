@@ -15,6 +15,7 @@ export interface PathResult {
 export interface PathOptions {
   blocked?: (x: number, y: number) => boolean;
   safeOnly?: boolean;
+  closest?: boolean;
 }
 
 type Walkable = (x: number, y: number) => boolean;
@@ -41,11 +42,13 @@ class AStar {
   private readonly previous: Int32Array;
   private readonly closed: Uint8Array;
   private readonly open = new NodeHeap();
+  private nearest = -1;
 
   constructor(
     grid: Grid,
     private readonly goal: Point,
     private readonly walkable: Walkable,
+    private readonly settleForClosest: boolean,
   ) {
     const size = grid.width * grid.height;
     this.width = grid.width;
@@ -63,10 +66,26 @@ class AStar {
       const current = this.open.pop();
       if (this.closed[current] === 1) continue;
       this.closed[current] = 1;
+      this.trackNearest(current);
       if (current === goal) return { reachable: true, steps: this.buildPath(start, goal) };
       this.expand(current);
     }
-    return UNREACHABLE;
+    return this.closestOrUnreachable(start);
+  }
+
+  private closestOrUnreachable(start: number): PathResult {
+    if (!this.settleForClosest || this.nearest === start) return UNREACHABLE;
+    return { reachable: true, steps: this.buildPath(start, this.nearest) };
+  }
+
+  private trackNearest(index: number): void {
+    const best = this.nearest;
+    const closer = best < 0 || this.distanceToGoal(index) < this.distanceToGoal(best);
+    if (closer) this.nearest = index;
+  }
+
+  private distanceToGoal(index: number): number {
+    return this.heuristic(index % this.width, Math.floor(index / this.width));
   }
 
   private indexOf(x: number, y: number): number {
@@ -126,6 +145,6 @@ export function findPath(
   if (!grid.inBounds(from.x, from.y)) return UNREACHABLE;
   if (from.x === to.x && from.y === to.y) return { reachable: true, steps: [] };
   const walkable = walkability(grid, options);
-  if (!walkable(to.x, to.y)) return UNREACHABLE;
-  return new AStar(grid, to, walkable).run(from);
+  if (!options.closest && !walkable(to.x, to.y)) return UNREACHABLE;
+  return new AStar(grid, to, walkable, options.closest ?? false).run(from);
 }

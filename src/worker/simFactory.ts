@@ -2,6 +2,7 @@ import { rawGameContent } from "../data/content";
 import { loadGameData, type GameData } from "../data/loader";
 import type { LevelDef } from "../data/schema";
 import type { InitMessage } from "../game/protocol";
+import { installGameSystems } from "../sim/gameSystems";
 import { Sim } from "../sim/tick";
 import { createWorld, type Player } from "../sim/world";
 
@@ -26,7 +27,7 @@ function playersFor(init: InitMessage, level: LevelDef): Player[] {
 export function createSimFromLevel(init: InitMessage, level: LevelDef): Sim {
   const { map } = level;
   if (!("tiles" in map)) throw new Error(`level '${level.id}' uses a generated map`);
-  return new Sim(
+  const sim = new Sim(
     createWorld({
       width: map.width,
       height: map.height,
@@ -35,6 +36,8 @@ export function createSimFromLevel(init: InitMessage, level: LevelDef): Sim {
       tiles: map.tiles,
     }),
   );
+  installGameSystems(sim, gameData());
+  return sim;
 }
 
 export function createSimFromInit(init: InitMessage): Sim {
