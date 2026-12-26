@@ -18,8 +18,10 @@ Production bounds (`src/data/limits.ts`, enforced by the schema): `cost` at most
 
 Weapons: `targets` is a non-empty array of `ground|air|structure` without duplicates; a weapon
 hits any listed kind. Unit weapons are optional, so the wild sandwyrm has none (the devour rule
-in the sim kills). The sandwyrm's movement speed is owned by the level (`wyrms.params`), and its
-unit `speed` is 0.
+in the sim kills). The sandwyrm's unit `speed` is 0: it never moves through the movement system. Its behavior
+parameters are the optional unit field `wyrm` (`roamSpeed`, `huntSpeed`, `devourRange`,
+`roamRadius`, all in thousandths of a tile, per tick for the speeds), read by `wyrmTable` in
+`src/sim/wyrmParams.ts`. A unit def with a `wyrm` block is a wyrm; others are prey.
 
 Wave grace: `enemy.waveGraceTicks` is an optional non-negative integer, in ticks. A wave launches
 with whatever is idle once `tick >= wave.tick + waveGraceTicks`. `enemyConfigFromLevel` in

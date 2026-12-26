@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import structures from "../../src/data/structures.json";
+import units from "../../src/data/units.json";
+import { UnitDefSchema } from "../../src/data/schema";
+import { ONE, fromInt } from "../../src/sim/fixed";
+import { installMovement } from "../../src/sim/movement";
+import { Sim } from "../../src/sim/tick";
+import { Vibration } from "../../src/sim/vibration";
+import { createWorld } from "../../src/sim/world";
+import { installWyrms } from "../../src/sim/wyrm";
+import { wyrmParamsOf, wyrmTable } from "../../src/sim/wyrmParams";
+import { HUT, PREY, WYRM, SIZE, source, spawnPrey, spawnWyrm } from "./support/wyrmFixture";
+
+describe("wyrmTable", () => {
+  it("indexes like the def lookup: structures, then units, null for non-wyrms", () => {
+    const table = wyrmTable(source);
+    expect(table).toHaveLength(3);
+    expect(table[HUT]).toBeNull();
+    expect(table[PREY]).toBeNull();
+    expect(table[WYRM]).toEqual({
+      roamSpeed: ONE / 2,
+      huntSpeed: ONE,
+      devourRange: ONE,
+      roamRadius: 3,
+    });
+  });
+
+  it("floors thousandths and radius to whole tiles", () => {
+    const table = wyrmTable({
+      structures: new Map(),
+      units: new Map([
+        ["w", { wyrm: { roamSpeed: 1, huntSpeed: 1999, devourRange: 1, roamRadius: 2999 } }],
+      ]),
+    });
+    expect(table[0]).toEqual({
+      roamSpeed: Math.floor(ONE / 1000),
+      huntSpeed: Math.floor((1999 * ONE) / 1000),
+      devourRange: Math.floor(ONE / 1000),
+      roamRadius: 2,
+    });
+  });
+
+  it("throws for a def beyond the table", () => {
+    const table = wyrmTable(source);
+    expect(() => wyrmParamsOf(table, 3)).toThrow(RangeError);
+    expect(() => wyrmParamsOf(table, -1)).toThrow(RangeError);
+  });
+
+  it("gives the shipped sandwyrm, and only it, wyrm behavior", () => {
+    const table = wyrmTable({
+      structures: new Map(structures.map((def) => [def.id, def])),
+      units: new Map(units.map((def) => [def.id, UnitDefSchema.parse(def)])),
+    });
+    const wyrms = units.filter((_, index) => table[structures.length + index] !== null);
+    expect(wyrms.map((def) => def.id)).toEqual(["sandwyrm"]);
+  });
+});
+
+describe("installWyrms", () => {
+  it("pushes one system and no command handler", () => {
+    const sim = new Sim(createWorld({ width: SIZE, height: SIZE, seed: 1, players: [] }));
+    installWyrms(sim, wyrmTable(source), new Vibration(SIZE, SIZE));
+    expect([sim.systems.length, sim.handlers.length]).toEqual([1, 0]);
+  });
+
+  it("runs beside the movement system without being moved by it", () => {
+    const sim = new Sim(createWorld({ width: SIZE, height: SIZE, seed: 1, players: [] }));
+    installMovement(sim, Int32Array.of(0, 0, 0));
+    const vibration = new Vibration(SIZE, SIZE);
+    installWyrms(sim, wyrmTable(source), vibration);
+    const id = spawnWyrm(sim, 2, 6);
+    const prey = spawnPrey(sim, 9, 9);
+    vibration.emit(9, 6, 100);
+    sim.step();
+    expect(sim.world.store.x[id]).toBe(fromInt(2) + ONE);
+    expect(sim.world.store.isAlive(prey)).toBe(true);
+  });
+});

@@ -6,9 +6,9 @@ import { createWorld, spawnEntity, type Player } from "../../../src/sim/world";
 import { installWyrms } from "../../../src/sim/wyrm";
 import { wyrmTable, type WyrmSource } from "../../../src/sim/wyrmParams";
 
-export const WYRM = 0;
-export const PREY = 1;
-export const HUT = 2;
+export const WYRM = 1;
+export const PREY = 2;
+export const HUT = 0;
 export const SIZE = 12;
 
 const wyrmBehavior = { roamSpeed: 500, huntSpeed: 1000, devourRange: 1000, roamRadius: 3000 };
@@ -44,10 +44,21 @@ export function tilesWith(rocks: readonly (readonly [number, number])[]): Terrai
   return tiles;
 }
 
-export function spawnWyrm(sim: Sim, x: number, y: number): number {
-  return spawnEntity(sim.world, { def: WYRM, kind: 1, owner: -1, x: fromInt(x), y: fromInt(y), hp: 9 });
+interface Shape {
+  readonly def: number;
+  readonly kind: number;
+  readonly owner: number;
 }
 
-export function spawnPrey(sim: Sim, x: number, y: number, kind = 1, def = PREY): number {
-  return spawnEntity(sim.world, { def, kind, owner: 0, x: fromInt(x), y: fromInt(y), hp: 9 });
+function spawnAt(sim: Sim, x: number, y: number, shape: Shape): number {
+  return spawnEntity(sim.world, { ...shape, x: fromInt(x), y: fromInt(y), hp: 9 });
 }
+
+export const spawnWyrm = (sim: Sim, x: number, y: number): number =>
+  spawnAt(sim, x, y, { def: WYRM, kind: 1, owner: -1 });
+
+export const spawnPrey = (sim: Sim, x: number, y: number, def = PREY): number =>
+  spawnAt(sim, x, y, { def, kind: 1, owner: 0 });
+
+export const spawnHut = (sim: Sim, x: number, y: number): number =>
+  spawnAt(sim, x, y, { def: HUT, kind: 2, owner: 0 });

@@ -105,6 +105,7 @@
     "hp": 3000,
     "speed": 0,
     "sight": 20000,
+    "wyrm": { "roamSpeed": 400, "huntSpeed": 900, "devourRange": 1500, "roamRadius": 8000 },
     "producedBy": []
   },
   {

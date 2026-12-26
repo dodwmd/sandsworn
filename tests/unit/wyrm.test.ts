@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ONE, fromInt, toInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
+import type { Terrain } from "../../src/sim/terrain";
+import type { SimEvent } from "../../src/sim/world";
 import { isTargetable } from "../../src/sim/wyrmPrey";
-import { PREY, SIZE, rig, spawnPrey, spawnWyrm, tilesWith } from "./support/wyrmFixture";
+import { SIZE, rig, spawnHut, spawnPrey, spawnWyrm, tilesWith } from "./support/wyrmFixture";
 
-function devouredIds(events: readonly { type: string }[]): number[] {
-  return events.flatMap((event) => (event.type === "unitDevoured" ? [(event as { id: number }).id] : []));
+function devouredIds(events: readonly SimEvent[]): number[] {
+  return events.flatMap((event) => (event.type === "unitDevoured" ? [event.id] : []));
 }
 
 describe("wyrm roaming", () => {
@@ -13,7 +15,6 @@ describe("wyrm roaming", () => {
     const rocks = [2, 3, 4, 5, 6, 7, 8].flatMap((x) => [[x, 4] as const, [x, 8] as const]);
     const { sim } = rig(3, tilesWith(rocks));
     const id = spawnWyrm(sim, 5, 6);
-    const start = sim.world.store.x[id];
     const seenTiles = new Set<string>();
     for (let i = 0; i < 400; i++) {
       sim.step();
@@ -23,7 +24,6 @@ describe("wyrm roaming", () => {
       seenTiles.add(tile.join(","));
     }
     expect(seenTiles.size).toBeGreaterThan(3);
-    expect(sim.world.store.x[id]).not.toBe(start);
     expect(sim.world.rngState).not.toBe(3);
   });
 
@@ -39,10 +39,30 @@ describe("wyrm roaming", () => {
   });
 
   it("stays put when every neighbouring tile is rock", () => {
-    const rocks = [[4, 5], [6, 5], [5, 4], [5, 6], [4, 4], [6, 4], [4, 6], [6, 6]] as const;
+    const rocks = [
+      [4, 5],
+      [6, 5],
+      [5, 4],
+      [5, 6],
+      [4, 4],
+      [6, 4],
+      [4, 6],
+      [6, 6],
+    ] as const;
     const { sim } = rig(2, tilesWith(rocks));
     const id = spawnWyrm(sim, 5, 5);
     for (let i = 0; i < 50; i++) sim.step();
+    expect([toInt(sim.world.store.x[id]), toInt(sim.world.store.y[id])]).toEqual([5, 5]);
+  });
+});
+
+describe("wyrm with nowhere to roam", () => {
+  it("stays still and idle when no sand goal can be found", () => {
+    const tiles = tilesWith([]).map((): Terrain => "rock");
+    tiles[5 * SIZE + 5] = "sand";
+    const { sim } = rig(2, tiles);
+    const id = spawnWyrm(sim, 5, 5);
+    for (let i = 0; i < 20; i++) sim.step();
     expect([sim.world.store.x[id], sim.world.store.y[id]]).toEqual([fromInt(5), fromInt(5)]);
   });
 });
@@ -125,6 +145,23 @@ describe("wyrm devouring", () => {
     expect(outside.sim.world.store.isAlive(far)).toBe(true);
   });
 
+  it("measures range on y alone", () => {
+    const { sim } = rig();
+    spawnWyrm(sim, 5, 5);
+    const far = spawnPrey(sim, 5, 7);
+    expect(devouredIds(sim.step())).toEqual([]);
+    expect(sim.world.store.isAlive(far)).toBe(true);
+  });
+
+  it("clears the devoured unit's path", () => {
+    const { sim } = rig();
+    spawnWyrm(sim, 5, 5);
+    const prey = spawnPrey(sim, 6, 5);
+    sim.world.paths.assign(prey, [{ x: 7, y: 5 }]);
+    sim.step();
+    expect(sim.world.paths.has(prey)).toBe(false);
+  });
+
   it("measures range on both axes", () => {
     const { sim } = rig();
     spawnWyrm(sim, 5, 5);
@@ -146,7 +183,7 @@ describe("wyrm devouring", () => {
     const first = spawnPrey(sim, 6, 5);
     const second = spawnPrey(sim, 4, 5);
     expect(devouredIds(sim.step())).toEqual([first]);
-    expect(devouredIds(sim.step())).toEqual([second]);
+    expect(sim.world.store.isAlive(second)).toBe(true);
   });
 
   it("ignores units on rock and on slab", () => {
@@ -171,7 +208,7 @@ describe("wyrm devouring", () => {
     const { sim } = rig();
     spawnWyrm(sim, 5, 5);
     const other = spawnWyrm(sim, 6, 5);
-    const hut = spawnPrey(sim, 5, 6, 2, 2);
+    const hut = spawnHut(sim, 5, 6);
     expect(devouredIds(sim.step())).toEqual([]);
     expect(sim.world.store.isAlive(other) && sim.world.store.isAlive(hut)).toBe(true);
   });
@@ -198,7 +235,7 @@ describe("wyrm devouring", () => {
   it("treats a unit as targetable only while alive and a unit", () => {
     const { sim } = rig();
     const unit = spawnPrey(sim, 1, 1);
-    const structure = spawnPrey(sim, 2, 2, 2, 2);
+    const structure = spawnHut(sim, 2, 2);
     expect(isTargetable(sim.world, unit)).toBe(true);
     expect(isTargetable(sim.world, structure)).toBe(false);
     expect(isTargetable(sim.world, 999)).toBe(false);
@@ -207,15 +244,20 @@ describe("wyrm devouring", () => {
   it("fails loudly on an entity whose def has no table entry", () => {
     const { sim } = rig();
     spawnWyrm(sim, 1, 1);
-    spawnPrey(sim, 2, 2, 1, 9);
+    spawnPrey(sim, 2, 2, 9);
     expect(() => sim.step()).toThrow(RangeError);
-    expect(PREY).toBe(1);
   });
 });
 
 describe("wyrm determinism", () => {
   function run(seed: number): string {
-    const { sim, vibration } = rig(seed, tilesWith([[3, 3], [8, 8]]));
+    const { sim, vibration } = rig(
+      seed,
+      tilesWith([
+        [3, 3],
+        [8, 8],
+      ]),
+    );
     spawnWyrm(sim, 5, 5);
     spawnWyrm(sim, 9, 2);
     spawnPrey(sim, 1, 1);

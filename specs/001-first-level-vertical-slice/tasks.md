@@ -65,9 +65,9 @@
 ## Phase 5: US3 Sandwyrms and lifters (P1)
 
 - [x] T044 [P] [US3] Failing vibration tests `tests/unit/vibration.test.ts`
-- [ ] T045 [P] [US3] Failing wyrm tests (roam, hunt, sand-only, devour, safe on rock/slab, warning, determinism) `tests/unit/wyrm.test.ts`
+- [ ] T045 [P] [US3] Failing wyrm tests (roam, hunt, sand-only, devour, safe on rock/slab, warning, determinism) `tests/unit/wyrm.test.ts` (done in #70 except the wyrmWarning event, pending)
 - [ ] T046 [P] [US3] Failing lifter tests `tests/unit/lifter.test.ts`
-- [ ] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts` (vibration.ts done; wyrm.ts and lifter.ts pending)
+- [ ] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts` (vibration.ts done; wyrm.ts done in #70, wyrmWarning emission and vibration emission pending; lifter.ts pending)
 - [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts` (wyrm warning model in src/ui/alerts.ts and lifter commands in src/ui/commands.ts done; src/render/wyrm.ts pending)
 
 ## Phase 6: US6 RTS controls (P1)

@@ -91,6 +91,13 @@ export const StructureDefSchema = z.strictObject({
   factionOnly: DefIdSchema.optional(),
 });
 
+const WyrmBehaviorSchema = z.strictObject({
+  roamSpeed: positive,
+  huntSpeed: positive,
+  devourRange: positive,
+  roamRadius: positive,
+});
+
 export const UnitDefSchema = z.strictObject({
   id: DefIdSchema,
   name: nonEmpty,
@@ -103,6 +110,7 @@ export const UnitDefSchema = z.strictObject({
   weapon: WeaponDefSchema.optional(),
   harvest: z.strictObject({ capacity: positive, rate: positive }).optional(),
   lift: z.strictObject({ capacity: positive }).optional(),
+  wyrm: WyrmBehaviorSchema.optional(),
   producedBy: idList,
 });
 
