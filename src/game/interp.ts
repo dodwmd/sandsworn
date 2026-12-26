@@ -31,10 +31,10 @@ function lerp(from: number, to: number, alpha: number): number {
 
 function movedIds(
   previous: ReadonlyMap<number, Position> | undefined,
-  latest: ReadonlyMap<number, Position> | undefined,
+  latest: ReadonlyMap<number, Position>,
 ): Set<number> {
   const moved = new Set<number>();
-  for (const [entityId, to] of latest ?? []) {
+  for (const [entityId, to] of latest) {
     const from = previous?.get(entityId);
     if (from && Math.hypot(to.x - from.x, to.y - from.y) > MOVED_EPSILON_TILES) moved.add(entityId);
   }
@@ -55,9 +55,10 @@ export class SnapshotBuffer {
   push(snapshot: SnapshotMessage): void {
     if (snapshot.tick <= this.latestTick) return;
     this.previous = this.latest;
-    this.latest = positionsById(snapshot);
+    const latestPositions = positionsById(snapshot);
+    this.latest = latestPositions;
     this.latestTick = snapshot.tick;
-    this.moving = movedIds(this.previous, this.latest);
+    this.moving = movedIds(this.previous, latestPositions);
   }
 
   view(alpha: number): FrameView {

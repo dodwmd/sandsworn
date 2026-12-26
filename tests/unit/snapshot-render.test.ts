@@ -79,19 +79,24 @@ describe("snapshotToRenderEntities", () => {
   });
 
   it("takes positions and moving flags from the frame view by entity id", () => {
-    const first = snapshotOf([1, 2]);
-    const base = snapshotOf([1, 2]);
+    const first = snapshotOf([1, 2, 3]);
+    const base = snapshotOf([1, 2, 3]);
     const second: SnapshotMessage = {
       ...base,
       tick: 2,
-      entities: { ...base.entities, x: Float32Array.from([4.5, 2.25]) },
+      entities: {
+        ...base.entities,
+        x: Float32Array.from([4.5, 2.25, -3.75]),
+        y: Float32Array.from([4.25, 5.75, -6.5]),
+      },
     };
     const buffer = new SnapshotBuffer();
     buffer.push(first);
     buffer.push(second);
     const rows = snapshotToRenderEntities(second, buffer.view(0.5));
-    expect(rows.x).toEqual([2.5, 2.25]);
-    expect(rows.moving).toEqual([true, false]);
+    expect(rows.x).toEqual([2.5, 2.25, -3.75]);
+    expect(rows.y).toEqual([2.25, 4.75, -6.5]);
+    expect(rows.moving).toEqual([true, true, false]);
   });
 
   it("rejects a frame view that lacks an entity of the snapshot", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ServerMessage } from "../../src/game/protocol";
 import { SimClient, type Transport } from "../../src/game/simClient";
+import { snapshotOfRows } from "./support/snapshotFixtures";
 
 function makeClient(): { client: SimClient; deliver: (message: ServerMessage) => void } {
   const transport: Transport = { postMessage: () => undefined, onmessage: null };
@@ -42,21 +43,7 @@ describe("SimClient unsubscribe", () => {
     stopSnapshots();
     stopErrors();
     deliver({ type: "error", message: "late" });
-    deliver({
-      type: "snapshot",
-      tick: 1,
-      entities: {
-        id: new Uint32Array(0),
-        x: new Float32Array(0),
-        y: new Float32Array(0),
-        hp: new Int32Array(0),
-        owner: new Uint8Array(0),
-        def: new Uint16Array(0),
-        kind: new Uint8Array(0),
-      },
-      events: [],
-      vis: new Uint8Array(0),
-    });
+    deliver(snapshotOfRows(1, []));
     expect(seen).toEqual([]);
   });
 
@@ -91,21 +78,7 @@ describe("SimClient unsubscribe", () => {
       stopFirst();
     });
     client.onSnapshot(() => seen.push("second"));
-    deliver({
-      type: "snapshot",
-      tick: 1,
-      entities: {
-        id: new Uint32Array(0),
-        x: new Float32Array(0),
-        y: new Float32Array(0),
-        hp: new Int32Array(0),
-        owner: new Uint8Array(0),
-        def: new Uint16Array(0),
-        kind: new Uint8Array(0),
-      },
-      events: [],
-      vis: new Uint8Array(0),
-    });
+    deliver(snapshotOfRows(1, []));
     expect(seen).toEqual(["first", "second"]);
   });
 });

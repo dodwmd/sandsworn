@@ -34,6 +34,24 @@ describe("SnapshotBuffer moving derivation", () => {
     ).toEqual([1]);
   });
 
+  it("pins the threshold in tiles: a slow unit step is moving and a tiny drift is standing", () => {
+    const origin = { id: 1, x: 8, y: 8 };
+    expect(movingAfter([origin], [{ ...origin, x: 8.05 }])).toEqual([1]);
+    expect(movingAfter([origin], [{ ...origin, x: 8 + 1e-5 }])).toEqual([]);
+    expect(movingAfter([origin], [{ ...origin, x: 8 + 0.0008 }])).toEqual([]);
+    expect(movingAfter([origin], [{ ...origin, x: 8 + 0.0012 }])).toEqual([1]);
+  });
+
+  it("measures a diagonal step as a straight-line distance", () => {
+    const origin = { id: 1, x: 8, y: 8 };
+    const straightLineJustBelow = 0.0009 / Math.SQRT2;
+    const stepped = { ...origin, x: 8 + straightLineJustBelow, y: 8 + straightLineJustBelow };
+    expect(movingAfter([origin], [stepped])).toEqual([]);
+    const straightLineJustAbove = 0.0011 / Math.SQRT2;
+    const further = { ...origin, x: 8 + straightLineJustAbove, y: 8 + straightLineJustAbove };
+    expect(movingAfter([origin], [further])).toEqual([1]);
+  });
+
   it("matches entities by id, not by row order", () => {
     const before = [
       { id: 1, x: 0, y: 0 },
