@@ -1,4 +1,14 @@
-import type { AiSnapshot, EnemyConfig, OwnedStructure, OwnedUnit } from "../../../src/ai/types";
+import { planEnemyCommands } from "../../../src/ai/enemy";
+import { EMPTY_AI_MEMORY } from "../../../src/ai/types";
+import type {
+  AiCommand,
+  AiMemory,
+  AiSnapshot,
+  EnemyConfig,
+  OwnedStructure,
+  OwnedUnit,
+  PendingItem,
+} from "../../../src/ai/types";
 
 export const config: EnemyConfig = {
   buildOrder: ["power", "refinery", "barracks"],
@@ -74,3 +84,14 @@ export const built = (...defIds: string[]): OwnedStructure[] => [
   { id: 7, defId: "yard", x: 83, y: 14 },
   ...defIds.map((defId, i) => ({ id: 20 + i, defId, x: 80 - i, y: 17 + i })),
 ];
+
+export function plan(
+  snap: AiSnapshot,
+  cfg: EnemyConfig,
+  tick: number,
+  memory: AiMemory = EMPTY_AI_MEMORY,
+): AiCommand[] {
+  return planEnemyCommands(snap, cfg, tick, memory).commands;
+}
+
+export const pending = (defId: string, remaining = 0): PendingItem => ({ defId, remaining });

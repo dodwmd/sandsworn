@@ -35,9 +35,30 @@ interface ReadyStructure {
   defId: string;
 }
 
+export interface PendingItem {
+  id?: number;
+  defId: string;
+  remaining: number;
+}
+
+export interface AiMemory {
+  readonly launchedWaves: number;
+}
+
+export const EMPTY_AI_MEMORY: AiMemory = { launchedWaves: 0 };
+
+export interface AiPlan {
+  commands: AiCommand[];
+  memory: AiMemory;
+}
+
 /**
  * Rules the sim adapter must satisfy:
- * - every readyStructures entry is also listed in pendingStructures by defId;
+ * - supplies already excludes amounts spent on in-progress items; each pending
+ *   entry carries only the cost still to be deducted, so the AI never guesses
+ *   what the sim took;
+ * - every readyStructures entry is also listed in pendingStructures by defId
+ *   with remaining 0 (fully paid, waiting for placement);
  * - placementSites is keyed by ready structure id;
  * - points are whole tile numbers inside the map;
  * - glintSites are already filtered by fog of war;
@@ -48,15 +69,15 @@ export interface AiSnapshot {
   supplies: number;
   structures: OwnedStructure[];
   units: OwnedUnit[];
-  pendingStructures: string[];
+  pendingStructures: PendingItem[];
   readyStructures: ReadyStructure[];
-  pendingUnits: string[];
+  pendingUnits: PendingItem[];
   placementSites: Partial<Record<number, Point>>;
   glintSites: Point[];
   visibleEnemyStructures: VisibleEnemyStructure[];
 }
 
-interface WaveConfig {
+export interface WaveConfig {
   tick: number;
   units: string[];
 }

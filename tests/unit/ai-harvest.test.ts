@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { planEnemyCommands } from "../../src/ai/enemy";
 import type { EnemyConfig } from "../../src/ai/types";
-import { built, config, snapshot, unit } from "./support/aiFixtures";
+import { built, config, pending, snapshot, unit, plan as planFrom } from "./support/aiFixtures";
+
+const ALL_WAVES_LAUNCHED = { launchedWaves: 2 };
+const plan: typeof planFrom = (snap, cfg, tick) => planFrom(snap, cfg, tick, ALL_WAVES_LAUNCHED);
 
 describe("harvesters", () => {
   const AFTER_WAVES = 5000;
@@ -10,7 +12,7 @@ describe("harvesters", () => {
 
   it("queues a harvester at a producer when none exists", () => {
     const snap = snapshot(base);
-    expect(planEnemyCommands(snap, config, AFTER_WAVES)).toContainEqual({
+    expect(plan(snap, config, AFTER_WAVES)).toContainEqual({
       type: "queueUnit",
       player: 2,
       producerId: 23,
@@ -19,18 +21,18 @@ describe("harvesters", () => {
   });
 
   it("does not queue a second harvester while one is pending", () => {
-    const snap = snapshot({ ...base, pendingUnits: ["harvester"] });
-    expect(planEnemyCommands(snap, config, AFTER_WAVES)).toEqual([]);
+    const snap = snapshot({ ...base, pendingUnits: [pending("harvester")] });
+    expect(plan(snap, config, AFTER_WAVES)).toEqual([]);
   });
 
   it("does not queue a harvester while one is mining", () => {
     const snap = snapshot({ ...base, units: [unit(40, "harvester", "harvesting")] });
-    expect(planEnemyCommands(snap, config, AFTER_WAVES)).toEqual([]);
+    expect(plan(snap, config, AFTER_WAVES)).toEqual([]);
   });
 
   it("does not queue a harvester without a producer", () => {
     const snap = snapshot({ structures: built("power") });
-    const types = planEnemyCommands(snap, config, AFTER_WAVES).map((c) => c.type);
+    const types = plan(snap, config, AFTER_WAVES).map((c) => c.type);
     expect(types).not.toContain("queueUnit");
   });
 
@@ -43,14 +45,14 @@ describe("harvesters", () => {
         { x: 74, y: 30 },
       ],
     });
-    expect(planEnemyCommands(snap, config, AFTER_WAVES)).toEqual([
+    expect(plan(snap, config, AFTER_WAVES)).toEqual([
       { type: "harvest", unitIds: [40], x: 74, y: 30 },
     ]);
   });
 
   it("leaves an idle harvester alone when no glint is known", () => {
     const snap = snapshot({ ...base, units: [unit(40, "harvester")] });
-    expect(planEnemyCommands(snap, config, AFTER_WAVES)).toEqual([]);
+    expect(plan(snap, config, AFTER_WAVES)).toEqual([]);
   });
 
   it("picks the nearest glint when it is listed first", () => {
@@ -63,7 +65,7 @@ describe("harvesters", () => {
         { x: 10, y: 60 },
       ],
     });
-    expect(planEnemyCommands(snap, config, AFTER_WAVES)).toEqual([
+    expect(plan(snap, config, AFTER_WAVES)).toEqual([
       { type: "harvest", unitIds: [2], x: 73, y: 24 },
     ]);
   });
@@ -79,7 +81,7 @@ describe("harvesters", () => {
         { x: 72, y: 35 },
       ],
     });
-    expect(planEnemyCommands(snap, config, AFTER_WAVES)).toEqual([
+    expect(plan(snap, config, AFTER_WAVES)).toEqual([
       { type: "harvest", unitIds: [2], x: 72, y: 26 },
     ]);
   });
@@ -93,7 +95,7 @@ describe("harvesters", () => {
         { x: 75, y: 22 },
       ],
     });
-    expect(planEnemyCommands(snap, config, AFTER_WAVES)).toEqual([
+    expect(plan(snap, config, AFTER_WAVES)).toEqual([
       { type: "harvest", unitIds: [2], x: 75, y: 22 },
     ]);
   });
@@ -104,7 +106,7 @@ describe("harvesters", () => {
       units: [unit(40, "harvester", "harvesting"), unit(41, "harvester", "busy")],
       glintSites: [{ x: 74, y: 30 }],
     });
-    expect(planEnemyCommands(snap, config, AFTER_WAVES)).toEqual([]);
+    expect(plan(snap, config, AFTER_WAVES)).toEqual([]);
   });
 
   it("takes the first glint on an equal distance", () => {
@@ -116,7 +118,7 @@ describe("harvesters", () => {
         { x: 70, y: 22 },
       ],
     });
-    expect(planEnemyCommands(snap, config, AFTER_WAVES)).toEqual([
+    expect(plan(snap, config, AFTER_WAVES)).toEqual([
       { type: "harvest", unitIds: [2], x: 74, y: 22 },
     ]);
   });
@@ -131,16 +133,16 @@ describe("harvesters", () => {
     };
 
     it("queues the harvester by its own id", () => {
-      expect(planEnemyCommands(snapshot(base), hauler, AFTER_WAVES)).toEqual([
+      expect(plan(snapshot(base), hauler, AFTER_WAVES)).toEqual([
         { type: "queueUnit", player: 2, producerId: 23, unitId: "sand-hauler" },
       ]);
     });
 
     it("does not queue another while one is pending or alive", () => {
-      const pending = snapshot({ ...base, pendingUnits: ["sand-hauler"] });
-      expect(planEnemyCommands(pending, hauler, AFTER_WAVES)).toEqual([]);
+      const queued = snapshot({ ...base, pendingUnits: [pending("sand-hauler")] });
+      expect(plan(queued, hauler, AFTER_WAVES)).toEqual([]);
       const alive = snapshot({ ...base, units: [unit(40, "sand-hauler", "harvesting")] });
-      expect(planEnemyCommands(alive, hauler, AFTER_WAVES)).toEqual([]);
+      expect(plan(alive, hauler, AFTER_WAVES)).toEqual([]);
     });
 
     it("sends an idle one to a glint", () => {
@@ -149,7 +151,7 @@ describe("harvesters", () => {
         units: [unit(40, "sand-hauler")],
         glintSites: [{ x: 74, y: 30 }],
       });
-      expect(planEnemyCommands(snap, hauler, AFTER_WAVES)).toEqual([
+      expect(plan(snap, hauler, AFTER_WAVES)).toEqual([
         { type: "harvest", unitIds: [40], x: 74, y: 30 },
       ]);
     });

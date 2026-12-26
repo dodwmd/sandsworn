@@ -7,7 +7,7 @@ export function planUnitQueue(
   unitId: string,
 ): AiCommand[] {
   const unit = config.units.find((u) => u.id === unitId);
-  if (unit === undefined || availableSupplies(snapshot, config) < unit.cost) return [];
+  if (unit === undefined || availableSupplies(snapshot) < unit.cost) return [];
   const producerDefs = config.structures
     .filter((s) => s.produces.includes(unitId))
     .map((s) => s.id);

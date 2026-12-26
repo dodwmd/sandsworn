@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { planEnemyCommands } from "../../src/ai/enemy";
 import type { AiCommand, EnemyConfig } from "../../src/ai/types";
-import { built, config, snapshot, unit } from "./support/aiFixtures";
+import { built, config, pending, plan, snapshot, unit } from "./support/aiFixtures";
 
-function launched(...args: Parameters<typeof planEnemyCommands>): AiCommand[] {
-  return planEnemyCommands(...args).filter((c) => c.type === "attackMove");
+function launched(...args: Parameters<typeof plan>): AiCommand[] {
+  return plan(...args).filter((c) => c.type === "attackMove");
 }
 
 describe("waves", () => {
@@ -42,12 +41,12 @@ describe("waves", () => {
 
   it("sends a smaller force when units are missing", () => {
     const snap = snapshot({ ...ready, units: [unit(41, "infantry")] });
-    const commands = planEnemyCommands(snap, config, 600);
+    const commands = plan(snap, config, 600);
     expect(commands).toContainEqual({ type: "attackMove", unitIds: [41], x: 11, y: 57 });
   });
 
   it("does not launch before the wave tick", () => {
-    expect(planEnemyCommands(snapshot(ready), config, 599)).toEqual([]);
+    expect(plan(snapshot(ready), config, 599)).toEqual([]);
   });
 
   it("stocks the next wave once the build order is done", () => {
@@ -55,7 +54,7 @@ describe("waves", () => {
       structures: economy,
       units: [unit(46, "harvester", "harvesting"), unit(41, "infantry")],
     });
-    expect(planEnemyCommands(snap, config, 100)).toEqual([
+    expect(plan(snap, config, 100)).toEqual([
       { type: "queueUnit", player: 2, producerId: 22, unitId: "infantry" },
     ]);
   });
@@ -65,7 +64,7 @@ describe("waves", () => {
       structures: built("power"),
       units: [unit(46, "harvester", "harvesting")],
     });
-    const types = planEnemyCommands(snap, config, 100).map((c) => c.type);
+    const types = plan(snap, config, 100).map((c) => c.type);
     expect(types).not.toContain("queueUnit");
   });
 
@@ -73,14 +72,14 @@ describe("waves", () => {
     const snap = snapshot({
       structures: economy,
       units: [unit(46, "harvester", "harvesting")],
-      pendingUnits: ["infantry", "infantry", "scout-buggy"],
+      pendingUnits: [pending("infantry"), pending("infantry"), pending("scout-buggy")],
     });
-    expect(planEnemyCommands(snap, config, 100)).toEqual([]);
+    expect(plan(snap, config, 100)).toEqual([]);
   });
 
-  it("stocks the following wave after the first has passed", () => {
+  it("stocks the following wave after the first has launched", () => {
     const snap = snapshot({ structures: economy, units: [unit(46, "harvester", "harvesting")] });
-    expect(planEnemyCommands(snap, config, 700)).toEqual([
+    expect(plan(snap, config, 700, { launchedWaves: 1 })).toEqual([
       { type: "queueUnit", player: 2, producerId: 23, unitId: "medium-tank" },
     ]);
   });
@@ -91,7 +90,7 @@ describe("waves", () => {
       supplies: 49,
       units: [unit(46, "harvester", "harvesting")],
     });
-    expect(planEnemyCommands(snap, config, 100)).toEqual([]);
+    expect(plan(snap, config, 100)).toEqual([]);
   });
 
   it("launches one tick after the wave tick", () => {
@@ -148,7 +147,7 @@ describe("waves", () => {
       structures: economy,
       units: [unit(46, "harvester", "harvesting"), unit(41, "infantry")],
     });
-    expect(planEnemyCommands(snap, shared, 100)).toEqual([
+    expect(plan(snap, shared, 100)).toEqual([
       { type: "queueUnit", player: 2, producerId: 23, unitId: "scout-buggy" },
     ]);
   });
@@ -156,18 +155,18 @@ describe("waves", () => {
   it("orders waves given out of order when stocking", () => {
     const unordered: EnemyConfig = { ...config, waves: [...config.waves].reverse() };
     const snap = snapshot({ structures: economy, units: [unit(46, "harvester", "harvesting")] });
-    expect(planEnemyCommands(snap, unordered, 100)).toEqual([
+    expect(plan(snap, unordered, 100)).toEqual([
       { type: "queueUnit", player: 2, producerId: 22, unitId: "infantry" },
     ]);
   });
 
-  it("launches the latest started wave when waves are out of order", () => {
+  it("launches the earliest wave first when waves are out of order", () => {
     const unordered: EnemyConfig = { ...config, waves: [...config.waves].reverse() };
     const snap = snapshot({
       structures: economy,
       units: [unit(41, "infantry"), unit(47, "medium-tank")],
     });
-    expect(launched(snap, unordered, 1400)).toEqual([
+    expect(launched(snap, unordered, 1400, { launchedWaves: 1 })).toEqual([
       { type: "attackMove", unitIds: [47], x: 11, y: 57 },
     ]);
   });
@@ -190,7 +189,7 @@ describe("waves", () => {
       supplies: 60,
       units: [unit(46, "harvester", "harvesting")],
     });
-    expect(planEnemyCommands(snap, longer, 100)).toEqual([]);
+    expect(plan(snap, longer, 100)).toEqual([]);
   });
 
   it("does not count busy units as stocked", () => {
@@ -203,7 +202,7 @@ describe("waves", () => {
         unit(43, "scout-buggy", "busy"),
       ],
     });
-    expect(planEnemyCommands(snap, config, 100)).toEqual([
+    expect(plan(snap, config, 100)).toEqual([
       { type: "queueUnit", player: 2, producerId: 22, unitId: "infantry" },
     ]);
   });
@@ -214,7 +213,7 @@ describe("waves", () => {
       supplies: 50,
       units: [unit(46, "harvester", "harvesting")],
     });
-    expect(planEnemyCommands(snap, config, 100)).toEqual([
+    expect(plan(snap, config, 100)).toEqual([
       { type: "queueUnit", player: 2, producerId: 22, unitId: "infantry" },
     ]);
   });
@@ -224,7 +223,7 @@ describe("waves", () => {
       structures: built("power", "refinery", "barracks", "barracks"),
       units: [unit(46, "harvester", "harvesting")],
     });
-    expect(planEnemyCommands(snap, config, 100)).toEqual([
+    expect(plan(snap, config, 100)).toEqual([
       { type: "queueUnit", player: 2, producerId: 22, unitId: "infantry" },
     ]);
   });
@@ -238,7 +237,7 @@ describe("waves", () => {
         { id: 5, defId: "yard", x: 30, y: 31 },
       ],
     });
-    expect(planEnemyCommands(snap, config, 600)).toContainEqual({
+    expect(plan(snap, config, 600)).toContainEqual({
       type: "attackMove",
       unitIds: [41, 42, 43],
       x: 13,
@@ -259,16 +258,9 @@ describe("waves", () => {
       structures: economy,
       units: [unit(46, "harvester", "harvesting"), unit(49, "lifter")],
     });
-    expect(planEnemyCommands(snap, lifterConfig, 100)).toEqual([]);
-    expect(planEnemyCommands(snap, lifterConfig, 600)).toEqual([
+    expect(plan(snap, lifterConfig, 100)).toEqual([]);
+    expect(plan(snap, lifterConfig, 600)).toEqual([
       { type: "attackMove", unitIds: [49], x: 11, y: 57 },
-    ]);
-  });
-
-  it("stocks the following wave once the current wave tick is reached", () => {
-    const snap = snapshot({ structures: economy, units: [unit(46, "harvester", "harvesting")] });
-    expect(planEnemyCommands(snap, config, 600)).toEqual([
-      { type: "queueUnit", player: 2, producerId: 23, unitId: "medium-tank" },
     ]);
   });
 });

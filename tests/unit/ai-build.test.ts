@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { planEnemyCommands } from "../../src/ai/enemy";
 import type { EnemyConfig } from "../../src/ai/types";
-import { built, config, snapshot, unit } from "./support/aiFixtures";
+import { built, config, pending, snapshot, unit, plan } from "./support/aiFixtures";
 
 describe("build order", () => {
   it("queues the first entry when prerequisites and supplies allow", () => {
-    expect(planEnemyCommands(snapshot(), config, 5)).toEqual([
+    expect(plan(snapshot(), config, 5)).toEqual([
       { type: "queueStructure", player: 2, structureId: "power" },
     ]);
   });
 
   it("queues when supplies exactly match the cost", () => {
-    const commands = planEnemyCommands(snapshot({ supplies: 120 }), config, 5);
+    const commands = plan(snapshot({ supplies: 120 }), config, 5);
     expect(commands).toHaveLength(1);
   });
 
@@ -23,26 +22,26 @@ describe("build order", () => {
         s.id === "factory" ? { ...s, requires: ["power", "barracks"] } : s,
       ),
     };
-    expect(planEnemyCommands(snapshot({ structures: built("power") }), strict, 5)).toEqual([]);
+    expect(plan(snapshot({ structures: built("power") }), strict, 5)).toEqual([]);
   });
 
   it("waits when supplies are short", () => {
-    expect(planEnemyCommands(snapshot({ supplies: 119 }), config, 5)).toEqual([]);
+    expect(plan(snapshot({ supplies: 119 }), config, 5)).toEqual([]);
   });
 
   it("does not queue an entry already pending", () => {
-    const snap = snapshot({ pendingStructures: ["power"] });
-    expect(planEnemyCommands(snap, config, 5)).toEqual([]);
+    const snap = snapshot({ pendingStructures: [pending("power")] });
+    expect(plan(snap, config, 5)).toEqual([]);
   });
 
   it("waits for the prerequisite structure to be built before the next entry", () => {
-    const snap = snapshot({ pendingStructures: ["power"], structures: built() });
-    expect(planEnemyCommands(snap, config, 5)).toEqual([]);
+    const snap = snapshot({ pendingStructures: [pending("power")], structures: built() });
+    expect(plan(snap, config, 5)).toEqual([]);
   });
 
   it("moves to the next entry once the previous one is built", () => {
     const snap = snapshot({ structures: built("power") });
-    expect(planEnemyCommands(snap, config, 5)).toEqual([
+    expect(plan(snap, config, 5)).toEqual([
       { type: "queueStructure", player: 2, structureId: "refinery" },
     ]);
   });
@@ -50,7 +49,7 @@ describe("build order", () => {
   it("counts repeated entries separately", () => {
     const twice: EnemyConfig = { ...config, buildOrder: ["power", "power"] };
     const snap = snapshot({ structures: built("power") });
-    expect(planEnemyCommands(snap, twice, 5)).toEqual([
+    expect(plan(snap, twice, 5)).toEqual([
       { type: "queueStructure", player: 2, structureId: "power" },
     ]);
   });
@@ -58,10 +57,10 @@ describe("build order", () => {
   it("places a ready structure on its site", () => {
     const snap = snapshot({
       readyStructures: [{ id: 31, defId: "power" }],
-      pendingStructures: ["power"],
+      pendingStructures: [pending("power")],
       placementSites: { 31: { x: 79, y: 22 } },
     });
-    expect(planEnemyCommands(snap, config, 5)).toEqual([
+    expect(plan(snap, config, 5)).toEqual([
       { type: "placeStructure", player: 2, structureId: "power", x: 79, y: 22 },
     ]);
   });
@@ -69,16 +68,16 @@ describe("build order", () => {
   it("holds a ready structure that has no site", () => {
     const snap = snapshot({
       readyStructures: [{ id: 31, defId: "power" }],
-      pendingStructures: ["power"],
+      pendingStructures: [pending("power")],
     });
-    expect(planEnemyCommands(snap, config, 5)).toEqual([]);
+    expect(plan(snap, config, 5)).toEqual([]);
   });
 });
 
 describe("spending", () => {
   it("spends on a missing harvester before the build order", () => {
     const snap = snapshot({ structures: built("power", "factory") });
-    expect(planEnemyCommands(snap, config, 5)).toEqual([
+    expect(plan(snap, config, 5)).toEqual([
       { type: "queueUnit", player: 2, producerId: 21, unitId: "harvester" },
     ]);
   });
@@ -88,29 +87,67 @@ describe("spending", () => {
       structures: built("power", "factory"),
       units: [unit(55, "harvester", "harvesting")],
     });
-    expect(planEnemyCommands(snap, config, 100)).toEqual([
+    expect(plan(snap, config, 100)).toEqual([
       { type: "queueStructure", player: 2, structureId: "refinery" },
     ]);
   });
 
-  it("does not commit supplies already spent on a pending unit", () => {
-    const snap = snapshot({
+  it("reserves only the remaining cost of a pending unit", () => {
+    const base = {
       structures: built("power", "refinery", "barracks", "factory"),
       units: [unit(46, "harvester", "harvesting")],
-      supplies: 60,
-      pendingUnits: ["infantry"],
-    });
-    expect(planEnemyCommands(snap, config, 100)).toEqual([]);
+    };
+    const short = snapshot({ ...base, supplies: 99, pendingUnits: [pending("infantry", 50)] });
+    expect(plan(short, config, 100)).toEqual([]);
+    const enough = snapshot({ ...base, supplies: 100, pendingUnits: [pending("infantry", 50)] });
+    expect(plan(enough, config, 100)).toHaveLength(1);
   });
 
-  it("does not commit supplies already spent on a pending structure", () => {
+  it("reserves only the remaining cost of a pending structure", () => {
+    const base = { structures: built("power"), units: [unit(46, "harvester", "harvesting")] };
+    const short = snapshot({
+      ...base,
+      supplies: 399,
+      pendingStructures: [pending("refinery", 200)],
+    });
+    expect(plan(short, config, 5)).toEqual([]);
+    const enough = snapshot({
+      ...base,
+      supplies: 400,
+      pendingStructures: [pending("refinery", 200)],
+    });
+    expect(plan(enough, { ...config, buildOrder: ["refinery", "barracks"] }, 5)).toEqual([
+      { type: "queueStructure", player: 2, structureId: "barracks" },
+    ]);
+  });
+
+  it("does not charge a ready structure that is fully paid", () => {
     const snap = snapshot({
       structures: built("power"),
       units: [unit(46, "harvester", "harvesting")],
-      supplies: 350,
-      pendingStructures: ["refinery"],
+      supplies: 250,
+      pendingStructures: [pending("refinery", 0)],
+      readyStructures: [{ id: 31, defId: "refinery" }],
     });
-    expect(planEnemyCommands(snap, config, 5)).toEqual([]);
+    expect(plan(snap, { ...config, buildOrder: ["power", "refinery", "barracks"] }, 5)).toEqual([
+      { type: "queueStructure", player: 2, structureId: "barracks" },
+    ]);
+  });
+
+  it("sums the remaining cost of several in-flight items", () => {
+    const base = {
+      structures: built("power", "factory"),
+      units: [unit(46, "harvester", "harvesting")],
+      pendingStructures: [pending("barracks", 120), pending("refinery", 0)],
+      pendingUnits: [pending("infantry", 30), pending("scout-buggy", 90)],
+    };
+    const config2 = { ...config, buildOrder: ["power", "power"] };
+    const short = snapshot({ ...base, supplies: 359 });
+    expect(plan(short, config2, 5)).toEqual([]);
+    const enough = snapshot({ ...base, supplies: 360 });
+    expect(plan(enough, config2, 5)).toEqual([
+      { type: "queueStructure", player: 2, structureId: "power" },
+    ]);
   });
 
   it("places each ready structure of the same kind on its own site", () => {
@@ -119,10 +156,10 @@ describe("spending", () => {
         { id: 31, defId: "power" },
         { id: 32, defId: "power" },
       ],
-      pendingStructures: ["power", "power"],
+      pendingStructures: [pending("power"), pending("power")],
       placementSites: { 31: { x: 79, y: 22 }, 32: { x: 75, y: 26 } },
     });
-    expect(planEnemyCommands(snap, { ...config, buildOrder: [] }, 5)).toEqual([
+    expect(plan(snap, { ...config, buildOrder: [] }, 5)).toEqual([
       { type: "placeStructure", player: 2, structureId: "power", x: 79, y: 22 },
       { type: "placeStructure", player: 2, structureId: "power", x: 75, y: 26 },
     ]);

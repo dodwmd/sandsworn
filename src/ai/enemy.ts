@@ -1,6 +1,6 @@
 import { planBuildOrder, planPlacements } from "./buildOrder";
 import { planHarvesterQueue, planHarvestOrders } from "./harvesting";
-import type { AiCommand, AiSnapshot, EnemyConfig } from "./types";
+import type { AiCommand, AiMemory, AiPlan, AiSnapshot, EnemyConfig } from "./types";
 import { planWaveLaunch, planWaveStocking } from "./waves";
 
 function firstNonEmpty(...plans: (() => AiCommand[])[]): AiCommand[] {
@@ -11,20 +11,29 @@ function firstNonEmpty(...plans: (() => AiCommand[])[]): AiCommand[] {
   return [];
 }
 
+function remember(memory: AiMemory, launch: AiCommand[]): AiMemory {
+  return launch.length === 0 ? memory : { launchedWaves: memory.launchedWaves + 1 };
+}
+
 export function planEnemyCommands(
   snapshot: AiSnapshot,
   config: EnemyConfig,
   tick: number,
-): AiCommand[] {
+  memory: AiMemory,
+): AiPlan {
   const spending = firstNonEmpty(
     () => planHarvesterQueue(snapshot, config),
     () => planBuildOrder(snapshot, config),
-    () => planWaveStocking(snapshot, config, tick),
+    () => planWaveStocking(snapshot, config, memory),
   );
-  return [
-    ...planPlacements(snapshot),
-    ...planHarvestOrders(snapshot, config),
-    ...spending,
-    ...planWaveLaunch(snapshot, config, tick),
-  ];
+  const launch = planWaveLaunch(snapshot, config, tick, memory);
+  return {
+    commands: [
+      ...planPlacements(snapshot),
+      ...planHarvestOrders(snapshot, config),
+      ...spending,
+      ...launch,
+    ],
+    memory: remember(memory, launch),
+  };
 }

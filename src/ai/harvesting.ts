@@ -35,6 +35,6 @@ export function planHarvesterQueue(snapshot: AiSnapshot, config: EnemyConfig): A
   const harvester = harvesterDefId(config);
   if (harvester === undefined) return [];
   const exists = snapshot.units.some((u) => isHarvester(u, config));
-  if (exists || snapshot.pendingUnits.includes(harvester)) return [];
+  if (exists || snapshot.pendingUnits.some((p) => p.defId === harvester)) return [];
   return planUnitQueue(snapshot, config, harvester);
 }

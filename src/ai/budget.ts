@@ -1,11 +1,6 @@
-import type { AiSnapshot, EnemyConfig } from "./types";
+import type { AiSnapshot } from "./types";
 
-function costOf(id: string, config: EnemyConfig): number {
-  const def = [...config.structures, ...config.units].find((d) => d.id === id);
-  return def?.cost ?? 0;
-}
-
-export function availableSupplies(snapshot: AiSnapshot, config: EnemyConfig): number {
+export function availableSupplies(snapshot: AiSnapshot): number {
   const pending = [...snapshot.pendingStructures, ...snapshot.pendingUnits];
-  return pending.reduce((left, id) => left - costOf(id, config), snapshot.supplies);
+  return pending.reduce((left, item) => left - item.remaining, snapshot.supplies);
 }
