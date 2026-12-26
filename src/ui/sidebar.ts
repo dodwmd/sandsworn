@@ -1,6 +1,6 @@
 import { element, type Dispose } from "./dom";
 
-interface SidebarItem {
+export interface SidebarItem {
   id: string;
   name: string;
   cost: number;
