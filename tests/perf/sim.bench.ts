@@ -6,6 +6,7 @@ import { formatTiming, measure } from "./timing";
 const QUERY_RADIUS_TILES = 6;
 const ITERATIONS = 30;
 const COLUMN_TICKS = 100;
+const COLUMN_BUDGET_MS = 25;
 
 function columnTick(): () => void {
   const sim = buildColumn();
@@ -28,6 +29,7 @@ it("reports ms per operation for 300 units on a 96x96 grid", () => {
     }),
     measure("sim tick, 1000-unit single-file column", COLUMN_TICKS, columnTick()),
   ];
+  expect(timings[timings.length - 1].meanMs).toBeLessThan(COLUMN_BUDGET_MS);
   process.stdout.write(`\n${timings.map(formatTiming).join("")}\n`);
   expect(timings.every(({ meanMs }) => Number.isFinite(meanMs))).toBe(true);
 });
