@@ -24,10 +24,21 @@ function structureAllowed(faction: FactionDef, def: StructureDef): boolean {
   return def.factionOnly === undefined || def.factionOnly === faction.id;
 }
 
+function belongsToQueue(
+  ctx: ProductionContext,
+  item: QueueItem,
+  producerId: number,
+  player: number,
+): boolean {
+  if (producerId === STRUCTURE_QUEUE) {
+    return item.producerId === STRUCTURE_QUEUE && item.player === player;
+  }
+  return item.producerId === producerId && item.producerGen === ctx.world.store.gen[producerId];
+}
+
 function queueLength(ctx: ProductionContext, producerId: number, player: number): number {
-  return ctx.world.production.items.filter(
-    (item) => item.producerId === producerId && (producerId >= 0 || item.player === player),
-  ).length;
+  return ctx.world.production.items.filter((item) => belongsToQueue(ctx, item, producerId, player))
+    .length;
 }
 
 function enqueue(ctx: ProductionContext, item: Omit<QueueItem, "id">): void {

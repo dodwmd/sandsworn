@@ -19,7 +19,7 @@ function queueKey(item: QueueItem): number {
 
 function advance(rules: ProductionRules, item: QueueItem, player: Player): boolean {
   const rate = hasLowPower(player)
-    ? scaled(item.buildSpeed, rules.lowPowerBuildSpeed)
+    ? Math.max(1, scaled(item.buildSpeed, rules.lowPowerBuildSpeed))
     : item.buildSpeed;
   const progress = Math.min(item.progress + rate, item.total);
   const charge = owedAt(item, progress) - item.spent;

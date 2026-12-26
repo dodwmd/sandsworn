@@ -153,4 +153,34 @@ describe("orphaned production", () => {
     send(sim, { type: "cancelQueue", player: 0, itemId: itemsOf(sim)[0].id });
     expect(supplies(sim)).toBe(MAX_SUPPLIES);
   });
+
+  it("does not count a dead works' queued items against a new works on the same id", () => {
+    const { sim, works } = withWorks();
+    queueUnit(sim, works, "grunt");
+    queueUnit(sim, works, "grunt");
+    queueUnit(sim, works, "grunt");
+    sim.world.store.free(works);
+    expect(addStructure(sim, "works", 0, [14, 2])).toBe(works);
+    const [handler] = sim.handlers;
+    const command = { type: "queueUnit", player: 0, producerId: works, unitId: "grunt" } as const;
+    expect(handler(sim.world, 0, command)).toBeNull();
+  });
+
+  it("still enforces the queue limit on the live works", () => {
+    const { sim, works } = withWorks();
+    queueUnit(sim, works, "grunt");
+    queueUnit(sim, works, "grunt");
+    queueUnit(sim, works, "grunt");
+    expect(queueUnit(sim, works, "grunt")).toEqual(["queueFull"]);
+  });
+
+  it("drops a producer's unfinished unit before it can complete on the tick the producer died", () => {
+    const { sim, works } = withWorks();
+    queueUnit(sim, works, "hauler");
+    stepAll(sim, 3);
+    sim.world.store.free(works);
+    stepAll(sim, 5);
+    expect(entitiesOfDef(sim, "hauler")).toHaveLength(0);
+    expect(itemsOf(sim)).toHaveLength(0);
+  });
 });

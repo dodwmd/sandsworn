@@ -257,4 +257,13 @@ describe("power and low power", () => {
     stepAll(sim, 1);
     expect(itemsOf(sim)[0].ready).toBe(true);
   });
+
+  it("still progresses under low power when the slowed rate rounds below one", () => {
+    const sim = makeProduction({ ...RULES, lowPowerBuildSpeed: 1 });
+    addStructure(sim, "yard", 1, [2, 2]);
+    addStructure(sim, "tap", 1, [10, 2]);
+    queueStructure(sim, "plant", 1);
+    stepAll(sim, 5);
+    expect(itemsOf(sim)[0].progress).toBeGreaterThanOrEqual(5);
+  });
 });
