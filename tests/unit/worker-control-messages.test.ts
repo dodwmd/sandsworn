@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { parseClientMessage } from "../../src/worker/messages";
+import { withInherited } from "./support/withInherited";
+
+const invalidAction = {
+  ok: false,
+  error: "control.action must be pause, resume or speed",
+};
 
 describe("parseClientMessage control", () => {
   it.each(["pause", "resume"])("accepts %s and drops a stray value", (action) => {
@@ -38,24 +44,17 @@ describe("parseClientMessage control", () => {
     ["missing", undefined],
     ["unknown", "explode"],
     ["a number", 1],
-    ["inherited", "inherit"],
   ])("rejects an action that is %s", (_name, action) => {
-    const source =
-      action === "inherit"
-        ? (Object.create({ action: "pause" }) as Record<string, unknown>)
-        : { action };
-    const result = parseClientMessage({ ...source, type: "control" });
-    expect(result).toEqual({
-      ok: false,
-      error: "control.action must be pause, resume or speed",
-    });
+    expect(parseClientMessage({ type: "control", action })).toEqual(invalidAction);
+  });
+
+  it("rejects an inherited action", () => {
+    const message = withInherited({ type: "control" }, { action: "pause" });
+    expect(parseClientMessage(message)).toEqual(invalidAction);
   });
 
   it("ignores an inherited value", () => {
-    const message = Object.assign(Object.create({ value: 2 }) as object, {
-      type: "control",
-      action: "speed",
-    });
+    const message = withInherited({ type: "control", action: "speed" }, { value: 2 });
     expect(parseClientMessage(message).ok).toBe(false);
   });
 });

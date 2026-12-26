@@ -5,6 +5,7 @@ import {
   parseClientMessage,
 } from "../../src/worker/messages";
 import { throwNonError } from "./support/throwNonError";
+import { withInherited } from "./support/withInherited";
 
 const init = { type: "init", level: "level-01", factions: ["a", "b"], seed: 3 };
 
@@ -26,7 +27,7 @@ describe("parseClientMessage", () => {
     ["an array", []],
     ["no type", {}],
     ["unknown type", { type: "explode" }],
-    ["inherited type", Object.create({ type: "init" }) as unknown],
+    ["inherited type", withInherited({}, { type: "init" })],
     ["init without level", { ...init, level: undefined }],
     ["init with empty level", { ...init, level: "" }],
     ["init with long level", { ...init, level: "x".repeat(65) }],
@@ -60,7 +61,7 @@ describe("parseClientMessage", () => {
   });
 
   it("ignores fields inherited from the prototype", () => {
-    const inherited = Object.create(init) as unknown;
+    const inherited = withInherited({}, init);
     expect(parseClientMessage(inherited).ok).toBe(false);
   });
 

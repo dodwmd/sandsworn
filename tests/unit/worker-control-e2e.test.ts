@@ -92,9 +92,10 @@ describe("control end to end", () => {
 
   it("reports an invalid speed as an error and keeps the previous speed", () => {
     const { client, ticks, errors, elapse } = rig();
+    client.setSpeed(2);
     client.setSpeed(9);
     elapse(SIM_STEP_MS);
     expect(errors).toEqual(["control.value must be a speed in (0, 8]"]);
-    expect(ticks).toEqual([1]);
+    expect(ticks).toEqual([1, 2]);
   });
 });
