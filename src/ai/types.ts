@@ -30,20 +30,33 @@ interface VisibleEnemyStructure extends Point {
   defId: string;
 }
 
+interface ReadyStructure {
+  id: number;
+  defId: string;
+}
+
+/**
+ * Rules the sim adapter must satisfy:
+ * - every readyStructures entry is also listed in pendingStructures by defId;
+ * - placementSites is keyed by ready structure id;
+ * - points are whole tile numbers inside the map;
+ * - glintSites are already filtered by fog of war;
+ * - attackMove and harvest make a unit leave the idle activity.
+ */
 export interface AiSnapshot {
   player: number;
   supplies: number;
   structures: OwnedStructure[];
   units: OwnedUnit[];
   pendingStructures: string[];
-  readyStructures: string[];
+  readyStructures: ReadyStructure[];
   pendingUnits: string[];
-  placementSites: Partial<Record<string, Point>>;
+  placementSites: Partial<Record<number, Point>>;
   glintSites: Point[];
   visibleEnemyStructures: VisibleEnemyStructure[];
 }
 
-export interface WaveConfig {
+interface WaveConfig {
   tick: number;
   units: string[];
 }
@@ -52,6 +65,6 @@ export interface EnemyConfig {
   buildOrder: string[];
   waves: WaveConfig[];
   structures: Pick<StructureDef, "id" | "cost" | "requires" | "function" | "produces">[];
-  units: Pick<UnitDef, "id" | "cost" | "class" | "weapon">[];
+  units: Pick<UnitDef, "id" | "cost" | "class">[];
   attackTarget: Point;
 }

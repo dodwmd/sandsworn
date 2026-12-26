@@ -1,8 +1,6 @@
 import { planUnitQueue } from "./production";
 import type { AiCommand, AiSnapshot, EnemyConfig, OwnedUnit, Point } from "./types";
 
-const HARVESTER = "harvester";
-
 function squaredDistance(a: Point, b: Point): number {
   return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 }
@@ -16,8 +14,12 @@ function nearestGlint(from: Point, sites: Point[]): Point | undefined {
   return best;
 }
 
+function harvesterDefId(config: EnemyConfig): string | undefined {
+  return config.units.find((u) => u.class === "harvester")?.id;
+}
+
 function isHarvester(unit: OwnedUnit, config: EnemyConfig): boolean {
-  return config.units.some((u) => u.id === unit.defId && u.class === HARVESTER);
+  return unit.defId === harvesterDefId(config);
 }
 
 export function planHarvestOrders(snapshot: AiSnapshot, config: EnemyConfig): AiCommand[] {
@@ -30,7 +32,9 @@ export function planHarvestOrders(snapshot: AiSnapshot, config: EnemyConfig): Ai
 }
 
 export function planHarvesterQueue(snapshot: AiSnapshot, config: EnemyConfig): AiCommand[] {
+  const harvester = harvesterDefId(config);
+  if (harvester === undefined) return [];
   const exists = snapshot.units.some((u) => isHarvester(u, config));
-  if (exists || snapshot.pendingUnits.includes(HARVESTER)) return [];
-  return planUnitQueue(snapshot, config, HARVESTER);
+  if (exists || snapshot.pendingUnits.includes(harvester)) return [];
+  return planUnitQueue(snapshot, config, harvester);
 }
