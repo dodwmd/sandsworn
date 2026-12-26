@@ -4,37 +4,110 @@ import { loadGameData } from "../../src/data/loader";
 import { createBattleHost } from "../../src/game/battleHost";
 import { rawGameContent } from "../../src/data/content";
 import { engineHarness } from "./support/engineHarness";
+import { transportFactory } from "./support/fakeWorkerTransport";
 
 const data = loadGameData(rawGameContent);
 const harness = engineHarness();
+
+function hostWith(onError = vi.fn()): {
+  host: ReturnType<typeof createBattleHost>;
+  workers: ReturnType<typeof transportFactory>;
+  onError: typeof onError;
+} {
+  const workers = transportFactory();
+  const host = createBattleHost({
+    engine: harness.engine,
+    canvas: document.createElement("canvas"),
+    data,
+    createTransport: workers.create,
+    onError,
+  });
+  return { host, workers, onError };
+}
 
 afterEach(() => {
   harness.engine.dispose();
 });
 
 describe("createBattleHost", () => {
-  it("replaces the running battle when another starts", () => {
-    const host = createBattleHost(harness.engine, document.createElement("canvas"), data, vi.fn());
-    host.start("level-01");
-    host.start("level-01");
+  it("replaces the running battle and its worker when another starts", () => {
+    const { host, workers } = hostWith();
+    host.start("level-01", "meridian");
+    host.start("level-01", "meridian");
     expect(harness.engine.scenes).toHaveLength(1);
     expect(harness.stopLoop).toHaveBeenCalledTimes(1);
+    expect(workers.created.map((w) => w.closed)).toEqual([1, 0]);
   });
 
-  it("ends the battle and tolerates ending twice", () => {
-    const host = createBattleHost(harness.engine, document.createElement("canvas"), data, vi.fn());
-    host.start("level-01");
+  it("ends the battle, closes the worker and tolerates ending twice", () => {
+    const { host, workers } = hostWith();
+    host.start("level-01", "meridian");
     host.end();
     host.end();
     expect(harness.engine.scenes).toHaveLength(0);
     expect(harness.stopLoop).toHaveBeenCalledTimes(1);
+    expect(workers.created[0].closed).toBe(1);
   });
 
-  it("rejects an unknown level without leaving a scene", () => {
-    const host = createBattleHost(harness.engine, document.createElement("canvas"), data, vi.fn());
+  it("rejects an unknown level without a scene or a worker", () => {
+    const { host, workers } = hostWith();
     expect(() => {
-      host.start("missing");
+      host.start("missing", "meridian");
     }).toThrow(/unknown level missing/);
+    expect(harness.engine.scenes).toHaveLength(0);
+    expect(workers.created).toHaveLength(0);
+  });
+
+  it("initialises the worker with the level, the chosen house and the level's enemy", () => {
+    const { host, workers } = hostWith();
+    host.start("level-01", "meridian");
+    expect(workers.created[0].posted).toEqual([
+      { type: "init", level: "level-01", factions: ["meridian", "tessarine"], seed: 1 },
+    ]);
+  });
+
+  it("reports a worker error through onError and stops delivering", () => {
+    const { host, workers, onError } = hostWith();
+    host.start("level-01", "meridian");
+    workers.created[0].deliver({ type: "error", message: "step failed" });
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError.mock.calls[0][0]).toEqual(new Error("step failed"));
+    host.end();
+    workers.created[0].deliver({ type: "error", message: "late" });
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the worker and the scene when the view cannot start", () => {
+    harness.runLoop.mockImplementationOnce(() => {
+      throw new Error("loop failed");
+    });
+    const { host, workers } = hostWith();
+    expect(() => {
+      host.start("level-01", "meridian");
+    }).toThrow("loop failed");
+    expect(workers.created[0].closed).toBe(1);
+    expect(harness.engine.scenes).toHaveLength(0);
+  });
+
+  it("closes the worker when init cannot be sent", () => {
+    const workers = transportFactory();
+    const host = createBattleHost({
+      engine: harness.engine,
+      canvas: document.createElement("canvas"),
+      data,
+      createTransport: () => {
+        const transport = workers.create();
+        transport.postMessage = () => {
+          throw new Error("post failed");
+        };
+        return transport;
+      },
+      onError: vi.fn(),
+    });
+    expect(() => {
+      host.start("level-01", "meridian");
+    }).toThrow("post failed");
+    expect(workers.created[0].closed).toBe(1);
     expect(harness.engine.scenes).toHaveLength(0);
   });
 });

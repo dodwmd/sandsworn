@@ -32,3 +32,42 @@ describe("SimClient errors", () => {
     expect(errors).toEqual(["x"]);
   });
 });
+
+describe("SimClient unsubscribe", () => {
+  it("stops delivering snapshots and errors after the returned function is called", () => {
+    const { client, deliver } = makeClient();
+    const seen: string[] = [];
+    const stopSnapshots = client.onSnapshot((snapshot) => seen.push(`s${String(snapshot.tick)}`));
+    const stopErrors = client.onError((message) => seen.push(message));
+    stopSnapshots();
+    stopErrors();
+    deliver({ type: "error", message: "late" });
+    deliver({
+      type: "snapshot",
+      tick: 1,
+      entities: {
+        id: new Uint32Array(0),
+        x: new Float32Array(0),
+        y: new Float32Array(0),
+        hp: new Int32Array(0),
+        owner: new Uint8Array(0),
+        def: new Uint16Array(0),
+        kind: new Uint8Array(0),
+      },
+      events: [],
+      vis: new Uint8Array(0),
+    });
+    expect(seen).toEqual([]);
+  });
+
+  it("only removes the listener that was unsubscribed", () => {
+    const { client, deliver } = makeClient();
+    const seen: string[] = [];
+    const stopFirst = client.onError((message) => seen.push(`a:${message}`));
+    client.onError((message) => seen.push(`b:${message}`));
+    stopFirst();
+    stopFirst();
+    deliver({ type: "error", message: "x" });
+    expect(seen).toEqual(["b:x"]);
+  });
+});

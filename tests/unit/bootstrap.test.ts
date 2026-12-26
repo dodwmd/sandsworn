@@ -5,14 +5,22 @@ import { bootstrap, bootstrapDocument, type Bootstrap } from "../../src/game/boo
 import { rawGameContent } from "../../src/data/content";
 import { loadProgress } from "../../src/game/progress";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
+import { transportFactory } from "./support/fakeWorkerTransport";
 
 let root: HTMLElement;
 let canvas: HTMLCanvasElement;
 let harness: EngineHarness;
 let started: Bootstrap | undefined;
+let workers: ReturnType<typeof transportFactory>;
 
 function launch(raw: unknown = rawGameContent): Bootstrap {
-  started = bootstrap({ canvas, root, raw, createEngine: () => harness.engine });
+  started = bootstrap({
+    canvas,
+    root,
+    raw,
+    createEngine: () => harness.engine,
+    createTransport: workers.create,
+  });
   return started;
 }
 
@@ -48,6 +56,7 @@ beforeEach(() => {
   canvas = document.createElement("canvas");
   document.body.append(canvas, root);
   harness = engineHarness();
+  workers = transportFactory();
   localStorage.clear();
 });
 
@@ -116,7 +125,7 @@ describe("bootstrap", () => {
 
   it("shows an error and creates no engine when the game data is invalid", () => {
     const createEngine = vi.fn(() => harness.engine);
-    started = bootstrap({ canvas, root, raw: {}, createEngine });
+    started = bootstrap({ canvas, root, raw: {}, createEngine, createTransport: workers.create });
     expect(root.querySelector('[role="alert"]')?.textContent).toContain("Invalid game data");
     expect(createEngine).not.toHaveBeenCalled();
   });
@@ -129,6 +138,7 @@ describe("bootstrap", () => {
       createEngine: () => {
         throw new Error("WebGL not supported");
       },
+      createTransport: workers.create,
     });
     const alert = root.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain("WebGL not supported");
@@ -169,7 +179,13 @@ describe("bootstrap", () => {
   });
 
   it("ignores dispatch after a start-up failure and leaves the alert", () => {
-    const failedStart = bootstrap({ canvas, root, raw: {}, createEngine: () => harness.engine });
+    const failedStart = bootstrap({
+      canvas,
+      root,
+      raw: {},
+      createEngine: () => harness.engine,
+      createTransport: workers.create,
+    });
     started = failedStart;
     failedStart.dispatch({ type: "start" });
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
@@ -178,7 +194,13 @@ describe("bootstrap", () => {
   });
 
   it("titles a start-up failure as such", () => {
-    started = bootstrap({ canvas, root, raw: {}, createEngine: () => harness.engine });
+    started = bootstrap({
+      canvas,
+      root,
+      raw: {},
+      createEngine: () => harness.engine,
+      createTransport: workers.create,
+    });
     expect(root.querySelector("h1")?.textContent).toBe("Sandsworn could not start");
   });
 
@@ -249,19 +271,52 @@ describe("bootstrap", () => {
 describe("bootstrapDocument", () => {
   it("mounts into #game and #ui", () => {
     document.body.innerHTML = '<canvas id="game"></canvas><div id="ui"></div>';
-    started = bootstrapDocument(document, rawGameContent, () => harness.engine);
+    started = bootstrapDocument(document, rawGameContent, () => harness.engine, workers.create);
     expect(document.getElementById("ui")?.textContent).toContain("Sandsworn");
   });
 
   it("reports missing elements on the body instead of a blank page", () => {
     document.body.innerHTML = '<div id="ui"></div>';
-    started = bootstrapDocument(document, rawGameContent, () => harness.engine);
+    started = bootstrapDocument(document, rawGameContent, () => harness.engine, workers.create);
     expect(document.body.textContent).toContain("#game");
   });
 
   it("reports a #game that is not a canvas", () => {
     document.body.innerHTML = '<div id="game"></div><div id="ui"></div>';
-    started = bootstrapDocument(document, rawGameContent, () => harness.engine);
+    started = bootstrapDocument(document, rawGameContent, () => harness.engine, workers.create);
     expect(document.body.textContent).toContain("#game");
+  });
+
+  it("starts the worker for the chosen house on entering a battle", () => {
+    launch();
+    enterBattle();
+    expect(workers.created).toHaveLength(1);
+    expect(workers.created[0].posted).toEqual([
+      { type: "init", level: "level-01", factions: ["meridian", "tessarine"], seed: 1 },
+    ]);
+  });
+
+  it("shows the runtime error screen and closes the worker when the worker reports an error", () => {
+    launch();
+    enterBattle();
+    workers.created[0].deliver({ type: "error", message: "step failed: boom" });
+    expect(root.querySelector("h1")?.textContent).toBe("Sandsworn stopped unexpectedly");
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain("step failed: boom");
+    expect(workers.created[0].closed).toBe(1);
+    expect(harness.engine.scenes).toHaveLength(0);
+  });
+
+  it("closes the worker when the battle ends", () => {
+    const { dispatch } = launch();
+    enterBattle();
+    dispatch({ type: "defeat" });
+    expect(workers.created[0].closed).toBe(1);
+  });
+
+  it("closes the worker when the game is disposed mid-battle", () => {
+    const { dispose } = launch();
+    enterBattle();
+    dispose();
+    expect(workers.created[0].closed).toBe(1);
   });
 });

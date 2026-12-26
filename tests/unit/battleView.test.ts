@@ -2,7 +2,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startBattleView } from "../../src/game/battleView";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import type { SnapshotMessage } from "../../src/game/protocol";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
+import { COLOR_STRIDE, colorBuffer } from "./support/entityLayerHarness";
+import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
 
 const WIDTH = 6;
 const HEIGHT = 4;
@@ -14,13 +18,33 @@ const terrain = {
 };
 const harnesses: EngineHarness[] = [];
 const onFrameError = vi.fn();
+const listeners = new Set<(snapshot: SnapshotMessage) => void>();
+const unsubscribed = vi.fn();
+const snapshots = {
+  onSnapshot(listener: (snapshot: SnapshotMessage) => void) {
+    listeners.add(listener);
+    return () => {
+      unsubscribed();
+      listeners.delete(listener);
+    };
+  },
+};
+const hooks = { onFrameError, snapshots };
+
+function deliver(tick: number, rows: readonly Row[]): void {
+  for (const listener of listeners) listener(snapshotOfRows(tick, rows));
+}
+
+function batch(harness: EngineHarness, name: string): Mesh | null {
+  return harness.engine.scenes[0].getMeshByName(name) as Mesh | null;
+}
 
 function start(): { harness: EngineHarness; stop: () => void; canvas: HTMLCanvasElement } {
   const harness = engineHarness();
   harnesses.push(harness);
   const canvas = document.createElement("canvas");
   document.body.append(canvas);
-  return { harness, canvas, stop: startBattleView(harness.engine, canvas, terrain, onFrameError) };
+  return { harness, canvas, stop: startBattleView(harness.engine, canvas, terrain, hooks) };
 }
 
 function cameraTargetZ(harness: EngineHarness): number | undefined {
@@ -34,6 +58,8 @@ function press(code: string): void {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  listeners.clear();
+  unsubscribed.mockClear();
   for (const { engine } of harnesses.splice(0)) engine.dispose();
   document.body.replaceChildren();
 });
@@ -82,7 +108,7 @@ describe("startBattleView", () => {
     harnesses.push(harness);
     const canvas = document.createElement("canvas");
     const broken = { ...terrain, terrain: new Uint8Array(1) };
-    expect(() => startBattleView(harness.engine, canvas, broken, onFrameError)).toThrow();
+    expect(() => startBattleView(harness.engine, canvas, broken, hooks)).toThrow();
     expect(harness.engine.scenes).toHaveLength(0);
     expect(harness.runLoop).not.toHaveBeenCalled();
   });
@@ -94,9 +120,63 @@ describe("startBattleView", () => {
       throw new Error("loop failed");
     });
     const canvas = document.createElement("canvas");
-    expect(() => startBattleView(harness.engine, canvas, terrain, onFrameError)).toThrow(
-      "loop failed",
-    );
+    expect(() => startBattleView(harness.engine, canvas, terrain, hooks)).toThrow("loop failed");
     expect(harness.engine.scenes).toHaveLength(0);
+  });
+
+  it("draws a delivered snapshot through the entity layer with wire owners mapped", () => {
+    const { harness } = start();
+    deliver(1, [
+      { id: 1, x: 2, y: 3, owner: 0, kind: 1 },
+      { id: 2, x: 4, y: 3, owner: 255, kind: 1 },
+    ]);
+    harness.frame();
+    const standing = batch(harness, "entity-infantry-idle");
+    expect(standing?.thinInstanceCount).toBe(2);
+    const neutral = Array.from(colorBuffer(standing as Mesh).slice(COLOR_STRIDE, COLOR_STRIDE + 3));
+    expect(neutral).toEqual([0.6, 0.6, 0.6].map((v) => Math.fround(v)));
+  });
+
+  it("draws entities that moved between snapshots in the walking infantry batch", () => {
+    const { harness } = start();
+    deliver(1, [
+      { id: 1, x: 0, y: 0 },
+      { id: 2, x: 5, y: 5 },
+    ]);
+    harness.frame();
+    deliver(2, [
+      { id: 1, x: 1, y: 0 },
+      { id: 2, x: 5, y: 5 },
+    ]);
+    harness.frame();
+    expect(batch(harness, "entity-infantry")?.thinInstanceCount).toBe(1);
+    expect(batch(harness, "entity-infantry-idle")?.thinInstanceCount).toBe(1);
+  });
+
+  it("draws nothing before the first snapshot", () => {
+    const { harness } = start();
+    harness.frame();
+    expect(batch(harness, "entity-infantry")).toBeNull();
+  });
+
+  it("subscribes once and unsubscribes on stop", () => {
+    const { stop } = start();
+    expect(listeners.size).toBe(1);
+    stop();
+    stop();
+    expect(listeners.size).toBe(0);
+    expect(unsubscribed).toHaveBeenCalledTimes(1);
+  });
+
+  it("unsubscribes when the render loop cannot start", () => {
+    const harness = engineHarness();
+    harnesses.push(harness);
+    harness.runLoop.mockImplementation(() => {
+      throw new Error("loop failed");
+    });
+    expect(() =>
+      startBattleView(harness.engine, document.createElement("canvas"), terrain, hooks),
+    ).toThrow("loop failed");
+    expect(listeners.size).toBe(0);
   });
 });

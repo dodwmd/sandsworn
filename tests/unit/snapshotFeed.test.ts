@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import type { SnapshotMessage } from "../../src/game/protocol";
+import { createSnapshotFeed } from "../../src/game/snapshotFeed";
+import type { EntityLayer, RenderEntities } from "../../src/render/entityLayer";
+import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
+
+const WIRE_NEUTRAL = 255;
+
+interface Synced {
+  readonly entities: RenderEntities;
+  readonly tick: number;
+}
+
+function setup(): {
+  synced: Synced[];
+  deliver: (snapshot: SnapshotMessage) => void;
+  listeners: () => number;
+  feed: ReturnType<typeof createSnapshotFeed>;
+} {
+  const synced: Synced[] = [];
+  const listeners = new Set<(snapshot: SnapshotMessage) => void>();
+  const layer: EntityLayer = {
+    sync: (entities, tick) => synced.push({ entities, tick }),
+    dispose: () => undefined,
+  };
+  const source = {
+    onSnapshot(listener: (snapshot: SnapshotMessage) => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+  return {
+    synced,
+    deliver: (snapshot) => {
+      for (const listener of listeners) listener(snapshot);
+    },
+    listeners: () => listeners.size,
+    feed: createSnapshotFeed(source, layer),
+  };
+}
+
+const row = (id: number, x: number, y = 0, owner = 0): Row => ({ id, x, y, owner });
+const lastSync = (synced: Synced[]): Synced => {
+  const last = synced[synced.length - 1];
+  if (!last) throw new Error("nothing synced");
+  return last;
+};
+
+describe("createSnapshotFeed", () => {
+  it("syncs nothing before the first snapshot arrives", () => {
+    const { synced, feed } = setup();
+    feed.step(0.016);
+    expect(synced).toHaveLength(0);
+    expect(feed.latest()).toBeUndefined();
+  });
+
+  it("delivers a snapshot to the layer with owners mapped from the wire", () => {
+    const { synced, deliver, feed } = setup();
+    deliver(snapshotOfRows(7, [row(1, 2, 3, 0), row(2, 4, 5, WIRE_NEUTRAL), row(3, 6, 7, 1)]));
+    feed.step(0.016);
+    const { entities, tick } = lastSync(synced);
+    expect(tick).toBe(7);
+    expect(entities.owner).toEqual([0, -1, 1]);
+    expect(entities.id).toEqual([1, 2, 3]);
+    expect(entities.x).toEqual([2, 4, 6]);
+    expect(entities.y).toEqual([3, 5, 7]);
+    expect(entities.kind).toEqual([1, 1, 1]);
+  });
+
+  it("syncs an empty snapshot as zero entities", () => {
+    const { synced, deliver, feed } = setup();
+    deliver(snapshotOfRows(1, []));
+    feed.step(0.016);
+    expect(lastSync(synced).entities.id).toEqual([]);
+  });
+
+  it("exposes the latest snapshot for other consumers", () => {
+    const { deliver, feed } = setup();
+    const first = snapshotOfRows(1, [row(1, 0)]);
+    const second = snapshotOfRows(2, [row(1, 1)]);
+    deliver(first);
+    deliver(second);
+    deliver(first);
+    expect(feed.latest()).toBe(second);
+  });
+
+  it("marks entities that moved between snapshots as moving and others as standing", () => {
+    const { synced, deliver, feed } = setup();
+    deliver(snapshotOfRows(1, [row(1, 0), row(2, 5)]));
+    feed.step(0.05);
+    deliver(snapshotOfRows(2, [row(1, 1), row(2, 5)]));
+    feed.step(0.016);
+    expect(lastSync(synced).entities.moving).toEqual([true, false]);
+  });
+
+  it("interpolates between snapshots over the observed arrival interval", () => {
+    const { synced, deliver, feed } = setup();
+    deliver(snapshotOfRows(1, [row(1, 0)]));
+    feed.step(0.1);
+    deliver(snapshotOfRows(2, [row(1, 10)]));
+    feed.step(0.05);
+    expect(lastSync(synced).entities.x).toEqual([5]);
+    feed.step(0.05);
+    expect(lastSync(synced).entities.x).toEqual([10]);
+    feed.step(0.5);
+    expect(lastSync(synced).entities.x).toEqual([10]);
+  });
+
+  it("shows the newest position when there is no interval to interpolate over", () => {
+    const { synced, deliver, feed } = setup();
+    deliver(snapshotOfRows(1, [row(1, 0)]));
+    deliver(snapshotOfRows(2, [row(1, 10)]));
+    feed.step(0.016);
+    expect(lastSync(synced).entities.x).toEqual([10]);
+  });
+
+  it("leaves no ghost for a despawned entity and snaps a spawned one", () => {
+    const { synced, deliver, feed } = setup();
+    deliver(snapshotOfRows(1, [row(1, 0), row(2, 4)]));
+    feed.step(0.1);
+    deliver(snapshotOfRows(2, [row(2, 8), row(3, 6)]));
+    feed.step(0.05);
+    const { entities } = lastSync(synced);
+    expect(entities.id).toEqual([2, 3]);
+    expect(entities.x).toEqual([6, 6]);
+    expect(entities.moving).toEqual([true, false]);
+    expect(entities.x.every(Number.isFinite)).toBe(true);
+  });
+
+  it("ignores a stale snapshot without disturbing the arrival interval", () => {
+    const { synced, deliver, feed } = setup();
+    deliver(snapshotOfRows(5, [row(1, 0)]));
+    feed.step(0.1);
+    deliver(snapshotOfRows(6, [row(1, 10)]));
+    feed.step(0.05);
+    deliver(snapshotOfRows(4, [row(1, 99)]));
+    feed.step(0);
+    expect(lastSync(synced).entities.x).toEqual([5]);
+    expect(lastSync(synced).tick).toBe(6);
+  });
+
+  it("unsubscribes on dispose and stops syncing", () => {
+    const { synced, deliver, listeners, feed } = setup();
+    expect(listeners()).toBe(1);
+    feed.dispose();
+    expect(listeners()).toBe(0);
+    deliver(snapshotOfRows(1, [row(1, 0)]));
+    feed.step(0.016);
+    expect(synced).toHaveLength(0);
+  });
+});
