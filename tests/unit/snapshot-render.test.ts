@@ -14,6 +14,8 @@ afterEach(disposeHarness);
 
 const WIRE_NEUTRAL = 255;
 const TANK_KIND = 1;
+const X_OF_ROW = [0.5, 2.25, -3.75, 6.125];
+const Y_OF_ROW = [0.25, 3.75, -6.5, 9.375];
 
 function snapshotOf(
   owners: readonly number[],
@@ -25,8 +27,8 @@ function snapshotOf(
     tick: 1,
     entities: {
       id: Uint32Array.from(owners, (_, i) => i + 10),
-      x: Float32Array.from(owners, (_, i) => i * 2),
-      y: Float32Array.from(owners, (_, i) => i * 3),
+      x: Float32Array.from(owners, (_, i) => X_OF_ROW[i] ?? i * 2 + 0.5),
+      y: Float32Array.from(owners, (_, i) => Y_OF_ROW[i] ?? i * 3 + 0.25),
       hp: new Int32Array(count).fill(1),
       owner: Uint8Array.from(owners),
       def: new Uint16Array(count),
@@ -63,8 +65,8 @@ describe("snapshotToRenderEntities", () => {
     const rows = snapshotToRenderEntities(snapshotOf([3, WIRE_NEUTRAL, 7, 9]));
     expect(rows.owner).toEqual([3, -1, 7, 9]);
     expect(rows.id).toEqual([10, 11, 12, 13]);
-    expect(rows.x).toEqual([0, 2, 4, 6]);
-    expect(rows.y).toEqual([0, 3, 6, 9]);
+    expect(rows.x).toEqual(X_OF_ROW);
+    expect(rows.y).toEqual(Y_OF_ROW);
     expect(rows.kind).toEqual([0, 1, 2, 0]);
     expect(rows.moving).toEqual([false, false, false, false]);
   });
