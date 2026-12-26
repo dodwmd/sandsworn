@@ -29,6 +29,7 @@
 - [ ] T018 [P] Failing command queue tests in `tests/unit/commands.test.ts`
 - [ ] T019 Implement `src/sim/commands.ts` and `src/sim/tick.ts` (`Sim` class: submit, step, snapshot)
 - [x] T020 [P] Failing A* tests (typed grid, fixed-point costs) and implement `src/sim/pathfinding.ts` (existing float A* tests kept as base)
+- [x] T020a [P] Replace the A* open list with a typed binary heap `src/sim/nodeHeap.ts` (tests in `tests/unit/nodeHeap.test.ts`, `tests/unit/pathfindingHeap.test.ts`)
 - [ ] T021 [P] Failing determinism/replay test (record commands, replay, compare hash) in `tests/integration/replay.test.ts`
 - [ ] T022 Implement `src/sim/hash.ts` and make T021 pass
 - [ ] T023 [P] Web worker host `src/worker/sim.worker.ts` + `src/game/simClient.ts` with message protocol (contracts/sim-api.md) and snapshot interpolation tests in `tests/unit/interp.test.ts`
@@ -51,7 +52,7 @@
 - [ ] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start)
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
 - [ ] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
-- [ ] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
+- [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
 - [ ] T039 [US1] Scene, snapshot sync, interpolation in `src/render/scene.ts`; loop in `src/game/loop.ts`
 - [ ] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts`
 
