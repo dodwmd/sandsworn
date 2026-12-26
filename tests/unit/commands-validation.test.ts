@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command } from "../../src/sim/commands";
+import { withInherited } from "./support/withInherited";
 import { validateCommand } from "../../src/sim/validation";
 import { spawnEntity } from "../../src/sim/world";
 import { makeSim, rejections } from "./sim-fixture";
@@ -161,9 +162,9 @@ describe("replay log content", () => {
 
   it("rejects fields inherited from the prototype", () => {
     const { sim, mine } = makeSim();
-    const inherited = Object.assign(Object.create({ unitIds: [mine] }) as object, { type: "stop" });
+    const inherited = withInherited({ type: "stop" }, { unitIds: [mine] });
     expect(rejections(sim, inherited, 0)).toEqual(["malformedCommand"]);
-    const inheritedType = Object.create({ type: "stop", unitIds: [mine] }) as object;
+    const inheritedType = withInherited({}, { type: "stop", unitIds: [mine] });
     expect(rejections(sim, inheritedType, 0)).toEqual(["unknownCommand"]);
   });
 

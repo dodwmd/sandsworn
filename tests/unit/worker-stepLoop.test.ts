@@ -114,4 +114,13 @@ describe("FixedStepLoop", () => {
     });
     expect(totals).toEqual([4, 4, 4, 4]);
   });
+
+  it("ignores resume while running so spam does not lose elapsed time", () => {
+    const { loop, clock, steps } = makeLoop();
+    clock.advance(25);
+    loop.resume();
+    clock.advance(25);
+    loop.wake();
+    expect(steps()).toBe(1);
+  });
 });

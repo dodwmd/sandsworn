@@ -49,5 +49,9 @@ interface ErrorMessage {
   readonly message: string;
 }
 
-export type ClientMessage = InitMessage | CommandsMessage;
+export type ControlMessage =
+  | { readonly type: "control"; readonly action: "pause" | "resume" }
+  | { readonly type: "control"; readonly action: "speed"; readonly value: number };
+
+export type ClientMessage = InitMessage | CommandsMessage | ControlMessage;
 export type ServerMessage = SnapshotMessage | ErrorMessage;
