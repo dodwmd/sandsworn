@@ -59,9 +59,14 @@ export class Sim {
 
   private applyQueuedCommands(): void {
     for (const { player, command, rejection } of this.queue.drain()) {
-      const reason = rejection ?? validateCommand(this.world, command, player);
-      if (reason) this.world.events.push({ type: "commandRejected", reason, player });
-      else this.applied.push({ tick: this.world.tick, player, command: command as Command });
+      const verdict = rejection
+        ? { reason: rejection }
+        : validateCommand(this.world, command, player);
+      if ("reason" in verdict) {
+        this.world.events.push({ type: "commandRejected", reason: verdict.reason, player });
+      } else {
+        this.applied.push({ tick: this.world.tick, player, command: verdict.command });
+      }
     }
   }
 }

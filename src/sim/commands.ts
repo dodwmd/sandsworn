@@ -1,19 +1,6 @@
-export type Command =
-  | { type: "move"; unitIds: number[]; x: number; y: number }
-  | { type: "attack"; unitIds: number[]; targetId: number }
-  | { type: "attackMove"; unitIds: number[]; x: number; y: number }
-  | { type: "holdPosition"; unitIds: number[] }
-  | { type: "stop"; unitIds: number[] }
-  | { type: "harvest"; unitIds: number[]; x: number; y: number }
-  | { type: "queueStructure"; player: number; structureId: number }
-  | { type: "placeStructure"; player: number; structureId: number; x: number; y: number }
-  | { type: "placeSlab"; player: number; x: number; y: number }
-  | { type: "queueUnit"; player: number; producerId: number; unitId: number }
-  | { type: "cancelQueue"; player: number; itemId: number }
-  | { type: "liftPickup"; lifterId: number; targetId: number }
-  | { type: "liftDrop"; lifterId: number; x: number; y: number }
-  | { type: "setRally"; producerId: number; x: number; y: number }
-  | { type: "sell"; structureId: number };
+import type { Command } from "./command-schema";
+
+export type { Command };
 
 export type RejectReason =
   | "unknownUnit"
