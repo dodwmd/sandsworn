@@ -17,6 +17,7 @@ import { defs, FORT, HALL, HUT, SCOUT } from "./support/fogFixture";
 
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
+  { id: 1, factionId: "b", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
 ];
 
 const WIDTH = 20;
@@ -214,8 +215,9 @@ describe("storm system damage", () => {
     const r = rig([everywhere]);
     const wild = r.unit(5, 5, 100, -1);
     const mine = r.unit(6, 5);
+    const enemy = r.unit(7, 5, 100, 1);
     r.run(11);
-    expect([r.hp(wild), r.hp(mine)]).toEqual([100, 93]);
+    expect([r.hp(wild), r.hp(mine), r.hp(enemy)]).toEqual([100, 93, 93]);
   });
 
   it("reads the unit's cell by flooring its fractional position", () => {
