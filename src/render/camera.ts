@@ -38,7 +38,7 @@ export interface RtsCamera {
 function syncCamera(rts: RtsCamera): void {
   const { camera, state } = rts;
   camera.target.set(state.targetX, 0, state.targetZ);
-  camera.alpha = -Math.PI / 2 - state.rotation;
+  camera.alpha = Math.PI / 2 - state.rotation;
   camera.beta = TILT;
   camera.radius = state.zoom;
 }

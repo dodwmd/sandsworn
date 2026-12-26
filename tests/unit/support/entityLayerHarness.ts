@@ -1,5 +1,6 @@
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Scene } from "@babylonjs/core/scene";
+import type { Scene } from "@babylonjs/core/scene";
+import { createRenderScene } from "../../../src/render/renderScene";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import {
@@ -21,7 +22,7 @@ const layers: EntityLayer[] = [];
 function makeScene(): Scene {
   const engine = new NullEngine();
   engines.push(engine);
-  return new Scene(engine);
+  return createRenderScene(engine);
 }
 
 export function setup(): { scene: Scene; layer: EntityLayer } {

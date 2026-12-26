@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Scene } from "@babylonjs/core/scene";
+import type { Scene } from "@babylonjs/core/scene";
+import { createRenderScene } from "../../src/render/renderScene";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { buildTerrainGeometry, SLAB_COLOR } from "../../src/render/terrainData";
 import { createTerrainMesh, updateSlabs } from "../../src/render/terrain";
@@ -11,7 +12,7 @@ const engines: NullEngine[] = [];
 function makeScene(): Scene {
   const engine = new NullEngine();
   engines.push(engine);
-  return new Scene(engine);
+  return createRenderScene(engine);
 }
 
 afterEach(() => {

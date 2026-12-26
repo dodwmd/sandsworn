@@ -3,7 +3,8 @@ import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { Scene } from "@babylonjs/core/scene";
+import type { Scene } from "@babylonjs/core/scene";
+import { createRenderScene } from "./renderScene";
 import { bindCameraInput, createRtsCamera, type RtsCamera } from "./camera";
 import { createTerrainMesh, updateSlabs } from "./terrain";
 import { buildTerrainGeometry } from "./terrainData";
@@ -80,7 +81,7 @@ function disposeAfterFailure(scene: Scene): void {
 
 export function createGameScene(options: GameSceneOptions): GameScene {
   assertMapSize(options.width, options.height);
-  const scene = new Scene(options.engine);
+  const scene = createRenderScene(options.engine);
   try {
     return assembleScene(options, scene);
   } catch (error) {
