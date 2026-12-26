@@ -95,25 +95,15 @@ describe("rts camera", () => {
   it.each([
     ["KeyD", { right: 0, forward: 1 }],
     ["KeyW", { right: 1, forward: 0 }],
-  ])("keeps key %s plus a perpendicular edge input at 45 degrees", (code, edge) => {
+    ["KeyD", { right: 1, forward: 1 }],
+    ["KeyW", { right: 1, forward: 1 }],
+  ])("keeps key %s plus edge input %j at 45 degrees", (code, edge) => {
     const rts = make();
     const { zoom } = rts.state;
     stepCamera(rts, new Set([code]), 0.1, edge);
     const dx = rts.state.targetX - 32;
     const dz = rts.state.targetZ - 24;
     expect(dx).toBeGreaterThan(0);
-    expect(dx).toBeCloseTo(dz);
-    expect(Math.hypot(dx, dz)).toBeCloseTo(PAN_SPEED_PER_ZOOM * zoom * 0.1);
-  });
-  it.each([
-    ["KeyD", { right: 1, forward: 1 }],
-    ["KeyW", { right: 1, forward: 1 }],
-  ])("keeps key %s plus a diagonal edge input at 45 degrees", (code, edge) => {
-    const rts = make();
-    const { zoom } = rts.state;
-    stepCamera(rts, new Set([code]), 0.1, edge);
-    const dx = rts.state.targetX - 32;
-    const dz = rts.state.targetZ - 24;
     expect(dx).toBeCloseTo(dz);
     expect(Math.hypot(dx, dz)).toBeCloseTo(PAN_SPEED_PER_ZOOM * zoom * 0.1);
   });
