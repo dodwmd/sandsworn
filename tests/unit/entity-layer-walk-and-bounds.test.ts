@@ -31,8 +31,9 @@ describe("entity layer culling and bounds", () => {
   it("tracks an entity moved across two syncs in the instance buffer and bounds", () => {
     const { scene, layer } = setup();
     layer.sync(tank(10, 10), 0);
-    layer.sync(tank(20, 5), 1);
     const mesh = byName(scene, "entity-tank");
+    expect(translationOf(mesh, 0)).toEqual([10, 0, 10]);
+    layer.sync(tank(20, 5), 1);
     expect(translationOf(mesh, 0)).toEqual([20, 0, 5]);
     const { minimum, maximum } = mesh.getBoundingInfo().boundingBox;
     for (const v of [...minimum.asArray(), ...maximum.asArray()])
@@ -43,6 +44,17 @@ describe("entity layer culling and bounds", () => {
     expect(world.minimumWorld.z).toBeLessThanOrEqual(5);
     expect(world.maximumWorld.z).toBeGreaterThanOrEqual(5);
     expect(world.minimumWorld.x).toBeGreaterThan(10);
+  });
+
+  it("reads the raw matrix buffer because the public world matrix cache goes stale", () => {
+    const { scene, layer } = setup();
+    layer.sync(tank(10, 10), 0);
+    const mesh = byName(scene, "entity-tank");
+    const cached = mesh.thinInstanceGetWorldMatrices();
+    expect(cached[0]?.getTranslation().asArray()).toEqual([10, 0, 10]);
+    layer.sync(tank(20, 5), 1);
+    expect(mesh.thinInstanceGetWorldMatrices()[0]?.getTranslation().asArray()).toEqual([10, 0, 10]);
+    expect(translationOf(mesh, 0)).toEqual([20, 0, 5]);
   });
 
   function lookFrom(scene: Scene, target: Vector3): void {

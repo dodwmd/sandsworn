@@ -44,23 +44,31 @@ function assertAligned(entities: RenderEntities): void {
 }
 
 interface Group {
-  readonly kind: MeshKind;
+  readonly batch: EntityBatch;
   count: number;
+  cursor: number;
+}
+
+interface Grouping {
+  readonly groups: Map<string, Group>;
+  readonly groupOf: Group[];
 }
 
 function groupByKey(
   entities: RenderEntities,
   keyAt: (index: number) => string,
-  kindAt: (index: number) => MeshKind,
-): Map<string, Group> {
+  batchAt: (index: number) => EntityBatch,
+): Grouping {
   const groups = new Map<string, Group>();
+  const groupOf: Group[] = [];
   for (let i = 0; i < entities.id.length; i++) {
     const key = keyAt(i);
-    const group = groups.get(key) ?? { kind: kindAt(i), count: 0 };
+    const group = groups.get(key) ?? { batch: batchAt(i), count: 0, cursor: 0 };
     group.count++;
     groups.set(key, group);
+    groupOf.push(group);
   }
-  return groups;
+  return { groups, groupOf };
 }
 
 /**
@@ -94,30 +102,13 @@ export function createEntityLayer(
     return created;
   }
 
-  function reserveTargets(groups: Map<string, Group>): Map<string, EntityBatch> {
-    const targets = new Map<string, EntityBatch>();
-    for (const [key, group] of groups) {
-      const batch = batchFor(key, group.kind);
-      reserve(batch, group.count);
-      targets.set(key, batch);
-    }
-    return targets;
-  }
-
-  function writeEntities(
-    entities: RenderEntities,
-    keyAt: (index: number) => string,
-    targets: Map<string, EntityBatch>,
-  ): void {
-    const cursors = new Map<string, number>();
+  function writeEntities(entities: RenderEntities, { groups, groupOf }: Grouping): void {
+    for (const group of groups.values()) reserve(group.batch, group.count);
     for (let i = 0; i < entities.id.length; i++) {
-      const key = keyAt(i);
-      const batch = targets.get(key);
-      if (!batch) continue;
-      const slot = cursors.get(key) ?? 0;
-      cursors.set(key, slot + 1);
-      placeInstance(batch, slot, entities.x[i], entities.y[i]);
-      tintInstance(batch, slot, entities.owner[i]);
+      const group = groupOf[i];
+      const slot = group.cursor++;
+      placeInstance(group.batch, slot, entities.x[i], entities.y[i]);
+      tintInstance(group.batch, slot, entities.owner[i]);
     }
   }
 
@@ -126,9 +117,10 @@ export function createEntityLayer(
       assertAligned(entities);
       const kindAt = (i: number): MeshKind => kindOf(entities.kind[i]);
       const keyAt = (i: number): string => batchKey(kindAt(i), entities.moving[i]);
-      const groups = groupByKey(entities, keyAt, kindAt);
-      writeEntities(entities, keyAt, reserveTargets(groups));
-      for (const [key, batch] of batches) commitBatch(batch, groups.get(key)?.count ?? 0);
+      const batchAt = (i: number): EntityBatch => batchFor(keyAt(i), kindAt(i));
+      const grouping = groupByKey(entities, keyAt, batchAt);
+      writeEntities(entities, grouping);
+      for (const [key, batch] of batches) commitBatch(batch, grouping.groups.get(key)?.count ?? 0);
       const walking = batches.get(WALKING);
       if (walking) animate(walking, tick);
     },
