@@ -185,6 +185,32 @@ describe("harvest command", () => {
     expect(stateOf(sim, harvester)).toBe(HarvestState.ToGlint);
   });
 
+  it("keeps mining while one unit short of capacity", () => {
+    const { sim, harvester } = scene();
+    sim.world.store.cargo[harvester] = CAPACITY - 1;
+    order(sim, [harvester]);
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.ToGlint);
+  });
+
+  it("takes a single unit home when no glint is left", () => {
+    const { sim, harvester } = scene(0);
+    sim.world.store.cargo[harvester] = 1;
+    order(sim, [harvester]);
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
+  });
+
+  it("picks the glint with the smaller straight-line distance", () => {
+    const sim = makeEconomySim();
+    sim.world.grid.setGlint(5, 0, 50);
+    sim.world.grid.setGlint(3, 3, 50);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [20, 20]);
+    order(sim, [harvester], 0, 0);
+    sim.step();
+    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([3, 3]);
+  });
+
   it("starts moving on the tick the command is applied", () => {
     const { sim, harvester } = scene();
     order(sim, [harvester]);

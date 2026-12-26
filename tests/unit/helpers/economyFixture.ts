@@ -54,6 +54,7 @@ export function tablesFor(harvest: Harvest = { capacity: CAPACITY, rate: RATE })
     factions: new Map(),
     structures: byId([
       structure("refinery", {
+        footprint: { w: 3, h: 2 },
         function: "refinery",
         refine: { unloadRate: UNLOAD_RATE, creditsPerUnit: CREDITS_PER_UNIT },
       }),
@@ -76,6 +77,7 @@ export const TURRET_DEF = indexOf(DEFS.structure("turret"));
 export const HARVESTER_DEF = indexOf(DEFS.unit("harvester"));
 export const TANK_DEF = indexOf(DEFS.unit("tank"));
 const STRUCTURE_COUNT = TABLES.structures.size;
+export const DEF_COUNT = STRUCTURE_COUNT + TABLES.units.size;
 
 const players = (): Player[] => [
   { id: 0, factionId: "a", supplies: 100, powerProduced: 0, powerUsed: 0, isAI: false },

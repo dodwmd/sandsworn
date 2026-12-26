@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HarvestState } from "../../src/sim/harvestState";
+import { Order } from "../../src/sim/orderState";
 import { fromInt, toInt } from "../../src/sim/fixed";
 import {
   CAPACITY,
@@ -15,7 +16,7 @@ import {
 
 const approaches: [string, [number, number], [number, number]][] = [
   ["left", [2, 2], [9, 2]],
-  ["right", [20, 2], [12, 2]],
+  ["right", [20, 2], [13, 2]],
   ["above", [10, 0], [10, 1]],
   ["below", [10, 12], [10, 4]],
 ];
@@ -37,7 +38,7 @@ describe("docking at the refinery footprint", () => {
 
   it.each([
     ["west", [8, 2]],
-    ["east", [13, 2]],
+    ["east", [14, 2]],
     ["north", [10, 0]],
     ["south", [10, 5]],
   ] as const)("does not dock from one tile too far %s", (_name, far) => {
@@ -48,6 +49,20 @@ describe("docking at the refinery footprint", () => {
     order(sim, [harvester], 0, 0);
     runTicks(sim, 3);
     expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
+  });
+
+  it("docks and stops moving even when the order still has steps left", () => {
+    const sim = makeEconomySim({ movement: false });
+    spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    sim.world.store.cargo[harvester] = CAPACITY;
+    order(sim, [harvester], 0, 0);
+    sim.step();
+    expect(sim.world.store.order[harvester]).toBe(Order.Move);
+    sim.world.store.x[harvester] = fromInt(9);
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Unloading);
+    expect(sim.world.store.order[harvester]).toBe(Order.Idle);
   });
 
   it("really walks to the refinery and unloads", () => {

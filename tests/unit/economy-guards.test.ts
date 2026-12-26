@@ -63,6 +63,33 @@ describe("mining needs the harvester at its cell", () => {
   });
 });
 
+describe("a full harvester that is mining", () => {
+  it("heads home exactly when cargo reaches capacity", () => {
+    const { sim, harvester } = scene();
+    forceMining(sim, harvester);
+    sim.world.store.x[harvester] = fromInt(6);
+    sim.world.store.y[harvester] = fromInt(2);
+    sim.world.store.cargo[harvester] = CAPACITY;
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
+    expect(sim.world.grid.glint(6, 2)).toBe(1000);
+  });
+});
+
+describe("a full harvester whose cell ran dry", () => {
+  it("still goes home instead of looking for another cell", () => {
+    const { sim, harvester } = scene();
+    sim.world.grid.setGlint(14, 14, 50);
+    forceMining(sim, harvester);
+    sim.world.grid.setGlint(6, 2, 0);
+    sim.world.store.x[harvester] = fromInt(6);
+    sim.world.store.y[harvester] = fromInt(2);
+    sim.world.store.cargo[harvester] = CAPACITY;
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
+  });
+});
+
 describe("unloading needs the harvester at the refinery", () => {
   it("pays nothing when moved away and returns to the refinery", () => {
     const { sim, harvester, refinery } = scene();

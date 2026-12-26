@@ -160,3 +160,26 @@ describe("a harvester parked in a corridor", () => {
     expect(sim.world.grid.glint(22, 4)).toBeLessThan(100);
   });
 });
+
+describe("system order", () => {
+  it("sees an unreachable goal in the same tick the mover gives up", () => {
+    const sim = makeEconomySim();
+    sim.world.grid.setGlint(20, 5, 100);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [5, 5]);
+    for (const [dx, dy] of [
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [-1, 0],
+      [1, 0],
+      [-1, 1],
+      [0, 1],
+      [1, 1],
+    ]) {
+      sim.world.store.order[spawnAt(sim, TANK_DEF, 1, [5 + dx, 5 + dy])] = Order.Hold;
+    }
+    order(sim, [harvester], 20, 5);
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
+  });
+});
