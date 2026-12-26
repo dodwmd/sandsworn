@@ -64,15 +64,15 @@ const MAX_PARAGRAPH_LENGTH = 400;
 
 type Beat = (typeof beats)[number];
 
-const typedBeats: ScreenBeat[] = beats;
-
 const APOSTROPHES = /[\u2018\u2019]/g;
+const COMBINING_MARKS = /\p{M}/gu;
 const NON_LETTER_RUNS = /[^a-z]+/g;
 
 function normalise(parts: readonly string[]): string {
   return parts
     .join(" ")
     .normalize("NFKD")
+    .replace(COMBINING_MARKS, "")
     .toLowerCase()
     .replace(APOSTROPHES, "'")
     .replace(NON_LETTER_RUNS, " ")
@@ -166,6 +166,11 @@ describe("level-01 story beats", () => {
     expect(findFranchiseTerms(["Muad\u2019dib"])).toContain("muad'dib");
   });
 
+  it("catches accented spellings", () => {
+    expect(findFranchiseTerms(["Atr\u00e9ides"])).toContain("atreides");
+    expect(findFranchiseTerms(["Harkonnen\u0301"])).toContain("harkonnen");
+  });
+
   it("catches spacing and hyphen variants", () => {
     expect(findFranchiseTerms(["shai hulud"])).toContain("shai-hulud");
     expect(findFranchiseTerms(["Shai   Hulud"])).toContain("shai-hulud");
@@ -189,7 +194,7 @@ describe("level-01 story beats", () => {
   });
 
   it("is assignable to the screen beat shape", () => {
-    expectTypeOf(typedBeats).toEqualTypeOf<ScreenBeat[]>();
+    expectTypeOf(beats).toExtend<ScreenBeat[]>();
   });
 
   it("derives each id from level, faction and kind", () => {
