@@ -103,7 +103,7 @@ function sustainedLevel(adsr: Adsr, time: number): number {
 function envelopeAt(adsr: Adsr, duration: number, time: number): number {
   const releaseStart = duration - adsr.release;
   if (time < releaseStart) return sustainedLevel(adsr, time);
-  const fade = Math.max(0, (duration - time) / adsr.release);
+  const fade = (duration - time) / adsr.release;
   return sustainedLevel(adsr, releaseStart) * fade;
 }
 

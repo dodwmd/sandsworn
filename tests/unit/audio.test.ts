@@ -39,6 +39,34 @@ const GOLDEN: Golden[] = [
     sum: -0.0147,
   },
   {
+    id: "unit-ready",
+    sampleRate: 8000,
+    points: [
+      [1, -0.00365],
+      [7, -0.0104],
+      [40, 0.06943],
+      [100, -0.20005],
+      [200, -0.0228],
+      [2398, 0.00008],
+    ],
+    absoluteSum: 202.8475,
+    sum: 2.0902,
+  },
+  {
+    id: "wyrm-warning",
+    sampleRate: 8000,
+    points: [
+      [1, -0.00072],
+      [7, -0.00431],
+      [40, -0.00235],
+      [100, -0.05491],
+      [200, -0.07438],
+      [9598, 0.0002],
+    ],
+    absoluteSum: 1991.7427,
+    sum: -1.5291,
+  },
+  {
     id: "explosion",
     sampleRate: 8000,
     points: [
@@ -102,7 +130,7 @@ describe("renderCue", () => {
   );
 
   it("throws for unknown ids", () => {
-    expect(() => renderCue("nope", SAMPLE_RATE)).toThrow();
+    expect(() => renderCue("nope", SAMPLE_RATE)).toThrow("Unknown audio cue");
   });
 });
 
