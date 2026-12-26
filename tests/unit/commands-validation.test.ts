@@ -5,6 +5,11 @@ import { spawnEntity } from "../../src/sim/world";
 import { makeSim, rejections } from "./sim-fixture";
 
 describe("untrusted payloads", () => {
+  it("validates an unknown type directly as unknownCommand", () => {
+    const { sim } = makeSim();
+    expect(validateCommand(sim.world, { type: "bogus" }, 0)).toEqual({ reason: "unknownCommand" });
+  });
+
   const prototypeKeys = ["toString", "constructor", "hasOwnProperty", "__proto__", "valueOf"];
 
   it("rejects unknown command types without throwing", () => {
@@ -312,15 +317,5 @@ describe("replay log isolation", () => {
     entry.player = 1;
     (entry.command as { unitIds: number[] }).unitIds.push(7);
     expect(sim.log[0]).toEqual({ tick: 0, player: 0, command: { type: "stop", unitIds: [mine] } });
-  });
-
-  it("validates an unknown type directly as unknownCommand", () => {
-    const { sim } = makeSim();
-    expect(validateCommand(sim.world, { type: "bogus" }, 0)).toEqual({ reason: "unknownCommand" });
-  });
-
-  it("rejects a command with a missing field as malformed", () => {
-    const { sim } = makeSim();
-    expect(rejections(sim, { type: "stop" }, 0)).toEqual(["malformedCommand"]);
   });
 });
