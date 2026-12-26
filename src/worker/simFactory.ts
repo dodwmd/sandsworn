@@ -2,7 +2,7 @@ import { rawGameContent } from "../data/content";
 import { loadGameData, type GameData } from "../data/loader";
 import type { LevelDef } from "../data/schema";
 import type { InitMessage } from "../game/protocol";
-import { installGameSystems } from "./gameSystems";
+import { installGameSystems } from "../sim/gameSystems";
 import { Sim } from "../sim/tick";
 import { createWorld, type Player } from "../sim/world";
 

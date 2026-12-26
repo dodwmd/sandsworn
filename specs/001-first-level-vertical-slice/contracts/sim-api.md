@@ -11,6 +11,7 @@ hashWorld(world)              -> string        (8 hex digits, FNV-1a over tick, 
 ```
 
 - `sim.systems` run in order after commands; `sim.handlers` run in order for every validated command and the first rejection wins (nothing a handler does before accepting may change state, because a rejected command is not logged). Systems and features register handlers rather than editing the tick.
+- Canonical game system order, installed by `installGameSystems` (`src/sim/gameSystems.ts`): movement, then production; fog is the Sim-owned layer (`attachFog`) and updates after all systems. Movement runs first so a unit completed by production spawns onto the tiles left after this tick's movement (a unit parked on the exit cell that is ordered away is gone before the spawn). The order is observable in world hashes; changing it changes replay hashes. Systems added later (economy) take a pinned position relative to these two.
 - Entity positions are 16.16 fixed point (`fromInt`, `toInt`). Entity `def` indexes come from the single `createDefLookup` registry: structures in data order, then units in data order (see data-model.md).
 - A LevelDef-to-WorldInit adapter lands with the level loader (T012).
 - Render and UI never mutate `World`; they call `submit`.
