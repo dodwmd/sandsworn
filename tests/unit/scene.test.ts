@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as TerrainModule from "../../src/render/terrain";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Scene } from "@babylonjs/core/scene";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { createGameScene, type GameScene, type GameSceneOptions } from "../../src/render/scene";
 import { bindResize, startRenderLoop } from "../../src/render/loop";
@@ -117,6 +118,15 @@ describe("game scene", () => {
     expect(game.scene.lights.map((l) => l.getClassName())).toEqual(["HemisphericLight"]);
   });
 
+  it("exposes the sun light, which belongs to the scene and is disposed with it", () => {
+    const { game } = makeGame();
+    expect(game.scene.lights).toEqual([game.light]);
+    expect(game.light.direction.asArray()).toEqual([0.3, 1, 0.2]);
+    expect(game.light.intensity).toBe(1);
+    game.dispose();
+    expect(game.light.isDisposed()).toBe(true);
+  });
+
   it("changes colours in place through setSlabs", () => {
     const { game } = makeGame();
     const before = game.terrain.getVertexBuffer(VertexBuffer.ColorKind);
@@ -223,6 +233,24 @@ describe("game scene", () => {
     const engine = makeEngine();
     expect(() => createGameScene(optionsFor(engine))).toThrow("terrain failed");
     expect(engine.scenes).toHaveLength(0);
+  });
+
+  it("rethrows the original error when scene cleanup also throws", () => {
+    vi.stubGlobal("window", new EventTarget());
+    terrainFault.active = true;
+    const engine = makeEngine();
+    const dispose = vi.spyOn(Scene.prototype, "dispose").mockImplementation(() => {
+      throw new Error("dispose failed");
+    });
+    try {
+      expect(() => createGameScene(optionsFor(engine))).toThrow("terrain failed");
+      expect(dispose).toHaveBeenCalledTimes(1);
+    } finally {
+      dispose.mockRestore();
+      engine.scenes.slice().forEach((scene) => {
+        scene.dispose();
+      });
+    }
   });
 
   it("throws when arrays do not match the size without leaking a scene", () => {

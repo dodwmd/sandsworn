@@ -22,6 +22,7 @@ export interface GameScene {
   readonly rts: RtsCamera;
   readonly camera: ArcRotateCamera;
   readonly terrain: Mesh;
+  readonly light: HemisphericLight;
   setSlabs(terrain: Uint8Array, slab: Uint8Array): void;
   dispose(): void;
 }
@@ -41,7 +42,7 @@ function createSun(scene: Scene): HemisphericLight {
 function assembleScene(options: GameSceneOptions, scene: Scene): GameScene {
   const { canvas, width, height, terrain, slab } = options;
   const geometry = buildTerrainGeometry(width, height, terrain, slab);
-  createSun(scene);
+  const light = createSun(scene);
   const rts = createRtsCamera(scene, { width, height });
   const mesh = createTerrainMesh(scene, geometry);
   const unbindInput = bindCameraInput(rts, canvas);
@@ -51,6 +52,7 @@ function assembleScene(options: GameSceneOptions, scene: Scene): GameScene {
     rts,
     camera: rts.camera,
     terrain: mesh,
+    light,
     setSlabs: (nextTerrain, nextSlab) => {
       if (disposed) throw new Error("scene disposed");
       updateSlabs(mesh, nextTerrain, nextSlab);
@@ -64,13 +66,22 @@ function assembleScene(options: GameSceneOptions, scene: Scene): GameScene {
   };
 }
 
+function disposeAfterFailure(scene: Scene): boolean {
+  try {
+    scene.dispose();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function createGameScene(options: GameSceneOptions): GameScene {
   assertMapSize(options.width, options.height);
   const scene = new Scene(options.engine);
   try {
     return assembleScene(options, scene);
   } catch (error) {
-    scene.dispose();
+    disposeAfterFailure(scene);
     throw error;
   }
 }
