@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command } from "../../src/sim/commands";
-import { MAX_DEF_ID_LENGTH } from "../../src/sim/def-id";
+import { MAX_DEF_ID_LENGTH } from "../../src/shared/def-id";
 import { makeSim, rejections } from "./sim-fixture";
 
 const defFields: { name: string; build: (value: unknown, mine: number) => unknown }[] = [
