@@ -1,4 +1,6 @@
 import { CommandQueue, type Command, type LoggedCommand } from "./commands";
+import { createMovementSystem } from "./movement";
+import { applyOrder } from "./orders";
 import { sanitizeCommand } from "./sanitize";
 import { validateCommand } from "./validation";
 import { drainEvents, type SimEvent, type World } from "./world";
@@ -21,7 +23,12 @@ export class Sim {
   private readonly queue = new CommandQueue();
   private readonly applied: LoggedCommand[] = [];
 
-  constructor(readonly world: World) {}
+  constructor(
+    readonly world: World,
+    unitSpeeds?: Int32Array,
+  ) {
+    if (unitSpeeds) this.systems.push(createMovementSystem(unitSpeeds));
+  }
 
   get log(): LoggedCommand[] {
     return structuredClone(this.applied);
@@ -66,6 +73,7 @@ export class Sim {
         this.world.events.push({ type: "commandRejected", reason: verdict.reason, player });
       } else {
         this.applied.push({ tick: this.world.tick, player, command: verdict.command });
+        applyOrder(this.world, verdict.command);
       }
     }
   }

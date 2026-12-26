@@ -17,6 +17,9 @@ export class EntityStore {
   readonly cargo: Int32Array;
   readonly state: Uint8Array;
   readonly timer: Int32Array;
+  readonly stepping: Uint8Array;
+  readonly blockedTicks: Uint8Array;
+  readonly repaths: Uint8Array;
 
   private readonly resetFields: NumericArray[];
   private readonly freeIds: number[] = [];
@@ -39,6 +42,9 @@ export class EntityStore {
     this.cargo = new Int32Array(capacity);
     this.state = new Uint8Array(capacity);
     this.timer = new Int32Array(capacity);
+    this.stepping = new Uint8Array(capacity);
+    this.blockedTicks = new Uint8Array(capacity);
+    this.repaths = new Uint8Array(capacity);
     this.resetFields = [
       this.def,
       this.kind,
@@ -53,6 +59,9 @@ export class EntityStore {
       this.cargo,
       this.state,
       this.timer,
+      this.stepping,
+      this.blockedTicks,
+      this.repaths,
     ];
   }
 

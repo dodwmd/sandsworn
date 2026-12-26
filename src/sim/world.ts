@@ -1,5 +1,6 @@
 import type { RejectReason } from "./commands";
 import { EntityStore } from "./entities";
+import { PathStore } from "./pathStore";
 import { Rng } from "./rng";
 import { Grid, type Terrain } from "./terrain";
 
@@ -43,6 +44,7 @@ export interface EntitySpawn {
 export interface World {
   grid: Grid;
   store: EntityStore;
+  paths: PathStore;
   players: Player[];
   tick: number;
   rngState: number;
@@ -64,6 +66,7 @@ export function createWorld(init: WorldInit): World {
   return {
     grid,
     store: new EntityStore(ENTITY_CAPACITY),
+    paths: new PathStore(ENTITY_CAPACITY, init.width),
     players: init.players.map((player) => ({ ...player })),
     tick: 0,
     rngState: new Rng(init.seed).state,
@@ -84,6 +87,7 @@ export function spawnEntity(world: World, spawn: EntitySpawn): number {
 
 export function despawnEntity(world: World, id: number): void {
   world.store.free(id);
+  world.paths.clear(id);
 }
 
 export function drainEvents(world: World): SimEvent[] {
