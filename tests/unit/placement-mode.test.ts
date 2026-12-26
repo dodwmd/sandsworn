@@ -182,6 +182,38 @@ describe("PlacementMode hover failures", () => {
   });
 });
 
+describe("PlacementMode confirm revalidation failures", () => {
+  const throwing: PlacementArea = {
+    width: 12,
+    height: 9,
+    isValid: () => {
+      throw new Error("boom");
+    },
+  };
+
+  it("clears the hover when the area throws at confirm", () => {
+    const mode = new PlacementMode(3);
+    mode.enterSlab();
+    mode.hover(1, 1, open);
+    expect(() => mode.confirm(throwing)).toThrow("boom");
+    expect(mode.ghost).toEqual([]);
+    expect(mode.state).toEqual({ kind: "placingSlab" });
+    expect(mode.confirm(open)).toBeUndefined();
+  });
+
+  it("revalidates against the confirm area when its size differs", () => {
+    const mode = new PlacementMode(3);
+    mode.enterSlab();
+    mode.hover(10, 8, open);
+    expect(mode.ghost.every((cell) => cell.valid)).toBe(true);
+    const small: PlacementArea = { width: 5, height: 5, isValid: () => true };
+    expect(mode.confirm(small)).toBeUndefined();
+    expect(mode.ghost.length).toBeGreaterThan(0);
+    expect(mode.ghost.every((cell) => !cell.valid)).toBe(true);
+    expect(mode.state).toEqual({ kind: "placingSlab" });
+  });
+});
+
 describe("PlacementMode non-integer coordinates", () => {
   it.each([2.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
     "rejects slab x %s",
@@ -216,7 +248,10 @@ describe("PlacementMode non-integer coordinates", () => {
     const mode = new PlacementMode(3);
     mode.enterSlab();
     mode.hover(-0, -0, open);
-    expect(mode.confirm(open)).toMatchObject({ type: "placeSlab" });
+    const command = mode.confirm(open);
+    expect(command).toMatchObject({ type: "placeSlab", x: 0, y: 0 });
+    expect(Object.is(command && "x" in command ? command.x : 1, 0)).toBe(true);
+    expect(Object.is(command && "y" in command ? command.y : 1, 0)).toBe(true);
   });
 
   it("returns to idle only for structures", () => {

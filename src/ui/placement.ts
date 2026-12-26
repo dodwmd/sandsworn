@@ -32,6 +32,8 @@ interface Hover {
 const SLAB_FOOTPRINT: GhostFootprint = { w: 1, h: 1 };
 const IDLE: PlacementState = { kind: "idle" };
 
+const normaliseZero = (n: number): number => n + 0;
+
 export class PlacementMode {
   private current: PlacementState = IDLE;
   private footprint: GhostFootprint = SLAB_FOOTPRINT;
@@ -57,25 +59,25 @@ export class PlacementMode {
 
   hover(x: number, y: number, area: PlacementArea): void {
     if (this.current.kind === "idle") return;
-    this.hovered = undefined;
-    this.hovered = { x, y, cells: ghostCells(area, this.footprint, x, y) };
+    this.revalidate(x, y, area);
   }
 
   confirm(area: PlacementArea): PlacementCommand | undefined {
     const { hovered, current } = this;
-    const cells = hovered ? ghostCells(area, this.footprint, hovered.x, hovered.y) : [];
-    if (hovered) this.hovered = { ...hovered, cells };
-    const command =
-      hovered && current.kind !== "idle" && ghostIsValid(cells)
-        ? this.buildCommand(current, hovered)
-        : undefined;
-    if (command && current.kind === "placingStructure") this.cancel();
-    return command;
+    if (hovered && current.kind !== "idle") this.revalidate(hovered.x, hovered.y, area);
+    const placeable = hovered && current.kind !== "idle" && ghostIsValid(this.ghost);
+    return placeable ? this.commit(current, hovered) : undefined;
   }
 
   cancel(): void {
     this.current = IDLE;
     this.hovered = undefined;
+  }
+
+  private commit(state: ActiveState, hover: Hover): PlacementCommand {
+    const command = this.buildCommand(state, hover);
+    if (state.kind === "placingStructure") this.cancel();
+    return command;
   }
 
   private buildCommand(state: ActiveState, hover: Hover): PlacementCommand {
@@ -90,6 +92,12 @@ export class PlacementMode {
 
   private slabCommand({ x, y }: Hover): PlacementCommand {
     return { type: "placeSlab", player: this.player, x, y };
+  }
+
+  private revalidate(x: number, y: number, area: PlacementArea): void {
+    this.hovered = undefined;
+    const cells = ghostCells(area, this.footprint, x, y);
+    this.hovered = { x: normaliseZero(x), y: normaliseZero(y), cells };
   }
 
   private begin(state: PlacementState, footprint: GhostFootprint): void {
