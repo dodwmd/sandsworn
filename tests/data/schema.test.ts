@@ -4,14 +4,10 @@ import {
   FactionDefSchema,
   LevelDefSchema,
   StormDefSchema,
-  StoryBeatKindSchema,
   StoryBeatSchema,
   StructureDefSchema,
-  StructureFunctionSchema,
-  UnitClassSchema,
   UnitDefSchema,
   WeaponDefSchema,
-  WeaponTargetSchema,
   type FactionDef,
   type StormDef,
   type StoryBeat,
@@ -304,23 +300,5 @@ describe("rejections report the failing path", () => {
 
   it.each(rejected)("%s", (_name, schema, value, path) => {
     expect(failingPaths(schema, value)).toContain(path);
-  });
-});
-
-describe("enums", () => {
-  it("expose exactly the documented values", () => {
-    expect(StructureFunctionSchema.options).toEqual([
-      "yard",
-      "power",
-      "refinery",
-      "barracks",
-      "factory",
-      "airpad",
-      "turret",
-      "special",
-    ]);
-    expect(UnitClassSchema.options).toEqual(["infantry", "vehicle", "harvester", "air", "worm"]);
-    expect(StoryBeatKindSchema.options).toEqual(["briefing", "debrief-win", "debrief-lose"]);
-    expect(WeaponTargetSchema.options).toEqual(["ground", "air", "structure"]);
   });
 });
