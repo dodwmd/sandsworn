@@ -27,13 +27,26 @@ export function showBriefing(root: HTMLElement, beat: StoryBeat, onContinue: () 
   return mount(root, screen);
 }
 
+export type DebriefOutcome = "won" | "lost";
+
+export interface DebriefActions {
+  onContinue: () => void;
+  onRetry: () => void;
+}
+
 export function showDebrief(
   root: HTMLElement,
   beat: StoryBeat,
-  outcome: string,
-  onContinue: () => void,
+  outcome: DebriefOutcome,
+  actions: DebriefActions,
 ): Dispose {
+  const listeners = new AbortController();
   const screen = beatScreen(beat, outcome);
-  screen.append(button("Continue", onContinue));
-  return mount(root, screen);
+  screen.append(button("Continue", actions.onContinue, listeners.signal));
+  if (outcome === "lost") screen.append(button("Retry", actions.onRetry, listeners.signal));
+  const dismiss = mount(root, screen);
+  return () => {
+    listeners.abort();
+    dismiss();
+  };
 }

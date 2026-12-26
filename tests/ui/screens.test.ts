@@ -17,6 +17,14 @@ beforeEach(() => {
   root.textContent = "stale";
 });
 
+function debriefActions(): { onContinue: () => void; onRetry: () => void } {
+  return { onContinue: vi.fn(), onRetry: vi.fn() };
+}
+
+function buttonLabels(): string[] {
+  return [...root.querySelectorAll("button")].map((node) => node.textContent);
+}
+
 function clickButton(index = 0): void {
   root.querySelectorAll("button")[index].click();
 }
@@ -56,12 +64,50 @@ describe("briefing and debrief", () => {
     expect(onContinue).toHaveBeenCalledOnce();
   });
 
-  it("debrief shows the outcome and continues", () => {
-    const onContinue = vi.fn();
-    showDebrief(root, beat, "won", onContinue);
+  it("win debrief shows the outcome and only Continue", () => {
+    const actions = debriefActions();
+    showDebrief(root, beat, "won", actions);
     expect(root.querySelector(".ui-outcome")?.textContent).toBe("won");
+    expect(buttonLabels()).toEqual(["Continue"]);
     clickButton();
-    expect(onContinue).toHaveBeenCalledOnce();
+    expect(actions.onContinue).toHaveBeenCalledOnce();
+    expect(actions.onRetry).not.toHaveBeenCalled();
+  });
+
+  it("lose debrief offers Continue and Retry", () => {
+    showDebrief(root, beat, "lost", debriefActions());
+    expect(buttonLabels()).toEqual(["Continue", "Retry"]);
+  });
+
+  it("each lose button fires only its own callback once", () => {
+    const actions = debriefActions();
+    showDebrief(root, beat, "lost", actions);
+    clickButton(1);
+    expect(actions.onRetry).toHaveBeenCalledOnce();
+    expect(actions.onContinue).not.toHaveBeenCalled();
+    clickButton(0);
+    expect(actions.onContinue).toHaveBeenCalledOnce();
+    expect(actions.onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("debrief buttons are focusable with accessible names", () => {
+    showDebrief(root, beat, "lost", debriefActions());
+    for (const node of root.querySelectorAll("button")) {
+      expect(node.tabIndex).toBeGreaterThanOrEqual(0);
+      expect(node.disabled).toBe(false);
+      expect(node.textContent.trim()).not.toBe("");
+    }
+  });
+
+  it("dismissed debrief no longer fires callbacks", () => {
+    const actions = debriefActions();
+    const dispose = showDebrief(root, beat, "lost", actions);
+    const [continueButton, retryButton] = root.querySelectorAll("button");
+    dispose();
+    continueButton.click();
+    retryButton.click();
+    expect(actions.onContinue).not.toHaveBeenCalled();
+    expect(actions.onRetry).not.toHaveBeenCalled();
   });
 
   it("escapes markup in text", () => {
@@ -71,7 +117,7 @@ describe("briefing and debrief", () => {
   });
 
   it("dispose removes the screen", () => {
-    showDebrief(root, beat, "lost", vi.fn())();
+    showDebrief(root, beat, "lost", debriefActions())();
     expect(root.children).toHaveLength(0);
   });
 });
