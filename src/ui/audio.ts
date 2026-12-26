@@ -1,4 +1,4 @@
-type Oscillator = "sine" | "square" | "saw" | "noise";
+type TonalOscillator = "sine" | "square" | "saw";
 
 interface Adsr {
   attack: number;
@@ -7,14 +7,23 @@ interface Adsr {
   release: number;
 }
 
-export interface CueDefinition {
-  oscillator: Oscillator;
-  startHz: number;
-  endHz: number;
+interface CueShape {
   adsr: Adsr;
   durationSeconds: number;
   gain: number;
 }
+
+interface TonalCue extends CueShape {
+  oscillator: TonalOscillator;
+  startHz: number;
+  endHz: number;
+}
+
+interface NoiseCue extends CueShape {
+  oscillator: "noise";
+}
+
+export type CueDefinition = TonalCue | NoiseCue;
 
 export const CUE_DEFINITIONS = {
   click: {
@@ -43,16 +52,12 @@ export const CUE_DEFINITIONS = {
   },
   attack: {
     oscillator: "noise",
-    startHz: 1200,
-    endHz: 400,
     adsr: { attack: 0.005, decay: 0.05, sustain: 0.4, release: 0.08 },
     durationSeconds: 0.2,
     gain: 0.5,
   },
   explosion: {
     oscillator: "noise",
-    startHz: 200,
-    endHz: 40,
     adsr: { attack: 0.005, decay: 0.2, sustain: 0.5, release: 0.4 },
     durationSeconds: 0.9,
     gain: 0.8,
@@ -102,7 +107,7 @@ function envelopeAt(adsr: Adsr, duration: number, time: number): number {
   return sustainedLevel(adsr, releaseStart) * fade;
 }
 
-function waveAt(oscillator: Exclude<Oscillator, "noise">, phase: number): number {
+function waveAt(oscillator: TonalOscillator, phase: number): number {
   const cycle = phase - Math.floor(phase);
   switch (oscillator) {
     case "sine":
@@ -112,6 +117,10 @@ function waveAt(oscillator: Exclude<Oscillator, "noise">, phase: number): number
     case "saw":
       return cycle * 2 - 1;
   }
+}
+
+function sweptHz(cue: TonalCue, progress: number): number {
+  return cue.startHz + (cue.endHz - cue.startHz) * progress;
 }
 
 function isCueId(id: string): id is CueId {
@@ -128,7 +137,7 @@ export function renderCue(id: string, sampleRate: number): Float32Array<ArrayBuf
   let phase = 0;
   for (let i = 0; i < length; i++) {
     const progress = i / lastIndex;
-    phase += (cue.startHz + (cue.endHz - cue.startHz) * progress) / sampleRate;
+    if (cue.oscillator !== "noise") phase += sweptHz(cue, progress) / sampleRate;
     const wave = cue.oscillator === "noise" ? noise() : waveAt(cue.oscillator, phase);
     const envelope = envelopeAt(cue.adsr, cue.durationSeconds, progress * cue.durationSeconds);
     samples[i] = wave * envelope * cue.gain;
