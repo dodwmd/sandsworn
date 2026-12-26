@@ -16,3 +16,7 @@ export const lintPurity = async (
   const results = await eslint.lintText(snippet, { filePath });
   return results.flatMap((result) => result.messages);
 };
+
+export const warmUpPurityLint = async (): Promise<void> => {
+  await lintPurity("export {};\n", "src/shared/warmUp.ts");
+};

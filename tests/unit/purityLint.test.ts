@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { lintPurity } from "./support/purityLint";
+import { beforeAll, describe, expect, it } from "vitest";
+import { lintPurity, warmUpPurityLint } from "./support/purityLint";
+
+const WARM_UP_TIMEOUT_MS = 30_000;
+
+beforeAll(warmUpPurityLint, WARM_UP_TIMEOUT_MS);
 
 const PURE_LAYERS = ["src/shared", "src/sim", "src/ai"];
 
