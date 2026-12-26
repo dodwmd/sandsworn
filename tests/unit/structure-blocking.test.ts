@@ -63,6 +63,7 @@ describe("goals around a structure", () => {
     const { sim, rect } = yardSim("yard");
     const ids = Array.from({ length: 20 }, (_, index) => infantry(sim, index, 2));
     sim.submit({ type: "move", unitIds: ids, x: 11, y: 11 }, 0);
+    sim.step();
     const { destX, destY } = sim.world.store;
     const goals = ids.map((id) => `${String(destX[id])},${String(destY[id])}`);
     expect(new Set(goals).size).toBe(ids.length);
@@ -76,6 +77,7 @@ describe("goals around a structure", () => {
         const { sim } = yardSim("yard");
         const id = infantry(sim, 2, 2);
         sim.submit({ type: "move", unitIds: [id], x: rect.x + dx, y: rect.y + dy }, 0);
+        sim.step();
         expect(inside(rect, sim.world.store.destX[id], sim.world.store.destY[id])).toBe(false);
       }
     }

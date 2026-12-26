@@ -29,7 +29,7 @@ export function buildSim(seed: number): Sim {
   spawn(0, 2, 1);
   spawn(1, 14, 14);
   const sim = new Sim(world);
-  installMovement(sim, Int32Array.of(0, 0, 0, SPEED));
+  installMovement(sim, Int32Array.of(0, 0, 0, SPEED), Array(4).fill({ w: 1, h: 1 }));
   return sim;
 }
 

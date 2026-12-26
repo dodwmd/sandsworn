@@ -5,6 +5,7 @@ import type { InitMessage } from "../game/protocol";
 import { createDefLookup } from "../sim/defs";
 import { installFog } from "../sim/fogSystem";
 import { installMovement } from "../sim/movement";
+import { footprintTable } from "../sim/footprints";
 import { sightTable } from "../sim/sight";
 import { Sim } from "../sim/tick";
 import { defSpeedTable } from "../sim/unitSpeeds";
@@ -41,7 +42,8 @@ export function createSimFromLevel(init: InitMessage, level: LevelDef): Sim {
     }),
   );
   const data = gameData();
-  installMovement(sim, defSpeedTable(data, createDefLookup(data)));
+  const defs = createDefLookup(data);
+  installMovement(sim, defSpeedTable(data, defs), footprintTable(data, defs));
   return sim;
 }
 

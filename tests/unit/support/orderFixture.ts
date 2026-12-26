@@ -18,6 +18,7 @@ const players: Player[] = [
   { id: 1, factionId: "b", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
 ];
 export const MAX_TICKS = 200;
+const UNIT_SIZE = { w: 1, h: 1 };
 
 export function shippedSpeed(unitId: string): number {
   const tables = loadGameData({ factions, structures, units, levels: [levels], story });
@@ -28,7 +29,7 @@ export function shippedSpeed(unitId: string): number {
 export function makeSim(speed = ONE, size = 12, height = size): Sim {
   const world = createWorld({ width: size, height, seed: 3, players });
   const sim = new Sim(world);
-  installMovement(sim, Int32Array.of(speed, 0));
+  installMovement(sim, Int32Array.of(speed, 0), [UNIT_SIZE, UNIT_SIZE]);
   return sim;
 }
 

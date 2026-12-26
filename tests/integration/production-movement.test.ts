@@ -10,6 +10,7 @@ import units from "../../src/data/units.json";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { fromInt, toInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
+import { footprintTable } from "../../src/sim/footprints";
 import { installMovement } from "../../src/sim/movement";
 import { installProduction } from "../../src/sim/production";
 import { Sim } from "../../src/sim/tick";
@@ -33,7 +34,7 @@ function buildSim(): Sim {
   }));
   const sim = new Sim(createWorld({ width: 24, height: 24, seed: 1, players }));
   installProduction(sim, defs, rules);
-  installMovement(sim, defSpeedTable(data, defs));
+  installMovement(sim, defSpeedTable(data, defs), footprintTable(data, defs));
   for (const [id, x, y] of [
     ["yard", 1, 1],
     ["power", 5, 1],

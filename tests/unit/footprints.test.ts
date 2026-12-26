@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
-import { defFootprint, footprintAt, footprintTable } from "../../src/sim/footprints";
-import { lookup, shipped } from "./support/yardFixture";
+import {
+  defFootprint,
+  entityFootprint,
+  footprintAt,
+  footprintTable,
+  tilesOfEntity,
+} from "../../src/sim/footprints";
+import { infantry, lookup, makeShippedSim, placeStructure, shipped } from "./support/yardFixture";
 
 describe("footprintTable", () => {
   it("lists structures in data order, then one tile for every unit", () => {
@@ -45,5 +51,38 @@ describe("footprintAt", () => {
 describe("defFootprint", () => {
   it("fails loudly for an index no def owns", () => {
     expect(() => defFootprint(lookup, 9999)).toThrow("no def at index");
+  });
+});
+
+describe("entityFootprint", () => {
+  it("gives a unit one tile and a structure the footprint of its def", () => {
+    const sim = makeShippedSim(8);
+    const walker = infantry(sim, 1, 1);
+    const yard = placeStructure(sim, "yard", 2, 2);
+    expect(entityFootprint(lookup, sim.world.store, walker)).toEqual({ w: 1, h: 1 });
+    expect(entityFootprint(lookup, sim.world.store, yard)).toEqual({ w: 3, h: 3 });
+  });
+
+  it("fails loudly on a structure entity whose def is a unit", () => {
+    const sim = makeShippedSim(8);
+    const walker = infantry(sim, 1, 1);
+    sim.world.store.kind[walker] = 2;
+    expect(() => entityFootprint(lookup, sim.world.store, walker)).toThrow(
+      "structure entity has no structure def",
+    );
+  });
+});
+
+describe("tilesOfEntity", () => {
+  it("lists every in-bounds tile from the anchor, row by row", () => {
+    const sim = makeShippedSim(8);
+    const refinery = placeStructure(sim, "refinery", 6, 6);
+    const table = footprintTable(shipped, lookup);
+    expect(tilesOfEntity(sim.world, table, refinery)).toEqual([
+      { x: 6, y: 6 },
+      { x: 7, y: 6 },
+      { x: 6, y: 7 },
+      { x: 7, y: 7 },
+    ]);
   });
 });

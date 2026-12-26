@@ -10,7 +10,7 @@ const players: Player[] = [
 
 function installed(): Sim {
   const sim = new Sim(createWorld({ width: 6, height: 6, seed: 1, players }));
-  installMovement(sim, Int32Array.of(ONE));
+  installMovement(sim, Int32Array.of(ONE), [{ w: 1, h: 1 }]);
   return sim;
 }
 
