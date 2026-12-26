@@ -8,6 +8,8 @@ import { footprintTable } from "./footprints";
 import { installMovement } from "./movement";
 import { installProduction } from "./production";
 import { sightTable } from "./sight";
+import { installStorm } from "./stormSystem";
+import { stormScheduleOf } from "./stormSchedule";
 import type { Sim } from "./tick";
 import { defSpeedTable } from "./unitSpeeds";
 import { installVibration } from "./vibrationEmitter";
@@ -23,5 +25,10 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
   installVibration(sim, table, rules.moveVibration);
   installWyrms(sim, table, warningRangeOf(level.wyrms.params));
   installProduction(sim, defs, rules);
+  installStorm(
+    sim,
+    level.storms.map((storm) => stormScheduleOf(storm, level.map)),
+    defs,
+  );
   installFog(sim, defs, sightTable(data));
 }

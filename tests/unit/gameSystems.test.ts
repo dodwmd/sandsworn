@@ -8,6 +8,7 @@ import { fromInt, toInt } from "../../src/sim/fixed";
 import { installGameSystems } from "../../src/sim/gameSystems";
 import { Sim } from "../../src/sim/tick";
 import { WyrmState } from "../../src/sim/wyrmMove";
+import type { Terrain } from "../../src/sim/terrain";
 import { createWorld } from "../../src/sim/world";
 import { requireLevel, spawnShipped, withStorms, withUnitBuildTime } from "./support/shippedData";
 import { warningsForAssetAt, withWarningRange } from "./support/warningScenario";
@@ -24,6 +25,8 @@ const PARKED_ON_EXIT = { x: 8, y: 3 };
 const PARKED_DESTINATION = { x: 2, y: 3 };
 const SPAWN_AFTER_MOVEMENT = { x: 8, y: 3 };
 const TICK_LIMIT = 1000;
+const ROCK = { x: 4, y: 4 };
+const STORM_DAMAGE = 3;
 
 function newSim(gameData: GameData = data, level = requireLevel(gameData, "level-01")): Sim {
   const players = [
@@ -31,6 +34,26 @@ function newSim(gameData: GameData = data, level = requireLevel(gameData, "level
   ];
   const sim = new Sim(createWorld({ width: 32, height: 32, seed: 1, players }));
   installGameSystems(sim, gameData, level);
+  return sim;
+}
+
+function rockSimUnderStorm(): Sim {
+  const everywhere = {
+    warnTicks: 0,
+    startTick: 0,
+    durationTicks: 100_000,
+    dir: 0,
+    speed: 10_000,
+    width: 200,
+    damage: STORM_DAMAGE,
+  };
+  const tiles = new Array<Terrain>(32 * 32).fill("sand");
+  tiles[ROCK.y * 32 + ROCK.x] = "rock";
+  const players = [
+    { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
+  ];
+  const sim = new Sim(createWorld({ width: 32, height: 32, seed: 1, players, tiles }));
+  installGameSystems(sim, data, withStorms(requireLevel(data, "level-01"), [everywhere]));
   return sim;
 }
 
@@ -146,31 +169,18 @@ describe("installGameSystems", () => {
     expect(sim.step().map((event) => event.type)).toContain("unitDevoured");
   });
 
-  it("runs the storm after production: a unit spawned into an active storm is hurt on its spawn tick", () => {
-    const everywhere = [
-      {
-        warnTicks: 0,
-        startTick: 0,
-        durationTicks: 100_000,
-        dir: 0,
-        speed: 1000,
-        width: 200,
-        damage: 3,
-      },
-    ];
-    const gameData = withUnitBuildTime(data, "infantry", 90);
-    const sim = newSim(gameData, withStorms(requireLevel(gameData, "level-01"), everywhere));
-    place(sim, "power", 1, 1);
-    const barracks = place(sim, "barracks", 8, 1);
-    const parked = place(sim, "infantry", 30, 30);
-    sim.submit({ type: "queueUnit", player: 0, producerId: barracks, unitId: "infantry" }, 0);
-    sim.step();
-    for (let tick = 0; tick < TICK_LIMIT && !completesOnNextStep(sim); tick++) sim.step();
-    expect(infantryOtherThan(sim, parked)).toEqual([]);
-    sim.step();
-    const [spawned] = infantryOtherThan(sim, parked);
-    const full = defs.unit("infantry")?.def.hp ?? 0;
-    expect(sim.world.store.hp[spawned]).toBe(full - 3);
+  it("runs the storm after movement: a unit stepping off rock into the storm is hurt on that same tick", () => {
+    const sim = rockSimUnderStorm();
+    const walker = place(sim, "infantry", ROCK.x, ROCK.y);
+    const full = sim.world.store.hp[walker];
+    sim.submit({ type: "move", unitIds: [walker], x: 12, y: ROCK.y }, 0);
+    let steps = 0;
+    while (toInt(sim.world.store.x[walker]) === ROCK.x && steps++ < TICK_LIMIT) {
+      sim.step();
+      const onRock = toInt(sim.world.store.x[walker]) === ROCK.x;
+      expect(sim.world.store.hp[walker]).toBe(onRock ? full : full - STORM_DAMAGE);
+    }
+    expect(toInt(sim.world.store.x[walker])).toBe(ROCK.x + 1);
   });
 
   it("keeps a marching unit off every tile of a multi-tile structure", () => {

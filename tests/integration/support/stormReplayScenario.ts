@@ -9,7 +9,7 @@ import type { Terrain } from "../../../src/sim/terrain";
 import { createWorld, type Player, type World } from "../../../src/sim/world";
 import { requireLevel, spawnShipped, withStorms } from "../../unit/support/shippedData";
 
-export const STORM_TICKS = 60;
+const STORM_TICKS = 60;
 export const STORM_DAMAGE = 5;
 const STORM_START = 10;
 const SIZE = 32;
@@ -32,7 +32,7 @@ const eastwardStorm: StormDef = {
   damage: STORM_DAMAGE,
 };
 
-export interface StormUnits {
+interface StormUnits {
   readonly doomed: number;
   readonly open: number;
   readonly onRock: number;
