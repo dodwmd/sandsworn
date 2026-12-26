@@ -38,6 +38,16 @@ export type UnitCommand =
       readonly y: number;
     };
 
+export function selectedUnitFromDef(id: number, owner: number, def: UnitDef): SelectedUnit {
+  return {
+    id,
+    owner,
+    armed: def.weapon !== undefined,
+    lifts: def.lift !== undefined,
+    harvests: def.harvest !== undefined,
+  };
+}
+
 export const MAX_SELECTION = 4096;
 
 const CARRIABLE: readonly UnitClass[] = ["vehicle", "harvester"];
