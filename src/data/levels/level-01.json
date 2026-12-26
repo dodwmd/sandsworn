@@ -9228,7 +9228,15 @@
   "enemy": {
     "faction": "tessarine",
     "start": { "x": 82, "y": 14 },
-    "buildOrder": ["power", "refinery", "barracks", "factory", "turret", "tessarine-caravan-post"],
+    "buildOrder": [
+      "power",
+      "refinery",
+      "barracks",
+      "factory",
+      "tessarine-dust-sail",
+      "emplacement",
+      "tessarine-caravan-post"
+    ],
     "waves": [
       { "tick": 6000, "units": ["infantry", "infantry", "scout-buggy", "scout-buggy"] },
       {

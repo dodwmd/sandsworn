@@ -11,7 +11,7 @@
       "refinery",
       "barracks",
       "factory",
-      "turret",
+      "emplacement",
       "meridian-slab-works",
       "meridian-bastion-battery"
     ],
@@ -45,9 +45,9 @@
       "refinery",
       "barracks",
       "factory",
-      "turret",
+      "emplacement",
       "tessarine-caravan-post",
-      "tessarine-windcatcher"
+      "tessarine-dust-sail"
     ],
     "units": [
       "infantry",

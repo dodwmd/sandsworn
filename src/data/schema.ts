@@ -38,11 +38,18 @@ export const StoryBeatKindSchema = z.enum(["briefing", "debrief-win", "debrief-l
 export const TerrainSchema = z.enum(["sand", "rock", "glint"]);
 export const WeaponTargetSchema = z.enum(["ground", "air", "structure"]);
 
+const WeaponTargetListSchema = z
+  .array(WeaponTargetSchema)
+  .min(1)
+  .refine((targets) => new Set(targets).size === targets.length, {
+    error: "targets must not contain duplicates",
+  });
+
 export const WeaponDefSchema = z.strictObject({
   damage: positive,
   range: positive,
   cooldown: positive,
-  targets: WeaponTargetSchema,
+  targets: WeaponTargetListSchema,
 });
 
 export const FactionDefSchema = z.strictObject({
