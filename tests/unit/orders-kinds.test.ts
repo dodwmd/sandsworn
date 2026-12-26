@@ -55,12 +55,10 @@ describe("orders and entity kinds", () => {
     expect(tile(sim, wall)).toEqual([0, 0]);
   });
 
-  it("never walks a unit whose def has no entry in the speed table", () => {
+  it("fails loudly for a unit whose def has no entry in the speed table", () => {
     const sim = makeSim();
-    const stray = spawnEntity(sim.world, { def: 99, kind: 1, owner: 0, x: 0, y: 0, hp: 5 });
-    order(sim, { type: "move", unitIds: [stray], x: 4, y: 0 });
-    for (let tick = 0; tick < 6; tick++) sim.step();
-    expect(tile(sim, stray)).toEqual([0, 0]);
+    spawnEntity(sim.world, { def: 99, kind: 1, owner: 0, x: 0, y: 0, hp: 5 });
+    expect(() => sim.step()).toThrow(/def 99/);
   });
 
   it("still accepts units", () => {

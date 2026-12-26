@@ -1,4 +1,12 @@
 import { expect } from "vitest";
+import factions from "../../../src/data/factions.json";
+import levels from "../../../src/data/levels/level-01.json";
+import { loadGameData } from "../../../src/data/loader";
+import story from "../../../src/data/story/level-01.json";
+import structures from "../../../src/data/structures.json";
+import units from "../../../src/data/units.json";
+import { createDefLookup } from "../../../src/sim/defs";
+import { defSpeedTable } from "../../../src/sim/unitSpeeds";
 import { ONE, fromInt, toInt } from "../../../src/sim/fixed";
 import { installMovement } from "../../../src/sim/movement";
 import { Sim } from "../../../src/sim/tick";
@@ -10,6 +18,12 @@ const players: Player[] = [
   { id: 1, factionId: "b", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
 ];
 export const MAX_TICKS = 200;
+
+export function shippedSpeed(unitId: string): number {
+  const tables = loadGameData({ factions, structures, units, levels: [levels], story });
+  const lookup = createDefLookup(tables);
+  return defSpeedTable(tables, lookup)[lookup.unit(unitId)?.index ?? -1];
+}
 
 export function makeSim(speed = ONE, size = 12): Sim {
   const world = createWorld({ width: size, height: size, seed: 3, players });

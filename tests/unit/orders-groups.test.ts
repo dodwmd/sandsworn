@@ -81,6 +81,20 @@ describe("group moves to one tile", () => {
     expect(goals.size).toBe(300);
   });
 
+  it("spreads 700 units over exactly the 25x25 tiles within twelve of the target", () => {
+    const sim = makeSim(SPEED_90, 80);
+    const ids = Array.from({ length: 700 }, (_, index) =>
+      unit(sim, index % 35, Math.floor(index / 35)),
+    );
+    order(sim, { type: "move", unitIds: ids, x: 40, y: 40 });
+    sim.step();
+    const { destX, destY } = sim.world.store;
+    const goals = ids.map((id) => [destX[id], destY[id]] as const);
+    expect(new Set(goals.map(([x, y]) => `${String(x)},${String(y)}`)).size).toBe(625);
+    for (const [x, y] of goals)
+      expect(Math.max(Math.abs(x - 40), Math.abs(y - 40))).toBeLessThanOrEqual(12);
+  });
+
   it("counts a unit named twice in one command once", () => {
     const sim = makeSim(SPEED_90, 20);
     const [first, second] = [unit(sim, 0, 0), unit(sim, 1, 0)];

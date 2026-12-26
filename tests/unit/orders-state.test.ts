@@ -33,6 +33,18 @@ describe("issueMove", () => {
     expect(tile(sim, id)).toEqual([0, 3]);
   });
 
+  it("keeps finishing the current step when a third order arrives mid-step", () => {
+    const sim = makeSim(ONE / 4);
+    const id = unit(sim, 4, 4);
+    issueMove(sim.world, id, 8, 4);
+    sim.step();
+    issueMove(sim.world, id, 4, 8);
+    issueMove(sim.world, id, 6, 6);
+    expect(sim.world.store.stepping[id]).toBe(Stepping.ThenReplan);
+    for (let tick = 0; tick < 60; tick++) sim.step();
+    expect(tile(sim, id)).toEqual([6, 6]);
+  });
+
   it("moves a unit that harvest-style code redirects every few ticks", () => {
     const sim = makeSim();
     const id = unit(sim, 0, 0);

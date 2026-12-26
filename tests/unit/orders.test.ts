@@ -90,20 +90,22 @@ describe("move orders", () => {
     expect(tile(sim, id)).toEqual([0, 0]);
   });
 
-  it("ignores units whose definition is outside the speed table", () => {
+  it("fails loudly for a definition outside the speed table", () => {
     const sim = makeSim();
-    const id = spawnEntity(sim.world, { def: 9, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
-    order(sim, { type: "move", unitIds: [id], x: 4, y: 0 });
-    for (let tick = 0; tick < 5; tick++) sim.step();
-    expect(tile(sim, id)).toEqual([0, 0]);
+    spawnEntity(sim.world, { def: 9, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
+    expect(() => sim.step()).toThrow(/def 9/);
   });
 
-  it("ignores units whose definition is exactly one past the speed table", () => {
+  it("fails loudly for a definition exactly one past the speed table", () => {
     const sim = makeSim();
-    const id = spawnEntity(sim.world, { def: 1, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
-    order(sim, { type: "move", unitIds: [id], x: 4, y: 0 });
-    for (let tick = 0; tick < 5; tick++) sim.step();
-    expect(tile(sim, id)).toEqual([0, 0]);
+    spawnEntity(sim.world, { def: 2, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
+    expect(() => sim.step()).toThrow(/def 2/);
+  });
+
+  it("fails loudly for a negative definition instead of wrapping to the table end", () => {
+    const sim = makeSim();
+    spawnEntity(sim.world, { def: -1, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
+    expect(() => sim.step()).toThrow(/def -1/);
   });
 
   it("tolerates entities placed outside the grid", () => {

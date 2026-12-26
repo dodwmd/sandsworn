@@ -17,6 +17,21 @@ describe("PathStore", () => {
     expect(store.exhausted(2)).toBe(true);
   });
 
+  it("refuses to name a next tile for an entity without a path", () => {
+    const store = new PathStore(4, 10);
+    expect(() => store.next(1)).toThrow(/no path/);
+    store.assign(1, [{ x: 5, y: 5 }]);
+    store.clear(1);
+    expect(() => store.next(1)).toThrow(/no path/);
+  });
+
+  it("refuses to name a next tile once the path is exhausted", () => {
+    const store = new PathStore(4, 10);
+    store.assign(1, [{ x: 5, y: 5 }]);
+    store.advance(1);
+    expect(() => store.next(1)).toThrow(/exhausted/);
+  });
+
   it("keeps paths of different entities apart", () => {
     const store = new PathStore(4, 10);
     store.assign(0, [{ x: 3, y: 3 }]);
