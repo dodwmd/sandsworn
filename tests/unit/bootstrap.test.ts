@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadGameData } from "../../src/data/loader";
 import { bootstrap, bootstrapDocument, type Bootstrap } from "../../src/game/bootstrap";
 import { rawGameContent } from "../../src/game/content";
+import { loadProgress } from "../../src/game/progress";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
 
 let root: HTMLElement;
@@ -12,6 +14,14 @@ let started: Bootstrap | undefined;
 function launch(raw: unknown = rawGameContent): Bootstrap {
   started = bootstrap({ canvas, root, raw, createEngine: () => harness.engine });
   return started;
+}
+
+function winTitle(): string {
+  const beat = [...loadGameData(rawGameContent).story.values()].find(
+    (b) => b.kind === "debrief-win" && b.levelId === "level-01" && b.factionId === "meridian",
+  );
+  if (!beat) throw new Error("no win beat");
+  return beat.title;
 }
 
 function click(label: string): void {
@@ -32,6 +42,7 @@ beforeEach(() => {
   canvas = document.createElement("canvas");
   document.body.append(canvas, root);
   harness = engineHarness();
+  localStorage.clear();
 });
 
 afterEach(() => {
@@ -120,9 +131,52 @@ describe("bootstrap", () => {
     dispatch({ type: "selectHouse", houseId: "meridian" });
     dispatch({ type: "begin" });
     expect(root.querySelector('[role="alert"]')?.textContent).toContain("loop failed");
+    expect(root.querySelector("button")).toBeNull();
     expect(harness.engine.scenes).toHaveLength(0);
     dispatch({ type: "defeat" });
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it("stops the loop and shows an error when a frame throws", () => {
+    launch();
+    enterBattle();
+    vi.spyOn(harness.engine, "getDeltaTime").mockImplementation(() => {
+      throw new Error("frame failed");
+    });
+    harness.frame();
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain("frame failed");
+    expect(harness.stopLoop).toHaveBeenCalledTimes(1);
+    expect(harness.engine.scenes).toHaveLength(0);
+  });
+
+  it("shows an error and releases the engine when the app cannot be constructed", () => {
+    const engineDispose = vi.spyOn(harness.engine, "dispose");
+    const resize = vi.spyOn(harness.engine, "resize");
+    vi.spyOn(root, "replaceChildren").mockImplementationOnce(() => {
+      throw new Error("cannot mount title");
+    });
+    launch();
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain("cannot mount title");
+    expect(engineDispose).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event("resize"));
+    expect(resize).not.toHaveBeenCalled();
+  });
+
+  it("removes the camera key listeners from the window on dispose", () => {
+    const remove = vi.spyOn(window, "removeEventListener");
+    const { dispose } = launch();
+    enterBattle();
+    dispose();
+    expect(remove.mock.calls.map(([type]) => type)).toContain("keydown");
+  });
+
+  it("shows the win story beat and saves progress on a victory", () => {
+    const { dispatch } = launch();
+    enterBattle();
+    dispatch({ type: "victory" });
+    expect(root.textContent).toContain("Victory");
+    expect(root.textContent).toContain(winTitle());
+    expect(loadProgress().completedLevels["level-01"]).toEqual(["meridian"]);
   });
 
   it("removes the error screen on dispose", () => {

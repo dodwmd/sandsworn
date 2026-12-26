@@ -18,6 +18,14 @@ function click(label: string): void {
   match.click();
 }
 
+function beatTitle(kind: string): string {
+  const beat = [...data.story.values()].find(
+    (b) => b.kind === kind && b.levelId === LEVEL && b.factionId === HOUSE,
+  );
+  if (!beat) throw new Error(`no ${kind} beat`);
+  return beat.title;
+}
+
 beforeEach(() => {
   document.body.replaceChildren();
   root = document.createElement("div");
@@ -60,6 +68,8 @@ describe("createPresenter", () => {
   it("shows the win beat after victory and continues", () => {
     presenter.show({ screen: "debrief", outcome: "victory", levelId: LEVEL, houseId: HOUSE });
     expect(root.textContent).toContain("Victory");
+    expect(root.textContent).toContain(beatTitle("debrief-win"));
+    expect(root.textContent).not.toContain(beatTitle("debrief-lose"));
     click("Continue");
     expect(dispatch).toHaveBeenCalledWith({ type: "continue" });
   });

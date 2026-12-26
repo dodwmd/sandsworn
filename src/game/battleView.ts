@@ -10,11 +10,12 @@ export function startBattleView(
   engine: AbstractEngine,
   canvas: HTMLCanvasElement,
   level: LevelTerrain,
+  onFrameError: (error: unknown) => void,
 ): Dispose {
   const game = createGameScene({ engine, canvas, ...level });
   let stopLoop: Dispose;
   try {
-    stopLoop = startRenderLoop(engine, game.scene, NO_FRAME_WORK);
+    stopLoop = startRenderLoop(engine, game.scene, NO_FRAME_WORK, onFrameError);
   } catch (error) {
     game.dispose();
     throw error;

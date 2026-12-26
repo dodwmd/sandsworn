@@ -282,7 +282,7 @@ describe("render loop", () => {
     const onFrame = vi.fn();
     vi.spyOn(engine, "getDeltaTime").mockReturnValue(250);
     const render = vi.spyOn(game.scene, "render");
-    const stop = startRenderLoop(engine, game.scene, onFrame);
+    const stop = startRenderLoop(engine, game.scene, onFrame, vi.fn());
     expect(engine.activeRenderLoops).toHaveLength(1);
     engine.activeRenderLoops[0]?.();
     engine.activeRenderLoops[0]?.();
@@ -295,7 +295,7 @@ describe("render loop", () => {
 
   it("stop is safe to call twice", () => {
     const { game, engine } = makeGame();
-    const stop = startRenderLoop(engine, game.scene, vi.fn());
+    const stop = startRenderLoop(engine, game.scene, vi.fn(), vi.fn());
     stop();
     expect(() => {
       stop();

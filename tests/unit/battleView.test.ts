@@ -12,13 +12,14 @@ const terrain = {
   slab: new Uint8Array(WIDTH * HEIGHT),
 };
 const harnesses: EngineHarness[] = [];
+const onFrameError = vi.fn();
 
 function start(): { harness: EngineHarness; stop: () => void; canvas: HTMLCanvasElement } {
   const harness = engineHarness();
   harnesses.push(harness);
   const canvas = document.createElement("canvas");
   document.body.append(canvas);
-  return { harness, canvas, stop: startBattleView(harness.engine, canvas, terrain) };
+  return { harness, canvas, stop: startBattleView(harness.engine, canvas, terrain, onFrameError) };
 }
 
 function press(code: string): void {
@@ -72,7 +73,7 @@ describe("startBattleView", () => {
     harnesses.push(harness);
     const canvas = document.createElement("canvas");
     const broken = { ...terrain, terrain: new Uint8Array(1) };
-    expect(() => startBattleView(harness.engine, canvas, broken)).toThrow();
+    expect(() => startBattleView(harness.engine, canvas, broken, onFrameError)).toThrow();
     expect(harness.engine.scenes).toHaveLength(0);
     expect(harness.runLoop).not.toHaveBeenCalled();
   });
@@ -84,7 +85,9 @@ describe("startBattleView", () => {
       throw new Error("loop failed");
     });
     const canvas = document.createElement("canvas");
-    expect(() => startBattleView(harness.engine, canvas, terrain)).toThrow("loop failed");
+    expect(() => startBattleView(harness.engine, canvas, terrain, onFrameError)).toThrow(
+      "loop failed",
+    );
     expect(harness.engine.scenes).toHaveLength(0);
   });
 });

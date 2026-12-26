@@ -13,6 +13,7 @@ export function createBattleHost(
   engine: AbstractEngine,
   canvas: HTMLCanvasElement,
   data: GameData,
+  onFrameError: (error: unknown) => void,
 ): BattleHost {
   let stop: Dispose | undefined;
   const end = (): void => {
@@ -25,7 +26,7 @@ export function createBattleHost(
       end();
       const level = data.levels.get(levelId);
       if (!level) throw new Error(`unknown level ${levelId}`);
-      stop = startBattleView(engine, canvas, levelTerrain(level.map));
+      stop = startBattleView(engine, canvas, levelTerrain(level.map), onFrameError);
     },
     end,
   };

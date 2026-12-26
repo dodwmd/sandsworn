@@ -9,10 +9,15 @@ export function startRenderLoop(
   engine: LoopEngine,
   scene: Scene,
   onFrame: (deltaSeconds: number) => void,
+  onError: (error: unknown) => void,
 ): () => void {
   const frame = (): void => {
-    onFrame(engine.getDeltaTime() / MS_PER_SECOND);
-    scene.render();
+    try {
+      onFrame(engine.getDeltaTime() / MS_PER_SECOND);
+      scene.render();
+    } catch (error) {
+      onError(error);
+    }
   };
   engine.runRenderLoop(frame);
   return () => {

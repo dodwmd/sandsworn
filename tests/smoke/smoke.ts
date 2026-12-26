@@ -1,0 +1,109 @@
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { launch } from "./browser.ts";
+import { connect, type Cdp } from "./cdp.ts";
+import { serve } from "./staticServer.ts";
+
+const SETTLE_MS = 3000;
+const STEP_MS = 400;
+const POLL_MS = 100;
+const WAIT_MS = 10000;
+const JOURNEY = ["Start", "Play The Meridian Combine", "Continue"];
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((done) => {
+    setTimeout(done, ms);
+  });
+
+async function evaluate(page: Cdp, expression: string): Promise<unknown> {
+  const reply = await page.send("Runtime.evaluate", { expression, returnByValue: true });
+  return (reply.result as { value?: unknown } | undefined)?.value;
+}
+
+async function clickButton(page: Cdp, label: string): Promise<void> {
+  const script = `(() => {
+    const b = [...document.querySelectorAll("#ui button")].find((x) => x.textContent === ${JSON.stringify(label)});
+    if (b) b.click();
+    return Boolean(b);
+  })()`;
+  for (let waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+    if ((await evaluate(page, script)) === true) return;
+    await sleep(POLL_MS);
+  }
+  throw new Error(`button "${label}" never appeared`);
+}
+
+async function findPage(port: number): Promise<string> {
+  const targets = (await (await fetch(`http://127.0.0.1:${String(port)}/json/list`)).json()) as {
+    type: string;
+    webSocketDebuggerUrl: string;
+  }[];
+  const target = targets.find((t) => t.type === "page");
+  if (!target) throw new Error("browser has no page target");
+  return target.webSocketDebuggerUrl;
+}
+
+function collectProblems(page: Cdp): string[] {
+  const problems: string[] = [];
+  page.onEvent((method, params) => {
+    if (method === "Runtime.exceptionThrown") {
+      const details = params.exceptionDetails as {
+        text: string;
+        exception?: { description?: string };
+      };
+      problems.push(`page error: ${details.exception?.description ?? details.text}`);
+    }
+    if (method === "Runtime.consoleAPICalled" && params.type === "error") {
+      problems.push("console.error was called");
+    }
+  });
+  return problems;
+}
+
+async function playThrough(page: Cdp, url: string): Promise<string | undefined> {
+  await page.send("Runtime.enable");
+  await page.send("Page.enable");
+  await page.send("Page.navigate", { url });
+  for (const label of JOURNEY) {
+    await clickButton(page, label);
+    await sleep(STEP_MS);
+  }
+  await sleep(SETTLE_MS);
+  const alert = await evaluate(
+    page,
+    `document.querySelector('#ui [role="alert"]')?.textContent ?? null`,
+  );
+  return typeof alert === "string" ? `error screen: ${alert}` : undefined;
+}
+
+async function saveScreenshot(page: Cdp, path: string): Promise<void> {
+  const shot = await page.send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(path, Buffer.from(String(shot.data), "base64"));
+}
+
+async function run(): Promise<string[]> {
+  const site = await serve(resolve(import.meta.dirname, "../../dist"));
+  const browser = await launch(process.env.CHROMIUM ?? "chromium");
+  try {
+    const page = await connect(await findPage(browser.port));
+    const problems = collectProblems(page);
+    const screen = await playThrough(page, site.url);
+    if (screen) problems.push(screen);
+    const shotPath = process.env.SMOKE_SCREENSHOT;
+    if (shotPath) await saveScreenshot(page, shotPath);
+    page.close();
+    return problems;
+  } finally {
+    browser.close();
+    site.close();
+  }
+}
+
+const problems = await run();
+if (problems.length > 0) {
+  process.stderr.write(`smoke FAILED\n${problems.join("\n")}\n`);
+  process.exit(1);
+}
+process.stdout.write(
+  "smoke passed: title -> house -> briefing -> battle rendered with no errors\n",
+);

@@ -3,9 +3,9 @@ import { loadGameData, type GameData } from "../data/loader";
 import { bindResize } from "../render/loop";
 import type { Dispose } from "../ui/dom";
 import { showError } from "../ui/errorScreen";
-import { createApp, type AppEvent } from "./app";
-import { createBattleHost } from "./battleHost";
-import { createPresenter } from "./presenter";
+import { createApp, type App, type AppEvent } from "./app";
+import { createBattleHost, type BattleHost } from "./battleHost";
+import { createPresenter, type Presenter } from "./presenter";
 import { loadProgress, saveProgress } from "./progress";
 
 export interface BootstrapDeps {
@@ -28,20 +28,8 @@ function failed(root: HTMLElement, summary: string, error: unknown): Bootstrap {
   return { dispatch: () => undefined, dispose: dismiss };
 }
 
-function run(deps: BootstrapDeps, data: GameData, engine: AbstractEngine): Bootstrap {
-  const { root, canvas } = deps;
-  const host = createBattleHost(engine, canvas, data);
-  const presenter = createPresenter(root, data, (event) => {
-    dispatch(event);
-  });
-  const stopResize = bindResize(engine);
-  let dismissError: Dispose | undefined;
-  const fail = (error: unknown): void => {
-    host.end();
-    presenter.dispose();
-    dismissError = showError(root, `Something went wrong: ${describe(error)}`);
-  };
-  const app = createApp({
+function buildApp(data: GameData, host: BattleHost, presenter: Presenter): App {
+  return createApp({
     levelIds: [...data.levels.keys()],
     presenter: {
       show(state) {
@@ -59,6 +47,36 @@ function run(deps: BootstrapDeps, data: GameData, engine: AbstractEngine): Boots
       host.start(levelId);
     },
   });
+}
+
+function run(deps: BootstrapDeps, data: GameData, engine: AbstractEngine): Bootstrap {
+  const { root, canvas } = deps;
+  const host = createBattleHost(engine, canvas, data, (error) => {
+    fail(error);
+  });
+  const presenter = createPresenter(root, data, (event) => {
+    dispatch(event);
+  });
+  const stopResize = bindResize(engine);
+  let dismissError: Dispose | undefined;
+  const release = (): void => {
+    host.end();
+    stopResize();
+    presenter.dispose();
+    engine.dispose();
+  };
+  function fail(error: unknown): void {
+    if (dismissError) return;
+    host.end();
+    dismissError = showError(root, `Something went wrong: ${describe(error)}`);
+  }
+  let app: App;
+  try {
+    app = buildApp(data, host, presenter);
+  } catch (error) {
+    release();
+    return failed(root, "The game could not be set up", error);
+  }
   function dispatch(event: AppEvent): void {
     if (dismissError) return;
     try {
@@ -70,11 +88,8 @@ function run(deps: BootstrapDeps, data: GameData, engine: AbstractEngine): Boots
   return {
     dispatch,
     dispose() {
-      host.end();
-      stopResize();
-      presenter.dispose();
+      release();
       dismissError?.();
-      engine.dispose();
     },
   };
 }
