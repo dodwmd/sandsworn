@@ -27,7 +27,7 @@ function playScript(sim: Sim): void {
   sim.submit(harvestCommand([first, second], 6, 2), 0);
   runTicks(sim, 25);
   sim.submit(harvestCommand([rival], 12, 14), 1);
-  runTicks(sim, 200);
+  runTicks(sim, 400);
 }
 
 describe("economy determinism", () => {
@@ -56,7 +56,7 @@ function playLogged(sim: Sim, log: Sim["log"]): void {
   spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
   spawnAt(sim, HARVESTER_DEF, 0, [3, 5]);
   spawnAt(sim, HARVESTER_DEF, 1, [18, 18]);
-  for (let tick = 0; tick < 225; tick++) {
+  for (let tick = 0; tick < 425; tick++) {
     for (const entry of log) if (entry.tick === tick) sim.submit(entry.command, entry.player);
     sim.step();
   }

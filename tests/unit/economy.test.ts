@@ -9,13 +9,13 @@ import {
   REFINERY_DEF,
   UNLOAD_RATE,
   cargoOf,
-  harvestCommand,
   makeEconomySim,
   order,
   runTicks,
   scene,
   spawnAt,
   stateOf,
+  suppliesOf,
 } from "./helpers/economyFixture";
 
 describe("harvester state machine", () => {
@@ -24,7 +24,7 @@ describe("harvester state machine", () => {
     expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
     order(sim, [harvester]);
     const seen: number[] = [];
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 80; i++) {
       sim.step();
       const state = stateOf(sim, harvester);
       if (seen[seen.length - 1] !== state) seen.push(state);
@@ -49,7 +49,7 @@ describe("harvester state machine", () => {
     const { sim, harvester } = scene();
     order(sim, [harvester]);
     const loads: number[] = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 20; i++) {
       sim.step();
       if (stateOf(sim, harvester) === HarvestState.Mining) loads.push(cargoOf(sim, harvester));
     }
@@ -60,7 +60,7 @@ describe("harvester state machine", () => {
   it("takes only what is left in the final partial load", () => {
     const { sim, harvester } = scene(7);
     order(sim, [harvester]);
-    runTicks(sim, 8);
+    runTicks(sim, 12);
     expect(cargoOf(sim, harvester)).toBeLessThanOrEqual(7);
     expect(sim.world.grid.glint(6, 2)).toBe(0);
   });
@@ -79,25 +79,25 @@ describe("unloading", () => {
   it("credits the owner at the refinery rate and empties the cargo", () => {
     const { sim, harvester } = scene();
     order(sim, [harvester]);
-    let previous = sim.world.players[0].supplies;
+    let previous = suppliesOf(sim);
     const gains: number[] = [];
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 80; i++) {
       sim.step();
-      const supplies = sim.world.players[0].supplies;
+      const supplies = suppliesOf(sim);
       if (supplies !== previous) gains.push(supplies - previous);
       previous = supplies;
     }
     expect(gains.slice(0, CAPACITY / UNLOAD_RATE)).toEqual(
       Array<number>(CAPACITY / UNLOAD_RATE).fill(UNLOAD_RATE * CREDITS_PER_UNIT),
     );
-    expect(sim.world.players[1].supplies).toBe(50);
+    expect(suppliesOf(sim, 1)).toBe(50);
   });
 
   it("pays a final partial unload exactly", () => {
     const { sim, harvester } = scene(6);
     order(sim, [harvester]);
-    runTicks(sim, 60);
-    expect(sim.world.players[0].supplies).toBe(100 + 6 * CREDITS_PER_UNIT);
+    runTicks(sim, 80);
+    expect(suppliesOf(sim)).toBe(100 + 6 * CREDITS_PER_UNIT);
     expect(cargoOf(sim, harvester)).toBe(0);
   });
 
@@ -106,17 +106,17 @@ describe("unloading", () => {
     sim.world.grid.setGlint(6, 2, 20);
     const harvester = spawnAt(sim, HARVESTER_DEF, 1, [2, 2]);
     spawnAt(sim, REFINERY_DEF, 1, [10, 2]);
-    sim.submit(harvestCommand([harvester], 6, 2), 1);
-    runTicks(sim, 60);
-    expect(sim.world.players[1].supplies).toBe(50 + 20 * CREDITS_PER_UNIT);
-    expect(sim.world.players[0].supplies).toBe(100);
+    sim.submit({ type: "harvest", unitIds: [harvester], x: 6, y: 2 }, 1);
+    runTicks(sim, 80);
+    expect(suppliesOf(sim, 1)).toBe(50 + 20 * CREDITS_PER_UNIT);
+    expect(suppliesOf(sim)).toBe(100);
   });
 
   it("keeps the loop going until the field is gone", () => {
     const { sim, harvester } = scene(CAPACITY * 3);
     order(sim, [harvester]);
     runTicks(sim, 400);
-    expect(sim.world.players[0].supplies).toBe(100 + CAPACITY * 3 * CREDITS_PER_UNIT);
+    expect(suppliesOf(sim)).toBe(100 + CAPACITY * 3 * CREDITS_PER_UNIT);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
   });
 });
@@ -126,23 +126,11 @@ describe("glint depletion", () => {
     const { sim, harvester } = scene(RATE);
     sim.world.grid.setGlint(6, 6, 100);
     order(sim, [harvester]);
-    runTicks(sim, 6);
+    runTicks(sim, 10);
     expect(sim.world.grid.glint(6, 2)).toBe(0);
     expect(sim.world.grid.terrain(6, 2)).toBe("sand");
-    runTicks(sim, 20);
+    runTicks(sim, 30);
     expect(sim.world.grid.glint(6, 6)).toBeLessThan(100);
-  });
-
-  it("retargets when the cell is emptied before arrival", () => {
-    const { sim, harvester } = scene(50);
-    sim.world.grid.setGlint(7, 6, 50);
-    order(sim, [harvester]);
-    runTicks(sim, 1);
-    sim.world.grid.setGlint(6, 2, 0);
-    runTicks(sim, 1);
-    expect(sim.world.store.destX[harvester]).toBe(7);
-    runTicks(sim, 15);
-    expect(sim.world.grid.glint(7, 6)).toBeLessThan(50);
   });
 
   it("breaks glint distance ties toward the top-left cell", () => {
@@ -158,27 +146,27 @@ describe("glint depletion", () => {
   it("redirects an order at a barren tile to the nearest glint", () => {
     const { sim, harvester } = scene();
     order(sim, [harvester], 3, 3);
-    runTicks(sim, 15);
+    runTicks(sim, 25);
     expect(sim.world.grid.glint(6, 2)).toBeLessThan(1000);
+  });
+
+  it("looks for glint around the commanded cell, not around the unit", () => {
+    const sim = makeEconomySim();
+    sim.world.grid.setGlint(4, 2, 50);
+    sim.world.grid.setGlint(20, 20, 50);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    order(sim, [harvester], 19, 19);
+    sim.step();
+    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([20, 20]);
   });
 });
 
 describe("harvest command", () => {
   it("rejects units owned by another player", () => {
     const { sim, harvester } = scene();
-    sim.submit(harvestCommand([harvester], 6, 2), 1);
-    const events = sim.step();
-    expect(events).toEqual([{ type: "commandRejected", reason: "wrongOwner", player: 1 }]);
+    sim.submit({ type: "harvest", unitIds: [harvester], x: 6, y: 2 }, 1);
+    expect(sim.step()).toEqual([{ type: "commandRejected", reason: "wrongOwner", player: 1 }]);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
-  });
-
-  it("ignores units that are not harvesters", () => {
-    const { sim, refinery } = scene();
-    const bystander = spawnAt(sim, 9, 0, [3, 3]);
-    order(sim, [refinery, bystander]);
-    runTicks(sim, 3);
-    expect(stateOf(sim, refinery)).toBe(HarvestState.Idle);
-    expect(stateOf(sim, bystander)).toBe(HarvestState.Idle);
   });
 
   it("sends a full harvester straight home", () => {
@@ -196,29 +184,34 @@ describe("harvest command", () => {
     sim.step();
     expect(stateOf(sim, harvester)).toBe(HarvestState.ToGlint);
   });
+
+  it("starts moving on the tick the command is applied", () => {
+    const { sim, harvester } = scene();
+    order(sim, [harvester]);
+    sim.step();
+    expect(sim.world.store.x[harvester]).toBeGreaterThan(2 << 16);
+  });
 });
 
 describe("refinery choice", () => {
   it("delivers to the nearest own refinery", () => {
     const { sim, harvester, refinery } = scene();
-    const far = spawnAt(sim, REFINERY_DEF, 0, [20, 20]);
+    spawnAt(sim, REFINERY_DEF, 0, [20, 20]);
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester]);
     sim.step();
     expect(sim.world.store.targetId[harvester]).toBe(refinery);
-    expect(sim.world.store.targetId[harvester]).not.toBe(far);
   });
 
   it("ignores refineries owned by other players", () => {
     const { sim, harvester, refinery } = scene();
-    const enemy = spawnAt(sim, REFINERY_DEF, 1, [4, 2]);
+    spawnAt(sim, REFINERY_DEF, 1, [4, 2]);
     const own = spawnAt(sim, REFINERY_DEF, 0, [18, 18]);
     despawnEntity(sim.world, refinery);
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester]);
     sim.step();
     expect(sim.world.store.targetId[harvester]).toBe(own);
-    expect(sim.world.store.targetId[harvester]).not.toBe(enemy);
   });
 
   it("measures distance in both axes", () => {

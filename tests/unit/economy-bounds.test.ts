@@ -1,45 +1,44 @@
 import { describe, expect, it } from "vitest";
-import type { StructureDef, UnitDef } from "../../src/data/schema";
-import { MAX_CARGO, MAX_SUPPLIES, buildEconomyDefs } from "../../src/sim/economyDefs";
+import { MAX_SUPPLIES } from "../../src/sim/world";
+import { economyTables } from "../../src/sim/economyTables";
+import { createDefLookup } from "../../src/sim/defs";
 import {
   CAPACITY,
   CREDITS_PER_UNIT,
   HARVESTER_DEF,
   REFINERY_DEF,
-  harvestCommand,
+  TABLES,
   makeEconomySim,
+  order,
   runTicks,
+  scene,
   spawnAt,
+  suppliesOf,
+  tablesFor,
 } from "./helpers/economyFixture";
 
 describe("supplies bounds", () => {
   it("saturates at the int range instead of overflowing", () => {
-    const sim = makeEconomySim();
-    sim.world.grid.setGlint(6, 2, 100);
+    const { sim, harvester } = scene(100);
     sim.world.players[0].supplies = MAX_SUPPLIES - 1;
-    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
-    spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
-    sim.submit(harvestCommand([harvester], 6, 2), 0);
-    for (let i = 0; i < 80; i++) {
+    order(sim, [harvester]);
+    for (let i = 0; i < 120; i++) {
       sim.step();
-      expect(sim.world.players[0].supplies).toBeLessThanOrEqual(MAX_SUPPLIES);
-      expect(sim.world.players[0].supplies).toBeGreaterThanOrEqual(0);
+      expect(suppliesOf(sim)).toBeLessThanOrEqual(MAX_SUPPLIES);
+      expect(suppliesOf(sim)).toBeGreaterThanOrEqual(0);
     }
-    expect(sim.world.players[0].supplies).toBe(2147483647);
+    expect(suppliesOf(sim)).toBe(MAX_SUPPLIES);
   });
 
   it("starts from zero and only ever increases", () => {
-    const sim = makeEconomySim();
-    sim.world.grid.setGlint(6, 2, 40);
+    const { sim, harvester } = scene(40);
     sim.world.players[0].supplies = 0;
-    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
-    spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
-    sim.submit(harvestCommand([harvester], 6, 2), 0);
+    order(sim, [harvester]);
     let previous = 0;
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 200; i++) {
       sim.step();
-      expect(sim.world.players[0].supplies).toBeGreaterThanOrEqual(previous);
-      previous = sim.world.players[0].supplies;
+      expect(suppliesOf(sim)).toBeGreaterThanOrEqual(previous);
+      previous = suppliesOf(sim);
     }
     expect(previous).toBe(40 * CREDITS_PER_UNIT);
   });
@@ -48,53 +47,29 @@ describe("supplies bounds", () => {
     const sim = makeEconomySim();
     sim.world.grid.setGlint(6, 2, 100);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
-    sim.submit(harvestCommand([harvester], 6, 2), 0);
-    runTicks(sim, 30);
+    order(sim, [harvester]);
+    runTicks(sim, 14);
     expect(sim.world.store.cargo[harvester]).toBe(CAPACITY);
   });
 });
 
-describe("buildEconomyDefs", () => {
-  const unit = (
-    id: string,
-    harvest?: { capacity: number; rate: number },
-  ): Pick<UnitDef, "id" | "class" | "harvest"> => ({
-    id,
-    class: harvest ? ("harvester" as const) : ("vehicle" as const),
-    harvest,
-  });
-  const structure = (
-    id: string,
-    refine?: { unloadRate: number; creditsPerUnit: number },
-  ): Pick<StructureDef, "id" | "function" | "footprint" | "refine"> => ({
-    id,
-    function: refine ? ("refinery" as const) : ("turret" as const),
-    footprint: { w: 3, h: 2 },
-    refine,
-  });
-
-  it("indexes units first, then structures, in map order", () => {
-    const defs = buildEconomyDefs(
-      new Map([
-        ["tank", unit("tank")],
-        ["hauler", unit("hauler", { capacity: 500, rate: 2 })],
-      ]),
-      new Map([
-        ["gun", structure("gun")],
-        ["refinery", structure("refinery", { unloadRate: 7, creditsPerUnit: 2 })],
-      ]),
-    );
-    expect([...defs.harvesters.entries()]).toEqual([[1, { capacity: 500, rate: 2 }]]);
-    expect([...defs.refineries.entries()]).toEqual([
-      [3, { unloadRate: 7, creditsPerUnit: 2, footprint: { w: 3, h: 2 } }],
-    ]);
+describe("economyTables", () => {
+  it("indexes every table by the shared def index", () => {
+    const tables = economyTables(TABLES, createDefLookup(TABLES));
+    expect(tables.capacity[HARVESTER_DEF]).toBe(CAPACITY);
+    expect(tables.rate[HARVESTER_DEF]).toBe(5);
+    expect(tables.capacity[REFINERY_DEF]).toBe(0);
+    expect(tables.unloadRate[REFINERY_DEF]).toBe(4);
+    expect(tables.creditsPerUnit[REFINERY_DEF]).toBe(CREDITS_PER_UNIT);
+    expect([tables.footprintW[REFINERY_DEF], tables.footprintH[REFINERY_DEF]]).toEqual([2, 2]);
+    expect(tables.unloadRate[HARVESTER_DEF]).toBe(0);
+    expect(tables.capacity.length).toBe(TABLES.structures.size + TABLES.units.size);
   });
 
   it("clamps absurd capacities so cargo cannot wrap", () => {
-    const defs = buildEconomyDefs(
-      new Map([["hauler", unit("hauler", { capacity: 2 ** 40, rate: 2 ** 40 })]]),
-      new Map(),
-    );
-    expect(defs.harvesters.get(0)).toEqual({ capacity: MAX_CARGO, rate: MAX_CARGO });
+    const huge = tablesFor({ capacity: 2 ** 40, rate: 2 ** 40 });
+    const tables = economyTables(huge, createDefLookup(huge));
+    expect(tables.capacity[HARVESTER_DEF]).toBe(0x7fffffff);
+    expect(tables.rate[HARVESTER_DEF]).toBe(0x7fffffff);
   });
 });

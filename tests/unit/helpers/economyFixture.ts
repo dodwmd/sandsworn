@@ -1,58 +1,107 @@
-import { fromInt, toInt } from "../../../src/sim/fixed";
-import type { EconomyDefs } from "../../../src/sim/economyDefs";
-import { createEconomySystem } from "../../../src/sim/economy";
+import type { StructureDef, UnitDef } from "../../../src/data/schema";
 import type { Command } from "../../../src/sim/commands";
+import { createDefLookup, EntityKind, type DefLookup, type DefTables } from "../../../src/sim/defs";
+import { installEconomy } from "../../../src/sim/economy";
+import { economyTables, type EconomyTables } from "../../../src/sim/economyTables";
+import { fromInt } from "../../../src/sim/fixed";
+import { installMovement } from "../../../src/sim/movement";
 import { Sim } from "../../../src/sim/tick";
-import { createWorld, spawnEntity, type Player, type World } from "../../../src/sim/world";
+import { defSpeedTable } from "../../../src/sim/unitSpeeds";
+import { createWorld, spawnEntity, type Player } from "../../../src/sim/world";
 
-export const HARVESTER_DEF = 1;
-export const REFINERY_DEF = 2;
 export const CAPACITY = 20;
 export const RATE = 5;
 export const UNLOAD_RATE = 4;
 export const CREDITS_PER_UNIT = 3;
-const MOVE_ORDER = 1;
+const TILES_PER_TICK = 1000;
 
-export const standardDefs: EconomyDefs = {
-  harvesters: new Map([[HARVESTER_DEF, { capacity: CAPACITY, rate: RATE }]]),
-  refineries: new Map([
-    [
-      REFINERY_DEF,
-      { unloadRate: UNLOAD_RATE, creditsPerUnit: CREDITS_PER_UNIT, footprint: { w: 2, h: 2 } },
-    ],
-  ]),
-};
+const structure = (id: string, patch: Partial<StructureDef>): StructureDef => ({
+  id,
+  name: id,
+  footprint: { w: 2, h: 2 },
+  cost: 0,
+  buildTime: 1,
+  hp: 100,
+  power: 0,
+  requires: [],
+  function: "special",
+  produces: [],
+  ...patch,
+});
+
+const unit = (id: string, patch: Partial<UnitDef>): UnitDef => ({
+  id,
+  name: id,
+  class: "vehicle",
+  cost: 0,
+  buildTime: 1,
+  hp: 100,
+  speed: TILES_PER_TICK,
+  sight: 1000,
+  producedBy: [],
+  ...patch,
+});
+
+export interface Harvest {
+  capacity: number;
+  rate: number;
+}
+
+export function tablesFor(harvest: Harvest = { capacity: CAPACITY, rate: RATE }): DefTables {
+  const byId = <T extends { id: string }>(defs: T[]): Map<string, T> =>
+    new Map(defs.map((def) => [def.id, def]));
+  return {
+    factions: new Map(),
+    structures: byId([
+      structure("refinery", {
+        function: "refinery",
+        refine: { unloadRate: UNLOAD_RATE, creditsPerUnit: CREDITS_PER_UNIT },
+      }),
+      structure("turret", { function: "turret" }),
+    ]),
+    units: byId([
+      unit("harvester", { class: "harvester", harvest }),
+      unit("tank", {}),
+    ]),
+  };
+}
+
+export const TABLES = tablesFor();
+export const DEFS: DefLookup = createDefLookup(TABLES);
+
+function indexOf(entry: { index: number } | undefined): number {
+  if (!entry) throw new Error("fixture def missing");
+  return entry.index;
+}
+
+export const REFINERY_DEF = indexOf(DEFS.structure("refinery"));
+export const TURRET_DEF = indexOf(DEFS.structure("turret"));
+export const HARVESTER_DEF = indexOf(DEFS.unit("harvester"));
+export const TANK_DEF = indexOf(DEFS.unit("tank"));
+const STRUCTURE_COUNT = TABLES.structures.size;
 
 const players = (): Player[] => [
   { id: 0, factionId: "a", supplies: 100, powerProduced: 0, powerUsed: 0, isAI: false },
   { id: 1, factionId: "b", supplies: 50, powerProduced: 0, powerUsed: 0, isAI: true },
 ];
 
-function stepToward(world: World, id: number): void {
-  const { store } = world;
-  const dx = Math.sign(store.destX[id] - toInt(store.x[id]));
-  const dy = Math.sign(store.destY[id] - toInt(store.y[id]));
-  store.x[id] += fromInt(dx);
-  store.y[id] += fromInt(dy);
-  if (dx === 0 && dy === 0) store.order[id] = 0;
-}
-
-function straightLineMover(world: World): void {
-  for (const id of world.store.alive()) {
-    if (world.store.order[id] === MOVE_ORDER) stepToward(world, id);
-  }
-}
-
 export interface SimOptions {
-  defs?: EconomyDefs;
-  mover?: boolean;
+  harvest?: Harvest;
+  movement?: boolean;
+  size?: number;
 }
 
-export function makeEconomySim({ defs = standardDefs, mover = true }: SimOptions = {}): Sim {
-  const sim = new Sim(createWorld({ width: 24, height: 24, seed: 3, players: players() }));
-  if (mover) sim.systems.push(straightLineMover);
-  sim.systems.push(createEconomySystem(defs));
+export function makeEconomySim({ harvest, movement = true, size = 24 }: SimOptions = {}): Sim {
+  const tables = harvest ? tablesFor(harvest) : TABLES;
+  const defs = harvest ? createDefLookup(tables) : DEFS;
+  const sim = new Sim(createWorld({ width: size, height: size, seed: 3, players: players() }));
+  if (movement) installMovement(sim, defSpeedTable(tables, defs));
+  installEconomy(sim, economyTables(tables, defs));
   return sim;
+}
+
+export function economyTablesOf(tables: DefTables): EconomyTables {
+  return economyTables(tables, createDefLookup(tables));
 }
 
 export function spawnAt(
@@ -62,7 +111,8 @@ export function spawnAt(
   tile: readonly [number, number],
 ): number {
   const [x, y] = tile;
-  return spawnEntity(sim.world, { def, kind: 1, owner, x: fromInt(x), y: fromInt(y), hp: 100 });
+  const kind = def < STRUCTURE_COUNT ? EntityKind.structure : EntityKind.unit;
+  return spawnEntity(sim.world, { def, kind, owner, x: fromInt(x), y: fromInt(y), hp: 100 });
 }
 
 export function runTicks(sim: Sim, count: number): void {
@@ -99,13 +149,18 @@ export function cargoOf(sim: Sim, id: number): number {
   return sim.world.store.cargo[id];
 }
 
+export function suppliesOf(sim: Sim, player = 0): number {
+  return sim.world.players[player].supplies;
+}
+
 export function digest(sim: Sim): string {
   const { world } = sim;
+  const end = world.store.highWater;
   return JSON.stringify({
     snapshot: sim.snapshot(),
     supplies: world.players.map((p) => p.supplies),
     glints: Array.from(world.grid.glints),
-    cargo: Array.from(world.store.cargo.slice(0, world.store.highWater)),
-    state: Array.from(world.store.state.slice(0, world.store.highWater)),
+    cargo: Array.from(world.store.cargo.slice(0, end)),
+    state: Array.from(world.store.state.slice(0, end)),
   });
 }
