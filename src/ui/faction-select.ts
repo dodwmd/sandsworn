@@ -1,4 +1,4 @@
-import { button, element, mount, type Dispose } from "./screens";
+import { button, element, mount, type Dispose } from "./dom";
 
 export interface FactionCard {
   id: string;

@@ -7,6 +7,7 @@ const beat: StoryBeat = { title: "T1", paragraphs: ["p1", "p2"], speaker: "S1" }
 const factions: FactionCard[] = [
   { id: "a", name: "Alpha", description: "d-a", playStyle: "ps-a", color: "#ff0000" },
   { id: "b", name: "Beta", description: "d-b", playStyle: "ps-b", color: "#00ff00" },
+  { id: "c", name: "<b>Gamma</b>", description: "d-c", playStyle: "ps-c", color: "#0000ff" },
 ];
 
 let root: HTMLElement;
@@ -79,9 +80,30 @@ describe("faction select", () => {
   it("renders one card per faction and picks by id", () => {
     const onPick = vi.fn();
     showFactionSelect(root, factions, onPick);
-    expect(root.querySelectorAll(".ui-card")).toHaveLength(2);
+    expect(root.querySelectorAll(".ui-card")).toHaveLength(3);
     clickButton(1);
     expect(onPick).toHaveBeenCalledWith("b");
+  });
+
+  it("renders name, description and play style from each faction", () => {
+    showFactionSelect(root, factions, vi.fn());
+    const card = root.querySelectorAll<HTMLElement>(".ui-card")[0];
+    expect(card.querySelector(".ui-card-name")?.textContent).toBe("Alpha");
+    expect(card.querySelector(".ui-text")?.textContent).toBe("d-a");
+    expect(card.querySelector(".ui-playstyle")?.textContent).toBe("ps-a");
+  });
+
+  it("takes the card border colour from the faction", () => {
+    showFactionSelect(root, factions, vi.fn());
+    const cards = root.querySelectorAll<HTMLElement>(".ui-card");
+    expect(cards[0].style.borderColor).toBe("#ff0000");
+    expect(cards[1].style.borderColor).toBe("#00ff00");
+  });
+
+  it("does not turn markup in a faction name into HTML", () => {
+    showFactionSelect(root, factions, vi.fn());
+    expect(root.querySelector("b")).toBeNull();
+    expect(root.querySelectorAll(".ui-card-name")[2].textContent).toBe("<b>Gamma</b>");
   });
 
   it("shows a message for an empty list", () => {
@@ -92,6 +114,24 @@ describe("faction select", () => {
 
   it("dispose removes the screen", () => {
     showFactionSelect(root, factions, vi.fn())();
+    expect(root.children).toHaveLength(0);
+  });
+});
+
+describe("dispose", () => {
+  it("leaves a newer screen on the same root intact", () => {
+    const disposeTitle = showTitle(root, vi.fn());
+    showBriefing(root, beat, vi.fn());
+    disposeTitle();
+    expect(root.querySelector("h1")?.textContent).toBe("T1");
+  });
+
+  it("is safe to call twice", () => {
+    const dispose = showTitle(root, vi.fn());
+    dispose();
+    expect(() => {
+      dispose();
+    }).not.toThrow();
     expect(root.children).toHaveLength(0);
   });
 });

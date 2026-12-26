@@ -1,31 +1,9 @@
-import "./ui.css";
+import { button, element, mount, type Dispose } from "./dom";
 
 export interface StoryBeat {
   title: string;
   paragraphs: string[];
   speaker?: string;
-}
-
-export type Dispose = () => void;
-
-export function element(tag: string, className: string, text?: string): HTMLElement {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-export function button(label: string, onClick: () => void): HTMLElement {
-  const node = element("button", "ui-button", label);
-  node.addEventListener("click", onClick);
-  return node;
-}
-
-export function mount(root: HTMLElement, screen: HTMLElement): Dispose {
-  root.replaceChildren(screen);
-  return () => {
-    screen.remove();
-  };
 }
 
 function beatScreen(beat: StoryBeat, outcome: string | undefined): HTMLElement {
