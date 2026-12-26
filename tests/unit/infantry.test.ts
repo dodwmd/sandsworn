@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { meshSpec } from "../../src/render/meshes";
+import { VERTICES_PER_BOX, meshSpec } from "../../src/render/meshes";
 import { WALK_FRAME_COUNT, bakeWalkCycle, frameAt } from "../../src/render/infantry";
 
 const base = meshSpec("infantry").positions;
@@ -64,12 +64,40 @@ describe("bakeWalkCycle", () => {
     expect(Math.max(...peakMovePerVertex(frames))).toBeGreaterThan(0.1);
   });
 
-  it("keeps torso and head fixed and moves only the limbs", () => {
+  it("moves every limb vertex and neither torso nor head", () => {
     const peaks = peakMovePerVertex(frames);
-    expect(peaks.filter((peak) => peak < 1e-5)).toHaveLength(TORSO_AND_HEAD_VERTICES);
-    expect(peaks.filter((peak) => peak >= 0.01)).toHaveLength(
-      VERTEX_COUNT - TORSO_AND_HEAD_VERTICES,
-    );
+    const limbVertices = 4 * VERTICES_PER_BOX;
+    for (const peak of peaks.slice(0, limbVertices)) expect(peak).toBeGreaterThan(0.001);
+    const fixed = peaks.slice(limbVertices);
+    expect(fixed).toHaveLength(TORSO_AND_HEAD_VERTICES);
+    for (const peak of fixed) expect(peak).toBeLessThan(1e-5);
+  });
+
+  it("pivots every limb at its top so the free end swings furthest", () => {
+    const quarter = frameOf(frames, 2);
+    for (let limb = 0; limb < 4; limb++) {
+      const vertices = Array.from(
+        { length: VERTICES_PER_BOX },
+        (_, v) => limb * VERTICES_PER_BOX + v,
+      );
+      const ys = vertices.map((v) => base[v * 3 + 1]);
+      const top = vertices.filter((v) => base[v * 3 + 1] === Math.max(...ys));
+      const bottom = vertices.filter((v) => base[v * 3 + 1] === Math.min(...ys));
+      const topMove = Math.max(...top.map((v) => distance(quarter, base, v)));
+      const bottomMove = Math.min(...bottom.map((v) => distance(quarter, base, v)));
+      expect(bottomMove).toBeGreaterThan(topMove);
+    }
+  });
+
+  it("completes a full cycle: halfway is neutral and opposite quarters mirror", () => {
+    expect(maxDistance(frameOf(frames, 4), base)).toBeLessThan(1e-5);
+    const first = frameOf(frames, 2);
+    const second = frameOf(frames, 6);
+    for (let i = 2; i < base.length; i += 3) {
+      const swingOut = first[i] - base[i];
+      if (Math.abs(swingOut) > 0.01)
+        expect(Math.sign(second[i] - base[i])).toBe(-Math.sign(swingOut));
+    }
   });
 
   it("is deterministic", () => {

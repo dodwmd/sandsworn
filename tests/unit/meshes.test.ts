@@ -47,6 +47,22 @@ describe("meshSpec", () => {
     }
   });
 
+  it.each(ALL_KINDS)("%s triangles are non-degenerate and wind along their normals", (kind) => {
+    const { positions, indices, normals } = meshSpec(kind);
+    for (let t = 0; t < indices.length; t += 3) {
+      const [a, b, c] = [indices[t], indices[t + 1], indices[t + 2]].map((i) => i * 3);
+      const e1 = [0, 1, 2].map((k) => positions[b + k] - positions[a + k]);
+      const e2 = [0, 1, 2].map((k) => positions[c + k] - positions[a + k]);
+      const cross = [
+        e1[1] * e2[2] - e1[2] * e2[1],
+        e1[2] * e2[0] - e1[0] * e2[2],
+        e1[0] * e2[1] - e1[1] * e2[0],
+      ];
+      const alignment = [0, 1, 2].reduce((sum, k) => sum + cross[k] * normals[a + k], 0);
+      expect(alignment).toBeGreaterThan(1e-6);
+    }
+  });
+
   it.each(ALL_KINDS)("%s stands on the ground plane", (kind) => {
     expect(boundingBox(meshSpec(kind).positions).min[1]).toBeCloseTo(0, 5);
   });
