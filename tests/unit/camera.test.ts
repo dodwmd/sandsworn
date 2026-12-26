@@ -110,7 +110,7 @@ describe("rts camera", () => {
   it("keeps a held key plus a diagonal edge input at 45 degrees", () => {
     const rts = make();
     const { zoom } = rts.state;
-    stepCamera(rts, new Set(["KeyD", "KeyW"]), 0.1, { right: 1, forward: 1 });
+    stepCamera(rts, new Set(["KeyD"]), 0.1, { right: 1, forward: 1 });
     const dx = rts.state.targetX - 32;
     const dz = rts.state.targetZ - 24;
     expect(dx).toBeCloseTo(dz);
