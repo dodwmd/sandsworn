@@ -13,16 +13,17 @@ All names, art, audio and story text are original. The original-IP rule is in `.
 
 Run `make help` to list targets. Each target calls a script in `scripts/`.
 
-| Command         | Purpose                                       |
-| --------------- | --------------------------------------------- |
-| `make setup`    | Install dependencies                          |
-| `make run`      | Start the Vite dev server                     |
-| `make test`     | Run unit, data and UI tests                   |
-| `make coverage` | Run tests with coverage thresholds            |
-| `make build`    | Typecheck and produce a production build      |
-| `make preview`  | Serve the production build                    |
-| `make quality`  | Typecheck, lint, format, deps, dead code, dup |
-| `make ci`       | Everything CI runs                            |
+| Command         | Purpose                                          |
+| --------------- | ------------------------------------------------ |
+| `make setup`    | Install dependencies                             |
+| `make run`      | Start the Vite dev server                        |
+| `make test`     | Run unit, data, UI and perf tests                |
+| `make bench`    | Time sim hot paths for 300 units (no assertions) |
+| `make coverage` | Run tests with coverage thresholds               |
+| `make build`    | Typecheck and produce a production build         |
+| `make preview`  | Serve the production build                       |
+| `make quality`  | Typecheck, lint, format, deps, dead code, dup    |
+| `make ci`       | Everything CI runs                               |
 
 ## Project layout
 
@@ -34,8 +35,12 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 - `src/ai`: skirmish opponent (planned, not yet present).
 - `src/worker`: web worker entry that hosts the sim (planned, not yet present).
 - `assets/`: Blender sources and the [asset pipeline](assets/README.md).
-- `tests/`: unit and UI tests (Vitest).
+- `tests/`: unit, data, UI and perf tests (Vitest).
 - `specs/`: Spec Kit specification, plan and tasks for the current feature.
+
+## Performance
+
+`make bench` builds a seeded scenario (300 units on a 96x96 grid) and prints milliseconds per operation for a spatial hash rebuild with a radius query per unit, 300 `findPath` calls and a vibration update for 300 sources. It asserts no timings. The scenario lives in `tests/perf/scenario.ts` and its determinism is covered by `tests/perf/scenario.test.ts` in `make test`. This is the sim half of the 60 fps gate; frame rate is measured separately.
 
 ## Determinism rule
 

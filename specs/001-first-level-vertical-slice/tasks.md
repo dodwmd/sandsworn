@@ -26,8 +26,8 @@
 - [x] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState)
 - [x] T016 [P] Failing spatial-hash tests (insert, radius query, determinism) in `tests/unit/spatial.test.ts`
 - [x] T017 Implement `src/sim/spatial.ts`
-- [ ] T018 [P] Failing command queue tests in `tests/unit/commands.test.ts` (open PR #58)
-- [ ] T019 Implement `src/sim/commands.ts` and `src/sim/tick.ts` (`Sim` class: submit, step, snapshot) (open PR #58)
+- [ ] T018 [P] Failing command queue tests in `tests/unit/commands.test.ts` (pending; #14)
+- [ ] T019 Implement `src/sim/commands.ts` and `src/sim/tick.ts` (`Sim` class: submit, step, snapshot) (pending; #14)
 - [x] T020 [P] Failing A* tests (typed grid, fixed-point costs) and implement `src/sim/pathfinding.ts` (existing float A* tests kept as base)
 - [x] T020a [P] Replace the A* open list with a typed binary heap `src/sim/nodeHeap.ts` (tests in `tests/unit/nodeHeap.test.ts`, `tests/unit/pathfindingHeap.test.ts`)
 - [ ] T021 [P] Failing determinism/replay test (record commands, replay, compare hash) in `tests/integration/replay.test.ts`
@@ -38,7 +38,7 @@
 
 **Independent Test**: scripted sim scenario builds, harvests, trains, destroys enemy yard → victory; loses yard → defeat.
 
-- [ ] T024 [P] [US1] Author `src/data/structures.json`, `src/data/units.json` (infantry, scout buggy, medium tank, artillery, harvester, lifter, sandwyrm) for both factions (open PR #110)
+- [ ] T024 [P] [US1] Author `src/data/structures.json`, `src/data/units.json` (infantry, scout buggy, medium tank, artillery, harvester, lifter, sandwyrm) for both factions (pending; #20)
 - [ ] T025 [P] [US1] Failing economy tests (mine, capacity, unload→credits, depletion, loaded loss) `tests/unit/economy.test.ts`
 - [ ] T026 [P] [US1] Failing production+power tests (queue, progress, pause, low power slows, prerequisites, cancel) `tests/unit/production.test.ts`
 - [ ] T027 [P] [US1] Failing combat tests (range, cooldown, damage types, rock-paper-scissors from data) `tests/unit/combat.test.ts`
@@ -51,7 +51,7 @@
 - [ ] T034 [US1] Implement `src/sim/victory.ts`
 - [x] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start)
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
-- [ ] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts` (meshes.ts and infantry.ts exist; instancing is in open PR #95)
+- [ ] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts` (meshes.ts and infantry.ts exist; instancing pending; #82)
 - [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
 - [ ] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene bootstrap, loop and interpolation exist; snapshot sync into the scene pending)
 - [x] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts`
@@ -76,7 +76,7 @@
 - [x] T050 [P] [US6] Picking `src/render/picking.ts`
 - [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts; box/click wiring and src/ui/commands.ts pending; #117)
 - [x] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
-- [ ] T053 [US6] Playwright smoke steps `tests/ui/controls.md` (open PR #112)
+- [x] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
 
 ## Phase 7: US4 Two factions (P2)
 
@@ -93,7 +93,7 @@
 ## Phase 9: US7 Enemy AI (P2)
 
 - [ ] T060 [P] [US7] Failing AI tests (build order, harvesters, waves, command-only) `tests/unit/ai.test.ts`
-- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (open PR #108)
+- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (pending; #73)
 - [ ] T062 [US7] Integration test idle player gets attacked `tests/integration/ai-attack.test.ts`
 
 ## Phase 10: US8 Glass storms (P2)
@@ -112,7 +112,7 @@
 
 - [ ] T069 [P] `assets/README.md` Blender→GLB pipeline and `src/render/models.ts` GLB loading with procedural fallback (assets/README.md exists; `src/render/models.ts` pending)
 - [ ] T070 [P] Data-only extension test `tests/data/extension.test.ts` (SC-007)
-- [ ] T071 Performance gate: 300 units at 60 fps; profile and fix (SC-006) (benchmark harness in open PR #109)
+- [ ] T071 Performance gate: 300 units at 60 fps; profile and fix (SC-006) (sim benchmark harness in tests/perf and `make bench` done; 60 fps frame-rate gate pending)
 - [x] T072 [P] Procedural audio cues `src/ui/audio.ts`
 - [ ] T073 Run quickstart.md scenarios, fix gaps
 - [x] T074 [P] Top-level `README.md`

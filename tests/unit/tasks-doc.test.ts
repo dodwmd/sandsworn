@@ -22,14 +22,17 @@ function looksLikePath(span: string): boolean {
   return PATH_LIKE.test(span) && (span.includes("/") || FILE_EXTENSION.test(span));
 }
 
+function resolveBareName(span: string, previous: string | undefined): string {
+  if (span.includes("/") || previous === undefined) return span;
+  if (previous.endsWith("/")) return posix.join(previous, span);
+  const sharesExtension = posix.extname(previous) === posix.extname(span);
+  return sharesExtension ? posix.join(posix.dirname(previous), span) : span;
+}
+
 function pathsIn(text: string): string[] {
   const spans = [...text.matchAll(CODE_SPAN)].map((match) => match[1]).filter(looksLikePath);
   const resolved: string[] = [];
-  for (const span of spans) {
-    const previous = resolved.at(-1);
-    const sibling = span.includes("/") || previous === undefined ? "." : posix.dirname(previous);
-    resolved.push(sibling === "." ? span : posix.join(sibling, span));
-  }
+  for (const span of spans) resolved.push(resolveBareName(span, resolved.at(-1)));
   return resolved;
 }
 
@@ -56,6 +59,13 @@ function duplicatedIds(tasks: Task[]): string[] {
     seen.add(id);
   }
   return [...duplicates];
+}
+
+function finishedButUnticked(tasks: Task[], root: string): string[] {
+  return tasks
+    .filter((task) => !task.done && task.paths.length > 0)
+    .filter((task) => task.paths.every((path) => existsSync(resolve(root, path))))
+    .map((task) => task.id);
 }
 
 function missingPaths(tasks: Task[], root: string): string[] {
@@ -94,6 +104,14 @@ describe("path detection", () => {
     ]);
   });
 
+  it("keeps a root file after a nested path at the root", () => {
+    expect(pathsIn("`src/x.ts`, `package.json`")).toEqual(["src/x.ts", "package.json"]);
+  });
+
+  it("resolves a bare name after a directory span into that directory", () => {
+    expect(pathsIn("`assets/`, `x.md`")).toEqual(["assets/", "assets/x.md"]);
+  });
+
   it("ignores globs, placeholders, identifiers and spaced code", () => {
     expect(pathsIn("`src/**/*.ts` `src/<name>.ts` `Sim` `make test` `StructureDef.power`")).toEqual(
       [],
@@ -111,10 +129,10 @@ describe("task parsing", () => {
     expect(() => parseTasks("- [x] T001 ok\n- [x] bad line")).toThrow("bad line");
   });
 
-  it.each(["* [x] T018 a", "  - [x] T018 a", "-  [x] T018 a"])(
+  it.each(["* [x] T018 a", "  - [x] T018 a", "-  [x] T018 a", "- [x]T072 a"])(
     "fails on a malformed checkbox bullet %j",
     (line) => {
-      expect(() => parseTasks(line)).toThrow("T018");
+      expect(() => parseTasks(line)).toThrow(/T018|T072/);
     },
   );
 
@@ -165,5 +183,21 @@ describe("missingPaths", () => {
 
   it("ignores unticked tasks", () => {
     expect(missingPaths(parseTasks("- [ ] T001 `src/sim/absent.ts`"), root)).toEqual([]);
+  });
+
+  it("accepts an unticked task whose notes name only issues", () => {
+    const tasks = parseTasks("- [ ] T001 `src/sim/absent.ts` (pending; #14)");
+    expect(missingPaths(tasks, root)).toEqual([]);
+    expect(finishedButUnticked(tasks, root)).toEqual([]);
+  });
+
+  it("reports an unticked task whose every path exists as finished but unticked", () => {
+    const tasks = parseTasks("- [ ] T001 `src/sim/present.ts`, `present.ts`");
+    expect(finishedButUnticked(tasks, root)).toEqual(["T001"]);
+  });
+
+  it("does not report an unticked task with a missing path", () => {
+    const tasks = parseTasks("- [ ] T001 `src/sim/present.ts`, `absent.ts`");
+    expect(finishedButUnticked(tasks, root)).toEqual([]);
   });
 });
