@@ -1,4 +1,5 @@
 import type { EntityLayer } from "../render/entityLayer";
+import { ArrivalClock } from "./arrivalClock";
 import { SnapshotBuffer } from "./interp";
 import type { SnapshotMessage } from "./protocol";
 import type { SimClient } from "./simClient";
@@ -15,21 +16,18 @@ export interface SnapshotFeed {
 export function createSnapshotFeed(source: SnapshotSource, layer: EntityLayer): SnapshotFeed {
   const buffer = new SnapshotBuffer();
   let latest: SnapshotMessage | undefined;
-  let sinceArrival = 0;
-  let interval = 0;
+  const clock = new ArrivalClock();
   const unsubscribe = source.onSnapshot((snapshot) => {
     if (latest && snapshot.tick <= latest.tick) return;
-    if (sinceArrival > 0) interval = sinceArrival;
-    sinceArrival = 0;
+    clock.arrive();
     latest = snapshot;
     buffer.push(snapshot);
   });
   return {
     step(deltaSeconds) {
-      sinceArrival += deltaSeconds;
+      clock.advance(deltaSeconds);
       if (!latest) return;
-      const alpha = interval > 0 ? sinceArrival / interval : 1;
-      layer.sync(snapshotToRenderEntities(latest, buffer.view(alpha)), latest.tick);
+      layer.sync(snapshotToRenderEntities(latest, buffer.view(clock.alpha())), latest.tick);
     },
     latest: () => latest,
     dispose: unsubscribe,
