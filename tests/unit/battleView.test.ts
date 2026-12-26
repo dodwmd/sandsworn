@@ -5,7 +5,7 @@ import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
-import { COLOR_STRIDE, colorBuffer } from "./support/entityLayerHarness";
+import { COLOR_STRIDE, colorBuffer, translationOf } from "./support/entityLayerHarness";
 import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
 
 const WIDTH = 6;
@@ -153,6 +153,25 @@ describe("startBattleView", () => {
     harness.frame();
     expect(batch(harness, "entity-infantry").thinInstanceCount).toBe(1);
     expect(batch(harness, "entity-infantry-idle").thinInstanceCount).toBe(1);
+  });
+
+  it("times interpolation by real arrival time in seconds", () => {
+    let nowMs = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => nowMs);
+    const { harness } = start();
+    deliver(1, [{ id: 1, x: 0, y: 0 }]);
+    nowMs = 1100;
+    deliver(2, [{ id: 1, x: 10, y: 0 }]);
+    const xAt = (at: number): number => {
+      nowMs = at;
+      harness.frame();
+      return translationOf(batch(harness, "entity-infantry"), 0)[0] ?? Number.NaN;
+    };
+    const start0 = xAt(1100);
+    const halfway = xAt(1150);
+    const end = xAt(1200);
+    expect(end).toBeGreaterThan(start0);
+    expect(halfway - start0).toBeCloseTo((end - start0) / 2, 4);
   });
 
   it("draws nothing before the first snapshot", () => {
