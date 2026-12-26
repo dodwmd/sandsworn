@@ -45,7 +45,7 @@ lifter picking itself up as `invalidTarget`.
 | `attackMove` | `unitIds[], x, y` | Move, engaging enemies en route |
 | `holdPosition` | `unitIds[]` | Fire only at targets in range |
 | `stop` | `unitIds[]` | Clears order |
-| `harvest` | `unitIds[], x, y` | Harvesters only (a unit whose def has `harvest`); any other named unit rejects the whole command as `unknownUnit`. Nothing changes on rejection. `move`, `attackMove`, `attack`, `stop` and `holdPosition` cancel the harvest loop of the units they name |
+| `harvest` | `unitIds[], x, y` | Harvesters only (a unit whose def has `harvest`); any other named unit rejects the whole command as `unknownUnit`. Nothing changes on rejection. `move`, `attackMove`, `attack`, `stop` and `holdPosition` cancel the harvest loop of the units they name. After unloading, the next glint search starts at the harvester (the dock), so it goes to the glint nearest the refinery, not necessarily the commanded field; when a route gives up the harvester goes idle keeping its cargo |
 | `queueStructure` | `player, structureId` | Requires prerequisites; deducts supplies progressively |
 | `placeStructure` | `player, structureId, x, y` | Footprint fully on slab, free |
 | `placeSlab` | `player, x, y` | Rock only, not already slab; cost |

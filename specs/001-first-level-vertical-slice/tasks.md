@@ -45,7 +45,7 @@
 - [x] T028 [P] [US1] Failing movement/orders tests (move, attack, attack-move, stop, hold, avoidance) `tests/unit/orders.test.ts`
 - [ ] T029 [P] [US1] Failing victory/defeat tests `tests/unit/victory.test.ts`
 - [x] T030 [US1] Implement `src/sim/orders.ts`, `avoidance.ts` (with `movement.ts`, `goals.ts`, `deadlock.ts`, `orderState.ts`, `pathStore.ts`, `unitSpeeds.ts`)
-- [x] T031 [US1] Implement `src/sim/economy.ts`
+- [x] T031 [US1] Implement `src/sim/economy.ts` (`installEconomy` in the game systems tracked in #164; faction `harvestRate` in #165; idle-harvester event in #157)
 - [x] T032 [US1] Implement `src/sim/production.ts`, `power.ts` (cite data-model.md `StructureDef.power`, `UnitDef.producedBy`)
 - [ ] T033 [US1] Implement `src/sim/combat.ts`
 - [ ] T034 [US1] Implement `src/sim/victory.ts`
