@@ -71,9 +71,14 @@ describe("occupiedTiles", () => {
     );
   });
 
-  it("clips footprints that hang over the map edge and ignores unknown definitions", () => {
+  it("clips footprints that hang over the map edge", () => {
     const sim = makeProduction();
     addStructure(sim, "plant", 0, [23, 23]);
+    expect(occupiedTiles(sim.world, DEFS).size).toBe(1);
+  });
+
+  it("fails loudly on a structure entity with an unknown definition", () => {
+    const sim = makeProduction();
     spawnEntity(sim.world, {
       def: 999,
       kind: EntityKind.structure,
@@ -82,7 +87,7 @@ describe("occupiedTiles", () => {
       y: fromInt(1),
       hp: 1,
     });
-    expect(occupiedTiles(sim.world, DEFS).size).toBe(1);
+    expect(() => occupiedTiles(sim.world, DEFS)).toThrow("structure entity has no structure def");
   });
 });
 

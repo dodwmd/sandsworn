@@ -62,6 +62,7 @@ export const DEFS: DefLookup = createDefLookup({
       structure("yard", { cost: 0, buildTime: 0, footprint: { w: 3, h: 3 } }),
       structure("plant", { cost: 100, power: 50, requires: ["yard"] }),
       structure("works", {
+        footprint: { w: 3, h: 2 },
         cost: 200,
         buildTime: 20,
         power: -30,

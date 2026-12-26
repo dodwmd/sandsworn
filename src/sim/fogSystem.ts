@@ -1,7 +1,7 @@
 import type { DefLookup } from "./defs";
 import { toInt } from "./fixed";
 import { Fog, type Viewer } from "./fog";
-import { footprintFor } from "./footprint";
+import { entityFootprint } from "./footprints";
 import type { Sim, System } from "./tick";
 import type { World } from "./world";
 
@@ -15,7 +15,7 @@ function radiusOf(def: number, sightByDef: Int32Array): number {
 function viewerOf(world: World, id: number, defs: DefLookup, sightByDef: Int32Array): Viewer {
   const { store } = world;
   const radius = radiusOf(store.def[id], sightByDef);
-  const { w, h } = footprintFor(world, id, defs);
+  const { w, h } = entityFootprint(defs, world.store, id);
   return {
     x: toInt(store.x[id]) + Math.floor(w / 2),
     y: toInt(store.y[id]) + Math.floor(h / 2),
@@ -45,7 +45,7 @@ export function installFog(sim: Sim, defs: DefLookup, sightByDef: Int32Array): F
   sim.attachFog({
     fog,
     update,
-    footprintOf: (id) => footprintFor(sim.world, id, defs),
+    footprintOf: (id) => entityFootprint(defs, sim.world.store, id),
   });
   return fog;
 }
