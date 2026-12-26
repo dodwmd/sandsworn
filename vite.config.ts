@@ -11,7 +11,7 @@ export default defineConfig({
           groups: [
             {
               name: "babylon",
-              test: /node_modules[\\/]@babylonjs[\\/]/,
+              test: /node_modules[\\/]@babylonjs[\\/](?!core[\\/]ShadersWGSL)/,
             },
           ],
         },

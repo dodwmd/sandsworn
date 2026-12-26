@@ -1,7 +1,7 @@
-import type { Engine } from "@babylonjs/core/Engines/engine";
+import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 import type { Scene } from "@babylonjs/core/scene";
 
-type LoopEngine = Pick<Engine, "runRenderLoop" | "stopRenderLoop" | "getDeltaTime">;
+type LoopEngine = Pick<AbstractEngine, "runRenderLoop" | "stopRenderLoop" | "getDeltaTime">;
 
 const MS_PER_SECOND = 1000;
 
@@ -21,7 +21,7 @@ export function startRenderLoop(
 }
 
 export function bindResize(
-  engine: Pick<Engine, "resize">,
+  engine: Pick<AbstractEngine, "resize">,
   target: EventTarget = window,
 ): () => void {
   const onResize = (): void => {
