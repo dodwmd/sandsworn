@@ -84,7 +84,9 @@ export const WeaponDefSchema = z.strictObject({
 });
 
 export const FactionDefSchema = z.strictObject({
-  id: DefIdSchema,
+  id: DefIdSchema.refine((id) => id !== OPPOSITE_FACTION, {
+    error: `${OPPOSITE_FACTION} is reserved for the enemy faction of a level`,
+  }),
   name: nonEmpty,
   description: z.string(),
   playStyle: z.string(),
@@ -159,7 +161,7 @@ const MapDefSchema = z.union([TiledMapSchema, GeneratedMapSchema]);
 const idListPerFaction = z.union([idList, z.record(DefIdSchema, idList)]);
 
 const EnemyDefSchema = z.strictObject({
-  faction: z.union([z.literal(OPPOSITE_FACTION), DefIdSchema]),
+  faction: DefIdSchema,
   start: point,
   buildOrder: idListPerFaction,
   waves: z.array(z.strictObject({ tick: count, units: idListPerFaction })),
