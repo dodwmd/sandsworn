@@ -129,6 +129,49 @@ describe("replay log content", () => {
     expect(JSON.parse(JSON.stringify(sim.log))).toEqual(sim.log);
   });
 
+  it("reads each schema field exactly once", () => {
+    const { sim, mine } = makeSim();
+    const reads: Record<string, number> = {};
+    const counted = (name: string, value: unknown): PropertyDescriptor => ({
+      enumerable: true,
+      get: () => {
+        reads[name] = (reads[name] ?? 0) + 1;
+        return value;
+      },
+    });
+    const command = Object.defineProperties(
+      {},
+      {
+        type: counted("type", "move"),
+        unitIds: counted("unitIds", [mine]),
+        x: counted("x", 1),
+        y: counted("y", 2),
+      },
+    );
+    sim.submit(command as Command, 0);
+    sim.step();
+    expect(reads).toEqual({ type: 1, unitIds: 1, x: 1, y: 1 });
+  });
+
+  it("rejects fields inherited from the prototype", () => {
+    const { sim, mine } = makeSim();
+    const inherited = Object.assign(Object.create({ unitIds: [mine] }) as object, { type: "stop" });
+    expect(rejections(sim, inherited, 0)).toEqual(["malformedCommand"]);
+    const inheritedType = Object.create({ type: "stop", unitIds: [mine] }) as object;
+    expect(rejections(sim, inheritedType, 0)).toEqual(["unknownCommand"]);
+  });
+
+  it("logs unit lists as plain arrays without extra properties", () => {
+    const { sim, mine } = makeSim();
+    const ids = Object.assign([mine], { extra: 5n });
+    sim.submit({ type: "stop", unitIds: ids }, 0);
+    sim.step();
+    const logged = sim.log[0].command as { unitIds: number[] };
+    expect(Object.keys(logged.unitIds)).toEqual(["0"]);
+    expect(structuredClone(sim.log)).toEqual(sim.log);
+    expect(JSON.parse(JSON.stringify(sim.log))).toEqual(sim.log);
+  });
+
   it("rejects known fields that carry non-plain values", () => {
     const { sim, mine } = makeSim();
     const dated = { type: "move", unitIds: [mine], x: new Date(0), y: 2 };

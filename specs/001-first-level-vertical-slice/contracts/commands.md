@@ -2,13 +2,19 @@
 
 Player UI and AI both submit commands to the sim; the sim applies them at the start of a tick,
 in submission order. Commands are plain serializable objects (replay logs are arrays of
-`{tick, player, command}`; rejected commands are not logged). Commands are submitted as `sim.submit(command, player)`. Each
-command type declares one field schema; only its fields are kept (copied), and each is checked by
-kind: `units` (non-empty list of own entities), `own` (own entity), `enemy` (non-owned entity),
-`id` (non-negative integer, otherwise `malformedCommand`), `player` (must be the issuer) and
-`x`/`y` (integer tile inside the grid). Invalid commands, including unknown types and malformed
-payloads, are rejected with a `commandRejected{reason, player}` event, never thrown. Reasons:
-`unknownUnit`, `wrongOwner`, `invalidTarget`, `invalidTile`, `unknownCommand`, `malformedCommand`.
+`{tick, player, command}`; rejected commands are not logged). Commands are submitted as
+`sim.submit(command, player)`. Each command type declares one field schema; only its own
+(non-inherited) fields are kept, each read once, and arrays are copied as plain arrays. Each field
+is checked by kind: `units` (non-empty list of own entities), `own` (own entity), `enemy`
+(non-owned entity), `id` (non-negative integer, otherwise `malformedCommand`), `player` (must be
+the issuer) and `x`/`y` (integer tile inside the grid: x against width, y against height).
+Invalid commands, including unknown types and malformed payloads, are rejected with a
+`commandRejected{reason, player}` event, never thrown. Reasons: `unknownUnit`, `wrongOwner`,
+`invalidTarget`, `invalidTile`, `unknownCommand`, `malformedCommand`.
+
+When several fields are wrong, the first failing field in schema order (the order of the Fields
+column below) sets the reason. `liftPickup` checks `lifterId`, then `targetId`, then rejects a
+lifter picking itself up as `invalidTarget`.
 
 | Command | Fields | Rule |
 |---------|--------|------|

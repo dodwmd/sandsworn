@@ -8,8 +8,11 @@ const players: Player[] = [
   { id: 1, factionId: "b", supplies: 50, powerProduced: 0, powerUsed: 0, isAI: true },
 ];
 
-export function makeSim(): { sim: Sim; mine: number; mine2: number; theirs: number } {
-  const sim = new Sim(createWorld({ width: 8, height: 8, seed: 7, players }));
+export function makeSim(
+  width = 8,
+  height = 8,
+): { sim: Sim; mine: number; mine2: number; theirs: number } {
+  const sim = new Sim(createWorld({ width, height, seed: 7, players }));
   const spawn = (owner: number, x: number): number =>
     spawnEntity(sim.world, { def: 3, kind: 1, owner, x, y: 5, hp: 90 });
   return { sim, mine: spawn(0, 11), mine2: spawn(0, 12), theirs: spawn(1, 13) };
