@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ONE, fromInt } from "../../src/sim/fixed";
-import type { SimEvent } from "../../src/sim/world";
+import { despawnEntity, type SimEvent } from "../../src/sim/world";
 import { isTargetable } from "../../src/sim/wyrmPrey";
 import {
   FLYER,
@@ -111,12 +111,25 @@ describe("wyrm devouring", () => {
     expect(sim.world.store.isAlive(onRock) && sim.world.store.isAlive(onSlab)).toBe(true);
   });
 
-  it("uses the tile a unit is standing in when it is part way across", () => {
-    const { sim } = rig(1, tilesWith([[6, 5]]));
-    spawnWyrm(sim, 5, 5);
-    const prey = spawnPrey(sim, 6, 5);
-    sim.world.store.x[prey] = fromInt(6) + ONE - 1;
-    expect(devouredIds(sim.step())).toEqual([]);
+  describe("judges a unit by the tile it stands in when it straddles a tile edge", () => {
+    type Point = readonly [number, number];
+    const cases: readonly (readonly [string, Point, Point, Point, boolean])[] = [
+      ["x, rock behind the edge", [5, 5], [4, 5], [fromInt(4) + ONE - 1, fromInt(5)], false],
+      ["x, sand before the rock edge", [5, 5], [6, 5], [fromInt(6) - 1, fromInt(5)], true],
+      ["y, rock behind the edge", [5, 5], [5, 4], [fromInt(5), fromInt(4) + ONE - 1], false],
+      ["y, sand before the rock edge", [5, 5], [5, 6], [fromInt(5), fromInt(6) - 1], true],
+      ["x, rock at the map edge", [1, 5], [0, 5], [ONE - 1, fromInt(5)], false],
+      ["y, rock at the map edge", [5, 1], [5, 0], [fromInt(5), ONE - 1], false],
+    ];
+    it.each(cases)("%s", (_label, wyrm, rock, position, devoured) => {
+      const { sim } = rig(1, tilesWith([rock]));
+      spawnWyrm(sim, wyrm[0], wyrm[1]);
+      const prey = spawnPrey(sim, 11, 11);
+      sim.world.store.x[prey] = position[0];
+      sim.world.store.y[prey] = position[1];
+      expect(devouredIds(sim.step())).toEqual(devoured ? [prey] : []);
+      expect(sim.world.store.isAlive(prey)).toBe(!devoured);
+    });
   });
 
   it("ignores structures, other wyrms and neutral wyrm kin", () => {
@@ -170,6 +183,15 @@ describe("wyrm devouring", () => {
     expect(isTargetable(sim.world, unit)).toBe(true);
     expect(isTargetable(sim.world, structure)).toBe(false);
     expect(isTargetable(sim.world, 999)).toBe(false);
+  });
+
+  it("does not treat a despawned unit as targetable", () => {
+    const { sim } = rig();
+    const gone = spawnPrey(sim, 1, 1);
+    const live = spawnPrey(sim, 3, 3);
+    despawnEntity(sim.world, gone);
+    expect(isTargetable(sim.world, gone)).toBe(false);
+    expect(isTargetable(sim.world, live)).toBe(true);
   });
 
   it("fails loudly on an entity whose def has no table entry", () => {
