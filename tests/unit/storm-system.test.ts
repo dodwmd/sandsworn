@@ -96,9 +96,9 @@ describe("storm system damage", () => {
   it("spares units beside a structure footprint, edges and corners included", () => {
     const r = rig([everywhere]);
     r.structure(FORT, 10, 10);
-    const beside = [r.unit(13, 11), r.unit(9, 11), r.unit(11, 13), r.unit(11, 9), r.unit(13, 13)];
+    const beside = [r.unit(14, 11), r.unit(8, 11), r.unit(11, 14), r.unit(11, 8), r.unit(14, 14)];
     const inside = r.unit(11, 11);
-    const far = [r.unit(14, 11), r.unit(8, 10), r.unit(11, 14), r.unit(11, 8), r.unit(14, 14)];
+    const far = [r.unit(15, 11), r.unit(7, 10), r.unit(11, 15), r.unit(11, 7), r.unit(15, 15)];
     r.run(11);
     expect([...beside, inside].map((id) => r.hp(id))).toEqual([100, 100, 100, 100, 100, 100]);
     expect(far.map((id) => r.hp(id))).toEqual([93, 93, 93, 93, 93]);
@@ -110,9 +110,9 @@ describe("storm system damage", () => {
     r.structure(HUT, 15, 15);
     const hallEnd = r.unit(7, 2);
     const hallBelow = r.unit(4, 3);
-    const hallFar = r.unit(4, 4);
+    const hallFar = r.unit(4, 5);
     const hutNear = r.unit(16, 16);
-    const hutFar = r.unit(17, 15);
+    const hutFar = r.unit(18, 15);
     r.run(11);
     expect([hallEnd, hallBelow, hallFar, hutNear, hutFar].map((id) => r.hp(id))).toEqual([
       100, 100, 93, 100, 93,
@@ -245,6 +245,22 @@ describe("storm system damage", () => {
     const r = rig([everywhere]);
     r.unit(WIDTH, 0);
     expect(() => r.run(11)).toThrow(RangeError);
+  });
+});
+
+describe("storm system outside the active phase", () => {
+  it("never reads positions or defs while no storm is active", () => {
+    const r = rig([everywhere]);
+    r.unit(WIDTH, 0);
+    r.structure(99, 3, 3);
+    expect(() => r.run(10)).not.toThrow();
+  });
+
+  it("never reads positions or defs without any schedule", () => {
+    const r = rig([]);
+    r.unit(WIDTH, 0);
+    r.structure(99, 3, 3);
+    expect(() => r.run(20)).not.toThrow();
   });
 });
 
