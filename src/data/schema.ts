@@ -1,16 +1,22 @@
 /*
- * Numeric units for content definitions (all integers, no floats):
- * - speed:    thousandths of a tile per tick (1000 = 1 tile/tick)
- * - range:    thousandths of a tile (3000 = 3 tiles)
- * - sight:    whole tiles
- * - cooldown, buildTime, warnTicks, startTick: simulation ticks
- * - storm speed: thousandths of a tile per tick; width: whole tiles
+ * Numeric units for content definitions (all integers, no floats).
+ * The loader converts thousandths to 16.16 fixed point once, with integer maths.
+ * - speed, storm speed: thousandths of a tile per tick (1000 = 1 tile/tick)
+ * - range, sight:       thousandths of a tile (3000 = 3 tiles)
+ * - width, storm width, glintFields.radius, map and footprint sizes: whole tiles
+ * - cooldown, buildTime, warnTicks, startTick, wave tick: simulation ticks
+ * - harvest.rate:       resource units per tick; harvest.capacity, lift.capacity,
+ *                       glintFields.amount: whole resource units / carried units
+ * - storm damage:       hit points per tick to anything inside the storm
+ * - dir:                whole degrees, 0-359
+ * - modifiers, wyrms.params: integer per-mille (1100 = 110%, 1000 = 100%)
  * - cost, hp, damage, power: whole numbers
  */
 import { z } from "zod";
 
-const id = z.string().min(1);
-const idList = z.array(id);
+const nonEmpty = z.string().min(1);
+const idList = z.array(nonEmpty);
+const perMilleRecord = z.record(z.string(), z.number().int());
 const count = z.number().int().nonnegative();
 const positive = z.number().int().positive();
 const point = z.object({ x: count, y: count }).strict();
@@ -41,22 +47,22 @@ export const WeaponDefSchema = z
 
 export const FactionDefSchema = z
   .object({
-    id,
-    name: id,
+    id: nonEmpty,
+    name: nonEmpty,
     description: z.string(),
     playStyle: z.string(),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "color must be #rrggbb"),
     structures: idList,
     units: idList,
-    modifiers: z.record(z.string(), z.number()),
-    specialAbility: id.optional(),
+    modifiers: perMilleRecord,
+    specialAbility: nonEmpty.optional(),
   })
   .strict();
 
 export const StructureDefSchema = z
   .object({
-    id,
-    name: id,
+    id: nonEmpty,
+    name: nonEmpty,
     footprint: z.object({ w: positive, h: positive }).strict(),
     cost: count,
     buildTime: count,
@@ -66,14 +72,14 @@ export const StructureDefSchema = z
     function: StructureFunctionSchema,
     produces: idList,
     weapon: WeaponDefSchema.optional(),
-    factionOnly: id.optional(),
+    factionOnly: nonEmpty.optional(),
   })
   .strict();
 
 export const UnitDefSchema = z
   .object({
-    id,
-    name: id,
+    id: nonEmpty,
+    name: nonEmpty,
     class: UnitClassSchema,
     cost: count,
     buildTime: count,
@@ -96,14 +102,14 @@ const TiledMapSchema = z
   });
 
 const GeneratedMapSchema = z
-  .object({ width: positive, height: positive, generator: id, seed: z.number().int() })
+  .object({ width: positive, height: positive, generator: nonEmpty, seed: z.number().int() })
   .strict();
 
 const MapDefSchema = z.union([TiledMapSchema, GeneratedMapSchema]);
 
 const EnemyDefSchema = z
   .object({
-    faction: id,
+    faction: nonEmpty,
     start: point,
     buildOrder: idList,
     waves: z.array(z.object({ tick: count, units: idList }).strict()),
@@ -118,35 +124,35 @@ const WyrmsDefSchema = z
   .object({
     count,
     spawn: z.array(point),
-    params: z.record(z.string(), z.number()),
+    params: perMilleRecord,
   })
   .strict();
 
 export const LevelDefSchema = z
   .object({
-    id,
-    name: id,
+    id: nonEmpty,
+    name: nonEmpty,
     map: MapDefSchema,
     playerStart: point,
     startingSupplies: count,
     enemy: EnemyDefSchema,
     glintFields: z.array(GlintFieldSchema),
     wyrms: WyrmsDefSchema,
-    winCondition: id,
-    loseCondition: id,
+    winCondition: nonEmpty,
+    loseCondition: nonEmpty,
     storyRefs: idList,
   })
   .strict();
 
 export const StoryBeatSchema = z
   .object({
-    id,
-    levelId: id,
-    factionId: id,
+    id: nonEmpty,
+    levelId: nonEmpty,
+    factionId: nonEmpty,
     kind: StoryBeatKindSchema,
-    title: id,
+    title: nonEmpty,
     paragraphs: z.array(z.string().min(1)).min(1),
-    speaker: id.optional(),
+    speaker: nonEmpty.optional(),
   })
   .strict();
 

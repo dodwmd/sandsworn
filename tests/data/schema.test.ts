@@ -32,7 +32,8 @@ const faction: FactionDef = {
   color: "#aa8844",
   structures: ["yard"],
   units: ["scout"],
-  modifiers: { harvestRate: 1.1 },
+  modifiers: { harvestRate: 1100 },
+  specialAbility: "sandcall",
 };
 
 const structure: StructureDef = {
@@ -46,6 +47,7 @@ const structure: StructureDef = {
   requires: [],
   function: "yard",
   produces: [],
+  factionOnly: "dune-clan",
 };
 
 const unit: UnitDef = {
@@ -56,8 +58,10 @@ const unit: UnitDef = {
   buildTime: 50,
   hp: 80,
   speed: 250,
-  sight: 6,
+  sight: 6000,
   weapon,
+  harvest: { capacity: 700, rate: 50 },
+  lift: { capacity: 2 },
   producedBy: ["factory"],
 };
 
@@ -87,6 +91,7 @@ const beat: StoryBeat = {
   kind: "briefing",
   title: "Arrival",
   paragraphs: ["The sands shift."],
+  speaker: "Elder",
 };
 
 const storm: StormDef = {
@@ -132,40 +137,76 @@ describe("strictness", () => {
 });
 
 describe("rejections report the failing path", () => {
-  it("missing field", () => {
-    const withoutHp: Partial<UnitDef> = { ...unit };
-    delete withoutHp.hp;
-    expect(firstPath(UnitDefSchema, withoutHp)).toBe("hp");
+  const rejected: [string, z.ZodType, object, string][] = [
+    ["missing hp", UnitDefSchema, { ...unit, hp: undefined }, "hp"],
+    ["bad structure function", StructureDefSchema, { ...structure, function: "farm" }, "function"],
+    ["bad unit class", UnitDefSchema, { ...unit, class: "boat" }, "class"],
+    ["bad story kind", StoryBeatSchema, { ...beat, kind: "epilogue" }, "kind"],
+    ["negative cost", UnitDefSchema, { ...unit, cost: -1 }, "cost"],
+    ["zero hp", StructureDefSchema, { ...structure, hp: 0 }, "hp"],
+    ["negative hp", StructureDefSchema, { ...structure, hp: -5 }, "hp"],
+    [
+      "non-integer footprint",
+      StructureDefSchema,
+      { ...structure, footprint: { w: 1.5, h: 2 } },
+      "footprint.w",
+    ],
+    [
+      "non-integer count",
+      LevelDefSchema,
+      { ...level, wyrms: { ...level.wyrms, count: 1.5 } },
+      "wyrms.count",
+    ],
+    ["dir below range", StormDefSchema, { ...storm, dir: -1 }, "dir"],
+    ["dir above range", StormDefSchema, { ...storm, dir: 360 }, "dir"],
+    ["bad color", FactionDefSchema, { ...faction, color: "red" }, "color"],
+    [
+      "float modifier",
+      FactionDefSchema,
+      { ...faction, modifiers: { harvestRate: 1.1 } },
+      "modifiers.harvestRate",
+    ],
+    [
+      "float wyrm param",
+      LevelDefSchema,
+      { ...level, wyrms: { ...level.wyrms, params: { hunger: 0.5 } } },
+      "wyrms.params.hunger",
+    ],
+    [
+      "tile count mismatch",
+      LevelDefSchema,
+      { ...level, map: { ...level.map, tiles: ["sand"] } },
+      "map.tiles",
+    ],
+  ];
+
+  it.each(rejected)("%s", (_name, schema, value, path) => {
+    expect(firstPath(schema, value)).toBe(path);
+  });
+});
+
+describe("nested strictness", () => {
+  const withTypo: [string, z.ZodType, object][] = [
+    ["footprint", StructureDefSchema, { ...structure, footprint: { w: 1, h: 1, d: 1 } }],
+    ["structure weapon", StructureDefSchema, { ...structure, weapon: { ...weapon, typo: 1 } }],
+    ["unit weapon", UnitDefSchema, { ...unit, weapon: { ...weapon, typo: 1 } }],
+    ["unit harvest", UnitDefSchema, { ...unit, harvest: { capacity: 1, rate: 1, typo: 1 } }],
+    ["tiled map", LevelDefSchema, { ...level, map: { ...level.map, typo: 1 } }],
+    [
+      "generated map",
+      LevelDefSchema,
+      { ...level, map: { width: 4, height: 4, generator: "dunes", seed: 1, typo: 1 } },
+    ],
+    ["enemy", LevelDefSchema, { ...level, enemy: { ...level.enemy, typo: 1 } }],
+  ];
+
+  it.each(withTypo)("%s rejects unknown keys", (_name, schema, value) => {
+    expect(schema.safeParse(value).success).toBe(false);
   });
 
-  it("bad structure function enum", () => {
-    expect(firstPath(StructureDefSchema, { ...structure, function: "farm" })).toBe("function");
-  });
-
-  it("bad unit class enum", () => {
-    expect(firstPath(UnitDefSchema, { ...unit, class: "boat" })).toBe("class");
-  });
-
-  it("bad story kind enum", () => {
-    expect(firstPath(StoryBeatSchema, { ...beat, kind: "epilogue" })).toBe("kind");
-  });
-
-  it("negative cost", () => {
-    expect(firstPath(UnitDefSchema, { ...unit, cost: -1 })).toBe("cost");
-  });
-
-  it("negative hp", () => {
-    expect(firstPath(StructureDefSchema, { ...structure, hp: -5 })).toBe("hp");
-  });
-
-  it("non-integer footprint", () => {
-    const footprint = { w: 1.5, h: 2 };
-    expect(firstPath(StructureDefSchema, { ...structure, footprint })).toBe("footprint.w");
-  });
-
-  it("tile count mismatch", () => {
-    const map = { ...level.map, tiles: ["sand"] };
-    expect(firstPath(LevelDefSchema, { ...level, map })).toContain("map");
+  it("rejects a map with both tiles and generator", () => {
+    const map = { ...level.map, generator: "dunes", seed: 1 };
+    expect(LevelDefSchema.safeParse({ ...level, map }).success).toBe(false);
   });
 });
 
