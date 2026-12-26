@@ -1,5 +1,5 @@
 import { planEnemyCommands } from "../../../src/ai/enemy";
-import { EMPTY_AI_MEMORY } from "../../../src/ai/types";
+import { DEFAULT_WAVE_GRACE_TICKS, EMPTY_AI_MEMORY } from "../../../src/ai/types";
 import type {
   AiCommand,
   AiMemory,
@@ -54,6 +54,7 @@ export const config: EnemyConfig = {
     { id: "harvester", cost: 150, class: "harvester" },
   ],
   attackTarget: { x: 11, y: 57 },
+  graceTicks: DEFAULT_WAVE_GRACE_TICKS,
 };
 
 export function snapshot(overrides: Partial<AiSnapshot> = {}): AiSnapshot {

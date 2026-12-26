@@ -39,12 +39,6 @@ describe("waves", () => {
     ]);
   });
 
-  it("sends a smaller force when units are missing", () => {
-    const snap = snapshot({ ...ready, units: [unit(41, "infantry")] });
-    const commands = plan(snap, config, 600);
-    expect(commands).toContainEqual({ type: "attackMove", unitIds: [41], x: 11, y: 57 });
-  });
-
   it("does not launch before the wave tick", () => {
     expect(plan(snapshot(ready), config, 599)).toEqual([]);
   });
@@ -104,12 +98,15 @@ describe("waves", () => {
     expect(launched(snap, config, 600)).toEqual([]);
   });
 
-  it("launches units that arrive after the wave tick", () => {
+  it("launches the full composition once its units arrive after the wave tick", () => {
     const early = snapshot({ structures: economy });
     expect(launched(early, config, 600)).toEqual([]);
-    const late = snapshot({ structures: economy, units: [unit(48, "infantry")] });
+    const late = snapshot({
+      structures: economy,
+      units: [unit(48, "infantry"), unit(49, "infantry"), unit(50, "scout-buggy")],
+    });
     expect(launched(late, config, 640)).toEqual([
-      { type: "attackMove", unitIds: [48], x: 11, y: 57 },
+      { type: "attackMove", unitIds: [48, 49, 50], x: 11, y: 57 },
     ]);
   });
 
@@ -132,6 +129,24 @@ describe("waves", () => {
     });
     expect(launched(snap, shared, 600)).toEqual([
       { type: "attackMove", unitIds: [41, 43, 47], x: 11, y: 57 },
+    ]);
+  });
+
+  it("launches the later wave composition, not the merged group again, after a shared tick", () => {
+    const shared: EnemyConfig = {
+      ...config,
+      waves: [
+        { tick: 600, units: ["infantry"] },
+        { tick: 600, units: ["scout-buggy"] },
+        { tick: 1300, units: ["medium-tank"] },
+      ],
+    };
+    const snap = snapshot({
+      structures: economy,
+      units: [unit(41, "infantry"), unit(43, "scout-buggy"), unit(47, "medium-tank")],
+    });
+    expect(launched(snap, shared, 1400, { launchedWaves: 1 })).toEqual([
+      { type: "attackMove", unitIds: [47], x: 11, y: 57 },
     ]);
   });
 
@@ -177,7 +192,7 @@ describe("waves", () => {
       waves: [{ tick: 600, units: ["scout-buggy", "infantry"] }],
     };
     const snap = snapshot({ structures: economy, units: [unit(41, "infantry")] });
-    expect(launched(snap, mixed, 600)).toEqual([
+    expect(launched(snap, mixed, 1200)).toEqual([
       { type: "attackMove", unitIds: [41], x: 11, y: 57 },
     ]);
   });

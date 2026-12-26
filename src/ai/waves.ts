@@ -21,9 +21,13 @@ function attackTarget(snapshot: AiSnapshot, config: EnemyConfig): Point {
   return yard ?? config.attackTarget;
 }
 
+function isLaunchIndex(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
 function pendingWave(config: EnemyConfig, memory: AiMemory): WaveConfig | undefined {
   const ticks = [...new Set(config.waves.map((w) => w.tick))].sort((a, b) => a - b);
-  const tick = ticks.at(memory.launchedWaves);
+  const tick = isLaunchIndex(memory.launchedWaves) ? ticks.at(memory.launchedWaves) : undefined;
   if (tick === undefined) return undefined;
   const units = config.waves.filter((w) => w.tick === tick).flatMap((w) => w.units);
   return { tick, units };
@@ -40,6 +44,16 @@ function selectWaveUnits(wantedDefIds: string[], available: OwnedUnit[]): number
   return ids;
 }
 
+function isReadyToLaunch(
+  idleCount: number,
+  wave: WaveConfig,
+  tick: number,
+  grace: number,
+): boolean {
+  if (idleCount === 0) return false;
+  return idleCount === wave.units.length || tick >= wave.tick + grace;
+}
+
 export function planWaveLaunch(
   snapshot: AiSnapshot,
   config: EnemyConfig,
@@ -49,7 +63,7 @@ export function planWaveLaunch(
   const wave = pendingWave(config, memory);
   if (wave === undefined || tick < wave.tick) return [];
   const unitIds = selectWaveUnits(wave.units, idleUnits(snapshot));
-  if (unitIds.length === 0) return [];
+  if (!isReadyToLaunch(unitIds.length, wave, tick, config.graceTicks)) return [];
   const target = attackTarget(snapshot, config);
   return [{ type: "attackMove", unitIds, x: target.x, y: target.y }];
 }

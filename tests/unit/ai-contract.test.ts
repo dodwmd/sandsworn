@@ -32,7 +32,7 @@ describe("contract and determinism", () => {
       units: [unit(41, "infantry")],
       visibleEnemyStructures: [],
     });
-    const attacks = plan(snap, config, 600).filter((c) => c.type === "attackMove");
+    const attacks = plan(snap, config, 1200).filter((c) => c.type === "attackMove");
     expect(attacks).toEqual([{ type: "attackMove", unitIds: [41], ...config.attackTarget }]);
   });
 });

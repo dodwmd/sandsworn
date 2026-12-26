@@ -62,7 +62,9 @@ export interface AiPlan {
  * - placementSites is keyed by ready structure id;
  * - points are whole tile numbers inside the map;
  * - glintSites are already filtered by fog of war;
- * - attackMove and harvest make a unit leave the idle activity.
+ * - attackMove and harvest make a unit leave the idle activity;
+ * - a newly produced unit is idle until it gets an order (a rally point move
+ *   must not report it busy, or stocking queues extras forever).
  */
 export interface AiSnapshot {
   player: number;
@@ -88,4 +90,9 @@ export interface EnemyConfig {
   structures: Pick<StructureDef, "id" | "cost" | "requires" | "function" | "produces">[];
   units: Pick<UnitDef, "id" | "cost" | "class">[];
   attackTarget: Point;
+  /** Ticks after a wave's tick before a partial force may launch. */
+  readonly graceTicks: number;
 }
+
+/** Supplied by the adapter until level files carry their own grace. */
+export const DEFAULT_WAVE_GRACE_TICKS = 600;

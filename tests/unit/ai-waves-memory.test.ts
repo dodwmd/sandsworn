@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { planEnemyCommands } from "../../src/ai/enemy";
-import { EMPTY_AI_MEMORY, type AiCommand, type AiMemory, type OwnedUnit } from "../../src/ai/types";
+import { EMPTY_AI_MEMORY, type AiMemory } from "../../src/ai/types";
 import { LevelDefSchema } from "../../src/data/schema";
 import levelData from "../../src/data/levels/level-01.json";
-import { built, config, pending, plan, snapshot, unit } from "./support/aiFixtures";
+import { built, config, plan, snapshot, unit } from "./support/aiFixtures";
+import { simulate } from "./support/aiWorld";
 
 const level01 = LevelDefSchema.parse(levelData).enemy.waves;
-const level01Config = { ...config, waves: level01 };
 const harvester = unit(46, "harvester", "harvesting");
 const economy = built("power", "refinery", "barracks", "factory");
 const [first, second, third] = level01;
@@ -14,9 +14,9 @@ const [first, second, third] = level01;
 describe("wave memory", () => {
   it("records a launched wave and does not launch it again", () => {
     const snap = snapshot({ structures: economy, units: [harvester, unit(41, "infantry")] });
-    const run = planEnemyCommands(snap, config, 600, EMPTY_AI_MEMORY);
+    const run = planEnemyCommands(snap, config, 1200, EMPTY_AI_MEMORY);
     expect(run.memory).toEqual({ launchedWaves: 1 });
-    expect(plan(snap, config, 601, run.memory).filter((c) => c.type === "attackMove")).toEqual([]);
+    expect(plan(snap, config, 1201, run.memory).filter((c) => c.type === "attackMove")).toEqual([]);
   });
 
   it("keeps the memory unchanged when nothing launched", () => {
@@ -27,7 +27,7 @@ describe("wave memory", () => {
   it("does not mutate the memory and keeps it JSON-safe", () => {
     const snap = snapshot({ structures: economy, units: [harvester, unit(41, "infantry")] });
     const memory: AiMemory = { launchedWaves: 0 };
-    const next = planEnemyCommands(snap, config, 600, memory).memory;
+    const next = planEnemyCommands(snap, config, 1200, memory).memory;
     expect(memory).toEqual({ launchedWaves: 0 });
     expect(JSON.parse(JSON.stringify(next))).toEqual(next);
   });
@@ -48,12 +48,14 @@ describe("wave memory", () => {
 
   it("holds the units left over by a short launch for the next wave", () => {
     const snap = snapshot({ structures: economy, units: [harvester, unit(41, "infantry")] });
-    const run = planEnemyCommands(snap, config, 600, EMPTY_AI_MEMORY);
+    const run = planEnemyCommands(snap, config, 1200, EMPTY_AI_MEMORY);
     const later = snapshot({
       structures: economy,
       units: [unit(42, "infantry"), unit(43, "scout-buggy")],
     });
-    expect(plan(later, config, 700, run.memory).filter((c) => c.type === "attackMove")).toEqual([]);
+    expect(plan(later, config, 1300, run.memory).filter((c) => c.type === "attackMove")).toEqual(
+      [],
+    );
   });
 
   it("launches waves one at a time when several are overdue", () => {
@@ -66,65 +68,23 @@ describe("wave memory", () => {
   });
 });
 
-interface World {
-  idle: Map<string, number>;
-  sent: { tick: number; defs: string[] }[];
-  queued: string[];
-}
-
-function worldUnits(world: World): OwnedUnit[] {
-  let id = 100;
-  return [...world.idle].flatMap(([defId, count]) =>
-    Array.from({ length: count }, () => unit(id++, defId)),
-  );
-}
-
-function applyToWorld(world: World, tick: number, commands: AiCommand[], units: OwnedUnit[]): void {
-  for (const command of commands) {
-    if (command.type === "queueUnit") world.queued.push(command.unitId);
-    if (command.type !== "attackMove") continue;
-    const defs = command.unitIds.map((id) => units.find((u) => u.id === id)?.defId ?? "?");
-    for (const defId of defs) world.idle.set(defId, (world.idle.get(defId) ?? 0) - 1);
-    world.sent.push({ tick, defs });
-  }
-}
-
-function arrive(world: World): void {
-  for (const defId of world.queued.splice(0))
-    world.idle.set(defId, (world.idle.get(defId) ?? 0) + 1);
-}
-
-function simulate(until: number): World {
-  const world: World = { idle: new Map(), sent: [], queued: [] };
-  let memory = EMPTY_AI_MEMORY;
-  for (let tick = 0; tick <= until; tick += 50) {
-    arrive(world);
-    const units = worldUnits(world);
-    const snap = snapshot({
-      structures: economy,
-      units: [unit(1, "harvester", "harvesting"), ...units],
-      pendingUnits: world.queued.map((defId) => pending(defId)),
-    });
-    const run = planEnemyCommands(snap, level01Config, tick, memory);
-    memory = run.memory;
-    applyToWorld(world, tick, run.commands, units);
-  }
-  return world;
-}
-
 const sorted = (defs: string[]): string[] => [...defs].sort((a, b) => a.localeCompare(b));
 
 describe("level-01 wave data over a multi-tick loop", () => {
-  const world = simulate(third.tick + 2000);
+  const world = simulate({ until: third.tick + 2000, waves: level01 });
 
   it("sends each wave exactly once", () => {
     expect(world.sent).toHaveLength(level01.length);
   });
 
   it("sends each wave with its full composition at its tick", () => {
-    expect(world.sent.map((s) => s.tick)).toEqual(level01.map((w) => w.tick));
+    expect(world.sent.slice(0, 2).map((s) => s.tick)).toEqual([first.tick, second.tick]);
     expect(sorted(world.sent[0].defs)).toEqual(sorted(first.units));
     expect(sorted(world.sent[1].defs)).toEqual(sorted(second.units));
+  });
+
+  it("sends the third wave at the end of the grace since the fixture cannot build all of it", () => {
+    expect(world.sent[2].tick).toBe(third.tick + config.graceTicks);
   });
 
   it("never sends units stocked for the next wave during the earlier wave", () => {
