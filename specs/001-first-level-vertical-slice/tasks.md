@@ -51,7 +51,7 @@
 - [ ] T034 [US1] Implement `src/sim/victory.ts`
 - [x] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start)
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
-- [ ] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts` (meshes.ts and infantry.ts exist; instancing pending; #82)
+- [x] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
 - [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
 - [ ] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene bootstrap, loop and interpolation exist; snapshot sync into the scene pending)
 - [x] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts`
