@@ -1,5 +1,6 @@
 import type { EntityStore } from "./entities";
 import { Fnv1a } from "./fnv1a";
+import type { ProductionState, QueueItem } from "./production-state";
 import type { Grid } from "./terrain";
 import type { Player, World } from "./world";
 
@@ -53,6 +54,35 @@ function mixStore(hash: Fnv1a, store: EntityStore): void {
   for (const column of entityColumns(store)) mixColumn(hash, column, store.highWater);
 }
 
+function mixQueueItem(hash: Fnv1a, item: QueueItem): void {
+  const numbers = [
+    item.id,
+    item.player,
+    item.producerId,
+    item.producerGen,
+    item.index,
+    item.cost,
+    item.total,
+    item.hp,
+    item.buildSpeed,
+    item.progress,
+    item.spent,
+    item.ready ? 1 : 0,
+  ];
+  for (const value of numbers) hash.int(value);
+}
+
+function mixProduction(hash: Fnv1a, production: ProductionState): void {
+  hash.int(production.nextItemId);
+  hash.int(production.items.length);
+  for (const item of production.items) mixQueueItem(hash, item);
+  const rally = [...production.rally].sort(([a], [b]) => a - b);
+  hash.int(rally.length);
+  for (const [producerId, point] of rally) {
+    for (const value of [producerId, point.x, point.y, point.gen]) hash.int(value);
+  }
+}
+
 export function hashWorld(world: World): string {
   const hash = new Fnv1a();
   hash.int(world.tick);
@@ -61,5 +91,6 @@ export function hashWorld(world: World): string {
   for (const player of world.players) mixPlayer(hash, player);
   mixGrid(hash, world.grid);
   mixStore(hash, world.store);
+  mixProduction(hash, world.production);
   return hash.digest();
 }

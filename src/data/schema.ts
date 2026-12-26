@@ -14,6 +14,7 @@
  */
 import { z } from "zod";
 import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
+import { MAX_BUILD_TIME, MAX_COST, MAX_HP } from "./limits";
 
 const nonEmpty = z.string().min(1);
 export const DefIdSchema = z
@@ -29,6 +30,9 @@ const positive = signedInt.positive();
 const degrees = signedInt.min(0).lt(360);
 const perMilleRecord = z.record(z.string(), signedInt);
 const point = z.strictObject({ x: count, y: count });
+const cost = count.max(MAX_COST);
+const buildTime = count.max(MAX_BUILD_TIME);
+const hitPoints = positive.max(MAX_HP);
 
 export const StructureFunctionSchema = z.enum([
   "yard",
@@ -75,9 +79,9 @@ export const StructureDefSchema = z.strictObject({
   id: DefIdSchema,
   name: nonEmpty,
   footprint: z.strictObject({ w: positive, h: positive }),
-  cost: count,
-  buildTime: count,
-  hp: positive,
+  cost,
+  buildTime,
+  hp: hitPoints,
   power: signedInt,
   requires: idList,
   function: StructureFunctionSchema,
@@ -90,9 +94,9 @@ export const UnitDefSchema = z.strictObject({
   id: DefIdSchema,
   name: nonEmpty,
   class: UnitClassSchema,
-  cost: count,
-  buildTime: count,
-  hp: positive,
+  cost,
+  buildTime,
+  hp: hitPoints,
   speed: count,
   sight: count,
   weapon: WeaponDefSchema.optional(),

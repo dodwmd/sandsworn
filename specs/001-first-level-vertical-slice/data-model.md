@@ -13,10 +13,13 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
 
 ## Runtime state (sim; stored as flat typed arrays, fixed-point ints)
 
-- **World**: `tick`, `rngState`, `grid` (tiles), `store` (EntityStore: entities and id allocation), `players[]`, `events[]`.
+- **World**: `tick`, `rngState`, `grid` (tiles), `store` (EntityStore: entities and id allocation), `players[]`, `events[]`, `production`.
+- **World.production**: `items[]` (queue items in queue order), `nextItemId`, `rally` (map of producer entity id to a tile and the producer's generation). An item holds `id`, `player`, `producerId` (an entity id, or -1 for the player's structure queue), `producerGen` (the producer's `store.gen` when queued), `index` (a `def` index), `cost`, `total`, `hp`, `buildSpeed`, `progress`, `spent`, `ready`. An item or rally point whose producer is dead or has a different generation is orphaned: each tick it is dropped and the amount spent is refunded (clamped to the supply ceiling). Hashing `production` (items in array order, `nextItemId`, rally sorted by producer id, never map order) is part of the world hash (`hashWorld`).
 - **Tile**: `terrain` (`sand|rock|glint`), `glint` amount, `slab: boolean`, `occupant?`.
-- **Player**: `id`, `factionId`, `supplies`, `powerProduced`, `powerUsed`, `isAI` (`productionQueues` is added by the production issue).
-- **Structure/Unit entity**: `id`, `defId`, `owner`, `x,y`, `hp`, `order`, `path`, `cooldown`, `cargo?`, `carriedBy?`.
+- **Player**: `id`, `factionId`, `supplies`, `powerProduced`, `powerUsed`, `isAI`. `supplies` is an int32 and credits saturate at `0x7fffffff`.
+- **Structure/Unit entity**: `id`, `def`, `owner`, `x,y`, `hp`, `order`, `path`, `cooldown`, `cargo?`, `carriedBy?`.
+  - `x,y` are 16.16 fixed-point tile coordinates of the entity's top-left tile: write `fromInt(tile)`, read `toInt(store.x[id])` (`src/sim/fixed.ts`). Rally points and command `x`,`y` are whole tiles.
+  - `def` is an index into one table built by `createDefLookup` (`src/sim/defs.ts`): every structure in `structures.json` order first (0 to S-1), then every unit in `units.json` order (S to S+U-1). `structureAt(index)` and `unitAt(index)` answer for their own range only; `structure(id).index` and `unit(id).index` give the index. Every system (production, movement, economy) uses this one lookup; no system may number definitions another way.
 - **Wyrm entity**: `id`, `x,y`, `state` (`roam|hunt|surface|submerge`), `targetId?`, `timer`.
 - **Vibration map**: per-tile intensity with decay.
 - **Storm**: `id`, `warnTicks`, `startTick`, `dir`, `speed`, `width`, `damage`.
@@ -31,7 +34,7 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
 ## Key rules / state transitions
 
 - Structure placement: all footprint tiles `slab` and free. Slab placement: tile `terrain=rock`, not slab.
-- Production item: `queued -> building -> ready (-> placed | spawned)`; pauses if supplies < remaining cost step.
+- Production item: `queued -> building -> ready (-> placed | spawned)`; pauses if supplies < remaining cost step. A unit item stays `ready` while no free cell or entity slot exists. Orphaned items (producer dead or replaced) are refunded and dropped.
 - Wyrm: `roam -> hunt -> surface -> submerge -> roam`.
 - Unit: `idle <-> moving <-> attacking`; harvester: `idle -> toGlint -> mining -> toRefinery -> unloading`.
 - Battle: `running -> victory | defeat` (terminal).
