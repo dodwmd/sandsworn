@@ -98,8 +98,8 @@
 
 ## Phase 10: US8 Glass storms (P2)
 
-- [x] T063 [P] [US8] Failing storm tests (warning timer, damage in open, shelter near structure/rock) `tests/unit/storm.test.ts`
-- [ ] T064 [US8] Implement `src/sim/storm.ts`; storm schedule in level data (storm.ts done; `storms: StormDef[]` in the level schema done, #92; level-01 has an empty schedule, the real one is authored in #55; converting StormDef to the sim StormSchedule happens when the system is installed, #163)
+- [x] T063 [P] [US8] Failing storm tests (warning timer, damage in open, shelter near structure/rock) `tests/unit/storm.test.ts`, `tests/unit/storm-system.test.ts`
+- [ ] T064 [US8] Implement `src/sim/storm.ts`, `src/sim/stormSystem.ts`; storm schedule in level data (storm.ts and the sim storm system done; `storms: StormDef[]` in the level schema done, #92; level-01 has an empty schedule, the real one is authored in #55; converting StormDef to the sim StormSchedule and installing the system in the game worker pending, #163)
 - [ ] T065 [P] [US8] Storm render + countdown UI `src/render/storm.ts`, `src/ui/alerts.ts` (storm countdown model in src/ui/alerts.ts done; src/render/storm.ts pending)
 
 ## Phase 11: US9 Fog of war (P2)

@@ -11,7 +11,7 @@ const players: Player[] = [
   { id: 1, factionId: "b", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
 ];
 
-const structure = (id: string, w: number, h: number, sight: number): StructureDef => ({
+export const structure = (id: string, w: number, h: number, sight: number): StructureDef => ({
   id,
   name: id,
   footprint: { w, h },
