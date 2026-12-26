@@ -8,14 +8,6 @@ export interface Query {
   radius: number;
 }
 
-export function seededRandom(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 1103515245 + 12345) % 2147483648;
-    return state / 2147483648;
-  };
-}
-
 export function allQueries(width: number, height: number): Query[] {
   const queries: Query[] = [];
   for (let y = 0; y < height; y++) {

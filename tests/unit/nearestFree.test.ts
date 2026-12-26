@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { findNearestFree } from "../../src/sim/nearestFree";
+import { Rng } from "../../src/sim/rng";
 import { Grid } from "../../src/sim/terrain";
-import { allQueries, bruteForceNearest, seededRandom } from "./support/bruteForceNearest";
+import { allQueries, bruteForceNearest } from "./support/bruteForceNearest";
 import { CountingGrid } from "./support/countingGrid";
 
 const wide = (): Grid => new Grid(9, 5);
@@ -154,7 +155,8 @@ describe("findNearestFree", () => {
   });
 
   it("matches a brute-force reference on small maps", () => {
-    const rand = seededRandom(12345);
+    const rng = new Rng(12345);
+    const freeCounts: number[] = [];
     for (const [w, h] of [
       [1, 1],
       [2, 2],
@@ -164,7 +166,8 @@ describe("findNearestFree", () => {
       [4, 6],
       [3, 8],
     ]) {
-      const walls = Array.from({ length: w * h }, () => rand() < 0.8);
+      const walls = Array.from({ length: w * h }, () => rng.next() < 0.8);
+      freeCounts.push(walls.filter((isWall) => !isWall).length);
       const blocked = (x: number, y: number): boolean => walls[y * w + x];
       for (const query of allQueries(w, h)) {
         const expected = bruteForceNearest(new Grid(w, h), query.from, blocked, query.radius);
@@ -173,6 +176,7 @@ describe("findNearestFree", () => {
         );
       }
     }
+    expect(freeCounts).toEqual([1, 1, 3, 2, 8, 7, 8]);
   });
 
   it("bounds the work for a huge radius when the start is free", () => {
