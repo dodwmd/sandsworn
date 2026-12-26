@@ -91,12 +91,11 @@ export interface EnemyConfig {
   units: Pick<UnitDef, "id" | "cost" | "class">[];
   attackTarget: Point;
   /**
-   * Non-negative safe integer supplied by the adapter: ticks after a wave's
+   * Non-negative safe integer set by `enemyConfigFromLevel`: ticks after a wave's
    * tick before a partial force may launch. Any other value falls back to
    * DEFAULT_WAVE_GRACE_TICKS.
    */
   readonly graceTicks: number;
 }
 
-/** Supplied by the adapter until level files carry their own grace. */
 export const DEFAULT_WAVE_GRACE_TICKS = 600;

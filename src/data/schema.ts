@@ -4,7 +4,7 @@
  * - speed, storm speed: thousandths of a tile per tick (1000 = 1 tile/tick)
  * - range, sight:       thousandths of a tile (3000 = 3 tiles)
  * - width, storm width, glintFields.radius, map and footprint sizes: whole tiles
- * - cooldown, buildTime, warnTicks, startTick, wave tick: simulation ticks
+ * - cooldown, buildTime, warnTicks, startTick, wave tick, waveGraceTicks: simulation ticks
  * - harvest.rate:       resource units per tick; harvest.capacity, lift.capacity,
  *                       glintFields.amount: whole resource units / carried units
  * - storm damage:       hit points per tick to anything inside the storm
@@ -126,6 +126,7 @@ const EnemyDefSchema = z.strictObject({
   start: point,
   buildOrder: idList,
   waves: z.array(z.strictObject({ tick: count, units: idList })),
+  waveGraceTicks: count.optional(),
 });
 
 const GlintFieldSchema = z.strictObject({ x: count, y: count, radius: positive, amount: positive });
