@@ -90,7 +90,11 @@ export interface EnemyConfig {
   structures: Pick<StructureDef, "id" | "cost" | "requires" | "function" | "produces">[];
   units: Pick<UnitDef, "id" | "cost" | "class">[];
   attackTarget: Point;
-  /** Ticks after a wave's tick before a partial force may launch. */
+  /**
+   * Non-negative safe integer supplied by the adapter: ticks after a wave's
+   * tick before a partial force may launch. Any other value falls back to
+   * DEFAULT_WAVE_GRACE_TICKS.
+   */
   readonly graceTicks: number;
 }
 

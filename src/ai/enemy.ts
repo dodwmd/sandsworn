@@ -11,29 +11,25 @@ function firstNonEmpty(...plans: (() => AiCommand[])[]): AiCommand[] {
   return [];
 }
 
-function remember(memory: AiMemory, launch: AiCommand[]): AiMemory {
-  return launch.length === 0 ? memory : { launchedWaves: memory.launchedWaves + 1 };
-}
-
 export function planEnemyCommands(
   snapshot: AiSnapshot,
   config: EnemyConfig,
   tick: number,
   memory: AiMemory,
 ): AiPlan {
+  const launch = planWaveLaunch(snapshot, config, tick, memory);
   const spending = firstNonEmpty(
     () => planHarvesterQueue(snapshot, config),
     () => planBuildOrder(snapshot, config),
-    () => planWaveStocking(snapshot, config, memory),
+    () => planWaveStocking(snapshot, config, launch),
   );
-  const launch = planWaveLaunch(snapshot, config, tick, memory);
   return {
     commands: [
       ...planPlacements(snapshot),
       ...planHarvestOrders(snapshot, config),
       ...spending,
-      ...launch,
+      ...launch.commands,
     ],
-    memory: remember(memory, launch),
+    memory: launch.state.memory,
   };
 }

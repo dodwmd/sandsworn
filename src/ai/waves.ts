@@ -1,6 +1,7 @@
 import { isBuildOrderDone } from "./buildOrder";
 import { countById, takeOne } from "./counts";
 import { planUnitQueue } from "./production";
+import { DEFAULT_WAVE_GRACE_TICKS } from "./types";
 import type {
   AiCommand,
   AiMemory,
@@ -25,12 +26,31 @@ function isLaunchIndex(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
-function pendingWave(config: EnemyConfig, memory: AiMemory): WaveConfig | undefined {
+function waveGroups(config: EnemyConfig): WaveConfig[] {
   const ticks = [...new Set(config.waves.map((w) => w.tick))].sort((a, b) => a - b);
-  const tick = isLaunchIndex(memory.launchedWaves) ? ticks.at(memory.launchedWaves) : undefined;
-  if (tick === undefined) return undefined;
-  const units = config.waves.filter((w) => w.tick === tick).flatMap((w) => w.units);
-  return { tick, units };
+  return ticks.map((tick) => ({
+    tick,
+    units: config.waves.filter((w) => w.tick === tick).flatMap((w) => w.units),
+  }));
+}
+
+interface WaveState {
+  memory: AiMemory;
+  wave: WaveConfig | undefined;
+}
+
+function currentWave(config: EnemyConfig, memory: AiMemory): WaveState {
+  if (!isLaunchIndex(memory.launchedWaves)) return { memory, wave: undefined };
+  const groups = waveGroups(config);
+  let index = memory.launchedWaves;
+  while (groups.at(index)?.units.length === 0) index += 1;
+  const wave = groups.at(index);
+  const settled = index === memory.launchedWaves ? memory : { launchedWaves: index };
+  return { memory: settled, wave };
+}
+
+function graceOf(config: EnemyConfig): number {
+  return isLaunchIndex(config.graceTicks) ? config.graceTicks : DEFAULT_WAVE_GRACE_TICKS;
 }
 
 function selectWaveUnits(wantedDefIds: string[], available: OwnedUnit[]): number[] {
@@ -54,29 +74,44 @@ function isReadyToLaunch(
   return idleCount === wave.units.length || tick >= wave.tick + grace;
 }
 
+export interface WaveLaunch {
+  commands: AiCommand[];
+  state: WaveState;
+}
+
 export function planWaveLaunch(
   snapshot: AiSnapshot,
   config: EnemyConfig,
   tick: number,
   memory: AiMemory,
-): AiCommand[] {
-  const wave = pendingWave(config, memory);
-  if (wave === undefined || tick < wave.tick) return [];
+): WaveLaunch {
+  const current = currentWave(config, memory);
+  const { wave } = current;
+  if (wave === undefined || tick < wave.tick) return { commands: [], state: current };
   const unitIds = selectWaveUnits(wave.units, idleUnits(snapshot));
-  if (!isReadyToLaunch(unitIds.length, wave, tick, config.graceTicks)) return [];
+  if (!isReadyToLaunch(unitIds.length, wave, tick, graceOf(config))) {
+    return { commands: [], state: current };
+  }
   const target = attackTarget(snapshot, config);
-  return [{ type: "attackMove", unitIds, x: target.x, y: target.y }];
+  const advanced = { launchedWaves: current.memory.launchedWaves + 1 };
+  return {
+    commands: [{ type: "attackMove", unitIds, x: target.x, y: target.y }],
+    state: currentWave(config, advanced),
+  };
 }
 
 export function planWaveStocking(
   snapshot: AiSnapshot,
   config: EnemyConfig,
-  memory: AiMemory,
+  launch: WaveLaunch,
 ): AiCommand[] {
-  const wave = pendingWave(config, memory);
+  const { wave } = launch.state;
   if (wave === undefined || !isBuildOrderDone(snapshot, config)) return [];
+  const sent = new Set(launch.commands.flatMap((c) => (c.type === "attackMove" ? c.unitIds : [])));
   const have = countById([
-    ...idleUnits(snapshot).map((u) => u.defId),
+    ...idleUnits(snapshot)
+      .filter((u) => !sent.has(u.id))
+      .map((u) => u.defId),
     ...snapshot.pendingUnits.map((p) => p.defId),
   ]);
   const missing = wave.units.find((id) => !takeOne(have, id));
