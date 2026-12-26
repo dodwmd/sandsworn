@@ -43,6 +43,7 @@ describe("worker snapshot verdict", () => {
   });
 
   it("accepts the lower and upper edge of the window", () => {
+    expect(workerProblems(steady(100, 67))).toEqual([]);
     expect(workerProblems(steady(100, 66))).toEqual([]);
     expect(workerProblems(steady(100, 40))).toEqual([]);
   });
@@ -69,6 +70,12 @@ describe("worker snapshot verdict", () => {
     ]);
   });
 
+  it("fails ticks that go backwards at the start of the stream", () => {
+    const report = steady(100);
+    const snapshots = report.snapshots.map((s, i) => (i === 1 ? { ...s, tick: 0 } : s));
+    expect(workerProblems({ ...report, snapshots })[0]).toMatch(/tick 0 after tick 1/);
+  });
+
   it("fails a tick that repeats", () => {
     const report = steady(100);
     const snapshots = report.snapshots.map((s, i) => (i === 91 ? { ...s, tick: 91 } : s));
@@ -78,6 +85,9 @@ describe("worker snapshot verdict", () => {
 
 class FakeWorker extends EventTarget {
   sent: unknown[] = [];
+  constructor(readonly url?: string) {
+    super();
+  }
   postMessage(message: unknown): void {
     this.sent.push(message);
   }
@@ -116,10 +126,11 @@ describe("worker wrapper script", () => {
 
   it("counts each worker and keeps the original behaviour", () => {
     const { Worker, window } = wrapped(() => 0);
-    const first = new Worker();
+    const first = new Worker("sim.js");
     const second = new Worker();
     first.postMessage("hi");
     expect(first.sent).toEqual(["hi"]);
+    expect(first.url).toBe("sim.js");
     expect((window.__workerProbe as { workers: number }).workers).toBe(2);
     expect(first).toBeInstanceOf(FakeWorker);
     expect(second).toBeInstanceOf(FakeWorker);
