@@ -71,7 +71,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: make setup
-      - run: mkdir -p /tmp/smoke-screenshot && make smoke
+      - run: google-chrome --version && mkdir -p /tmp/smoke-screenshot && make smoke
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
