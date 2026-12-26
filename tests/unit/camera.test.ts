@@ -31,9 +31,9 @@ describe("cameraMath", () => {
   it("clamps the target to map bounds", () => {
     const s = createCameraState(bounds);
     const far = applyPan(s, bounds, { right: 1, forward: 1 }, 1000);
-    expect([far.targetX, far.targetZ]).toEqual([64, 48]);
+    expect([far.targetX, far.targetZ]).toEqual([64, 0]);
     const near = applyPan(s, bounds, { right: -1, forward: -1 }, 1000);
-    expect([near.targetX, near.targetZ]).toEqual([0, 0]);
+    expect([near.targetX, near.targetZ]).toEqual([0, 48]);
   });
   it("clamps zoom to limits", () => {
     const s = createCameraState(bounds);
@@ -61,7 +61,7 @@ describe("cameraMath", () => {
   it("pans relative to rotation", () => {
     const rotated = applyRotate(createCameraState(bounds), Math.PI / 2);
     const moved = applyPan(rotated, bounds, { right: 0, forward: 1 }, 0.1);
-    expect(moved.targetX).toBeGreaterThan(32);
+    expect(moved.targetX).toBeLessThan(32);
     expect(moved.targetZ).toBeCloseTo(24);
   });
 });
@@ -104,7 +104,7 @@ describe("rts camera", () => {
     const dx = rts.state.targetX - 32;
     const dz = rts.state.targetZ - 24;
     expect(dx).toBeGreaterThan(0);
-    expect(dx).toBeCloseTo(dz);
+    expect(dx).toBeCloseTo(-dz);
     expect(Math.hypot(dx, dz)).toBeCloseTo(PAN_SPEED_PER_ZOOM * zoom * 0.1);
   });
   it.each([
@@ -121,7 +121,7 @@ describe("rts camera", () => {
   it("steps and drags within bounds", () => {
     const rts = make();
     stepCamera(rts, new Set(["KeyW", "KeyE"]), 0.5);
-    expect(rts.state.targetZ).toBeGreaterThan(24);
+    expect(rts.state.targetZ).toBeLessThan(24);
     expect(rts.state.rotation).toBeGreaterThan(0);
     dragPan(rts, -100000, 0);
     expect(rts.state.targetX).toBeLessThanOrEqual(64);
@@ -138,7 +138,7 @@ describe("camera input binding", () => {
     const { win, step, rts } = setup();
     fire(win, "keydown", { code: "KeyW" });
     step();
-    expect(rts.state.targetZ).toBeGreaterThan(24);
+    expect(rts.state.targetZ).toBeLessThan(24);
     fire(win, "keyup", { code: "KeyW" });
     const z = rts.state.targetZ;
     step();
@@ -149,7 +149,7 @@ describe("camera input binding", () => {
     const { targetZ, zoom } = rts.state;
     fire(win, "keydown", { code: "KeyW" });
     step();
-    expect(rts.state.targetZ - targetZ).toBeCloseTo(PAN_SPEED_PER_ZOOM * zoom * 0.1);
+    expect(targetZ - rts.state.targetZ).toBeCloseTo(PAN_SPEED_PER_ZOOM * zoom * 0.1);
   });
   it("zooms out when the wheel scrolls down", () => {
     const { canvas, rts } = setup();
@@ -160,15 +160,15 @@ describe("camera input binding", () => {
     fire(canvas, "wheel", { deltaY: -5, deltaMode: 0 });
     expect(rts.state.zoom).toBeLessThan(out);
   });
-  it("drags vertically in the direction of the mouse movement", () => {
+  it("drags vertically against the mouse movement in world rows", () => {
     const { win, canvas, rts } = setup();
     const z = rts.state.targetZ;
     fire(canvas, "mousedown", { button: 1 });
     fire(win, "mousemove", { movementX: 0, movementY: 50 });
-    expect(rts.state.targetZ).toBeGreaterThan(z);
+    expect(rts.state.targetZ).toBeLessThan(z);
     const down = rts.state.targetZ;
     fire(win, "mousemove", { movementX: 0, movementY: -100 });
-    expect(rts.state.targetZ).toBeLessThan(down);
+    expect(rts.state.targetZ).toBeGreaterThan(down);
   });
   it("drags further when zoomed out than zoomed in", () => {
     const dragDistance = (zoomDelta: number): number => {

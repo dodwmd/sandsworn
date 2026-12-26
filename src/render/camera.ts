@@ -38,12 +38,13 @@ export interface RtsCamera {
 function syncCamera(rts: RtsCamera): void {
   const { camera, state } = rts;
   camera.target.set(state.targetX, 0, state.targetZ);
-  camera.alpha = -Math.PI / 2 - state.rotation;
+  camera.alpha = Math.PI / 2 - state.rotation;
   camera.beta = TILT;
   camera.radius = state.zoom;
 }
 
 export function createRtsCamera(scene: Scene, bounds: CameraBounds): RtsCamera {
+  scene.useRightHandedSystem = true;
   const state = createCameraState(bounds);
   const camera = new ArcRotateCamera("rts", 0, TILT, state.zoom, Vector3.Zero(), scene);
   const rts: RtsCamera = { camera, bounds, state };
