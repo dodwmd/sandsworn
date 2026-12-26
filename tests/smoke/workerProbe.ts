@@ -36,7 +36,7 @@ export function wrapWorker(scope: WrapScope, clock: { now(): number }): void {
   };
 }
 
-export function readProbe(
+function readProbe(
   scope: { __workerProbe?: Recording },
   clock: { now(): number },
 ): WorkerReport | undefined {
