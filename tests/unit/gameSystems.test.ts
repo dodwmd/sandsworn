@@ -9,7 +9,7 @@ import { installGameSystems } from "../../src/sim/gameSystems";
 import { Sim } from "../../src/sim/tick";
 import { WyrmState } from "../../src/sim/wyrmMove";
 import { createWorld } from "../../src/sim/world";
-import { requireLevel, spawnShipped, withUnitBuildTime } from "./support/shippedData";
+import { requireLevel, spawnShipped, withStorms, withUnitBuildTime } from "./support/shippedData";
 import { warningsForAssetAt, withWarningRange } from "./support/warningScenario";
 import { footprintRect, inside } from "./support/yardFixture";
 
@@ -53,9 +53,9 @@ function completesOnNextStep(sim: Sim): boolean {
 }
 
 describe("installGameSystems", () => {
-  it("installs movement, vibration, wyrms and production once each and the Sim-owned fog layer", () => {
+  it("installs movement, vibration, wyrms, production and storm once each and the Sim-owned fog layer", () => {
     const sim = newSim();
-    expect(sim.systems).toHaveLength(4);
+    expect(sim.systems).toHaveLength(5);
     expect(sim.handlers).toHaveLength(2);
     expect(sim.fog).toBeDefined();
   });
@@ -144,6 +144,33 @@ describe("installGameSystems", () => {
     expect(sim.step().map((event) => event.type)).not.toContain("unitDevoured");
     expect(infantryOtherThan(sim, -1)).toHaveLength(1);
     expect(sim.step().map((event) => event.type)).toContain("unitDevoured");
+  });
+
+  it("runs the storm after production: a unit spawned into an active storm is hurt on its spawn tick", () => {
+    const everywhere = [
+      {
+        warnTicks: 0,
+        startTick: 0,
+        durationTicks: 100_000,
+        dir: 0,
+        speed: 1000,
+        width: 200,
+        damage: 3,
+      },
+    ];
+    const gameData = withUnitBuildTime(data, "infantry", 90);
+    const sim = newSim(gameData, withStorms(requireLevel(gameData, "level-01"), everywhere));
+    place(sim, "power", 1, 1);
+    const barracks = place(sim, "barracks", 8, 1);
+    const parked = place(sim, "infantry", 30, 30);
+    sim.submit({ type: "queueUnit", player: 0, producerId: barracks, unitId: "infantry" }, 0);
+    sim.step();
+    for (let tick = 0; tick < TICK_LIMIT && !completesOnNextStep(sim); tick++) sim.step();
+    expect(infantryOtherThan(sim, parked)).toEqual([]);
+    sim.step();
+    const [spawned] = infantryOtherThan(sim, parked);
+    const full = defs.unit("infantry")?.def.hp ?? 0;
+    expect(sim.world.store.hp[spawned]).toBe(full - 3);
   });
 
   it("keeps a marching unit off every tile of a multi-tile structure", () => {
