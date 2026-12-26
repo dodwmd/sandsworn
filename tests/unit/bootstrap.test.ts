@@ -107,6 +107,13 @@ describe("bootstrap", () => {
     expect(root.children).toHaveLength(0);
   });
 
+  it("removes the title screen when disposed while it is showing", () => {
+    const { dispose } = launch();
+    expect(root.children.length).toBeGreaterThan(0);
+    dispose();
+    expect(root.children).toHaveLength(0);
+  });
+
   it("shows an error and creates no engine when the game data is invalid", () => {
     const createEngine = vi.fn(() => harness.engine);
     started = bootstrap({ canvas, root, raw: {}, createEngine });

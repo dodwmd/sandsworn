@@ -75,4 +75,32 @@ describe("smoke cdp client", () => {
     );
     expect(seen).toEqual([["Page.loadEventFired", {}]]);
   });
+
+  describe("call timers", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("leaves no timer running after a reply", async () => {
+      const page = await connect("wss://fake");
+      const call = page.send("Page.enable");
+      expect(vi.getTimerCount()).toBe(1);
+      remote().dispatchEvent(new MessageEvent("message", { data: '{"id":1,"result":{}}' }));
+      await call;
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("leaves no timer running after the connection closes", async () => {
+      const page = await connect("wss://fake");
+      const first = expect(page.send("Page.enable")).rejects.toThrow();
+      const second = expect(page.send("Runtime.enable")).rejects.toThrow();
+      remote().close();
+      await Promise.all([first, second]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
 });

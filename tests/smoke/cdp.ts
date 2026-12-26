@@ -29,9 +29,7 @@ function opened(socket: WebSocket, url: string): Promise<void> {
 }
 
 function rejectAll(pending: Pending, reason: string): void {
-  const outcomes = [...pending.values()];
-  pending.clear();
-  for (const settle of outcomes) settle(new Error(reason));
+  for (const settle of pending.values()) settle(new Error(reason));
 }
 
 function route(message: Message, pending: Pending, handlers: EventHandler[]): void {

@@ -80,7 +80,7 @@ export async function closeAll(): Promise<void> {
 }
 
 export async function launch(executable: string): Promise<Browser> {
-  const profile = mkdtempSync(join(tmpdir(), "sandsworn-smoke-"));
+  const profile = mkdtempSync(join(tmpdir(), "ssw-"));
   const child = spawn(executable, [...FLAGS, `--user-data-dir=${profile}`, "about:blank"], {
     stdio: ["ignore", "ignore", "pipe"],
     detached: true,
