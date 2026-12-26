@@ -1,4 +1,4 @@
-import { runInNewContext } from "node:vm";
+import { compileFunction, createContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import type { Cdp } from "../smoke/cdp.ts";
 import {
@@ -157,10 +157,12 @@ describe("worker wrapper script", () => {
 
 describe("worker wrapper source", () => {
   it("runs on its own in a page with only window and performance", () => {
-    class PageWorker extends EventTarget {}
-    const window: Record<string, unknown> = { Worker: PageWorker };
-    runInNewContext(WORKER_WRAPPER, { window, performance: { now: () => 1234.5 } });
-    const Wrapped = window.Worker as typeof PageWorker;
+    const window: Record<string, unknown> = { Worker: FakeWorker };
+    const run = compileFunction(WORKER_WRAPPER, ["window", "performance"], {
+      parsingContext: createContext({}),
+    }) as (window: unknown, performance: unknown) => void;
+    run(window, { now: () => 1234.5 });
+    const Wrapped = window.Worker as typeof FakeWorker;
     const worker = new Wrapped();
     worker.dispatchEvent(new MessageEvent("message", { data: { type: "snapshot", tick: 3 } }));
     expect(window.__workerProbe).toEqual({ workers: 1, snapshots: [{ at: 1234.5, tick: 3 }] });

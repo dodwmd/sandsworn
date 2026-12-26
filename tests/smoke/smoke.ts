@@ -4,7 +4,7 @@ import { connect, type Cdp } from "./cdp.ts";
 import { runCapturingFailure, saveScreenshot, type PageHolder } from "./failureShot.ts";
 import { cameraProblems } from "./input.ts";
 import { serve } from "./staticServer.ts";
-import { installWorkerProbe, readWorkerReport, workerProblems } from "./workerProbe.ts";
+import { navigateWithProbe, readWorkerReport, workerProblems } from "./workerProbe.ts";
 
 const SETTLE_MS = 3000;
 const STEP_MS = 400;
@@ -67,8 +67,7 @@ function collectProblems(page: Cdp): string[] {
 async function playThrough(page: Cdp, url: string): Promise<string | undefined> {
   await page.send("Runtime.enable");
   await page.send("Page.enable");
-  await installWorkerProbe(page);
-  await page.send("Page.navigate", { url });
+  await navigateWithProbe(page, url);
   for (const label of JOURNEY) {
     await clickButton(page, label);
     await sleep(STEP_MS);

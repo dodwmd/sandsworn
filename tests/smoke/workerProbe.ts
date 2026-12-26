@@ -47,13 +47,18 @@ export async function installWorkerProbe(page: Cdp): Promise<void> {
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: WORKER_WRAPPER });
 }
 
-export async function readWorkerReport(page: Cdp): Promise<WorkerReport> {
+export async function navigateWithProbe(page: Cdp, url: string): Promise<void> {
+  await installWorkerProbe(page);
+  await page.send("Page.navigate", { url });
+}
+
+export async function readWorkerReport(page: Cdp): Promise<WorkerReport | undefined> {
   const reply = await page.send("Runtime.evaluate", {
     expression: READ_REPORT,
     returnByValue: true,
   });
   const value = (reply.result as { value?: WorkerReport } | undefined)?.value;
-  return value ?? { workers: 0, snapshots: [], now: 0 };
+  return value;
 }
 
 function rateProblem(report: WorkerReport): string | undefined {
@@ -73,7 +78,8 @@ function tickProblem(report: WorkerReport): string | undefined {
   return undefined;
 }
 
-export function workerProblems(report: WorkerReport): string[] {
+export function workerProblems(report: WorkerReport | undefined): string[] {
+  if (!report) return ["worker probe was not installed"];
   if (report.workers === 0) return [];
   return [rateProblem(report), tickProblem(report)].filter((p) => p !== undefined);
 }
