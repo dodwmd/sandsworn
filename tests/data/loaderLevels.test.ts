@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { loadGameData } from "../../src/data/loader";
+import { patch, tiles, validData, type RawData } from "./loaderFixtures";
+import { expectProblem, patchLevelMap, problemsFor } from "./loaderHelpers";
+
+describe("levels", () => {
+  it("rejects generator maps as not supported yet", () => {
+    expectProblem((d) => {
+      patchLevelMap(d, { width: 4, height: 3, generator: "noise", seed: 9 });
+    }, "levels[0].map: generator maps are not supported yet");
+  });
+
+  it("rejects a level without glint fields", () => {
+    expect(
+      problemsFor((d) => {
+        patch(d.levels, 0, { glintFields: [] });
+      }),
+    ).toEqual(["levels[0] 'dunes': no glint field has a glint tile within its radius"]);
+  });
+
+  it("rejects glint fields with no glint tile in range", () => {
+    expectProblem((d) => {
+      patchLevelMap(d, {
+        width: 4,
+        height: 3,
+        tiles: tiles.map((t) => (t === "glint" ? "sand" : t)),
+      });
+    }, "no glint field has a glint tile within its radius");
+  });
+
+  describe("glint radius", () => {
+    const lonelyGlint = Array.from({ length: 25 }, (_, i) => (i === 12 ? "glint" : "sand"));
+    const withField = (x: number, y: number): RawData => {
+      const data = validData();
+      patchLevelMap(data, { width: 5, height: 5, tiles: ["rock", ...lonelyGlint.slice(1)] });
+      patch(data.levels, 0, {
+        enemy: { faction: "ember", start: { x: 4, y: 4 }, buildOrder: [], waves: [] },
+        wyrms: { count: 0, spawn: [], params: {} },
+        glintFields: [{ x, y, radius: 1, amount: 1 }],
+      });
+      return data;
+    };
+
+    it.each([
+      [3, 2],
+      [2, 3],
+      [3, 3],
+      [1, 1],
+    ])("accepts a glint tile exactly radius away from (%i,%i)", (x, y) => {
+      expect(() => loadGameData(withField(x, y))).not.toThrow();
+    });
+
+    it.each([
+      [4, 2],
+      [2, 4],
+      [0, 2],
+      [2, 0],
+    ])("rejects a glint tile radius+1 away from (%i,%i)", (x, y) => {
+      expect(() => loadGameData(withField(x, y))).toThrow("no glint field has a glint tile");
+    });
+  });
+
+  describe("glint tile indexing on a non-square map", () => {
+    const wide = (x: number, y: number): RawData => {
+      const data = validData();
+      const glintAt = 1 * 6 + 4;
+      const terrain = (i: number): string => (i === glintAt ? "glint" : "sand");
+      patchLevelMap(data, {
+        width: 6,
+        height: 3,
+        tiles: Array.from({ length: 18 }, (_, i) => (i === 0 ? "rock" : terrain(i))),
+      });
+      patch(data.levels, 0, {
+        enemy: { faction: "ember", start: { x: 5, y: 2 }, buildOrder: [], waves: [] },
+        wyrms: { count: 0, spawn: [], params: {} },
+        glintFields: [{ x, y, radius: 1, amount: 1 }],
+      });
+      return data;
+    };
+
+    it("finds a glint at (4,1)", () => {
+      expect(() => loadGameData(wide(4, 1))).not.toThrow();
+    });
+
+    it("does not find it from a field one tile too far", () => {
+      expect(() => loadGameData(wide(2, 1))).toThrow("no glint field has a glint tile");
+    });
+  });
+
+  it("rejects a player start that is not on rock", () => {
+    expectProblem((d) => {
+      patch(d.levels, 0, { playerStart: { x: 2, y: 0 } });
+    }, "levels[0] 'dunes': player start (2,0) is not rock");
+  });
+
+  it.each([
+    [{ x: 4, y: 1 }, "(4,1)"],
+    [{ x: 0, y: 3 }, "(0,3)"],
+  ])("reports only the out-of-map player start %j", (playerStart, label) => {
+    expect(
+      problemsFor((d) => {
+        patch(d.levels, 0, { playerStart });
+      }),
+    ).toEqual([`levels[0] 'dunes': player start ${label} is outside the map`]);
+  });
+
+  it("accepts a player start on the last row and column", () => {
+    const data = validData();
+    patchLevelMap(data, {
+      width: 4,
+      height: 3,
+      tiles: tiles.map((t, i) => (i === 11 ? "rock" : t)),
+    });
+    patch(data.levels, 0, { playerStart: { x: 3, y: 2 } });
+    expect(() => loadGameData(data)).not.toThrow();
+  });
+
+  it.each([
+    [
+      "enemy.start",
+      { enemy: { faction: "ember", start: { x: 99, y: 99 }, buildOrder: [], waves: [] } },
+    ],
+    [
+      "glintFields[1]",
+      {
+        glintFields: [
+          { x: 3, y: 2, radius: 1, amount: 1 },
+          { x: 99, y: 99, radius: 1, amount: 1 },
+        ],
+      },
+    ],
+    [
+      "wyrms.spawn[1]",
+      {
+        wyrms: {
+          count: 1,
+          spawn: [
+            { x: 1, y: 1 },
+            { x: 99, y: 99 },
+          ],
+          params: {},
+        },
+      },
+    ],
+  ])("reports an out-of-map point at %s", (path, changes) => {
+    expect(
+      problemsFor((d) => {
+        patch(d.levels, 0, changes);
+      }),
+    ).toEqual([`levels[0].${path}: (99,99) is outside the map`]);
+  });
+});

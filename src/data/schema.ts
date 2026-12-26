@@ -1,6 +1,6 @@
 /*
  * Numeric units for content definitions (all integers, no floats).
- * The loader converts thousandths to 16.16 fixed point once, with integer maths.
+ * Values are stored as raw integers; converting thousandths to 16.16 fixed point is the consumer's job.
  * - speed, storm speed: thousandths of a tile per tick (1000 = 1 tile/tick)
  * - range, sight:       thousandths of a tile (3000 = 3 tiles)
  * - width, storm width, glintFields.radius, map and footprint sizes: whole tiles
