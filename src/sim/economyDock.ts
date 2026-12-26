@@ -2,11 +2,14 @@ import { EntityKind } from "./defs";
 import { HarvestState } from "./harvestState";
 import { footprintAt, tilesOfEntity, type Footprint } from "./footprints";
 import type { Point } from "./pathfinding";
-import { REACH, tileOf } from "./economySearch";
+import { REACH, squaredDistance, tileOf } from "./economySearch";
+import { harvesterSpecAt, type EconomyTables } from "./economyTables";
 import type { World } from "./world";
 
-function squaredDistance(a: Point, b: Point): number {
-  return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+export interface DockContext {
+  readonly world: World;
+  readonly tables: EconomyTables;
+  readonly footprints: readonly Footprint[];
 }
 
 function keyOf(world: World, tile: Point): number {
@@ -46,11 +49,12 @@ function tilesHeldBy(
   return held;
 }
 
-function claimedDocks(world: World, harvester: number): Set<number> {
+function claimedDocks({ world, tables }: DockContext, harvester: number): Set<number> {
   const { store } = world;
   const claimed = new Set<number>();
   for (const id of store.alive()) {
     if (id === harvester || store.state[id] !== HarvestState.ToRefinery) continue;
+    if (!harvesterSpecAt(tables, store.def[id])) continue;
     claimed.add(keyOf(world, { x: store.destX[id], y: store.destY[id] }));
   }
   return claimed;
@@ -70,17 +74,17 @@ function nearestTo(candidates: readonly Point[], from: Point): Point | null {
 }
 
 export function dockTileFor(
-  world: World,
-  footprints: readonly Footprint[],
+  context: DockContext,
   harvester: number,
   refinery: number,
 ): Point | null {
+  const { world, footprints } = context;
   const size = footprintAt(footprints, world.store.def[refinery]);
   const surround = surroundings(world, tileOf(world, refinery), size);
   const structures = tilesHeldBy(world, footprints, harvester, EntityKind.structure);
   const reachable = surround.filter((tile) => !structures.has(keyOf(world, tile)));
   const units = tilesHeldBy(world, footprints, harvester, EntityKind.unit);
-  const claimed = claimedDocks(world, harvester);
+  const claimed = claimedDocks(context, harvester);
   const free = reachable.filter((tile) => {
     const key = keyOf(world, tile);
     return !units.has(key) && !claimed.has(key);

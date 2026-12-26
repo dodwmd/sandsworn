@@ -11,7 +11,7 @@ export interface RefineryTarget {
   readonly spec: RefinerySpec;
 }
 
-function squaredDistance(a: Point, b: Point): number {
+export function squaredDistance(a: Point, b: Point): number {
   return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 }
 
@@ -19,12 +19,13 @@ export function tileOf(world: World, id: number): Point {
   return { x: toInt(world.store.x[id]), y: toInt(world.store.y[id]) };
 }
 
-export function nearestGlint(grid: Grid, from: Point): Point | null {
+export function nearestGlint(grid: Grid, from: Point, skip?: Point): Point | null {
   let best: Point | null = null;
   let bestDistance = Infinity;
   for (let index = 0; index < grid.glints.length; index++) {
     if (grid.glints[index] <= 0) continue;
     const cell = { x: index % grid.width, y: Math.floor(index / grid.width) };
+    if (skip && cell.x === skip.x && cell.y === skip.y) continue;
     const distance = squaredDistance(cell, from);
     if (distance < bestDistance) {
       best = cell;

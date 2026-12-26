@@ -1,5 +1,5 @@
 import type { Command, RejectReason } from "./commands";
-import { dockTileFor, touchesFootprint } from "./economyDock";
+import { dockTileFor, touchesFootprint, type DockContext } from "./economyDock";
 import {
   REACH,
   nearestGlint,
@@ -17,16 +17,28 @@ import type { Point } from "./pathfinding";
 import type { CommandHandler, Sim } from "./tick";
 import { MAX_SUPPLIES, type World } from "./world";
 
+const MAX_RETRIES = 3;
+const RETRY_SHIFT = 16;
+const GEN_MASK = 0xffff;
+
 function isWithin(a: Point, b: Point, reach: number): boolean {
   return Math.abs(a.x - b.x) <= reach && Math.abs(a.y - b.y) <= reach;
 }
 
+function isSameTile(a: Point, b: Point): boolean {
+  return a.x === b.x && a.y === b.y;
+}
+
 class Economy {
+  private readonly dockContext: DockContext;
+
   constructor(
     private readonly world: World,
     private readonly tables: EconomyTables,
     private readonly footprints: readonly Footprint[],
-  ) {}
+  ) {
+    this.dockContext = { world, tables, footprints };
+  }
 
   update(id: number): void {
     const { store } = this.world;
@@ -66,24 +78,39 @@ class Economy {
     else this.idle(id);
   }
 
-  private headHome(id: number): void {
+  private headHome(id: number, retries = 0): void {
     const refinery = nearestRefinery(this.world, this.tables, id);
-    if (!refinery) {
+    const dock = refinery ? dockTileFor(this.dockContext, id, refinery.id) : null;
+    if (!refinery || !dock || (retries > 0 && isSameTile(dock, this.cellOf(id)))) {
       this.idle(id);
       return;
     }
-    const dock = dockTileFor(this.world, this.footprints, id, refinery.id);
-    if (!dock) {
-      this.idle(id);
-      return;
-    }
-    this.goTo(id, dock, HarvestState.ToRefinery);
-    this.link(id, refinery.id);
+    this.goTo(id, dock, HarvestState.ToRefinery, retries);
+    this.link(id, refinery.id, retries);
   }
 
-  private goTo(id: number, tile: Point, state: number): void {
+  private giveUp(id: number): void {
+    const retries = this.retriesOf(id) + 1;
+    if (retries > MAX_RETRIES) this.idle(id);
+    else if (this.world.store.state[id] === HarvestState.ToRefinery) this.headHome(id, retries);
+    else this.retargetGlint(id, retries);
+  }
+
+  private retargetGlint(id: number, retries: number): void {
+    const cell = nearestGlint(this.world.grid, tileOf(this.world, id), this.cellOf(id));
+    if (cell) this.goTo(id, cell, HarvestState.ToGlint, retries);
+    else if (this.world.store.cargo[id] > 0) this.headHome(id, retries);
+    else this.idle(id);
+  }
+
+  private retriesOf(id: number): number {
+    return this.world.store.timer[id] >> RETRY_SHIFT;
+  }
+
+  private goTo(id: number, tile: Point, state: number, retries = 0): void {
     issueMove(this.world, id, tile.x, tile.y);
     this.world.store.state[id] = state;
+    this.world.store.timer[id] = retries << RETRY_SHIFT;
   }
 
   private idle(id: number): void {
@@ -102,16 +129,16 @@ class Economy {
     this.world.store.state[id] = HarvestState.Unloading;
   }
 
-  private link(id: number, refinery: number): void {
+  private link(id: number, refinery: number, retries = 0): void {
     this.world.store.targetId[id] = refinery;
-    this.world.store.timer[id] = this.world.store.gen[refinery];
+    this.world.store.timer[id] = this.world.store.gen[refinery] | (retries << RETRY_SHIFT);
   }
 
   private linkedRefinery(id: number): RefineryTarget | null {
     const { store } = this.world;
     const refinery = store.targetId[id];
     const target = refineryAt(this.world, this.tables, refinery);
-    return target && store.gen[refinery] === store.timer[id] ? target : null;
+    return target && store.gen[refinery] === (store.timer[id] & GEN_MASK) ? target : null;
   }
 
   private cellOf(id: number): Point {
@@ -123,7 +150,7 @@ class Economy {
     const cell = this.cellOf(id);
     if (grid.glint(cell.x, cell.y) <= 0) this.seekGlint(id, tileOf(this.world, id));
     else if (isWithin(tileOf(this.world, id), cell, REACH)) this.startMining(id);
-    else if (store.order[id] === Order.Idle) this.idle(id);
+    else if (store.order[id] === Order.Idle) this.giveUp(id);
   }
 
   private mine(id: number, spec: HarvesterSpec): void {
@@ -147,7 +174,7 @@ class Economy {
     const refinery = this.linkedRefinery(id);
     if (!refinery) this.headHome(id);
     else if (this.isDocked(id, refinery)) this.dock(id, refinery);
-    else if (this.world.store.order[id] === Order.Idle) this.idle(id);
+    else if (this.world.store.order[id] === Order.Idle) this.giveUp(id);
   }
 
   private isDocked(id: number, { id: refinery }: RefineryTarget): boolean {
