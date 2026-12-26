@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { VISIBLE, HIDDEN } from "../../src/shared/fogState";
 import { fromInt } from "../../src/sim/fixed";
 import { despawnEntity } from "../../src/sim/world";
+import type { Sim } from "../../src/sim/tick";
 import { FORT, HALL, SCOUT, setup, withFog } from "./support/fogFixture";
 
 describe("sim.view", () => {
@@ -77,6 +78,24 @@ describe("sim.view", () => {
   });
 });
 
+const FORT_SIZE = { w: 3, h: 3 };
+const HALL_SIZE = { w: 5, h: 1 };
+
+function litTiles(
+  fog: NonNullable<Sim["fog"]>,
+  anchor: { x: number; y: number },
+  size: { w: number; h: number },
+): string[] {
+  const lit: string[] = [];
+  for (let dy = 0; dy < size.h; dy++) {
+    for (let dx = 0; dx < size.w; dx++) {
+      const [x, y] = [anchor.x + dx, anchor.y + dy];
+      if (fog.isVisible(0, x, y)) lit.push(`${String(x)},${String(y)}`);
+    }
+  }
+  return lit;
+}
+
 describe("sim.view axes and footprints", () => {
   it("tests the enemy's y coordinate, not its x", () => {
     const { sim, add } = withFog();
@@ -98,36 +117,75 @@ describe("sim.view axes and footprints", () => {
     expect(sim.view(0)?.entityIds).not.toContain(beyond);
   });
 
-  it("shows a 3x3 enemy structure whose anchor and centre are fogged but another tile is visible", () => {
-    const { sim, add } = withFog();
+  it("shows a 3x3 structure lit only through its top-right tile, and hides one with no lit tile", () => {
+    const { sim, fog, add } = withFog();
     add(0, SCOUT, 10, 10);
     const seen = add(1, FORT, 8, 13);
     const unseen = add(1, FORT, 13, 13);
     sim.step();
-    expect(sim.fog?.isVisible(0, 8, 13)).toBe(false);
-    expect(sim.fog?.isVisible(0, 9, 14)).toBe(false);
+    expect(litTiles(fog, { x: 8, y: 13 }, FORT_SIZE)).toEqual(["10,13"]);
+    expect(litTiles(fog, { x: 13, y: 13 }, FORT_SIZE)).toEqual([]);
     expect(sim.view(0)?.entityIds).toContain(seen);
     expect(sim.view(0)?.entityIds).not.toContain(unseen);
   });
 
-  it("shows a 5x1 enemy structure seen only through its far end, and hides one with no seen tile", () => {
-    const { sim, add } = withFog();
+  it("shows a 5x1 structure lit only through its last two tiles, and hides one with none", () => {
+    const { sim, fog, add } = withFog();
     add(0, SCOUT, 10, 10);
     const seen = add(1, HALL, 4, 10);
     const unseen = add(1, HALL, 14, 10);
     sim.step();
-    expect(sim.fog?.isVisible(0, 6, 10)).toBe(false);
+    expect(litTiles(fog, { x: 4, y: 10 }, HALL_SIZE)).toEqual(["7,10", "8,10"]);
+    expect(litTiles(fog, { x: 14, y: 10 }, HALL_SIZE)).toEqual([]);
     expect(sim.view(0)?.entityIds).toContain(seen);
     expect(sim.view(0)?.entityIds).not.toContain(unseen);
   });
 
-  it("shows a structure entering view from the bottom-right tile only", () => {
-    const { sim, add } = withFog();
-    add(0, SCOUT, 20, 20);
+  it("shows a 5x1 structure lit only through its first tile", () => {
+    const { sim, fog, add } = withFog();
+    add(0, SCOUT, 10, 10);
+    const hall = add(1, HALL, 13, 10);
+    sim.step();
+    expect(litTiles(fog, { x: 13, y: 10 }, HALL_SIZE)).toEqual(["13,10"]);
+    expect(sim.view(0)?.entityIds).toContain(hall);
+  });
+
+  it("shows a 3x3 structure lit only through its bottom-right tile", () => {
+    const { sim, fog, add } = withFog();
+    add(0, SCOUT, 21, 21);
     const fort = add(1, FORT, 17, 17);
     sim.step();
-    expect(sim.fog?.isVisible(0, 17, 17)).toBe(false);
+    expect(litTiles(fog, { x: 17, y: 17 }, FORT_SIZE)).toEqual(["19,19"]);
     expect(sim.view(0)?.entityIds).toContain(fort);
+  });
+
+  it("shows a 3x3 structure lit only through its bottom-left tile", () => {
+    const { sim, fog, add } = withFog();
+    add(0, SCOUT, 10, 22);
+    const fort = add(1, FORT, 10, 17);
+    sim.step();
+    expect(litTiles(fog, { x: 10, y: 17 }, FORT_SIZE)).toEqual(["10,19"]);
+    expect(sim.view(0)?.entityIds).toContain(fort);
+  });
+
+  it("hides a 3x3 structure whose lit neighbour tile lies just right of its footprint", () => {
+    const { sim, fog, add } = withFog();
+    add(0, SCOUT, 10, 10);
+    const fort = add(1, FORT, 4, 10);
+    sim.step();
+    expect(fog.isVisible(0, 7, 10)).toBe(true);
+    expect(litTiles(fog, { x: 4, y: 10 }, FORT_SIZE)).toEqual([]);
+    expect(sim.view(0)?.entityIds).not.toContain(fort);
+  });
+
+  it("hides a 3x3 structure whose lit neighbour tile lies just below its footprint", () => {
+    const { sim, fog, add } = withFog();
+    add(0, SCOUT, 10, 10);
+    const fort = add(1, FORT, 10, 4);
+    sim.step();
+    expect(fog.isVisible(0, 10, 7)).toBe(true);
+    expect(litTiles(fog, { x: 10, y: 4 }, FORT_SIZE)).toEqual([]);
+    expect(sim.view(0)?.entityIds).not.toContain(fort);
   });
 
   it("always includes own structures even when their tiles are fogged", () => {
