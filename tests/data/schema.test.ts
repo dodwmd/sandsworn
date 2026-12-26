@@ -116,27 +116,6 @@ function failingPaths(schema: z.ZodType, value: unknown): string[] {
   return result.success ? [] : leafPaths(result.error.issues);
 }
 
-const cases: [string, z.ZodType, object][] = [
-  ["weapon", WeaponDefSchema, weapon],
-  ["faction", FactionDefSchema, faction],
-  ["structure", StructureDefSchema, structure],
-  ["unit", UnitDefSchema, unit],
-  ["level", LevelDefSchema, level],
-  ["story beat", StoryBeatSchema, beat],
-  ["storm", StormDefSchema, storm],
-];
-
-describe("valid samples", () => {
-  it.each(cases)("%s parses", (_name, schema, sample) => {
-    expect(schema.parse(sample)).toEqual(sample);
-  });
-
-  it("accepts a generated map", () => {
-    const map = { width: 64, height: 64, generator: "dunes", seed: 7 };
-    expect(LevelDefSchema.safeParse({ ...level, map }).success).toBe(true);
-  });
-});
-
 interface Entry {
   name: string;
   schema: z.ZodType;
@@ -152,6 +131,20 @@ const entries: Entry[] = [
   { name: "story beat", schema: StoryBeatSchema, sample: beat },
   { name: "storm", schema: StormDefSchema, sample: storm },
 ];
+
+describe("valid samples", () => {
+  it.each(entries.map((e) => [e.name, e.schema, e.sample] as const))(
+    "%s parses",
+    (_name, schema, sample) => {
+      expect(schema.parse(sample)).toEqual(sample);
+    },
+  );
+
+  it("accepts a generated map", () => {
+    const map = { width: 64, height: 64, generator: "dunes", seed: 7 };
+    expect(LevelDefSchema.safeParse({ ...level, map }).success).toBe(true);
+  });
+});
 
 const generatedMapLevel = {
   ...level,
