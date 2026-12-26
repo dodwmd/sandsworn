@@ -34,7 +34,7 @@ const cases: readonly (readonly [string, readonly Event[], number])[] = [
   ["a gap beyond the cap", [ARRIVE, 2 * cap, ARRIVE, cap / 2], 0.5],
   ["a thirty second pause", [ARRIVE, 0.1, ARRIVE, 30, ARRIVE, 0.1], 0.5],
   ["a non-finite delta", [ARRIVE, 0.1, ARRIVE, Number.NaN, 0.05], 0.5],
-  ["an infinite delta", [ARRIVE, 0.1, ARRIVE, Number.POSITIVE_INFINITY], 1],
+  ["an infinite delta", [ARRIVE, 0.1, ARRIVE, Number.POSITIVE_INFINITY, 0.05], 0.5],
   ["a negative delta", [ARRIVE, 0.1, ARRIVE, -1, 0.05], 0.5],
 ];
 
