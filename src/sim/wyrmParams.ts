@@ -1,0 +1,75 @@
+import { defsInIndexOrder, type OrderedDef } from "./defs";
+import { ONE } from "./fixed";
+
+const THOUSANDTHS_PER_TILE = 1000;
+
+export interface WyrmParams {
+  readonly roamSpeed: number;
+  readonly huntSpeed: number;
+  readonly huntRange: number;
+  readonly devourRange: number;
+  readonly roamRadius: number;
+}
+
+interface WyrmEntry {
+  readonly params: WyrmParams | null;
+  readonly prey: boolean;
+}
+
+export type WyrmTable = readonly WyrmEntry[];
+
+interface WyrmDefSource {
+  readonly class: string;
+  readonly wyrm?: {
+    readonly roamSpeed: number;
+    readonly huntSpeed: number;
+    readonly huntRange: number;
+    readonly devourRange: number;
+    readonly roamRadius: number;
+  };
+}
+
+export interface WyrmSource {
+  readonly structures: ReadonlyMap<string, unknown>;
+  readonly units: ReadonlyMap<string, WyrmDefSource>;
+}
+
+const toFixed = (thousandths: number): number =>
+  Math.floor((thousandths * ONE) / THOUSANDTHS_PER_TILE);
+
+const toTiles = (thousandths: number): number => Math.floor(thousandths / THOUSANDTHS_PER_TILE);
+
+function paramsOf(wyrm: NonNullable<WyrmDefSource["wyrm"]>): WyrmParams {
+  return {
+    roamSpeed: toFixed(wyrm.roamSpeed),
+    huntSpeed: toFixed(wyrm.huntSpeed),
+    huntRange: toTiles(wyrm.huntRange),
+    devourRange: toFixed(wyrm.devourRange),
+    roamRadius: toTiles(wyrm.roamRadius),
+  };
+}
+
+function entryOf(entry: OrderedDef<unknown, WyrmDefSource>): WyrmEntry {
+  if (entry.kind !== "unit") return { params: null, prey: false };
+  const params = entry.def.wyrm ? paramsOf(entry.def.wyrm) : null;
+  return { params, prey: params === null && entry.def.class !== "air" };
+}
+
+export function wyrmTable({ structures, units }: WyrmSource): WyrmTable {
+  return defsInIndexOrder(structures, units).map(entryOf);
+}
+
+function entryAt(table: WyrmTable, def: number): WyrmEntry {
+  if (def < 0 || def >= table.length) {
+    throw new RangeError(`no wyrm table entry for def ${String(def)}`);
+  }
+  return table[def];
+}
+
+export function wyrmParamsOf(table: WyrmTable, def: number): WyrmParams | null {
+  return entryAt(table, def).params;
+}
+
+export function isPreyDef(table: WyrmTable, def: number): boolean {
+  return entryAt(table, def).prey;
+}
