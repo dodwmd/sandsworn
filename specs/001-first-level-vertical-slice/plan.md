@@ -87,6 +87,6 @@ assets/             # Blender sources + README
 ```
 
 **Structure Decision**: Single Vite project. The `sim` and `ai` logic directories are forbidden from
-importing `render`, `ui`, `game`, `worker` or Babylon (enforced by the dependency-cruiser rules, with the ESLint purity block covering Babylon, `render`, `ui` and `game`; ESLint coverage of `worker` is tracked in #113, run by `make lint` and `make deps`, and checked by `tests/unit/purityLint.test.ts` and `tests/unit/layerRules.test.ts`). The `shared` directory holds
+importing `render`, `ui`, `game`, `worker` or Babylon (enforced by dependency-cruiser and the ESLint purity block, run by `make deps` and `make lint` and checked by purityLint.test.ts and layerRules.test.ts; ESLint does not yet cover `worker`, tracked in #113). The `shared` directory holds
 import-free constants and is held to the same purity rules as the sim, under the `shared-is-neutral` rule
 (no layer or Babylon imports).

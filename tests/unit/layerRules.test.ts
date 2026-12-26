@@ -3,7 +3,12 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { cruise, type ICruiseResult, type IConfiguration } from "dependency-cruiser";
+import {
+  cruise,
+  type ICruiseResult,
+  type IConfiguration,
+  type IDependency,
+} from "dependency-cruiser";
 
 const config = createRequire(import.meta.url)("../../.dependency-cruiser.cjs") as IConfiguration;
 interface ForbiddenRule {
@@ -12,6 +17,14 @@ interface ForbiddenRule {
   from: { path?: string | string[] };
   to: { path?: string | string[] };
 }
+
+const MODELLED_RULE_KEYS = ["comment", "from", "name", "severity", "to"];
+const NO_CIRCULAR_SHAPE = {
+  name: "no-circular",
+  severity: "error",
+  from: {},
+  to: { circular: true },
+};
 
 const forbiddenRules = (config.forbidden ?? []) as unknown as ForbiddenRule[];
 const SHARED = { "src/shared/codes.ts": "export const A = 1;\n" };
@@ -63,7 +76,7 @@ function layerOfFile(name: string): string {
 
 function configCombinations(): string[] {
   return forbiddenRules
-    .filter((r) => r.name !== "no-circular" && !NON_LAYER_RULES.has(r.name))
+    .filter((r) => !NON_LAYER_RULES.has(r.name))
     .flatMap((r) =>
       layersOfAll(r.from.path).flatMap((from) =>
         layersOfAll(r.to.path).map((to) => `${r.name}:${from}>${to}`),
@@ -104,7 +117,10 @@ describe("dependency-cruiser layer rules", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  async function violations(files: Record<string, string>, entry: string): Promise<string[]> {
+  async function cruiseDependencies(
+    files: Record<string, string>,
+    entry: string,
+  ): Promise<IDependency[]> {
     for (const [name, source] of Object.entries(files)) {
       mkdirSync(dirname(join(root, name)), { recursive: true });
       writeFileSync(join(root, name), source);
@@ -112,9 +128,12 @@ describe("dependency-cruiser layer rules", () => {
     const options = { baseDir: root, ruleSet: config, validate: true, tsPreCompilationDeps: true };
     const result = await cruise([entry], options);
     const { modules } = result.output as ICruiseResult;
-    return modules.flatMap((m) =>
-      m.dependencies.flatMap((d) => (d.rules ?? []).map((r) => `${r.name}:${r.severity}`)),
-    );
+    return modules.flatMap((m) => m.dependencies);
+  }
+
+  async function violations(files: Record<string, string>, entry: string): Promise<string[]> {
+    const dependencies = await cruiseDependencies(files, entry);
+    return dependencies.flatMap((d) => (d.rules ?? []).map((r) => `${r.name}:${r.severity}`));
   }
 
   it.each(RULE_CASES)("$rule rejects $fromFile importing $toFile", async (ruleCase) => {
@@ -123,14 +142,17 @@ describe("dependency-cruiser layer rules", () => {
   });
 
   it.each(["render", "ui", "sim"])("accepts a %s file importing src/shared", async (layer) => {
-    const found = await violations(
+    const dependencies = await cruiseDependencies(
       {
         ...SHARED,
         [`src/${layer}/f.ts`]: 'import { A } from "../shared/codes";\nexport const F = A;\n',
       },
       `src/${layer}/f.ts`,
     );
-    expect(found).toEqual([]);
+    expect(dependencies.map((d) => [d.resolved, d.couldNotResolve])).toEqual([
+      ["src/shared/codes.ts", false],
+    ]);
+    expect(dependencies.flatMap((d) => d.rules ?? [])).toEqual([]);
   });
 });
 
@@ -147,6 +169,23 @@ describe("layer rule table guard", () => {
     expect([...tableCombinations()].sort((a, b) => a.localeCompare(b))).toEqual(
       [...new Set(configCombinations())].sort((a, b) => a.localeCompare(b)),
     );
+  });
+
+  it("models every condition: layer rules carry only path conditions", () => {
+    const sorted = (o: object): string[] => Object.keys(o).sort((a, b) => a.localeCompare(b));
+    const shapes = layerRules
+      .filter((r) => r.name !== "no-circular")
+      .map((r) => ({
+        name: r.name,
+        extraRuleKeys: sorted(r).filter((k) => !MODELLED_RULE_KEYS.includes(k)),
+        fromKeys: sorted(r.from),
+        toKeys: sorted(r.to),
+      }));
+    expect(shapes.filter((s) => s.extraRuleKeys.length > 0)).toEqual([]);
+    expect(
+      shapes.filter((s) => s.fromKeys.join() !== "path" || s.toKeys.join() !== "path"),
+    ).toEqual([]);
+    expect(layerRules.find((r) => r.name === "no-circular")).toEqual(NO_CIRCULAR_SHAPE);
   });
 
   it("exempts only no-orphans, a warn-level hygiene check rather than a layer rule", () => {
