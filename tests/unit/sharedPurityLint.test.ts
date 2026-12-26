@@ -1,60 +1,51 @@
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
-import { ESLint } from "eslint";
+import { describe, expect, it } from "vitest";
+import { lintPurity } from "./support/purityLint";
 
-const SHARED_DIR = "src/shared";
+const LAYERS = ["src/shared", "src/sim", "src/ai"];
 
-const findSharedSourceFile = (): string => {
-  const sources = readdirSync(SHARED_DIR)
-    .filter((name) => name.endsWith(".ts"))
-    .sort((a, b) => a.localeCompare(b));
-  const first = sources.at(0);
-  if (first === undefined) {
-    throw new Error(`${SHARED_DIR} has no .ts file to lint against`);
-  }
-  return join(SHARED_DIR, first);
-};
+const filePathIn = (layer: string): string => `${layer}/purityProbe.ts`;
 
-type RuleEntry = [number, ...unknown[]];
-type Rules = Record<string, RuleEntry>;
+const VIOLATING_SNIPPET = `
+import "@babylonjs/core";
+import "../render/x";
+import "../ui/x";
+import "../game/x";
+export const violations = [
+  Math.random(),
+  Date.now(),
+  performance.now(),
+  document,
+  window,
+  localStorage,
+];
+`;
 
-const optionsOf = (entry: RuleEntry | undefined): unknown[] => entry?.slice(1) ?? [];
+const EXPECTED = [
+  ["no-restricted-imports", "'@babylonjs/core'"],
+  ["no-restricted-imports", "'../render/x'"],
+  ["no-restricted-imports", "'../ui/x'"],
+  ["no-restricted-imports", "'../game/x'"],
+  ["no-restricted-properties", "Math.random"],
+  ["no-restricted-properties", "Date.now"],
+  ["no-restricted-properties", "performance.now"],
+  ["no-restricted-globals", "'document'"],
+  ["no-restricted-globals", "'window'"],
+  ["no-restricted-globals", "'localStorage'"],
+] as const;
 
-const isErrorLevel = (entry: RuleEntry | undefined): boolean => entry?.[0] === 2;
-
-describe("eslint purity rules cover src/shared", () => {
-  let rules: Rules;
-
-  beforeAll(async () => {
-    const config = await new ESLint().calculateConfigForFile(findSharedSourceFile());
-    rules = (config as { rules?: Rules } | undefined)?.rules ?? {};
+describe.each(LAYERS)("purity rules in %s", (layer) => {
+  it("reports each forbidden import, clock, random and DOM global as an error", async () => {
+    const messages = await lintPurity(VIOLATING_SNIPPET, filePathIn(layer));
+    expect(messages.every((m) => m.severity === 2)).toBe(true);
+    const found = messages.map((m) => [m.ruleId, m.message]);
+    expect(found).toHaveLength(EXPECTED.length);
+    for (const [ruleId, fragment] of EXPECTED) {
+      expect(found.some(([id, text]) => id === ruleId && text?.includes(fragment))).toBe(true);
+    }
   });
 
-  const restrictedProperties = (): string[] =>
-    optionsOf(rules["no-restricted-properties"]).map((o) => {
-      const { object, property } = o as { object: string; property: string };
-      return `${object}.${property}`;
-    });
-
-  it("restricts wall-clock and random properties as errors", () => {
-    expect(isErrorLevel(rules["no-restricted-properties"])).toBe(true);
-    expect(restrictedProperties()).toEqual(
-      expect.arrayContaining(["Math.random", "Date.now", "performance.now"]),
-    );
-  });
-
-  it("restricts DOM globals as errors", () => {
-    expect(isErrorLevel(rules["no-restricted-globals"])).toBe(true);
-    expect(optionsOf(rules["no-restricted-globals"])).toEqual(
-      expect.arrayContaining(["window", "document", "localStorage"]),
-    );
-  });
-
-  it("restricts render, ui, game and babylon imports as errors", () => {
-    expect(isErrorLevel(rules["no-restricted-imports"])).toBe(true);
-    expect(JSON.stringify(optionsOf(rules["no-restricted-imports"]))).toEqual(
-      expect.stringContaining("@babylonjs/*"),
-    );
+  it("accepts pure code", async () => {
+    const messages = await lintPurity("export const ANSWER = 42;\n", filePathIn(layer));
+    expect(messages).toEqual([]);
   });
 });
