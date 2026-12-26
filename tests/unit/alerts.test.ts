@@ -115,7 +115,7 @@ function step(
   state: AlertState,
   tick: number,
   wyrmX: number | null,
-  extra = {},
+  extra: Partial<AlertInput> = {},
 ): ReturnType<typeof advanceAlerts> {
   return advanceAlerts(state, input(wyrmX, extra), config, tick);
 }
@@ -179,6 +179,26 @@ describe("wyrm warning fires once per approach", () => {
     expect(result.alerts[0]).toMatchObject({ wyrmId: 7 });
     result = advanceAlerts(result.state, two(9, 5), config, 200);
     expect(result.alerts[0]).toMatchObject({ wyrmId: 8, distance: 5 });
+    result = advanceAlerts(result.state, two(9, 40), config, 400);
+    expect(result.alerts).toEqual([]);
+  });
+
+  it("stays silent for a lingering wyrm when the other one leaves, in either order", () => {
+    const two = (xa: number, xb: number): AlertInput =>
+      input(null, { wyrms: [at(7, xa, 0), at(8, xb, 0)] });
+    let result = advanceAlerts(INITIAL_ALERT_STATE, two(40, 8), config, 0);
+    result = advanceAlerts(result.state, two(5, 8), config, 200);
+    result = advanceAlerts(result.state, two(40, 8), config, 400);
+    expect(result.alerts).toEqual([]);
+  });
+
+  it("stays silent while two wyrms remain in range and swap which is nearest", () => {
+    const two = (xa: number, xb: number): AlertInput =>
+      input(null, { wyrms: [at(7, xa, 0), at(8, xb, 0)] });
+    let result = advanceAlerts(INITIAL_ALERT_STATE, two(5, 9), config, 0);
+    result = advanceAlerts(result.state, two(9, 5), config, 200);
+    result = advanceAlerts(result.state, two(5, 9), config, 400);
+    expect(result.alerts).toEqual([]);
   });
 
   it("raises a single alert when two wyrms arrive together, nearest first", () => {
