@@ -120,6 +120,26 @@ describe("a contested refinery ring is a temporary state", () => {
   });
 });
 
+describe("a crowded open field is a temporary state", () => {
+  function crowdedField(count: number, speed: number): Crowd {
+    const sim = makeEconomySim({ harvesterSpeed: speed, size: 40 });
+    spawnAt(sim, REFINERY_DEF, 0, [18, 18]);
+    const cells = field(sim, [3, 3], 4, 600);
+    const ids = harvesters(sim, count);
+    sim.submit(harvestCommand(ids, 4, 4), 0);
+    return { sim, ids, cells };
+  }
+
+  it.each([80, 250])("50 harvesters at speed %i on one field keep working", (speed) => {
+    const { sim, ids, cells } = crowdedField(50, speed);
+    runTicks(sim, 3000);
+    const working = ids.filter((id) => stateOf(sim, id) !== HarvestState.Idle);
+    expect(working.length).toBeGreaterThanOrEqual(45);
+    expect(suppliesOf(sim)).toBeGreaterThan(100 + 3 * 3000);
+    expectConserved(sim, ids, cells, 9600);
+  });
+});
+
 describe("a walled multi-cell field does not burn the retry budget", () => {
   const WALL_ORIGINS: Tile[] = [
     [21, 21],

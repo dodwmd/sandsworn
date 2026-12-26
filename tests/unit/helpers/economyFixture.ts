@@ -130,6 +130,18 @@ export function spawnAt(
   return spawnEntity(sim.world, { def, kind, owner, x: fromInt(x), y: fromInt(y), hp: 100 });
 }
 
+const WALL_OFFSETS: readonly (readonly [number, number])[] = [
+  [-1, -2],
+  [1, -2],
+  [-2, 0],
+  [1, 0],
+  [-1, 1],
+];
+
+export function wallAround(sim: Sim, [x, y]: readonly [number, number]): void {
+  for (const [dx, dy] of WALL_OFFSETS) spawnAt(sim, TURRET_DEF, 0, [x + dx, y + dy]);
+}
+
 export function runTicks(sim: Sim, count: number): void {
   for (let i = 0; i < count; i++) sim.step();
 }

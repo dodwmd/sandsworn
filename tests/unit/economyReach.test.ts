@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { isWalledOff } from "../../src/sim/economyReach";
+import { footprintTable } from "../../src/sim/footprints";
+import { createDefLookup } from "../../src/sim/defs";
+import { TABLES, TURRET_DEF, makeEconomySim, spawnAt } from "./helpers/economyFixture";
+import type { Sim } from "../../src/sim/tick";
+
+type Tile = readonly [number, number];
+
+const WALL: Tile[] = [
+  [5, 4],
+  [7, 4],
+  [4, 6],
+  [7, 6],
+  [5, 7],
+];
+
+function walledSim(): Sim {
+  const sim = makeEconomySim({ movement: false });
+  for (const tile of WALL) spawnAt(sim, TURRET_DEF, 0, tile);
+  return sim;
+}
+
+function walled(sim: Sim, from: Tile, cell: Tile): boolean {
+  const footprints = footprintTable(TABLES, createDefLookup(TABLES));
+  return isWalledOff(
+    { world: sim.world, footprints },
+    { x: from[0], y: from[1] },
+    { x: cell[0], y: cell[1] },
+  );
+}
+
+describe("isWalledOff", () => {
+  it("is false in the open", () => {
+    expect(walled(makeEconomySim({ movement: false }), [2, 6], [6, 6])).toBe(false);
+  });
+
+  it("is true for a cell enclosed by structures", () => {
+    expect(walled(walledSim(), [2, 6], [6, 6])).toBe(true);
+  });
+
+  it("is false for a cell outside the enclosure", () => {
+    expect(walled(walledSim(), [2, 6], [14, 6])).toBe(false);
+  });
+
+  it("is false when the harvester stands inside the enclosure with the cell", () => {
+    expect(walled(walledSim(), [6, 6], [6, 6])).toBe(false);
+  });
+
+  it("is false when a neighbour of a blocked cell can be reached", () => {
+    const sim = makeEconomySim({ movement: false });
+    spawnAt(sim, TURRET_DEF, 0, [10, 10]);
+    expect(walled(sim, [2, 2], [10, 10])).toBe(false);
+  });
+
+  it("is true when the cell sits in a corner pocket sealed by structures", () => {
+    const sim = makeEconomySim({ movement: false, size: 12 });
+    for (const tile of [
+      [0, 2],
+      [2, 0],
+      [2, 2],
+    ] as const)
+      spawnAt(sim, TURRET_DEF, 0, tile);
+    expect(walled(sim, [8, 8], [0, 0])).toBe(true);
+  });
+});
