@@ -49,6 +49,10 @@ function idleWithCargo(sim: Sim, ids: readonly number[]): number[] {
   return ids.filter((id) => stateOf(sim, id) === HarvestState.Idle && cargoOf(sim, id) > 0);
 }
 
+function retriesUsed(sim: Sim, id: number): number {
+  return sim.world.store.timer[id] >> 16;
+}
+
 function moveTo(sim: Sim, id: number, [x, y]: Tile): void {
   sim.world.store.x[id] = fromInt(x);
   sim.world.store.y[id] = fromInt(y);
@@ -67,6 +71,22 @@ describe("a harvester whose dock tile is taken re-picks another ring tile", () =
     runTicks(sim, 400);
     expect(cargoOf(sim, harvester)).toBe(0);
     expect(suppliesOf(sim)).toBe(START_SUPPLIES + CAPACITY * CREDITS_PER_UNIT);
+  });
+
+  it("counts the re-pick as one retry while it travels to the new tile", () => {
+    const sim = makeEconomySim({ harvesterSpeed: 200 });
+    spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    sim.world.store.cargo[harvester] = CAPACITY;
+    order(sim, [harvester], 0, 0);
+    sim.step();
+    const chosen: Tile = [sim.world.store.destX[harvester], sim.world.store.destY[harvester]];
+    moveTo(sim, spawnAt(sim, TANK_DEF, 0, [20, 20]), chosen);
+    while (retriesUsed(sim, harvester) === 0 && sim.world.tick < 400) sim.step();
+    expect(retriesUsed(sim, harvester)).toBe(1);
+    runTicks(sim, 3);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
+    expect(retriesUsed(sim, harvester)).toBe(1);
   });
 
   it("delivers after the field is depleted and harvesters are parked on the ring", () => {
@@ -99,6 +119,7 @@ describe("a harvester whose dock tile is taken re-picks another ring tile", () =
     runTicks(sim, 600);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
     expect(cargoOf(sim, harvester)).toBe(CAPACITY);
+    expect(retriesUsed(sim, harvester)).toBe(0);
   });
 });
 
@@ -210,5 +231,47 @@ describe("a harvester whose glint cell is unreachable tries another field", () =
     runTicks(sim, 300);
     expect(sim.world.grid.glint(6, 6)).toBe(500);
     expect(sim.world.grid.glint(16, 6)).toBeLessThan(500);
+  });
+  const FAR_WALL: Tile[] = [
+    [5, 14],
+    [7, 14],
+    [4, 16],
+    [7, 16],
+    [5, 17],
+  ];
+
+  function twoWalledFields(): { sim: Sim; harvester: number } {
+    const sim = makeEconomySim({ harvesterSpeed: 200 });
+    for (const tile of [...WALL, ...FAR_WALL]) spawnAt(sim, TURRET_DEF, 0, tile);
+    sim.world.grid.setGlint(6, 6, 500);
+    sim.world.grid.setGlint(6, 16, 500);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 10]);
+    sim.submit(harvestCommand([harvester], 6, 6), 0);
+    return { sim, harvester };
+  }
+
+  it("stops after three re-picks between two unreachable fields", () => {
+    const { sim, harvester } = twoWalledFields();
+    const targets: string[] = [];
+    for (let tick = 0; tick < 1500; tick++) {
+      sim.step();
+      const { destX, destY } = sim.world.store;
+      const target = `${destX[harvester]},${destY[harvester]}`;
+      if (targets.at(-1) !== target) targets.push(target);
+    }
+    expect(targets).toEqual(["6,6", "6,16", "6,6", "6,16"]);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
+  });
+
+  it("takes partial cargo home when the only field is unreachable", () => {
+    const sim = makeEconomySim({ harvesterSpeed: 200 });
+    for (const tile of WALL) spawnAt(sim, TURRET_DEF, 0, tile);
+    spawnAt(sim, REFINERY_DEF, 0, [14, 10]);
+    sim.world.grid.setGlint(6, 6, 500);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 6]);
+    sim.world.store.cargo[harvester] = 5;
+    sim.submit(harvestCommand([harvester], 6, 6), 0);
+    runTicks(sim, 600);
+    expect(suppliesOf(sim)).toBe(START_SUPPLIES + 5 * CREDITS_PER_UNIT);
   });
 });
