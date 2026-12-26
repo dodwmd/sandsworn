@@ -23,20 +23,54 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 | `make build`    | Typecheck and produce a production build         |
 | `make preview`  | Serve the production build                       |
 | `make quality`  | Typecheck, lint, format, deps, dead code, dup    |
+| `make clean`    | Remove generated files (see `scripts/clean.sh`)  |
 | `make ci`       | Everything CI runs                               |
 
 ## Project layout
 
-- `src/sim`: deterministic simulation (terrain, pathfinding, spatial grid, entities, world state, vibration, fixed-point maths, seeded RNG).
-- `src/render`: Babylon.js rendering (planned, not yet present).
-- `src/ui`: DOM screens (HUD planned).
-- `src/game`: worker protocol, snapshot interpolation and the client that talks to the sim worker.
-- `src/data`: JSON definitions for factions, units, structures, levels and story (planned, not yet present).
-- `src/ai`: skirmish opponent (planned, not yet present).
-- `src/worker`: web worker entry that hosts the sim (planned, not yet present).
+- `src/sim`: deterministic simulation (terrain, pathfinding, spatial grid, entities, placement, fog, storm, world state, vibration, fixed-point maths, seeded RNG).
+- `src/render`: Babylon.js rendering (scene, terrain mesh, camera, picking, fog overlay, unit and structure meshes, placement ghost, render loop).
+- `src/ui`: DOM screens and HUD pieces (faction select, sidebar, build menu, minimap, alerts, selection, placement, result screen, audio).
+- `src/game`: worker protocol, snapshot interpolation, progress, app state and the client that talks to the sim.
+- `src/data`: JSON definitions for factions, levels and story, with the loader, schema and validation.
+- `src/ai`: skirmish opponent (not yet present).
+- `src/worker`: web worker entry that hosts the sim (not yet present).
+- `src/main.ts`: entry point. It is still a stub that sets a loading message, so the game does not run end to end yet.
 - `assets/`: Blender sources and the [asset pipeline](assets/README.md).
-- `tests/`: unit and UI tests (Vitest).
-- `specs/`: Spec Kit specification, plan and tasks for the current feature.
+- `tests/`: unit, data, perf and UI tests (Vitest). `tests/ui/controls.md` lists manual control smoke steps.
+- `specs/`: Spec Kit specification, plan and tasks. Plans for unfinished work are in [specs/001-first-level-vertical-slice/](specs/001-first-level-vertical-slice/).
+
+## Layer map
+
+Rules come from `.dependency-cruiser.cjs` and are checked by `make deps`. A layer may import anything its row does not forbid.
+
+| Layer        | Must not import                                                       |
+| ------------ | --------------------------------------------------------------------- |
+| `src/sim`    | `src/render`, `src/ui`, `src/game`, `src/worker`, `@babylonjs`        |
+| `src/ai`     | `src/render`, `src/ui`, `src/game`, `src/worker`, `@babylonjs`        |
+| `src/data`   | `src/render`, `src/ui`, `src/game`, `src/worker`, `src/sim`, `src/ai` |
+| `src/render` | `src/sim`, `src/ai`, `src/worker`                                     |
+| `src/ui`     | `src/sim`, `src/ai`, `src/worker`                                     |
+| `src/game`   | no layer rule beyond the ones below                                   |
+
+Circular imports are an error everywhere. Orphan modules produce a warning (`.d.ts` files and `main.ts` are exempt).
+
+## Quality gates
+
+`make ci` runs `scripts/ci.sh`: `make quality`, then `make coverage`, then `make build`.
+
+`make quality` (`scripts/quality.sh`) runs, in order:
+
+1. `make typecheck`: `tsc --noEmit`.
+2. `make lint`: ESLint with strict type-checked rules and sonarjs. Limits: cyclomatic complexity 10, cognitive complexity 15, 60 lines per function, 300 lines per file, depth 3, 4 parameters, 3 nested callbacks, one class per file. Tests are exempt from the function length, callback nesting and duplicate string rules. `src/sim` and `src/ai` also forbid `window`, `document`, `localStorage`, `Math.random`, `Date.now`, `performance.now` and imports of Babylon, render, UI or game code.
+3. `make format-check`: Prettier check (`make format` rewrites).
+4. `make deps`: dependency-cruiser over `src` and `tests` (see Layer map).
+5. `make dead`: knip dead code and unused dependency check. Entry points are `src/main.ts`, `tests/**/*.test.ts` and `tests/perf/**/*.bench.ts`.
+6. `make dup`: jscpd over `src` with a 3 percent threshold, minimum 8 lines and 70 tokens.
+
+`make coverage` runs Vitest with v8 coverage over `src/sim`, `src/ai` and `src/data`. Thresholds: lines 85, functions 85, statements 85, branches 80.
+
+`make build` typechecks and runs the Vite production build.
 
 ## Performance
 
@@ -44,7 +78,7 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 
 ## Determinism rule
 
-The simulation advances on a fixed 20 Hz tick and must be reproducible. It is planned to run in a web worker (not yet present). It uses a seeded RNG and fixed-point arithmetic, never `Math.random`, wall-clock time or floating-point state. Sim and AI code never imports render, UI, game, worker, Babylon or DOM code. The dependency-cruiser layer rules enforce this in `make ci`.
+The simulation advances on a fixed 20 Hz tick and must be reproducible. It is planned to run in a web worker (`src/worker` is not yet present). It uses a seeded RNG and fixed-point arithmetic, never `Math.random`, wall-clock time or floating-point state. Sim and AI code never imports render, UI, game, worker, Babylon or DOM code. The dependency-cruiser layer rules enforce this in `make ci`.
 
 ## Content as data
 
