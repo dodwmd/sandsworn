@@ -1,0 +1,63 @@
+export interface CameraState {
+  readonly targetX: number;
+  readonly targetZ: number;
+  readonly zoom: number;
+  readonly rotation: number;
+}
+
+export interface CameraBounds {
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface PanInput {
+  readonly right: number;
+  readonly forward: number;
+}
+
+export const MIN_ZOOM = 8;
+export const MAX_ZOOM = 60;
+const PAN_SPEED_PER_ZOOM = 0.8;
+
+const FULL_TURN = Math.PI * 2;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+export function createCameraState(bounds: CameraBounds): CameraState {
+  return {
+    targetX: bounds.width / 2,
+    targetZ: bounds.height / 2,
+    zoom: (MIN_ZOOM + MAX_ZOOM) / 2,
+    rotation: 0,
+  };
+}
+
+export function applyPan(
+  state: CameraState,
+  bounds: CameraBounds,
+  input: PanInput,
+  seconds: number,
+): CameraState {
+  const { right, forward } = input;
+  const distance = PAN_SPEED_PER_ZOOM * state.zoom * seconds;
+  const sin = Math.sin(state.rotation);
+  const cos = Math.cos(state.rotation);
+  const dx = (right * cos + forward * sin) * distance;
+  const dz = (forward * cos - right * sin) * distance;
+  return {
+    ...state,
+    targetX: clamp(state.targetX + dx, 0, bounds.width),
+    targetZ: clamp(state.targetZ + dz, 0, bounds.height),
+  };
+}
+
+export function applyZoom(state: CameraState, delta: number): CameraState {
+  return { ...state, zoom: clamp(state.zoom + delta, MIN_ZOOM, MAX_ZOOM) };
+}
+
+export function applyRotate(state: CameraState, radians: number): CameraState {
+  const wrapped = (state.rotation + radians) % FULL_TURN;
+  return { ...state, rotation: wrapped < 0 ? wrapped + FULL_TURN : wrapped };
+}
