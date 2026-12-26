@@ -1,11 +1,18 @@
 import { markLevelComplete, type CampaignProgress } from "./progress";
 
+type Outcome = "victory" | "defeat";
+
 export type AppState =
-  | { screen: "title" }
-  | { screen: "houseSelect" }
-  | { screen: "briefing"; levelId: string; houseId: string }
-  | { screen: "battle"; levelId: string; houseId: string }
-  | { screen: "debrief"; outcome: "won" | "lost"; levelId: string; houseId: string };
+  | { readonly screen: "title" }
+  | { readonly screen: "houseSelect" }
+  | { readonly screen: "briefing"; readonly levelId: string; readonly houseId: string }
+  | { readonly screen: "battle"; readonly levelId: string; readonly houseId: string }
+  | {
+      readonly screen: "debrief";
+      readonly outcome: Outcome;
+      readonly levelId: string;
+      readonly houseId: string;
+    };
 
 export type AppEvent =
   | { type: "start" }
@@ -31,96 +38,111 @@ export interface App {
 
 type Screen<K extends AppState["screen"]> = Extract<AppState, { screen: K }>;
 
-const stay = (state: AppState): AppState => state;
-const toTitle = (): AppState => ({ screen: "title" });
-const toHouseSelect = (): AppState => ({ screen: "houseSelect" });
-const toBriefing = (levelId: string, houseId: string): AppState => ({
-  screen: "briefing",
-  levelId,
-  houseId,
-});
-const toBattle = (levelId: string, houseId: string): AppState => ({
-  screen: "battle",
-  levelId,
-  houseId,
-});
-const toDebrief = (outcome: "won" | "lost", levelId: string, houseId: string): AppState => ({
-  screen: "debrief",
-  outcome,
-  levelId,
-  houseId,
-});
+type Effect =
+  | { readonly kind: "startBattle"; readonly levelId: string; readonly houseId: string }
+  | { readonly kind: "saveProgress"; readonly levelId: string; readonly houseId: string };
 
-function onTitle(event: AppEvent, state: Screen<"title">): AppState {
-  return event.type === "start" ? toHouseSelect() : stay(state);
+interface Step {
+  readonly state: AppState;
+  readonly effect?: Effect;
 }
 
-function onHouseSelect(event: AppEvent, state: Screen<"houseSelect">, deps: AppDeps): AppState {
-  const first = deps.levelIds.at(0);
-  if (event.type !== "selectHouse" || first === undefined) return stay(state);
-  return toBriefing(first, event.houseId);
+const go = (state: AppState, effect?: Effect): Step => ({ state: Object.freeze(state), effect });
+const toTitle = (): Step => go({ screen: "title" });
+const toBriefing = (levelId: string, houseId: string): Step =>
+  go({ screen: "briefing", levelId, houseId });
+const toBattle = (levelId: string, houseId: string): Step =>
+  go({ screen: "battle", levelId, houseId }, { kind: "startBattle", levelId, houseId });
+const toDebrief = (outcome: Outcome, levelId: string, houseId: string): Step =>
+  go(
+    { screen: "debrief", outcome, levelId, houseId },
+    outcome === "victory" ? { kind: "saveProgress", levelId, houseId } : undefined,
+  );
+
+function onTitle(event: AppEvent, state: Screen<"title">): Step {
+  return event.type === "start" ? go({ screen: "houseSelect" }) : go(state);
 }
 
-function onBriefing(event: AppEvent, state: Screen<"briefing">, deps: AppDeps): AppState {
-  if (event.type !== "begin") return stay(state);
-  deps.startBattle(state.levelId, state.houseId);
-  return toBattle(state.levelId, state.houseId);
+function onHouseSelect(event: AppEvent, state: Screen<"houseSelect">, deps: AppDeps): Step {
+  if (event.type !== "selectHouse") return go(state);
+  return toBriefing(firstLevel(deps), event.houseId);
 }
 
-function onBattle(event: AppEvent, state: Screen<"battle">, deps: AppDeps): AppState {
+function firstLevel(deps: AppDeps): string {
+  return deps.levelIds[0];
+}
+
+function onBriefing(event: AppEvent, state: Screen<"briefing">): Step {
+  return event.type === "begin" ? toBattle(state.levelId, state.houseId) : go(state);
+}
+
+function onBattle(event: AppEvent, state: Screen<"battle">): Step {
   const { levelId, houseId } = state;
-  if (event.type === "defeat") return toDebrief("lost", levelId, houseId);
-  if (event.type !== "victory") return stay(state);
-  const updated = markLevelComplete(deps.progress.load(), levelId, houseId);
-  deps.progress.save(updated);
-  return toDebrief("won", levelId, houseId);
+  if (event.type === "defeat") return toDebrief("defeat", levelId, houseId);
+  if (event.type === "victory") return toDebrief("victory", levelId, houseId);
+  return go(state);
 }
 
-function onWonDebrief(event: AppEvent, state: Screen<"debrief">, deps: AppDeps): AppState {
-  if (event.type !== "continue") return stay(state);
+function onWonDebrief(event: AppEvent, state: Screen<"debrief">, deps: AppDeps): Step {
+  if (event.type !== "continue") return go(state);
   const next = deps.levelIds.at(deps.levelIds.indexOf(state.levelId) + 1);
-  if (next === undefined) return toTitle();
-  return toBriefing(next, state.houseId);
+  return next === undefined ? toTitle() : toBriefing(next, state.houseId);
 }
 
-function onLostDebrief(event: AppEvent, state: Screen<"debrief">, deps: AppDeps): AppState {
+function onLostDebrief(event: AppEvent, state: Screen<"debrief">): Step {
   if (event.type === "quit") return toTitle();
-  if (event.type !== "retry") return stay(state);
-  deps.startBattle(state.levelId, state.houseId);
-  return toBattle(state.levelId, state.houseId);
+  return event.type === "retry" ? toBattle(state.levelId, state.houseId) : go(state);
 }
 
-function onDebrief(event: AppEvent, state: Screen<"debrief">, deps: AppDeps): AppState {
-  return state.outcome === "won"
+function onDebrief(event: AppEvent, state: Screen<"debrief">, deps: AppDeps): Step {
+  return state.outcome === "victory"
     ? onWonDebrief(event, state, deps)
-    : onLostDebrief(event, state, deps);
+    : onLostDebrief(event, state);
 }
 
-function transition(state: AppState, event: AppEvent, deps: AppDeps): AppState {
+function transition(state: AppState, event: AppEvent, deps: AppDeps): Step {
   switch (state.screen) {
     case "title":
       return onTitle(event, state);
     case "houseSelect":
       return onHouseSelect(event, state, deps);
     case "briefing":
-      return onBriefing(event, state, deps);
+      return onBriefing(event, state);
     case "battle":
-      return onBattle(event, state, deps);
+      return onBattle(event, state);
     case "debrief":
       return onDebrief(event, state, deps);
   }
 }
 
+function runEffect(effect: Effect, deps: AppDeps): void {
+  if (effect.kind === "startBattle") {
+    deps.startBattle(effect.levelId, effect.houseId);
+    return;
+  }
+  const updated = markLevelComplete(deps.progress.load(), effect.levelId, effect.houseId);
+  deps.progress.save(updated);
+}
+
+function assertValidLevelIds(levelIds: readonly string[]): void {
+  if (levelIds.length === 0) throw new RangeError("levelIds must not be empty");
+  if (new Set(levelIds).size !== levelIds.length) {
+    throw new RangeError("levelIds must not contain duplicates");
+  }
+}
+
 export function createApp(deps: AppDeps): App {
-  let current: AppState = { screen: "title" };
+  assertValidLevelIds(deps.levelIds);
+  let current: AppState = Object.freeze({ screen: "title" });
   deps.presenter.show(current);
   return {
     state: () => current,
     dispatch(event) {
-      const next = transition(current, event, deps);
-      if (next === current) return;
-      current = next;
+      const { state, effect } = transition(current, event, deps);
+      if (state === current) return;
+      current = state;
       deps.presenter.show(current);
+      if (effect) runEffect(effect, deps);
     },
   };
 }
