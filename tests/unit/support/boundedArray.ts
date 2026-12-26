@@ -1,5 +1,5 @@
 export interface BoundedProbe {
-  source: ArrayLike<unknown>;
+  source: unknown[];
   lengthReads: () => number;
   indexReads: () => number[];
   budgetExceeded: () => boolean;
@@ -11,10 +11,15 @@ function indexOf(key: string | symbol): number | undefined {
   return typeof key === "string" && INDEX_KEY.test(key) ? Number(key) : undefined;
 }
 
+export interface ProbeOptions {
+  endlessIterator?: boolean;
+}
+
 export function boundedProbe(
   items: unknown[],
   lengths: unknown[],
   indexBudget: number,
+  options: ProbeOptions = {},
 ): BoundedProbe {
   let lengthReads = 0;
   let exceeded = false;
@@ -29,8 +34,23 @@ export function boundedProbe(
     }
     return index;
   };
+  const countingIterator = (): Iterator<unknown> => {
+    let steps = 0;
+    return {
+      next: (): IteratorResult<unknown> => {
+        steps += 1;
+        if (steps > indexBudget) {
+          exceeded = true;
+          throw new Error(`iterator budget of ${String(indexBudget)} exceeded: unbounded copy`);
+        }
+        const done = !options.endlessIterator && steps > items.length;
+        return { done, value: items[steps - 1] } as IteratorResult<unknown>;
+      },
+    };
+  };
   const source = new Proxy(items, {
     get(target, key, receiver): unknown {
+      if (key === Symbol.iterator) return countingIterator.bind(null);
       if (key === "length") return lengths[Math.min(lengthReads++, lengths.length - 1)];
       touch(key);
       return Reflect.get(target, key, receiver) as unknown;

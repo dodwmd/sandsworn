@@ -60,6 +60,12 @@ describe("readArrayLike", () => {
     expect(probe.indexReads()).toEqual(indexes);
   });
 
+  it("copies by index when the iterator never ends", () => {
+    const probe = boundedProbe(["a", "b"], [2], CAP, { endlessIterator: true });
+    expect(readArrayLike(probe.source, CAP)).toEqual(["a", "b"]);
+    expect(probe.budgetExceeded()).toBe(false);
+  });
+
   it("reads each element getter exactly once", () => {
     const reads = [0, 0, 0];
     const items = [0, 1, 2].map((index) => index);
@@ -93,7 +99,9 @@ describe("readArrayLike", () => {
         return "first";
       },
     });
-    expect(readArrayLike(items, CAP)).toEqual(["first"]);
+    const copy = readArrayLike(items, CAP);
+    expect(copy).toHaveLength(1);
+    expect(copy[0]).toBe("first");
   });
 
   it("turns holes into undefined", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENTITY_CAPACITY } from "../../src/sim/world";
 import { MAX_COMMAND_ARRAY_LENGTH } from "../../src/sim/sanitize";
 import { boundedProbe } from "./support/boundedArray";
 import { makeSim, rejections } from "./sim-fixture";
@@ -6,6 +7,11 @@ import { makeSim, rejections } from "./sim-fixture";
 describe("array copying", () => {
   const FAST_MS = 500;
   const cap = MAX_COMMAND_ARRAY_LENGTH;
+
+  it("pins the cap to the entity capacity contract", () => {
+    expect(MAX_COMMAND_ARRAY_LENGTH).toBe(ENTITY_CAPACITY);
+    expect(MAX_COMMAND_ARRAY_LENGTH).toBe(4096);
+  });
 
   function timedRejections(unitIds: unknown): { reasons: string[]; ms: number } {
     const { sim } = makeSim();
@@ -24,11 +30,10 @@ describe("array copying", () => {
 
   it("does not hang on an own iterator that never ends", () => {
     const { sim, mine } = makeSim();
-    const endless = Object.assign([mine], {
-      [Symbol.iterator]: () => ({ next: () => ({ done: false, value: 1 }) }),
-    });
-    sim.submit({ type: "stop", unitIds: endless }, 0);
+    const probe = boundedProbe([mine], [1], cap, { endlessIterator: true });
+    sim.submit({ type: "stop", unitIds: probe.source as number[] }, 0);
     sim.step();
+    expect(probe.budgetExceeded()).toBe(false);
     expect(sim.log[0].command).toEqual({ type: "stop", unitIds: [mine] });
   });
 
