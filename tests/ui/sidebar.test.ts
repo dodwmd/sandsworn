@@ -81,6 +81,23 @@ describe("sidebar", () => {
     root.remove();
   });
 
+  it("reorders existing items reusing the same nodes", () => {
+    document.body.append(root);
+    const sidebar = createSidebar(root);
+    const item = (id: string): SidebarModel["items"][number] => ({
+      id,
+      name: id,
+      cost: 1,
+      enabled: true,
+    });
+    sidebar.update(model({ items: [item("a"), item("b")] }));
+    const [a, b] = itemButtons();
+    sidebar.update(model({ items: [item("b"), item("a")] }));
+    expect(itemButtons()[0]).toBe(b);
+    expect(itemButtons()[1]).toBe(a);
+    root.remove();
+  });
+
   it("adds and removes only changed items", () => {
     const sidebar = createSidebar(root);
     sidebar.update(model());

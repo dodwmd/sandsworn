@@ -52,9 +52,9 @@ function updateRow(row: ItemRow, item: SidebarItem): void {
   row.bar.value = clamp01(item.progress ?? 0);
 }
 
-function powerText(model: SidebarModel): string {
+function powerText(model: SidebarModel, low: boolean): string {
   const text = `Power ${String(model.powerUsed)} / ${String(model.powerProduced)}`;
-  return model.powerUsed > model.powerProduced ? `${text} (low)` : text;
+  return low ? `${text} (low)` : text;
 }
 
 export function createSidebar(root: HTMLElement): Sidebar {
@@ -66,7 +66,8 @@ export function createSidebar(root: HTMLElement): Sidebar {
   const fire: BuildHandler = (id) => {
     handler?.(id);
   };
-  panel.append(supplies, power);
+  const list = element("div", "ui-sidebar-items");
+  panel.append(supplies, power, list);
   root.append(panel);
 
   function syncRows(items: SidebarItem[]): void {
@@ -80,17 +81,17 @@ export function createSidebar(root: HTMLElement): Sidebar {
       const row = rows.get(item.id) ?? createRow(item.id, fire);
       rows.set(item.id, row);
       updateRow(row, item);
-      if (panel.children[index + 2] !== row.button)
-        panel.insertBefore(row.button, panel.children[index + 2] ?? null);
+      if (list.children[index] !== row.button)
+        list.insertBefore(row.button, list.children[index] ?? null);
     });
   }
 
   return {
     update(model) {
       supplies.textContent = `Supplies ${String(model.supplies)}`;
-      power.textContent = powerText(model);
-      power.className =
-        model.powerUsed > model.powerProduced ? "ui-power ui-low-power" : "ui-power";
+      const low = model.powerUsed > model.powerProduced;
+      power.textContent = powerText(model, low);
+      power.className = low ? "ui-power ui-low-power" : "ui-power";
       syncRows(model.items);
     },
     onBuild(callback) {
