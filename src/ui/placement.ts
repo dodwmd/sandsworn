@@ -63,15 +63,20 @@ export class PlacementMode {
   }
 
   confirm(area: PlacementArea): PlacementCommand | undefined {
-    const { hovered, current } = this;
-    if (hovered && current.kind !== "idle") this.revalidate(hovered.x, hovered.y, area);
-    const placeable = hovered && current.kind !== "idle" && ghostIsValid(this.ghost);
-    return placeable ? this.commit(current, hovered) : undefined;
+    const previous = this.hovered;
+    if (previous) this.revalidate(previous.x, previous.y, area);
+    return this.commitIfPlaceable();
   }
 
   cancel(): void {
     this.current = IDLE;
     this.hovered = undefined;
+  }
+
+  private commitIfPlaceable(): PlacementCommand | undefined {
+    const { current, hovered } = this;
+    const placeable = hovered && current.kind !== "idle" && ghostIsValid(this.ghost);
+    return placeable ? this.commit(current, hovered) : undefined;
   }
 
   private commit(state: ActiveState, hover: Hover): PlacementCommand {
@@ -96,7 +101,9 @@ export class PlacementMode {
 
   private revalidate(x: number, y: number, area: PlacementArea): void {
     this.hovered = undefined;
+    const started = this.current;
     const cells = ghostCells(area, this.footprint, x, y);
+    if (this.current !== started) return;
     this.hovered = { x: normaliseZero(x), y: normaliseZero(y), cells };
   }
 
