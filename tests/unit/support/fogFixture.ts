@@ -47,6 +47,27 @@ export const tables = {
   units: new Map([["scout", unit("scout", 3999)]]),
 };
 
+const shapeTables = {
+  factions: new Map(),
+  structures: new Map([
+    ["fort", structure("fort", 3, 3, 2000)],
+    ["barn", structure("barn", 3, 2, 2000)],
+    ["tall", structure("tall", 2, 3, 2000)],
+    ["hall", structure("hall", 5, 1, 2000)],
+    ["post", structure("post", 1, 5, 2000)],
+  ]),
+  units: new Map([["scout", unit("scout", 3999)]]),
+};
+
+export const SHAPES = {
+  fort: { def: 0, w: 3, h: 3 },
+  barn: { def: 1, w: 3, h: 2 },
+  tall: { def: 2, w: 2, h: 3 },
+  hall: { def: 3, w: 5, h: 1 },
+  post: { def: 4, w: 1, h: 5 },
+} as const;
+export const SHAPE_SCOUT = 5;
+
 export const defs: DefLookup = createDefLookup(tables);
 export const HUT = 0;
 export const FORT = 1;
@@ -60,18 +81,24 @@ export interface FogSetup {
   readonly add: AddEntity;
 }
 
-export function setup(width = 32, height = 32): FogSetup {
+export function setup(width = 32, height = 32, scoutDef = SCOUT): FogSetup {
   const sim = new Sim(createWorld({ width, height, seed: 1, players }));
   const add: AddEntity = (owner, def, x, y) =>
     spawnEntity(sim.world, {
       def,
-      kind: def === SCOUT ? EntityKind.unit : EntityKind.structure,
+      kind: def === scoutDef ? EntityKind.unit : EntityKind.structure,
       owner,
       x: fromInt(x),
       y: fromInt(y),
       hp: 10,
     });
   return { sim, add };
+}
+
+export function withShapes(): FogSetup & { fog: NonNullable<Sim["fog"]> } {
+  const base = setup(32, 32, SHAPE_SCOUT);
+  const fog = installFog(base.sim, createDefLookup(shapeTables), sightTable(shapeTables));
+  return { ...base, fog };
 }
 
 export function withFog(width = 32, height = 32): FogSetup & { fog: NonNullable<Sim["fog"]> } {
