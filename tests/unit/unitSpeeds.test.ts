@@ -14,6 +14,11 @@ describe("unitSpeedTable", () => {
     expect([...table]).toEqual([Math.floor((60 * ONE) / 1000), ONE]);
   });
 
+  it("rounds a fractional fixed-point speed down", () => {
+    const table = unitSpeedTable(new Map([["odd", { speed: 70 }]]));
+    expect([...table]).toEqual([4587]);
+  });
+
   it("gives every shipped unit a non-negative speed and every mobile one a positive speed", () => {
     const table = unitSpeedTable(new Map(units.map((def) => [def.id, def])));
     expect(table).toHaveLength(units.length);

@@ -34,7 +34,7 @@ function sortedNames(names: readonly string[]): string[] {
   return copy;
 }
 
-const hashedWorldFields = ["grid", "players", "rngState", "store", "tick"];
+const hashedWorldFields = ["grid", "paths", "players", "rngState", "store", "tick"];
 const excludedWorldFields = ["events"];
 
 describe("hashWorld", () => {
@@ -198,6 +198,50 @@ describe("hashWorld", () => {
     despawnEntity(dirty, 1);
     dirty.store.x[1] = 9;
     expect(hashWorld(dirty)).not.toBe(hashWorld(clean));
+  });
+
+  it("changes when a unit's path cursor or tiles change", () => {
+    const world = makeWorld();
+    world.paths.assign(1, [
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+    ]);
+    const planned = hashWorld(world);
+    world.paths.advance(1);
+    const advanced = hashWorld(world);
+    world.paths.assign(1, [
+      { x: 1, y: 1 },
+      { x: 3, y: 1 },
+    ]);
+    expect(new Set([hashWorld(makeWorld()), planned, advanced, hashWorld(world)]).size).toBe(4);
+  });
+
+  it("hashes paths by entity id, not by the order they were assigned", () => {
+    const first = makeWorld();
+    const second = makeWorld();
+    first.paths.assign(0, [{ x: 0, y: 1 }]);
+    first.paths.assign(1, [{ x: 2, y: 2 }]);
+    second.paths.assign(1, [{ x: 2, y: 2 }]);
+    second.paths.assign(0, [{ x: 0, y: 1 }]);
+    expect(hashWorld(first)).toBe(hashWorld(second));
+  });
+
+  it("tells a path owned by one entity from the same path owned by another", () => {
+    const first = makeWorld();
+    const second = makeWorld();
+    first.paths.assign(0, [{ x: 1, y: 1 }]);
+    second.paths.assign(1, [{ x: 1, y: 1 }]);
+    expect(hashWorld(first)).not.toBe(hashWorld(second));
+  });
+
+  it("hashes the cursors of every slot below the high-water mark", () => {
+    const world = makeWorld();
+    const before = hashWorld(world);
+    world.paths.assign(0, [{ x: 1, y: 1 }]);
+    world.paths.advance(0);
+    world.paths.clear(0);
+    world.paths.advance(1);
+    expect(hashWorld(world)).not.toBe(before);
   });
 
   it("ignores transient events", () => {
