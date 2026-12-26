@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_COMMAND_ARRAY_LENGTH } from "../../src/sim/sanitize";
+import { boundedProbe } from "./support/boundedArray";
 import { makeSim, rejections } from "./sim-fixture";
 
 describe("array copying", () => {
@@ -14,9 +15,9 @@ describe("array copying", () => {
   }
 
   it("rejects a huge sparse array quickly", () => {
-    const sparse: unknown[] = [];
-    sparse.length = 2 ** 32 - 1;
-    const { reasons, ms } = timedRejections(sparse);
+    const probe = boundedProbe([], [2 ** 32 - 1], cap);
+    const { reasons, ms } = timedRejections(probe.source);
+    expect(probe.budgetExceeded()).toBe(false);
     expect(reasons).toEqual(["malformedCommand"]);
     expect(ms).toBeLessThan(FAST_MS);
   });

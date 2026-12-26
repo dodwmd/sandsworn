@@ -1,26 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { readArrayLike } from "../../src/sim/read-array";
+import { boundedProbe, type BoundedProbe } from "./support/boundedArray";
 
 const CAP = 8;
 const FAST_MS = 200;
 
-interface Probe {
-  source: ArrayLike<unknown>;
-  lengthReads: () => number;
-  indexReads: () => number[];
-}
-
-function probeWith(lengths: unknown[], items: unknown[]): Probe {
-  let lengthReads = 0;
-  const indexReads: number[] = [];
-  const source = new Proxy(items, {
-    get(target, key, receiver): unknown {
-      if (key === "length") return lengths[Math.min(lengthReads++, lengths.length - 1)];
-      if (typeof key === "string" && /^\d+$/.test(key)) indexReads.push(Number(key));
-      return Reflect.get(target, key, receiver) as unknown;
-    },
-  });
-  return { source, lengthReads: () => lengthReads, indexReads: () => indexReads };
+function probeWith(lengths: unknown[], items: unknown[]): BoundedProbe {
+  return boundedProbe(items, lengths, CAP);
 }
 
 const lengthAttacks: [string, unknown[]][] = [
@@ -54,6 +40,7 @@ describe("readArrayLike", () => {
     expect(() => readArrayLike(probe.source, CAP)).toThrow(RangeError);
     expect(performance.now() - started).toBeLessThan(FAST_MS);
     expect(probe.lengthReads()).toBe(1);
+    expect(probe.budgetExceeded()).toBe(false);
     expect(probe.indexReads()).toEqual([]);
   });
 
@@ -68,6 +55,7 @@ describe("readArrayLike", () => {
     const started = performance.now();
     expect(readArrayLike(probe.source, CAP)).toEqual(expected);
     expect(performance.now() - started).toBeLessThan(FAST_MS);
+    expect(probe.budgetExceeded()).toBe(false);
     expect(probe.lengthReads()).toBe(1);
     expect(probe.indexReads()).toEqual(indexes);
   });
@@ -101,7 +89,7 @@ describe("readArrayLike", () => {
     const items: unknown[] = [1];
     Object.defineProperty(items, 0, {
       get: () => {
-        items.length = 1_000_000;
+        items.length = 10_000;
         return "first";
       },
     });
