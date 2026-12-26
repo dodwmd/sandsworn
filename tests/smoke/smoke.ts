@@ -107,14 +107,14 @@ function releaseThenExit(code: number): void {
 }
 
 function releaseOnInterrupt(): void {
-  process.once("SIGINT", () => {
+  process.on("SIGINT", () => {
     releaseThenExit(EXIT_SIGINT);
   });
-  process.once("SIGTERM", () => {
+  process.on("SIGTERM", () => {
     releaseThenExit(EXIT_SIGTERM);
   });
   for (const event of ["uncaughtException", "unhandledRejection"] as const) {
-    process.once(event, (reason: unknown) => {
+    process.on(event, (reason: unknown) => {
       process.stderr.write(`smoke aborted: ${String(reason)}\n`);
       releaseThenExit(1);
     });

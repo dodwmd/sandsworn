@@ -84,6 +84,7 @@ export async function launch(executable: string): Promise<Browser> {
   const child = spawn(executable, [...FLAGS, `--user-data-dir=${profile}`, "about:blank"], {
     stdio: ["ignore", "ignore", "pipe"],
     detached: true,
+    env: { ...process.env, TMPDIR: profile },
   });
   const release = async (): Promise<void> => {
     live.delete(release);

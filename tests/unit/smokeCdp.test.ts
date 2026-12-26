@@ -49,4 +49,30 @@ describe("smoke cdp client", () => {
     remote().dispatchEvent(new MessageEvent("message", { data: '{"id":1,"result":{"ok":true}}' }));
     await expect(call).resolves.toEqual({ ok: true });
   });
+
+  it("rejects a call with the method and message of an error reply", async () => {
+    const page = await connect("wss://fake");
+    const call = page.send("Page.navigate");
+    remote().dispatchEvent(
+      new MessageEvent("message", { data: '{"id":1,"error":{"message":"Cannot navigate"}}' }),
+    );
+    await expect(call).rejects.toThrow("Page.navigate: Cannot navigate");
+  });
+
+  it("resolves a reply without a result as an empty object", async () => {
+    const page = await connect("wss://fake");
+    const call = page.send("Page.enable");
+    remote().dispatchEvent(new MessageEvent("message", { data: '{"id":1}' }));
+    await expect(call).resolves.toEqual({});
+  });
+
+  it("delivers an event without params as an empty object", async () => {
+    const page = await connect("wss://fake");
+    const seen: [string, Record<string, unknown>][] = [];
+    page.onEvent((method, params) => seen.push([method, params]));
+    remote().dispatchEvent(
+      new MessageEvent("message", { data: '{"method":"Page.loadEventFired"}' }),
+    );
+    expect(seen).toEqual([["Page.loadEventFired", {}]]);
+  });
 });
