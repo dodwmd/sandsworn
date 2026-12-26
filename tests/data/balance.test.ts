@@ -74,6 +74,35 @@ function beaters(target: Armed): Armed[] {
   return combatUnits.filter((other) => victims(other).includes(target));
 }
 
+type Variant = [string, Armed, Armed];
+
+function withWeapon(unit: Armed, change: Partial<Armed["weapon"]>): Armed {
+  return { ...unit, weapon: { ...unit.weapon, ...change } };
+}
+
+function betterInOneStat(): Variant[] {
+  const base = combatUnits[0];
+  return [
+    ["cost", { ...base, cost: base.cost - 1 }, base],
+    ["hp", { ...base, hp: base.hp + 1 }, base],
+    ["damage", withWeapon(base, { damage: base.weapon.damage + 1 }), base],
+    ["range", withWeapon(base, { range: base.weapon.range + 1 }), base],
+    ["speed", { ...base, speed: base.speed + 1 }, base],
+  ];
+}
+
+function betterInOneStatWorseInAnother(): Variant[] {
+  const base = combatUnits[0];
+  const better = { ...base, hp: base.hp + 1 };
+  return [
+    ["cost", { ...better, cost: base.cost + 1 }, base],
+    ["hp", { ...base, cost: base.cost - 1, hp: base.hp - 1 }, base],
+    ["damage", withWeapon(better, { damage: base.weapon.damage - 1 }), base],
+    ["range", withWeapon(better, { range: base.weapon.range - 1 }), base],
+    ["speed", { ...better, speed: base.speed - 1 }, base],
+  ];
+}
+
 describe("combat unit balance", () => {
   it("covers combat units of both houses", () => {
     const housesWithCombatUnits = [...shipped.factions.values()].filter((faction) =>
@@ -105,10 +134,21 @@ describe("combat unit balance", () => {
     }
   });
 
-  it("detects a cheaper unit that is better in every stat", () => {
+  it("detects a unit that is better in every stat", () => {
     const weak = combatUnits[0];
     const strong: Armed = { ...weak, cost: weak.cost - 1, hp: weak.hp + 1 };
     expect(dominates(strong, weak)).toBe(true);
     expect(dominates(weak, strong)).toBe(false);
   });
+
+  it.each(betterInOneStat())("detects a unit better only in %s", (_stat, strong, weak) => {
+    expect(dominates(strong, weak)).toBe(true);
+  });
+
+  it.each(betterInOneStatWorseInAnother())(
+    "does not call a unit dominant when it is worse in %s",
+    (_stat, strong, weak) => {
+      expect(dominates(strong, weak)).toBe(false);
+    },
+  );
 });
