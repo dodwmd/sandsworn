@@ -25,8 +25,8 @@ export function shippedSpeed(unitId: string): number {
   return defSpeedTable(tables, lookup)[lookup.unit(unitId)?.index ?? -1];
 }
 
-export function makeSim(speed = ONE, size = 12): Sim {
-  const world = createWorld({ width: size, height: size, seed: 3, players });
+export function makeSim(speed = ONE, size = 12, height = size): Sim {
+  const world = createWorld({ width: size, height, seed: 3, players });
   const sim = new Sim(world);
   installMovement(sim, Int32Array.of(speed, 0));
   return sim;

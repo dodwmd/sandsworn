@@ -119,16 +119,20 @@ describe("deadlock breaking", () => {
     ]);
   });
 
-  it("does not rotate units that merely queue behind each other", () => {
-    const sim = makeSim();
-    const lead = unit(sim, 2, 1);
-    const follower = unit(sim, 1, 1);
+  it("gives up behind a unit that cannot move, which holds no move order", () => {
+    const sim = makeSim(undefined, 10);
+    heldRow(sim, 4, 0, 9);
+    heldRow(sim, 6, 0, 9);
+    const lead = unit(sim, 5, 5);
+    const follower = unit(sim, 4, 5);
     sim.world.store.def[lead] = 1;
-    sendAlong(sim, lead, [{ x: 3, y: 1 }]);
-    sendAlong(sim, follower, [{ x: 2, y: 1 }]);
-    for (let tick = 0; tick < 12; tick++) sim.step();
-    expect(tile(sim, follower)).toEqual([1, 1]);
-    expect(tile(sim, lead)).toEqual([2, 1]);
+    order(sim, { type: "move", unitIds: [lead], x: 9, y: 5 });
+    order(sim, { type: "move", unitIds: [follower], x: 8, y: 5 });
+    for (let tick = 0; tick < 40; tick++) sim.step();
+    expect(sim.world.store.order[lead]).toBe(Order.Idle);
+    expect(sim.world.store.order[follower]).toBe(Order.Idle);
+    expect(tile(sim, follower)).toEqual([4, 5]);
+    expect(tile(sim, lead)).toEqual([5, 5]);
   });
 
   it("leaves a ring alone while one member is still stepping", () => {
