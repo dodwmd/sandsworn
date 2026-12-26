@@ -51,7 +51,7 @@ lifter picking itself up as `invalidTarget`.
 | `placeSlab` | `player, x, y` | Rock only, not already slab; cost |
 | `queueUnit` | `player, producerId, unitId` | Producer must list unit |
 | `cancelQueue` | `player, itemId` | Refunds spent amount |
-| `liftPickup` | `lifterId, targetId` | Own lifter and own target vehicle, not already carried |
+| `liftPickup` | `lifterId, targetId` | Own lifter and own target vehicle or harvester, not already carried |
 | `liftDrop` | `lifterId, x, y` | Drop on rock/slab or sand |
 | `setRally` | `producerId, x, y` | Rally point |
 | `sell` | `structureId` | Optional, refund fraction |

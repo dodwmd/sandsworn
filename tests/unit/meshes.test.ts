@@ -110,6 +110,19 @@ describe("meshSpec", () => {
     }
   });
 
+  it.each(ALL_KINDS)("%s faces sit on the outward side of their box", (kind) => {
+    const { positions, normals } = meshSpec(kind);
+    const boxCount = positions.length / 3 / VERTICES_PER_BOX;
+    for (let box = 0; box < boxCount; box++) {
+      const first = box * VERTICES_PER_BOX;
+      const { min, max } = boundingBox(positions.slice(first * 3, (first + VERTICES_PER_BOX) * 3));
+      const centre = [0, 1, 2].map((k) => (min[k] + max[k]) / 2);
+      for (let quad = first; quad < first + VERTICES_PER_BOX; quad += 4) {
+        expect(outwardOffset(positions, normals, quad, centre)).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it("keeps wyrm segments contiguous along the body", () => {
     const { positions } = meshSpec("wyrm");
     const ranges = [0, 1, 2].map((box) => {
@@ -166,6 +179,21 @@ function separation(positions: Float32Array, a: number, b: number): number {
     positions[a * 3 + 1] - positions[b * 3 + 1],
     positions[a * 3 + 2] - positions[b * 3 + 2],
   );
+}
+
+function outwardOffset(
+  positions: Float32Array,
+  normals: Float32Array,
+  quad: number,
+  centre: readonly number[],
+): number {
+  let dot = 0;
+  for (let k = 0; k < 3; k++) {
+    let centroid = 0;
+    for (let corner = 0; corner < 4; corner++) centroid += positions[(quad + corner) * 3 + k] / 4;
+    dot += (centroid - centre[k]) * normals[quad * 3 + k];
+  }
+  return dot;
 }
 
 function triangleArea(positions: Float32Array, triangleIndices: readonly number[]): number {
