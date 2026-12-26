@@ -1,7 +1,7 @@
-import { EntityKind, type DefLookup } from "./defs";
+import type { DefLookup } from "./defs";
 import { toInt } from "./fixed";
 import { Fog, type Viewer } from "./fog";
-import type { Footprint } from "./fogSnapshot";
+import { footprintFor } from "./footprint";
 import type { Sim, System } from "./tick";
 import type { World } from "./world";
 
@@ -10,14 +10,6 @@ function radiusOf(def: number, sightByDef: Int32Array): number {
     throw new RangeError(`no sight entry for def ${String(def)}`);
   }
   return sightByDef[def];
-}
-
-export function footprintFor(world: World, id: number, defs: DefLookup): Footprint {
-  const { def, kind } = world.store;
-  if (kind[id] !== EntityKind.structure) return { w: 1, h: 1 };
-  const structure = defs.structureAt(def[id]);
-  if (!structure) throw new RangeError("structure entity has no structure def");
-  return structure.footprint;
 }
 
 function viewerOf(world: World, id: number, defs: DefLookup, sightByDef: Int32Array): Viewer {

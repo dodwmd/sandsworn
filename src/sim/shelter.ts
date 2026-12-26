@@ -1,14 +1,16 @@
 import { EntityKind, type DefLookup } from "./defs";
-import { footprintFor } from "./fogSystem";
+import { footprintFor } from "./footprint";
 import type { Shelter } from "./storm";
 import { toInt } from "./fixed";
 import type { World } from "./world";
 
+const SHELTER_RADIUS = 2;
+
 function markAround(mask: Uint8Array, width: number, height: number, area: Area): void {
-  const top = Math.max(0, area.y - 1);
-  const bottom = Math.min(height - 1, area.y + area.h);
-  const left = Math.max(0, area.x - 1);
-  const right = Math.min(width - 1, area.x + area.w);
+  const top = Math.max(0, area.y - SHELTER_RADIUS);
+  const bottom = Math.min(height - 1, area.y + area.h - 1 + SHELTER_RADIUS);
+  const left = Math.max(0, area.x - SHELTER_RADIUS);
+  const right = Math.min(width - 1, area.x + area.w - 1 + SHELTER_RADIUS);
   for (let y = top; y <= bottom; y++) mask.fill(1, y * width + left, y * width + right + 1);
 }
 
