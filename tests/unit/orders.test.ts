@@ -98,6 +98,14 @@ describe("move orders", () => {
     expect(tile(sim, id)).toEqual([0, 0]);
   });
 
+  it("ignores units whose definition is exactly one past the speed table", () => {
+    const sim = makeSim();
+    const id = spawnEntity(sim.world, { def: 1, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
+    order(sim, { type: "move", unitIds: [id], x: 4, y: 0 });
+    for (let tick = 0; tick < 5; tick++) sim.step();
+    expect(tile(sim, id)).toEqual([0, 0]);
+  });
+
   it("tolerates entities placed outside the grid", () => {
     const sim = makeSim();
     const stray = unit(sim, 50, 50);

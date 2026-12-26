@@ -19,6 +19,24 @@ function sendAlong(sim: Sim, id: number, steps: { x: number; y: number }[]): voi
   paths.assign(id, steps);
 }
 
+function ringOf(corners: number[][]): {
+  step: () => void;
+  tiles: () => number[][];
+  start: number[][];
+} {
+  const sim = makeSim(undefined, 8);
+  const ids = corners.map(([x, y]) => unit(sim, x, y));
+  ids.forEach((id, index) => {
+    const [x, y] = corners[(index + 1) % corners.length];
+    sendAlong(sim, id, [{ x, y }]);
+  });
+  return {
+    step: () => sim.step(),
+    tiles: () => ids.map((id) => tile(sim, id)),
+    start: corners,
+  };
+}
+
 describe("deadlock breaking", () => {
   it("lets two units pass head-on in a one-tile corridor", () => {
     const sim = makeSim(undefined, 10);
@@ -51,6 +69,52 @@ describe("deadlock breaking", () => {
       [1, 1],
     ]);
     expect([a, b, c].map((id) => sim.world.store.order[id])).toEqual([0, 0, 0]);
+  });
+
+  it("rotates a ring of eight but not a ring of nine", () => {
+    const perimeter = [
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [2, 1],
+      [2, 2],
+      [1, 2],
+      [0, 2],
+      [0, 1],
+    ];
+    const eight = ringOf(perimeter);
+    const nine = ringOf([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [3, 1],
+      [3, 2],
+      [2, 2],
+      [1, 2],
+      [0, 2],
+      [0, 1],
+    ]);
+    for (let tick = 0; tick < 6; tick++) {
+      eight.step();
+      nine.step();
+    }
+    expect(eight.tiles()).toEqual([...perimeter.slice(1), perimeter[0]]);
+    expect(nine.tiles()).toEqual(nine.start);
+  });
+
+  it("ignores a neighbour whose path is already exhausted", () => {
+    const sim = makeSim();
+    const walker = unit(sim, 0, 0);
+    const spent = unit(sim, 1, 0);
+    sim.world.store.def[spent] = 9;
+    sendAlong(sim, spent, [{ x: 0, y: 0 }]);
+    sim.world.paths.advance(spent);
+    sendAlong(sim, walker, [{ x: 1, y: 0 }]);
+    for (let tick = 0; tick < 12; tick++) sim.step();
+    expect([tile(sim, walker), tile(sim, spent)]).toEqual([
+      [0, 0],
+      [1, 0],
+    ]);
   });
 
   it("does not rotate units that merely queue behind each other", () => {

@@ -13,7 +13,7 @@ const SQRT_HALF = fsqrt(ONE >> 1);
 const BLOCK_PATIENCE = 3;
 const MAX_REPATHS = 4;
 const GIVE_UP_TICKS = 1200;
-export const PLANS_PER_TICK = 16;
+export const PLANS_PER_TICK = 8;
 
 class Mover {
   private plansLeft = PLANS_PER_TICK;
@@ -48,16 +48,13 @@ class Mover {
   private prepare(id: number): boolean {
     const { store, paths } = this.world;
     if (!isMovingOrder(store.order[id])) return false;
-    if (this.reachedGoal(id)) return this.finish(id);
     if (!paths.has(id) && !this.plan(id)) return false;
     return this.reachedGoal(id) ? this.finish(id) : this.beginStep(id);
   }
 
   private reachedGoal(id: number): boolean {
-    const { store, paths } = this.world;
-    const tile = this.tileOf(id);
-    const atDestination = tile.x === store.destX[id] && tile.y === store.destY[id];
-    return atDestination || (paths.has(id) && paths.exhausted(id));
+    const { paths } = this.world;
+    return paths.has(id) && paths.exhausted(id);
   }
 
   private tileOf(id: number): Point {
@@ -107,7 +104,6 @@ class Mover {
   private obstacleOnStep(id: number, next: Point): Point | null {
     if (!this.occupancy.isFreeFor(id, next.x, next.y)) return next;
     const from = this.tileOf(id);
-    if (next.x === from.x || next.y === from.y) return null;
     const parked = this.occupancy.parkedBlockers(id);
     const sides = [
       { x: next.x, y: from.y },
@@ -157,7 +153,7 @@ class Mover {
     paths.advance(id);
     if (store.stepping[id] === Stepping.ThenReplan) paths.clear(id);
     store.stepping[id] = Stepping.Idle;
-    if (isMovingOrder(store.order[id]) && this.reachedGoal(id)) this.finish(id);
+    if (this.reachedGoal(id)) this.finish(id);
   }
 }
 

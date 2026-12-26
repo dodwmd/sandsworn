@@ -68,4 +68,26 @@ describe("group moves to one tile", () => {
     runTicks(sim, 400);
     for (const id of ids) expect(distanceToTarget(sim, id, 15, 15)).toBeLessThanOrEqual(2);
   });
+
+  it("gives 300 units 300 distinct goal tiles on a wide map", () => {
+    const sim = makeSim(SPEED_90, 50);
+    const ids = Array.from({ length: 300 }, (_, index) =>
+      unit(sim, index % 50, Math.floor(index / 50)),
+    );
+    order(sim, { type: "move", unitIds: ids, x: 25, y: 25 });
+    sim.step();
+    const { destX, destY } = sim.world.store;
+    const goals = new Set(ids.map((id) => `${String(destX[id])},${String(destY[id])}`));
+    expect(goals.size).toBe(300);
+  });
+
+  it("counts a unit named twice in one command once", () => {
+    const sim = makeSim(SPEED_90, 20);
+    const [first, second] = [unit(sim, 0, 0), unit(sim, 1, 0)];
+    order(sim, { type: "move", unitIds: [first, first, second], x: 10, y: 10 });
+    sim.step();
+    const { destX, destY } = sim.world.store;
+    expect([destX[first], destY[first]]).toEqual([10, 10]);
+    expect([destX[second], destY[second]]).not.toEqual([10, 10]);
+  });
 });

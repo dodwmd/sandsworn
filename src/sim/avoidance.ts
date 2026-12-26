@@ -54,7 +54,6 @@ export class Occupancy {
     ring.forEach((id, index) => {
       this.place(id, tiles[(index + 1) % ring.length]);
       paths.advance(id);
-      store.blockedTicks[id] = 0;
     });
   }
 

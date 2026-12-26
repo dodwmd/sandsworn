@@ -21,7 +21,8 @@ describe("path planning budget", () => {
       for (const [id] of assign.mock.calls) planned.add(id);
     }
     expect(busiest).toBeGreaterThan(0);
-    expect(busiest).toBeLessThanOrEqual(PLANS_PER_TICK);
+    expect(PLANS_PER_TICK).toBe(8);
+    expect(busiest).toBe(PLANS_PER_TICK);
     expect(planned.size).toBe(ids.length);
   });
 
