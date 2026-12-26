@@ -2,7 +2,29 @@
 
 Player UI and AI both submit commands to the sim; the sim applies them at the start of a tick,
 in submission order. Commands are plain serializable objects (replay logs are arrays of
-`{tick, command}`). Invalid commands are rejected with an event, never thrown.
+`{tick, player, command}`; rejected commands are not logged). Commands are submitted as
+`sim.submit(command, player)`. Each command type declares one field schema; only its own
+(non-inherited) fields are kept, each read once, and arrays are copied as plain arrays. Each field
+is checked by kind: `units` (non-empty list of own entities), `own` (own entity), `enemy`
+(non-owned entity), `id` (non-negative integer, otherwise `malformedCommand`), `defId` (string naming a data
+definition: 1 to 64 characters of `a-z`, `0-9` and `-`, starting with a letter, otherwise
+`malformedCommand`), `player` (must be
+the issuer) and `x`/`y` (integer tile inside the grid: x against width, y against height).
+Fields that name a data definition (`structureId` in `queueStructure` and `placeStructure`,
+`unitId` in `queueUnit`) are `defId` strings matching the ids in `factions.json`; numeric ids are
+rejected. Fields that name runtime entities (`unitIds`, `targetId`, `producerId`, `lifterId`,
+`sell.structureId`) are numeric entity ids, and `cancelQueue.itemId` is a numeric queue item id.
+The sim holds no definition data at command time, so a well-formed but unknown `defId` is not
+rejected by validation; prerequisite and producer checks in the later production systems reject
+it. Arrays longer than 4096 elements (the entity capacity) are rejected as `malformedCommand`
+before copying, and arrays are copied by index, never through their iterator.
+Invalid commands, including unknown types and malformed payloads, are rejected with a
+`commandRejected{reason, player}` event, never thrown. Reasons: `unknownUnit`, `wrongOwner`,
+`invalidTarget`, `invalidTile`, `unknownCommand`, `malformedCommand`.
+
+When several fields are wrong, the first failing field in schema order (the order of the Fields
+column below) sets the reason. `liftPickup` checks `lifterId`, then `targetId`, then rejects a
+lifter picking itself up as `invalidTarget`.
 
 | Command | Fields | Rule |
 |---------|--------|------|
@@ -17,7 +39,7 @@ in submission order. Commands are plain serializable objects (replay logs are ar
 | `placeSlab` | `player, x, y` | Rock only, not already slab; cost |
 | `queueUnit` | `player, producerId, unitId` | Producer must list unit |
 | `cancelQueue` | `player, itemId` | Refunds spent amount |
-| `liftPickup` | `lifterId, targetId` | Vehicle, not already carried |
+| `liftPickup` | `lifterId, targetId` | Own lifter and own target vehicle, not already carried |
 | `liftDrop` | `lifterId, x, y` | Drop on rock/slab or sand |
 | `setRally` | `producerId, x, y` | Rally point |
 | `sell` | `structureId` | Optional, refund fraction |
