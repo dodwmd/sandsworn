@@ -22,8 +22,7 @@ export class ArrivalClock {
   }
 
   advance(deltaSeconds: number): void {
-    if (!this.arrived || !Number.isFinite(deltaSeconds) || deltaSeconds < 0) return;
-    this.sinceArrival += deltaSeconds;
+    this.sinceArrival += Number.isFinite(deltaSeconds) ? Math.max(0, deltaSeconds) : 0;
   }
 
   alpha(): number {
