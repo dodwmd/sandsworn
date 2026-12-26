@@ -8,7 +8,7 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
 - **StructureDef**: `id`, `name`, `footprint {w,h}`, `cost`, `buildTime`, `hp`, `power` (+produce / -consume), `requires: id[]`, `function` (`yard|power|refinery|barracks|factory|airpad|turret|special`), `produces: unitId[]`, `weapon?`, `factionOnly?`.
 - **UnitDef**: `id`, `name`, `class` (`infantry|vehicle|harvester|air|worm`), `cost`, `buildTime`, `hp`, `speed`, `sight`, `weapon?`, `harvest? {capacity, rate}`, `lift? {capacity}`, `producedBy`.
 - **WeaponDef**: `damage`, `range`, `cooldown`, `targets: (ground|air|structure)[]` (non-empty, no duplicates; a weapon may list several).
-- **LevelDef**: `id`, `name`, `map {width,height,tiles|generator+seed}`, `playerStart {x,y}`, `startingSupplies`, `enemy {faction, start, buildOrder, waves}`, `glintFields`, `wyrms {count, spawn, params}`, `winCondition`, `loseCondition`, `storyRefs`.
+- **LevelDef**: `id`, `name`, `map {width,height,tiles|generator+seed}`, `playerStart {x,y}`, `startingSupplies`, `enemy {faction, start, buildOrder, waves, waveGraceTicks?}`, `glintFields`, `wyrms {count, spawn, params}`, `winCondition`, `loseCondition`, `storyRefs`.
 - **StoryBeat**: `id`, `levelId`, `factionId`, `kind` (`briefing|debrief-win|debrief-lose`), `title`, `paragraphs[]`, `speaker?`.
 
 ## Runtime state (sim; stored as flat typed arrays, fixed-point ints)
