@@ -17,10 +17,7 @@ export const initMessage: InitMessage = {
 };
 
 export function makeTestSim(init: InitMessage): Sim {
-  const sim = new Sim(
-    createWorld({ width: 8, height: 8, seed: init.seed, players }),
-    new Int32Array(0),
-  );
+  const sim = new Sim(createWorld({ width: 8, height: 8, seed: init.seed, players }));
   spawnEntity(sim.world, { def: 3, kind: 1, owner: 0, x: 1 << 16, y: 3 << 16, hp: 90 });
   spawnEntity(sim.world, { def: 4, kind: 2, owner: 1, x: 5 << 16, y: 2 << 16, hp: 40 });
   return sim;

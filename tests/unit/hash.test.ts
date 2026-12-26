@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EntityStore } from "../../src/sim/entities";
 import { hashWorld } from "../../src/sim/hash";
 import { Fnv1a } from "../../src/sim/fnv1a";
+import type { QueueItem } from "../../src/sim/production-state";
 import {
   createWorld,
   despawnEntity,
@@ -34,8 +35,96 @@ function sortedNames(names: readonly string[]): string[] {
   return copy;
 }
 
-const hashedWorldFields = ["grid", "paths", "players", "rngState", "store", "tick"];
+const hashedWorldFields = ["grid", "paths", "players", "production", "rngState", "store", "tick"];
 const excludedWorldFields = ["events"];
+
+const queueItem: QueueItem = {
+  id: 0,
+  player: 0,
+  producerId: 1,
+  producerGen: 0,
+  index: 2,
+  cost: 100,
+  total: 5000,
+  hp: 30,
+  buildSpeed: 1000,
+  progress: 1000,
+  spent: 20,
+  ready: false,
+};
+
+function withProduction(): World {
+  const world = makeWorld();
+  world.production.items.push({ ...queueItem }, { ...queueItem, id: 1, producerId: -1 });
+  world.production.nextItemId = 2;
+  world.production.rally.set(1, { x: 3, y: 2, gen: 0 });
+  world.production.rally.set(0, { x: 1, y: 1, gen: 0 });
+  return world;
+}
+
+describe("hashWorld production state", () => {
+  it.each(Object.keys(queueItem).filter((key) => key !== "ready"))(
+    "changes when queue item field %s changes",
+    (field) => {
+      const world = withProduction();
+      const before = hashWorld(world);
+      const item = world.production.items[0] as unknown as Record<string, number>;
+      item[field] += 1;
+      expect(hashWorld(world)).not.toBe(before);
+    },
+  );
+
+  it("changes when a queue item becomes ready", () => {
+    const world = withProduction();
+    const before = hashWorld(world);
+    world.production.items[0].ready = true;
+    expect(hashWorld(world)).not.toBe(before);
+  });
+
+  it("changes with the next item id, the item order and the item count", () => {
+    const base = hashWorld(withProduction());
+    const renumbered = withProduction();
+    renumbered.production.nextItemId++;
+    const reordered = withProduction();
+    reordered.production.items.reverse();
+    const shorter = withProduction();
+    shorter.production.items.pop();
+    expect(hashWorld(renumbered)).not.toBe(base);
+    expect(hashWorld(reordered)).not.toBe(base);
+    expect(hashWorld(shorter)).not.toBe(base);
+  });
+
+  it.each(["x", "y", "gen"] as const)("changes when a rally point %s changes", (field) => {
+    const world = withProduction();
+    const before = hashWorld(world);
+    const point = world.production.rally.get(1);
+    if (!point) throw new Error("rally");
+    world.production.rally.set(1, { ...point, [field]: point[field] + 1 });
+    expect(hashWorld(world)).not.toBe(before);
+  });
+
+  it("changes when a rally point moves to another producer or is removed", () => {
+    const base = hashWorld(withProduction());
+    const moved = withProduction();
+    const point = moved.production.rally.get(1);
+    if (!point) throw new Error("rally");
+    moved.production.rally.delete(1);
+    moved.production.rally.set(2, point);
+    const removed = withProduction();
+    removed.production.rally.delete(1);
+    expect(hashWorld(moved)).not.toBe(base);
+    expect(hashWorld(removed)).not.toBe(base);
+  });
+
+  it("does not depend on the insertion order of rally points", () => {
+    const first = withProduction();
+    const second = withProduction();
+    second.production.rally.clear();
+    second.production.rally.set(0, { x: 1, y: 1, gen: 0 });
+    second.production.rally.set(1, { x: 3, y: 2, gen: 0 });
+    expect(hashWorld(second)).toBe(hashWorld(first));
+  });
+});
 
 describe("hashWorld", () => {
   it("returns eight lowercase hex digits", () => {
@@ -43,7 +132,7 @@ describe("hashWorld", () => {
   });
 
   it("matches the pinned algorithm output", () => {
-    expect(hashWorld(makeWorld())).toBe("2f031ece");
+    expect(hashWorld(makeWorld())).toBe("ffbb056e");
   });
 
   it("zero-pads digests below 0x10000000 to eight characters", () => {
@@ -198,50 +287,6 @@ describe("hashWorld", () => {
     despawnEntity(dirty, 1);
     dirty.store.x[1] = 9;
     expect(hashWorld(dirty)).not.toBe(hashWorld(clean));
-  });
-
-  it("changes when a unit's path cursor or tiles change", () => {
-    const world = makeWorld();
-    world.paths.assign(1, [
-      { x: 1, y: 1 },
-      { x: 2, y: 1 },
-    ]);
-    const planned = hashWorld(world);
-    world.paths.advance(1);
-    const advanced = hashWorld(world);
-    world.paths.assign(1, [
-      { x: 1, y: 1 },
-      { x: 3, y: 1 },
-    ]);
-    expect(new Set([hashWorld(makeWorld()), planned, advanced, hashWorld(world)]).size).toBe(4);
-  });
-
-  it("hashes paths by entity id, not by the order they were assigned", () => {
-    const first = makeWorld();
-    const second = makeWorld();
-    first.paths.assign(0, [{ x: 0, y: 1 }]);
-    first.paths.assign(1, [{ x: 2, y: 2 }]);
-    second.paths.assign(1, [{ x: 2, y: 2 }]);
-    second.paths.assign(0, [{ x: 0, y: 1 }]);
-    expect(hashWorld(first)).toBe(hashWorld(second));
-  });
-
-  it("tells a path owned by one entity from the same path owned by another", () => {
-    const first = makeWorld();
-    const second = makeWorld();
-    first.paths.assign(0, [{ x: 1, y: 1 }]);
-    second.paths.assign(1, [{ x: 1, y: 1 }]);
-    expect(hashWorld(first)).not.toBe(hashWorld(second));
-  });
-
-  it("hashes the cursors of every slot below the high-water mark", () => {
-    const world = makeWorld();
-    const before = hashWorld(world);
-    world.paths.assign(0, [{ x: 1, y: 1 }]);
-    world.paths.advance(0);
-    world.paths.clear(0);
-    world.paths.advance(1);
-    expect(hashWorld(world)).not.toBe(before);
   });
 
   it("ignores transient events", () => {

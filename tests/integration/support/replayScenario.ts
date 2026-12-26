@@ -1,6 +1,7 @@
 import type { LoggedCommand } from "../../../src/sim/commands";
 import { hashWorld } from "../../../src/sim/hash";
 import { ONE, fromInt } from "../../../src/sim/fixed";
+import { installMovement } from "../../../src/sim/movement";
 import { Sim } from "../../../src/sim/tick";
 import { createWorld, spawnEntity, type Player } from "../../../src/sim/world";
 
@@ -27,7 +28,9 @@ export function buildSim(seed: number): Sim {
   spawn(0, 1, 1);
   spawn(0, 2, 1);
   spawn(1, 14, 14);
-  return new Sim(world, Int32Array.of(0, 0, 0, SPEED));
+  const sim = new Sim(world);
+  installMovement(sim, Int32Array.of(0, 0, 0, SPEED));
+  return sim;
 }
 
 export function run(sim: Sim, commands: readonly LoggedCommand[], ticks = TICKS): string[] {

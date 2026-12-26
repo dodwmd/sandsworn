@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LevelDef } from "../../src/data/schema";
 import type * as LoaderModule from "../../src/data/loader";
+import structures from "../../src/data/structures.json";
 import { ONE } from "../../src/sim/fixed";
 import { Rng } from "../../src/sim/rng";
 import { spawnEntity } from "../../src/sim/world";
@@ -32,7 +33,14 @@ describe("createSimFromInit", () => {
       factions: ["meridian", "tessarine"],
       seed: 5,
     });
-    const id = spawnEntity(sim.world, { def: 0, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
+    const id = spawnEntity(sim.world, {
+      def: structures.length,
+      kind: 1,
+      owner: 0,
+      x: 0,
+      y: 0,
+      hp: 1,
+    });
     sim.submit({ type: "move", unitIds: [id], x: 5, y: 0 }, 0);
     sim.step();
     expect(sim.world.store.x[id]).toBe(Math.floor((60 * ONE) / 1000));

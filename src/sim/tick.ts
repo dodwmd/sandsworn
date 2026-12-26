@@ -1,11 +1,20 @@
-import { CommandQueue, type LoggedCommand } from "./commands";
-import { createMovementSystem } from "./movement";
-import { applyOrder } from "./orders";
+import {
+  CommandQueue,
+  type Command,
+  type LoggedCommand,
+  type QueuedCommand,
+  type RejectReason,
+} from "./commands";
 import { sanitizeCommand } from "./sanitize";
 import { validateCommand } from "./validation";
 import { drainEvents, type SimEvent, type World } from "./world";
 
 export type System = (world: World) => void;
+export type CommandHandler = (
+  world: World,
+  player: number,
+  command: Command,
+) => RejectReason | null;
 
 export interface Snapshot {
   readonly tick: number;
@@ -20,15 +29,11 @@ export interface Snapshot {
 
 export class Sim {
   readonly systems: System[] = [];
+  readonly handlers: CommandHandler[] = [];
   private readonly queue = new CommandQueue();
   private readonly applied: LoggedCommand[] = [];
 
-  constructor(
-    readonly world: World,
-    unitSpeeds: Int32Array,
-  ) {
-    this.systems.push(createMovementSystem(unitSpeeds));
-  }
+  constructor(readonly world: World) {}
 
   get log(): LoggedCommand[] {
     return structuredClone(this.applied);
@@ -65,16 +70,31 @@ export class Sim {
   }
 
   private applyQueuedCommands(): void {
-    for (const { player, command, rejection } of this.queue.drain()) {
-      const verdict = rejection
-        ? { reason: rejection }
-        : validateCommand(this.world, command, player);
-      if ("reason" in verdict) {
-        this.world.events.push({ type: "commandRejected", reason: verdict.reason, player });
-      } else {
-        this.applied.push({ tick: this.world.tick, player, command: verdict.command });
-        applyOrder(this.world, verdict.command);
-      }
+    for (const queued of this.queue.drain()) this.applyOne(queued);
+  }
+
+  private applyOne({ player, command, rejection }: QueuedCommand): void {
+    const verdict = rejection
+      ? { reason: rejection }
+      : validateCommand(this.world, command, player);
+    if ("reason" in verdict) {
+      this.reject(verdict.reason, player);
+      return;
     }
+    const reason = this.handle(verdict.command, player);
+    if (reason) this.reject(reason, player);
+    else this.applied.push({ tick: this.world.tick, player, command: verdict.command });
+  }
+
+  private reject(reason: RejectReason, player: number): void {
+    this.world.events.push({ type: "commandRejected", reason, player });
+  }
+
+  private handle(command: Command, player: number): RejectReason | null {
+    for (const handler of this.handlers) {
+      const reason = handler(this.world, player, command);
+      if (reason) return reason;
+    }
+    return null;
   }
 }

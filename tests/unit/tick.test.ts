@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { ONE } from "../../src/sim/fixed";
 import { Sim } from "../../src/sim/tick";
 import { createWorld, spawnEntity, type Player } from "../../src/sim/world";
 
@@ -8,7 +7,7 @@ const players: Player[] = [
 ];
 
 function makeSim(): Sim {
-  return new Sim(createWorld({ width: 4, height: 4, seed: 1, players }), Int32Array.of(ONE));
+  return new Sim(createWorld({ width: 4, height: 4, seed: 1, players }));
 }
 
 describe("Sim.step", () => {
@@ -39,16 +38,8 @@ describe("Sim.step", () => {
     expect(sim.step()).toEqual([]);
   });
 
-  it("always registers the movement system first", () => {
-    expect(makeSim().systems).toHaveLength(1);
-  });
-
-  it("moves an ordered unit without any extra wiring", () => {
-    const sim = makeSim();
-    const id = spawnEntity(sim.world, { def: 0, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
-    sim.submit({ type: "move", unitIds: [id], x: 2, y: 0 }, 0);
-    sim.step();
-    expect(sim.world.store.x[id]).toBeGreaterThan(0);
+  it("starts with no systems", () => {
+    expect(makeSim().systems).toEqual([]);
   });
 });
 

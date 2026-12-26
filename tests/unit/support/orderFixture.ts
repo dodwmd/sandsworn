@@ -1,5 +1,6 @@
 import { expect } from "vitest";
 import { ONE, fromInt, toInt } from "../../../src/sim/fixed";
+import { installMovement } from "../../../src/sim/movement";
 import { Sim } from "../../../src/sim/tick";
 import type { Command } from "../../../src/sim/commands";
 import { createWorld, spawnEntity, type Player } from "../../../src/sim/world";
@@ -12,7 +13,9 @@ export const MAX_TICKS = 200;
 
 export function makeSim(speed = ONE, size = 12): Sim {
   const world = createWorld({ width: size, height: size, seed: 3, players });
-  return new Sim(world, Int32Array.of(speed));
+  const sim = new Sim(world);
+  installMovement(sim, Int32Array.of(speed, 0));
+  return sim;
 }
 
 export function unit(sim: Sim, x: number, y: number, owner = 0): number {

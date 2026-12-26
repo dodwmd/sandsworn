@@ -1,11 +1,12 @@
 import { Occupancy, stepOrigin } from "./avoidance";
 import { DeadlockBreaker } from "./deadlock";
-import { EntityKind } from "./entityKind";
 import { ONE, fmul, fromInt, fsqrt, toInt } from "./fixed";
 import { NEAREST_FREE_RADIUS } from "./goals";
 import { findNearestFree } from "./nearestFree";
 import { findPath, type PathResult, type Point } from "./pathfinding";
 import { Order, Stepping, isMovingOrder } from "./orderState";
+import { applyOrder } from "./orders";
+import type { CommandHandler, Sim } from "./tick";
 import type { World } from "./world";
 
 const SQRT_TWO = fsqrt(fromInt(2));
@@ -28,12 +29,11 @@ class Mover {
   }
 
   update(id: number): void {
-    if (this.world.store.kind[id] === EntityKind.unit) this.run(id, this.speedOf(id));
+    this.run(id, this.speedOf(id));
   }
 
   private speedOf(id: number): number {
-    const def = this.world.store.def[id];
-    return def < this.speeds.length ? this.speeds[def] : 0;
+    return this.speeds.at(this.world.store.def[id]) ?? 0;
   }
 
   private run(id: number, budget: number): void {
@@ -157,9 +157,19 @@ class Mover {
   }
 }
 
-export function createMovementSystem(speeds: Int32Array): (world: World) => void {
+function createMovementSystem(speeds: Int32Array): (world: World) => void {
   return (world) => {
     const mover = new Mover(world, Occupancy.from(world), speeds);
     for (const id of world.store.alive()) mover.update(id);
   };
+}
+
+const orderHandler: CommandHandler = (world, _player, command) => {
+  applyOrder(world, command);
+  return null;
+};
+
+export function installMovement(sim: Sim, speeds: Int32Array): void {
+  sim.systems.push(createMovementSystem(speeds));
+  sim.handlers.push(orderHandler);
 }
