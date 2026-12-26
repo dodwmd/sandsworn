@@ -1,0 +1,160 @@
+/*
+ * Numeric units for content definitions (all integers, no floats).
+ * The loader converts thousandths to 16.16 fixed point once, with integer maths.
+ * - speed, storm speed: thousandths of a tile per tick (1000 = 1 tile/tick)
+ * - range, sight:       thousandths of a tile (3000 = 3 tiles)
+ * - width, storm width, glintFields.radius, map and footprint sizes: whole tiles
+ * - cooldown, buildTime, warnTicks, startTick, wave tick: simulation ticks
+ * - harvest.rate:       resource units per tick; harvest.capacity, lift.capacity,
+ *                       glintFields.amount: whole resource units / carried units
+ * - storm damage:       hit points per tick to anything inside the storm
+ * - dir:                whole degrees, 0-359
+ * - modifiers, wyrms.params: integer per-mille (1100 = 110%, 1000 = 100%)
+ * - cost, hp, damage, power: whole numbers
+ */
+import { z } from "zod";
+
+const nonEmpty = z.string().min(1);
+const idList = z.array(nonEmpty);
+const signedInt = z.number().int();
+const count = signedInt.nonnegative();
+const positive = signedInt.positive();
+const degrees = signedInt.min(0).lt(360);
+const perMilleRecord = z.record(z.string(), signedInt);
+const point = z.strictObject({ x: count, y: count });
+
+export const StructureFunctionSchema = z.enum([
+  "yard",
+  "power",
+  "refinery",
+  "barracks",
+  "factory",
+  "airpad",
+  "turret",
+  "special",
+]);
+export const UnitClassSchema = z.enum(["infantry", "vehicle", "harvester", "air", "worm"]);
+export const StoryBeatKindSchema = z.enum(["briefing", "debrief-win", "debrief-lose"]);
+export const TerrainSchema = z.enum(["sand", "rock", "glint"]);
+export const WeaponTargetSchema = z.enum(["ground", "air", "structure"]);
+
+export const WeaponDefSchema = z.strictObject({
+  damage: positive,
+  range: positive,
+  cooldown: positive,
+  targets: WeaponTargetSchema,
+});
+
+export const FactionDefSchema = z.strictObject({
+  id: nonEmpty,
+  name: nonEmpty,
+  description: z.string(),
+  playStyle: z.string(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "color must be #rrggbb"),
+  structures: idList,
+  units: idList,
+  modifiers: perMilleRecord,
+  specialAbility: nonEmpty.optional(),
+});
+
+export const StructureDefSchema = z.strictObject({
+  id: nonEmpty,
+  name: nonEmpty,
+  footprint: z.strictObject({ w: positive, h: positive }),
+  cost: count,
+  buildTime: count,
+  hp: positive,
+  power: signedInt,
+  requires: idList,
+  function: StructureFunctionSchema,
+  produces: idList,
+  weapon: WeaponDefSchema.optional(),
+  factionOnly: nonEmpty.optional(),
+});
+
+export const UnitDefSchema = z.strictObject({
+  id: nonEmpty,
+  name: nonEmpty,
+  class: UnitClassSchema,
+  cost: count,
+  buildTime: count,
+  hp: positive,
+  speed: count,
+  sight: count,
+  weapon: WeaponDefSchema.optional(),
+  harvest: z.strictObject({ capacity: positive, rate: positive }).optional(),
+  lift: z.strictObject({ capacity: positive }).optional(),
+  producedBy: idList,
+});
+
+const TiledMapSchema = z
+  .strictObject({ width: positive, height: positive, tiles: z.array(TerrainSchema) })
+  .refine((m) => m.tiles.length === m.width * m.height, {
+    error: "tiles length must equal width * height",
+    path: ["tiles"],
+  });
+
+const GeneratedMapSchema = z.strictObject({
+  width: positive,
+  height: positive,
+  generator: nonEmpty,
+  seed: signedInt,
+});
+
+const MapDefSchema = z.union([TiledMapSchema, GeneratedMapSchema]);
+
+const EnemyDefSchema = z.strictObject({
+  faction: nonEmpty,
+  start: point,
+  buildOrder: idList,
+  waves: z.array(z.strictObject({ tick: count, units: idList })),
+});
+
+const GlintFieldSchema = z.strictObject({ x: count, y: count, radius: positive, amount: positive });
+
+const WyrmsDefSchema = z.strictObject({
+  count,
+  spawn: z.array(point),
+  params: perMilleRecord,
+});
+
+export const LevelDefSchema = z.strictObject({
+  id: nonEmpty,
+  name: nonEmpty,
+  map: MapDefSchema,
+  playerStart: point,
+  startingSupplies: count,
+  enemy: EnemyDefSchema,
+  glintFields: z.array(GlintFieldSchema),
+  wyrms: WyrmsDefSchema,
+  winCondition: nonEmpty,
+  loseCondition: nonEmpty,
+  storyRefs: idList,
+});
+
+export const StoryBeatSchema = z.strictObject({
+  id: nonEmpty,
+  levelId: nonEmpty,
+  factionId: nonEmpty,
+  kind: StoryBeatKindSchema,
+  title: nonEmpty,
+  paragraphs: z.array(z.string().min(1)).min(1),
+  speaker: nonEmpty.optional(),
+});
+
+export const StormDefSchema = z.strictObject({
+  warnTicks: count,
+  startTick: count,
+  dir: degrees,
+  speed: positive,
+  width: positive,
+  damage: count,
+});
+
+export type FactionDef = z.infer<typeof FactionDefSchema>;
+export type StructureDef = z.infer<typeof StructureDefSchema>;
+export type UnitDef = z.infer<typeof UnitDefSchema>;
+export type WeaponDef = z.infer<typeof WeaponDefSchema>;
+export type LevelDef = z.infer<typeof LevelDefSchema>;
+export type StoryBeat = z.infer<typeof StoryBeatSchema>;
+export type StormDef = z.infer<typeof StormDefSchema>;
