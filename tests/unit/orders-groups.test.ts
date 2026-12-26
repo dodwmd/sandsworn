@@ -36,7 +36,7 @@ describe("group moves to one tile", () => {
     assertNoSharedTiles(sim, ids);
   });
 
-  it("gives every unit of a shared destination its own goal tile in id order", () => {
+  it("gives every unit of a shared destination its own goal tile, the nearest unit first", () => {
     const sim = makeSim(SPEED_90, 20);
     const ids = spawnBlock(sim, 3);
     order(sim, { type: "move", unitIds: [...ids].reverse(), x: 15, y: 15 });
@@ -44,7 +44,18 @@ describe("group moves to one tile", () => {
     const { destX, destY } = sim.world.store;
     const goals = new Set(ids.map((id) => `${String(destX[id])},${String(destY[id])}`));
     expect(goals.size).toBe(ids.length);
-    expect([destX[ids[0]], destY[ids[0]]]).toEqual([15, 15]);
+    const nearest = ids[ids.length - 1];
+    expect([destX[nearest], destY[nearest]]).toEqual([15, 15]);
+  });
+
+  it("breaks a tie in distance by the lower id", () => {
+    const sim = makeSim(SPEED_90, 20);
+    const [left, right] = [unit(sim, 10, 15), unit(sim, 20 - 5, 10)];
+    order(sim, { type: "move", unitIds: [right, left], x: 15, y: 15 });
+    sim.step();
+    const { destX, destY } = sim.world.store;
+    expect([destX[left], destY[left]]).toEqual([15, 15]);
+    expect([destX[right], destY[right]]).not.toEqual([15, 15]);
   });
 
   it("brings 300 units to within fifteen tiles of one target and ends every order", () => {
@@ -97,7 +108,7 @@ describe("group moves to one tile", () => {
 
   it("counts a unit named twice in one command once", () => {
     const sim = makeSim(SPEED_90, 20);
-    const [first, second] = [unit(sim, 0, 0), unit(sim, 1, 0)];
+    const [second, first] = [unit(sim, 0, 0), unit(sim, 1, 0)];
     order(sim, { type: "move", unitIds: [first, first, second], x: 10, y: 10 });
     sim.step();
     const { destX, destY } = sim.world.store;

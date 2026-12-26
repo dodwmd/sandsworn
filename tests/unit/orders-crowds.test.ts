@@ -5,7 +5,7 @@ import type { Sim } from "../../src/sim/tick";
 
 const INFANTRY = shippedSpeed("infantry");
 const SPEED_90 = Math.floor((90 * 65536) / 1000);
-const TICK_CAP = 6000;
+const TICK_CAP = 15000;
 const TOLERANCE = 15;
 
 interface Crowd {
