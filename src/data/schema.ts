@@ -3,8 +3,11 @@
  * Values are stored as raw integers; converting thousandths to 16.16 fixed point is the consumer's job.
  * - speed, storm speed: thousandths of a tile per tick (1000 = 1 tile/tick)
  * - range, sight:       thousandths of a tile (3000 = 3 tiles)
- * - width, storm width, glintFields.radius, map and footprint sizes: whole tiles
- * - cooldown, buildTime, warnTicks, startTick, wave tick, waveGraceTicks: simulation ticks
+ * - width, storm width, map, slab and footprint sizes: whole tiles
+ * - glintFields.radius: whole tiles, a Chebyshev square: a tile belongs to the field when
+ *                       max(|dx|, |dy|) <= radius from the field centre (not a circle)
+ * - cooldown, buildTime, warnTicks, startTick, durationTicks, wave tick, waveGraceTicks:
+ *                       simulation ticks, TICKS_PER_SECOND (src/shared/tickRate.ts) per second
  * - harvest.rate:       resource units per tick; harvest.capacity, lift.capacity,
  *                       glintFields.amount: whole resource units / carried units
  * - storm damage:       hit points per tick to anything inside the storm
@@ -15,6 +18,7 @@
  * - cost, hp, damage, power: whole numbers
  */
 import { z } from "zod";
+import { expandRows } from "./mapRows";
 import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
 import {
   MAX_BUILD_TIME,
@@ -27,6 +31,10 @@ import {
   MIN_WYRM_HUNT_RANGE,
   MIN_WYRM_ROAM_RADIUS,
 } from "./limits";
+
+export const OPPOSITE_FACTION = "opposite";
+
+export { MAP_LEGEND } from "./mapRows";
 
 const nonEmpty = z.string().min(1);
 export const DefIdSchema = z
@@ -136,11 +144,8 @@ export const UnitDefSchema = UnitObjectSchema.refine(
 );
 
 const TiledMapSchema = z
-  .strictObject({ width: positive, height: positive, tiles: z.array(TerrainSchema) })
-  .refine((m) => m.tiles.length === m.width * m.height, {
-    error: "tiles length must equal width * height",
-    path: ["tiles"],
-  });
+  .strictObject({ width: positive, height: positive, rows: z.array(z.string()) })
+  .transform(expandRows);
 
 const GeneratedMapSchema = z.strictObject({
   width: positive,
@@ -151,13 +156,17 @@ const GeneratedMapSchema = z.strictObject({
 
 const MapDefSchema = z.union([TiledMapSchema, GeneratedMapSchema]);
 
+const idListPerFaction = z.union([idList, z.record(DefIdSchema, idList)]);
+
 const EnemyDefSchema = z.strictObject({
-  faction: DefIdSchema,
+  faction: z.union([z.literal(OPPOSITE_FACTION), DefIdSchema]),
   start: point,
-  buildOrder: idList,
-  waves: z.array(z.strictObject({ tick: count, units: idList })),
+  buildOrder: idListPerFaction,
+  waves: z.array(z.strictObject({ tick: count, units: idListPerFaction })),
   waveGraceTicks: count.optional(),
 });
+
+const SlabSchema = z.strictObject({ x: count, y: count, w: positive, h: positive });
 
 const GlintFieldSchema = z.strictObject({ x: count, y: count, radius: positive, amount: positive });
 
@@ -167,17 +176,32 @@ const WyrmsDefSchema = z.strictObject({
   params: perMilleRecord,
 });
 
+const WinConditionSchema = z.enum(["destroy-all-enemy-structures"]);
+const LoseConditionSchema = z.enum(["lose-all-player-structures"]);
+
+export const StormDefSchema = z.strictObject({
+  warnTicks: count,
+  startTick: count,
+  durationTicks: positive,
+  dir: degrees,
+  speed: positive,
+  width: positive,
+  damage: count,
+});
+
 export const LevelDefSchema = z.strictObject({
   id: DefIdSchema,
   name: nonEmpty,
   map: MapDefSchema,
   playerStart: point,
   startingSupplies: count,
+  startingSlabs: z.array(SlabSchema),
+  storms: z.array(StormDefSchema),
   enemy: EnemyDefSchema,
   glintFields: z.array(GlintFieldSchema),
   wyrms: WyrmsDefSchema,
-  winCondition: nonEmpty,
-  loseCondition: nonEmpty,
+  winCondition: WinConditionSchema,
+  loseCondition: LoseConditionSchema,
   storyRefs: idList,
 });
 
@@ -189,15 +213,6 @@ export const StoryBeatSchema = z.strictObject({
   title: nonEmpty,
   paragraphs: z.array(z.string().min(1)).min(1),
   speaker: nonEmpty.optional(),
-});
-
-export const StormDefSchema = z.strictObject({
-  warnTicks: count,
-  startTick: count,
-  dir: degrees,
-  speed: positive,
-  width: positive,
-  damage: count,
 });
 
 export type FactionDef = z.infer<typeof FactionDefSchema>;

@@ -1,5 +1,12 @@
 import type { GameData, Report } from "./gameData";
-import type { FactionDef, LevelDef, StoryBeat, StructureDef, UnitDef } from "./schema";
+import {
+  OPPOSITE_FACTION,
+  type FactionDef,
+  type LevelDef,
+  type StoryBeat,
+  type StructureDef,
+  type UnitDef,
+} from "./schema";
 
 type RefCheck = (path: string, ids: readonly string[]) => void;
 
@@ -9,6 +16,8 @@ export interface Refs {
   faction: RefCheck;
   level: RefCheck;
   story: RefCheck;
+  factionIds: string[];
+  report: Report;
 }
 
 function refCheck(known: ReadonlyMap<string, unknown>, kind: string, report: Report): RefCheck {
@@ -26,6 +35,8 @@ export function makeRefs(data: GameData, report: Report): Refs {
     faction: refCheck(data.factions, "faction", report),
     level: refCheck(data.levels, "level", report),
     story: refCheck(data.story, "story beat", report),
+    factionIds: [...data.factions.keys()],
+    report,
   };
 }
 
@@ -52,11 +63,41 @@ export function checkUnitRefs(refs: Refs, units: UnitDef[]): void {
   });
 }
 
+type IdLists = LevelDef["enemy"]["buildOrder"];
+
+interface IdListSpec {
+  path: string;
+  check: RefCheck;
+  required: readonly string[];
+}
+
+function checkIdLists(refs: Refs, lists: IdLists, spec: IdListSpec): void {
+  const { path, check, required } = spec;
+  if (Array.isArray(lists)) {
+    check(path, lists);
+    return;
+  }
+  for (const [faction, ids] of Object.entries(lists)) {
+    refs.faction(`${path}.${faction}`, [faction]);
+    check(`${path}.${faction}`, ids);
+  }
+  for (const faction of required) {
+    if (!Object.hasOwn(lists, faction)) refs.report(`${path}: no entry for faction '${faction}'`);
+  }
+}
+
 function checkEnemyRefs(refs: Refs, level: LevelDef, path: string): void {
-  refs.faction(`${path}.enemy.faction`, [level.enemy.faction]);
-  refs.structure(`${path}.enemy.buildOrder`, level.enemy.buildOrder);
-  level.enemy.waves.forEach((wave, w) => {
-    refs.unit(`${path}.enemy.waves[${String(w)}].units`, wave.units);
+  const { faction, buildOrder, waves } = level.enemy;
+  const required = faction === OPPOSITE_FACTION ? refs.factionIds : [faction];
+  if (faction !== OPPOSITE_FACTION) refs.faction(`${path}.enemy.faction`, [faction]);
+  checkIdLists(refs, buildOrder, {
+    path: `${path}.enemy.buildOrder`,
+    check: refs.structure,
+    required,
+  });
+  waves.forEach((wave, w) => {
+    const wavePath = `${path}.enemy.waves[${String(w)}].units`;
+    checkIdLists(refs, wave.units, { path: wavePath, check: refs.unit, required });
   });
 }
 

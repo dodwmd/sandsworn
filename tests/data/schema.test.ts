@@ -154,12 +154,6 @@ describe("valid samples", () => {
     expect(schema.parse(sample)).toEqual(sample);
   });
 
-  it("level parses and expands its rows to tiles", () => {
-    const parsed = LevelDefSchema.parse(level);
-    expect(parsed.map).toEqual({ width: 2, height: 2, tiles: ["sand", "rock", "glint", "sand"] });
-    expect(parsed.storms).toEqual(level.storms);
-  });
-
   it("accepts a generated map", () => {
     const map = { width: 64, height: 64, generator: "dunes", seed: 7 };
     expect(LevelDefSchema.safeParse({ ...level, map }).success).toBe(true);
@@ -293,12 +287,6 @@ describe("rejections report the failing path", () => {
     ["empty id", UnitDefSchema, { ...unit, id: "" }, "id"],
     ["no paragraphs", StoryBeatSchema, { ...beat, paragraphs: [] }, "paragraphs"],
     ["empty paragraph", StoryBeatSchema, { ...beat, paragraphs: [""] }, "paragraphs.0"],
-    [
-      "tile count mismatch",
-      LevelDefSchema,
-      { ...level, map: { ...level.map, tiles: ["sand"] } },
-      "map.tiles",
-    ],
   ];
 
   it.each(rejected)("%s", (_name, schema, value, path) => {

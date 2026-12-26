@@ -32,8 +32,14 @@ with whatever is idle once `tick >= wave.tick + waveGraceTicks`. `enemyConfigFro
 `src/ai/enemyConfig.ts` copies it into `EnemyConfig.graceTicks`, using `DEFAULT_WAVE_GRACE_TICKS` (600)
 when absent. `graceOf` in `src/ai/waves.ts` also falls back to that default for an invalid value.
 
-Enemy affordability assumption: the enemy starts with the level's `startingSupplies` (there is no
-`enemy.startingSupplies` field yet, tracked with #92) and queues a harvester as soon as its
+Enemy house: `enemy.faction` is a house id or the literal `opposite`, the house the player did not pick.
+The loader skips the faction reference check for the literal and instead requires every house to have an
+entry in any per-house `buildOrder` or wave `units` object. `resolveEnemyFaction`, `enemyBuildOrder` and
+`enemyWaves` in `src/data/enemyPlan.ts` resolve the house and its lists; `enemyConfigFromLevel` takes the
+resolved house as its fourth argument.
+
+Enemy affordability assumption: the enemy starts with the level's `startingSupplies` (decided under #92:
+no `enemy.startingSupplies` field) and queues a harvester as soon as its
 factory exists. The pre-income prefix of the build order through the emplacement, plus that
 harvester, must fit within `startingSupplies` and stay powered. Later entries such as the caravan
 post wait for the first harvester load.

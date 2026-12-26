@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { describe, expect, it } from "vitest";
 import { LevelDefSchema, MAP_LEGEND } from "../../src/data/schema";
 import { level } from "./loaderFixtures";
@@ -6,10 +7,22 @@ function parseMap(map: unknown): ReturnType<typeof LevelDefSchema.safeParse> {
   return LevelDefSchema.safeParse({ ...level("l1", []), map });
 }
 
-function messages(map: unknown): { path: string; message: string }[] {
+interface Leaf {
+  path: string;
+  message: string;
+}
+
+function leaves(issues: readonly z.core.$ZodIssue[], prefix: PropertyKey[] = []): Leaf[] {
+  return issues.flatMap((issue) => {
+    const path = [...prefix, ...issue.path];
+    if (issue.code === "invalid_union") return issue.errors.flatMap((e) => leaves(e, path));
+    return [{ path: path.join("."), message: issue.message }];
+  });
+}
+
+function messages(map: unknown): Leaf[] {
   const result = parseMap(map);
-  if (result.success) return [];
-  return result.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+  return result.success ? [] : leaves(result.error.issues);
 }
 
 describe("map legend", () => {

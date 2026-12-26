@@ -88,7 +88,7 @@ export function level(id: string, storyRefs: string[], extra: Raw = {}): Raw {
     map: { width: 4, height: 3, rows: rowsOf(tiles, 4) },
     playerStart: { x: 0, y: 0 },
     startingSupplies: 1500,
-    startingSlabs: [{ x: 0, y: 0, w: 2, h: 1 }],
+    startingSlabs: [{ x: 0, y: 0, w: 1, h: 1 }],
     storms: [],
     enemy: {
       faction: "ember",
