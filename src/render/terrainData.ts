@@ -5,12 +5,13 @@ export const INDICES_PER_TILE = 6;
 const POSITION_SIZE = 3;
 const COLOR_SIZE = 4;
 
-export const TERRAIN_COLORS: readonly Rgba[] = [
-  [0.875, 0.75, 0.5, 1],
-  [0.375, 0.34375, 0.3125, 1],
-  [0.875, 0.5, 0.125, 1],
-];
+const SAND_COLOR: Rgba = [0.875, 0.75, 0.5, 1];
+const ROCK_COLOR: Rgba = [0.375, 0.34375, 0.3125, 1];
+const GLINT_COLOR: Rgba = [0.875, 0.5, 0.125, 1];
 export const SLAB_COLOR: Rgba = [0.625, 0.65625, 0.6875, 1];
+
+// Order follows the sim terrain codes: sand 0, rock 1, glint 2.
+export const TERRAIN_COLORS: readonly Rgba[] = [SAND_COLOR, ROCK_COLOR, GLINT_COLOR];
 
 export interface TerrainGeometry {
   readonly width: number;
@@ -33,17 +34,21 @@ function assertSizes(width: number, height: number, terrain: Uint8Array, slab: U
 }
 
 function tileColor(terrainCode: number, slabCode: number): Rgba {
+  if (slabCode > 1) throw new RangeError(`unknown slab code ${String(slabCode)}`);
   if (slabCode === 1) return SLAB_COLOR;
-  if (!Number.isInteger(terrainCode) || terrainCode >= TERRAIN_COLORS.length) {
+  if (terrainCode >= TERRAIN_COLORS.length) {
     throw new RangeError(`unknown terrain code ${String(terrainCode)}`);
   }
   return TERRAIN_COLORS[terrainCode];
 }
 
 export function buildTerrainColors(terrain: Uint8Array, slab: Uint8Array): Float32Array {
+  if (slab.length !== terrain.length) {
+    throw new RangeError("terrain and slab must be the same length");
+  }
   const colors = new Float32Array(terrain.length * VERTICES_PER_TILE * COLOR_SIZE);
   terrain.forEach((code, tile) => {
-    const color = tileColor(code, slab[tile] ?? 0);
+    const color = tileColor(code, slab[tile]);
     for (let v = 0; v < VERTICES_PER_TILE; v++) {
       colors.set(color, (tile * VERTICES_PER_TILE + v) * COLOR_SIZE);
     }

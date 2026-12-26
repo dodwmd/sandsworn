@@ -37,12 +37,27 @@ describe("terrain mesh", () => {
   it("refreshes colours in place on updateSlabs", () => {
     const scene = makeScene();
     const mesh = createTerrainMesh(scene, buildTerrainGeometry(3, 2, terrain, new Uint8Array(6)));
+    const bufferBefore = mesh.getVertexBuffer(VertexBuffer.ColorKind);
     const positionsBefore = mesh.getVerticesData(VertexBuffer.PositionKind);
     updateSlabs(mesh, terrain, new Uint8Array([0, 0, 0, 0, 1, 0]));
     const colors = mesh.getVerticesData(VertexBuffer.ColorKind) ?? [];
     const start = 4 * FLOATS_PER_TILE_COLOR;
     expect(Array.from(colors.slice(start, start + 4))).toEqual(Array.from(SLAB_COLOR));
     expect(mesh.getVerticesData(VertexBuffer.PositionKind)).toEqual(positionsBefore);
+    expect(mesh.getVertexBuffer(VertexBuffer.ColorKind)).toBe(bufferBefore);
     expect(scene.meshes).toHaveLength(1);
+  });
+
+  it("rejects a terrain array that does not match the mesh", () => {
+    const mesh = createTerrainMesh(
+      makeScene(),
+      buildTerrainGeometry(3, 2, terrain, new Uint8Array(6)),
+    );
+    expect(() => {
+      updateSlabs(mesh, new Uint8Array(5), new Uint8Array(5));
+    }).toThrow(RangeError);
+    expect(() => {
+      updateSlabs(mesh, new Uint8Array(7), new Uint8Array(7));
+    }).toThrow(RangeError);
   });
 });

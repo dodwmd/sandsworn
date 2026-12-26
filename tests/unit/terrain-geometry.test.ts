@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Grid } from "../../src/sim/terrain";
 import {
   SLAB_COLOR,
   TERRAIN_COLORS,
@@ -104,6 +105,12 @@ describe("buildTerrainGeometry", () => {
     });
   });
 
+  it("rejects slab codes other than 0 and 1", () => {
+    expect(() => buildTerrainGeometry(1, 1, new Uint8Array(1), new Uint8Array([2]))).toThrow(
+      RangeError,
+    );
+  });
+
   it("rejects mismatched array sizes and unknown codes", () => {
     expect(() => buildTerrainGeometry(2, 3, new Uint8Array(5), new Uint8Array(6))).toThrow(
       RangeError,
@@ -121,6 +128,11 @@ describe("buildTerrainGeometry", () => {
 });
 
 describe("buildTerrainColors", () => {
+  it("rejects a slab array whose length differs from terrain", () => {
+    expect(() => buildTerrainColors(new Uint8Array(4), new Uint8Array(3))).toThrow(RangeError);
+    expect(() => buildTerrainColors(new Uint8Array(3), new Uint8Array(4))).toThrow(RangeError);
+  });
+
   it("matches the colours in a built geometry after slabs change", () => {
     const terrain = new Uint8Array([SAND, ROCK, GLINT, SAND, ROCK, GLINT, SAND]);
     const before = new Uint8Array(7);
@@ -129,5 +141,26 @@ describe("buildTerrainColors", () => {
     const updated = buildTerrainColors(terrain, after);
     expect(updated).toEqual(buildTerrainGeometry(7, 1, terrain, after).colors);
     expect(updated).not.toEqual(g.colors);
+  });
+});
+
+describe("sim grid to colour mapping", () => {
+  const SAND_RGBA = [0.875, 0.75, 0.5, 1];
+  const ROCK_RGBA = [0.375, 0.34375, 0.3125, 1];
+  const GLINT_RGBA = [0.875, 0.5, 0.125, 1];
+  const SLAB_RGBA = [0.625, 0.65625, 0.6875, 1];
+
+  it("colours tiles by the terrain kind and slab set on a sim grid", () => {
+    const grid = new Grid(2, 2);
+    grid.setTerrain(0, 0, "sand");
+    grid.setTerrain(1, 0, "rock");
+    grid.setTerrain(0, 1, "glint");
+    grid.setTerrain(1, 1, "sand");
+    grid.setSlab(1, 1, true);
+    const g = buildTerrainGeometry(2, 2, grid.terrains, grid.slabs);
+    expect(colorOfTile(g.colors, 0)).toEqual(SAND_RGBA);
+    expect(colorOfTile(g.colors, 1)).toEqual(ROCK_RGBA);
+    expect(colorOfTile(g.colors, 2)).toEqual(GLINT_RGBA);
+    expect(colorOfTile(g.colors, 3)).toEqual(SLAB_RGBA);
   });
 });
