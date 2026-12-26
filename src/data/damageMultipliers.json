@@ -1,5 +1,5 @@
 {
   "small-arms": { "light": 1250, "heavy": 500, "fortified": 250 },
   "armour-piercing": { "light": 500, "heavy": 1250, "fortified": 750 },
-  "explosive": { "light": 800, "heavy": 1000, "fortified": 1500 }
+  "explosive": { "light": 1500, "heavy": 1000, "fortified": 2000 }
 }

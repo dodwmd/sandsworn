@@ -175,7 +175,7 @@
     "sight": 9000,
     "weapon": {
       "damage": 12,
-      "damageType": "small-arms",
+      "damageType": "explosive",
       "range": 5000,
       "cooldown": 8,
       "targets": ["ground", "structure"]

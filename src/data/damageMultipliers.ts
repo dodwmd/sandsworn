@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_DAMAGE_MULTIPLIER } from "./limits";
+import { parseOrThrow } from "./parseOrThrow";
 import { ArmourClassSchema, DamageTypeSchema } from "./schema";
 
 /*
@@ -12,8 +13,5 @@ const DamageMultipliersSchema = z.record(DamageTypeSchema, z.record(ArmourClassS
 export type DamageMultipliers = z.infer<typeof DamageMultipliersSchema>;
 
 export function loadDamageMultipliers(raw: unknown): DamageMultipliers {
-  const result = DamageMultipliersSchema.safeParse(raw);
-  if (result.success) return result.data;
-  const details = result.error.issues.map((issue) => issue.message).join("; ");
-  throw new Error(`Invalid damage multipliers: ${details}`);
+  return parseOrThrow(DamageMultipliersSchema, raw, "damage multipliers");
 }

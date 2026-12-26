@@ -3,10 +3,14 @@ import factions from "../../src/data/factions.json";
 import levels from "../../src/data/levels/level-01.json";
 import story from "../../src/data/story/level-01.json";
 import structures from "../../src/data/structures.json";
+import multipliersJson from "../../src/data/damageMultipliers.json";
 import units from "../../src/data/units.json";
+import { loadDamageMultipliers } from "../../src/data/damageMultipliers";
 import { loadGameData } from "../../src/data/loader";
 import type { UnitDef } from "../../src/data/schema";
+import { damageMultiplier } from "../../src/sim/damage";
 
+const multipliers = loadDamageMultipliers(multipliersJson);
 const shipped = loadGameData({ factions, structures, units, levels: [levels], story });
 
 /*
@@ -33,6 +37,19 @@ function index(unit: Armed): number {
   return (unit.hp * damagePerTick(unit)) / (unit.cost * unit.cost);
 }
 
+function bonus(attacker: Armed, target: UnitDef): number {
+  return damageMultiplier(multipliers, attacker.weapon.damageType, target.armour) / 1000;
+}
+
+/*
+ * Cost-for-cost strength of a over b under the Lanchester square law with the damage table
+ * applied: above 1 means a budget spent on a beats the same budget spent on b.
+ */
+function matchup(a: Armed, b: Armed): number {
+  const power = (x: Armed, y: Armed): number => x.hp * damagePerTick(x) * bonus(x, y);
+  return (power(a, b) / power(b, a)) * (b.cost / a.cost) ** 2;
+}
+
 function dominates(a: Armed, b: Armed): boolean {
   const noWorse =
     a.cost <= b.cost &&
@@ -47,6 +64,14 @@ function dominates(a: Armed, b: Armed): boolean {
     a.weapon.range > b.weapon.range ||
     a.speed > b.speed;
   return noWorse && better;
+}
+
+function beaters(target: Armed): Armed[] {
+  return combatUnits.filter((other) => other !== target && matchup(other, target) > 1);
+}
+
+function victims(attacker: Armed): Armed[] {
+  return combatUnits.filter((other) => other !== attacker && matchup(attacker, other) > 1);
 }
 
 describe("combat unit balance", () => {
@@ -67,5 +92,23 @@ describe("combat unit balance", () => {
     for (const a of combatUnits) {
       for (const b of combatUnits) expect(dominates(a, b), `${a.id} dominates ${b.id}`).toBe(false);
     }
+  });
+
+  it("has a counter for every armed unit", () => {
+    for (const unit of combatUnits)
+      expect(beaters(unit).length, `${unit.id} is countered`).toBeGreaterThan(0);
+  });
+
+  it("has no armed unit that beats every other", () => {
+    for (const unit of combatUnits) {
+      expect(victims(unit).length, `${unit.id} beats all`).toBeLessThan(combatUnits.length - 1);
+    }
+  });
+
+  it("detects a cheaper unit that is better in every stat", () => {
+    const weak = combatUnits[0];
+    const strong: Armed = { ...weak, cost: weak.cost - 1, hp: weak.hp + 1 };
+    expect(dominates(strong, weak)).toBe(true);
+    expect(dominates(weak, strong)).toBe(false);
   });
 });
