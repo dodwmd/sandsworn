@@ -53,7 +53,7 @@
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
 - [x] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
 - [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
-- [ ] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene bootstrap, loop and interpolation exist; snapshot sync into the scene pending, mapping wire owner 255 to neutral via ownerFromWire tracked in #142)
+- [ ] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene, loop and frame clock mounted by #116 in `src/render/loop.ts` and `src/render/frameClock.ts`; snapshot sync into the scene pending, mapping wire owner 255 to neutral via ownerFromWire tracked in #142)
 - [x] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts`
 
 ## Phase 4: US2 Concrete placement (P1)
@@ -88,7 +88,7 @@
 
 - [x] T057 [P] [US5] Original story JSON `src/data/story/level-01.json`
 - [x] T058 [P] [US5] Failing progress tests `tests/unit/progress.test.ts`; implement `src/game/progress.ts`
-- [ ] T059 [US5] Title, briefing, debrief screens `src/ui/screens.ts`; app state machine `src/game/app.ts` (state machine in src/game/app.ts and screens done; wiring into src/main.ts pending, #116)
+- [x] T059 [US5] Title, briefing, debrief screens `src/ui/screens.ts`; app state machine `src/game/app.ts` (screens mounted from `src/main.ts` via `src/game/bootstrap.ts` and `src/game/presenter.ts`)
 
 ## Phase 9: US7 Enemy AI (P2)
 

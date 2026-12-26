@@ -1,6 +1,5 @@
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import type { Observer } from "@babylonjs/core/Misc/observable";
 import type { Scene } from "@babylonjs/core/scene";
 import {
   applyPan,
@@ -124,12 +123,16 @@ export function dragPan(rts: RtsCamera, dx: number, dy: number): void {
   syncCamera(rts);
 }
 
-export function bindCameraInput(rts: RtsCamera, canvas: HTMLCanvasElement): () => void {
+export interface CameraInput {
+  step(seconds: number): void;
+  dispose(): void;
+}
+
+export function bindCameraInput(rts: RtsCamera, canvas: HTMLCanvasElement): CameraInput {
   const keys = createKeyTracker(window);
   const drag = createDragTracker(canvas, window);
   const edge = createEdgeTracker(canvas);
   const trackers = [keys, drag, edge];
-  const scene = rts.camera.getScene();
   const onMouseMove = (e: MouseEvent): void => {
     if (drag.current()) dragPan(rts, e.movementX, e.movementY);
   };
@@ -137,10 +140,6 @@ export function bindCameraInput(rts: RtsCamera, canvas: HTMLCanvasElement): () =
     e.preventDefault();
     zoomByWheel(rts, wheelPixels(e.deltaY, e.deltaMode));
   };
-  const frame: Observer<Scene> = scene.onBeforeRenderObservable.add(() => {
-    const seconds = scene.getEngine().getDeltaTime() / 1000;
-    stepCamera(rts, keys.current(), seconds, drag.current() ? NO_PAN : edge.current());
-  });
   const listeners = [
     ...trackers.flatMap((tracker) => tracker.listeners),
     listen(window, "blur", () => {
@@ -150,8 +149,15 @@ export function bindCameraInput(rts: RtsCamera, canvas: HTMLCanvasElement): () =
     listen(canvas, "wheel", onWheel, { passive: false }),
   ];
   const unregister = registerListeners(listeners);
-  return () => {
-    scene.onBeforeRenderObservable.remove(frame);
-    unregister();
+  let disposed = false;
+  return {
+    step(seconds) {
+      if (disposed) return;
+      stepCamera(rts, keys.current(), seconds, drag.current() ? NO_PAN : edge.current());
+    },
+    dispose() {
+      disposed = true;
+      unregister();
+    },
   };
 }

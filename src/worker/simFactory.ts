@@ -1,10 +1,6 @@
-import factions from "../data/factions.json";
-import level01 from "../data/levels/level-01.json";
+import { rawGameContent } from "../data/content";
 import { loadGameData, type GameData } from "../data/loader";
 import type { LevelDef } from "../data/schema";
-import story01 from "../data/story/level-01.json";
-import structures from "../data/structures.json";
-import units from "../data/units.json";
 import type { InitMessage } from "../game/protocol";
 import { Sim } from "../sim/tick";
 import { createWorld, type Player } from "../sim/world";
@@ -12,7 +8,7 @@ import { createWorld, type Player } from "../sim/world";
 let content: GameData | undefined;
 
 function gameData(): GameData {
-  content ??= loadGameData({ factions, structures, units, levels: [level01], story: story01 });
+  content ??= loadGameData(rawGameContent);
   return content;
 }
 
