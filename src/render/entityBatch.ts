@@ -43,7 +43,6 @@ export function createBatch(scene: Scene, name: string, kind: MeshKind): EntityB
   data.normals = spec.normals;
   data.indices = spec.indices;
   data.applyToMesh(mesh, true);
-  mesh.alwaysSelectAsActiveMesh = true;
   const batch: EntityBatch = {
     mesh,
     capacity: 0,
@@ -83,4 +82,5 @@ export function commitBatch(batch: EntityBatch, count: number): void {
   batch.mesh.isVisible = count > 0;
   batch.mesh.thinInstanceBufferUpdated("matrix");
   batch.mesh.thinInstanceBufferUpdated(VertexBuffer.ColorInstanceKind);
+  if (count > 0) batch.mesh.thinInstanceRefreshBoundingInfo();
 }

@@ -1,97 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Scene } from "@babylonjs/core/scene";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { RenderEntities } from "../../src/render/entityLayer";
+import { meshSpec, ownerColor } from "../../src/render/meshes";
 import {
-  createEntityLayer,
-  type EntityLayer,
-  type RenderEntities,
-} from "../../src/render/entityLayer";
-import {
-  bakeWalkCycle,
-  bakeWalkNormals,
-  frameAt,
-  WALK_FRAME_COUNT,
-} from "../../src/render/infantry";
-import { meshSpec, ownerColor, type MeshKind } from "../../src/render/meshes";
+  byName,
+  COLOR_STRIDE,
+  colorBuffer,
+  disposeHarness,
+  entities,
+  meshes,
+  normalsOf,
+  positionsOf,
+  setup,
+  translationOf,
+} from "./support/entityLayerHarness";
 
-const KINDS: readonly MeshKind[] = ["infantry", "tank", "refinery"];
-const kindOf = (index: number): MeshKind => KINDS[index] ?? "infantry";
-const WALK_TILES_PER_TICK = 0.125;
-const COLOR_STRIDE = 4;
-
-const engines: NullEngine[] = [];
-const layers: EntityLayer[] = [];
-
-function makeScene(): Scene {
-  const engine = new NullEngine();
-  engines.push(engine);
-  return new Scene(engine);
-}
-
-function setup(): { scene: Scene; layer: EntityLayer } {
-  const scene = makeScene();
-  const layer = createEntityLayer(scene, kindOf);
-  layers.push(layer);
-  return { scene, layer };
-}
-
-function entities(
-  rows: readonly (readonly [number, number, number, number, number, boolean])[],
-): RenderEntities {
-  return {
-    id: rows.map((r) => r[0]),
-    x: rows.map((r) => r[1]),
-    y: rows.map((r) => r[2]),
-    owner: rows.map((r) => r[3]),
-    kind: rows.map((r) => r[4]),
-    moving: rows.map((r) => r[5]),
-  };
-}
-
-function meshes(scene: Scene): Mesh[] {
-  return scene.meshes.filter((m) => m instanceof Mesh);
-}
-
-function instanceData(mesh: Mesh, kind: string): Float32Array {
-  const data = mesh.getVertexBuffer(kind)?.getData();
-  if (!(data instanceof Float32Array)) throw new Error(`no instance data for ${kind}`);
-  return data;
-}
-
-function translationOf(mesh: Mesh, index: number): number[] {
-  const matrix = mesh.thinInstanceGetWorldMatrices().at(index);
-  if (!matrix) throw new Error(`no instance ${String(index)}`);
-  return Array.from(matrix.asArray().slice(12, 15));
-}
-
-function colorBuffer(mesh: Mesh): Float32Array {
-  return instanceData(mesh, VertexBuffer.ColorInstanceKind);
-}
-
-function positionsOf(mesh: Mesh): Float32Array {
-  return Float32Array.from(mesh.getVerticesData(VertexBuffer.PositionKind) ?? []);
-}
-
-function normalsOf(mesh: Mesh): Float32Array {
-  return Float32Array.from(mesh.getVerticesData(VertexBuffer.NormalKind) ?? []);
-}
-
-function byName(scene: Scene, prefix: string): Mesh {
-  const found = meshes(scene).find((m) => m.name === prefix);
-  if (!found) throw new Error(`no mesh ${prefix}`);
-  return found;
-}
-
-afterEach(() => {
-  layers.splice(0).forEach((l) => {
-    l.dispose();
-  });
-  engines.splice(0).forEach((e) => {
-    e.dispose();
-  });
-});
+afterEach(disposeHarness);
 
 describe("entity layer source meshes", () => {
   it("builds one source mesh per kind from meshSpec and instances the entities", () => {
@@ -203,18 +127,6 @@ describe("entity layer lifecycle", () => {
     expect(translationOf(tank, 0)).toEqual([5, 0, 6]);
   });
 
-  it("applies the walk frame to a walking mesh rebuilt after dispose", () => {
-    const { scene, layer } = setup();
-    const walker = [1, 4, 9, 0, 0, true] as const;
-    layer.sync(entities([walker]), 3);
-    layer.dispose();
-    layer.sync(entities([walker]), 3);
-    const frame = frameAt(3, WALK_TILES_PER_TICK, WALK_FRAME_COUNT);
-    expect(Array.from(positionsOf(byName(scene, "entity-infantry")))).toEqual(
-      Array.from(bakeWalkCycle(WALK_FRAME_COUNT)[frame] ?? []),
-    );
-  });
-
   it("grows the instance buffers and never shrinks them below the live count", () => {
     const { scene, layer } = setup();
     const many = (n: number): RenderEntities =>
@@ -251,59 +163,5 @@ describe("entity layer lifecycle", () => {
     );
     layer.dispose();
     expect(meshes(scene)).toHaveLength(0);
-  });
-});
-
-describe("infantry walk cycle", () => {
-  const walker = [1, 4, 9, 0, 0, true] as const;
-  const stander = [2, 7, 3, 1, 0, false] as const;
-
-  it("applies the baked frame chosen by frameAt to moving infantry", () => {
-    const { scene, layer } = setup();
-    const tick = 3;
-    const frame = frameAt(tick, WALK_TILES_PER_TICK, WALK_FRAME_COUNT);
-    expect(frame).not.toBe(0);
-    layer.sync(entities([walker]), tick);
-    const walking = byName(scene, "entity-infantry");
-    expect(Array.from(positionsOf(walking))).toEqual(
-      Array.from(bakeWalkCycle(WALK_FRAME_COUNT)[frame] ?? []),
-    );
-    expect(Array.from(normalsOf(walking))).toEqual(
-      Array.from(bakeWalkNormals(WALK_FRAME_COUNT)[frame] ?? []),
-    );
-  });
-
-  it("changes frame as ticks advance", () => {
-    const { scene, layer } = setup();
-    layer.sync(entities([walker]), 2);
-    const before = positionsOf(byName(scene, "entity-infantry"));
-    layer.sync(entities([walker]), 3);
-    expect(positionsOf(byName(scene, "entity-infantry"))).not.toEqual(before);
-  });
-
-  it("keeps standing infantry in the rest pose while others walk", () => {
-    const { scene, layer } = setup();
-    layer.sync(entities([walker, stander]), 3);
-    const walking = byName(scene, "entity-infantry");
-    const standing = byName(scene, "entity-infantry-idle");
-    expect(walking.thinInstanceCount).toBe(1);
-    expect(standing.thinInstanceCount).toBe(1);
-    expect(translationOf(standing, 0)).toEqual([7, 0, 3]);
-    expect(Array.from(positionsOf(standing))).toEqual(Array.from(meshSpec("infantry").positions));
-    expect(positionsOf(walking)).not.toEqual(positionsOf(standing));
-    for (const tick of [4, 5, 6, 7]) layer.sync(entities([walker, stander]), tick);
-    expect(Array.from(positionsOf(standing))).toEqual(Array.from(meshSpec("infantry").positions));
-    expect(Array.from(normalsOf(standing))).toEqual(Array.from(meshSpec("infantry").normals));
-  });
-
-  it("never animates non-infantry kinds", () => {
-    const { scene, layer } = setup();
-    const moving = [3, 2, 2, 0, 1, true] as const;
-    layer.sync(entities([moving]), 3);
-    const tank = byName(scene, "entity-tank");
-    const first = positionsOf(tank);
-    layer.sync(entities([moving]), 6);
-    expect(positionsOf(tank)).toEqual(first);
-    expect(Array.from(first)).toEqual(Array.from(meshSpec("tank").positions));
   });
 });

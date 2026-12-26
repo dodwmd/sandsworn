@@ -43,16 +43,24 @@ function assertAligned(entities: RenderEntities): void {
   }
 }
 
-function countByKey(
+interface Group {
+  readonly kind: MeshKind;
+  count: number;
+}
+
+function groupByKey(
   entities: RenderEntities,
   keyAt: (index: number) => string,
-): Map<string, number> {
-  const counts = new Map<string, number>();
+  kindAt: (index: number) => MeshKind,
+): Map<string, Group> {
+  const groups = new Map<string, Group>();
   for (let i = 0; i < entities.id.length; i++) {
     const key = keyAt(i);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    const group = groups.get(key) ?? { kind: kindAt(i), count: 0 };
+    group.count++;
+    groups.set(key, group);
   }
-  return counts;
+  return groups;
 }
 
 /**
@@ -78,41 +86,49 @@ export function createEntityLayer(
   const batches = new Map<string, EntityBatch>();
   const animate = createWalkAnimator();
 
-  function batchFor(key: string): EntityBatch {
+  function batchFor(key: string, kind: MeshKind): EntityBatch {
     const existing = batches.get(key);
     if (existing) return existing;
-    const kind = key === WALKING || key === STANDING ? "infantry" : (key as MeshKind);
     const created = createBatch(scene, `entity-${key}`, kind);
     batches.set(key, created);
     return created;
   }
 
+  function reserveTargets(groups: Map<string, Group>): Map<string, EntityBatch> {
+    const targets = new Map<string, EntityBatch>();
+    for (const [key, group] of groups) {
+      const batch = batchFor(key, group.kind);
+      reserve(batch, group.count);
+      targets.set(key, batch);
+    }
+    return targets;
+  }
+
   function writeEntities(
     entities: RenderEntities,
     keyAt: (index: number) => string,
-    counts: Map<string, number>,
+    targets: Map<string, EntityBatch>,
   ): void {
     const cursors = new Map<string, number>();
     for (let i = 0; i < entities.id.length; i++) {
       const key = keyAt(i);
+      const batch = targets.get(key);
+      if (!batch) continue;
       const slot = cursors.get(key) ?? 0;
       cursors.set(key, slot + 1);
-      const batch = batchFor(key);
       placeInstance(batch, slot, entities.x[i], entities.y[i]);
       tintInstance(batch, slot, entities.owner[i]);
-    }
-    for (const [key, batch] of batches) {
-      commitBatch(batch, counts.get(key) ?? 0);
     }
   }
 
   return {
     sync(entities, tick) {
       assertAligned(entities);
-      const keyAt = (i: number): string => batchKey(kindOf(entities.kind[i]), entities.moving[i]);
-      const counts = countByKey(entities, keyAt);
-      for (const [key, count] of counts) reserve(batchFor(key), count);
-      writeEntities(entities, keyAt, counts);
+      const kindAt = (i: number): MeshKind => kindOf(entities.kind[i]);
+      const keyAt = (i: number): string => batchKey(kindAt(i), entities.moving[i]);
+      const groups = groupByKey(entities, keyAt, kindAt);
+      writeEntities(entities, keyAt, reserveTargets(groups));
+      for (const [key, batch] of batches) commitBatch(batch, groups.get(key)?.count ?? 0);
       const walking = batches.get(WALKING);
       if (walking) animate(walking, tick);
     },
