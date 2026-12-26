@@ -65,10 +65,10 @@ describe("untrusted payloads", () => {
 
   it("still applies and logs valid commands in the same tick as bad ones", () => {
     const { sim, mine } = makeSim();
-    sim.submit({ type: "fly" } as unknown as Command, 0);
+    sim.submit({ type: "fly" }, 0);
     sim.submit({ type: "stop", unitIds: [mine] }, 0);
-    sim.submit({ type: "toString" } as unknown as Command, 0);
-    sim.submit({ type: "stop" } as unknown as Command, 0);
+    sim.submit({ type: "toString" }, 0);
+    sim.submit({ type: "stop" }, 0);
     expect(sim.step().map((e) => e.type)).toEqual([
       "commandRejected",
       "commandRejected",
@@ -114,7 +114,7 @@ describe("uncopyable payloads", () => {
 
   it("keeps applying later commands after a malformed one", () => {
     const { sim, mine } = makeSim();
-    sim.submit({ type: "stop", unitIds: [Symbol("id")] } as unknown as Command, 0);
+    sim.submit({ type: "stop", unitIds: [Symbol("id")] }, 0);
     sim.submit({ type: "stop", unitIds: [mine] }, 0);
     expect(sim.step()).toEqual([
       { type: "commandRejected", reason: "malformedCommand", player: 0 },
@@ -129,7 +129,7 @@ describe("replay log content", () => {
     const cyclic: Record<string, unknown> = { type: "move", unitIds: [mine], x: 1, y: 2 };
     cyclic.self = cyclic;
     cyclic.when = new Date(0);
-    sim.submit(cyclic as unknown as Command, 0);
+    sim.submit(cyclic, 0);
     sim.step();
     expect(sim.log[0].command).toEqual({ type: "move", unitIds: [mine], x: 1, y: 2 });
     expect(JSON.parse(JSON.stringify(sim.log))).toEqual(sim.log);
@@ -154,7 +154,7 @@ describe("replay log content", () => {
         y: counted("y", 2),
       },
     );
-    sim.submit(command as Command, 0);
+    sim.submit(command, 0);
     sim.step();
     expect(reads).toEqual({ type: 1, unitIds: 1, x: 1, y: 1 });
   });
