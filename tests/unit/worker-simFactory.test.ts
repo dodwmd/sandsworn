@@ -2,12 +2,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LevelDef } from "../../src/data/schema";
 import type * as LoaderModule from "../../src/data/loader";
 import structures from "../../src/data/structures.json";
+import { rawGameContent } from "../../src/data/content";
+import { loadGameData } from "../../src/data/loader";
 import { ONE } from "../../src/sim/fixed";
 import { Rng } from "../../src/sim/rng";
 import { spawnEntity } from "../../src/sim/world";
 import { SimHost } from "../../src/worker/host";
+import { requireLevel } from "./support/shippedData";
 import { recordingPort } from "./support/workerFixtures";
 import { createSimFromInit, createSimFromLevel } from "../../src/worker/simFactory";
+
+function shippedLevel(): LevelDef {
+  return requireLevel(loadGameData(rawGameContent), "level-01");
+}
 
 describe("createSimFromInit", () => {
   it("builds a world sized from the level with one player per faction", () => {
@@ -54,10 +61,11 @@ describe("createSimFromInit", () => {
 
   it("copies the level tiles into the grid", () => {
     const level = {
+      ...shippedLevel(),
       id: "tiny",
       startingSupplies: 0,
       map: { width: 2, height: 1, tiles: ["sand", "rock"] },
-    } as LevelDef;
+    } satisfies LevelDef;
     const sim = createSimFromLevel(
       { type: "init", level: "tiny", factions: ["a"], seed: 1 },
       level,

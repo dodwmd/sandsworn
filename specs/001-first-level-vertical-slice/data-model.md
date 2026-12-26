@@ -6,7 +6,7 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
 
 - **FactionDef**: `id`, `name`, `description`, `playStyle`, `color`, `structures: id[]`, `units: id[]`, `modifiers` (e.g. build speed, harvest rate), `specialAbility?`.
 - **StructureDef**: `id`, `name`, `footprint {w,h}`, `cost`, `buildTime`, `hp`, `sight`, `power` (+produce / -consume), `requires: id[]`, `function` (`yard|power|refinery|barracks|factory|airpad|turret|special`), `produces: unitId[]`, `weapon?`, `factionOnly?`.
-- **UnitDef**: `id`, `name`, `class` (`infantry|vehicle|harvester|air|worm`), `cost`, `buildTime`, `hp`, `speed`, `sight`, `weapon?`, `harvest? {capacity, rate}`, `lift? {capacity}`, `wyrm? {roamSpeed, huntSpeed, huntRange, devourRange, roamRadius}` (present iff `class` is `worm`), `producedBy`.
+- **UnitDef**: `id`, `name`, `class` (`infantry|vehicle|harvester|air|worm`), `cost`, `buildTime`, `hp`, `speed`, `sight`, `weapon?`, `harvest? {capacity, rate}`, `lift? {capacity}`, `wyrm? {roamSpeed, huntSpeed, huntRange, devourRange, roamRadius, devourCooldown}` (present iff `class` is `worm`), `producedBy`.
 - **WeaponDef**: `damage`, `range`, `cooldown`, `targets: (ground|air|structure)[]` (non-empty, no duplicates; a weapon may list several).
 - **LevelDef**: `id`, `name`, `map {width,height,tiles|generator+seed}`, `playerStart {x,y}`, `startingSupplies`, `enemy {faction, start, buildOrder, waves, waveGraceTicks?}`, `glintFields`, `wyrms {count, spawn, params}`, `winCondition`, `loseCondition`, `storyRefs`.
 - **StoryBeat**: `id`, `levelId`, `factionId`, `kind` (`briefing|debrief-win|debrief-lose`), `title`, `paragraphs[]`, `speaker?`.
@@ -21,7 +21,7 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
   - `x,y` are 16.16 fixed-point tile coordinates of the entity's top-left tile: write `fromInt(tile)`, read `toInt(store.x[id])` (`src/sim/fixed.ts`). Rally points and command `x`,`y` are whole tiles.
   - `def` is an index into one table built by `createDefLookup` (`src/sim/defs.ts`): every structure in `structures.json` order first (0 to S-1), then every unit in `units.json` order (S to S+U-1). `structureAt(index)` and `unitAt(index)` answer for their own range only; `structure(id).index` and `unit(id).index` give the index. Every system (production, movement, economy) uses this one lookup; no system may number definitions another way.
 - **Wyrm entity**: `id`, `x,y`, `state` (`roam|hunt|surface|submerge`), `targetId?`, `timer`.
-- **Vibration map**: per-tile intensity with decay.
+- **Vibration map**: per-tile intensity with decay; a hashed `World` field (`world.vibration`), written each tick by the emitter system (moving ground units on sand add `rules.moveVibration`).
 - **Storm**: `id`, `warnTicks`, `startTick`, `dir`, `speed`, `width`, `damage`.
 - **Visibility**: per-player `Uint8Array` (0 hidden, 1 explored, 2 visible).
 - **Event**: tagged union on `type`: `wyrmWarning{x,y}|unitDevoured{id}|structureDestroyed{id}|buildComplete{id}|victory{player}|defeat{player}|commandRejected{reason,player}`, consumed by render/UI.

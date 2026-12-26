@@ -5,6 +5,7 @@ import type { World } from "./world";
 import { moveWyrm } from "./wyrmMove";
 import { wyrmParamsOf, type WyrmParams, type WyrmTable } from "./wyrmParams";
 import { devourNearest } from "./wyrmPrey";
+import { warnOfHunt } from "./wyrmWarning";
 
 function peakNear(
   world: World,
@@ -16,17 +17,26 @@ function peakNear(
   return vibration.strongestWithin(toInt(x[id]), toInt(y[id]), params.huntRange);
 }
 
-function createWyrmSystem(table: WyrmTable, vibration: Vibration): System {
+function devourWhenReady(world: World, table: WyrmTable, id: number, params: WyrmParams): void {
+  const { cooldown } = world.store;
+  if (cooldown[id] > 0) cooldown[id]--;
+  if (cooldown[id] === 0 && devourNearest(world, table, id, params.devourRange)) {
+    cooldown[id] = params.devourCooldown;
+  }
+}
+
+function createWyrmSystem(table: WyrmTable, warningRange: number): System {
   return (world) => {
     for (const id of world.store.alive()) {
       const params = wyrmParamsOf(table, world.store.def[id]);
       if (params === null) continue;
-      devourNearest(world, table, id, params.devourRange);
-      moveWyrm(world, id, params, peakNear(world, id, params, vibration));
+      devourWhenReady(world, table, id, params);
+      moveWyrm(world, id, params, peakNear(world, id, params, world.vibration));
+      warnOfHunt(world, id, warningRange);
     }
   };
 }
 
-export function installWyrms(sim: Sim, table: WyrmTable, vibration: Vibration): void {
-  sim.systems.push(createWyrmSystem(table, vibration));
+export function installWyrms(sim: Sim, table: WyrmTable, warningRange: number): void {
+  sim.systems.push(createWyrmSystem(table, warningRange));
 }

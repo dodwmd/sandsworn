@@ -48,8 +48,8 @@ describe("wyrm behavior", () => {
   });
 
   it("rejects a wyrm block without a devourCooldown", () => {
-    const { devourCooldown, ...wyrm } = wyrmUnit.wyrm as NonNullable<UnitDef["wyrm"]>;
-    expect(devourCooldown).toBe(100);
+    const wyrm: object = { ...wyrmUnit.wyrm };
+    Reflect.deleteProperty(wyrm, "devourCooldown");
     expect(failingPaths({ ...wyrmUnit, wyrm })).toContain("wyrm.devourCooldown");
   });
 

@@ -110,7 +110,8 @@
       "huntSpeed": 900,
       "huntRange": 20000,
       "devourRange": 1500,
-      "roamRadius": 8000
+      "roamRadius": 8000,
+      "devourCooldown": 100
     },
     "producedBy": []
   },

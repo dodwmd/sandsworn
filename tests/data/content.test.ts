@@ -178,6 +178,7 @@ describe("structures.json and units.json through loadGameData", () => {
       huntRange: 20000,
       devourRange: 1500,
       roamRadius: 8000,
+      devourCooldown: 100,
     });
   });
 

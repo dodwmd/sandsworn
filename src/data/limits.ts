@@ -8,3 +8,5 @@ export const MAX_WYRM_HUNT_RANGE = 100_000;
 export const MAX_WYRM_DEVOUR_RANGE = 10_000;
 export const MIN_WYRM_ROAM_RADIUS = 1000;
 export const MAX_WYRM_ROAM_RADIUS = 100_000;
+export const MAX_WYRM_DEVOUR_COOLDOWN = 12_000;
+export const MAX_MOVE_VIBRATION = 255;

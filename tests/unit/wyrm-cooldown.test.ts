@@ -7,7 +7,7 @@ function devouredCount(events: readonly SimEvent[]): number {
 }
 
 function clusteredRig(devourCooldown: number, preyCount: number): Rig {
-  const result = rig(1, undefined, { ...fixtureBehavior, devourCooldown });
+  const result = rig(1, undefined, { ...fixtureBehavior, devourCooldown, roamRadius: 0 });
   spawnWyrm(result.sim, 5, 5);
   for (let i = 0; i < preyCount; i++) spawnPrey(result.sim, 5, 6);
   return result;
@@ -31,7 +31,7 @@ describe("wyrm devour cooldown", () => {
   });
 
   it("does not spend the cooldown when nothing is devoured", () => {
-    const { sim } = rig(1, undefined, { ...fixtureBehavior, devourCooldown: 10 });
+    const { sim } = rig(1, undefined, { ...fixtureBehavior, devourCooldown: 10, roamRadius: 0 });
     spawnWyrm(sim, 5, 5);
     for (let i = 0; i < 5; i++) sim.step();
     spawnPrey(sim, 5, 6);
