@@ -10,18 +10,18 @@ function phaseSign(limb: InfantryLimb): number {
   return limb.role === "leg" ? -limb.side : limb.side;
 }
 
-function swingVertex(
-  frame: Float32Array,
-  vertex: number,
-  pivotHeight: number,
-  angle: number,
-): void {
-  const yIndex = vertex * FLOATS_PER_VERTEX + 1;
-  const zIndex = yIndex + 1;
-  const dy = (frame[yIndex] ?? 0) - pivotHeight;
-  const z = frame[zIndex] ?? 0;
-  frame[yIndex] = pivotHeight + dy * Math.cos(angle) - z * Math.sin(angle);
-  frame[zIndex] = dy * Math.sin(angle) + z * Math.cos(angle);
+function swingVertices(vertices: Float32Array, pivotHeight: number, angle: number): void {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  let y = 0;
+  for (const [i, value] of vertices.entries()) {
+    const component = i % FLOATS_PER_VERTEX;
+    if (component === 1) y = value;
+    if (component !== 2) continue;
+    const dy = y - pivotHeight;
+    vertices[i - 1] = pivotHeight + dy * cos - value * sin;
+    vertices[i] = dy * sin + value * cos;
+  }
 }
 
 function poseFrame(base: Float32Array, phase: number, pivotOrigin: boolean): Float32Array {
@@ -29,9 +29,9 @@ function poseFrame(base: Float32Array, phase: number, pivotOrigin: boolean): Flo
   const swing = Math.sin(phase) * SWING_RADIANS;
   for (const limb of INFANTRY_LIMBS) {
     const pivot = pivotOrigin ? 0 : limb.pivotHeight;
-    for (let v = 0; v < VERTICES_PER_BOX; v++) {
-      swingVertex(frame, limb.firstVertex + v, pivot, swing * phaseSign(limb));
-    }
+    const start = limb.firstVertex * FLOATS_PER_VERTEX;
+    const limbVertices = frame.subarray(start, start + VERTICES_PER_BOX * FLOATS_PER_VERTEX);
+    swingVertices(limbVertices, pivot, swing * phaseSign(limb));
   }
   return frame;
 }

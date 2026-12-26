@@ -40,6 +40,10 @@ export interface BoundingBox {
   readonly max: Vec3;
 }
 
+type Axis = 0 | 1 | 2;
+const AXES: readonly Axis[] = [0, 1, 2];
+const NEXT_AXIS: Record<Axis, Axis> = { 0: 1, 1: 2, 2: 0 };
+
 type Box = readonly [number, number, number, number, number, number];
 
 export const NEUTRAL_OWNER = -1;
@@ -159,17 +163,20 @@ function boxesFor(kind: MeshKind, footprint: Footprint): readonly Box[] {
   return STRUCTURE_BOXES[kind].map((box) => scaleToFootprint(box, footprint));
 }
 
-function faceCorner(box: Box, axis: number, side: number, corner: readonly [number, number]): Vec3 {
+function faceCorner(box: Box, axis: Axis, side: number, corner: readonly [number, number]): Vec3 {
+  const low: Vec3 = [box[0], box[1], box[2]];
+  const high: Vec3 = [box[3], box[4], box[5]];
+  const pick = (a: Axis, useHigh: boolean): number => (useHigh ? high : low)[a];
+  const u = NEXT_AXIS[axis];
+  const v = NEXT_AXIS[u];
   const point: [number, number, number] = [0, 0, 0];
-  const u = (axis + 1) % 3;
-  const v = (axis + 2) % 3;
-  point[axis] = box[side === 1 ? axis + 3 : axis] ?? 0;
-  point[u] = box[corner[0] === 1 ? u + 3 : u] ?? 0;
-  point[v] = box[corner[1] === 1 ? v + 3 : v] ?? 0;
+  point[axis] = pick(axis, side === 1);
+  point[u] = pick(u, corner[0] === 1);
+  point[v] = pick(v, corner[1] === 1);
   return point;
 }
 
-function appendFace(box: Box, axis: number, side: number, out: MeshBuffers): void {
+function appendFace(box: Box, axis: Axis, side: number, out: MeshBuffers): void {
   const corners = side === 1 ? CORNER_ORDER : [...CORNER_ORDER].reverse();
   const first = out.positions.length / 3;
   const normal: [number, number, number] = [0, 0, 0];
@@ -188,7 +195,7 @@ interface MeshBuffers {
 }
 
 function appendBox(box: Box, out: MeshBuffers): void {
-  for (let axis = 0; axis < 3; axis++) {
+  for (const axis of AXES) {
     appendFace(box, axis, 0, out);
     appendFace(box, axis, 1, out);
   }
@@ -204,16 +211,22 @@ export function meshSpec(kind: MeshKind, footprint: Footprint = DEFAULT_FOOTPRIN
   };
 }
 
-export function boundingBox(positions: Float32Array): BoundingBox {
-  const min: [number, number, number] = [Infinity, Infinity, Infinity];
-  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < positions.length; i++) {
-    const axis = i % 3;
-    const value = positions[i] ?? 0;
-    min[axis] = Math.min(min[axis] ?? value, value);
-    max[axis] = Math.max(max[axis] ?? value, value);
+function axisExtent(positions: Float32Array, axis: Axis): readonly [number, number] {
+  let low = Infinity;
+  let high = -Infinity;
+  for (const [i, value] of positions.entries()) {
+    if (i % 3 !== axis) continue;
+    low = Math.min(low, value);
+    high = Math.max(high, value);
   }
-  return { min, max };
+  return [low, high];
+}
+
+export function boundingBox(positions: Float32Array): BoundingBox {
+  const [minX, maxX] = axisExtent(positions, 0);
+  const [minY, maxY] = axisExtent(positions, 1);
+  const [minZ, maxZ] = axisExtent(positions, 2);
+  return { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] };
 }
 
 export function ownerColor(owner: number): Rgb {
