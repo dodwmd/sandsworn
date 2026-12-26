@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EXPLORED, Fog, HIDDEN, VISIBLE, type FogState } from "../../src/sim/fog";
+import { EXPLORED, HIDDEN, VISIBLE, type FogState } from "../../src/shared/fogState";
+import { Fog } from "../../src/sim/fog";
 
 const snapshot = (fog: Fog, player: number, width: number, height: number): FogState[] =>
   Array.from({ length: width * height }, (_, i) =>

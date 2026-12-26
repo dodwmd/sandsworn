@@ -1,6 +1,4 @@
-import { EXPLORED, HIDDEN, VISIBLE, type FogState } from "../shared/fogState";
-
-export { EXPLORED, HIDDEN, VISIBLE, type FogState };
+import { HIDDEN, VISIBLE, EXPLORED, type FogState } from "../shared/fogState";
 
 export interface Viewer {
   x: number;

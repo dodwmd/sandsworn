@@ -14,7 +14,7 @@ function optionalTsFiles(dir: string): string[] {
   return existsSync(dir) ? tsFiles(dir) : [];
 }
 
-describe("sim and ai import boundaries", () => {
+describe("sim, ai and shared purity", () => {
   const forbiddenImport = /from\s+["'](@babylonjs|.*\/(render|ui|game|worker)\/)/;
   const browserGlobals = /\b(document|window|localStorage)\./;
   const nondeterminism = /Math\.random|Date\.now/;
@@ -24,14 +24,17 @@ describe("sim and ai import boundaries", () => {
     expect(tsFiles("src/sim").length).toBeGreaterThan(0);
   });
 
-  it.each(["src/sim", "src/ai"])("%s has no render, ui, DOM or clock dependencies", (dir) => {
-    for (const file of optionalTsFiles(dir)) {
-      const source = readFileSync(file, "utf8");
-      expect(forbiddenImport.test(source), file).toBe(false);
-      expect(browserGlobals.test(source), file).toBe(false);
-      expect(nondeterminism.test(source), file).toBe(false);
-    }
-  });
+  it.each(["src/sim", "src/ai", "src/shared"])(
+    "%s has no render, ui, DOM or clock dependencies",
+    (dir) => {
+      for (const file of optionalTsFiles(dir)) {
+        const source = readFileSync(file, "utf8");
+        expect(forbiddenImport.test(source), file).toBe(false);
+        expect(browserGlobals.test(source), file).toBe(false);
+        expect(nondeterminism.test(source), file).toBe(false);
+      }
+    },
+  );
 });
 
 describe("src/shared is a neutral layer", () => {
