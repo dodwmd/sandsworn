@@ -35,7 +35,7 @@ describe("levels", () => {
       patchLevelMap(data, { width: 5, height: 5, tiles: ["rock", ...lonelyGlint.slice(1)] });
       patch(data.levels, 0, {
         enemy: { faction: "ember", start: { x: 4, y: 4 }, buildOrder: [], waves: [] },
-        wyrms: { count: 0, spawn: [], params: {} },
+        wyrms: { count: 0, spawn: [], params: { warningRange: 12000 } },
         glintFields: [{ x, y, radius: 1, amount: 1 }],
       });
       return data;
@@ -72,7 +72,7 @@ describe("levels", () => {
       });
       patch(data.levels, 0, {
         enemy: { faction: "ember", start: { x: 5, y: 2 }, buildOrder: [], waves: [] },
-        wyrms: { count: 0, spawn: [], params: {} },
+        wyrms: { count: 0, spawn: [], params: { warningRange: 12000 } },
         glintFields: [{ x, y, radius: 1, amount: 1 }],
       });
       return data;
@@ -138,7 +138,7 @@ describe("levels", () => {
             { x: 1, y: 1 },
             { x: 99, y: 99 },
           ],
-          params: {},
+          params: { warningRange: 12000 },
         },
       },
     ],

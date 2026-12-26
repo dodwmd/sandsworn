@@ -14,7 +14,7 @@
  * - dir:                whole degrees, 0-359
  * - modifiers:          integer per-mille (1100 = 110%, 1000 = 100%)
  * - wyrm.* (unit def):  ranges and radius in thousandths of a tile, speeds in thousandths of a tile per tick
- * - wyrms.params:       warningRange in thousandths of a tile
+ * - wyrms.params:       warningRange (required) in thousandths of a tile, 1000 to 100000
  * - cost, hp, damage, power: whole numbers
  */
 import { z } from "zod";
@@ -24,10 +24,12 @@ import {
   MAX_BUILD_TIME,
   MAX_COST,
   MAX_HP,
+  MAX_WARNING_RANGE,
   MAX_WYRM_DEVOUR_RANGE,
   MAX_WYRM_HUNT_RANGE,
   MAX_WYRM_ROAM_RADIUS,
   MAX_WYRM_SPEED,
+  MIN_WARNING_RANGE,
   MIN_WYRM_HUNT_RANGE,
   MIN_WYRM_ROAM_RADIUS,
 } from "./limits";
@@ -174,7 +176,9 @@ const GlintFieldSchema = z.strictObject({ x: count, y: count, radius: positive, 
 const WyrmsDefSchema = z.strictObject({
   count,
   spawn: z.array(point),
-  params: perMilleRecord,
+  params: z.strictObject({
+    warningRange: signedInt.min(MIN_WARNING_RANGE).max(MAX_WARNING_RANGE),
+  }),
 });
 
 const WinConditionSchema = z.enum(["destroy-all-enemy-structures"]);

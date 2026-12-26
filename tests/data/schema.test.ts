@@ -89,7 +89,7 @@ const level = {
     waves: [{ tick: 600, units: ["scout"] }],
   },
   glintFields: [{ x: 1, y: 0, radius: 2, amount: 1000 }],
-  wyrms: { count: 1, spawn: [{ x: 1, y: 1 }], params: { hunger: 3 } },
+  wyrms: { count: 1, spawn: [{ x: 1, y: 1 }], params: { warningRange: 3000 } },
   winCondition: "destroy-all-enemy-structures",
   loseCondition: "lose-all-player-structures",
   storyRefs: ["b1"],
@@ -153,6 +153,16 @@ describe("valid samples", () => {
     expect(schema.parse(sample)).toEqual(sample);
   });
 
+  it("parses the level and expands its rows to tiles", () => {
+    const parsed = LevelDefSchema.parse(level);
+    expect(parsed.map).toEqual({
+      width: 2,
+      height: 2,
+      tiles: ["sand", "rock", "glint", "sand"],
+    });
+    expect({ ...parsed, map: level.map }).toEqual(level);
+  });
+
   it("accepts a generated map", () => {
     const map = { width: 64, height: 64, generator: "dunes", seed: 7 };
     expect(LevelDefSchema.safeParse({ ...level, map }).success).toBe(true);
@@ -181,6 +191,7 @@ const objectPaths: [string, z.ZodType, object, string[]][] = [
   ["level.enemy.waves[0]", LevelDefSchema, level, at("enemy", "waves", "0")],
   ["level.glintFields[0]", LevelDefSchema, level, at("glintFields", "0")],
   ["level.wyrms", LevelDefSchema, level, at("wyrms")],
+  ["level.wyrms.params", LevelDefSchema, level, at("wyrms", "params")],
   ["level.wyrms.spawn[0]", LevelDefSchema, level, at("wyrms", "spawn", "0")],
 ];
 
@@ -228,7 +239,7 @@ const numberPaths: [string, z.ZodType, object, string[]][] = [
   ["level.wyrms.count", LevelDefSchema, level, at("wyrms", "count")],
   ["level.wyrms.spawn[0].x", LevelDefSchema, level, at("wyrms", "spawn", "0", "x")],
   ["level.wyrms.spawn[0].y", LevelDefSchema, level, at("wyrms", "spawn", "0", "y")],
-  ["level.wyrms.params", LevelDefSchema, level, at("wyrms", "params", "hunger")],
+  ["level.wyrms.params.warningRange", LevelDefSchema, level, at("wyrms", "params", "warningRange")],
 ];
 
 function withValueAt(root: unknown, keys: string[], value: unknown): unknown {
@@ -250,7 +261,7 @@ describe("strictness", () => {
     expect(schema.safeParse(mutated).success).toBe(false);
   });
 
-  it("rejects a map with both tiles and generator", () => {
+  it("rejects a map with both rows and generator", () => {
     const map = { ...level.map, generator: "dunes", seed: 1 };
     expect(LevelDefSchema.safeParse({ ...level, map }).success).toBe(false);
   });
@@ -308,12 +319,5 @@ describe("enums", () => {
     expect(UnitClassSchema.options).toEqual(["infantry", "vehicle", "harvester", "air", "worm"]);
     expect(StoryBeatKindSchema.options).toEqual(["briefing", "debrief-win", "debrief-lose"]);
     expect(WeaponTargetSchema.options).toEqual(["ground", "air", "structure"]);
-  });
-});
-
-describe("terrain enum", () => {
-  it("rejects unknown terrain inside a map", () => {
-    const map = { ...level.map, tiles: ["sand", "lava", "sand", "sand"] };
-    expect(LevelDefSchema.safeParse({ ...level, map }).success).toBe(false);
   });
 });

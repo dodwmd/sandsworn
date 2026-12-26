@@ -97,7 +97,7 @@ export function level(id: string, storyRefs: string[], extra: Raw = {}): Raw {
       waves: [{ tick: 900, units: ["trooper"] }],
     },
     glintFields: [{ x: 3, y: 2, radius: 1, amount: 4000 }],
-    wyrms: { count: 2, spawn: [{ x: 2, y: 1 }], params: { hunger: 1200 } },
+    wyrms: { count: 2, spawn: [{ x: 2, y: 1 }], params: { warningRange: 12000 } },
     winCondition: "destroy-all-enemy-structures",
     loseCondition: "lose-all-player-structures",
     storyRefs,

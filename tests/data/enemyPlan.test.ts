@@ -62,6 +62,20 @@ describe("enemyBuildOrder", () => {
   });
 });
 
+describe("inherited property names", () => {
+  it("is no build order for a faction named like an Object property", () => {
+    const split = levelWithEnemy({ buildOrder: { ash: ["power"] } });
+    expect(() => enemyBuildOrder(split, "constructor")).toThrow(
+      "no build order for faction 'constructor'",
+    );
+  });
+
+  it("has no wave units for a faction named like an Object property", () => {
+    const split = levelWithEnemy({ waves: [{ tick: 10, units: { ash: ["trooper"] } }] });
+    expect(() => enemyWaves(split, "constructor")).toThrow("no units for faction 'constructor'");
+  });
+});
+
 describe("enemyWaves", () => {
   it("keeps shared units and ticks", () => {
     const shared = levelWithEnemy({ waves: [{ tick: 10, units: ["trooper"] }] });
