@@ -1,6 +1,5 @@
+import type { Outcome } from "../ui/outcome";
 import { markLevelComplete, type CampaignProgress } from "./progress";
-
-type Outcome = "victory" | "defeat";
 
 export type AppState =
   | { readonly screen: "title" }
@@ -33,7 +32,7 @@ export interface AppDeps {
 
 export interface App {
   state(): AppState;
-  dispatch(event: AppEvent): void;
+  dispatch(event: AppEvent): AppState;
 }
 
 type Screen<K extends AppState["screen"]> = Extract<AppState, { screen: K }>;
@@ -131,18 +130,48 @@ function assertValidLevelIds(levelIds: readonly string[]): void {
   }
 }
 
-export function createApp(deps: AppDeps): App {
-  assertValidLevelIds(deps.levelIds);
+interface Processor {
+  state(): AppState;
+  dispatch(event: AppEvent): AppState;
+}
+
+function createProcessor(deps: AppDeps): Processor {
   let current: AppState = Object.freeze({ screen: "title" });
+  let processing = false;
+  const queue: AppEvent[] = [];
+
+  function handle(event: AppEvent): void {
+    const { state, effect } = transition(current, event, deps);
+    if (state === current) return;
+    current = state;
+    deps.presenter.show(current);
+    if (effect) runEffect(effect, deps);
+  }
+
+  // A failure resets the flag and drops queued events: they were meant for a state the failed step never finished.
+  function drain(): void {
+    processing = true;
+    try {
+      for (let next = queue.shift(); next; next = queue.shift()) handle(next);
+    } finally {
+      processing = false;
+      queue.length = 0;
+    }
+  }
+
   deps.presenter.show(current);
   return {
     state: () => current,
     dispatch(event) {
-      const { state, effect } = transition(current, event, deps);
-      if (state === current) return;
-      current = state;
-      deps.presenter.show(current);
-      if (effect) runEffect(effect, deps);
+      queue.push(event);
+      if (!processing) drain();
+      return current;
     },
   };
+}
+
+export function createApp(deps: AppDeps): App {
+  const levelIds = Object.freeze([...deps.levelIds]);
+  assertValidLevelIds(levelIds);
+  return createProcessor({ ...deps, levelIds });
 }

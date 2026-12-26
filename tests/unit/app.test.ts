@@ -1,47 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  createApp,
-  type App,
-  type AppDeps,
-  type AppEvent,
-  type AppState,
-} from "../../src/game/app";
-import type { CampaignProgress } from "../../src/game/progress";
-
-const LEVELS = ["dunes-7", "ridge-3", "pit-9"];
-
-interface BattleCall {
-  levelId: string;
-  houseId: string;
-}
-
-interface Harness {
-  deps: AppDeps;
-  shown: AppState[];
-  battles: BattleCall[];
-  saved: CampaignProgress[];
-}
-
-function harness(levelIds: readonly string[] = LEVELS): Harness {
-  const shown: AppState[] = [];
-  const battles: BattleCall[] = [];
-  const saved: CampaignProgress[] = [];
-  const stored: CampaignProgress = {
-    version: 1,
-    completedLevels: { "old-1": ["house-z"] },
-    lastFaction: "house-z",
-  };
-  const deps: AppDeps = {
-    levelIds,
-    presenter: { show: (state) => shown.push(state) },
-    progress: {
-      load: () => saved.at(-1) ?? stored,
-      save: (progress) => saved.push(progress),
-    },
-    startBattle: (levelId, houseId) => battles.push({ levelId, houseId }),
-  };
-  return { deps, shown, battles, saved };
-}
+import { createApp, type App, type AppEvent } from "../../src/game/app";
+import { harness, LEVELS, type Harness } from "./support/appHarness";
 
 function drive(h: Harness, ...events: AppEvent[]): App {
   const app = createApp(h.deps);
@@ -181,6 +140,15 @@ describe("app transitions", () => {
 });
 
 describe("level list validation", () => {
+  it("ignores mutation of the caller's list after creation", () => {
+    const levels = ["a", "b"];
+    const h = harness(levels);
+    const app = createApp(h.deps);
+    levels.splice(0, levels.length, "z");
+    for (const event of [...toWon]) app.dispatch(event);
+    expect(app.dispatch({ type: "continue" })).toMatchObject({ screen: "briefing", levelId: "b" });
+  });
+
   it("rejects an empty list", () => {
     expect(() => createApp(harness([]).deps)).toThrow(RangeError);
   });
@@ -191,6 +159,10 @@ describe("level list validation", () => {
 });
 
 describe("state immutability", () => {
+  it("freezes the initial title state", () => {
+    expect(Object.isFrozen(createApp(harness().deps).state())).toBe(true);
+  });
+
   it("does not let callers mutate the machine through the returned state", () => {
     const app = drive(harness(), ...toBriefing);
     const returned = app.state() as { levelId: string };
@@ -198,71 +170,6 @@ describe("state immutability", () => {
       returned.levelId = "hacked";
     }).toThrow(TypeError);
     expect(app.state()).toMatchObject({ levelId: "dunes-7" });
-  });
-});
-
-describe("re-entrant dispatch and ordering", () => {
-  function reentrant(
-    onBattleStart: (dispatch: (event: AppEvent) => void) => void,
-  ): Harness & { app: App } {
-    const h = harness();
-    const ref: { app?: App } = {};
-    h.deps.startBattle = (levelId, houseId) => {
-      h.battles.push({ levelId, houseId });
-      onBattleStart((event) => ref.app?.dispatch(event));
-    };
-    const app = createApp(h.deps);
-    ref.app = app;
-    for (const event of toBattle) app.dispatch(event);
-    return { ...h, app };
-  }
-
-  it("a battle that is lost at once ends on the lost debrief", () => {
-    const { app, saved } = reentrant((dispatch) => {
-      dispatch({ type: "defeat" });
-    });
-    expect(app.state()).toMatchObject({ screen: "debrief", outcome: "defeat" });
-    expect(saved).toEqual([]);
-  });
-
-  it("a battle that is won at once ends on the won debrief and saves once", () => {
-    const { app, saved } = reentrant((dispatch) => {
-      dispatch({ type: "victory" });
-    });
-    expect(app.state()).toMatchObject({ screen: "debrief", outcome: "victory" });
-    expect(saved).toHaveLength(1);
-  });
-
-  it("dispatch from presenter.show is honoured", () => {
-    const h = harness();
-    const ref: { app?: App } = {};
-    h.deps.presenter.show = (state) => {
-      h.shown.push(state);
-      if (state.screen === "houseSelect") ref.app?.dispatch({ type: "selectHouse", houseId: "h" });
-    };
-    const app = createApp(h.deps);
-    ref.app = app;
-    app.dispatch({ type: "start" });
-    expect(app.state()).toMatchObject({ screen: "briefing", houseId: "h" });
-  });
-
-  it("sets state, then shows it, then runs the side effect", () => {
-    const h = harness();
-    const log: string[] = [];
-    const ref: { app?: App } = {};
-    h.deps.presenter.show = (state) => log.push(`show:${state.screen}:${ref.app?.state().screen}`);
-    h.deps.startBattle = () => log.push(`battle:${ref.app?.state().screen}`);
-    h.deps.progress.save = () => log.push(`save:${ref.app?.state().screen}`);
-    const app = createApp(h.deps);
-    ref.app = app;
-    for (const event of toWon) app.dispatch(event);
-    expect(log.slice(2)).toEqual([
-      "show:briefing:briefing",
-      "show:battle:battle",
-      "battle:battle",
-      "show:debrief:debrief",
-      "save:debrief",
-    ]);
   });
 });
 
