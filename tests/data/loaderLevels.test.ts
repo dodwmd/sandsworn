@@ -60,6 +60,33 @@ describe("levels", () => {
     });
   });
 
+  describe("glint tile indexing on a non-square map", () => {
+    const wide = (x: number, y: number): RawData => {
+      const data = validData();
+      const glintAt = 1 * 6 + 4;
+      const terrain = (i: number): string => (i === glintAt ? "glint" : "sand");
+      patchLevelMap(data, {
+        width: 6,
+        height: 3,
+        tiles: Array.from({ length: 18 }, (_, i) => (i === 0 ? "rock" : terrain(i))),
+      });
+      patch(data.levels, 0, {
+        enemy: { faction: "ember", start: { x: 5, y: 2 }, buildOrder: [], waves: [] },
+        wyrms: { count: 0, spawn: [], params: {} },
+        glintFields: [{ x, y, radius: 1, amount: 1 }],
+      });
+      return data;
+    };
+
+    it("finds a glint at (4,1)", () => {
+      expect(() => loadGameData(wide(4, 1))).not.toThrow();
+    });
+
+    it("does not find it from a field one tile too far", () => {
+      expect(() => loadGameData(wide(2, 1))).toThrow("no glint field has a glint tile");
+    });
+  });
+
   it("rejects a player start that is not on rock", () => {
     expectProblem((d) => {
       patch(d.levels, 0, { playerStart: { x: 2, y: 0 } });

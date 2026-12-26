@@ -30,28 +30,55 @@ function formatPath(path: PropertyKey[]): string {
   return text.join("").replace(/^\./, "");
 }
 
-function narrowestBranch(branches: Issue[][]): Issue[] {
-  const fewest = Math.min(...branches.map((branch) => branch.length));
-  return branches.find((branch) => branch.length === fewest) ?? [];
+function valueAt(root: unknown, path: PropertyKey[]): unknown {
+  return path.reduce<unknown>(
+    (value, key) =>
+      value === null || typeof value !== "object" ? undefined : Reflect.get(value, key),
+    root,
+  );
+}
+
+function isStructural(issue: Issue, input: unknown): boolean {
+  if (issue.code === "unrecognized_keys") return true;
+  return issue.code === "invalid_type" && valueAt(input, issue.path) === undefined;
+}
+
+function isBetterBranch(candidate: Issue[], best: Issue[], input: unknown): boolean {
+  const candidateShape = candidate.filter((issue) => isStructural(issue, input)).length;
+  const bestShape = best.filter((issue) => isStructural(issue, input)).length;
+  return (
+    candidateShape < bestShape || (candidateShape === bestShape && candidate.length < best.length)
+  );
+}
+
+function closestBranch(branches: Issue[][], input: unknown): Issue[] {
+  let best = branches[0];
+  for (const candidate of branches) {
+    if (isBetterBranch(candidate, best, input)) best = candidate;
+  }
+  return best;
 }
 
 function expandIssue(
   issue: Issue,
   parent: PropertyKey[],
+  root: unknown,
 ): { path: PropertyKey[]; message: string }[] {
   const path = [...parent, ...issue.path];
   if (issue.code !== "invalid_union" || issue.errors.length === 0) {
     return [{ path, message: issue.message }];
   }
-  return narrowestBranch(issue.errors).flatMap((inner) => expandIssue(inner, path));
+  return closestBranch(issue.errors, valueAt(root, path)).flatMap((inner) =>
+    expandIssue(inner, path, root),
+  );
 }
 
 function parseCollection<T>(name: string, schema: z.ZodType<T>, raw: unknown, report: Report): T[] {
   const result = z.array(schema).safeParse(raw);
   if (result.success) return result.data;
   for (const issue of result.error.issues) {
-    for (const { path, message } of expandIssue(issue, [name])) {
-      report(`${formatPath(path)}: ${message}`);
+    for (const { path, message } of expandIssue(issue, [], raw)) {
+      report(`${formatPath([name, ...path])}: ${message}`);
     }
   }
   return [];

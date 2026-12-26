@@ -56,6 +56,32 @@ describe("loadGameData", () => {
       expect(message).toContain("levels[0].map.seed:");
     });
 
+    it("reports tile paths, not generator fields, when every tile of a tiled map is invalid", () => {
+      const message = messageFor((d) => {
+        patchLevelMap(d, { width: 4, height: 3, tiles: tiles.map(() => "Rock") });
+      });
+      expect(message).toContain("levels[0].map.tiles[0]:");
+      expect(message).toContain("levels[0].map.tiles[11]:");
+      expect(message).not.toContain("generator");
+      expect(message).not.toContain("seed");
+    });
+
+    it("reports generator fields, not tiles, when a generator map has two bad fields", () => {
+      const message = messageFor((d) => {
+        patchLevelMap(d, { width: 4, height: 3, generator: "", seed: 1.5 });
+      });
+      expect(message).toContain("levels[0].map.generator:");
+      expect(message).toContain("levels[0].map.seed:");
+      expect(message).not.toContain("tiles");
+    });
+
+    it("asks for tiles when a map has neither tiles nor a generator", () => {
+      const message = messageFor((d) => {
+        patchLevelMap(d, { width: 4, height: 3 });
+      });
+      expect(message).toContain("levels[0].map.tiles: Invalid input: expected array");
+    });
+
     it.each([null, [], "text", 7])("reports non-object game data %j as a problem", (raw) => {
       expect(() => loadGameData(raw)).toThrow(
         "Invalid game data (1 problems):\n- game data: expected an object",
@@ -213,6 +239,19 @@ describe("loadGameData", () => {
       const data = validData();
       patch(data.units, 0, { producedBy: [] });
       expect(() => loadGameData(data)).not.toThrow();
+    });
+
+    it("accepts a harvester only listed in its own producedBy", () => {
+      const data = validData();
+      patch(data.structures, 0, { produces: [] });
+      patch(data.units, 0, { producedBy: ["yard"] });
+      expect(() => loadGameData(data)).not.toThrow();
+    });
+
+    it("requires the harvester class, not just any unit with harvest data", () => {
+      expectProblem((d) => {
+        patch(d.units, 0, { class: "vehicle" });
+      }, "factions[0] 'ash': cannot field a harvester");
     });
 
     it("ignores a harvester producer reserved for another faction", () => {
