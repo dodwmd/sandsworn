@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import factionsJson from "../../src/data/factions.json";
 import { FactionDefSchema, type FactionDef } from "../../src/data/schema";
 import type { FactionCard } from "../../src/ui/faction-select";
+import { SHARED_STRUCTURES, SHARED_UNITS, UNIQUE_IDS } from "./roster";
 
-const SHARED_STRUCTURES = ["yard", "power", "refinery", "barracks", "factory", "turret"];
-const SHARED_UNITS = ["infantry", "scout-buggy", "medium-tank", "artillery", "harvester", "lifter"];
 const MODIFIER_KEYS = ["buildSpeed", "harvestRate", "unitSpeed", "unitCost", "unitHealth"];
 const DENYLIST = [
   "atreides",
@@ -40,20 +39,6 @@ const CARD_BACKGROUNDS = ["#3a2d1f", "#2b2116"];
 const MIN_CONTRAST = 3;
 const MIN_COLOUR_DISTANCE = 100;
 const MAX_POWER_SPREAD = 1.1;
-const UNIQUE_IDS: Record<string, string[]> = {
-  meridian: [
-    "meridian-slab-works",
-    "meridian-bastion-battery",
-    "meridian-rampart-guard",
-    "meridian-bulwark-tank",
-  ],
-  tessarine: [
-    "tessarine-caravan-post",
-    "tessarine-windcatcher",
-    "tessarine-ridge-skiff",
-    "tessarine-gale-marksman",
-  ],
-};
 const HEX_COLOUR = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
 
 const normalise = (text: string): string => text.replace(/[^a-z]/gi, "").toLowerCase();
