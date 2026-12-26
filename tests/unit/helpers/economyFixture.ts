@@ -49,7 +49,10 @@ export interface Harvest {
   rate: number;
 }
 
-export function tablesFor(harvest: Harvest = { capacity: CAPACITY, rate: RATE }): DefTables {
+export function tablesFor(
+  harvest: Harvest = { capacity: CAPACITY, rate: RATE },
+  harvesterSpeed = TILES_PER_TICK,
+): DefTables {
   const byId = <T extends { id: string }>(defs: T[]): Map<string, T> =>
     new Map(defs.map((def) => [def.id, def]));
   return {
@@ -62,7 +65,7 @@ export function tablesFor(harvest: Harvest = { capacity: CAPACITY, rate: RATE })
       }),
       structure("turret", { function: "turret" }),
     ]),
-    units: byId([unit("harvester", { class: "harvester", harvest }), unit("tank", {})]),
+    units: byId([unit("harvester", { class: "harvester", harvest, speed: harvesterSpeed }), unit("tank", {})]),
   };
 }
 
@@ -88,14 +91,23 @@ const players = (): Player[] => [
 
 export interface SimOptions {
   harvest?: Harvest;
+  harvesterSpeed?: number;
   movement?: boolean;
   size?: number;
+  height?: number;
 }
 
-export function makeEconomySim({ harvest, movement = true, size = 24 }: SimOptions = {}): Sim {
-  const tables = harvest ? tablesFor(harvest) : TABLES;
-  const defs = harvest ? createDefLookup(tables) : DEFS;
-  const sim = new Sim(createWorld({ width: size, height: size, seed: 3, players: players() }));
+export function makeEconomySim({
+  harvest,
+  harvesterSpeed,
+  movement = true,
+  size = 24,
+  height = size,
+}: SimOptions = {}): Sim {
+  const custom = harvest !== undefined || harvesterSpeed !== undefined;
+  const tables = custom ? tablesFor(harvest, harvesterSpeed) : TABLES;
+  const defs = custom ? createDefLookup(tables) : DEFS;
+  const sim = new Sim(createWorld({ width: size, height, seed: 3, players: players() }));
   const footprints = footprintTable(tables, defs);
   if (movement) installMovement(sim, defSpeedTable(tables, defs), footprints);
   installEconomy(sim, economyTables(tables, defs), footprints);

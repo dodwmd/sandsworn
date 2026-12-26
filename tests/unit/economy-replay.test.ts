@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { hashWorld } from "../../src/sim/hash";
 import type { Sim } from "../../src/sim/tick";
 import {
   HARVESTER_DEF,
@@ -37,6 +38,7 @@ describe("economy determinism", () => {
     playScript(a);
     playScript(b);
     expect(digest(a)).toBe(digest(b));
+    expect(hashWorld(b.world)).toBe(hashWorld(a.world));
     expect(a.world.players[0].supplies).toBeGreaterThan(100);
     expect(a.world.players[1].supplies).toBeGreaterThan(50);
   });
@@ -49,6 +51,7 @@ describe("economy determinism", () => {
     const replayed = buildScenario();
     playLogged(replayed, log);
     expect(digest(replayed)).toBe(digest(original));
+    expect(hashWorld(replayed.world)).toBe(hashWorld(original.world));
   });
 });
 
