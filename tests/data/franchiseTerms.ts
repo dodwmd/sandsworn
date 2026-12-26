@@ -1,4 +1,4 @@
-const DENYLIST = [
+export const DENYLIST = [
   "spice",
   "melange",
   "dune",
@@ -15,7 +15,7 @@ const DENYLIST = [
   "mentat",
   "kwisatz",
   "shai-hulud",
-  "sandworm",
+  "sand worm",
   "muad'dib",
   "stillsuit",
   "crysknife",
@@ -51,7 +51,11 @@ const DENYLIST = [
   "deviator",
   "devastator",
   "sonic tank",
-  "windtrap",
+  "wind trap",
+  "windcatcher",
+  "gun turret",
+  "construction yard",
+  "heavy factory",
 ];
 
 const APOSTROPHES = /[\u2018\u2019]/g;
@@ -69,7 +73,11 @@ function normalise(parts: readonly string[]): string {
     .trim();
 }
 
+function termPattern(term: string): RegExp {
+  return new RegExp(`\\b${normalise([term]).replaceAll(" ", " ?")}`);
+}
+
 export function findFranchiseTerms(parts: readonly string[]): string[] {
   const haystack = normalise(parts);
-  return DENYLIST.filter((term) => new RegExp(`\\b${normalise([term])}`).test(haystack));
+  return DENYLIST.filter((term) => termPattern(term).test(haystack));
 }
