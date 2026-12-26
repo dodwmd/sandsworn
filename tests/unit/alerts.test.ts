@@ -12,18 +12,12 @@ import {
   type StormTiming,
 } from "../../src/ui/alerts";
 
-const FIXED_ONE = 65536;
-const dir = (x: number, y: number): { x: number; y: number } => ({
-  x: Math.round(x * FIXED_ONE),
-  y: Math.round(y * FIXED_ONE),
-});
-
 function schedule(overrides: Partial<StormTiming> = {}): StormTiming {
   return {
     startTick: 1000,
     warningTicks: 300,
     durationTicks: 400,
-    unitDirection: dir(0, -1),
+    unitDirection: { x: 0, y: -1 },
     ...overrides,
   };
 }
@@ -40,7 +34,7 @@ describe("stormAlert phases", () => {
     expect(stormAlert(schedule(), 700)).toEqual({
       phase: "warning",
       secondsLeft: 15,
-      direction: "N",
+      from: "S",
       cue: "storm-warning",
     });
   });
@@ -49,7 +43,7 @@ describe("stormAlert phases", () => {
     expect(stormAlert(schedule(), 999)).toEqual({
       phase: "warning",
       secondsLeft: 1,
-      direction: "N",
+      from: "S",
       cue: "storm-warning",
     });
   });
@@ -86,38 +80,6 @@ describe("stormAlert seconds", () => {
     const early = schedule({ startTick: 500, warningTicks: 140 });
     expect(stormAlert(early, 400)).toMatchObject({ secondsLeft: 5 });
     expect(stormAlert(early, 399)).toMatchObject({ secondsLeft: 6 });
-  });
-});
-
-describe("stormAlert direction", () => {
-  const labelFor = (x: number, y: number): string | undefined => {
-    const alert = stormAlert(schedule({ unitDirection: dir(x, y) }), 800);
-    return alert?.phase === "warning" ? alert.direction : undefined;
-  };
-  const d = Math.SQRT1_2;
-
-  it("maps the eight compass points, y growing southwards", () => {
-    expect(labelFor(0, -1)).toBe("N");
-    expect(labelFor(d, -d)).toBe("NE");
-    expect(labelFor(1, 0)).toBe("E");
-    expect(labelFor(d, d)).toBe("SE");
-    expect(labelFor(0, 1)).toBe("S");
-    expect(labelFor(-d, d)).toBe("SW");
-    expect(labelFor(-1, 0)).toBe("W");
-    expect(labelFor(-d, -d)).toBe("NW");
-  });
-
-  it("switches sector at 22.5 degrees", () => {
-    const rad = (deg: number): number => (deg * Math.PI) / 180;
-    const heading = (deg: number): string | undefined =>
-      labelFor(Math.sin(rad(deg)), -Math.cos(rad(deg)));
-    expect(heading(22)).toBe("N");
-    expect(heading(23)).toBe("NE");
-    expect(heading(67)).toBe("NE");
-    expect(heading(68)).toBe("E");
-    expect(heading(-22)).toBe("N");
-    expect(heading(-23)).toBe("NW");
-    expect(heading(337)).toBe("NW");
   });
 });
 

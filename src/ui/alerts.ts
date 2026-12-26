@@ -14,6 +14,7 @@ export interface StormTiming {
   readonly unitDirection: { readonly x: number; readonly y: number };
 }
 
+/** Coordinates are in cells (not 16.16 fixed point). */
 export interface Point {
   readonly id: number;
   readonly x: number;
@@ -24,7 +25,7 @@ export type StormAlert =
   | {
       readonly phase: "warning";
       readonly secondsLeft: number;
-      readonly direction: CompassLabel;
+      readonly from: CompassLabel | null;
       readonly cue: CueId;
     }
   | { readonly phase: "active"; readonly cue: CueId };
@@ -39,6 +40,7 @@ export interface WyrmAlert {
 export type Alert = StormAlert | WyrmAlert;
 
 export interface AlertConfig {
+  /** In cells; a value that is not positive and finite disables wyrm warnings. */
   readonly warnDistance: number;
   readonly wyrmBannerTicks: number;
 }
@@ -74,12 +76,15 @@ const STORM_CUE: CueId = "storm-warning";
 const WYRM_CUE: CueId = "wyrm-warning";
 const ACTIVE_ALERT: StormAlert = { phase: "active", cue: STORM_CUE };
 
-/** Compass label of the storm's travel heading; x grows east, y grows south. */
-function compassLabel(direction: StormTiming["unitDirection"]): CompassLabel {
-  const sector = Math.round(Math.atan2(direction.x, -direction.y) / (Math.PI / 4));
-  return COMPASS[(sector + SECTOR_COUNT) % SECTOR_COUNT] ?? "N";
+/** Side the front approaches from (opposite its travel heading); x grows east, y grows south. Null without a usable heading. */
+function compassLabel(direction: StormTiming["unitDirection"]): CompassLabel | null {
+  const { x, y } = direction;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) return null;
+  const sector = Math.round(Math.atan2(-x, y) / (Math.PI / 4));
+  return COMPASS[(sector + SECTOR_COUNT) % SECTOR_COUNT] ?? null;
 }
 
+/** Mirrors StormPhase and stormPhase in src/sim/storm.ts, which is the source of truth (layer rules block importing it). */
 type StormPhase = "idle" | "warning" | "active" | "done";
 
 function phaseAt(schedule: StormTiming, tick: number): StormPhase {
@@ -97,7 +102,7 @@ function warningAlert(schedule: StormTiming, tick: number): StormAlert {
   return {
     phase: "warning",
     secondsLeft: Math.ceil((schedule.startTick - tick) / TICKS_PER_SECOND),
-    direction: compassLabel(schedule.unitDirection),
+    from: compassLabel(schedule.unitDirection),
     cue: STORM_CUE,
   };
 }
@@ -125,7 +130,14 @@ function nearestPair(pairs: readonly Pair[]): Pair | null {
 }
 
 function pairsFor(wyrms: readonly Point[], units: readonly Point[]): Pair[] {
-  return wyrms.flatMap((wyrm) => units.map((unit) => pairBetween(wyrm, unit)));
+  return wyrms
+    .flatMap((wyrm) => units.map((unit) => pairBetween(wyrm, unit)))
+    .filter((pair) => Number.isFinite(pair.distanceSquared));
+}
+
+function withinWarn(pair: Pair, warnDistance: number): boolean {
+  const valid = Number.isFinite(warnDistance) && warnDistance > 0;
+  return valid && pair.distanceSquared < warnDistance ** 2;
 }
 
 function toAlert(pair: Pair): WyrmAlert {
@@ -143,7 +155,7 @@ export function wyrmAlert(
   warnDistance: number,
 ): WyrmAlert | null {
   const nearest = nearestPair(pairsFor(wyrms, ownUnits));
-  const inRange = nearest !== null && nearest.distanceSquared < warnDistance ** 2;
+  const inRange = nearest !== null && withinWarn(nearest, warnDistance);
   return inRange ? toAlert(nearest) : null;
 }
 
@@ -155,7 +167,7 @@ function nearestPerWyrm(input: AlertInput): Pair[] {
 function remainsSilenced(state: AlertState, pair: Pair, config: AlertConfig): boolean {
   const { warnDistance } = config;
   const rearmed = pair.distanceSquared > (warnDistance + REARM_MARGIN) ** 2;
-  const inRange = pair.distanceSquared < warnDistance ** 2;
+  const inRange = withinWarn(pair, warnDistance);
   return inRange || (state.silencedWyrms.has(pair.wyrm.id) && !rearmed);
 }
 
@@ -165,8 +177,7 @@ function freshApproach(
   config: AlertConfig,
 ): Pair | null {
   const entering = pairs.filter(
-    (pair) =>
-      pair.distanceSquared < config.warnDistance ** 2 && !state.silencedWyrms.has(pair.wyrm.id),
+    (pair) => withinWarn(pair, config.warnDistance) && !state.silencedWyrms.has(pair.wyrm.id),
   );
   return nearestPair(entering);
 }
