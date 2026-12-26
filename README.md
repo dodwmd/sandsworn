@@ -24,11 +24,9 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 | `make quality`  | Typecheck, lint, format, deps, dead code, dup |
 | `make ci`       | Everything CI runs                            |
 
-`make help` lists every target and its options.
-
 ## Project layout
 
-- `src/sim`: deterministic simulation (terrain, pathfinding, entities, fixed-point maths, seeded RNG).
+- `src/sim`: deterministic simulation (terrain, pathfinding, spatial grid, entities, world state, vibration, fixed-point maths, seeded RNG).
 - `src/render`: Babylon.js rendering (planned, not yet present).
 - `src/ui`: DOM screens (HUD planned).
 - `src/game`: worker protocol, snapshot interpolation and the client that talks to the sim worker.
@@ -49,4 +47,4 @@ Factions, units, structures, levels and story text are defined in data files, se
 
 ## Contributing
 
-Agent workflow, CI and branch protection are described in [CLAUDE.md](CLAUDE.md). Lint rules and coverage thresholds are never disabled or loosened; fix the code instead.
+Agent workflow and CI are described in [CLAUDE.md](CLAUDE.md). Lint rules and coverage thresholds are never disabled or loosened; fix the code instead.
