@@ -1,11 +1,13 @@
 # Sim Boundary Contract
 
 ```text
-createWorld(init: WorldInit)       -> World         (WorldInit: width, height, seed, players[], tiles?)
-submit(world, command)             -> void          (queued)
-step(world)                        -> Event[]       (advance exactly one tick)
-snapshot(world)                    -> ReadonlyWorld (render/UI read-only view)
-hash(world)                        -> string        (determinism checks)
+createWorld(init: WorldInit)  -> World         (WorldInit: width, height, seed, players[], tiles?)
+new Sim(world)                -> Sim
+sim.submit(command, player)   -> void          (queued; sanitized copy; invalid input is rejected, never thrown; definition ids are strings, entity ids numbers; arrays over the entity capacity are rejected)
+sim.step()                    -> SimEvent[]    (advance exactly one tick)
+sim.snapshot()                -> Snapshot      (render/UI read-only view)
+sim.log                       -> LoggedCommand[] (copy of applied {tick, player, command} entries)
+hash(world)                   -> string        (determinism checks; lands with T021/T022)
 ```
 
 - A LevelDef-to-WorldInit adapter lands with the level loader (T012).
