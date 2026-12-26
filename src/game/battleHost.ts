@@ -1,4 +1,5 @@
 import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
+import { resolveEnemyFaction } from "../data/enemyPlan";
 import type { GameData } from "../data/loader";
 import type { Dispose } from "../ui/dom";
 import { startBattleView } from "./battleView";
@@ -24,6 +25,7 @@ const BATTLE_SEED = 1;
 function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispose {
   const level = env.data.levels.get(levelId);
   if (!level) throw new Error(`unknown level ${levelId}`);
+  const enemy = resolveEnemyFaction(level, houseId, env.data.factions.keys());
   const transport = env.createTransport();
   const client = new SimClient(transport);
   const stopErrors = client.onError((message) => {
@@ -41,7 +43,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
       onFrameError: onError,
       snapshots: client,
     });
-    client.init({ level: levelId, factions: [houseId, level.enemy.faction], seed: BATTLE_SEED });
+    client.init({ level: levelId, factions: [houseId, enemy], seed: BATTLE_SEED });
   } catch (error) {
     stop();
     throw error;
