@@ -22,7 +22,7 @@ function attackTarget(snapshot: AiSnapshot, config: EnemyConfig): Point {
   return yard ?? config.attackTarget;
 }
 
-function isLaunchIndex(value: number): boolean {
+function isNonNegativeSafeInteger(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
@@ -40,7 +40,7 @@ interface WaveState {
 }
 
 function currentWave(config: EnemyConfig, memory: AiMemory): WaveState {
-  if (!isLaunchIndex(memory.launchedWaves)) return { memory, wave: undefined };
+  if (!isNonNegativeSafeInteger(memory.launchedWaves)) return { memory, wave: undefined };
   const groups = waveGroups(config);
   let index = memory.launchedWaves;
   while (groups.at(index)?.units.length === 0) index += 1;
@@ -50,7 +50,7 @@ function currentWave(config: EnemyConfig, memory: AiMemory): WaveState {
 }
 
 function graceOf(config: EnemyConfig): number {
-  return isLaunchIndex(config.graceTicks) ? config.graceTicks : DEFAULT_WAVE_GRACE_TICKS;
+  return isNonNegativeSafeInteger(config.graceTicks) ? config.graceTicks : DEFAULT_WAVE_GRACE_TICKS;
 }
 
 function selectWaveUnits(wantedDefIds: string[], available: OwnedUnit[]): number[] {
@@ -79,13 +79,12 @@ export interface WaveLaunch {
   state: WaveState;
 }
 
-export function planWaveLaunch(
+function launchFrom(
   snapshot: AiSnapshot,
   config: EnemyConfig,
   tick: number,
-  memory: AiMemory,
+  current: WaveState,
 ): WaveLaunch {
-  const current = currentWave(config, memory);
   const { wave } = current;
   if (wave === undefined || tick < wave.tick) return { commands: [], state: current };
   const unitIds = selectWaveUnits(wave.units, idleUnits(snapshot));
@@ -98,6 +97,15 @@ export function planWaveLaunch(
     commands: [{ type: "attackMove", unitIds, x: target.x, y: target.y }],
     state: currentWave(config, advanced),
   };
+}
+
+export function planWaveLaunch(
+  snapshot: AiSnapshot,
+  config: EnemyConfig,
+  tick: number,
+  memory: AiMemory,
+): WaveLaunch {
+  return launchFrom(snapshot, config, tick, currentWave(config, memory));
 }
 
 export function planWaveStocking(

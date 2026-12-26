@@ -65,6 +65,14 @@ describe("empty wave groups", () => {
     expect(attacks(empty, [41], 200)).toEqual([[41]]);
   });
 
+  it("advances the memory past the launched wave and does not relaunch it", () => {
+    const snap = snapshot({ structures: economy, units: [harvester, unit(41, "infantry")] });
+    const first = planEnemyCommands(snap, empty, 200, EMPTY_AI_MEMORY);
+    expect(first.memory).toEqual({ launchedWaves: 2 });
+    const second = planEnemyCommands(snap, empty, 200, first.memory);
+    expect(second.commands.filter((c) => c.type === "attackMove")).toEqual([]);
+  });
+
   it("advances the memory past the empty group alone", () => {
     const snap = snapshot({ structures: economy, units: [harvester] });
     const run = planEnemyCommands(snap, empty, 100, EMPTY_AI_MEMORY);
@@ -98,7 +106,7 @@ describe("invalid graceTicks", () => {
     waves: [{ tick: 600, units: ["infantry", "infantry"] }],
   };
 
-  it.each([Number.NaN, Number.POSITIVE_INFINITY, -1, 0.5])(
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -1, 0.5, 2 ** 53, 1e20])(
     "falls back to the default grace for %s",
     (graceTicks) => {
       const cfg = { ...twoWave, graceTicks };
