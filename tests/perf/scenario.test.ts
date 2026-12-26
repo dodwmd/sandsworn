@@ -35,10 +35,24 @@ describe("benchmark scenario", () => {
     }
   });
 
-  it("routes every unit to a distinct reachable goal", () => {
+  it("routes every unit to a reachable goal", () => {
     const scenario = buildScenario(SMALL);
     expect(routeAll(scenario).reachable).toBe(30);
     expect(routeAll(scenario).totalSteps).toBeGreaterThan(30);
+  });
+
+  it("does not count a unit whose goal is walled in", () => {
+    const scenario = buildScenario(SMALL);
+    const { goalX, goalY } = scenario.sources[0];
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const inside = scenario.world.grid.inBounds(goalX + dx, goalY + dy);
+        if ((dx !== 0 || dy !== 0) && inside) {
+          scenario.world.grid.setTerrain(goalX + dx, goalY + dy, "rock");
+        }
+      }
+    }
+    expect(routeAll(scenario).reachable).toBe(29);
   });
 
   it("finds each unit in its own radius query", () => {
@@ -51,7 +65,7 @@ describe("benchmark scenario", () => {
     expect(litCells).toBeGreaterThan(30);
   });
 
-  it("pins the measured workload for a known seed", () => {
+  it("pins the seed-7 workload (update when spatial, pathfinding or vibration rules change on purpose)", () => {
     const scenario = buildScenario(SMALL);
     expect(scenarioChecksum(scenario)).toBe(1100561330);
     expect(queryNeighbours(scenario, 3)).toEqual({ found: 54 });
