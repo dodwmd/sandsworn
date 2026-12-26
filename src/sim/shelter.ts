@@ -1,5 +1,5 @@
 import { EntityKind, type DefLookup } from "./defs";
-import { footprintFor } from "./footprint";
+import { entityFootprint } from "./footprints";
 import type { Shelter } from "./storm";
 import { toInt } from "./fixed";
 import type { World } from "./world";
@@ -26,7 +26,7 @@ function structureAreas(world: World, defs: DefLookup): Area[] {
   const areas: Area[] = [];
   for (const id of store.alive()) {
     if (store.kind[id] !== EntityKind.structure) continue;
-    const { w, h } = footprintFor(world, id, defs);
+    const { w, h } = entityFootprint(defs, store, id);
     areas.push({ x: toInt(store.x[id]), y: toInt(store.y[id]), w, h });
   }
   return areas;

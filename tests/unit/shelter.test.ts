@@ -24,6 +24,7 @@ const defs = createDefLookup({
 });
 
 const SIZES = [1, 2, 3];
+const STRUCTURE_IDS = ["one", "two", "three"];
 const DIRECTIONS = [-1, 0, 1];
 
 interface Cell {
@@ -46,7 +47,7 @@ function reach(size: number, origin: Cell, direction: Cell, distance: number): C
 function nearCells(size: number, x: number, y: number): boolean[] {
   const world = createWorld({ width: WIDTH, height: HEIGHT, seed: 1, players });
   spawnEntity(world, {
-    def: size - 1,
+    def: defs.structure(STRUCTURE_IDS[size - 1])?.index ?? -1,
     kind: EntityKind.structure,
     owner: 0,
     x: fromInt(x),
