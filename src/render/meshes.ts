@@ -19,8 +19,17 @@ export interface MeshSpec {
 }
 
 export interface Footprint {
-  readonly width: number;
-  readonly depth: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+type InfantryLimbRole = "leg" | "arm";
+
+export interface InfantryLimb {
+  readonly role: InfantryLimbRole;
+  readonly side: 1 | -1;
+  readonly firstVertex: number;
+  readonly pivotHeight: number;
 }
 
 type Vec3 = readonly [number, number, number];
@@ -34,10 +43,10 @@ export interface BoundingBox {
 type Box = readonly [number, number, number, number, number, number];
 
 export const NEUTRAL_OWNER = -1;
-const DEFAULT_FOOTPRINT: Footprint = { width: 2, depth: 2 };
+const DEFAULT_FOOTPRINT: Footprint = { w: 2, h: 2 };
 
-const NEUTRAL_COLOR: Rgb = [0.6, 0.6, 0.6];
-const FACTION_COLORS: readonly Rgb[] = [
+export const NEUTRAL_COLOR: Rgb = [0.6, 0.6, 0.6];
+export const FACTION_PALETTE: readonly Rgb[] = [
   [0.85, 0.2, 0.15],
   [0.15, 0.4, 0.85],
 ];
@@ -51,14 +60,34 @@ const CORNER_ORDER: readonly (readonly [number, number])[] = [
   [0, 1],
 ];
 
-const INFANTRY_BOXES: readonly Box[] = [
-  [-0.14, 0, -0.07, -0.02, 0.4, 0.07],
-  [0.02, 0, -0.07, 0.14, 0.4, 0.07],
-  [-0.24, 0.42, -0.05, -0.15, 0.78, 0.05],
-  [0.15, 0.42, -0.05, 0.24, 0.78, 0.05],
+const BOX_Y_MAX = 4;
+const INFANTRY_LIMB_BOXES: readonly (readonly [InfantryLimbRole, Box])[] = [
+  ["leg", [-0.14, 0, -0.07, -0.02, 0.4, 0.07]],
+  ["leg", [0.02, 0, -0.07, 0.14, 0.4, 0.07]],
+  ["arm", [-0.24, 0.42, -0.05, -0.15, 0.78, 0.05]],
+  ["arm", [0.15, 0.42, -0.05, 0.24, 0.78, 0.05]],
+];
+
+const INFANTRY_BODY_BOXES: readonly Box[] = [
   [-0.14, 0.4, -0.09, 0.14, 0.8, 0.09],
   [-0.09, 0.8, -0.09, 0.09, 0.98, 0.09],
 ];
+
+const INFANTRY_BOXES: readonly Box[] = [
+  ...INFANTRY_LIMB_BOXES.map(([, box]) => box),
+  ...INFANTRY_BODY_BOXES,
+];
+
+export const VERTICES_PER_BOX = FACES_PER_BOX * VERTICES_PER_FACE;
+
+export const INFANTRY_LIMBS: readonly InfantryLimb[] = INFANTRY_LIMB_BOXES.map(
+  ([role, box], index) => ({
+    role,
+    side: box[0] < 0 ? -1 : 1,
+    firstVertex: index * VERTICES_PER_BOX,
+    pivotHeight: box[BOX_Y_MAX],
+  }),
+);
 
 const UNIT_BOXES: Record<UnitKind, readonly Box[]> = {
   infantry: INFANTRY_BOXES,
@@ -121,7 +150,7 @@ function isStructure(kind: MeshKind): kind is StructureKind {
 
 function scaleToFootprint(box: Box, footprint: Footprint): Box {
   const [x0, y0, z0, x1, y1, z1] = box;
-  const { width, depth } = footprint;
+  const { w: width, h: depth } = footprint;
   return [x0 * width, y0, z0 * depth, x1 * width, y1, z1 * depth];
 }
 
@@ -189,7 +218,5 @@ export function boundingBox(positions: Float32Array): BoundingBox {
 
 export function ownerColor(owner: number): Rgb {
   if (owner < 0) return NEUTRAL_COLOR;
-  return FACTION_COLORS[owner % FACTION_COLORS.length] ?? NEUTRAL_COLOR;
+  return FACTION_PALETTE[owner % FACTION_PALETTE.length] ?? NEUTRAL_COLOR;
 }
-
-export const VERTICES_PER_BOX = FACES_PER_BOX * VERTICES_PER_FACE;

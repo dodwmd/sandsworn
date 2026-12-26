@@ -1,25 +1,14 @@
-import { VERTICES_PER_BOX, meshSpec } from "./meshes";
+import { INFANTRY_LIMBS, VERTICES_PER_BOX, meshSpec, type InfantryLimb } from "./meshes";
 
 export const WALK_FRAME_COUNT = 8;
+const WALK_FRAMES_PER_TILE = 8;
 
 const FLOATS_PER_VERTEX = 3;
-const SPEED_DIVISOR = 4;
 const SWING_RADIANS = 0.5;
-const LEG_PIVOT_HEIGHT = 0.4;
-const ARM_PIVOT_HEIGHT = 0.78;
 
-interface Limb {
-  readonly firstVertex: number;
-  readonly pivotHeight: number;
-  readonly phaseSign: number;
+function phaseSign(limb: InfantryLimb): number {
+  return limb.role === "leg" ? -limb.side : limb.side;
 }
-
-const LIMBS: readonly Limb[] = [
-  { firstVertex: 0, pivotHeight: LEG_PIVOT_HEIGHT, phaseSign: 1 },
-  { firstVertex: VERTICES_PER_BOX, pivotHeight: LEG_PIVOT_HEIGHT, phaseSign: -1 },
-  { firstVertex: 2 * VERTICES_PER_BOX, pivotHeight: ARM_PIVOT_HEIGHT, phaseSign: -1 },
-  { firstVertex: 3 * VERTICES_PER_BOX, pivotHeight: ARM_PIVOT_HEIGHT, phaseSign: 1 },
-];
 
 function swingVertex(
   frame: Float32Array,
@@ -38,9 +27,9 @@ function swingVertex(
 function poseFrame(base: Float32Array, phase: number): Float32Array {
   const frame = Float32Array.from(base);
   const swing = Math.sin(phase) * SWING_RADIANS;
-  for (const limb of LIMBS) {
+  for (const limb of INFANTRY_LIMBS) {
     for (let v = 0; v < VERTICES_PER_BOX; v++) {
-      swingVertex(frame, limb.firstVertex + v, limb.pivotHeight, swing * limb.phaseSign);
+      swingVertex(frame, limb.firstVertex + v, limb.pivotHeight, swing * phaseSign(limb));
     }
   }
   return frame;
@@ -54,8 +43,9 @@ export function bakeWalkCycle(frames: number): Float32Array[] {
 
 export function frameAt(
   tick: number,
-  speed: number,
+  tilesPerTick: number,
   frameCount: number = WALK_FRAME_COUNT,
 ): number {
-  return Math.floor((tick * speed) / SPEED_DIVISOR) % frameCount;
+  const frames = Math.max(0, tick * tilesPerTick * WALK_FRAMES_PER_TILE);
+  return Math.floor(frames) % frameCount;
 }
