@@ -4,6 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import {
   MAX_ZOOM,
   MIN_ZOOM,
+  PAN_SPEED_PER_ZOOM,
   applyPan,
   applyRotate,
   applyZoom,
@@ -135,6 +136,43 @@ describe("camera input binding", () => {
     const z = rts.state.targetZ;
     scene.render();
     expect(rts.state.targetZ).toBe(z);
+  });
+  it("moves exactly speed times zoom times elapsed seconds in a frame", () => {
+    const { win, scene, rts } = setup();
+    const { targetZ, zoom } = rts.state;
+    fire(win, "keydown", { code: "KeyW" });
+    scene.render();
+    expect(rts.state.targetZ - targetZ).toBeCloseTo(PAN_SPEED_PER_ZOOM * zoom * 0.1);
+  });
+  it("zooms out when the wheel scrolls down", () => {
+    const { canvas, rts } = setup();
+    const start = rts.state.zoom;
+    fire(canvas, "wheel", { deltaY: 1, deltaMode: 0 });
+    expect(rts.state.zoom).toBeGreaterThan(start);
+    const out = rts.state.zoom;
+    fire(canvas, "wheel", { deltaY: -5, deltaMode: 0 });
+    expect(rts.state.zoom).toBeLessThan(out);
+  });
+  it("drags vertically in the direction of the mouse movement", () => {
+    const { win, canvas, rts } = setup();
+    const z = rts.state.targetZ;
+    fire(canvas, "mousedown", { button: 1 });
+    fire(win, "mousemove", { movementX: 0, movementY: 50 });
+    expect(rts.state.targetZ).toBeGreaterThan(z);
+    const down = rts.state.targetZ;
+    fire(win, "mousemove", { movementX: 0, movementY: -100 });
+    expect(rts.state.targetZ).toBeLessThan(down);
+  });
+  it("drags further when zoomed out than zoomed in", () => {
+    const dragDistance = (zoomDelta: number): number => {
+      const { win, canvas, rts } = setup();
+      rts.state = applyZoom(rts.state, zoomDelta);
+      const x = rts.state.targetX;
+      fire(canvas, "mousedown", { button: 1 });
+      fire(win, "mousemove", { movementX: -5, movementY: 0 });
+      return rts.state.targetX - x;
+    };
+    expect(dragDistance(1000)).toBeGreaterThan(dragDistance(-1000) * 5);
   });
   it("zooms with the wheel, scaled by deltaMode", () => {
     const { canvas, rts } = setup();

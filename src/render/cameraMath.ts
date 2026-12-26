@@ -17,7 +17,7 @@ export interface PanInput {
 
 export const MIN_ZOOM = 8;
 export const MAX_ZOOM = 60;
-const PAN_SPEED_PER_ZOOM = 0.8;
+export const PAN_SPEED_PER_ZOOM = 0.8;
 
 const FULL_TURN = Math.PI * 2;
 
