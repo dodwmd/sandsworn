@@ -42,16 +42,8 @@ import "../render/x";
 import "../ui/x";
 export const violations = [Math.random(), Date.now(), document, window, localStorage];
 `;
-const WORKER_EXPECTED = [
-  EXPECTED[0],
-  EXPECTED[1],
-  EXPECTED[2],
-  EXPECTED[5],
-  EXPECTED[6],
-  EXPECTED[8],
-  EXPECTED[9],
-  EXPECTED[10],
-] as const;
+const WORKER_ALLOWED = ["'../game/x'", "'../worker/x'", "performance.now"];
+const WORKER_EXPECTED = EXPECTED.filter(([, fragment]) => !WORKER_ALLOWED.includes(fragment));
 
 async function reportedAs(
   snippet: string,
@@ -76,13 +68,9 @@ function expectReported(
 
 describe.each(PURE_LAYERS)("purity rules in %s", (layer) => {
   it("reports each forbidden import, clock, random and DOM global as an error", async () => {
-    const messages = await lintPurity(VIOLATING_SNIPPET, filePathIn(layer));
-    expect(messages.every((m) => m.severity === 2)).toBe(true);
-    const found = messages.map((m) => [m.ruleId, m.message]);
-    expect(found).toHaveLength(EXPECTED.length);
-    for (const [ruleId, fragment] of EXPECTED) {
-      expect(found.some(([id, text]) => id === ruleId && text?.includes(fragment))).toBe(true);
-    }
+    const { severe, found } = await reportedAs(VIOLATING_SNIPPET, filePathIn(layer));
+    expect(severe).toBe(true);
+    expectReported(found, EXPECTED);
   });
 
   it("accepts pure code", async () => {
@@ -98,8 +86,13 @@ describe("ai may not import the sim", () => {
     expectReported(found, [SIM_IMPORT]);
   });
 
-  it.each(["src/sim", "src/shared"])("%s keeps its own sim imports legal", async (layer) => {
-    const messages = await lintPurity('import "../sim/x";\n', filePathIn(layer));
+  it("leaves the sim free to import from the sim", async () => {
+    const messages = await lintPurity('import "../sim/x";\n', filePathIn("src/sim"));
+    expect(messages).toEqual([]);
+  });
+
+  it.each(["../data/x", "../shared/x"])("allows ai to import %s", async (specifier) => {
+    const messages = await lintPurity(`import "${specifier}";\n`, filePathIn("src/ai"));
     expect(messages).toEqual([]);
   });
 });
