@@ -40,13 +40,13 @@
 
 - [x] T024 [P] [US1] Author `src/data/structures.json`, `src/data/units.json` (infantry, scout buggy, medium tank, artillery, harvester, lifter, sandwyrm) for both factions
 - [ ] T025 [P] [US1] Failing economy tests (mine, capacity, unload→credits, depletion, loaded loss) `tests/unit/economy.test.ts`
-- [ ] T026 [P] [US1] Failing production+power tests (queue, progress, pause, low power slows, prerequisites, cancel) `tests/unit/production.test.ts`
+- [x] T026 [P] [US1] Failing production+power tests (queue, progress, pause, low power slows, prerequisites, cancel) `tests/unit/production.test.ts`
 - [ ] T027 [P] [US1] Failing combat tests (range, cooldown, damage types, rock-paper-scissors from data) `tests/unit/combat.test.ts`
 - [ ] T028 [P] [US1] Failing movement/orders tests (move, attack, attack-move, stop, hold, avoidance) `tests/unit/orders.test.ts`
 - [ ] T029 [P] [US1] Failing victory/defeat tests `tests/unit/victory.test.ts`
 - [ ] T030 [US1] Implement `src/sim/orders.ts`, `avoidance.ts`
 - [ ] T031 [US1] Implement `src/sim/economy.ts`
-- [ ] T032 [US1] Implement `src/sim/production.ts`, `power.ts` (cite data-model.md `StructureDef.power`, `UnitDef.producedBy`)
+- [x] T032 [US1] Implement `src/sim/production.ts`, `power.ts` (cite data-model.md `StructureDef.power`, `UnitDef.producedBy`)
 - [ ] T033 [US1] Implement `src/sim/combat.ts`
 - [ ] T034 [US1] Implement `src/sim/victory.ts`
 - [x] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start)
@@ -58,7 +58,7 @@
 
 ## Phase 4: US2 Concrete placement (P1)
 
-- [x] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, cost, occupied) `tests/unit/placement.test.ts` (cost cases are not yet tested; the cost check arrives with production in #23)
+- [x] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, cost, occupied) `tests/unit/placement.test.ts`
 - [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; starting slabs still pending)
 - [x] T043 [P] [US2] Placement ghost `src/render/ghost.ts`; mode wiring `src/ui/placement.ts`
 

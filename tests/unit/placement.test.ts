@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { canPlaceSlab, canPlaceStructure } from "../../src/sim/placement";
 import { Grid } from "../../src/sim/terrain";
+import type { Sim } from "../../src/sim/tick";
+import {
+  addSlab,
+  addStructure,
+  entitiesOfDef,
+  itemsOf,
+  makeProduction,
+  queueStructure,
+  send,
+  stepAll,
+  supplies,
+} from "./support/productionFixture";
 
 const W = 7;
 const H = 5;
@@ -150,5 +162,102 @@ describe("canPlaceStructure", () => {
     expect(canPlaceStructure(g, { x: 2, y: 1, w: 2, h: 2 }, never).ok).toBe(false);
     g.setSlab(2, 1, true);
     expect(canPlaceStructure(g, { x: 2, y: 1, w: 2, h: 2 }, never).ok).toBe(true);
+  });
+});
+
+describe("placeStructure cost and readiness", () => {
+  function readyPlant(): Sim {
+    const sim = makeProduction();
+    addStructure(sim, "yard", 0, [0, 0]);
+    addSlab(sim, { x: 6, y: 6, w: 4, h: 4 });
+    queueStructure(sim, "plant");
+    stepAll(sim, 10);
+    return sim;
+  }
+
+  const placePlant = (sim: Sim, x: number, y: number, player = 0): string[] =>
+    send(sim, { type: "placeStructure", player, structureId: "plant", x, y }, player);
+
+  it("places the paid structure for the issuer without charging again", () => {
+    const sim = readyPlant();
+    expect(supplies(sim)).toBe(900);
+    expect(placePlant(sim, 6, 6)).toEqual([]);
+    const [plant] = entitiesOfDef(sim, "plant");
+    const { store } = sim.world;
+    expect([store.owner[plant], store.x[plant], store.y[plant], store.hp[plant]]).toEqual([
+      0, 6, 6, 500,
+    ]);
+    expect(supplies(sim)).toBe(900);
+    expect(itemsOf(sim)).toHaveLength(0);
+  });
+
+  it("gives the placed structure to the player who paid for it", () => {
+    const sim = makeProduction();
+    addSlab(sim, { x: 6, y: 6, w: 4, h: 4 });
+    queueStructure(sim, "blue-only", 1);
+    stepAll(sim, 20);
+    const place = {
+      type: "placeStructure",
+      player: 1,
+      structureId: "blue-only",
+      x: 6,
+      y: 6,
+    } as const;
+    expect(send(sim, place, 1)).toEqual([]);
+    const [placed] = entitiesOfDef(sim, "blue-only");
+    expect(sim.world.store.owner[placed]).toBe(1);
+  });
+
+  it("rejects placing a structure that was never queued, charging nothing", () => {
+    const sim = makeProduction();
+    addSlab(sim, { x: 6, y: 6, w: 4, h: 4 });
+    expect(placePlant(sim, 6, 6)).toEqual(["notReady"]);
+    expect(supplies(sim)).toBe(1000);
+  });
+
+  it("rejects placing a structure that is still building", () => {
+    const sim = makeProduction();
+    addStructure(sim, "yard", 0, [0, 0]);
+    addSlab(sim, { x: 6, y: 6, w: 4, h: 4 });
+    queueStructure(sim, "plant");
+    expect(placePlant(sim, 6, 6)).toEqual(["notReady"]);
+  });
+
+  it("never lets an unaffordable structure reach placement", () => {
+    const sim = makeProduction();
+    addStructure(sim, "yard", 0, [0, 0]);
+    addSlab(sim, { x: 6, y: 6, w: 4, h: 4 });
+    sim.world.players[0].supplies = 99;
+    expect(queueStructure(sim, "plant")).toEqual(["notEnoughSupplies"]);
+    expect(placePlant(sim, 6, 6)).toEqual(["notReady"]);
+    expect(entitiesOfDef(sim, "plant")).toHaveLength(0);
+  });
+
+  it("keeps the paid item ready after a footprint off the slab, then accepts a good one", () => {
+    const sim = readyPlant();
+    expect(placePlant(sim, 12, 12)).toEqual(["invalidTile"]);
+    expect(itemsOf(sim)[0].ready).toBe(true);
+    expect(placePlant(sim, 8, 8)).toEqual([]);
+  });
+
+  it("rejects a footprint that overlaps an existing structure", () => {
+    const sim = readyPlant();
+    addStructure(sim, "tap", 0, [7, 7]);
+    expect(placePlant(sim, 6, 6)).toEqual(["invalidTile"]);
+  });
+
+  it("rejects an unknown structure id", () => {
+    const sim = readyPlant();
+    const unknown = { type: "placeStructure", player: 0, structureId: "nope", x: 6, y: 6 } as const;
+    expect(send(sim, unknown)).toEqual(["unknownDefinition"]);
+  });
+
+  it("does not let another player place or cancel a refunded item twice", () => {
+    const sim = readyPlant();
+    const { id } = itemsOf(sim)[0];
+    expect(placePlant(sim, 6, 6, 1)).toEqual(["notReady"]);
+    placePlant(sim, 6, 6);
+    expect(send(sim, { type: "cancelQueue", player: 0, itemId: id })).toEqual(["unknownItem"]);
+    expect(supplies(sim)).toBe(900);
   });
 });

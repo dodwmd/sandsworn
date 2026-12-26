@@ -20,7 +20,19 @@ it. Arrays longer than 4096 elements (the entity capacity) are rejected as `malf
 before copying, and arrays are copied by index, never through their iterator.
 Invalid commands, including unknown types and malformed payloads, are rejected with a
 `commandRejected{reason, player}` event, never thrown. Reasons: `unknownUnit`, `wrongOwner`,
-`invalidTarget`, `invalidTile`, `unknownCommand`, `malformedCommand`.
+`invalidTarget`, `invalidTile`, `unknownCommand`, `malformedCommand`, and from the production
+systems `unknownDefinition`, `notAllowed` (not on the faction roster, or `factionOnly` of another
+house), `requirementsUnmet`, `notEnoughSupplies` (supplies below the full cost when queueing),
+`queueFull`, `notProducer`, `notReady` and `unknownItem`.
+
+Production: structures queue per player and units per producer, at most `queueLimit` items each
+(`src/data/rules.json`). The first unfinished item of a queue builds; supplies are charged each
+tick in proportion to progress and progress pauses while they run short. Progress per tick is the
+faction `buildSpeed` per-mille, multiplied by `lowPowerBuildSpeed` while a player uses more power
+than it produces. A finished structure waits as ready (`buildComplete` carries the queue item id)
+until `placeStructure` puts it on a free slab footprint; a finished unit spawns at the producer's
+rally point, or the cell below it, moved to the nearest free cell (`buildComplete` carries the
+unit id). `cancelQueue` refunds the amount already spent.
 
 When several fields are wrong, the first failing field in schema order (the order of the Fields
 column below) sets the reason. `liftPickup` checks `lifterId`, then `targetId`, then rejects a

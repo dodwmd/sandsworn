@@ -1,9 +1,14 @@
-import { CommandQueue, type Command, type LoggedCommand } from "./commands";
+import { CommandQueue, type Command, type LoggedCommand, type RejectReason } from "./commands";
 import { sanitizeCommand } from "./sanitize";
 import { validateCommand } from "./validation";
 import { drainEvents, type SimEvent, type World } from "./world";
 
 export type System = (world: World) => void;
+export type CommandHandler = (
+  world: World,
+  player: number,
+  command: Command,
+) => RejectReason | null;
 
 export interface Snapshot {
   readonly tick: number;
@@ -18,6 +23,7 @@ export interface Snapshot {
 
 export class Sim {
   readonly systems: System[] = [];
+  readonly handlers: CommandHandler[] = [];
   private readonly queue = new CommandQueue();
   private readonly applied: LoggedCommand[] = [];
 
@@ -62,11 +68,20 @@ export class Sim {
       const verdict = rejection
         ? { reason: rejection }
         : validateCommand(this.world, command, player);
-      if ("reason" in verdict) {
-        this.world.events.push({ type: "commandRejected", reason: verdict.reason, player });
-      } else {
+      const reason = "reason" in verdict ? verdict.reason : this.handle(verdict.command, player);
+      if (reason) {
+        this.world.events.push({ type: "commandRejected", reason, player });
+      } else if ("command" in verdict) {
         this.applied.push({ tick: this.world.tick, player, command: verdict.command });
       }
     }
+  }
+
+  private handle(command: Command, player: number): RejectReason | null {
+    for (const handler of this.handlers) {
+      const reason = handler(this.world, player, command);
+      if (reason) return reason;
+    }
+    return null;
   }
 }
