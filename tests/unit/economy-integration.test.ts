@@ -52,9 +52,10 @@ describe("retargeting with the real mover", () => {
     order(sim, [harvester]);
     runTicks(sim, 1);
     order(sim, [harvester], 6, 14);
-    runTicks(sim, 150);
+    runTicks(sim, 20);
     expect(sim.world.grid.glint(6, 2)).toBe(500);
     expect(sim.world.grid.glint(6, 14)).toBeLessThan(500);
+    runTicks(sim, 200);
     expect(suppliesOf(sim)).toBeGreaterThan(100);
   });
 

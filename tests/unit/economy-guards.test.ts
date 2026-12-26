@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HarvestState } from "../../src/sim/harvestState";
 import { fromInt } from "../../src/sim/fixed";
 import { Order } from "../../src/sim/orderState";
+import type { Sim } from "../../src/sim/tick";
 import { despawnEntity } from "../../src/sim/world";
 import {
   CAPACITY,
@@ -9,7 +10,6 @@ import {
   REFINERY_DEF,
   TANK_DEF,
   cargoOf,
-  makeEconomySim,
   order,
   runTicks,
   scene,
@@ -18,7 +18,7 @@ import {
   suppliesOf,
 } from "./helpers/economyFixture";
 
-function forceMining(sim: ReturnType<typeof makeEconomySim>, harvester: number): void {
+function forceMining(sim: Sim, harvester: number): void {
   const { store } = sim.world;
   store.state[harvester] = HarvestState.Mining;
   store.destX[harvester] = 6;
@@ -47,7 +47,12 @@ describe("mining needs the harvester at its cell", () => {
   });
 
   it("does not mine from two tiles away on either axis", () => {
-    for (const [x, y] of [[8, 2], [4, 2], [6, 4], [6, 0]]) {
+    for (const [x, y] of [
+      [8, 2],
+      [4, 2],
+      [6, 4],
+      [6, 0],
+    ]) {
       const { sim, harvester } = scene();
       sim.world.store.x[harvester] = fromInt(x);
       sim.world.store.y[harvester] = fromInt(y);
@@ -75,7 +80,7 @@ describe("unloading needs the harvester at the refinery", () => {
 
 describe("stale refinery links", () => {
   it("does not deliver to a different refinery that reuses the slot", () => {
-    const { sim, harvester, refinery } = scene();
+    const { sim, harvester, refinery } = scene(0);
     const own = spawnAt(sim, REFINERY_DEF, 0, [2, 14]);
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester]);

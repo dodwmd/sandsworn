@@ -2,7 +2,7 @@ import type { StructureDef, UnitDef } from "../../../src/data/schema";
 import type { Command } from "../../../src/sim/commands";
 import { createDefLookup, EntityKind, type DefLookup, type DefTables } from "../../../src/sim/defs";
 import { installEconomy } from "../../../src/sim/economy";
-import { economyTables, type EconomyTables } from "../../../src/sim/economyTables";
+import { economyTables } from "../../../src/sim/economyTables";
 import { fromInt } from "../../../src/sim/fixed";
 import { installMovement } from "../../../src/sim/movement";
 import { Sim } from "../../../src/sim/tick";
@@ -59,15 +59,12 @@ export function tablesFor(harvest: Harvest = { capacity: CAPACITY, rate: RATE })
       }),
       structure("turret", { function: "turret" }),
     ]),
-    units: byId([
-      unit("harvester", { class: "harvester", harvest }),
-      unit("tank", {}),
-    ]),
+    units: byId([unit("harvester", { class: "harvester", harvest }), unit("tank", {})]),
   };
 }
 
 export const TABLES = tablesFor();
-export const DEFS: DefLookup = createDefLookup(TABLES);
+const DEFS: DefLookup = createDefLookup(TABLES);
 
 function indexOf(entry: { index: number } | undefined): number {
   if (!entry) throw new Error("fixture def missing");
@@ -98,10 +95,6 @@ export function makeEconomySim({ harvest, movement = true, size = 24 }: SimOptio
   if (movement) installMovement(sim, defSpeedTable(tables, defs));
   installEconomy(sim, economyTables(tables, defs));
   return sim;
-}
-
-export function economyTablesOf(tables: DefTables): EconomyTables {
-  return economyTables(tables, createDefLookup(tables));
 }
 
 export function spawnAt(

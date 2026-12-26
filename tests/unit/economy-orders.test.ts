@@ -44,19 +44,22 @@ const playerOrders: [string, (id: number, enemy: number) => Command, number][] =
 
 describe("player orders cancel harvesting", () => {
   for (const state of everyHarvestState) {
-    it.each(playerOrders)("%s while in state %i cancels and is not overridden", (_n, make, expected) => {
-      const { sim, harvester, enemy } = inState(state);
-      sim.submit(make(harvester, enemy), 0);
-      sim.step();
-      expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
-      const supplies = suppliesOf(sim);
-      const cargo = cargoOf(sim, harvester);
-      runTicks(sim, 5);
-      expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
-      expect(suppliesOf(sim)).toBe(supplies);
-      expect(cargoOf(sim, harvester)).toBe(cargo);
-      if (expected !== Order.Idle) expect(sim.world.store.order[harvester]).toBe(expected);
-    });
+    it.each(playerOrders)(
+      "%s while in state %i cancels and is not overridden",
+      (_n, make, expected) => {
+        const { sim, harvester, enemy } = inState(state);
+        sim.submit(make(harvester, enemy), 0);
+        sim.step();
+        expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
+        const supplies = suppliesOf(sim);
+        const cargo = cargoOf(sim, harvester);
+        runTicks(sim, 5);
+        expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
+        expect(suppliesOf(sim)).toBe(supplies);
+        expect(cargoOf(sim, harvester)).toBe(cargo);
+        if (expected !== Order.Idle) expect(sim.world.store.order[harvester]).toBe(expected);
+      },
+    );
   }
 
   it("leaves a moved harvester at its destination", () => {
@@ -96,7 +99,9 @@ describe("harvest command validation", () => {
     const turret = spawnAt(sim, TURRET_DEF, 0, [14, 14]);
     for (const id of [tank, turret]) {
       order(sim, [id]);
-      const reasons = sim.step().map((event) => (event.type === "commandRejected" ? event.reason : ""));
+      const reasons = sim
+        .step()
+        .map((event) => (event.type === "commandRejected" ? event.reason : ""));
       expect(reasons).toEqual(["unknownUnit"]);
       expect(stateOf(sim, id)).toBe(HarvestState.Idle);
     }
@@ -117,6 +122,8 @@ describe("harvest command validation", () => {
     const { sim, harvester } = scene();
     order(sim, [harvester]);
     sim.step();
-    expect(sim.log).toEqual([{ tick: 0, player: 0, command: { type: "harvest", unitIds: [harvester], x: 6, y: 2 } }]);
+    expect(sim.log).toEqual([
+      { tick: 0, player: 0, command: { type: "harvest", unitIds: [harvester], x: 6, y: 2 } },
+    ]);
   });
 });

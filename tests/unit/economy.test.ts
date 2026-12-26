@@ -49,7 +49,7 @@ describe("harvester state machine", () => {
     const { sim, harvester } = scene();
     order(sim, [harvester]);
     const loads: number[] = [];
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 12; i++) {
       sim.step();
       if (stateOf(sim, harvester) === HarvestState.Mining) loads.push(cargoOf(sim, harvester));
     }

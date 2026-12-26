@@ -1,8 +1,13 @@
+import { refinerySpecAt, type EconomyTables, type RefinerySpec } from "./economyTables";
 import { toInt } from "./fixed";
 import type { Point } from "./pathfinding";
-import type { EconomyDefs } from "./economyDefs";
 import type { Grid } from "./terrain";
 import type { World } from "./world";
+
+export interface RefineryTarget {
+  readonly id: number;
+  readonly spec: RefinerySpec;
+}
 
 function squaredDistance(a: Point, b: Point): number {
   return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
@@ -27,21 +32,27 @@ export function nearestGlint(grid: Grid, from: Point): Point | null {
   return best;
 }
 
-export function isRefineryOf(world: World, defs: EconomyDefs, id: number, owner: number): boolean {
-  const { store } = world;
-  return store.isAlive(id) && store.owner[id] === owner && defs.refineries.has(store.def[id]);
+export function refineryAt(world: World, tables: EconomyTables, id: number): RefineryTarget | null {
+  const spec = world.store.isAlive(id) ? refinerySpecAt(tables, world.store.def[id]) : null;
+  return spec ? { id, spec } : null;
 }
 
-export function nearestRefinery(world: World, defs: EconomyDefs, harvester: number): number {
-  const owner = world.store.owner[harvester];
+export function nearestRefinery(
+  world: World,
+  tables: EconomyTables,
+  harvester: number,
+): RefineryTarget | null {
+  const { store } = world;
   const from = tileOf(world, harvester);
-  let best = -1;
+  let best: RefineryTarget | null = null;
   let bestDistance = Infinity;
-  for (const id of world.store.alive()) {
-    if (!isRefineryOf(world, defs, id, owner)) continue;
+  for (const id of store.alive()) {
+    const target =
+      store.owner[id] === store.owner[harvester] ? refineryAt(world, tables, id) : null;
+    if (!target) continue;
     const distance = squaredDistance(tileOf(world, id), from);
     if (distance < bestDistance) {
-      best = id;
+      best = target;
       bestDistance = distance;
     }
   }

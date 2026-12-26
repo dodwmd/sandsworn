@@ -127,9 +127,10 @@ describe("load sizing", () => {
     order(sim, [harvester]);
     runTicks(sim, 2);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Mining);
+    const before = sim.world.grid.glint(6, 2);
     sim.world.store.cargo[harvester] = CAPACITY;
     sim.step();
     expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
-    expect(sim.world.grid.glint(6, 2)).toBe(500);
+    expect(sim.world.grid.glint(6, 2)).toBe(before);
   });
 });

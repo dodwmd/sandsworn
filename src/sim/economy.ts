@@ -1,45 +1,45 @@
-import type { Command } from "./commands";
-import { MAX_SUPPLIES, type EconomyDefs, type HarvesterSpec } from "./economyDefs";
-import { isRefineryOf, nearestGlint, nearestRefinery, tileOf } from "./economySearch";
+import type { Command, RejectReason } from "./commands";
+import {
+  nearestGlint,
+  nearestRefinery,
+  refineryAt,
+  tileOf,
+  type RefineryTarget,
+} from "./economySearch";
+import { harvesterSpecAt, type EconomyTables, type HarvesterSpec } from "./economyTables";
 import { HarvestState } from "./harvestState";
+import { Order } from "./orderState";
+import { issueMove, issueStop } from "./orders";
 import type { Point } from "./pathfinding";
-import type { World } from "./world";
+import type { CommandHandler, Sim } from "./tick";
+import { MAX_SUPPLIES, type World } from "./world";
 
-const ORDER_IDLE = 0;
-const ORDER_MOVE = 1;
 const REACH = 1;
 
-export function applyHarvest(world: World, command: Command): void {
-  if (command.type !== "harvest") return;
-  const { store } = world;
-  for (const id of command.unitIds) {
-    store.state[id] = HarvestState.Requested;
-    store.destX[id] = command.x;
-    store.destY[id] = command.y;
-  }
+function isWithin(a: Point, b: Point, reach: number): boolean {
+  return Math.abs(a.x - b.x) <= reach && Math.abs(a.y - b.y) <= reach;
 }
 
 class Economy {
   constructor(
     private readonly world: World,
-    private readonly defs: EconomyDefs,
+    private readonly tables: EconomyTables,
   ) {}
 
   update(id: number): void {
     const { store } = this.world;
-    const spec = this.defs.harvesters.get(store.def[id]);
-    if (!spec) {
-      if (store.state[id] === HarvestState.Requested) store.state[id] = HarvestState.Idle;
-      return;
-    }
-    this.run(id, spec);
+    if (store.state[id] === HarvestState.Idle) return;
+    const spec = harvesterSpecAt(this.tables, store.def[id]);
+    if (spec) this.run(id, spec);
+  }
+
+  begin(id: number, spec: HarvesterSpec, from: Point): void {
+    if (this.world.store.cargo[id] >= spec.capacity) this.headHome(id);
+    else this.seekGlint(id, from);
   }
 
   private run(id: number, spec: HarvesterSpec): void {
     switch (this.world.store.state[id]) {
-      case HarvestState.Requested:
-        this.begin(id, spec);
-        break;
       case HarvestState.ToGlint:
         this.travelToGlint(id);
         break;
@@ -57,12 +57,6 @@ class Economy {
     }
   }
 
-  private begin(id: number, spec: HarvesterSpec): void {
-    const { store } = this.world;
-    if (store.cargo[id] >= spec.capacity) this.headHome(id);
-    else this.seekGlint(id, { x: store.destX[id], y: store.destY[id] });
-  }
-
   private seekGlint(id: number, from: Point): void {
     const cell = nearestGlint(this.world.grid, from);
     if (cell) this.goTo(id, cell, HarvestState.ToGlint);
@@ -71,46 +65,67 @@ class Economy {
   }
 
   private headHome(id: number): void {
-    const refinery = nearestRefinery(this.world, this.defs, id);
-    if (refinery < 0) {
+    const refinery = nearestRefinery(this.world, this.tables, id);
+    if (!refinery) {
       this.idle(id);
       return;
     }
-    this.world.store.targetId[id] = refinery;
-    this.goTo(id, tileOf(this.world, refinery), HarvestState.ToRefinery);
+    this.goTo(id, tileOf(this.world, refinery.id), HarvestState.ToRefinery);
+    this.link(id, refinery.id);
   }
 
   private goTo(id: number, tile: Point, state: number): void {
-    const { store } = this.world;
-    store.destX[id] = tile.x;
-    store.destY[id] = tile.y;
-    store.order[id] = ORDER_MOVE;
-    store.state[id] = state;
+    issueMove(this.world, id, tile.x, tile.y);
+    this.world.store.state[id] = state;
   }
 
   private idle(id: number): void {
-    this.world.store.order[id] = ORDER_IDLE;
+    issueStop(this.world, id);
     this.world.store.state[id] = HarvestState.Idle;
   }
 
-  private settle(id: number, state: number): void {
-    this.world.store.order[id] = ORDER_IDLE;
-    this.world.store.state[id] = state;
+  private startMining(id: number): void {
+    issueStop(this.world, id);
+    this.world.store.state[id] = HarvestState.Mining;
+  }
+
+  private dock(id: number, refinery: RefineryTarget): void {
+    issueStop(this.world, id);
+    this.link(id, refinery.id);
+    this.world.store.state[id] = HarvestState.Unloading;
+  }
+
+  private link(id: number, refinery: number): void {
+    this.world.store.targetId[id] = refinery;
+    this.world.store.timer[id] = this.world.store.gen[refinery];
+  }
+
+  private linkedRefinery(id: number): RefineryTarget | null {
+    const { store } = this.world;
+    const refinery = store.targetId[id];
+    const target = refineryAt(this.world, this.tables, refinery);
+    return target && store.gen[refinery] === store.timer[id] ? target : null;
+  }
+
+  private cellOf(id: number): Point {
+    return { x: this.world.store.destX[id], y: this.world.store.destY[id] };
   }
 
   private travelToGlint(id: number): void {
     const { store, grid } = this.world;
-    const cell = { x: store.destX[id], y: store.destY[id] };
+    const cell = this.cellOf(id);
     if (grid.glint(cell.x, cell.y) <= 0) this.seekGlint(id, tileOf(this.world, id));
-    else if (isWithin(tileOf(this.world, id), cell, REACH)) this.settle(id, HarvestState.Mining);
-    else if (store.order[id] === ORDER_IDLE) this.idle(id);
+    else if (isWithin(tileOf(this.world, id), cell, REACH)) this.startMining(id);
+    else if (store.order[id] === Order.Idle) this.idle(id);
   }
 
   private mine(id: number, spec: HarvesterSpec): void {
     const { store, grid } = this.world;
-    const cell = { x: store.destX[id], y: store.destY[id] };
+    const cell = this.cellOf(id);
     if (store.cargo[id] >= spec.capacity) this.headHome(id);
     else if (grid.glint(cell.x, cell.y) <= 0) this.seekGlint(id, cell);
+    else if (!isWithin(tileOf(this.world, id), cell, REACH))
+      this.goTo(id, cell, HarvestState.ToGlint);
     else this.load(id, spec, cell);
   }
 
@@ -122,54 +137,73 @@ class Economy {
   }
 
   private travelToRefinery(id: number): void {
-    const { store } = this.world;
-    const refinery = store.targetId[id];
-    if (!isRefineryOf(this.world, this.defs, refinery, store.owner[id])) this.headHome(id);
-    else if (this.isDocked(id, refinery)) this.settle(id, HarvestState.Unloading);
-    else if (store.order[id] === ORDER_IDLE) this.idle(id);
+    const refinery = this.linkedRefinery(id);
+    if (!refinery) this.headHome(id);
+    else if (this.isDocked(id, refinery)) this.dock(id, refinery);
+    else if (this.world.store.order[id] === Order.Idle) this.idle(id);
   }
 
-  private isDocked(id: number, refinery: number): boolean {
-    const { footprint } = this.defs.refineries.get(this.world.store.def[refinery]) ?? {
-      footprint: { w: 0, h: 0 },
-    };
+  private isDocked(id: number, { id: refinery, spec }: RefineryTarget): boolean {
     const origin = tileOf(this.world, refinery);
     const tile = tileOf(this.world, id);
     return (
       tile.x >= origin.x - REACH &&
       tile.y >= origin.y - REACH &&
-      tile.x < origin.x + footprint.w + REACH &&
-      tile.y < origin.y + footprint.h + REACH
+      tile.x < origin.x + spec.footprintW + REACH &&
+      tile.y < origin.y + spec.footprintH + REACH
     );
   }
 
   private unload(id: number): void {
     const { store, players } = this.world;
-    const refinery = store.targetId[id];
-    const player = players.find((candidate) => candidate.id === store.owner[id]);
-    const spec = this.defs.refineries.get(store.def[refinery]);
-    if (!spec || !isRefineryOf(this.world, this.defs, refinery, store.owner[id])) {
+    const refinery = this.linkedRefinery(id);
+    if (!refinery || !this.isDocked(id, refinery)) {
       this.headHome(id);
       return;
     }
+    const player = players.find((candidate) => candidate.id === store.owner[id]);
     if (!player) {
       this.idle(id);
       return;
     }
-    const unloaded = Math.min(spec.unloadRate, store.cargo[id]);
+    const unloaded = Math.min(refinery.spec.unloadRate, store.cargo[id]);
     store.cargo[id] -= unloaded;
-    player.supplies = Math.min(MAX_SUPPLIES, player.supplies + unloaded * spec.creditsPerUnit);
+    player.supplies = Math.min(
+      MAX_SUPPLIES,
+      player.supplies + unloaded * refinery.spec.creditsPerUnit,
+    );
     if (store.cargo[id] === 0) this.seekGlint(id, tileOf(this.world, id));
   }
 }
 
-function isWithin(a: Point, b: Point, reach: number): boolean {
-  return Math.abs(a.x - b.x) <= reach && Math.abs(a.y - b.y) <= reach;
+function startHarvest(
+  world: World,
+  tables: EconomyTables,
+  command: Extract<Command, { type: "harvest" }>,
+): RejectReason | null {
+  const specs = command.unitIds.map((id) => harvesterSpecAt(tables, world.store.def[id]));
+  if (specs.includes(null)) return "unknownUnit";
+  const economy = new Economy(world, tables);
+  command.unitIds.forEach((id, index) => {
+    const spec = specs[index];
+    if (spec) economy.begin(id, spec, command);
+  });
+  return null;
 }
 
-export function createEconomySystem(defs: EconomyDefs): (world: World) => void {
-  return (world) => {
-    const economy = new Economy(world, defs);
+function cancelHarvest(world: World, unitIds: readonly number[]): void {
+  for (const id of unitIds) world.store.state[id] = HarvestState.Idle;
+}
+
+export function installEconomy(sim: Sim, tables: EconomyTables): void {
+  sim.systems.push((world) => {
+    const economy = new Economy(world, tables);
     for (const id of world.store.alive()) economy.update(id);
+  });
+  const handler: CommandHandler = (world, _player, command) => {
+    if (command.type === "harvest") return startHarvest(world, tables, command);
+    if ("unitIds" in command) cancelHarvest(world, command.unitIds);
+    return null;
   };
+  sim.handlers.push(handler);
 }

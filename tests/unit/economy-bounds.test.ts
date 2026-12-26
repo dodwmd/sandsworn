@@ -63,7 +63,7 @@ describe("economyTables", () => {
     expect(tables.creditsPerUnit[REFINERY_DEF]).toBe(CREDITS_PER_UNIT);
     expect([tables.footprintW[REFINERY_DEF], tables.footprintH[REFINERY_DEF]]).toEqual([2, 2]);
     expect(tables.unloadRate[HARVESTER_DEF]).toBe(0);
-    expect(tables.capacity.length).toBe(TABLES.structures.size + TABLES.units.size);
+    expect(tables.capacity).toHaveLength(TABLES.structures.size + TABLES.units.size);
   });
 
   it("clamps absurd capacities so cargo cannot wrap", () => {

@@ -23,6 +23,10 @@ export function issueMove(world: World, id: number, x: number, y: number): void 
   setDestination(world, id, x, y);
 }
 
+export function issueStop(world: World, id: number): void {
+  resetOrder(world, id, Order.Idle);
+}
+
 function moveGroup(
   world: World,
   unitIds: readonly number[],

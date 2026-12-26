@@ -76,21 +76,26 @@ export const FactionDefSchema = z.strictObject({
   specialAbility: nonEmpty.optional(),
 });
 
-export const StructureDefSchema = z.strictObject({
-  id: DefIdSchema,
-  name: nonEmpty,
-  footprint: z.strictObject({ w: positive, h: positive }),
-  cost,
-  buildTime,
-  hp: hitPoints,
-  power: signedInt,
-  requires: idList,
-  function: StructureFunctionSchema,
-  produces: idList,
-  refine: z.strictObject({ unloadRate: positive, creditsPerUnit: positive }).optional(),
-  weapon: WeaponDefSchema.optional(),
-  factionOnly: DefIdSchema.optional(),
-});
+export const StructureDefSchema = z
+  .strictObject({
+    id: DefIdSchema,
+    name: nonEmpty,
+    footprint: z.strictObject({ w: positive, h: positive }),
+    cost,
+    buildTime,
+    hp: hitPoints,
+    power: signedInt,
+    requires: idList,
+    function: StructureFunctionSchema,
+    produces: idList,
+    refine: z.strictObject({ unloadRate: positive, creditsPerUnit: positive }).optional(),
+    weapon: WeaponDefSchema.optional(),
+    factionOnly: DefIdSchema.optional(),
+  })
+  .refine((structure) => (structure.function === "refinery") === (structure.refine !== undefined), {
+    error: "refine is required on refineries and forbidden on other structures",
+    path: ["refine"],
+  });
 
 export const UnitDefSchema = z.strictObject({
   id: DefIdSchema,

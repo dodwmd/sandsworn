@@ -10,6 +10,11 @@ import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
 
 const data = loadGameData({ factions, structures, units, levels: [levels], story });
+function indexed<T>(entry: { index: number; def: T } | undefined): { index: number; def: T } {
+  if (!entry) throw new Error("shipped def missing");
+  return entry;
+}
+
 const refineryJson = structures.find((entry) => entry.function === "refinery");
 const turretJson = structures.find((entry) => entry.function === "turret");
 
@@ -26,12 +31,16 @@ describe("economy numbers in data", () => {
   it("feeds the shipped harvester and refinery numbers into the economy tables", () => {
     const defs = createDefLookup(data);
     const tables = economyTables(data, defs);
-    const harvester = defs.unit("harvester");
-    const refinery = defs.structure("refinery");
-    expect(tables.capacity[harvester?.index ?? -1]).toBe(harvester?.def.harvest?.capacity);
-    expect(tables.rate[harvester?.index ?? -1]).toBe(harvester?.def.harvest?.rate);
-    expect(tables.unloadRate[refinery?.index ?? -1]).toBe(refinery?.def.refine?.unloadRate);
-    expect(tables.creditsPerUnit[refinery?.index ?? -1]).toBe(refinery?.def.refine?.creditsPerUnit);
+    const harvester = indexed(defs.unit("harvester"));
+    const refinery = indexed(defs.structure("refinery"));
+    expect(tables.capacity[harvester.index]).toBe(harvester.def.harvest?.capacity);
+    expect(tables.rate[harvester.index]).toBe(harvester.def.harvest?.rate);
+    expect(tables.unloadRate[refinery.index]).toBe(refinery.def.refine?.unloadRate);
+    expect(tables.creditsPerUnit[refinery.index]).toBe(refinery.def.refine?.creditsPerUnit);
+  });
+
+  it("marks exactly one harvester and one refinery in the shipped tables", () => {
+    const tables = economyTables(data, createDefLookup(data));
     expect(tables.unloadRate.filter((rate) => rate > 0)).toHaveLength(1);
     expect(tables.capacity.filter((capacity) => capacity > 0)).toHaveLength(1);
   });
@@ -47,8 +56,7 @@ describe("economy numbers in data", () => {
 
 describe("refine matches the refinery function", () => {
   it("requires refine on a refinery", () => {
-    const { refine: _omitted, ...withoutRefine } = { ...refineryJson } as Record<string, unknown>;
-    const result = StructureDefSchema.safeParse(withoutRefine);
+    const result = StructureDefSchema.safeParse({ ...refineryJson, refine: undefined });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0].path).toEqual(["refine"]);
   });

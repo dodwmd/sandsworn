@@ -231,7 +231,7 @@ describe("loadGameData", () => {
     ])("requires a %s", (label, fn) => {
       expectProblem((d) => {
         d.structures = d.structures.map((s) =>
-          s.function === fn ? { ...s, function: "special" } : s,
+          s.function === fn ? { ...s, function: "special", refine: undefined } : s,
         );
       }, `factions[0] 'ash': cannot build a ${label}`);
     });
