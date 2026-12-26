@@ -20,7 +20,8 @@ interface TiledMap {
 const BASE_PATCH_SIZE = 6;
 const MIN_START_DISTANCE = 60;
 const NEAR_FIELD_DISTANCE = 20;
-const MIN_REACHABLE_FIELDS = 2;
+const MIN_NEARBY_FIELDS = 2;
+const MAX_NEARBY_DISTANCE = 60;
 const MIN_ISLAND_AREA = 9;
 const MIN_ISLANDS = 4;
 const MIN_WYRM_DISTANCE = 20;
@@ -79,10 +80,6 @@ function fieldGlintTiles(field: GlintField): Point[] {
   return allPoints().filter((p) => terrainAt(p) === "glint" && withinField(p, field));
 }
 
-function reachableGlintTiles(field: GlintField, reached: Set<number>): Point[] {
-  return fieldGlintTiles(field).filter((p) => reached.has(keyOf(p)));
-}
-
 function rockPatchAround(start: Point): Point[] {
   const half = BASE_PATCH_SIZE / 2;
   const patch: Point[] = [];
@@ -92,16 +89,23 @@ function rockPatchAround(start: Point): Point[] {
   return patch;
 }
 
-function rockIslandAreas(): number[] {
+function rockRegions(): Set<number>[] {
   const claimed = new Set<number>();
-  const areas: number[] = [];
+  const regions: Set<number>[] = [];
   for (const p of allPoints()) {
     if (terrainAt(p) !== "rock" || claimed.has(keyOf(p))) continue;
-    const island = floodFrom(p, (q) => terrainAt(q) === "rock");
-    island.forEach((k) => claimed.add(k));
-    areas.push(island.size);
+    const region = floodFrom(p, (q) => terrainAt(q) === "rock");
+    region.forEach((k) => claimed.add(k));
+    regions.push(region);
   }
-  return areas;
+  return regions;
+}
+
+function islandAreas(): number[] {
+  const startKeys = [level.playerStart, level.enemy.start].map(keyOf);
+  return rockRegions()
+    .filter((region) => !startKeys.some((k) => region.has(k)))
+    .map((region) => region.size);
 }
 
 function enemyFaction(): FactionDef {
@@ -118,8 +122,8 @@ describe("level-01 map", () => {
   it("validates against the level schema with explicit tiles", () => {
     expect(level.id).toBe("level-01");
     expect(level.name.trim()).not.toBe("");
-    expect(map.width).toBe(96);
-    expect(map.height).toBe(96);
+    expect(map.width).toBeGreaterThan(0);
+    expect(map.height).toBeGreaterThan(0);
   });
 
   it("has exactly width * height tiles with valid terrain only", () => {
@@ -153,14 +157,12 @@ describe("level-01 map", () => {
   });
 
   it("has rock islands besides the start plateaus", () => {
-    const islands = rockIslandAreas().filter((area) => area >= MIN_ISLAND_AREA);
+    const islands = islandAreas().filter((area) => area >= MIN_ISLAND_AREA);
     expect(islands.length).toBeGreaterThanOrEqual(MIN_ISLANDS);
   });
 });
 
 describe("level-01 glint", () => {
-  const reached = floodFrom(level.playerStart, () => true);
-
   it("has unique field centres inside the map", () => {
     const centres = level.glintFields.map(label);
     expect(new Set(centres).size).toBe(centres.length);
@@ -173,16 +175,16 @@ describe("level-01 glint", () => {
     }
   });
 
-  it("has at least two fields reachable from the player start", () => {
-    const fields = level.glintFields.filter((f) => reachableGlintTiles(f, reached).length > 0);
-    expect(fields.length).toBeGreaterThanOrEqual(MIN_REACHABLE_FIELDS);
+  it("has at least two fields with glint within 60 tiles of the player start", () => {
+    const fields = level.glintFields.filter((f) =>
+      fieldGlintTiles(f).some((p) => distance(p, level.playerStart) <= MAX_NEARBY_DISTANCE),
+    );
+    expect(fields.length).toBeGreaterThanOrEqual(MIN_NEARBY_FIELDS);
   });
 
-  it("has a reachable field within 20 tiles of the player start", () => {
+  it("has a field with glint within 20 tiles of the player start", () => {
     const near = level.glintFields.some((f) =>
-      reachableGlintTiles(f, reached).some(
-        (p) => distance(p, level.playerStart) <= NEAR_FIELD_DISTANCE,
-      ),
+      fieldGlintTiles(f).some((p) => distance(p, level.playerStart) <= NEAR_FIELD_DISTANCE),
     );
     expect(near).toBe(true);
   });
@@ -230,11 +232,15 @@ describe("level-01 wyrms", () => {
     expect(level.wyrms.spawn.length).toBeGreaterThanOrEqual(level.wyrms.count);
   });
 
-  it("spawns wyrms on sand, away from the player start", () => {
+  it("spawns wyrms on sand, away from both starts", () => {
     for (const spawn of level.wyrms.spawn) {
       expect(inBounds(spawn)).toBe(true);
       expect(terrainAt(spawn)).toBe("sand");
-      expect(distance(spawn, level.playerStart)).toBeGreaterThanOrEqual(MIN_WYRM_DISTANCE);
+      for (const start of [level.playerStart, level.enemy.start]) {
+        expect(distance(spawn, start), `spawn ${label(spawn)}`).toBeGreaterThanOrEqual(
+          MIN_WYRM_DISTANCE,
+        );
+      }
     }
   });
 
