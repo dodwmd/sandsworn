@@ -1,15 +1,20 @@
 import { fromInt, fmul } from "./fixed";
 
+const FIXED_MAX = 0x7fffffff;
+
 interface StormDirection {
   readonly x: number;
   readonly y: number;
 }
 
+/** unitDirection is a 16.16 unit vector; speed and startOffset are 16.16 (cells per tick, cells along the direction). */
 export interface StormSchedule {
   readonly startTick: number;
   readonly warningTicks: number;
   readonly durationTicks: number;
-  readonly direction: StormDirection;
+  readonly unitDirection: StormDirection;
+  readonly speed: number;
+  readonly startOffset: number;
   readonly width: number;
   readonly damagePerTick: number;
 }
@@ -39,7 +44,9 @@ export function warningRemaining(schedule: StormSchedule, tick: number): number 
 }
 
 export function frontDistance(schedule: StormSchedule, tick: number): number {
-  return fromInt(Math.max(0, tick - schedule.startTick));
+  const elapsed = Math.max(0, tick - schedule.startTick);
+  const travelled = Math.min(FIXED_MAX, elapsed * schedule.speed);
+  return Math.min(FIXED_MAX, schedule.startOffset + travelled);
 }
 
 function projection(direction: StormDirection, cell: StormCell): number {
@@ -48,7 +55,7 @@ function projection(direction: StormDirection, cell: StormCell): number {
 
 function inFrontBand(schedule: StormSchedule, tick: number, cell: StormCell): boolean {
   const front = frontDistance(schedule, tick);
-  const along = projection(schedule.direction, cell);
+  const along = projection(schedule.unitDirection, cell);
   return along <= front && along > front - schedule.width;
 }
 

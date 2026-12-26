@@ -13,7 +13,9 @@ const schedule: StormSchedule = {
   startTick: 100,
   warningTicks: 20,
   durationTicks: 50,
-  direction: { x: fromInt(1), y: 0 },
+  unitDirection: { x: fromInt(1), y: 0 },
+  speed: fromInt(1),
+  startOffset: 0,
   width: fromInt(4),
   damagePerTick: 3,
 };
@@ -46,8 +48,23 @@ describe("storm front", () => {
     expect(frontDistance(schedule, 100)).toBe(0);
     expect(frontDistance(schedule, 110)).toBe(fromInt(10));
   });
-  it("is deterministic for the same schedule", () => {
-    expect(frontDistance(schedule, 123)).toBe(frontDistance({ ...schedule }, 123));
+  it("scales with a fractional speed", () => {
+    const slow = { ...schedule, speed: fromInt(1) / 2 };
+    expect(frontDistance(slow, 110)).toBe(fromInt(5));
+  });
+  it("scales with a faster speed", () => {
+    const fast = { ...schedule, speed: fromInt(3) };
+    expect(frontDistance(fast, 110)).toBe(fromInt(30));
+  });
+  it("starts at the offset", () => {
+    const offset = { ...schedule, startOffset: fromInt(-20) };
+    expect(frontDistance(offset, 100)).toBe(fromInt(-20));
+    expect(frontDistance(offset, 110)).toBe(fromInt(-10));
+  });
+  it("saturates instead of overflowing on long games", () => {
+    const long = { ...schedule, startTick: 0, speed: fromInt(1) };
+    expect(frontDistance(long, 1_000_000)).toBe(0x7fffffff);
+    expect(frontDistance(long, 1_000_000)).toBeGreaterThan(0);
   });
 });
 
@@ -75,8 +92,59 @@ describe("storm exposure", () => {
     expect(exposure(schedule, 150, { x: 49, y: 0 }, open)).toBe(0);
   });
   it("follows a vertical direction", () => {
-    const vertical: StormSchedule = { ...schedule, direction: { x: 0, y: fromInt(1) } };
+    const vertical: StormSchedule = { ...schedule, unitDirection: { x: 0, y: fromInt(1) } };
     expect(exposure(vertical, tick, { x: 0, y: 8 }, open)).toBe(3);
     expect(exposure(vertical, tick, { x: 8, y: 0 }, open)).toBe(0);
+  });
+  it("includes the band's leading edge and excludes its trailing edge", () => {
+    const narrow = { ...schedule, width: fromInt(4) };
+    expect(exposure(narrow, tick, { x: 10, y: 0 }, open)).toBe(3);
+    expect(exposure(narrow, tick, { x: 11, y: 0 }, open)).toBe(0);
+    expect(exposure(narrow, tick, { x: 7, y: 0 }, open)).toBe(3);
+    expect(exposure(narrow, tick, { x: 6, y: 0 }, open)).toBe(0);
+  });
+  it("is exposed at exactly startTick and the last active tick", () => {
+    expect(exposure(schedule, 100, { x: 0, y: 0 }, open)).toBe(3);
+    expect(exposure(schedule, 149, { x: 49, y: 0 }, open)).toBe(3);
+    expect(exposure(schedule, 99, { x: 0, y: 0 }, open)).toBe(0);
+  });
+  it("crosses a westward map from the east edge", () => {
+    const west: StormSchedule = {
+      ...schedule,
+      unitDirection: { x: fromInt(-1), y: 0 },
+      startOffset: fromInt(-64),
+    };
+    expect(exposure(west, 100, { x: 63, y: 0 }, open)).toBe(0);
+    expect(exposure(west, 101, { x: 63, y: 0 }, open)).toBe(3);
+    expect(exposure(west, 130, { x: 34, y: 9 }, open)).toBe(3);
+    expect(exposure(west, 130, { x: 50, y: 9 }, open)).toBe(0);
+    expect(exposure(west, 149, { x: 16, y: 0 }, open)).toBe(3);
+  });
+  it("crosses a cell at x>0 with a negative diagonal", () => {
+    const half = 46341;
+    const diagonal: StormSchedule = {
+      ...schedule,
+      unitDirection: { x: -half, y: -half },
+      startOffset: fromInt(-90),
+    };
+    expect(exposure(diagonal, 134, { x: 40, y: 40 }, open)).toBe(3);
+    expect(exposure(diagonal, 134, { x: 10, y: 10 }, open)).toBe(0);
+    expect(exposure(diagonal, 149, { x: 10, y: 10 }, open)).toBe(0);
+  });
+  it("follows a positive diagonal unit vector", () => {
+    const half = 46341;
+    const diagonal: StormSchedule = { ...schedule, unitDirection: { x: half, y: half } };
+    expect(exposure(diagonal, 110, { x: 6, y: 6 }, open)).toBe(3);
+    expect(exposure(diagonal, 110, { x: 10, y: 10 }, open)).toBe(0);
+  });
+  it("yields identical results across a grid and tick sequence", () => {
+    const sweep = (): number[] => {
+      const out: number[] = [];
+      for (let t = 90; t < 160; t += 7)
+        for (let y = 0; y < 8; y++)
+          for (let x = 0; x < 64; x += 3) out.push(exposure(schedule, t, { x, y }, open));
+      return out;
+    };
+    expect(sweep()).toEqual(sweep());
   });
 });
