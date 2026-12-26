@@ -8,7 +8,9 @@ import {
   applyZoom,
   panByOffset,
   createCameraState,
+  edgePanInput,
   type PanInput,
+  type PointerPosition,
   type CameraBounds,
   type CameraState,
 } from "./cameraMath";
@@ -80,8 +82,23 @@ export function rotateDirection(held: ReadonlySet<string>): number {
   return Math.sign(sum);
 }
 
-export function stepCamera(rts: RtsCamera, held: ReadonlySet<string>, seconds: number): void {
-  const panned = applyPan(rts.state, rts.bounds, panDirection(held), seconds);
+const NO_PAN: PanInput = { right: 0, forward: 0 };
+
+function combinePan(keys: PanInput, edge: PanInput): PanInput {
+  return {
+    right: Math.sign(keys.right + edge.right),
+    forward: Math.sign(keys.forward + edge.forward),
+  };
+}
+
+export function stepCamera(
+  rts: RtsCamera,
+  held: ReadonlySet<string>,
+  seconds: number,
+  edge: PanInput = NO_PAN,
+): void {
+  const input = combinePan(panDirection(held), edge);
+  const panned = applyPan(rts.state, rts.bounds, input, seconds);
   rts.state = applyRotate(panned, rotateDirection(held) * ROTATE_SPEED * seconds);
   syncCamera(rts);
 }
@@ -106,9 +123,37 @@ export function dragPan(rts: RtsCamera, dx: number, dy: number): void {
   syncCamera(rts);
 }
 
+interface EdgeTracker {
+  current: () => PanInput;
+  reset: () => void;
+  dispose: () => void;
+}
+
+function createEdgeTracker(canvas: HTMLCanvasElement): EdgeTracker {
+  let edge: PanInput = NO_PAN;
+  const reset = (): void => {
+    edge = NO_PAN;
+  };
+  const onMove = (e: MouseEvent): void => {
+    const pointer: PointerPosition = { x: e.offsetX, y: e.offsetY };
+    edge = edgePanInput(pointer, { width: canvas.clientWidth, height: canvas.clientHeight });
+  };
+  canvas.addEventListener("mousemove", onMove);
+  canvas.addEventListener("mouseleave", reset);
+  return {
+    current: () => edge,
+    reset,
+    dispose: () => {
+      canvas.removeEventListener("mousemove", onMove);
+      canvas.removeEventListener("mouseleave", reset);
+    },
+  };
+}
+
 export function bindCameraInput(rts: RtsCamera, canvas: HTMLCanvasElement): () => void {
   const held = new Set<string>();
   let dragging = false;
+  const edge = createEdgeTracker(canvas);
   const scene = rts.camera.getScene();
   const onKeyDown = (e: KeyboardEvent): void => {
     held.add(e.code);
@@ -119,6 +164,7 @@ export function bindCameraInput(rts: RtsCamera, canvas: HTMLCanvasElement): () =
   const onBlur = (): void => {
     held.clear();
     dragging = false;
+    edge.reset();
   };
   const onWheel = (e: WheelEvent): void => {
     e.preventDefault();
@@ -135,7 +181,7 @@ export function bindCameraInput(rts: RtsCamera, canvas: HTMLCanvasElement): () =
     if (dragging) dragPan(rts, e.movementX, e.movementY);
   };
   const frame: Observer<Scene> = scene.onBeforeRenderObservable.add(() => {
-    stepCamera(rts, held, scene.getEngine().getDeltaTime() / 1000);
+    stepCamera(rts, held, scene.getEngine().getDeltaTime() / 1000, edge.current());
   });
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
@@ -153,5 +199,6 @@ export function bindCameraInput(rts: RtsCamera, canvas: HTMLCanvasElement): () =
     window.removeEventListener("mousemove", onMouseMove);
     canvas.removeEventListener("wheel", onWheel);
     canvas.removeEventListener("mousedown", onMouseDown);
+    edge.dispose();
   };
 }

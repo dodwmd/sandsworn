@@ -15,6 +15,17 @@ export interface PanInput {
   readonly forward: number;
 }
 
+export interface PointerPosition {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface Viewport {
+  readonly width: number;
+  readonly height: number;
+}
+
+export const EDGE_PAN_MARGIN = 8;
 export const MIN_ZOOM = 8;
 export const MAX_ZOOM = 60;
 export const PAN_SPEED_PER_ZOOM = 0.8;
@@ -23,6 +34,19 @@ const FULL_TURN = Math.PI * 2;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+function edgeAxis(position: number, extent: number): number {
+  if (position < EDGE_PAN_MARGIN) return -1;
+  return position > extent - EDGE_PAN_MARGIN ? 1 : 0;
+}
+
+export function edgePanInput(pointer: PointerPosition | null, viewport: Viewport): PanInput {
+  if (!pointer) return { right: 0, forward: 0 };
+  return {
+    right: edgeAxis(pointer.x, viewport.width),
+    forward: 0 - edgeAxis(pointer.y, viewport.height),
+  };
 }
 
 export function createCameraState(bounds: CameraBounds): CameraState {

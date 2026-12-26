@@ -91,6 +91,21 @@ describe("rts camera", () => {
       (look.x * moveX + look.z * moveZ) / (Math.hypot(look.x, look.z) * Math.hypot(moveX, moveZ));
     expect(cosine).toBeCloseTo(1);
   });
+  it("adds edge input to held keys and keeps diagonals normalised", () => {
+    const rts = make();
+    const { zoom } = rts.state;
+    stepCamera(rts, new Set(["KeyD"]), 0.1, { right: 0, forward: 1 });
+    expect(Math.hypot(rts.state.targetX - 32, rts.state.targetZ - 24)).toBeCloseTo(
+      PAN_SPEED_PER_ZOOM * zoom * 0.1,
+    );
+    expect(rts.state.targetX).toBeGreaterThan(32);
+    expect(rts.state.targetZ).toBeGreaterThan(24);
+  });
+  it("cancels opposing key and edge input", () => {
+    const rts = make();
+    stepCamera(rts, new Set(["KeyA"]), 0.1, { right: 1, forward: 0 });
+    expect(rts.state.targetX).toBe(32);
+  });
   it("steps and drags within bounds", () => {
     const rts = make();
     stepCamera(rts, new Set(["KeyW", "KeyE"]), 0.5);
@@ -119,7 +134,10 @@ describe("camera input binding", () => {
   } => {
     const win = new EventTarget();
     vi.stubGlobal("window", win);
-    const canvas = new EventTarget() as HTMLCanvasElement;
+    const canvas = Object.assign(new EventTarget(), {
+      clientWidth: 800,
+      clientHeight: 600,
+    }) as unknown as HTMLCanvasElement;
     const engine = new NullEngine();
     vi.spyOn(engine, "getDeltaTime").mockReturnValue(100);
     const scene = new Scene(engine);
@@ -252,7 +270,7 @@ describe("camera input binding", () => {
     const unbind = bindCameraInput(createRtsCamera(new Scene(new NullEngine()), bounds), canvas);
     unbind();
     const types = new Set(added.mock.calls.map(([type]) => type));
-    expect(types).toEqual(new Set(["wheel", "mousedown"]));
+    expect(types).toEqual(new Set(["wheel", "mousedown", "mousemove", "mouseleave"]));
     for (const [type, handler] of added.mock.calls) {
       expect(removed).toHaveBeenCalledWith(type, handler);
     }
