@@ -7,7 +7,7 @@ sim.submit(command, player)   -> void          (queued; sanitized copy; invalid 
 sim.step()                    -> SimEvent[]    (advance exactly one tick)
 sim.snapshot()                -> Snapshot      (render/UI read-only view)
 sim.log                       -> LoggedCommand[] (copy of applied {tick, player, command} entries)
-hash(world)                   -> string        (determinism checks; lands with T021/T022)
+hashWorld(world)              -> string        (8 hex digits, FNV-1a over tick, rngState, players, grid and entity columns for all slots below the high-water mark, dead ones included; determinism checks)
 ```
 
 - `sim.systems` run in order after commands; `sim.handlers` run in order for every validated command and the first rejection wins (nothing a handler does before accepting may change state, because a rejected command is not logged). Systems and features register handlers rather than editing the tick.

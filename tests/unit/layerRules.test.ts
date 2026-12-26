@@ -141,19 +141,22 @@ describe("dependency-cruiser layer rules", () => {
     expect(found).toContain(`${ruleCase.rule}:error`);
   });
 
-  it.each(["render", "ui", "sim"])("accepts a %s file importing src/shared", async (layer) => {
-    const dependencies = await cruiseDependencies(
-      {
-        ...SHARED,
-        [`src/${layer}/f.ts`]: 'import { A } from "../shared/codes";\nexport const F = A;\n',
-      },
-      `src/${layer}/f.ts`,
-    );
-    expect(dependencies.map((d) => [d.resolved, d.couldNotResolve])).toEqual([
-      ["src/shared/codes.ts", false],
-    ]);
-    expect(dependencies.flatMap((d) => d.rules ?? [])).toEqual([]);
-  });
+  it.each(["render", "ui", "sim", "data"])(
+    "accepts a %s file importing src/shared",
+    async (layer) => {
+      const dependencies = await cruiseDependencies(
+        {
+          ...SHARED,
+          [`src/${layer}/f.ts`]: 'import { A } from "../shared/codes";\nexport const F = A;\n',
+        },
+        `src/${layer}/f.ts`,
+      );
+      expect(dependencies.map((d) => [d.resolved, d.couldNotResolve])).toEqual([
+        ["src/shared/codes.ts", false],
+      ]);
+      expect(dependencies.flatMap((d) => d.rules ?? [])).toEqual([]);
+    },
+  );
 });
 
 describe("layer rule table guard", () => {
