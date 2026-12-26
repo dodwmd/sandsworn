@@ -2,12 +2,8 @@ import { rawGameContent } from "../data/content";
 import { loadGameData, type GameData } from "../data/loader";
 import type { LevelDef } from "../data/schema";
 import type { InitMessage } from "../game/protocol";
-import { createDefLookup } from "../sim/defs";
-import { installFog } from "../sim/fogSystem";
-import { installMovement } from "../sim/movement";
-import { sightTable } from "../sim/sight";
+import { installGameSystems } from "../sim/gameSystems";
 import { Sim } from "../sim/tick";
-import { defSpeedTable } from "../sim/unitSpeeds";
 import { createWorld, type Player } from "../sim/world";
 
 let content: GameData | undefined;
@@ -40,8 +36,7 @@ export function createSimFromLevel(init: InitMessage, level: LevelDef): Sim {
       tiles: map.tiles,
     }),
   );
-  const data = gameData();
-  installMovement(sim, defSpeedTable(data, createDefLookup(data)));
+  installGameSystems(sim, gameData());
   return sim;
 }
 
@@ -51,7 +46,5 @@ export function createSimFromInit(init: InitMessage): Sim {
   if (!level) throw new Error(`unknown level '${init.level}'`);
   const unknown = init.factions.find((id) => !data.factions.has(id));
   if (unknown !== undefined) throw new Error(`unknown faction '${unknown}'`);
-  const sim = createSimFromLevel(init, level);
-  installFog(sim, createDefLookup(data), sightTable(data));
-  return sim;
+  return createSimFromLevel(init, level);
 }
