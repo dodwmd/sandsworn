@@ -1,108 +1,90 @@
-import type { SHAPES } from "./fogFixture";
+import { SHAPES } from "./fogFixture";
+
+type Point = readonly [number, number];
+type Side = "left" | "right" | "above" | "below";
+type Probe = "edge" | "neighbour";
 
 export interface FootprintCase {
+  readonly name: string;
   readonly shape: keyof typeof SHAPES;
-  readonly anchor: readonly [number, number];
-  readonly viewer: readonly [number, number];
+  readonly anchor: Point;
+  readonly viewer: Point;
+  readonly outside: Point;
   readonly expectedLit: readonly string[];
   readonly inView: boolean;
 }
 
-export const footprintCases: readonly FootprintCase[] = [
-  { shape: "fort", anchor: [12, 12], viewer: [9, 12], expectedLit: ["12,12"], inView: true },
-  { shape: "fort", anchor: [12, 12], viewer: [8, 12], expectedLit: [], inView: false },
-  { shape: "fort", anchor: [12, 12], viewer: [9, 13], expectedLit: ["12,13"], inView: true },
-  { shape: "fort", anchor: [12, 12], viewer: [8, 13], expectedLit: [], inView: false },
-  { shape: "fort", anchor: [12, 12], viewer: [9, 14], expectedLit: ["12,14"], inView: true },
-  { shape: "fort", anchor: [12, 12], viewer: [8, 14], expectedLit: [], inView: false },
-  { shape: "fort", anchor: [12, 12], viewer: [17, 12], expectedLit: ["14,12"], inView: true },
-  { shape: "fort", anchor: [12, 12], viewer: [18, 12], expectedLit: [], inView: false },
-  { shape: "fort", anchor: [12, 12], viewer: [17, 13], expectedLit: ["14,13"], inView: true },
-  { shape: "fort", anchor: [12, 12], viewer: [18, 13], expectedLit: [], inView: false },
-  { shape: "fort", anchor: [12, 12], viewer: [17, 14], expectedLit: ["14,14"], inView: true },
-  { shape: "fort", anchor: [12, 12], viewer: [18, 14], expectedLit: [], inView: false },
-  { shape: "fort", anchor: [12, 12], viewer: [12, 9], expectedLit: ["12,12"], inView: true },
-  { shape: "fort", anchor: [12, 12], viewer: [12, 8], expectedLit: [], inView: false },
-  { shape: "fort", anchor: [12, 12], viewer: [13, 9], expectedLit: ["13,12"], inView: true },
-  { shape: "fort", anchor: [12, 12], viewer: [13, 8], expectedLit: [], inView: false },
-  { shape: "fort", anchor: [12, 12], viewer: [14, 9], expectedLit: ["14,12"], inView: true },
-  { shape: "fort", anchor: [12, 12], viewer: [14, 8], expectedLit: [], inView: false },
-  { shape: "fort", anchor: [12, 12], viewer: [12, 17], expectedLit: ["12,14"], inView: true },
-  { shape: "fort", anchor: [12, 12], viewer: [12, 18], expectedLit: [], inView: false },
-  { shape: "fort", anchor: [12, 12], viewer: [13, 17], expectedLit: ["13,14"], inView: true },
-  { shape: "fort", anchor: [12, 12], viewer: [13, 18], expectedLit: [], inView: false },
-  { shape: "fort", anchor: [12, 12], viewer: [14, 17], expectedLit: ["14,14"], inView: true },
-  { shape: "fort", anchor: [12, 12], viewer: [14, 18], expectedLit: [], inView: false },
-  { shape: "barn", anchor: [12, 12], viewer: [9, 12], expectedLit: ["12,12"], inView: true },
-  { shape: "barn", anchor: [12, 12], viewer: [8, 12], expectedLit: [], inView: false },
-  { shape: "barn", anchor: [12, 12], viewer: [9, 13], expectedLit: ["12,13"], inView: true },
-  { shape: "barn", anchor: [12, 12], viewer: [8, 13], expectedLit: [], inView: false },
-  { shape: "barn", anchor: [12, 12], viewer: [17, 12], expectedLit: ["14,12"], inView: true },
-  { shape: "barn", anchor: [12, 12], viewer: [18, 12], expectedLit: [], inView: false },
-  { shape: "barn", anchor: [12, 12], viewer: [17, 13], expectedLit: ["14,13"], inView: true },
-  { shape: "barn", anchor: [12, 12], viewer: [18, 13], expectedLit: [], inView: false },
-  { shape: "barn", anchor: [12, 12], viewer: [12, 9], expectedLit: ["12,12"], inView: true },
-  { shape: "barn", anchor: [12, 12], viewer: [12, 8], expectedLit: [], inView: false },
-  { shape: "barn", anchor: [12, 12], viewer: [13, 9], expectedLit: ["13,12"], inView: true },
-  { shape: "barn", anchor: [12, 12], viewer: [13, 8], expectedLit: [], inView: false },
-  { shape: "barn", anchor: [12, 12], viewer: [14, 9], expectedLit: ["14,12"], inView: true },
-  { shape: "barn", anchor: [12, 12], viewer: [14, 8], expectedLit: [], inView: false },
-  { shape: "barn", anchor: [12, 12], viewer: [12, 16], expectedLit: ["12,13"], inView: true },
-  { shape: "barn", anchor: [12, 12], viewer: [12, 17], expectedLit: [], inView: false },
-  { shape: "barn", anchor: [12, 12], viewer: [13, 16], expectedLit: ["13,13"], inView: true },
-  { shape: "barn", anchor: [12, 12], viewer: [13, 17], expectedLit: [], inView: false },
-  { shape: "barn", anchor: [12, 12], viewer: [14, 16], expectedLit: ["14,13"], inView: true },
-  { shape: "barn", anchor: [12, 12], viewer: [14, 17], expectedLit: [], inView: false },
-  { shape: "tall", anchor: [12, 12], viewer: [9, 12], expectedLit: ["12,12"], inView: true },
-  { shape: "tall", anchor: [12, 12], viewer: [8, 12], expectedLit: [], inView: false },
-  { shape: "tall", anchor: [12, 12], viewer: [9, 13], expectedLit: ["12,13"], inView: true },
-  { shape: "tall", anchor: [12, 12], viewer: [8, 13], expectedLit: [], inView: false },
-  { shape: "tall", anchor: [12, 12], viewer: [9, 14], expectedLit: ["12,14"], inView: true },
-  { shape: "tall", anchor: [12, 12], viewer: [8, 14], expectedLit: [], inView: false },
-  { shape: "tall", anchor: [12, 12], viewer: [16, 12], expectedLit: ["13,12"], inView: true },
-  { shape: "tall", anchor: [12, 12], viewer: [17, 12], expectedLit: [], inView: false },
-  { shape: "tall", anchor: [12, 12], viewer: [16, 13], expectedLit: ["13,13"], inView: true },
-  { shape: "tall", anchor: [12, 12], viewer: [17, 13], expectedLit: [], inView: false },
-  { shape: "tall", anchor: [12, 12], viewer: [16, 14], expectedLit: ["13,14"], inView: true },
-  { shape: "tall", anchor: [12, 12], viewer: [17, 14], expectedLit: [], inView: false },
-  { shape: "tall", anchor: [12, 12], viewer: [12, 9], expectedLit: ["12,12"], inView: true },
-  { shape: "tall", anchor: [12, 12], viewer: [12, 8], expectedLit: [], inView: false },
-  { shape: "tall", anchor: [12, 12], viewer: [13, 9], expectedLit: ["13,12"], inView: true },
-  { shape: "tall", anchor: [12, 12], viewer: [13, 8], expectedLit: [], inView: false },
-  { shape: "tall", anchor: [12, 12], viewer: [12, 17], expectedLit: ["12,14"], inView: true },
-  { shape: "tall", anchor: [12, 12], viewer: [12, 18], expectedLit: [], inView: false },
-  { shape: "tall", anchor: [12, 12], viewer: [13, 17], expectedLit: ["13,14"], inView: true },
-  { shape: "tall", anchor: [12, 12], viewer: [13, 18], expectedLit: [], inView: false },
-  { shape: "hall", anchor: [12, 12], viewer: [9, 12], expectedLit: ["12,12"], inView: true },
-  { shape: "hall", anchor: [12, 12], viewer: [8, 12], expectedLit: [], inView: false },
-  { shape: "hall", anchor: [12, 12], viewer: [19, 12], expectedLit: ["16,12"], inView: true },
-  { shape: "hall", anchor: [12, 12], viewer: [20, 12], expectedLit: [], inView: false },
-  { shape: "hall", anchor: [12, 12], viewer: [12, 9], expectedLit: ["12,12"], inView: true },
-  { shape: "hall", anchor: [12, 12], viewer: [12, 8], expectedLit: [], inView: false },
-  { shape: "hall", anchor: [12, 12], viewer: [14, 9], expectedLit: ["14,12"], inView: true },
-  { shape: "hall", anchor: [12, 12], viewer: [14, 8], expectedLit: [], inView: false },
-  { shape: "hall", anchor: [12, 12], viewer: [16, 9], expectedLit: ["16,12"], inView: true },
-  { shape: "hall", anchor: [12, 12], viewer: [16, 8], expectedLit: [], inView: false },
-  { shape: "hall", anchor: [12, 12], viewer: [12, 15], expectedLit: ["12,12"], inView: true },
-  { shape: "hall", anchor: [12, 12], viewer: [12, 16], expectedLit: [], inView: false },
-  { shape: "hall", anchor: [12, 12], viewer: [14, 15], expectedLit: ["14,12"], inView: true },
-  { shape: "hall", anchor: [12, 12], viewer: [14, 16], expectedLit: [], inView: false },
-  { shape: "hall", anchor: [12, 12], viewer: [16, 15], expectedLit: ["16,12"], inView: true },
-  { shape: "hall", anchor: [12, 12], viewer: [16, 16], expectedLit: [], inView: false },
-  { shape: "post", anchor: [12, 12], viewer: [9, 12], expectedLit: ["12,12"], inView: true },
-  { shape: "post", anchor: [12, 12], viewer: [8, 12], expectedLit: [], inView: false },
-  { shape: "post", anchor: [12, 12], viewer: [9, 14], expectedLit: ["12,14"], inView: true },
-  { shape: "post", anchor: [12, 12], viewer: [8, 14], expectedLit: [], inView: false },
-  { shape: "post", anchor: [12, 12], viewer: [9, 16], expectedLit: ["12,16"], inView: true },
-  { shape: "post", anchor: [12, 12], viewer: [8, 16], expectedLit: [], inView: false },
-  { shape: "post", anchor: [12, 12], viewer: [15, 12], expectedLit: ["12,12"], inView: true },
-  { shape: "post", anchor: [12, 12], viewer: [16, 12], expectedLit: [], inView: false },
-  { shape: "post", anchor: [12, 12], viewer: [15, 14], expectedLit: ["12,14"], inView: true },
-  { shape: "post", anchor: [12, 12], viewer: [16, 14], expectedLit: [], inView: false },
-  { shape: "post", anchor: [12, 12], viewer: [15, 16], expectedLit: ["12,16"], inView: true },
-  { shape: "post", anchor: [12, 12], viewer: [16, 16], expectedLit: [], inView: false },
-  { shape: "post", anchor: [12, 12], viewer: [12, 9], expectedLit: ["12,12"], inView: true },
-  { shape: "post", anchor: [12, 12], viewer: [12, 8], expectedLit: [], inView: false },
-  { shape: "post", anchor: [12, 12], viewer: [12, 19], expectedLit: ["12,16"], inView: true },
-  { shape: "post", anchor: [12, 12], viewer: [12, 20], expectedLit: [], inView: false },
+const SIGHT_RADIUS = 3;
+const ANCHORS: readonly Point[] = [
+  [12, 6],
+  [6, 12],
+  [12, 12],
 ];
+const SIDES: readonly Side[] = ["left", "right", "above", "below"];
+const PROBES: readonly Probe[] = ["edge", "neighbour"];
+const STEP: Record<Side, Point> = { left: [-1, 0], right: [1, 0], above: [0, -1], below: [0, 1] };
+
+const key = ([x, y]: Point): string => `${String(x)},${String(y)}`;
+
+function offsetsAlong(length: number): number[] {
+  return [...new Set([0, Math.floor((length - 1) / 2), length - 1])];
+}
+
+function edgeTile(
+  side: Side,
+  anchor: Point,
+  shape: { w: number; h: number },
+  along: number,
+): Point {
+  const [ax, ay] = anchor;
+  if (side === "left") return [ax, ay + along];
+  if (side === "right") return [ax + shape.w - 1, ay + along];
+  if (side === "above") return [ax + along, ay];
+  return [ax + along, ay + shape.h - 1];
+}
+
+function sideLength(side: Side, shape: { w: number; h: number }): number {
+  return side === "left" || side === "right" ? shape.h : shape.w;
+}
+
+function stepFrom(tile: Point, side: Side, distance: number): Point {
+  const [dx, dy] = STEP[side];
+  return [tile[0] + dx * distance, tile[1] + dy * distance];
+}
+
+interface Placement {
+  readonly name: keyof typeof SHAPES;
+  readonly anchor: Point;
+  readonly side: Side;
+  readonly along: number;
+}
+
+function caseFor({ name, anchor, side, along }: Placement, probe: Probe): FootprintCase {
+  const tile = edgeTile(side, anchor, SHAPES[name], along);
+  const reach = probe === "edge" ? SIGHT_RADIUS : SIGHT_RADIUS + 1;
+  const lit = probe === "edge";
+  return {
+    name: `${name} ${key(anchor)} ${side} +${String(along)} ${probe}`,
+    shape: name,
+    anchor,
+    viewer: stepFrom(tile, side, reach),
+    outside: stepFrom(tile, side, 1),
+    expectedLit: lit ? [key(tile)] : [],
+    inView: lit,
+  };
+}
+
+function casesForShape(name: keyof typeof SHAPES, anchor: Point): FootprintCase[] {
+  return SIDES.flatMap((side) =>
+    offsetsAlong(sideLength(side, SHAPES[name])).flatMap((along) =>
+      PROBES.map((probe) => caseFor({ name, anchor, side, along }, probe)),
+    ),
+  );
+}
+
+function generateFootprintCases(): FootprintCase[] {
+  const names = Object.keys(SHAPES) as (keyof typeof SHAPES)[];
+  return names.flatMap((name) => ANCHORS.flatMap((anchor) => casesForShape(name, anchor)));
+}
+
+export const footprintCases = generateFootprintCases();

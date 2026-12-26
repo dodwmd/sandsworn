@@ -55,6 +55,8 @@ const shapeTables = {
     ["tall", structure("tall", 2, 3, 2000)],
     ["hall", structure("hall", 5, 1, 2000)],
     ["post", structure("post", 1, 5, 2000)],
+    ["slab", structure("slab", 2, 2, 2000)],
+    ["pebble", structure("pebble", 1, 1, 500)],
   ]),
   units: new Map([["scout", unit("scout", 3999)]]),
 };
@@ -65,8 +67,11 @@ export const SHAPES = {
   tall: { def: 2, w: 2, h: 3 },
   hall: { def: 3, w: 5, h: 1 },
   post: { def: 4, w: 1, h: 5 },
+  slab: { def: 5, w: 2, h: 2 },
 } as const;
-export const SHAPE_SCOUT = 5;
+export const PEBBLE = 6;
+export const SHAPE_SCOUT = 7;
+export const SHAPE_RADIUS = 2;
 
 export const defs: DefLookup = createDefLookup(tables);
 export const HUT = 0;

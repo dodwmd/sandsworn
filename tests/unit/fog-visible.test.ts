@@ -4,7 +4,16 @@ import { fromInt } from "../../src/sim/fixed";
 import { despawnEntity } from "../../src/sim/world";
 import type { Sim } from "../../src/sim/tick";
 import { footprintCases } from "./support/footprintCases";
-import { FORT, SCOUT, SHAPES, SHAPE_SCOUT, setup, withFog, withShapes } from "./support/fogFixture";
+import {
+  FORT,
+  PEBBLE,
+  SCOUT,
+  SHAPES,
+  SHAPE_SCOUT,
+  setup,
+  withFog,
+  withShapes,
+} from "./support/fogFixture";
 
 describe("sim.view", () => {
   it("is undefined until fog is installed", () => {
@@ -97,9 +106,9 @@ function litTiles(
 describe("sim.view axes and footprints", () => {
   it("tests the enemy's y coordinate, not its x", () => {
     const { sim, add } = withFog();
-    add(0, SCOUT, 10, 10);
-    const edge = add(1, SCOUT, 10, 13);
-    const beyond = add(1, SCOUT, 10, 14);
+    add(0, SCOUT, 10, 4);
+    const edge = add(1, SCOUT, 10, 7);
+    const beyond = add(1, SCOUT, 10, 8);
     sim.step();
     expect(sim.view(0)?.entityIds).toContain(edge);
     expect(sim.view(0)?.entityIds).not.toContain(beyond);
@@ -107,25 +116,32 @@ describe("sim.view axes and footprints", () => {
 
   it("tests the enemy's x coordinate, not its y", () => {
     const { sim, add } = withFog();
-    add(0, SCOUT, 10, 10);
-    const edge = add(1, SCOUT, 13, 10);
-    const beyond = add(1, SCOUT, 14, 10);
+    add(0, SCOUT, 10, 4);
+    const edge = add(1, SCOUT, 13, 4);
+    const beyond = add(1, SCOUT, 14, 4);
     sim.step();
     expect(sim.view(0)?.entityIds).toContain(edge);
     expect(sim.view(0)?.entityIds).not.toContain(beyond);
   });
 
-  it.each(footprintCases)(
-    "$shape at $anchor with viewer $viewer lights $expectedLit and is in view: $inView",
-    ({ shape, anchor, viewer, expectedLit, inView }) => {
-      const { sim, fog, add } = withShapes();
-      add(0, SHAPE_SCOUT, viewer[0], viewer[1]);
-      const id = add(1, SHAPES[shape].def, anchor[0], anchor[1]);
-      sim.step();
-      expect(litTiles(fog, anchor, SHAPES[shape])).toEqual(expectedLit);
-      expect(sim.view(0)?.entityIds.includes(id)).toBe(inView);
-    },
-  );
+  it.each(footprintCases)("$name", ({ shape, anchor, viewer, outside, expectedLit, inView }) => {
+    const { sim, fog, add } = withShapes();
+    add(0, SHAPE_SCOUT, viewer[0], viewer[1]);
+    const id = add(1, SHAPES[shape].def, anchor[0], anchor[1]);
+    sim.step();
+    expect(fog.isVisible(0, outside[0], outside[1])).toBe(true);
+    expect(litTiles(fog, anchor, SHAPES[shape])).toEqual(expectedLit);
+    expect(sim.view(0)?.entityIds.includes(id)).toBe(inView);
+  });
+
+  it("counts an interior tile: a radius-0 viewer on the centre of a 3x3 sees it", () => {
+    const { sim, fog, add } = withShapes();
+    add(0, PEBBLE, 13, 13);
+    const fort = add(1, SHAPES.fort.def, 12, 12);
+    sim.step();
+    expect(litTiles(fog, [12, 12], SHAPES.fort)).toEqual(["13,13"]);
+    expect(sim.view(0)?.entityIds).toContain(fort);
+  });
 
   it("always includes own structures even when their tiles are fogged", () => {
     const { sim, add } = withFog();
