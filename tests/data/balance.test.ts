@@ -66,12 +66,12 @@ function dominates(a: Armed, b: Armed): boolean {
   return noWorse && better;
 }
 
-function beaters(target: Armed): Armed[] {
-  return combatUnits.filter((other) => other !== target && matchup(other, target) > 1);
-}
-
 function victims(attacker: Armed): Armed[] {
   return combatUnits.filter((other) => other !== attacker && matchup(attacker, other) > 1);
+}
+
+function beaters(target: Armed): Armed[] {
+  return combatUnits.filter((other) => victims(other).includes(target));
 }
 
 describe("combat unit balance", () => {

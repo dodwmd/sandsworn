@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import multipliersJson from "../../src/data/damageMultipliers.json";
 import { loadDamageMultipliers } from "../../src/data/damageMultipliers";
-import { MAX_DAMAGE_MULTIPLIER } from "../../src/data/limits";
 import { ArmourClassSchema, DamageTypeSchema } from "../../src/data/schema";
 
 const damageTypes = DamageTypeSchema.options;
@@ -34,7 +33,7 @@ describe("loadDamageMultipliers", () => {
   });
 
   it("accepts the largest and the zero multiplier", () => {
-    expect(() => loadDamageMultipliers(tableWith(MAX_DAMAGE_MULTIPLIER))).not.toThrow();
+    expect(() => loadDamageMultipliers(tableWith(10_000))).not.toThrow();
     expect(() => loadDamageMultipliers(tableWith(0))).not.toThrow();
   });
 
@@ -48,7 +47,7 @@ describe("loadDamageMultipliers", () => {
   it.each([
     ["a fractional multiplier", tableWith(1000.5)],
     ["a negative multiplier", tableWith(-1)],
-    ["a multiplier above the limit", tableWith(MAX_DAMAGE_MULTIPLIER + 1)],
+    ["a multiplier above the limit", tableWith(10_001)],
     ["an unknown damage type", { ...tableWith(1000), plasma: {} }],
     ["a missing damage type", Object.fromEntries(Object.entries(tableWith(1000)).slice(1))],
     ["a missing armour class", { ...tableWith(1000), [damageTypes[0]]: {} }],
