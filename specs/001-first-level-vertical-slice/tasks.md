@@ -1,0 +1,121 @@
+# Tasks: First Level Vertical Slice
+
+**Input**: [Design documents](./) — plan.md, spec.md, research.md, data-model.md, contracts/
+**Tests**: Required. Constitution IV: sim rule tests written first, seen failing, headless.
+**Format**: `- [ ] T### [P?] [US?] Description with path` — [P] = parallelizable.
+
+## Phase 1: Setup
+
+- [x] T001 Create `package.json` with pnpm deps and scripts
+- [x] T002 [P] Create `tsconfig.json`, `vite.config.ts` (Vitest included)
+- [x] T003 [P] Create `index.html` and `src/main.ts` stub
+- [x] T004 [P] Import-boundary and no-nondeterminism test in `tests/unit/boundaries.test.ts`
+- [x] T005 Install dependencies; `pnpm test` and `pnpm typecheck` run
+
+## Phase 2: Foundational (blocks all stories)
+
+- [x] T006 [P] PRNG tests `tests/unit/rng.test.ts`
+- [x] T007 [P] mulberry32 in `src/sim/rng.ts`
+- [x] T008 [P] Fixed-point tests (mul, div, sqrt, lerp, determinism) in `tests/unit/fixed.test.ts`
+- [x] T009 Implement 16.16 fixed-point helpers in `src/sim/fixed.ts`
+- [ ] T010 [P] Zod schemas for FactionDef, StructureDef, UnitDef, WeaponDef, LevelDef, StoryBeat, StormDef in `src/data/schema.ts`, citing data-model.md `StructureDef.function`, `UnitDef.class`, `StoryBeat.kind`, `Tile.terrain`
+- [ ] T011 Failing loader tests (unique ids, cross-refs, faction can build refinery/production/turret, story coverage) in `tests/data/loader.test.ts`
+- [ ] T012 Implement `src/data/loader.ts`
+- [x] T013 [P] Grid on typed arrays (terrain Uint8, glint Int32, slab Uint8) tests+impl: update `tests/unit/terrain.test.ts`, `src/sim/terrain.ts`
+- [x] T014 [P] Failing entity-store tests (alloc/free/generation, flat typed arrays, iteration order) in `tests/unit/entities.test.ts`
+- [ ] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState)
+- [x] T016 [P] Failing spatial-hash tests (insert, radius query, determinism) in `tests/unit/spatial.test.ts`
+- [x] T017 Implement `src/sim/spatial.ts`
+- [ ] T018 [P] Failing command queue tests in `tests/unit/commands.test.ts`
+- [ ] T019 Implement `src/sim/commands.ts` and `src/sim/tick.ts` (`Sim` class: submit, step, snapshot)
+- [ ] T020 [P] Failing A* tests (typed grid, fixed-point costs) and implement `src/sim/pathfinding.ts` (existing float A* tests kept as base)
+- [ ] T021 [P] Failing determinism/replay test (record commands, replay, compare hash) in `tests/integration/replay.test.ts`
+- [ ] T022 Implement `src/sim/hash.ts` and make T021 pass
+- [ ] T023 [P] Web worker host `src/worker/sim.worker.ts` + `src/game/simClient.ts` with message protocol (contracts/sim-api.md) and snapshot interpolation tests in `tests/unit/interp.test.ts`
+
+## Phase 3: US1 Complete level loop (P1) 🎯 MVP
+
+**Independent Test**: scripted sim scenario builds, harvests, trains, destroys enemy yard → victory; loses yard → defeat.
+
+- [ ] T024 [P] [US1] Author `src/data/structures.json`, `src/data/units.json` (infantry, scout buggy, medium tank, artillery, harvester, lifter, sandwyrm) for both factions
+- [ ] T025 [P] [US1] Failing economy tests (mine, capacity, unload→credits, depletion, loaded loss) `tests/unit/economy.test.ts`
+- [ ] T026 [P] [US1] Failing production+power tests (queue, progress, pause, low power slows, prerequisites, cancel) `tests/unit/production.test.ts`
+- [ ] T027 [P] [US1] Failing combat tests (range, cooldown, damage types, rock-paper-scissors from data) `tests/unit/combat.test.ts`
+- [ ] T028 [P] [US1] Failing movement/orders tests (move, attack, attack-move, stop, hold, avoidance) `tests/unit/orders.test.ts`
+- [ ] T029 [P] [US1] Failing victory/defeat tests `tests/unit/victory.test.ts`
+- [ ] T030 [US1] Implement `src/sim/orders.ts`, `avoidance.ts`
+- [ ] T031 [US1] Implement `src/sim/economy.ts`
+- [ ] T032 [US1] Implement `src/sim/production.ts`, `power.ts` (cite data-model.md `StructureDef.power`, `UnitDef.producedBy`)
+- [ ] T033 [US1] Implement `src/sim/combat.ts`
+- [ ] T034 [US1] Implement `src/sim/victory.ts`
+- [ ] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start)
+- [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
+- [ ] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
+- [ ] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
+- [ ] T039 [US1] Scene, snapshot sync, interpolation in `src/render/scene.ts`; loop in `src/game/loop.ts`
+- [ ] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts`
+
+## Phase 4: US2 Concrete placement (P1)
+
+- [ ] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, cost, occupied) `tests/unit/placement.test.ts`
+- [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data
+- [ ] T043 [P] [US2] Placement ghost `src/render/ghost.ts`; mode wiring `src/ui/placement.ts`
+
+## Phase 5: US3 Sandwyrms and lifters (P1)
+
+- [ ] T044 [P] [US3] Failing vibration tests `tests/unit/vibration.test.ts`
+- [ ] T045 [P] [US3] Failing wyrm tests (roam, hunt, sand-only, devour, safe on rock/slab, warning, determinism) `tests/unit/wyrm.test.ts`
+- [ ] T046 [P] [US3] Failing lifter tests `tests/unit/lifter.test.ts`
+- [ ] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts`
+- [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts`
+
+## Phase 6: US6 RTS controls (P1)
+
+- [ ] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts`
+- [ ] T050 [P] [US6] Picking `src/render/picking.ts`
+- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts`
+- [ ] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
+- [ ] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
+
+## Phase 7: US4 Two factions (P2)
+
+- [ ] T054 [US4] Author `src/data/factions.json`, with Meridian Combine (slow, armoured) and Tessarine Clans (fast, cheap, light) rosters and unique entries (3+ each)
+- [ ] T055 [US4] Test asymmetry and both can win `tests/integration/factions.test.ts`
+- [ ] T056 [US4] Faction select screen `src/ui/faction-select.ts`; sidebar filtered by faction
+
+## Phase 8: US5 Story (P2)
+
+- [ ] T057 [P] [US5] Original story JSON `src/data/story/level-01.json`
+- [ ] T058 [P] [US5] Failing progress tests `tests/unit/progress.test.ts`; implement `src/game/progress.ts`
+- [ ] T059 [US5] Title, briefing, debrief screens `src/ui/screens.ts`; app state machine `src/game/app.ts`
+
+## Phase 9: US7 Enemy AI (P2)
+
+- [ ] T060 [P] [US7] Failing AI tests (build order, harvesters, waves, command-only) `tests/unit/ai.test.ts`
+- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data
+- [ ] T062 [US7] Integration test idle player gets attacked `tests/integration/ai-attack.test.ts`
+
+## Phase 10: US8 Glass storms (P2)
+
+- [ ] T063 [P] [US8] Failing storm tests (warning timer, damage in open, shelter near structure/rock) `tests/unit/storm.test.ts`
+- [ ] T064 [US8] Implement `src/sim/storm.ts`; storm schedule in level data
+- [ ] T065 [P] [US8] Storm render + countdown UI `src/render/storm.ts`, `src/ui/alerts.ts`
+
+## Phase 11: US9 Fog of war (P2)
+
+- [ ] T066 [P] [US9] Failing fog tests (visible, explored dim, hidden, AI obeys) `tests/unit/fog.test.ts`
+- [ ] T067 [US9] Implement `src/sim/fog.ts`
+- [ ] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot
+
+## Phase 12: Polish
+
+- [ ] T069 [P] `assets/README.md` Blender→GLB pipeline and `src/render/models.ts` GLB loading with procedural fallback
+- [ ] T070 [P] Data-only extension test `tests/data/extension.test.ts` (SC-007)
+- [ ] T071 Performance gate: 300 units at 60 fps; profile and fix (SC-006)
+- [ ] T072 [P] Procedural audio cues `src/ui/audio.ts`
+- [ ] T073 Run quickstart.md scenarios, fix gaps
+- [ ] T074 [P] Top-level `README.md`
+
+## Dependencies
+
+Setup → Foundational → US1 (MVP) → US2, US3, US6 → US4, US5, US7, US8, US9 → Polish. Within a story: tests, sim, then render/UI.

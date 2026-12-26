@@ -1,0 +1,23 @@
+name: Feature
+description: A backlog item sized for one pull request
+labels: [backlog]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What the player or developer gets, in one or two sentences
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Testable bullet points
+    validations:
+      required: true
+  - type: input
+    id: tasks
+    attributes:
+      label: Spec Kit tasks
+      description: Task ids from specs/*/tasks.md, for example T018, T019

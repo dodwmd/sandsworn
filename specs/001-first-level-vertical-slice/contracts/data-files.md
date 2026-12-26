@@ -1,0 +1,14 @@
+# Content File Contract
+
+| File | Schema | Notes |
+|------|--------|-------|
+| `src/data/factions.json` | `FactionDef[]` | Exactly the factions listed; 2 for the slice |
+| `src/data/structures.json` | `StructureDef[]` | Referenced by id from factions |
+| `src/data/units.json` | `UnitDef[]` | Includes harvester, lifter, wyrm params |
+| `src/data/levels/*.json` | `LevelDef` | One file per level |
+| `src/data/story/*.json` | `StoryBeat[]` | One file per level |
+
+Rules enforced at load (and by tests): unique ids; all referenced ids exist; each faction can
+build a refinery, a harvester source, a production structure and a turret; each level has a
+reachable glint field and a rock start area; story has a briefing and both debriefs per faction.
+Adding a level or faction MUST NOT require edits under `src/sim`.
