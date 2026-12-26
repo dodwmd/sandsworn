@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "../../src/data/loader";
-import { rawGameContent } from "../../src/game/content";
+import { rawGameContent } from "../../src/data/content";
 import type { AppEvent, AppState } from "../../src/game/app";
 import { createPresenter, type Presenter } from "../../src/game/presenter";
 

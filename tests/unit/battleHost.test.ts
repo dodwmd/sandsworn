@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "../../src/data/loader";
 import { createBattleHost } from "../../src/game/battleHost";
-import { rawGameContent } from "../../src/game/content";
+import { rawGameContent } from "../../src/data/content";
 import { engineHarness } from "./support/engineHarness";
 
 const data = loadGameData(rawGameContent);

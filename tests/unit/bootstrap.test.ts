@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "../../src/data/loader";
 import { bootstrap, bootstrapDocument, type Bootstrap } from "../../src/game/bootstrap";
-import { rawGameContent } from "../../src/game/content";
+import { rawGameContent } from "../../src/data/content";
 import { loadProgress } from "../../src/game/progress";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
 
