@@ -104,7 +104,7 @@ describe("command rejection", () => {
   it("rejects player commands issued for another player on every variant", () => {
     const { sim } = makeSim();
     const foreign: Command[] = [
-      { type: "placeStructure", player: 1, structureId: 4, x: 1, y: 2 },
+      { type: "placeStructure", player: 1, structureId: "refinery", x: 1, y: 2 },
       { type: "placeSlab", player: 1, x: 1, y: 2 },
       { type: "cancelQueue", player: 1, itemId: 6 },
     ];
@@ -120,7 +120,7 @@ describe("command rejection", () => {
 
   it("rejects player commands issued for another player", () => {
     const { sim } = makeSim();
-    const cmd: Command = { type: "queueStructure", player: 1, structureId: 4 };
+    const cmd: Command = { type: "queueStructure", player: 1, structureId: "refinery" };
     expect(rejections(sim, cmd, 0)).toEqual(["wrongOwner"]);
   });
 
@@ -142,7 +142,7 @@ describe("command rejection", () => {
     const foreign: Command[] = [
       { type: "setRally", producerId: theirs, x: 1, y: 1 },
       { type: "sell", structureId: theirs },
-      { type: "queueUnit", player: 0, producerId: theirs, unitId: 2 },
+      { type: "queueUnit", player: 0, producerId: theirs, unitId: "infantry" },
       { type: "liftDrop", lifterId: theirs, x: 1, y: 1 },
       { type: "liftPickup", lifterId: theirs, targetId: mine },
     ];
@@ -162,15 +162,15 @@ describe("command rejection", () => {
       { type: "move", unitIds: [mine], x: 1, y: 2 },
       { type: "attackMove", unitIds: [mine], x: 1, y: 2 },
       { type: "harvest", unitIds: [mine], x: 1, y: 2 },
-      { type: "queueStructure", player: 0, structureId: 4 },
-      { type: "placeStructure", player: 0, structureId: 4, x: 1, y: 2 },
+      { type: "queueStructure", player: 0, structureId: "refinery" },
+      { type: "placeStructure", player: 0, structureId: "refinery", x: 1, y: 2 },
       { type: "placeSlab", player: 0, x: 1, y: 2 },
       { type: "cancelQueue", player: 0, itemId: 6 },
       { type: "liftPickup", lifterId: mine, targetId: mine2 },
       { type: "liftDrop", lifterId: mine, x: 1, y: 2 },
       { type: "setRally", producerId: mine, x: 1, y: 2 },
       { type: "sell", structureId: mine },
-      { type: "queueUnit", player: 0, producerId: mine, unitId: 2 },
+      { type: "queueUnit", player: 0, producerId: mine, unitId: "infantry" },
     ];
     for (const command of commands) sim.submit(command, 0);
     expect(sim.step()).toEqual([]);

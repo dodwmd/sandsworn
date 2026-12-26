@@ -3,7 +3,7 @@ import { EntityStore } from "./entities";
 import { Rng } from "./rng";
 import { Grid, type Terrain } from "./terrain";
 
-const ENTITY_CAPACITY = 4096;
+export const ENTITY_CAPACITY = 4096;
 
 export type SimEvent =
   | { type: "wyrmWarning"; x: number; y: number }

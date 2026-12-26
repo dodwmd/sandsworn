@@ -7,7 +7,7 @@ describe("tile validation on a non-square world", () => {
     (mine, x, y) => ({ type: "move", unitIds: [mine], x, y }),
     (mine, x, y) => ({ type: "attackMove", unitIds: [mine], x, y }),
     (mine, x, y) => ({ type: "harvest", unitIds: [mine], x, y }),
-    (_mine, x, y) => ({ type: "placeStructure", player: 0, structureId: 4, x, y }),
+    (_mine, x, y) => ({ type: "placeStructure", player: 0, structureId: "refinery", x, y }),
     (_mine, x, y) => ({ type: "placeSlab", player: 0, x, y }),
     (mine, x, y) => ({ type: "liftDrop", lifterId: mine, x, y }),
     (mine, x, y) => ({ type: "setRally", producerId: mine, x, y }),
@@ -44,27 +44,27 @@ describe("reason order with several faults", () => {
     ],
     [
       "queueStructure: player before id",
-      () => ({ type: "queueStructure", player: 1, structureId: "bad" }),
+      () => ({ type: "queueStructure", player: 1, structureId: 7 }),
       "wrongOwner",
     ],
     [
       "placeStructure: player before id and tile",
-      () => ({ type: "placeStructure", player: 1, structureId: "bad", x: -1, y: 1 }),
+      () => ({ type: "placeStructure", player: 1, structureId: 7, x: -1, y: 1 }),
       "wrongOwner",
     ],
     [
       "placeStructure: id before tile",
-      () => ({ type: "placeStructure", player: 0, structureId: "bad", x: -1, y: 1 }),
+      () => ({ type: "placeStructure", player: 0, structureId: 7, x: -1, y: 1 }),
       "malformedCommand",
     ],
     [
       "queueUnit: player before producer",
-      (_mine, theirs) => ({ type: "queueUnit", player: 1, producerId: theirs, unitId: "bad" }),
+      (_mine, theirs) => ({ type: "queueUnit", player: 1, producerId: theirs, unitId: 7 }),
       "wrongOwner",
     ],
     [
       "queueUnit: producer before unit id",
-      (_mine, theirs) => ({ type: "queueUnit", player: 0, producerId: theirs, unitId: "bad" }),
+      (_mine, theirs) => ({ type: "queueUnit", player: 0, producerId: theirs, unitId: 7 }),
       "wrongOwner",
     ],
     [

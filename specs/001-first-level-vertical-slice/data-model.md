@@ -22,6 +22,7 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
 - **Storm**: `id`, `warnTicks`, `startTick`, `dir`, `speed`, `width`, `damage`.
 - **Visibility**: per-player `Uint8Array` (0 hidden, 1 explored, 2 visible).
 - **Event**: tagged union on `type`: `wyrmWarning{x,y}|unitDevoured{id}|structureDestroyed{id}|buildComplete{id}|victory{player}|defeat{player}|commandRejected{reason,player}`, consumed by render/UI.
+- **Command ids**: fields naming a StructureDef or UnitDef (`structureId`, `unitId` in production commands) carry the string `id` of the definition; fields naming runtime entities carry numeric entity ids (see contracts/commands.md).
 
 ## Persistence
 

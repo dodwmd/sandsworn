@@ -197,7 +197,7 @@ describe("tile validation", () => {
       { type: "move", unitIds: [mine], x, y },
       { type: "attackMove", unitIds: [mine], x, y },
       { type: "harvest", unitIds: [mine], x, y },
-      { type: "placeStructure", player: 0, structureId: 4, x, y },
+      { type: "placeStructure", player: 0, structureId: "refinery", x, y },
       { type: "placeSlab", player: 0, x, y },
       { type: "liftDrop", lifterId: mine, x, y },
       { type: "setRally", producerId: mine, x, y },
@@ -254,8 +254,13 @@ describe("ownership from the other side", () => {
 
   it("rejects queueUnit when the command player is not the issuer", () => {
     const { sim, mine, theirs } = makeSim();
-    const asZero: Command = { type: "queueUnit", player: 0, producerId: theirs, unitId: 2 };
-    const asOne: Command = { type: "queueUnit", player: 1, producerId: mine, unitId: 2 };
+    const asZero: Command = {
+      type: "queueUnit",
+      player: 0,
+      producerId: theirs,
+      unitId: "infantry",
+    };
+    const asOne: Command = { type: "queueUnit", player: 1, producerId: mine, unitId: "infantry" };
     expect(rejections(sim, asZero, 1)).toEqual(["wrongOwner"]);
     expect(rejections(sim, asOne, 0)).toEqual(["wrongOwner"]);
   });

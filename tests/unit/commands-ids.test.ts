@@ -9,20 +9,8 @@ interface Probe {
 
 const idFields: Probe[] = [
   {
-    name: "queueStructure.structureId",
-    build: (v) => ({ type: "queueStructure", player: 0, structureId: v }),
-  },
-  {
-    name: "placeStructure.structureId",
-    build: (v) => ({ type: "placeStructure", player: 0, structureId: v, x: 1, y: 1 }),
-  },
-  {
     name: "cancelQueue.itemId",
     build: (v) => ({ type: "cancelQueue", player: 0, itemId: v }),
-  },
-  {
-    name: "queueUnit.unitId",
-    build: (v, mine) => ({ type: "queueUnit", player: 0, producerId: mine, unitId: v }),
   },
 ];
 

@@ -3,7 +3,7 @@
 ```text
 createWorld(init: WorldInit)  -> World         (WorldInit: width, height, seed, players[], tiles?)
 new Sim(world)                -> Sim
-sim.submit(command, player)   -> void          (queued; sanitized copy; invalid input is rejected, never thrown)
+sim.submit(command, player)   -> void          (queued; sanitized copy; invalid input is rejected, never thrown; definition ids are strings, entity ids numbers; arrays over the entity capacity are rejected)
 sim.step()                    -> SimEvent[]    (advance exactly one tick)
 sim.snapshot()                -> Snapshot      (render/UI read-only view)
 sim.log                       -> LoggedCommand[] (copy of applied {tick, player, command} entries)

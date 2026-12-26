@@ -3,6 +3,7 @@ interface FieldValues {
   own: number;
   enemy: number;
   id: number;
+  defId: string;
   player: number;
   x: number;
   y: number;
@@ -17,10 +18,10 @@ const commandSchemas = {
   holdPosition: { unitIds: "units" },
   stop: { unitIds: "units" },
   harvest: { unitIds: "units", x: "x", y: "y" },
-  queueStructure: { player: "player", structureId: "id" },
-  placeStructure: { player: "player", structureId: "id", x: "x", y: "y" },
+  queueStructure: { player: "player", structureId: "defId" },
+  placeStructure: { player: "player", structureId: "defId", x: "x", y: "y" },
   placeSlab: { player: "player", x: "x", y: "y" },
-  queueUnit: { player: "player", producerId: "own", unitId: "id" },
+  queueUnit: { player: "player", producerId: "own", unitId: "defId" },
   cancelQueue: { player: "player", itemId: "id" },
   liftPickup: { lifterId: "own", targetId: "own" },
   liftDrop: { lifterId: "own", x: "x", y: "y" },

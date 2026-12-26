@@ -10,6 +10,13 @@ function isIndex(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
+export const MAX_DEF_ID_LENGTH = 64;
+const DEF_ID_PATTERN = new RegExp(`^[a-z][a-z0-9-]{0,${String(MAX_DEF_ID_LENGTH - 1)}}$`);
+
+function isDefId(value: unknown): value is string {
+  return typeof value === "string" && DEF_ID_PATTERN.test(value);
+}
+
 function checkOwned(world: World, id: unknown, issuer: number): Check {
   if (!isIndex(id) || !world.store.isAlive(id)) return "unknownUnit";
   return world.store.owner[id] === issuer ? null : "wrongOwner";
@@ -39,6 +46,7 @@ const fieldChecks: Record<FieldKind, FieldCheck> = {
   own: checkOwned,
   enemy: checkEnemy,
   id: (_world, value) => (isIndex(value) ? null : "malformedCommand"),
+  defId: (_world, value) => (isDefId(value) ? null : "malformedCommand"),
   player: checkPlayer,
   x: (world, value) => (isIndex(value) && world.grid.inBounds(value, 0) ? null : "invalidTile"),
   y: (world, value) => (isIndex(value) && world.grid.inBounds(0, value) ? null : "invalidTile"),
