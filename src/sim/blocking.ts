@@ -14,7 +14,6 @@ export const Verdict = { Wait: 0, GiveUp: 1 } as const;
 
 export class BlockPolicy {
   private readonly breaker: DeadlockBreaker;
-  private readonly knownVerdicts = new Map<number, boolean>();
 
   constructor(
     private readonly world: World,
@@ -25,7 +24,7 @@ export class BlockPolicy {
 
   resolve(id: number, obstacle: Point): number {
     const owner = this.occupancy.ownerAt(obstacle.x, obstacle.y);
-    if (!this.isStalled(id, owner)) return Verdict.Wait;
+    if (!this.isStalled(owner)) return Verdict.Wait;
     const { blockedTicks } = this.world.store;
     const waited = ++blockedTicks[id];
     if (waited >= GIVE_UP_TICKS) return Verdict.GiveUp;
@@ -45,21 +44,13 @@ export class BlockPolicy {
     return Verdict.Wait;
   }
 
-  private isStalled(id: number, blocker: number): boolean {
-    const chain: number[] = [];
-    const seen = new Set([id]);
+  private isStalled(blocker: number): boolean {
+    const seen = new Set<number>();
     let link = blocker;
     while (link >= 0) {
-      const known = this.knownVerdicts.get(link);
-      if (known !== undefined) {
-        link = known ? STALLED : PROGRESSING;
-        continue;
-      }
       seen.add(link);
-      chain.push(link);
       link = this.linkFrom(link, seen);
     }
-    for (const node of chain) this.knownVerdicts.set(node, link === STALLED);
     return link === STALLED;
   }
 
@@ -73,7 +64,7 @@ export class BlockPolicy {
 
   private waitingOn(id: number): number {
     const { paths } = this.world;
-    if (!paths.has(id) || paths.exhausted(id)) return FREE;
+    if (paths.exhausted(id)) return FREE;
     const tile = paths.next(id);
     return this.occupancy.ownerAt(tile.x, tile.y);
   }

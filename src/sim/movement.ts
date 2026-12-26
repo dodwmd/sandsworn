@@ -31,9 +31,10 @@ class Mover {
 
   private speedOf(id: number): number {
     const def = this.world.store.def[id];
-    const speed = def >= 0 ? this.speeds[def] : undefined;
-    if (speed === undefined) throw new Error(`def ${String(def)} has no entry in the speed table`);
-    return speed;
+    if (def < 0 || def >= this.speeds.length) {
+      throw new Error(`def ${String(def)} has no entry in the speed table`);
+    }
+    return this.speeds[def];
   }
 
   private run(id: number, budget: number): void {
