@@ -1,5 +1,6 @@
 import type { FactionDef } from "../data/schema";
 import type { QueueItem } from "./production-state";
+import { MAX_SUPPLIES, type Player } from "./world";
 
 const PER_MILLE = 1000;
 
@@ -18,4 +19,8 @@ export function totalProgress(buildTime: number): number {
 export function owedAt(item: QueueItem, progress: number): number {
   if (item.total === 0) return item.cost;
   return Math.floor((item.cost * progress) / item.total);
+}
+
+export function credit(player: Player, amount: number): void {
+  player.supplies = Math.min(MAX_SUPPLIES, player.supplies + amount);
 }

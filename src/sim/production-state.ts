@@ -2,6 +2,7 @@ export interface QueueItem {
   readonly id: number;
   readonly player: number;
   readonly producerId: number;
+  readonly producerGen: number;
   readonly index: number;
   readonly cost: number;
   readonly total: number;
@@ -17,10 +18,14 @@ export interface Cell {
   readonly y: number;
 }
 
+interface RallyPoint extends Cell {
+  readonly gen: number;
+}
+
 export interface ProductionState {
   nextItemId: number;
   items: QueueItem[];
-  readonly rally: Map<number, Cell>;
+  readonly rally: Map<number, RallyPoint>;
 }
 
 export const STRUCTURE_QUEUE = -1;

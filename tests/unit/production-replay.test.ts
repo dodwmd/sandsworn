@@ -8,6 +8,7 @@ import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
 import rulesJson from "../../src/data/rules.json";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
+import { fromInt } from "../../src/sim/fixed";
 import { installProduction } from "../../src/sim/production";
 import type { Sim } from "../../src/sim/tick";
 import { Sim as SimClass } from "../../src/sim/tick";
@@ -92,8 +93,8 @@ describe("production with the shipped data", () => {
       def: yard.index,
       kind: EntityKind.structure,
       owner: 0,
-      x: 1,
-      y: 1,
+      x: fromInt(1),
+      y: fromInt(1),
       hp: 1,
     });
     queueStructure(sim, "power");
@@ -107,7 +108,14 @@ describe("production with the shipped data", () => {
     const sim = shippedSim();
     const yard = createDefLookup(data).structure("yard");
     if (!yard) throw new Error("data");
-    const base = { def: yard.index, kind: EntityKind.structure, owner: 0, x: 1, y: 1, hp: 1 };
+    const base = {
+      def: yard.index,
+      kind: EntityKind.structure,
+      owner: 0,
+      x: fromInt(1),
+      y: fromInt(1),
+      hp: 1,
+    };
     spawnEntity(sim.world, base);
     queueStructure(sim, "power");
     expect(itemsOf(sim)[0].spent).toBe(0);

@@ -1,4 +1,10 @@
-import { CommandQueue, type Command, type LoggedCommand, type RejectReason } from "./commands";
+import {
+  CommandQueue,
+  type Command,
+  type LoggedCommand,
+  type QueuedCommand,
+  type RejectReason,
+} from "./commands";
 import { sanitizeCommand } from "./sanitize";
 import { validateCommand } from "./validation";
 import { drainEvents, type SimEvent, type World } from "./world";
@@ -64,17 +70,24 @@ export class Sim {
   }
 
   private applyQueuedCommands(): void {
-    for (const { player, command, rejection } of this.queue.drain()) {
-      const verdict = rejection
-        ? { reason: rejection }
-        : validateCommand(this.world, command, player);
-      const reason = "reason" in verdict ? verdict.reason : this.handle(verdict.command, player);
-      if (reason) {
-        this.world.events.push({ type: "commandRejected", reason, player });
-      } else if ("command" in verdict) {
-        this.applied.push({ tick: this.world.tick, player, command: verdict.command });
-      }
+    for (const queued of this.queue.drain()) this.applyOne(queued);
+  }
+
+  private applyOne({ player, command, rejection }: QueuedCommand): void {
+    const verdict = rejection
+      ? { reason: rejection }
+      : validateCommand(this.world, command, player);
+    if ("reason" in verdict) {
+      this.reject(verdict.reason, player);
+      return;
     }
+    const reason = this.handle(verdict.command, player);
+    if (reason) this.reject(reason, player);
+    else this.applied.push({ tick: this.world.tick, player, command: verdict.command });
+  }
+
+  private reject(reason: RejectReason, player: number): void {
+    this.world.events.push({ type: "commandRejected", reason, player });
   }
 
   private handle(command: Command, player: number): RejectReason | null {

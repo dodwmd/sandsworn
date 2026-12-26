@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fromInt } from "../../src/sim/fixed";
 import { canPlaceSlab, canPlaceStructure } from "../../src/sim/placement";
 import { Grid } from "../../src/sim/terrain";
 import type { Sim } from "../../src/sim/tick";
@@ -185,7 +186,10 @@ describe("placeStructure cost and readiness", () => {
     const [plant] = entitiesOfDef(sim, "plant");
     const { store } = sim.world;
     expect([store.owner[plant], store.x[plant], store.y[plant], store.hp[plant]]).toEqual([
-      0, 6, 6, 500,
+      0,
+      fromInt(6),
+      fromInt(6),
+      500,
     ]);
     expect(supplies(sim)).toBe(900);
     expect(itemsOf(sim)).toHaveLength(0);

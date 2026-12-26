@@ -5,6 +5,7 @@ import { Rng } from "./rng";
 import { Grid, type Terrain } from "./terrain";
 
 export const ENTITY_CAPACITY = 4096;
+export const MAX_SUPPLIES = 0x7fffffff;
 
 export type SimEvent =
   | { type: "wyrmWarning"; x: number; y: number }

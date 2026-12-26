@@ -1,6 +1,6 @@
 import { EntityKind } from "./defs";
+import { fromInt, toInt } from "./fixed";
 import { findNearestFree } from "./nearestFree";
-import { occupiedTiles } from "./occupancy";
 import type { ProductionContext } from "./production-context";
 import type { Cell, QueueItem } from "./production-state";
 import { spawnEntity, type SimEvent } from "./world";
@@ -10,13 +10,18 @@ function exitCell(ctx: ProductionContext, producerId: number): Cell {
   const rally = production.rally.get(producerId);
   if (rally) return rally;
   const height = ctx.defs.structureAt(store.def[producerId])?.footprint.h ?? 1;
-  return { x: store.x[producerId], y: Math.min(grid.height - 1, store.y[producerId] + height) };
+  const below = toInt(store.y[producerId]) + height;
+  return { x: toInt(store.x[producerId]), y: Math.min(grid.height - 1, below) };
 }
 
-export function spawnUnit(ctx: ProductionContext, item: QueueItem): SimEvent | null {
+export function spawnUnit(
+  ctx: ProductionContext,
+  item: QueueItem,
+  occupied: Set<number>,
+): SimEvent | null {
   const { world } = ctx;
   const { grid } = world;
-  const occupied = occupiedTiles(world, ctx.defs);
+  if (!world.store.hasRoom()) return null;
   const spot = findNearestFree(
     grid,
     exitCell(ctx, item.producerId),
@@ -24,11 +29,13 @@ export function spawnUnit(ctx: ProductionContext, item: QueueItem): SimEvent | n
     Math.max(grid.width, grid.height),
   );
   if (!spot) return null;
+  occupied.add(grid.idx(spot.x, spot.y));
   const id = spawnEntity(world, {
     def: item.index,
     kind: EntityKind.unit,
     owner: item.player,
-    ...spot,
+    x: fromInt(spot.x),
+    y: fromInt(spot.y),
     hp: item.hp,
   });
   return { type: "buildComplete", id };

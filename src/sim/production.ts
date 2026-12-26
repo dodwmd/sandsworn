@@ -5,14 +5,10 @@ import { hasLowPower, updatePower } from "./power";
 import { playerOf, type ProductionContext } from "./production-context";
 import { owedAt, scaled } from "./production-math";
 import { placeStructure } from "./production-place";
-import {
-  cancelQueue,
-  queueStructure,
-  queueUnit,
-  refundOrphans,
-  setRally,
-} from "./production-queue";
+import { cancelQueue, queueStructure, queueUnit, setRally } from "./production-queue";
 import { spawnUnit } from "./production-spawn";
+import { sweepOrphans } from "./production-sweep";
+import { occupiedTiles } from "./occupancy";
 import { STRUCTURE_QUEUE, type QueueItem } from "./production-state";
 import type { CommandHandler, Sim, System } from "./tick";
 import type { Player, World } from "./world";
@@ -34,49 +30,68 @@ function advance(rules: ProductionRules, item: QueueItem, player: Player): boole
   return progress >= item.total;
 }
 
-function trySpawn(ctx: ProductionContext, item: QueueItem): boolean {
-  const event = spawnUnit(ctx, item);
+interface QueueRun {
+  readonly ctx: ProductionContext;
+  readonly active: Set<number>;
+  readonly occupied: () => Set<number>;
+}
+
+function lazily<T>(make: () => T): () => T {
+  let value: T | undefined;
+  return () => (value ??= make());
+}
+
+function trySpawn({ ctx, occupied }: QueueRun, item: QueueItem): boolean {
+  const event = spawnUnit(ctx, item, occupied());
   if (event) ctx.world.events.push(event);
   return event !== null;
 }
 
-function isConsumed(
-  ctx: ProductionContext,
-  item: QueueItem,
-  player: Player,
-  active: Set<number>,
-): boolean {
+function isConsumed(run: QueueRun, item: QueueItem, player: Player): boolean {
   if (!item.ready) {
-    if (active.has(queueKey(item))) return false;
-    active.add(queueKey(item));
-    if (!advance(ctx.rules, item, player)) return false;
+    if (run.active.has(queueKey(item))) return false;
+    run.active.add(queueKey(item));
+    if (!advance(run.ctx.rules, item, player)) return false;
     item.ready = true;
     if (item.producerId === STRUCTURE_QUEUE)
-      ctx.world.events.push({ type: "buildComplete", id: item.id });
+      run.ctx.world.events.push({ type: "buildComplete", id: item.id });
   }
-  return item.producerId !== STRUCTURE_QUEUE && trySpawn(ctx, item);
+  return item.producerId !== STRUCTURE_QUEUE && trySpawn(run, item);
 }
 
 function runQueues(ctx: ProductionContext): void {
-  const active = new Set<number>();
+  const run: QueueRun = {
+    ctx,
+    active: new Set<number>(),
+    occupied: lazily(() => occupiedTiles(ctx.world, ctx.defs)),
+  };
   const consumed = new Set<number>();
   for (const item of ctx.world.production.items) {
     const player = playerOf(ctx.world, item.player);
-    if (player && isConsumed(ctx, item, player, active)) consumed.add(item.id);
+    if (player && isConsumed(run, item, player)) consumed.add(item.id);
   }
   ctx.world.production.items = ctx.world.production.items.filter((item) => !consumed.has(item.id));
 }
 
-function dispatch(ctx: ProductionContext, player: Player, command: Command): RejectReason | null {
+function forPlayer(
+  ctx: ProductionContext,
+  playerId: number,
+  run: (player: Player) => RejectReason | null,
+): RejectReason | null {
+  const player = playerOf(ctx.world, playerId);
+  return player ? run(player) : "wrongOwner";
+}
+
+function dispatch(ctx: ProductionContext, playerId: number, command: Command): RejectReason | null {
   switch (command.type) {
     case "queueStructure":
-      return queueStructure(ctx, player, command.structureId);
+      return forPlayer(ctx, playerId, (p) => queueStructure(ctx, p, command.structureId));
     case "queueUnit":
-      return queueUnit(ctx, player, command.producerId, command.unitId);
+      return forPlayer(ctx, playerId, (p) => queueUnit(ctx, p, command.producerId, command.unitId));
     case "cancelQueue":
-      return cancelQueue(ctx, player, command.itemId);
+      return forPlayer(ctx, playerId, (p) => cancelQueue(ctx, p, command.itemId));
     case "placeStructure":
-      return placeStructure(ctx, player, command.structureId, command);
+      return forPlayer(ctx, playerId, (p) => placeStructure(ctx, p, command.structureId, command));
     case "setRally":
       return setRally(ctx, command.producerId, command.x, command.y);
     default:
@@ -88,13 +103,11 @@ export function installProduction(sim: Sim, defs: DefLookup, rules: ProductionRu
   const contextOf = (world: World): ProductionContext => ({ world, defs, rules });
   const system: System = (world) => {
     updatePower(world, defs);
-    refundOrphans(contextOf(world));
+    sweepOrphans(world);
     runQueues(contextOf(world));
   };
-  const handler: CommandHandler = (world, playerId, command) => {
-    const player = playerOf(world, playerId);
-    return player ? dispatch(contextOf(world), player, command) : "wrongOwner";
-  };
+  const handler: CommandHandler = (world, playerId, command) =>
+    dispatch(contextOf(world), playerId, command);
   sim.systems.push(system);
   sim.handlers.push(handler);
 }

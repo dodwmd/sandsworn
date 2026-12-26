@@ -5,9 +5,12 @@ import {
   itemsOf,
   makeProduction,
   queueStructure,
+  queueUnit,
   RULES,
+  send,
   stepAll,
   supplies,
+  withWorks,
   withYard,
 } from "./support/productionFixture";
 
@@ -64,6 +67,71 @@ describe("queueStructure", () => {
     const sim = withYard();
     for (let i = 0; i < RULES.queueLimit; i++) queueStructure(sim, "plant");
     expectAccepted(queueStructure(sim, "blue-only", 1));
+  });
+});
+
+describe("production command log", () => {
+  it("logs accepted production commands and leaves rejected ones out", () => {
+    const sim = withYard();
+    expect(queueStructure(sim, "nothing-here")).toEqual(["unknownDefinition"]);
+    expect(sim.log).toEqual([]);
+    expectAccepted(queueStructure(sim, "plant"));
+    expect(sim.log.map((entry) => entry.command.type)).toEqual(["queueStructure"]);
+  });
+});
+
+describe("affordability of queued items", () => {
+  it("counts what queued items still owe against the supplies", () => {
+    const sim = withYard();
+    sim.world.players[0].supplies = 250;
+    expectAccepted(queueStructure(sim, "plant"));
+    expectAccepted(queueStructure(sim, "plant"));
+    expect(queueStructure(sim, "plant")).toEqual(["notEnoughSupplies"]);
+    expect(itemsOf(sim)).toHaveLength(2);
+  });
+
+  it("accepts when supplies cover every queued item exactly", () => {
+    const sim = withYard();
+    sim.world.players[0].supplies = 300;
+    for (let i = 0; i < 3; i++) expectAccepted(queueStructure(sim, "plant"));
+  });
+
+  it("does not count what another player's items owe", () => {
+    const sim = withYard();
+    addStructure(sim, "yard", 1, [14, 14]);
+    queueStructure(sim, "blue-only", 1);
+    sim.world.players[0].supplies = 100;
+    expectAccepted(queueStructure(sim, "plant"));
+  });
+
+  it("frees the commitment when an item is cancelled", () => {
+    const sim = withYard();
+    sim.world.players[0].supplies = 150;
+    queueStructure(sim, "plant");
+    expect(queueStructure(sim, "plant")).toEqual(["notEnoughSupplies"]);
+    send(sim, { type: "cancelQueue", player: 0, itemId: itemsOf(sim)[0].id });
+    expectAccepted(queueStructure(sim, "plant"));
+  });
+
+  it("counts unit items of the same player against structure queueing", () => {
+    const { sim, works } = withWorks();
+    sim.world.players[0].supplies = 150;
+    expectAccepted(queueUnit(sim, works, "grunt"));
+    expect(queueStructure(sim, "plant")).toEqual(["notEnoughSupplies"]);
+  });
+});
+
+describe("structure queues of several players", () => {
+  it("builds each player's structure queue in parallel", () => {
+    const sim = withYard();
+    addStructure(sim, "yard", 1, [14, 14]);
+    queueStructure(sim, "plant");
+    queueStructure(sim, "plant", 1);
+    const progress = sim.world.production.items.map((item) => [item.player, item.progress]);
+    expect(progress).toEqual([
+      [0, 2000],
+      [1, 500],
+    ]);
   });
 });
 

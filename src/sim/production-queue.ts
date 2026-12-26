@@ -1,8 +1,8 @@
 import type { FactionDef, StructureDef } from "../data/schema";
 import type { RejectReason } from "./commands";
 import { EntityKind } from "./defs";
-import { playerOf, type ProductionContext } from "./production-context";
-import { modifierOf, scaled, totalProgress } from "./production-math";
+import type { ProductionContext } from "./production-context";
+import { credit, modifierOf, scaled, totalProgress } from "./production-math";
 import { STRUCTURE_QUEUE, type QueueItem } from "./production-state";
 import type { Player } from "./world";
 
@@ -35,6 +35,14 @@ function enqueue(ctx: ProductionContext, item: Omit<QueueItem, "id">): void {
   production.items.push({ ...item, id: production.nextItemId++ });
 }
 
+function committedSupplies(ctx: ProductionContext, player: number): number {
+  let owed = 0;
+  for (const item of ctx.world.production.items) {
+    if (item.player === player) owed += item.cost - item.spent;
+  }
+  return owed;
+}
+
 function admission(
   ctx: ProductionContext,
   player: Player,
@@ -42,7 +50,8 @@ function admission(
   cost: number,
 ): Verdict {
   if (queueLength(ctx, producerId, player.id) >= ctx.rules.queueLimit) return "queueFull";
-  return player.supplies < cost ? "notEnoughSupplies" : null;
+  const available = player.supplies - committedSupplies(ctx, player.id);
+  return available < cost ? "notEnoughSupplies" : null;
 }
 
 export function queueStructure(
@@ -61,6 +70,7 @@ export function queueStructure(
   enqueue(ctx, {
     player: player.id,
     producerId: STRUCTURE_QUEUE,
+    producerGen: 0,
     index: entry.index,
     cost: entry.def.cost,
     total: totalProgress(entry.def.buildTime),
@@ -103,10 +113,11 @@ export function queueUnit(
   enqueue(ctx, {
     player: player.id,
     producerId,
+    producerGen: ctx.world.store.gen[producerId],
     index: entry.index,
     cost,
     total: totalProgress(entry.def.buildTime),
-    hp: scaled(entry.def.hp, modifierOf(faction, "unitHealth")),
+    hp: Math.max(1, scaled(entry.def.hp, modifierOf(faction, "unitHealth"))),
     buildSpeed: modifierOf(faction, "buildSpeed"),
     progress: 0,
     spent: 0,
@@ -119,7 +130,7 @@ export function cancelQueue(ctx: ProductionContext, player: Player, itemId: numb
   const { items } = ctx.world.production;
   const position = items.findIndex((item) => item.id === itemId && item.player === player.id);
   if (position < 0) return "unknownItem";
-  player.supplies += items[position].spent;
+  credit(player, items[position].spent);
   items.splice(position, 1);
   return null;
 }
@@ -136,26 +147,6 @@ export function setRally(
       ? ctx.defs.structureAt(store.def[producerId])
       : undefined;
   if (!def || def.produces.length === 0) return "notProducer";
-  production.rally.set(producerId, { x, y });
+  production.rally.set(producerId, { x, y, gen: store.gen[producerId] });
   return null;
-}
-
-export function refundOrphans(ctx: ProductionContext): void {
-  const { world } = ctx;
-  const [orphans, kept] = partition(
-    world.production.items,
-    (item) => item.producerId !== STRUCTURE_QUEUE && !world.store.isAlive(item.producerId),
-  );
-  for (const item of orphans) {
-    const player = playerOf(world, item.player);
-    if (player) player.supplies += item.spent;
-  }
-  world.production.items = kept;
-}
-
-function partition<T>(list: T[], test: (item: T) => boolean): [T[], T[]] {
-  const yes: T[] = [];
-  const no: T[] = [];
-  for (const item of list) (test(item) ? yes : no).push(item);
-  return [yes, no];
 }

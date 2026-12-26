@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EntityKind } from "../../src/sim/defs";
+import { EntityKind, type DefLookup } from "../../src/sim/defs";
+import { fromInt } from "../../src/sim/fixed";
 import type { Sim } from "../../src/sim/tick";
 import { spawnEntity } from "../../src/sim/world";
 import {
@@ -15,6 +16,7 @@ import {
   send,
   stepAll,
   supplies,
+  tileOf,
   withWorks,
   withYard,
 } from "./support/productionFixture";
@@ -24,7 +26,14 @@ function fillFreeCells(sim: Sim): number[] {
   const blockers: number[] = [];
   for (let y = 0; y < grid.height; y++) {
     for (let x = 0; x < grid.width; x++) {
-      const unit = { def: 0, kind: EntityKind.unit, owner: 1, x, y, hp: 1 };
+      const unit = {
+        def: 0,
+        kind: EntityKind.unit,
+        owner: 1,
+        x: fromInt(x),
+        y: fromInt(y),
+        hp: 1,
+      };
       blockers.push(spawnEntity(sim.world, unit));
     }
   }
@@ -53,17 +62,74 @@ describe("queueUnit", () => {
     expect(queueUnit(sim, plant, "grunt")).toEqual(["notProducer"]);
   });
 
+  it("rejects a unit entity whose def index happens to name a producer", () => {
+    const { sim } = withWorks();
+    const works = DEFS.structure("works");
+    const impostor = spawnEntity(sim.world, {
+      def: works?.index ?? -1,
+      kind: EntityKind.unit,
+      owner: 0,
+      x: 0,
+      y: 0,
+      hp: 1,
+    });
+    expect(queueUnit(sim, impostor, "grunt")).toEqual(["notProducer"]);
+  });
+
+  it("skips items of a player the world does not know without throwing", () => {
+    const { sim, works } = withWorks();
+    queueUnit(sim, works, "grunt");
+    const [known] = sim.world.production.items;
+    const before = known.progress;
+    sim.world.production.items.push({
+      ...known,
+      id: 99,
+      player: 9,
+      producerId: -1,
+      producerGen: 0,
+    });
+    expect(() => stepAll(sim, 2)).not.toThrow();
+    expect(sim.world.production.items.find((item) => item.id === 99)?.progress).toBe(before);
+  });
+
   it("rejects a unit whose producedBy does not name the producer", () => {
     const { sim, works } = withWorks();
     expect(queueUnit(sim, works, "stray")).toEqual(["notProducer"]);
   });
 
   it("rejects a unit outside the faction roster", () => {
-    const { sim, works } = withWorks();
-    const roster = DEFS.faction("red")?.units ?? [];
-    roster.splice(roster.indexOf("hauler"), 1);
+    const red = DEFS.faction("red");
+    if (!red) throw new Error("red");
+    const roster = red.units.filter((id) => id !== "hauler");
+    const restricted: DefLookup = {
+      ...DEFS,
+      faction: (id) => (id === "red" ? { ...red, units: roster } : DEFS.faction(id)),
+    };
+    const sim = makeProduction(RULES, restricted);
+    addStructure(sim, "yard", 0, [2, 2]);
+    addStructure(sim, "plant", 0, [6, 2]);
+    const works = addStructure(sim, "works", 0, [10, 2]);
     expect(queueUnit(sim, works, "hauler")).toEqual(["notAllowed"]);
-    roster.push("hauler");
+    expectAccepted(queueUnit(sim, works, "grunt"));
+  });
+
+  it("never spawns a unit with zero hit points", () => {
+    const red = DEFS.faction("red");
+    if (!red) throw new Error("red");
+    const frail: DefLookup = {
+      ...DEFS,
+      faction: (id) =>
+        id === "red"
+          ? { ...red, modifiers: { ...red.modifiers, unitHealth: 1 } }
+          : DEFS.faction(id),
+    };
+    const sim = makeProduction(RULES, frail);
+    addStructure(sim, "yard", 0, [2, 2]);
+    addStructure(sim, "plant", 0, [6, 2]);
+    const works = addStructure(sim, "works", 0, [10, 2]);
+    queueUnit(sim, works, "hauler");
+    stepAll(sim, 5);
+    expect(sim.world.store.hp[entitiesOfDef(sim, "hauler")[0]]).toBe(1);
   });
 
   it("rejects when supplies are below the unit cost modifier, accepts at it", () => {
@@ -102,7 +168,11 @@ describe("unit completion", () => {
     expect(events.filter((e) => e.type === "buildComplete")).toHaveLength(1);
     const unitId = entitiesOfDef(sim, "hauler")[0];
     const { store } = sim.world;
-    expect([store.owner[unitId], store.x[unitId], store.y[unitId]]).toEqual([0, 10, 4]);
+    expect([store.owner[unitId], store.x[unitId], store.y[unitId]]).toEqual([
+      0,
+      fromInt(10),
+      fromInt(4),
+    ]);
     expect(store.hp[unitId]).toBe(200);
     expect(itemsOf(sim)).toHaveLength(0);
     expect(supplies(sim)).toBe(950);
@@ -114,7 +184,8 @@ describe("unit completion", () => {
     queueUnit(sim, works, "hauler");
     stepAll(sim, 4);
     const unitId = entitiesOfDef(sim, "hauler")[0];
-    expect([sim.world.store.x[unitId], sim.world.store.y[unitId]]).toEqual([20, 20]);
+    expect(tileOf(sim, unitId)).toEqual([20, 20]);
+    expect(sim.world.store.x[unitId]).toBe(fromInt(20));
   });
 
   it("finds the nearest free cell when the exit is occupied", () => {
@@ -122,9 +193,7 @@ describe("unit completion", () => {
     queueUnit(sim, works, "hauler");
     queueUnit(sim, works, "hauler");
     stepAll(sim, 9);
-    const cells = entitiesOfDef(sim, "hauler").map(
-      (id) => `${String(sim.world.store.x[id])},${String(sim.world.store.y[id])}`,
-    );
+    const cells = entitiesOfDef(sim, "hauler").map((id) => tileOf(sim, id).join(","));
     expect(new Set(cells).size).toBe(2);
     expect(cells).toContain("10,4");
   });
@@ -149,6 +218,18 @@ describe("unit completion", () => {
     stepAll(sim, 1);
     expect(itemsOf(sim)).toHaveLength(0);
     expect(supplies(sim)).toBe(1000);
+  });
+
+  it("never puts two units finished in the same tick on one cell", () => {
+    const { sim, works } = withWorks();
+    const second = addStructure(sim, "works", 0, [14, 2]);
+    send(sim, { type: "setRally", producerId: works, x: 20, y: 20 });
+    send(sim, { type: "setRally", producerId: second, x: 20, y: 20 });
+    sim.submit({ type: "queueUnit", player: 0, producerId: works, unitId: "hauler" }, 0);
+    sim.submit({ type: "queueUnit", player: 0, producerId: second, unitId: "hauler" }, 0);
+    stepAll(sim, 10);
+    const cells = entitiesOfDef(sim, "hauler").map((id) => tileOf(sim, id).join(","));
+    expect(new Set(cells).size).toBe(2);
   });
 
   it("waits while no free cell exists and spawns once one opens", () => {

@@ -4,6 +4,7 @@ import type { ProductionRules } from "../../../src/data/rules";
 import type { Footprint } from "../../../src/sim/placement";
 import type { Command } from "../../../src/sim/commands";
 import { createDefLookup, EntityKind, type DefLookup } from "../../../src/sim/defs";
+import { fromInt, toInt } from "../../../src/sim/fixed";
 import { installProduction } from "../../../src/sim/production";
 import { Sim } from "../../../src/sim/tick";
 import { createWorld, spawnEntity, type Player, type SimEvent } from "../../../src/sim/world";
@@ -86,9 +87,9 @@ const players = (): Player[] => [
   { id: 1, factionId: "blue", supplies: 1000, powerProduced: 0, powerUsed: 0, isAI: true },
 ];
 
-export function makeProduction(rules: ProductionRules = RULES): Sim {
+export function makeProduction(rules: ProductionRules = RULES, defs: DefLookup = DEFS): Sim {
   const sim = new Sim(createWorld({ width: 24, height: 24, seed: 3, players: players() }));
-  installProduction(sim, DEFS, rules);
+  installProduction(sim, defs, rules);
   return sim;
 }
 
@@ -104,8 +105,8 @@ export function addStructure(
     def: entry.index,
     kind: EntityKind.structure,
     owner,
-    x: at[0],
-    y: at[1],
+    x: fromInt(at[0]),
+    y: fromInt(at[1]),
     hp: entry.def.hp,
   });
 }
@@ -133,6 +134,10 @@ export const queueStructure = (sim: Sim, structureId: string, player = 0): strin
 
 export const queueUnit = (sim: Sim, producerId: number, unitId: string, player = 0): string[] =>
   send(sim, { type: "queueUnit", player, producerId, unitId }, player);
+
+export function tileOf(sim: Sim, id: number): [number, number] {
+  return [toInt(sim.world.store.x[id]), toInt(sim.world.store.y[id])];
+}
 
 export function supplies(sim: Sim, player = 0): number {
   return sim.world.players[player].supplies;

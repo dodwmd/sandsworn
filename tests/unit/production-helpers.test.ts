@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { EntityKind } from "../../src/sim/defs";
+import { fromInt } from "../../src/sim/fixed";
 import { occupiedTiles } from "../../src/sim/occupancy";
-import { modifierOf, owedAt, scaled } from "../../src/sim/production-math";
+import { MAX_BUILD_TIME, MAX_COST, MAX_PRODUCTION_MODIFIER } from "../../src/data/limits";
+import { modifierOf, owedAt, scaled, totalProgress } from "../../src/sim/production-math";
 import type { QueueItem } from "../../src/sim/production-state";
 import { spawnEntity } from "../../src/sim/world";
 import { addStructure, DEFS, makeProduction } from "./support/productionFixture";
@@ -10,6 +12,7 @@ const item = (cost: number, total: number): QueueItem => ({
   id: 0,
   player: 0,
   producerId: -1,
+  producerGen: 0,
   index: 0,
   cost,
   total,
@@ -38,13 +41,27 @@ describe("production math", () => {
     expect(owedAt(item(100, 10000), 10000)).toBe(100);
     expect(owedAt(item(100, 0), 0)).toBe(100);
   });
+
+  it("stays exact at the largest bounded cost and duration", () => {
+    const cost = (MAX_COST * MAX_PRODUCTION_MODIFIER) / 1000;
+    const total = totalProgress(MAX_BUILD_TIME);
+    expect(owedAt(item(cost, total), total / 2)).toBe(cost / 2);
+    expect(owedAt(item(cost, total), total)).toBe(cost);
+  });
 });
 
 describe("occupiedTiles", () => {
   it("covers whole structure footprints and single unit tiles", () => {
     const sim = makeProduction();
     addStructure(sim, "plant", 0, [2, 3]);
-    spawnEntity(sim.world, { def: 0, kind: EntityKind.unit, owner: 0, x: 9, y: 9, hp: 1 });
+    spawnEntity(sim.world, {
+      def: 0,
+      kind: EntityKind.unit,
+      owner: 0,
+      x: fromInt(9),
+      y: fromInt(9),
+      hp: 1,
+    });
     const tiles = occupiedTiles(sim.world, DEFS);
     const { grid } = sim.world;
     expect([...tiles].sort((a, b) => a - b)).toEqual(
@@ -57,7 +74,14 @@ describe("occupiedTiles", () => {
   it("clips footprints that hang over the map edge and ignores unknown definitions", () => {
     const sim = makeProduction();
     addStructure(sim, "plant", 0, [23, 23]);
-    spawnEntity(sim.world, { def: 999, kind: EntityKind.structure, owner: 0, x: 1, y: 1, hp: 1 });
+    spawnEntity(sim.world, {
+      def: 999,
+      kind: EntityKind.structure,
+      owner: 0,
+      x: fromInt(1),
+      y: fromInt(1),
+      hp: 1,
+    });
     expect(occupiedTiles(sim.world, DEFS).size).toBe(1);
   });
 });
@@ -68,6 +92,12 @@ describe("production handler", () => {
     const [handler] = sim.handlers;
     const command = { type: "queueStructure", player: 9, structureId: "plant" } as const;
     expect(handler(sim.world, 9, command)).toBe("wrongOwner");
+  });
+
+  it("does not let an unknown player preempt commands the handler does not own", () => {
+    const sim = makeProduction();
+    const [handler] = sim.handlers;
+    expect(handler(sim.world, 9, { type: "stop", unitIds: [0] })).toBeNull();
   });
 
   it("ignores commands it does not own", () => {

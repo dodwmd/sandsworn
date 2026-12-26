@@ -22,7 +22,7 @@ Invalid commands, including unknown types and malformed payloads, are rejected w
 `commandRejected{reason, player}` event, never thrown. Reasons: `unknownUnit`, `wrongOwner`,
 `invalidTarget`, `invalidTile`, `unknownCommand`, `malformedCommand`, and from the production
 systems `unknownDefinition`, `notAllowed` (not on the faction roster, or `factionOnly` of another
-house), `requirementsUnmet`, `notEnoughSupplies` (supplies below the full cost when queueing),
+house), `requirementsUnmet`, `notEnoughSupplies` (supplies minus what already queued items of the player still owe are below the full cost when queueing),
 `queueFull`, `notProducer`, `notReady` and `unknownItem`.
 
 Production: structures queue per player and units per producer, at most `queueLimit` items each
@@ -32,7 +32,7 @@ faction `buildSpeed` per-mille, multiplied by `lowPowerBuildSpeed` while a playe
 than it produces. A finished structure waits as ready (`buildComplete` carries the queue item id)
 until `placeStructure` puts it on a free slab footprint; a finished unit spawns at the producer's
 rally point, or the cell below it, moved to the nearest free cell (`buildComplete` carries the
-unit id). `cancelQueue` refunds the amount already spent.
+unit id). `cancelQueue` refunds the amount already spent. When the entity store is full a finished unit waits and `placeStructure` is rejected as `invalidTile`. Items and rally points of a producer that died or whose id was reused are dropped by the next tick with a refund; commands never do this.
 
 When several fields are wrong, the first failing field in schema order (the order of the Fields
 column below) sets the reason. `liftPickup` checks `lifterId`, then `targetId`, then rejects a

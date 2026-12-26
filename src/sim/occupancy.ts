@@ -1,4 +1,5 @@
 import { EntityKind, type DefLookup } from "./defs";
+import { toInt } from "./fixed";
 import type { World } from "./world";
 
 const UNIT_FOOTPRINT = { w: 1, h: 1 };
@@ -19,8 +20,8 @@ function addEntityTiles(
   const { store, grid } = world;
   for (let dy = 0; dy < size.h; dy++) {
     for (let dx = 0; dx < size.w; dx++) {
-      const x = store.x[id] + dx;
-      const y = store.y[id] + dy;
+      const x = toInt(store.x[id]) + dx;
+      const y = toInt(store.y[id]) + dy;
       if (grid.inBounds(x, y)) tiles.add(grid.idx(x, y));
     }
   }
