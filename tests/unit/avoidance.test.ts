@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { Occupancy, stepOrigin } from "../../src/sim/avoidance";
 import { Order, Stepping } from "../../src/sim/orderState";
 import { ONE, fromInt } from "../../src/sim/fixed";
+import { EntityKind } from "../../src/sim/defs";
+import type { Footprint } from "../../src/sim/footprints";
 import { createWorld, spawnEntity, type World } from "../../src/sim/world";
+
+const NO_STRUCTURES: readonly Footprint[] = [];
 
 function makeWorld(): World {
   return createWorld({ width: 6, height: 6, seed: 1, players: [] });
@@ -13,11 +17,54 @@ function spawnAt(world: World, x: number, y: number): number {
 }
 
 describe("Occupancy", () => {
+  it("claims every tile of a structure footprint for the structure and parks it", () => {
+    const world = makeWorld();
+    const yard = spawnEntity(world, {
+      def: 0,
+      kind: EntityKind.structure,
+      owner: 0,
+      x: fromInt(1),
+      y: fromInt(2),
+      hp: 1,
+    });
+    const walker = spawnAt(world, fromInt(5), fromInt(5));
+    const occupancy = Occupancy.from(world, [{ w: 3, h: 2 }]);
+    for (let y = 0; y < 6; y++) {
+      for (let x = 0; x < 6; x++) {
+        const inside = x >= 1 && x <= 3 && y >= 2 && y <= 3;
+        expect(occupancy.isFreeFor(walker, x, y)).toBe(!inside);
+        if (inside) expect(occupancy.ownerAt(x, y)).toBe(yard);
+      }
+    }
+    expect(occupancy.parkedBlockers(walker)(3, 3)).toBe(true);
+  });
+
+  it("clips a structure footprint at the map edge", () => {
+    const world = makeWorld();
+    spawnEntity(world, {
+      def: 0,
+      kind: EntityKind.structure,
+      owner: 0,
+      x: fromInt(5),
+      y: fromInt(5),
+      hp: 1,
+    });
+    const walker = spawnAt(world, fromInt(0), fromInt(0));
+    const occupancy = Occupancy.from(world, [{ w: 3, h: 3 }]);
+    expect(occupancy.isFreeFor(walker, 5, 5)).toBe(false);
+  });
+
+  it("fails loudly when a structure's def has no footprint entry", () => {
+    const world = makeWorld();
+    spawnEntity(world, { def: 4, kind: EntityKind.structure, owner: 0, x: 0, y: 0, hp: 1 });
+    expect(() => Occupancy.from(world, NO_STRUCTURES)).toThrow("no footprint entry for def 4");
+  });
+
   it("claims the tile of a resting unit for that unit only", () => {
     const world = makeWorld();
     const id = spawnAt(world, fromInt(2), fromInt(3));
     const other = spawnAt(world, fromInt(5), fromInt(5));
-    const occupancy = Occupancy.from(world);
+    const occupancy = Occupancy.from(world, NO_STRUCTURES);
     expect(occupancy.isFreeFor(id, 2, 3)).toBe(true);
     expect(occupancy.isFreeFor(other, 2, 3)).toBe(false);
     expect(occupancy.isFreeFor(other, 4, 4)).toBe(true);
@@ -28,7 +75,7 @@ describe("Occupancy", () => {
     const id = spawnAt(world, fromInt(1) + ONE / 2, fromInt(1) + ONE / 2);
     world.paths.assign(id, [{ x: 2, y: 2 }]);
     world.store.stepping[id] = 1;
-    const occupancy = Occupancy.from(world);
+    const occupancy = Occupancy.from(world, NO_STRUCTURES);
     const other = spawnAt(world, fromInt(5), fromInt(5));
     expect(occupancy.isFreeFor(other, 1, 1)).toBe(false);
     expect(occupancy.isFreeFor(other, 2, 2)).toBe(false);
@@ -39,7 +86,7 @@ describe("Occupancy", () => {
     const world = makeWorld();
     const id = spawnAt(world, fromInt(2), fromInt(2));
     const other = spawnAt(world, fromInt(5), fromInt(5));
-    const occupancy = Occupancy.from(world);
+    const occupancy = Occupancy.from(world, NO_STRUCTURES);
     occupancy.release(other, 2, 2);
     expect(occupancy.isFreeFor(other, 2, 2)).toBe(false);
     occupancy.release(id, 2, 2);
@@ -50,7 +97,7 @@ describe("Occupancy", () => {
     const world = makeWorld();
     const id = spawnAt(world, fromInt(0), fromInt(0));
     const other = spawnAt(world, fromInt(5), fromInt(5));
-    const occupancy = Occupancy.from(world);
+    const occupancy = Occupancy.from(world, NO_STRUCTURES);
     occupancy.claim(id, -1, 0);
     occupancy.claim(id, 6, 0);
     occupancy.release(id, 0, 6);
@@ -62,7 +109,7 @@ describe("Occupancy", () => {
     const world = makeWorld();
     const a = spawnAt(world, fromInt(1), fromInt(1));
     const b = spawnAt(world, fromInt(2), fromInt(1));
-    const blocked = Occupancy.from(world).parkedBlockers(a);
+    const blocked = Occupancy.from(world, NO_STRUCTURES).parkedBlockers(a);
     expect(blocked(1, 1)).toBe(false);
     expect(blocked(2, 1)).toBe(true);
     expect(blocked(3, 3)).toBe(false);
@@ -74,7 +121,7 @@ describe("Occupancy", () => {
     const a = spawnAt(world, fromInt(1), fromInt(1));
     const mover = spawnAt(world, fromInt(2), fromInt(1));
     world.store.order[mover] = Order.Move;
-    const occupancy = Occupancy.from(world);
+    const occupancy = Occupancy.from(world, NO_STRUCTURES);
     expect(occupancy.parkedBlockers(a)(2, 1)).toBe(false);
   });
 
@@ -84,6 +131,6 @@ describe("Occupancy", () => {
     const stepper = spawnAt(world, fromInt(2), fromInt(1));
     world.paths.assign(stepper, [{ x: 3, y: 1 }]);
     world.store.stepping[stepper] = Stepping.Moving;
-    expect(Occupancy.from(world).parkedBlockers(a)(2, 1)).toBe(false);
+    expect(Occupancy.from(world, NO_STRUCTURES).parkedBlockers(a)(2, 1)).toBe(false);
   });
 });
