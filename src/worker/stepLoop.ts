@@ -1,6 +1,6 @@
 export const SIM_STEP_MS = 50;
 export const MAX_STEPS_PER_WAKE = 5;
-const MAX_SPEED = 8;
+export const MAX_SPEED = 8;
 
 export class FixedStepLoop {
   private accumulatedMs = 0;
