@@ -7,7 +7,7 @@ import { meshSpec, ownerColor, type MeshKind } from "./meshes";
 
 const MATRIX_STRIDE = 16;
 const COLOR_STRIDE = 4;
-const INITIAL_CAPACITY = 16;
+export const INITIAL_CAPACITY = 16;
 const TRANSLATION_X = 12;
 
 export interface EntityBatch {
