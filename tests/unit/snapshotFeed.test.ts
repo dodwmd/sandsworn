@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SnapshotMessage } from "../../src/game/protocol";
-import { createSnapshotFeed } from "../../src/game/snapshotFeed";
+import { createSnapshotFeed, type SnapshotFeed } from "../../src/game/snapshotFeed";
 import type { EntityLayer, RenderEntities } from "../../src/render/entityLayer";
 import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
 
@@ -15,7 +15,11 @@ function setup(): {
   synced: Synced[];
   deliver: (snapshot: SnapshotMessage) => void;
   listeners: () => number;
-  feed: ReturnType<typeof createSnapshotFeed>;
+  feed: {
+    step: (deltaSeconds: number) => void;
+    latest: SnapshotFeed["latest"];
+    dispose: () => void;
+  };
 } {
   const synced: Synced[] = [];
   const listeners = new Set<(snapshot: SnapshotMessage) => void>();
@@ -23,6 +27,7 @@ function setup(): {
     sync: (entities, tick) => synced.push({ entities, tick }),
     dispose: () => undefined,
   };
+  let now = 0;
   const source = {
     onSnapshot(listener: (snapshot: SnapshotMessage) => void) {
       listeners.add(listener);
@@ -31,13 +36,21 @@ function setup(): {
       };
     },
   };
+  const feed = createSnapshotFeed(source, layer, () => now);
   return {
     synced,
     deliver: (snapshot) => {
       for (const listener of listeners) listener(snapshot);
     },
     listeners: () => listeners.size,
-    feed: createSnapshotFeed(source, layer),
+    feed: {
+      step: (deltaSeconds: number) => {
+        now += deltaSeconds;
+        feed.step();
+      },
+      latest: () => feed.latest(),
+      dispose: () => feed.dispose(),
+    },
   };
 }
 

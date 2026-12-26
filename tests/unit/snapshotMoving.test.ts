@@ -82,6 +82,14 @@ describe("SnapshotBuffer moving derivation", () => {
     expect(buffer.view(0.5).positions.get(1)).toEqual({ x: 5, y: 10 });
   });
 
+  it("returns a unit that stops moving to standing", () => {
+    const buffer = new SnapshotBuffer();
+    buffer.push(snapshotOfRows(1, [{ id: 1, x: 0, y: 0 }]));
+    buffer.push(snapshotOfRows(2, [{ id: 1, x: 1, y: 0 }]));
+    buffer.push(snapshotOfRows(3, [{ id: 1, x: 1, y: 0 }]));
+    expect(buffer.view(1).moving.size).toBe(0);
+  });
+
   it("ignores a stale snapshot when deriving movement", () => {
     const buffer = new SnapshotBuffer();
     buffer.push(snapshotOfRows(1, [{ id: 1, x: 0, y: 0 }]));
