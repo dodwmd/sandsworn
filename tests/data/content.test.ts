@@ -168,10 +168,28 @@ describe("structures.json and units.json through loadGameData", () => {
     for (const u of combat) expect(u.weapon?.targets, u.id).toContain("structure");
   });
 
-  it("leaves the sandwyrm weaponless with its speed owned by the level", () => {
-    expect(unit("sandwyrm").weapon).toBeUndefined();
-    expect(unit("sandwyrm").speed).toBe(0);
-    expect(data.levels.get("level-01")?.wyrms.params.roamSpeed).toBeGreaterThan(0);
+  it("leaves the sandwyrm weaponless, immobile to the movement system, with its own behavior", () => {
+    const sandwyrm = unit("sandwyrm");
+    expect(sandwyrm.weapon).toBeUndefined();
+    expect(sandwyrm.speed).toBe(0);
+    expect(sandwyrm.wyrm).toEqual({
+      roamSpeed: 400,
+      huntSpeed: 900,
+      huntRange: 20000,
+      devourRange: 1500,
+      roamRadius: 8000,
+    });
+  });
+
+  it("gives behavior to worms only", () => {
+    for (const u of data.units.values())
+      expect(u.wyrm !== undefined, u.id).toBe(u.class === "worm");
+  });
+
+  it("keeps the level wyrm params for the warning and vibration ranges only", () => {
+    const params = data.levels.get("level-01")?.wyrms.params;
+    expect(Object.keys(params ?? {}).sort()).toEqual(["vibrationRange", "warningRange"]);
+    expect(params?.vibrationRange).toBe(unit("sandwyrm").wyrm?.huntRange);
   });
 
   it("separates the houses by their unique units", () => {

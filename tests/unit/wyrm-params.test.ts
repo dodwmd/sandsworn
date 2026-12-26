@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
 import { UnitDefSchema } from "../../src/data/schema";
+import { defsInIndexOrder } from "../../src/sim/defs";
 import { ONE, fromInt } from "../../src/sim/fixed";
 import { installMovement } from "../../src/sim/movement";
 import { Sim } from "../../src/sim/tick";
@@ -20,6 +21,7 @@ describe("wyrmTable", () => {
     expect(table[WYRM]).toEqual({
       roamSpeed: ONE / 2,
       huntSpeed: ONE,
+      huntRange: 4,
       devourRange: ONE,
       roamRadius: 3,
     });
@@ -29,12 +31,24 @@ describe("wyrmTable", () => {
     const table = wyrmTable({
       structures: new Map(),
       units: new Map([
-        ["w", { wyrm: { roamSpeed: 1, huntSpeed: 1999, devourRange: 1, roamRadius: 2999 } }],
+        [
+          "w",
+          {
+            wyrm: {
+              roamSpeed: 1,
+              huntSpeed: 999,
+              huntRange: 4999,
+              devourRange: 1,
+              roamRadius: 2999,
+            },
+          },
+        ],
       ]),
     });
     expect(table[0]).toEqual({
       roamSpeed: Math.floor(ONE / 1000),
-      huntSpeed: Math.floor((1999 * ONE) / 1000),
+      huntSpeed: Math.floor((999 * ONE) / 1000),
+      huntRange: 4,
       devourRange: Math.floor(ONE / 1000),
       roamRadius: 2,
     });
@@ -42,17 +56,26 @@ describe("wyrmTable", () => {
 
   it("throws for a def beyond the table", () => {
     const table = wyrmTable(source);
-    expect(() => wyrmParamsOf(table, 3)).toThrow(RangeError);
+    expect(() => wyrmParamsOf(table, table.length)).toThrow(RangeError);
     expect(() => wyrmParamsOf(table, -1)).toThrow(RangeError);
   });
 
   it("gives the shipped sandwyrm, and only it, wyrm behavior", () => {
-    const table = wyrmTable({
-      structures: new Map(structures.map((def) => [def.id, def])),
-      units: new Map(units.map((def) => [def.id, UnitDefSchema.parse(def)])),
+    const shippedStructures = new Map(structures.map((def) => [def.id, def]));
+    const shippedUnits = new Map(units.map((def) => [def.id, UnitDefSchema.parse(def)]));
+    const table = wyrmTable({ structures: shippedStructures, units: shippedUnits });
+    const sandwyrm = shippedUnits.get("sandwyrm");
+    const index = defsInIndexOrder(shippedStructures, shippedUnits).findIndex(
+      (entry) => entry.def === sandwyrm,
+    );
+    expect(table.flatMap((entry, at) => (entry === null ? [] : [at]))).toEqual([index]);
+    expect(table[index]).toEqual({
+      roamSpeed: Math.floor((400 * ONE) / 1000),
+      huntSpeed: Math.floor((900 * ONE) / 1000),
+      huntRange: 20,
+      devourRange: Math.floor((1500 * ONE) / 1000),
+      roamRadius: 8,
     });
-    const wyrms = units.filter((_, index) => table[structures.length + index] !== null);
-    expect(wyrms.map((def) => def.id)).toEqual(["sandwyrm"]);
   });
 });
 

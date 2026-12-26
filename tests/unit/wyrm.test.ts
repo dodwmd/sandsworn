@@ -4,7 +4,16 @@ import { hashWorld } from "../../src/sim/hash";
 import type { Terrain } from "../../src/sim/terrain";
 import type { SimEvent } from "../../src/sim/world";
 import { isTargetable } from "../../src/sim/wyrmPrey";
-import { SIZE, rig, spawnHut, spawnPrey, spawnWyrm, tilesWith } from "./support/wyrmFixture";
+import {
+  OUT_OF_TABLE_DEF,
+  SIZE,
+  rig,
+  setPeak,
+  spawnHut,
+  spawnPrey,
+  spawnWyrm,
+  tilesWith,
+} from "./support/wyrmFixture";
 
 function devouredIds(events: readonly SimEvent[]): number[] {
   return events.flatMap((event) => (event.type === "unitDevoured" ? [event.id] : []));
@@ -108,6 +117,44 @@ describe("wyrm hunting", () => {
     expect(toInt(sim.world.store.x[id])).toBeLessThan(6);
   });
 
+  it("hunts a peak of value one", () => {
+    const { sim, vibration } = rig(1);
+    const id = spawnWyrm(sim, 2, 6);
+    setPeak(vibration, 4, 6, 1);
+    const seed = sim.world.rngState;
+    sim.step();
+    expect(sim.world.store.x[id]).toBe(fromInt(3));
+    expect(sim.world.rngState).toBe(seed);
+  });
+
+  it("ignores a peak beyond its hunt range and keeps roaming", () => {
+    const { sim, vibration } = rig(1);
+    const id = spawnWyrm(sim, 2, 6);
+    setPeak(vibration, 7, 6, 200);
+    const seed = sim.world.rngState;
+    sim.step();
+    expect(sim.world.rngState).not.toBe(seed);
+    expect(Math.abs(sim.world.store.x[id] - fromInt(2))).toBeLessThanOrEqual(ONE / 2);
+  });
+
+  it("hunts a peak exactly at its hunt range", () => {
+    const { sim, vibration } = rig(1);
+    const id = spawnWyrm(sim, 2, 6);
+    setPeak(vibration, 6, 6, 5);
+    sim.step();
+    expect(sim.world.store.x[id]).toBe(fromInt(3));
+  });
+
+  it("prefers a near weak peak over a far strong one", () => {
+    const { sim, vibration } = rig(1);
+    const id = spawnWyrm(sim, 6, 6);
+    setPeak(vibration, 6, 2, 3);
+    setPeak(vibration, 6, 11, 250);
+    sim.step();
+    sim.step();
+    expect([sim.world.store.x[id], sim.world.store.y[id]]).toEqual([fromInt(6), fromInt(4)]);
+  });
+
   it("roams again once the vibration is gone", () => {
     const { sim, vibration } = rig(4);
     const id = spawnWyrm(sim, 6, 6);
@@ -167,6 +214,27 @@ describe("wyrm devouring", () => {
     spawnWyrm(sim, 5, 5);
     const prey = spawnPrey(sim, 5, 4);
     expect(devouredIds(sim.step())).toEqual([prey]);
+  });
+
+  it.each([
+    [6, 6],
+    [4, 4],
+    [6, 4],
+    [4, 6],
+  ])("devours a unit on the diagonal tile %i,%i at range one", (x, y) => {
+    const { sim } = rig();
+    spawnWyrm(sim, 5, 5);
+    const prey = spawnPrey(sim, x, y);
+    expect(devouredIds(sim.step())).toEqual([prey]);
+  });
+
+  it("measures range as the larger axis gap, so one unit past it on a diagonal is safe", () => {
+    const { sim } = rig();
+    spawnWyrm(sim, 5, 5);
+    const prey = spawnPrey(sim, 6, 6);
+    sim.world.store.x[prey] = fromInt(6) + 1;
+    expect(devouredIds(sim.step())).toEqual([]);
+    expect(sim.world.store.isAlive(prey)).toBe(true);
   });
 
   it("devours the nearest unit first", () => {
@@ -244,7 +312,7 @@ describe("wyrm devouring", () => {
   it("fails loudly on an entity whose def has no table entry", () => {
     const { sim } = rig();
     spawnWyrm(sim, 1, 1);
-    spawnPrey(sim, 2, 2, 9);
+    spawnPrey(sim, 2, 2, OUT_OF_TABLE_DEF);
     expect(() => sim.step()).toThrow(RangeError);
   });
 });
