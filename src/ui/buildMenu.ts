@@ -10,19 +10,18 @@ export interface BuildMenuInput {
   progress?: ReadonlyMap<string, number>;
 }
 
-type Buildable = StructureDef | UnitDef;
+interface Listing {
+  id: string;
+  name: string;
+  cost: number;
+}
 
-function indexById<T extends Buildable>(defs: readonly T[]): Map<string, T> {
+function indexById<T extends Listing>(defs: readonly T[]): Map<string, T> {
   return new Map(defs.map((def) => [def.id, def]));
 }
 
-function isStructure(def: Buildable): def is StructureDef {
-  return "requires" in def;
-}
-
-function prerequisitesMet(def: Buildable, owned: ReadonlySet<string>): boolean {
-  if (isStructure(def)) return def.requires.every((id) => owned.has(id));
-  return def.producedBy.length === 0 || def.producedBy.some((id) => owned.has(id));
+function rosterDefs<T extends Listing>(ids: readonly string[], defs: ReadonlyMap<string, T>): T[] {
+  return [...new Set(ids)].flatMap((id) => defs.get(id) ?? []);
 }
 
 function progressOf(
@@ -34,34 +33,48 @@ function progressOf(
   return Math.min(Math.max(value, 0), 1);
 }
 
-function toItem(def: Buildable, input: BuildMenuInput, owned: ReadonlySet<string>): SidebarItem {
+function toItem(def: Listing, prerequisitesMet: boolean, input: BuildMenuInput): SidebarItem {
   const item: SidebarItem = {
     id: def.id,
     name: def.name,
     cost: def.cost,
-    enabled: prerequisitesMet(def, owned) && input.supplies >= def.cost,
+    enabled: prerequisitesMet && input.supplies >= def.cost,
   };
   const progress = progressOf(def.id, input.progress);
   if (progress !== undefined) item.progress = progress;
   return item;
 }
 
-function availableToFaction(def: Buildable, factionId: string): boolean {
-  return !isStructure(def) || def.factionOnly === undefined || def.factionOnly === factionId;
+function structureItem(
+  def: StructureDef,
+  input: BuildMenuInput,
+  owned: ReadonlySet<string>,
+): SidebarItem[] {
+  if (def.factionOnly !== undefined && def.factionOnly !== input.faction.id) return [];
+  return [
+    toItem(
+      def,
+      def.requires.every((id) => owned.has(id)),
+      input,
+    ),
+  ];
 }
 
-function rosterDefs(ids: readonly string[], defs: ReadonlyMap<string, Buildable>): Buildable[] {
-  return ids.flatMap((id) => defs.get(id) ?? []);
+function unitItem(def: UnitDef, input: BuildMenuInput, owned: ReadonlySet<string>): SidebarItem {
+  return toItem(
+    def,
+    def.producedBy.some((id) => owned.has(id)),
+    input,
+  );
 }
 
 export function buildMenuItems(input: BuildMenuInput): SidebarItem[] {
   const owned = new Set(input.ownedStructureIds);
   const { faction } = input;
-  const roster = [
-    ...rosterDefs(faction.structures, indexById(input.structures)),
-    ...rosterDefs(faction.units, indexById(input.units)),
+  return [
+    ...rosterDefs(faction.structures, indexById(input.structures)).flatMap((def) =>
+      structureItem(def, input, owned),
+    ),
+    ...rosterDefs(faction.units, indexById(input.units)).map((def) => unitItem(def, input, owned)),
   ];
-  return roster
-    .filter((def) => availableToFaction(def, faction.id))
-    .map((def) => toItem(def, input, owned));
 }

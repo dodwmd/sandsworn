@@ -129,13 +129,28 @@ describe("ordering", () => {
     expect(result).toEqual(["c", "a", "b", "z", "y"]);
   });
 
-  it("is stable across repeated calls", () => {
-    const base = input({
-      faction: faction({ structures: ["c", "a"], units: ["u"] }),
+  it("is identical whatever order the definitions are supplied in", () => {
+    const roster = faction({ structures: ["c", "a"], units: ["u", "v"] });
+    const forward = input({
+      faction: roster,
       structures: [structure("a"), structure("c")],
+      units: [unit("u"), unit("v")],
+    });
+    const reversed = input({
+      faction: roster,
+      structures: [structure("c"), structure("a")],
+      units: [unit("v"), unit("u")],
+    });
+    expect(buildMenuItems(reversed)).toEqual(buildMenuItems(forward));
+  });
+
+  it("lists a duplicated roster id once, at its first position", () => {
+    const result = ids({
+      faction: faction({ structures: ["a", "b", "a"], units: ["u", "u"] }),
+      structures: [structure("a"), structure("b")],
       units: [unit("u")],
     });
-    expect(buildMenuItems(base)).toEqual(buildMenuItems(base));
+    expect(result).toEqual(["a", "b", "u"]);
   });
 });
 
@@ -178,11 +193,11 @@ describe("prerequisites", () => {
     expect(enabledMap(["barracks"])).toMatchObject({ tank: false, scout: true });
   });
 
-  it("treats an empty producedBy as no prerequisite", () => {
+  it("disables a unit that no structure produces", () => {
     const items = buildMenuItems(
       input({ faction: faction({ units: ["u"] }), units: [unit("u", { producedBy: [] })] }),
     );
-    expect(items[0]?.enabled).toBe(true);
+    expect(items[0]?.enabled).toBe(false);
   });
 });
 
@@ -192,7 +207,8 @@ describe("affordability", () => {
       input({
         faction: faction({ structures: ["a"], units: ["b"] }),
         structures: [structure("a", { cost: 130 })],
-        units: [unit("b", { cost: 170 })],
+        units: [unit("b", { cost: 170, producedBy: ["yard"] })],
+        ownedStructureIds: ["yard"],
         supplies,
       }),
     ).map((i) => i.enabled);
@@ -287,14 +303,20 @@ describe("robustness", () => {
 
   it("does not mutate its inputs", () => {
     const snapshot = input({
-      faction: faction({ structures: ["b", "a"], units: ["u"] }),
+      faction: faction({ structures: ["b", "a"], units: ["u", "t"] }),
       structures: [structure("a", { requires: ["b"] }), structure("b")],
-      units: [unit("u", { producedBy: ["a"] })],
-      ownedStructureIds: ["b"],
-      progress: new Map([["a", 3]]),
+      units: [unit("u", { producedBy: ["a"] }), unit("t")],
+      ownedStructureIds: ["b", "a-missing", "0"],
+      progress: new Map([
+        ["a", 3],
+        ["u", -1],
+      ]),
     });
     const copy = structuredClone(snapshot);
     buildMenuItems(snapshot);
     expect(snapshot).toEqual(copy);
+    expect(snapshot.ownedStructureIds).toEqual(["b", "a-missing", "0"]);
+    expect([...(snapshot.progress ?? [])]).toEqual([...(copy.progress ?? [])]);
+    expect(snapshot.faction.units).toEqual(["u", "t"]);
   });
 });
