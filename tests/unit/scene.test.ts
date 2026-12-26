@@ -1,9 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type * as TerrainModule from "../../src/render/terrain";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { createGameScene, type GameScene, type GameSceneOptions } from "../../src/render/scene";
 import { bindResize, startRenderLoop } from "../../src/render/loop";
 import { SLAB_COLOR } from "../../src/render/terrainData";
+
+const terrainFault = vi.hoisted(() => ({ active: false }));
+
+vi.mock("../../src/render/terrain", async (importOriginal) => {
+  const actual = await importOriginal<typeof TerrainModule>();
+  return {
+    ...actual,
+    createTerrainMesh: (...args: Parameters<typeof actual.createTerrainMesh>) => {
+      if (terrainFault.active) throw new Error("terrain failed");
+      return actual.createTerrainMesh(...args);
+    },
+  };
+});
 
 const WIDTH = 5;
 const HEIGHT = 3;
@@ -46,7 +60,36 @@ function press(win: EventTarget, code: string): void {
   win.dispatchEvent(Object.assign(new Event("keydown"), { code }));
 }
 
+type ListenerPair = readonly [string, unknown];
+
+function recordListeners(target: EventTarget): { added: ListenerPair[]; removed: ListenerPair[] } {
+  const added: ListenerPair[] = [];
+  const removed: ListenerPair[] = [];
+  const addOriginal = target.addEventListener.bind(target);
+  const removeOriginal = target.removeEventListener.bind(target);
+  vi.spyOn(target, "addEventListener").mockImplementation((type, handler, options) => {
+    added.push([type, handler]);
+    addOriginal(type, handler, options);
+  });
+  vi.spyOn(target, "removeEventListener").mockImplementation((type, handler, options) => {
+    removed.push([type, handler]);
+    removeOriginal(type, handler, options);
+  });
+  return { added, removed };
+}
+
+function expectEveryAddedWasRemoved(record: {
+  added: ListenerPair[];
+  removed: ListenerPair[];
+}): void {
+  expect(record.added.length).toBeGreaterThan(0);
+  for (const [type, handler] of record.added) {
+    expect(record.removed.some(([t, h]) => t === type && h === handler)).toBe(true);
+  }
+}
+
 afterEach(() => {
+  terrainFault.active = false;
   vi.unstubAllGlobals();
   engines.splice(0).forEach((e) => {
     e.dispose();
@@ -104,20 +147,18 @@ describe("game scene", () => {
     expect(game.rts.state.targetZ).toBeGreaterThan(HEIGHT / 2);
   });
 
-  it("removes every input listener and the frame hook on dispose", () => {
+  it("removes every listener it added to window and canvas on dispose", () => {
     const win = new EventTarget();
     vi.stubGlobal("window", win);
     const canvas = fakeCanvas();
-    const windowRemove = vi.spyOn(win, "removeEventListener");
-    const canvasRemove = vi.spyOn(canvas, "removeEventListener");
-    const engine = makeEngine();
-    const game = createGameScene(optionsFor(engine, { canvas }));
-    const frameObservers = game.scene.onBeforeRenderObservable.observers.length;
-    expect(frameObservers).toBeGreaterThan(0);
+    const windowRecord = recordListeners(win);
+    const canvasRecord = recordListeners(canvas);
+    const game = createGameScene(optionsFor(makeEngine(), { canvas }));
+    expect(game.scene.onBeforeRenderObservable.observers.length).toBeGreaterThan(0);
     game.dispose();
-    expect(windowRemove).toHaveBeenCalledWith("keydown", expect.any(Function));
-    expect(windowRemove).toHaveBeenCalledWith("mousemove", expect.any(Function));
-    expect(canvasRemove).toHaveBeenCalledWith("wheel", expect.any(Function));
+    expectEveryAddedWasRemoved(windowRecord);
+    expectEveryAddedWasRemoved(canvasRecord);
+    expect(canvasRecord.added.map(([type]) => type)).toContain("wheel");
     expect(game.scene.onBeforeRenderObservable.observers).toHaveLength(0);
   });
 
@@ -161,6 +202,29 @@ describe("game scene", () => {
     expect(engine.scenes).toHaveLength(0);
   });
 
+  it("throws a clear error from setSlabs after dispose", () => {
+    const { game } = makeGame();
+    game.dispose();
+    expect(() => {
+      game.setSlabs(new Uint8Array(TILES), new Uint8Array(TILES));
+    }).toThrow("scene disposed");
+  });
+
+  it("leaves no scene behind when input binding fails without a window", () => {
+    vi.stubGlobal("window", undefined);
+    const engine = makeEngine();
+    expect(() => createGameScene(optionsFor(engine))).toThrow();
+    expect(engine.scenes).toHaveLength(0);
+  });
+
+  it("leaves no scene behind and rethrows when terrain creation fails", () => {
+    vi.stubGlobal("window", new EventTarget());
+    terrainFault.active = true;
+    const engine = makeEngine();
+    expect(() => createGameScene(optionsFor(engine))).toThrow("terrain failed");
+    expect(engine.scenes).toHaveLength(0);
+  });
+
   it("throws when arrays do not match the size without leaking a scene", () => {
     const engine = makeEngine();
     const options = optionsFor(engine, {
@@ -178,6 +242,7 @@ describe("render loop", () => {
   it("renders frames and reports each one until stopped", () => {
     const { game, engine } = makeGame();
     const onFrame = vi.fn();
+    vi.spyOn(engine, "getDeltaTime").mockReturnValue(250);
     const render = vi.spyOn(game.scene, "render");
     const stop = startRenderLoop(engine, game.scene, onFrame);
     expect(engine.activeRenderLoops).toHaveLength(1);
@@ -185,6 +250,7 @@ describe("render loop", () => {
     engine.activeRenderLoops[0]?.();
     expect(onFrame).toHaveBeenCalledTimes(2);
     expect(render).toHaveBeenCalledTimes(2);
+    expect(onFrame).toHaveBeenLastCalledWith(0.25);
     stop();
     expect(engine.activeRenderLoops).toHaveLength(0);
   });
@@ -199,15 +265,25 @@ describe("render loop", () => {
     expect(engine.activeRenderLoops).toHaveLength(0);
   });
 
-  it("resizes the engine on window resize until unbound", () => {
+  it("resizes the engine on target resize until unbound, without a window", () => {
+    vi.stubGlobal("window", undefined);
+    const target = new EventTarget();
+    const engine = makeEngine();
+    const resize = vi.spyOn(engine, "resize");
+    const unbind = bindResize(engine, target);
+    target.dispatchEvent(new Event("resize"));
+    expect(resize).toHaveBeenCalledTimes(1);
+    unbind();
+    target.dispatchEvent(new Event("resize"));
+    expect(resize).toHaveBeenCalledTimes(1);
+  });
+
+  it("defaults the resize target to window", () => {
     const win = new EventTarget();
     vi.stubGlobal("window", win);
     const engine = makeEngine();
     const resize = vi.spyOn(engine, "resize");
-    const unbind = bindResize(engine);
-    win.dispatchEvent(new Event("resize"));
-    expect(resize).toHaveBeenCalledTimes(1);
-    unbind();
+    bindResize(engine);
     win.dispatchEvent(new Event("resize"));
     expect(resize).toHaveBeenCalledTimes(1);
   });

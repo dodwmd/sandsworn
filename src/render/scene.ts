@@ -34,17 +34,14 @@ function assertMapSize(width: number, height: number): void {
   }
 }
 
-function addLight(scene: Scene): void {
-  const light = new HemisphericLight("sun", new Vector3(0.3, 1, 0.2), scene);
-  light.intensity = 1;
+function createSun(scene: Scene): HemisphericLight {
+  return new HemisphericLight("sun", new Vector3(0.3, 1, 0.2), scene);
 }
 
-export function createGameScene(options: GameSceneOptions): GameScene {
-  const { engine, canvas, width, height, terrain, slab } = options;
-  assertMapSize(width, height);
+function assembleScene(options: GameSceneOptions, scene: Scene): GameScene {
+  const { canvas, width, height, terrain, slab } = options;
   const geometry = buildTerrainGeometry(width, height, terrain, slab);
-  const scene = new Scene(engine);
-  addLight(scene);
+  createSun(scene);
   const rts = createRtsCamera(scene, { width, height });
   const mesh = createTerrainMesh(scene, geometry);
   const unbindInput = bindCameraInput(rts, canvas);
@@ -55,6 +52,7 @@ export function createGameScene(options: GameSceneOptions): GameScene {
     camera: rts.camera,
     terrain: mesh,
     setSlabs: (nextTerrain, nextSlab) => {
+      if (disposed) throw new Error("scene disposed");
       updateSlabs(mesh, nextTerrain, nextSlab);
     },
     dispose: () => {
@@ -64,4 +62,15 @@ export function createGameScene(options: GameSceneOptions): GameScene {
       scene.dispose();
     },
   };
+}
+
+export function createGameScene(options: GameSceneOptions): GameScene {
+  assertMapSize(options.width, options.height);
+  const scene = new Scene(options.engine);
+  try {
+    return assembleScene(options, scene);
+  } catch (error) {
+    scene.dispose();
+    throw error;
+  }
 }

@@ -1,11 +1,17 @@
 import type { Engine } from "@babylonjs/core/Engines/engine";
 import type { Scene } from "@babylonjs/core/scene";
 
-type LoopEngine = Pick<Engine, "runRenderLoop" | "stopRenderLoop">;
+type LoopEngine = Pick<Engine, "runRenderLoop" | "stopRenderLoop" | "getDeltaTime">;
 
-export function startRenderLoop(engine: LoopEngine, scene: Scene, onFrame: () => void): () => void {
+const MS_PER_SECOND = 1000;
+
+export function startRenderLoop(
+  engine: LoopEngine,
+  scene: Scene,
+  onFrame: (deltaSeconds: number) => void,
+): () => void {
   const frame = (): void => {
-    onFrame();
+    onFrame(engine.getDeltaTime() / MS_PER_SECOND);
     scene.render();
   };
   engine.runRenderLoop(frame);
@@ -14,12 +20,15 @@ export function startRenderLoop(engine: LoopEngine, scene: Scene, onFrame: () =>
   };
 }
 
-export function bindResize(engine: Pick<Engine, "resize">): () => void {
+export function bindResize(
+  engine: Pick<Engine, "resize">,
+  target: EventTarget = window,
+): () => void {
   const onResize = (): void => {
     engine.resize();
   };
-  window.addEventListener("resize", onResize);
+  target.addEventListener("resize", onResize);
   return () => {
-    window.removeEventListener("resize", onResize);
+    target.removeEventListener("resize", onResize);
   };
 }
