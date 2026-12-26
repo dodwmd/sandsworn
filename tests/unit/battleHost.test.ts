@@ -58,12 +58,34 @@ describe("createBattleHost", () => {
     expect(workers.created).toHaveLength(0);
   });
 
-  it("initialises the worker with the level, the chosen house and the level's enemy", () => {
+  it("initialises the worker with the chosen house and the other house of the real roster", () => {
     const { host, workers } = hostWith();
     host.start("level-01", "meridian");
     expect(workers.created[0].posted).toEqual([
       { type: "init", level: "level-01", factions: ["meridian", "tessarine"], seed: 1 },
     ]);
+  });
+
+  it("gives the enemy the house the player did not choose", () => {
+    const { host, workers } = hostWith();
+    host.start("level-01", "tessarine");
+    expect(workers.created[0].posted).toEqual([
+      { type: "init", level: "level-01", factions: ["tessarine", "meridian"], seed: 1 },
+    ]);
+  });
+
+  it("never sends the opposite marker to the worker", () => {
+    const { host, workers } = hostWith();
+    host.start("level-01", "meridian");
+    expect(JSON.stringify(workers.created[0].posted)).not.toContain("opposite");
+  });
+
+  it("rejects a house outside the roster before creating a worker", () => {
+    const { host, workers } = hostWith();
+    expect(() => {
+      host.start("level-01", "nobody");
+    }).toThrow("not in the roster");
+    expect(workers.created).toHaveLength(0);
   });
 
   it("reports a worker error through onError and stops delivering", () => {
