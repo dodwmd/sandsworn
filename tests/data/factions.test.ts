@@ -54,12 +54,9 @@ const UNIQUE_IDS: Record<string, string[]> = {
     "tessarine-gale-marksman",
   ],
 };
-const COLLATOR = new Intl.Collator("en");
 const HEX_COLOUR = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
 
-const isLetter = (character: string): boolean => /[a-z]/i.test(character);
-const normalise = (text: string): string =>
-  Array.from(text).filter(isLetter).join("").toLowerCase();
+const normalise = (text: string): string => text.replace(/[^a-z]/gi, "").toLowerCase();
 const findDenied = (text: string): string[] => {
   const flat = normalise(text);
   const hits = DENY_PATTERNS.filter((pattern) => pattern.test(flat)).map(
@@ -99,7 +96,7 @@ const byId = (id: string): FactionDef => {
 };
 const allIds = (f: FactionDef): string[] => [...f.structures, ...f.units];
 const uniqueIds = (id: string): string[] => UNIQUE_IDS[id] ?? [];
-const sorted = (ids: string[]): string[] => [...ids].sort(COLLATOR.compare);
+const sorted = (ids: string[]): string[] => [...ids].sort((a, b) => a.localeCompare(b));
 const modifier = (id: string, key: string): number => byId(id).modifiers[key] ?? Number.NaN;
 
 // Hit points x damage per credit (damage scales with 1/cost) x build speed x income.
