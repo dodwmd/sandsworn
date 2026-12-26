@@ -23,7 +23,10 @@ Invalid commands, including unknown types and malformed payloads, are rejected w
 `invalidTarget`, `invalidTile`, `unknownCommand`, `malformedCommand`, and from the production
 systems `unknownDefinition`, `notAllowed` (not on the faction roster, or `factionOnly` of another
 house), `requirementsUnmet`, `notEnoughSupplies` (supplies minus what already queued items of the player still owe are below the full cost when queueing),
-`queueFull`, `notProducer`, `notReady` and `unknownItem`.
+`queueFull`, `notProducer`, `notReady` and `unknownItem`. `tooManyCommands` is reported by the
+sim itself: at most 1024 commands wait for the next tick; later ones are dropped and each
+player that overflowed gets one `commandRejected{reason:'tooManyCommands'}` after the kept commands
+on the next step.
 
 Production: structures queue per player and units per producer, at most `queueLimit` items each
 (`src/data/rules.json`). The first unfinished item of a queue builds; supplies are charged each
