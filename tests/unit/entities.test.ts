@@ -87,9 +87,23 @@ describe("EntityStore", () => {
   it("wraps generation at 16 bits", () => {
     const s = new EntityStore(2);
     const a = s.alloc();
-    s.gen[a] = 0xffff;
+    s.gen[a] = 0x0fff;
+    s.free(a);
+    expect(s.gen[a]).toBe(0x1000);
+    expect(s.alloc()).toBe(a);
+    s.gen[a] = 0xfffe;
+    s.free(a);
+    expect(s.gen[a]).toBe(0xffff);
+    expect(s.alloc()).toBe(a);
     s.free(a);
     expect(s.gen[a]).toBe(0);
+  });
+  it("starts allocated ids with targetId -1", () => {
+    const s = new EntityStore(2);
+    const a = s.alloc();
+    const b = s.alloc();
+    expect(s.targetId[a]).toBe(-1);
+    expect(s.targetId[b]).toBe(-1);
   });
   it("resets targetId to -1 on free", () => {
     const s = new EntityStore(2);

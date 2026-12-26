@@ -24,17 +24,7 @@ export default defineConfig({
     environment: "node",
     coverage: {
       provider: "v8",
-      include: [
-        "src/sim/**",
-        "src/ai/**",
-        "src/data/**",
-        "src/game/progress.ts",
-        "src/game/interp.ts",
-        "src/game/protocol.ts",
-        "src/ui/minimap.ts",
-        "src/ui/selection.ts",
-        "src/ui/audio.ts",
-      ],
+      include: ["src/sim/**", "src/ai/**", "src/data/**", "src/game/**", "src/ui/**/*.ts"],
       thresholds: { lines: 85, functions: 85, branches: 80, statements: 85 },
     },
   },
