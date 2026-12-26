@@ -13,9 +13,13 @@ export function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-export function button(label: string, onClick: () => void): HTMLButtonElement {
+export function button(
+  label: string,
+  onClick: () => void,
+  signal?: AbortSignal,
+): HTMLButtonElement {
   const node = element("button", "ui-button", label);
-  node.addEventListener("click", onClick);
+  node.addEventListener("click", onClick, { signal });
   return node;
 }
 

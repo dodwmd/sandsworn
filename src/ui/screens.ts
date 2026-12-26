@@ -1,4 +1,5 @@
 import { button, element, mount, type Dispose } from "./dom";
+import { OUTCOME_LABELS, type Outcome } from "./outcome";
 
 export interface StoryBeat {
   title: string;
@@ -27,13 +28,26 @@ export function showBriefing(root: HTMLElement, beat: StoryBeat, onContinue: () 
   return mount(root, screen);
 }
 
+export interface DebriefActions {
+  onContinue: () => void;
+  onRetry: () => void;
+}
+
 export function showDebrief(
   root: HTMLElement,
   beat: StoryBeat,
-  outcome: string,
-  onContinue: () => void,
+  outcome: Outcome,
+  actions: DebriefActions,
 ): Dispose {
-  const screen = beatScreen(beat, outcome);
-  screen.append(button("Continue", onContinue));
-  return mount(root, screen);
+  const listeners = new AbortController();
+  const screen = beatScreen(beat, OUTCOME_LABELS[outcome]);
+  const continueButton = button("Continue", actions.onContinue, listeners.signal);
+  screen.append(continueButton);
+  if (outcome === "defeat") screen.append(button("Retry", actions.onRetry, listeners.signal));
+  const dismiss = mount(root, screen);
+  continueButton.focus();
+  return () => {
+    listeners.abort();
+    dismiss();
+  };
 }
