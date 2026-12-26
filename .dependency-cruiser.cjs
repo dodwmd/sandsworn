@@ -12,6 +12,13 @@ module.exports = {
       to: { path: ["^src/(render|ui|game|worker)", BABYLON] },
     },
     {
+      name: "ai-does-not-import-sim",
+      comment: "The AI consumes snapshots and emits commands; it never imports the simulation.",
+      severity: "error",
+      from: { path: "^src/ai" },
+      to: { path: "^src/sim" },
+    },
+    {
       name: "data-is-pure",
       severity: "error",
       from: { path: "^src/data" },

@@ -50,6 +50,7 @@ function cross(rule: string, froms: string[], tos: string[]): RuleCase[] {
 const RULE_CASES: RuleCase[] = [
   { rule: "no-circular", fromFile: "src/game/a.ts", toFile: "src/game/b.ts", cyclic: true },
   ...cross("sim-is-pure", ["sim", "ai"], ["render", "ui", "game", "worker", "babylon"]),
+  ...cross("ai-does-not-import-sim", ["ai"], ["sim"]),
   ...cross("data-is-pure", ["data"], ["render", "ui", "game", "worker", "sim", "ai"]),
   ...cross("render-ui-dont-mutate-sim", ["render", "ui"], ["sim", "ai", "worker"]),
   ...cross(
