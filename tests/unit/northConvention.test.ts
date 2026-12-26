@@ -97,6 +97,17 @@ describe("pan directions", () => {
     expect(pan("KeyA").dx).toBeLessThan(0);
   });
 
+  it("D pans to the screen right after a quarter turn", () => {
+    const v = view();
+    stepCamera(v.rts, new Set(["KeyE"]), 1);
+    v.rts.camera.getViewMatrix(true);
+    const target = v.rts.state;
+    const before = screenOf(v, target.targetX, target.targetZ);
+    stepCamera(v.rts, new Set(["KeyD"]), 0.1);
+    v.rts.camera.getViewMatrix(true);
+    expect(screenOf(v, target.targetX, target.targetZ).sx).toBeLessThan(before.sx);
+  });
+
   it("W moves the old target down the screen", () => {
     const v = view();
     const before = screenOf(v, CENTRE.x, CENTRE.z);
