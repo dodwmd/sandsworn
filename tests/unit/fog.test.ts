@@ -78,8 +78,19 @@ describe("Fog", () => {
     const right = new Fog(4, 4, 1);
     right.update(0, [{ x: 3, y: 0, radius: 3 }]);
     expect(right.stateAt(0, 0, 1)).toBe(HIDDEN);
-    expect(right.stateAt(0, 4, 0)).toBe(HIDDEN);
     expect(right.stateAt(0, -1, 0)).toBe(HIDDEN);
+  });
+
+  it("reports out-of-bounds cells hidden even when the cell they would alias is visible", () => {
+    const fog = new Fog(4, 4, 1);
+    fog.update(0, [{ x: 0, y: 1, radius: 0 }]);
+    expect(fog.stateAt(0, 0, 1)).toBe(VISIBLE);
+    expect(fog.stateAt(0, 4, 0)).toBe(HIDDEN);
+    expect(fog.stateAt(0, -1, 0)).toBe(HIDDEN);
+    expect(fog.stateAt(0, 0, -1)).toBe(HIDDEN);
+    const bottom = new Fog(4, 4, 1);
+    bottom.update(0, [{ x: 0, y: 0, radius: 0 }]);
+    expect(bottom.stateAt(0, 0, 4)).toBe(HIDDEN);
   });
 
   it("is deterministic", () => {
@@ -119,5 +130,6 @@ describe("Fog", () => {
     }).toThrow(RangeError);
     expect(() => fog.stateAt(2, 0, 0)).toThrow(RangeError);
     expect(() => fog.stateAt(-1, 0, 0)).toThrow(RangeError);
+    expect(() => fog.stateAt(99, -1, 0)).toThrow(RangeError);
   });
 });

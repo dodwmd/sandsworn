@@ -37,8 +37,9 @@ export class Fog {
   }
 
   stateAt(player: number, x: number, y: number): FogState {
+    const cells = this.cells(player);
     if (!this.inBounds(x, y)) return HIDDEN;
-    return this.cells(player)[y * this.width + x] as FogState;
+    return cells[y * this.width + x] as FogState;
   }
 
   isVisible(player: number, x: number, y: number): boolean {
