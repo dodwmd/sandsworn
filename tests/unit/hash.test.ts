@@ -35,7 +35,16 @@ function sortedNames(names: readonly string[]): string[] {
   return copy;
 }
 
-const hashedWorldFields = ["grid", "paths", "players", "production", "rngState", "store", "tick"];
+const hashedWorldFields = [
+  "grid",
+  "paths",
+  "players",
+  "production",
+  "rngState",
+  "store",
+  "tick",
+  "vibration",
+];
 const excludedWorldFields = ["events"];
 
 const queueItem: QueueItem = {
@@ -126,13 +135,32 @@ describe("hashWorld production state", () => {
   });
 });
 
+describe("hashWorld vibration state", () => {
+  it("changes when a vibration cell changes and when it changes back", () => {
+    const world = makeWorld();
+    const before = hashWorld(world);
+    world.vibration.emit(1, 1, 5);
+    expect(hashWorld(world)).not.toBe(before);
+    world.vibration.cells.fill(0);
+    expect(hashWorld(world)).toBe(before);
+  });
+
+  it("distinguishes the same total vibration in different cells", () => {
+    const first = makeWorld();
+    const second = makeWorld();
+    first.vibration.cells[0] = 3;
+    second.vibration.cells[1] = 3;
+    expect(hashWorld(first)).not.toBe(hashWorld(second));
+  });
+});
+
 describe("hashWorld", () => {
   it("returns eight lowercase hex digits", () => {
     expect(hashWorld(makeWorld())).toMatch(/^[0-9a-f]{8}$/);
   });
 
   it("matches the pinned algorithm output", () => {
-    expect(hashWorld(makeWorld())).toBe("ffbb056e");
+    expect(hashWorld(makeWorld())).toBe("79814bee");
   });
 
   it("zero-pads digests below 0x10000000 to eight characters", () => {

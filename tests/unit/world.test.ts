@@ -32,6 +32,14 @@ describe("createWorld", () => {
     expect(w.events).toEqual([]);
     expect([...w.store.alive()]).toEqual([]);
   });
+  it("builds a silent vibration map the size of the grid", () => {
+    const w = createWorld(init);
+    expect(w.vibration.cells).toHaveLength(8 * 6);
+    expect(w.vibration.strongest().value).toBe(0);
+    w.vibration.emit(7, 5, 3);
+    expect(w.vibration.at(7, 5)).toBe(3);
+    expect(w.vibration.at(0, 0)).toBe(0);
+  });
   it("seeds rngState deterministically as an integer", () => {
     const a = createWorld(init);
     const b = createWorld({ ...init });
