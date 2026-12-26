@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { POLL_TICKS } from "../../src/sim/harvestGiveUp";
 import { HarvestState } from "../../src/sim/harvestState";
 import { Order } from "../../src/sim/orderState";
 import { fromInt, toInt } from "../../src/sim/fixed";
@@ -101,6 +102,7 @@ describe("when movement gives up", () => {
     sim.world.store.order[harvester] = 0;
     sim.step();
     expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
+    expect(sim.world.store.timer[harvester]).toBe(POLL_TICKS);
     expect(sim.world.store.retries[harvester]).toBe(0);
     expect(cargoOf(sim, harvester)).toBe(CAPACITY);
   });

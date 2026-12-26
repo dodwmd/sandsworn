@@ -6,7 +6,7 @@ import { REACH } from "./economySearch";
 
 type ReachContext = Pick<DockContext, "world" | "footprints">;
 
-function approaches(cell: Point): Point[] {
+export function approaches(cell: Point): Point[] {
   const tiles: Point[] = [];
   for (let dy = -REACH; dy <= REACH; dy++) {
     for (let dx = -REACH; dx <= REACH; dx++) tiles.push({ x: cell.x + dx, y: cell.y + dy });

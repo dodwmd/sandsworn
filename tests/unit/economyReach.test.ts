@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isWalledOff } from "../../src/sim/economyReach";
+import { approaches, isWalledOff } from "../../src/sim/economyReach";
 import { footprintTable } from "../../src/sim/footprints";
 import { createDefLookup } from "../../src/sim/defs";
 import { TABLES, TURRET_DEF, makeEconomySim, spawnAt } from "./helpers/economyFixture";
@@ -62,5 +62,15 @@ describe("isWalledOff", () => {
     ] as const)
       spawnAt(sim, TURRET_DEF, 0, tile);
     expect(walled(sim, [8, 8], [0, 0])).toBe(true);
+  });
+});
+
+describe("approaches", () => {
+  it("lists the cell and its eight neighbours", () => {
+    const tiles = approaches({ x: 5, y: 7 }).map(({ x, y }) => `${x},${y}`);
+    const expected = ["4,6", "5,6", "6,6", "4,7", "5,7", "6,7", "4,8", "5,8", "6,8"];
+    expect(tiles.toSorted((a, b) => a.localeCompare(b))).toEqual(
+      expected.toSorted((a, b) => a.localeCompare(b)),
+    );
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { POLL_TICKS } from "../../src/sim/harvestGiveUp";
 import { HarvestState } from "../../src/sim/harvestState";
 import { fromInt } from "../../src/sim/fixed";
 import { Order } from "../../src/sim/orderState";
@@ -193,6 +194,7 @@ describe("a failed route to a reachable glint cell waits for a free approach", (
     expect(stateOf(sim, harvester)).toBe(HarvestState.WaitingForCell);
     expect(sim.world.store.order[harvester]).toBe(Order.Idle);
     expect(sim.world.store.retries[harvester]).toBe(0);
+    expect(sim.world.store.timer[harvester]).toBe(POLL_TICKS);
   });
 
   it("tries the cell again when the poll timer falls due", () => {
