@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { planHarvestOrders } from "../../src/ai/harvesting";
 import type { EnemyConfig } from "../../src/ai/types";
 import { built, config, pending, snapshot, unit, plan as planFrom } from "./support/aiFixtures";
 
@@ -161,6 +162,53 @@ describe("harvesters", () => {
         glintSites: [{ x: 74, y: 30 }],
       });
       expect(plan(snap, hauler, AFTER_WAVES)).toEqual([
+        { type: "harvest", unitIds: [40], x: 74, y: 30 },
+      ]);
+    });
+  });
+
+  describe("only harvesters get harvest orders", () => {
+    const glintSites = [{ x: 74, y: 30 }];
+    const renamed: EnemyConfig = {
+      ...config,
+      units: config.units.map((u) => (u.class === "harvester" ? { ...u, id: "sand-hauler" } : u)),
+    };
+
+    it("orders only the idle harvester when an idle infantry is present", () => {
+      const snap = snapshot({
+        ...base,
+        units: [unit(30, "infantry"), unit(40, "harvester")],
+        glintSites,
+      });
+      const expected = [{ type: "harvest", unitIds: [40], x: 74, y: 30 }];
+      expect(planHarvestOrders(snap, config)).toEqual(expected);
+      const harvestIds = plan(snap, config, AFTER_WAVES)
+        .filter((c) => c.type === "harvest")
+        .flatMap((c) => ("unitIds" in c ? c.unitIds : []));
+      expect(harvestIds).toEqual([40]);
+    });
+
+    it("gives no harvest order to an idle infantry alone", () => {
+      const snap = snapshot({ ...base, units: [unit(30, "infantry")], glintSites });
+      expect(planHarvestOrders(snap, config)).toEqual([]);
+    });
+
+    it("gives no order to a non-idle harvester next to an idle infantry", () => {
+      const snap = snapshot({
+        ...base,
+        units: [unit(30, "infantry"), unit(40, "harvester", "harvesting")],
+        glintSites,
+      });
+      expect(planHarvestOrders(snap, config)).toEqual([]);
+    });
+
+    it("finds the harvester by class when its id differs from the class name", () => {
+      const snap = snapshot({
+        ...base,
+        units: [unit(30, "infantry"), unit(40, "sand-hauler"), unit(41, "harvester")],
+        glintSites,
+      });
+      expect(planHarvestOrders(snap, renamed)).toEqual([
         { type: "harvest", unitIds: [40], x: 74, y: 30 },
       ]);
     });
