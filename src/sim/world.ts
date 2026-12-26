@@ -12,6 +12,7 @@ export const MAX_SUPPLIES = 0x7fffffff;
 export type SimEvent =
   | { type: "wyrmWarning"; x: number; y: number }
   | { type: "unitDevoured"; id: number }
+  | { type: "unitDied"; id: number }
   | { type: "structureDestroyed"; id: number }
   | { type: "buildComplete"; id: number }
   | { type: "victory"; player: number }
