@@ -73,7 +73,7 @@ describe("a harvester whose dock tile is taken re-picks another ring tile", () =
     expect(suppliesOf(sim)).toBe(START_SUPPLIES + CAPACITY * CREDITS_PER_UNIT);
   });
 
-  it("counts the re-pick as one retry while it travels to the new tile", () => {
+  it("waits for the next poll without spending a retry, then walks to another tile", () => {
     const sim = makeEconomySim({ harvesterSpeed: 200 });
     spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
@@ -82,11 +82,13 @@ describe("a harvester whose dock tile is taken re-picks another ring tile", () =
     sim.step();
     const chosen: Tile = [sim.world.store.destX[harvester], sim.world.store.destY[harvester]];
     moveTo(sim, spawnAt(sim, TANK_DEF, 0, [20, 20]), chosen);
-    while (retriesUsed(sim, harvester) === 0 && sim.world.tick < 400) sim.step();
-    expect(retriesUsed(sim, harvester)).toBe(1);
-    runTicks(sim, 3);
+    while (stateOf(sim, harvester) !== HarvestState.Waiting && sim.world.tick < 400) sim.step();
+    expect(retriesUsed(sim, harvester)).toBe(0);
+    while (stateOf(sim, harvester) === HarvestState.Waiting && sim.world.tick < 400) sim.step();
     expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
-    expect(retriesUsed(sim, harvester)).toBe(1);
+    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).not.toEqual(
+      chosen,
+    );
   });
 
   it("delivers after the field is depleted and harvesters are parked on the ring", () => {

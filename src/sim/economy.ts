@@ -114,61 +114,47 @@ class Economy {
   }
 
   private waitForDock(id: number): void {
-    if (!this.giveUp.hasPatience(id)) {
-      this.idle(id);
-      return;
-    }
-    issueStop(this.world, id);
-    this.world.store.state[id] = HarvestState.Waiting;
-  }
-
-  private waitForFreeDock(id: number): void {
-    const patience = this.giveUp.spendPatience(id);
-    if (patience === "expired") this.idle(id);
-    else if (patience === "poll") this.dockOrWait(id);
-  }
-
-  private onFailedRoute(id: number): void {
-    if (this.world.store.state[id] === HarvestState.ToRefinery) this.onFailedDock(id);
-    else this.onFailedGlint(id);
-  }
-
-  private onFailedDock(id: number): void {
-    const cell = this.cellOf(id);
-    const hasBudget = this.giveUp.recordFailure(id, this.world.grid.idx(cell.x, cell.y));
-    this.redock(id, hasBudget);
-  }
-
-  private onFailedGlint(id: number): void {
-    const cell = this.cellOf(id);
-    if (!isWalledOff(this.dockContext, tileOf(this.world, id), cell)) this.waitForCell(id);
-    else if (this.giveUp.recordFailure(id, this.world.grid.idx(cell.x, cell.y))) {
-      this.retargetGlint(id);
-    } else this.noGlintLeft(id);
+    this.stopAndWait(id, HarvestState.Waiting);
   }
 
   private waitForCell(id: number): void {
-    if (!this.giveUp.hasPatience(id)) {
-      this.noGlintLeft(id);
-      return;
-    }
+    this.stopAndWait(id, HarvestState.WaitingForCell);
+  }
+
+  private stopAndWait(id: number, state: number): void {
     issueStop(this.world, id);
-    this.world.store.state[id] = HarvestState.WaitingForCell;
+    this.world.store.state[id] = state;
+    this.giveUp.beginWait(id);
+  }
+
+  private waitForFreeDock(id: number): void {
+    if (this.giveUp.pollDue(id)) this.dockOrWait(id);
   }
 
   private waitForFreeCell(id: number): void {
-    const patience = this.giveUp.spendPatience(id);
-    if (patience === "expired") this.noGlintLeft(id);
-    else if (patience === "poll") this.retargetGlint(id);
+    if (this.giveUp.pollDue(id)) this.retargetGlint(id);
   }
 
-  private redock(id: number, hasBudget: boolean): void {
-    if (hasBudget) {
-      this.dockOrWait(id);
-      return;
-    }
-    this.giveUp.restartBudget(id);
-    this.waitForDock(id);
+  private onFailedRoute(id: number): void {
+    const cell = this.cellOf(id);
+    if (!isWalledOff(this.dockContext, tileOf(this.world, id), cell)) this.waitForTarget(id);
+    else if (this.giveUp.recordFailure(id, this.world.grid.idx(cell.x, cell.y))) this.repick(id);
+    else this.giveUpTarget(id);
+  }
+
+  private waitForTarget(id: number): void {
+    if (this.world.store.state[id] === HarvestState.ToRefinery) this.waitForDock(id);
+    else this.waitForCell(id);
+  }
+
+  private repick(id: number): void {
+    if (this.world.store.state[id] === HarvestState.ToRefinery) this.dockOrWait(id);
+    else this.retargetGlint(id);
+  }
+
+  private giveUpTarget(id: number): void {
+    if (this.world.store.state[id] === HarvestState.ToRefinery) this.idle(id);
+    else this.noGlintLeft(id);
   }
 
   private retargetGlint(id: number): void {

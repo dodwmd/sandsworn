@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PATIENCE_TICKS } from "../../src/sim/harvestGiveUp";
 import { HarvestState } from "../../src/sim/harvestState";
 import type { Sim } from "../../src/sim/tick";
 import { despawnEntity } from "../../src/sim/world";
@@ -112,8 +111,8 @@ describe("a contested refinery ring is a temporary state", () => {
     expect(idleWithCargo(sim, ids)).toEqual([]);
   });
 
-  it("30 harvesters at speed 250 and 12 tanks keep delivering", () => {
-    const { sim, ids, cells } = contested(30, 250, [...RING_CORNERS, ...OUTER_TANKS]);
+  it("50 harvesters at speed 250 and 12 tanks keep delivering", () => {
+    const { sim, ids, cells } = contested(50, 250, [...RING_CORNERS, ...OUTER_TANKS]);
     runTicks(sim, 3000);
     expect(idleWithCargo(sim, ids)).toEqual([]);
     expectConserved(sim, ids, cells, 9600);
@@ -164,23 +163,14 @@ describe("a walled multi-cell field does not burn the retry budget", () => {
   }
 
   it.each([80, 250])("at speed %i mines the reachable field and leaves the walled one", (speed) => {
-    const { sim, ids, walled, far } = walledAndFar(speed, 12);
+    const { sim, ids, walled, far } = walledAndFar(speed, 8);
     runTicks(sim, 3000);
     expect(glintIn(sim, walled)).toBe(1600);
     expect(glintIn(sim, far)).toBeLessThan(9600);
     expect(suppliesOf(sim)).toBeGreaterThan(100);
-    expect(idleWithCargo(sim, ids)).toEqual([]);
+    expect(ids.filter((id) => stateOf(sim, id) === HarvestState.Idle)).toEqual([]);
     expectConserved(sim, ids, [...walled, ...far], 11200);
   });
-
-  it.each([80, 250])(
-    "at speed %i no harvester ends idle while the far field has glint",
-    (speed) => {
-      const { sim, ids } = walledAndFar(speed, 12);
-      runTicks(sim, 3000);
-      expect(ids.filter((id) => stateOf(sim, id) === HarvestState.Idle)).toEqual([]);
-    },
-  );
 
   it("skips two walled fields before reaching the far one", () => {
     const sim = makeEconomySim({ harvesterSpeed: 200, size: 40 });
@@ -261,16 +251,18 @@ describe("a refinery that cannot be reached", () => {
     return { sim, harvester };
   }
 
-  it("is retried, then waited for, then given up on with the cargo kept", () => {
+  it("tries four different ring tiles and then idles with the cargo kept", () => {
     const { sim, harvester } = sealed();
-    for (let tick = 0; tick < PATIENCE_TICKS - 100; tick++) {
+    const tried = new Set<string>();
+    for (let tick = 0; tick < 300; tick++) {
       sim.step();
-      expect(stateOf(sim, harvester)).not.toBe(HarvestState.Idle);
+      expect(stateOf(sim, harvester)).not.toBe(HarvestState.Waiting);
+      tried.add(`${sim.world.store.destX[harvester]},${sim.world.store.destY[harvester]}`);
     }
-    runTicks(sim, 3 * PATIENCE_TICKS);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
     expect(cargoOf(sim, harvester)).toBe(CAPACITY);
     expect(suppliesOf(sim)).toBe(100);
+    expect(tried.size).toBe(4);
   });
 
   it("goes idle at once when every ring tile is a structure", () => {

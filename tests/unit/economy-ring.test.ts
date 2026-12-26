@@ -196,7 +196,7 @@ describe("a refinery crowded by parked tanks", () => {
     expect(cargoOf(sim, harvester)).toBeGreaterThan(0);
   });
 
-  it("gives up deterministically with cargo kept when the whole ring is blocked", () => {
+  it("waits deterministically with cargo kept when the whole ring is blocked", () => {
     const run = (): { sim: Sim; harvester: number } => {
       const scene = crowdedScene(ringTiles());
       order(scene.sim, [scene.harvester]);
@@ -204,7 +204,7 @@ describe("a refinery crowded by parked tanks", () => {
       return scene;
     };
     const first = run();
-    expect(stateOf(first.sim, first.harvester)).toBe(HarvestState.Idle);
+    expect(stateOf(first.sim, first.harvester)).toBe(HarvestState.Waiting);
     expect(cargoOf(first.sim, first.harvester)).toBe(CAPACITY);
     expect(digest(run().sim)).toBe(digest(first.sim));
   });

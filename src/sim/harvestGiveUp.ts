@@ -1,10 +1,7 @@
 import type { EntityStore } from "./entities";
 
 export const MAX_RETRIES = 3;
-export const PATIENCE_TICKS = 1200;
 export const POLL_TICKS = 10;
-
-export type Patience = "expired" | "poll" | "holding";
 
 export class HarvestGiveUp {
   private readonly failed: readonly Int32Array[];
@@ -14,11 +11,6 @@ export class HarvestGiveUp {
   }
 
   startLeg(id: number): void {
-    this.restartBudget(id);
-    this.store.timer[id] = PATIENCE_TICKS;
-  }
-
-  restartBudget(id: number): void {
     this.store.retries[id] = 0;
   }
 
@@ -34,13 +26,13 @@ export class HarvestGiveUp {
     return this.failed.slice(0, this.store.retries[id]).map((column) => column[id]);
   }
 
-  hasPatience(id: number): boolean {
-    return this.store.timer[id] > 0;
+  beginWait(id: number): void {
+    this.store.timer[id] = POLL_TICKS;
   }
 
-  spendPatience(id: number): Patience {
-    const left = --this.store.timer[id];
-    if (left <= 0) return "expired";
-    return left % POLL_TICKS === 0 ? "poll" : "holding";
+  pollDue(id: number): boolean {
+    if (--this.store.timer[id] > 0) return false;
+    this.beginWait(id);
+    return true;
   }
 }
