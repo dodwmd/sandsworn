@@ -1,0 +1,2 @@
+overrides:
+  "eslint-plugin-sonarjs>typescript": "$typescript"
