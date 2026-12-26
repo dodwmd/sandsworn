@@ -7,7 +7,11 @@ interface StormDirection {
   readonly y: number;
 }
 
-/** unitDirection is a 16.16 unit vector; speed and startOffset are 16.16 (cells per tick, cells along the direction). */
+/**
+ * Units: unitDirection is a 16.16 unit vector; speed is 16.16 cells per tick;
+ * startOffset is 16.16 cells along the direction; width is 16.16 cells (band thickness);
+ * damagePerTick is an integer (hit points per tick); tick fields are integer ticks.
+ */
 export interface StormSchedule {
   readonly startTick: number;
   readonly warningTicks: number;
@@ -44,8 +48,8 @@ export function warningRemaining(schedule: StormSchedule, tick: number): number 
 }
 
 export function frontDistance(schedule: StormSchedule, tick: number): number {
-  const elapsed = Math.max(0, tick - schedule.startTick);
-  const travelled = Math.min(FIXED_MAX, elapsed * schedule.speed);
+  const elapsedTicks = Math.max(0, tick - schedule.startTick);
+  const travelled = elapsedTicks * schedule.speed;
   return Math.min(FIXED_MAX, schedule.startOffset + travelled);
 }
 

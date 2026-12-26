@@ -20,6 +20,8 @@ const schedule: StormSchedule = {
   damagePerTick: 3,
 };
 
+const FIXED_MAX = 0x7fffffff;
+
 const open: Shelter = { isRock: () => false, isNearStructure: () => false };
 
 describe("storm phases", () => {
@@ -61,10 +63,22 @@ describe("storm front", () => {
     expect(frontDistance(offset, 100)).toBe(fromInt(-20));
     expect(frontDistance(offset, 110)).toBe(fromInt(-10));
   });
+  it("holds at the offset before the start tick", () => {
+    const offset = { ...schedule, startOffset: fromInt(7) };
+    expect(frontDistance(offset, 90)).toBe(fromInt(7));
+    expect(frontDistance(offset, 0)).toBe(fromInt(7));
+  });
+  it("adds a positive offset to the travelled distance", () => {
+    const offset = { ...schedule, startOffset: fromInt(10) };
+    expect(frontDistance(offset, 105)).toBe(fromInt(15));
+  });
   it("saturates instead of overflowing on long games", () => {
     const long = { ...schedule, startTick: 0, speed: fromInt(1) };
-    expect(frontDistance(long, 1_000_000)).toBe(0x7fffffff);
-    expect(frontDistance(long, 1_000_000)).toBeGreaterThan(0);
+    expect(frontDistance(long, 1_000_000)).toBe(FIXED_MAX);
+  });
+  it("saturates with a positive start offset", () => {
+    const offset = { ...schedule, startTick: 0, startOffset: fromInt(10) };
+    expect(frontDistance(offset, 40_000)).toBe(FIXED_MAX);
   });
 });
 
@@ -137,14 +151,13 @@ describe("storm exposure", () => {
     expect(exposure(diagonal, 110, { x: 6, y: 6 }, open)).toBe(3);
     expect(exposure(diagonal, 110, { x: 10, y: 10 }, open)).toBe(0);
   });
-  it("yields identical results across a grid and tick sequence", () => {
-    const sweep = (): number[] => {
-      const out: number[] = [];
-      for (let t = 90; t < 160; t += 7)
-        for (let y = 0; y < 8; y++)
-          for (let x = 0; x < 64; x += 3) out.push(exposure(schedule, t, { x, y }, open));
-      return out;
-    };
-    expect(sweep()).toEqual(sweep());
+  it("exposes exactly the hand-counted cells over a sweep", () => {
+    const hits: number[] = [];
+    for (let t = 90; t < 160; t += 7)
+      for (let y = 0; y < 8; y++)
+        for (let x = 0; x < 64; x += 3) hits.push(exposure(schedule, t, { x, y }, open));
+    const exposed = hits.filter((damage) => damage > 0);
+    expect(exposed).toHaveLength(72);
+    expect(exposed.reduce((sum, damage) => sum + damage, 0)).toBe(216);
   });
 });
