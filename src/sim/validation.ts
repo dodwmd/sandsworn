@@ -1,5 +1,6 @@
 import { fieldsOf, isKnownType, type Command, type FieldKind } from "./command-schema";
 import type { RejectReason } from "./commands";
+import { isDefId } from "./def-id";
 import type { World } from "./world";
 
 type Check = RejectReason | null;
@@ -8,13 +9,6 @@ export type Verdict = { command: Command } | { reason: RejectReason };
 
 function isIndex(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
-
-export const MAX_DEF_ID_LENGTH = 64;
-const DEF_ID_PATTERN = new RegExp(`^[a-z][a-z0-9-]{0,${String(MAX_DEF_ID_LENGTH - 1)}}$`);
-
-function isDefId(value: unknown): value is string {
-  return typeof value === "string" && DEF_ID_PATTERN.test(value);
 }
 
 function checkOwned(world: World, id: unknown, issuer: number): Check {

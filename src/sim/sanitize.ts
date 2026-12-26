@@ -1,4 +1,5 @@
 import { fieldsOf, isKnownType } from "./command-schema";
+import { readArrayLike } from "./read-array";
 import { ENTITY_CAPACITY } from "./world";
 
 export const MAX_COMMAND_ARRAY_LENGTH = ENTITY_CAPACITY;
@@ -7,13 +8,8 @@ function readOwn(source: object, field: string): unknown {
   return Object.hasOwn(source, field) ? (source as Record<string, unknown>)[field] : undefined;
 }
 
-function copyByIndex(source: readonly unknown[]): unknown[] {
-  if (source.length > MAX_COMMAND_ARRAY_LENGTH) throw new RangeError("command array too long");
-  return Array.from({ length: source.length }, (_hole, index) => source[index]);
-}
-
 function plainCopy(value: unknown): unknown {
-  return Array.isArray(value) ? copyByIndex(value as unknown[]) : value;
+  return Array.isArray(value) ? readArrayLike(value as unknown[], MAX_COMMAND_ARRAY_LENGTH) : value;
 }
 
 export function sanitizeCommand(command: unknown): unknown {
