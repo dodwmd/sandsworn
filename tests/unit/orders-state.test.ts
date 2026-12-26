@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ONE } from "../../src/sim/fixed";
 import { Order, Stepping } from "../../src/sim/orderState";
-import { issueMove } from "../../src/sim/orders";
+import { issueMove, issueStop } from "../../src/sim/orders";
+import type { Sim } from "../../src/sim/tick";
 import { despawnEntity } from "../../src/sim/world";
 import { makeSim, order, tile, unit } from "./support/orderFixture";
 
@@ -54,6 +55,56 @@ describe("issueMove", () => {
     for (let tick = 0; tick < 3; tick++) sim.step();
     expect(tile(sim, id)).toEqual([0, 0]);
     expect(sim.world.store.order[id]).toBe(Order.Idle);
+  });
+});
+
+function stopFields(sim: Sim, id: number): Record<string, unknown> {
+  const { store, paths } = sim.world;
+  return {
+    order: store.order[id],
+    targetId: store.targetId[id],
+    repaths: store.repaths[id],
+    blockedTicks: store.blockedTicks[id],
+    stepping: store.stepping[id],
+    hasPath: paths.has(id),
+  };
+}
+
+function blockedMover(): { sim: Sim; id: number } {
+  const sim = makeSim();
+  const id = unit(sim, 0, 0);
+  const { store, paths } = sim.world;
+  store.order[id] = Order.Move;
+  store.destX[id] = 5;
+  store.destY[id] = 0;
+  store.repaths[id] = 3;
+  store.blockedTicks[id] = 2;
+  store.targetId[id] = 7;
+  paths.assign(id, [{ x: 1, y: 0 }]);
+  return { sim, id };
+}
+
+describe("issueStop", () => {
+  it("resets the same fields as the stop command", () => {
+    const direct = blockedMover();
+    const viaCommand = blockedMover();
+    issueStop(direct.sim.world, direct.id);
+    order(viaCommand.sim, { type: "stop", unitIds: [viaCommand.id] });
+    viaCommand.sim.step();
+    expect(stopFields(direct.sim, direct.id)).toEqual(stopFields(viaCommand.sim, viaCommand.id));
+  });
+
+  it("clears the order, target, counters and path", () => {
+    const { sim, id } = blockedMover();
+    issueStop(sim.world, id);
+    expect(stopFields(sim, id)).toEqual({
+      order: Order.Idle,
+      targetId: -1,
+      repaths: 0,
+      blockedTicks: 0,
+      stepping: Stepping.Idle,
+      hasPath: false,
+    });
   });
 });
 

@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { createDefLookup, EntityKind } from "../../src/sim/defs";
+import { harvesterSpecAt, refinerySpecAt, economyTables } from "../../src/sim/economyTables";
+import { fromInt } from "../../src/sim/fixed";
 import { HarvestState } from "../../src/sim/harvestState";
 import type { Sim } from "../../src/sim/tick";
-import { despawnEntity } from "../../src/sim/world";
+import { despawnEntity, spawnEntity } from "../../src/sim/world";
 import {
   CAPACITY,
   DEF_COUNT,
   HARVESTER_DEF,
   REFINERY_DEF,
+  TABLES,
   makeEconomySim,
   order,
   runTicks,
@@ -82,7 +86,7 @@ describe("trusting refinery links", () => {
 });
 
 describe("defs outside the tables", () => {
-  it.each([DEF_COUNT, DEF_COUNT + 5, -1])("rejects a harvest for def %i", (def) => {
+  it.each([DEF_COUNT, DEF_COUNT + 5])("rejects a harvest for def %i", (def) => {
     const sim = makeEconomySim({ movement: false });
     const stranger = spawnAt(sim, def, 0, [3, 3]);
     order(sim, [stranger]);
@@ -90,6 +94,29 @@ describe("defs outside the tables", () => {
       .step()
       .map((event) => (event.type === "commandRejected" ? event.reason : ""));
     expect(reasons).toEqual(["unknownUnit"]);
+  });
+
+  it.each([-1, 0x7fffffff, DEF_COUNT, DEF_COUNT + 5])("has no spec for def %i", (def) => {
+    const tables = economyTables(TABLES, createDefLookup(TABLES));
+    expect(harvesterSpecAt(tables, def)).toBeNull();
+    expect(refinerySpecAt(tables, def)).toBeNull();
+  });
+
+  it("rejects a harvest for a unit whose def index is negative", () => {
+    const sim = makeEconomySim({ movement: false });
+    const stranger = spawnEntity(sim.world, {
+      def: -1,
+      kind: EntityKind.unit,
+      owner: 0,
+      x: fromInt(3),
+      y: fromInt(3),
+      hp: 100,
+    });
+    order(sim, [stranger]);
+    const events = sim.step();
+    expect(events.map((event) => (event.type === "commandRejected" ? event.reason : ""))).toEqual([
+      "unknownUnit",
+    ]);
   });
 
   it("leaves a stranger that carries a harvest state alone", () => {

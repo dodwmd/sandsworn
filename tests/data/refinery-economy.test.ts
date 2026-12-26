@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "../../src/data/loader";
-import { StructureDefSchema } from "../../src/data/schema";
+import { StructureDefSchema, UnitDefSchema } from "../../src/data/schema";
 import { createDefLookup } from "../../src/sim/defs";
 import { economyTables } from "../../src/sim/economyTables";
 import factions from "../../src/data/factions.json";
@@ -72,5 +72,24 @@ describe("refine matches the refinery function", () => {
 
   it("accepts the shipped data", () => {
     for (const entry of structures) expect(StructureDefSchema.safeParse(entry).success).toBe(true);
+  });
+});
+
+const harvesterJson = units.find((entry) => "harvest" in entry);
+const liftJson = units.find((entry) => "lift" in entry);
+
+describe("nested economy objects reject unknown keys", () => {
+  it.each([
+    ["refine", { ...refineryJson, refine: { unloadRate: 1, creditsPerUnit: 1, extra: 1 } }],
+    ["footprint", { ...turretJson, footprint: { w: 1, h: 1, extra: 1 } }],
+  ])("a structure %s with an extra key", (_name, candidate) => {
+    expect(StructureDefSchema.safeParse(candidate).success).toBe(false);
+  });
+
+  it.each([
+    ["harvest", { ...harvesterJson, harvest: { capacity: 1, rate: 1, extra: 1 } }],
+    ["lift", { ...liftJson, lift: { capacity: 1, extra: 1 } }],
+  ])("a unit %s with an extra key", (_name, candidate) => {
+    expect(UnitDefSchema.safeParse(candidate).success).toBe(false);
   });
 });
