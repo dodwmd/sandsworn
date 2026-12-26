@@ -35,9 +35,7 @@ function looksLikePath(span: string): boolean {
 }
 
 function isPlainOrBasenameGlob(span: string): boolean {
-  return (
-    !span.includes("**") && !posix.dirname(span).includes("*") && span.replaceAll("*", "") !== ""
-  );
+  return !span.includes("**") && !posix.dirname(span).includes("*");
 }
 
 function hasPathShape(span: string): boolean {
@@ -313,6 +311,19 @@ describe("missingPaths", () => {
     const tasks = parseTasks("- [x] T001 `src/sim/pres.nt*.ts`");
     expect(missingPaths(tasks, root)).toEqual(["T001 src/sim/pres.nt*.ts"]);
   });
+
+  it("anchors a glob to the whole file name", () => {
+    const tasks = parseTasks("- [x] T001 `src/sim/resent*.ts` `src/sim/pre*.t` `src/sim/prese*`");
+    expect(missingPaths(tasks, root)).toEqual(["T001 src/sim/resent*.ts", "T001 src/sim/pre*.t"]);
+  });
+
+  it.each(["(Deferred to #9)", "(Pending wiring)"])(
+    "flags a ticked task with the capitalised note %s",
+    (note) => {
+      const tasks = parseTasks(`- [x] T001 \`src/sim/present.ts\` ${note}`);
+      expect(tickedWithPendingNote(tasks)).toEqual(["T001"]);
+    },
+  );
 
   it("reports a ticked task whose note says pending", () => {
     const tasks = parseTasks("- [x] T001 `src/sim/present.ts` (wiring pending)");
