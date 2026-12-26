@@ -3,7 +3,7 @@
 ```text
 createWorld(init: WorldInit)  -> World         (WorldInit: width, height, seed, players[], tiles?)
 new Sim(world)                -> Sim
-sim.submit(command, player)   -> void          (queued; sanitized copy; invalid input is rejected, never thrown; definition ids are strings, entity ids numbers; arrays over the entity capacity are rejected)
+sim.submit(command, player)   -> void          (queued; sanitized copy; invalid input is rejected, never thrown; definition ids are strings, entity ids numbers; arrays over the entity capacity are rejected; at most 1024 commands wait for the next step, the newest beyond that are dropped and answered by one `commandRejected{tooManyCommands}` per overflowing player, so a paused loop cannot grow the queue)
 sim.step()                    -> SimEvent[]    (advance exactly one tick)
 sim.snapshot()                -> Snapshot      (render/UI read-only view)
 sim.log                       -> LoggedCommand[] (copy of applied {tick, player, command} entries)
