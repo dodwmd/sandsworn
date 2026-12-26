@@ -3,6 +3,7 @@ import { findNearestFree } from "../../src/sim/nearestFree";
 import { Rng } from "../../src/sim/rng";
 import { Grid } from "../../src/sim/terrain";
 import { allQueries, bruteForceNearest } from "./support/bruteForceNearest";
+import { CallRecorder } from "./support/callRecorder";
 import { CountingGrid } from "./support/countingGrid";
 
 const wide = (): Grid => new Grid(9, 5);
@@ -103,18 +104,43 @@ describe("findNearestFree", () => {
   });
 
   it.each([2 ** 31, Number.POSITIVE_INFINITY, 2000])(
-    "tests each cell at most once on a fully blocked map with maxRadius %s",
+    "tests each cell exactly once on a fully blocked map with maxRadius %s",
     (maxRadius) => {
-      const seen = new Set<string>();
-      const blocked = (x: number, y: number): boolean => {
-        seen.add(`${x},${y}`);
-        return true;
-      };
+      const probe = new CallRecorder(() => true);
       const grid = new CountingGrid(9, 5, 1000);
-      expect(findNearestFree(grid, { x: 4, y: 2 }, blocked, maxRadius)).toBeNull();
-      expect(seen.size).toBe(45);
+      expect(findNearestFree(grid, { x: 4, y: 2 }, probe.predicate, maxRadius)).toBeNull();
+      expect(probe.distinctCells).toBe(45);
+      expect(probe.calls).toBe(45);
     },
   );
+
+  it.each([
+    { from: { x: 0, y: 0 }, calls: 54 },
+    { from: { x: 2, y: 3 }, calls: 54 },
+    { from: { x: 5, y: 8 }, calls: 54 },
+  ])("tests each cell exactly once on a blocked 6x9 map from $from", ({ from, calls }) => {
+    const probe = new CallRecorder(() => true);
+    expect(findNearestFree(new Grid(6, 9), from, probe.predicate, 100)).toBeNull();
+    expect(probe.distinctCells).toBe(54);
+    expect(probe.calls).toBe(calls);
+  });
+
+  it("tests a free cell in the far corner of a non-square map after every other cell once", () => {
+    const probe = new CallRecorder((x, y) => x !== 5 || y !== 8);
+    expect(findNearestFree(new Grid(6, 9), { x: 0, y: 0 }, probe.predicate, 100)).toEqual({
+      x: 5,
+      y: 8,
+    });
+    expect(probe.distinctCells).toBe(54);
+    expect(probe.calls).toBe(54);
+  });
+
+  it("tests blocked cells once each when the nearest free cell is at distance 3", () => {
+    const probe = new CallRecorder((x, y) => x !== 7 || y !== 2);
+    expect(findNearestFree(wide(), { x: 4, y: 2 }, probe.predicate, 8)).toEqual({ x: 7, y: 2 });
+    expect(probe.distinctCells).toBe(31);
+    expect(probe.calls).toBe(31);
+  });
 
   it.each([2 ** 31, Number.POSITIVE_INFINITY, 2000])(
     "does not scan empty rings beyond the map edge with maxRadius %s",
