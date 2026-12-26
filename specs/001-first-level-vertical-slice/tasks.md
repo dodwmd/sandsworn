@@ -115,7 +115,7 @@
 - [ ] T071 Performance gate: 300 units at 60 fps; profile and fix (SC-006)
 - [ ] T072 [P] Procedural audio cues `src/ui/audio.ts`
 - [ ] T073 Run quickstart.md scenarios, fix gaps
-- [ ] T074 [P] Top-level `README.md`
+- [x] T074 [P] Top-level `README.md`
 
 ## Dependencies
 
