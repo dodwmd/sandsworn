@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LevelDefSchema, StormDefSchema } from "../../src/data/schema";
+import { FactionDefSchema, LevelDefSchema, StormDefSchema } from "../../src/data/schema";
 import { level, type Raw } from "./loaderFixtures";
 
 function withLevel(extra: Raw): ReturnType<typeof LevelDefSchema.safeParse> {
@@ -9,6 +9,19 @@ function withLevel(extra: Raw): ReturnType<typeof LevelDefSchema.safeParse> {
 function withEnemy(extra: Raw): ReturnType<typeof LevelDefSchema.safeParse> {
   const base = level("l1", []).enemy as Raw;
   return withLevel({ enemy: { ...base, ...extra } });
+}
+
+function faction(): Raw {
+  return {
+    id: "ash",
+    name: "Ash",
+    description: "d",
+    playStyle: "p",
+    color: "#aa0011",
+    structures: [],
+    units: [],
+    modifiers: {},
+  };
 }
 
 const storm = {
@@ -78,6 +91,18 @@ describe("enemy faction and plans", () => {
 
   it("rejects an invalid faction id key", () => {
     expect(withEnemy({ buildOrder: { "Bad Key": ["power"] } }).success).toBe(false);
+  });
+});
+
+describe("reserved faction id", () => {
+  const house = { ...faction(), id: "opposite" };
+
+  it("rejects a faction named opposite", () => {
+    expect(FactionDefSchema.safeParse(house).success).toBe(false);
+  });
+
+  it("accepts the same faction under another id", () => {
+    expect(FactionDefSchema.safeParse({ ...house, id: "other" }).success).toBe(true);
   });
 });
 
