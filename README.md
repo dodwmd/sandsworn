@@ -17,7 +17,7 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 | --------------- | ------------------------------------------------ |
 | `make setup`    | Install dependencies                             |
 | `make run`      | Start the Vite dev server                        |
-| `make test`     | Run unit tests                                   |
+| `make test`     | Run unit, data, perf and UI tests                |
 | `make bench`    | Time sim hot paths for 300 units (no assertions) |
 | `make coverage` | Run tests with coverage thresholds               |
 | `make build`    | Typecheck and produce a production build         |
@@ -33,12 +33,12 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 - `src/ui`: DOM screens and HUD pieces (faction select, sidebar, build menu, minimap, alerts, selection, placement, result screen, audio).
 - `src/game`: worker protocol, snapshot interpolation, progress, app state and the client that talks to the sim.
 - `src/data`: JSON definitions for factions, levels and story, with the loader, schema and validation.
-- `src/ai`: skirmish opponent (not yet present).
-- `src/worker`: web worker entry that hosts the sim (not yet present).
-- `src/main.ts`: entry point. It is still a stub that sets a loading message, so the game does not run end to end yet.
+- `src/ai`: enemy command generator, a consumer of the sim.
+- `src/worker`: web worker entry that hosts the sim.
+- `src/main.ts`: entry point.
 - `assets/`: Blender sources and the [asset pipeline](assets/README.md).
 - `tests/`: unit, data, perf and UI tests (Vitest). `tests/ui/controls.md` lists manual control smoke steps.
-- `specs/`: Spec Kit specification, plan and tasks. Plans for unfinished work are in [specs/001-first-level-vertical-slice/](specs/001-first-level-vertical-slice/).
+- `specs/`: Spec Kit specification, plan and tasks. Task status is in [specs/001-first-level-vertical-slice/tasks.md](specs/001-first-level-vertical-slice/tasks.md). Directories not on main yet are listed in [plan.md](specs/001-first-level-vertical-slice/plan.md).
 
 ## Layer map
 
@@ -78,7 +78,7 @@ Circular imports are an error everywhere. Orphan modules produce a warning (`.d.
 
 ## Determinism rule
 
-The simulation advances on a fixed 20 Hz tick and must be reproducible. It is planned to run in a web worker (`src/worker` is not yet present). It uses a seeded RNG and fixed-point arithmetic, never `Math.random`, wall-clock time or floating-point state. Sim and AI code never imports render, UI, game, worker, Babylon or DOM code. The dependency-cruiser layer rules enforce this in `make ci`.
+The simulation advances on a fixed 20 Hz tick and must be reproducible. It is designed to run in a web worker (`src/worker`). It uses a seeded RNG and fixed-point arithmetic, never `Math.random`, wall-clock time or floating-point state. Sim and AI code never imports render, UI, game, worker, Babylon or DOM code. The dependency-cruiser layer rules enforce this in `make ci`.
 
 ## Content as data
 
