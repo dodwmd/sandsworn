@@ -29,12 +29,12 @@ export function shippedSpeed(unitId: string): number {
 export function makeSim(speed = ONE, size = 12, height = size): Sim {
   const world = createWorld({ width: size, height, seed: 3, players });
   const sim = new Sim(world);
-  installMovement(sim, Int32Array.of(speed, 0), [ONE_BY_ONE_STRUCTURE]);
+  installMovement(sim, Int32Array.of(0, speed), [ONE_BY_ONE_STRUCTURE]);
   return sim;
 }
 
 export function unit(sim: Sim, x: number, y: number, owner = 0): number {
-  return spawnEntity(sim.world, { def: 0, kind: 1, owner, x: fromInt(x), y: fromInt(y), hp: 10 });
+  return spawnEntity(sim.world, { def: 1, kind: 1, owner, x: fromInt(x), y: fromInt(y), hp: 10 });
 }
 
 export function order(sim: Sim, command: Command, player = 0): void {

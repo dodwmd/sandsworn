@@ -125,7 +125,7 @@ describe("deadlock breaking", () => {
     heldRow(sim, 6, 0, 9);
     const lead = unit(sim, 5, 5);
     const follower = unit(sim, 4, 5);
-    sim.world.store.def[lead] = 1;
+    sim.world.store.def[lead] = 0;
     order(sim, { type: "move", unitIds: [lead], x: 9, y: 5 });
     order(sim, { type: "move", unitIds: [follower], x: 8, y: 5 });
     for (let tick = 0; tick < 40; tick++) sim.step();

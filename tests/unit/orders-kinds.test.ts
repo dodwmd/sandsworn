@@ -73,8 +73,8 @@ describe("orders and entity kinds", () => {
     const sim = makeSim();
     const mover = unit(sim, 3, 3);
     const holder = unit(sim, 5, 5);
-    sim.world.store.def[mover] = 1;
-    sim.world.store.def[holder] = 1;
+    sim.world.store.def[mover] = 0;
+    sim.world.store.def[holder] = 0;
     order(sim, { type: "move", unitIds: [mover], x: 8, y: 8 });
     order(sim, { type: "holdPosition", unitIds: [holder] });
     sim.step();
