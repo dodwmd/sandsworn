@@ -2,24 +2,18 @@ import { describe, expect, it } from "vitest";
 import factions from "../../src/data/factions.json";
 import levels from "../../src/data/levels/level-01.json";
 import { loadGameData } from "../../src/data/loader";
-import { loadRules } from "../../src/data/rules";
-import rulesJson from "../../src/data/rules.json";
 import story from "../../src/data/story/level-01.json";
 import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { fromInt, toInt } from "../../src/sim/fixed";
+import { installGameSystems } from "../../src/sim/gameSystems";
 import { hashWorld } from "../../src/sim/hash";
-import { footprintTable } from "../../src/sim/footprints";
-import { installMovement } from "../../src/sim/movement";
-import { installProduction } from "../../src/sim/production";
 import { Sim } from "../../src/sim/tick";
-import { defSpeedTable } from "../../src/sim/unitSpeeds";
 import { createWorld, spawnEntity } from "../../src/sim/world";
 
 const data = loadGameData({ factions, structures, units, levels: [levels], story });
 const defs = createDefLookup(data);
-const rules = loadRules(rulesJson);
 const GOAL = { x: 9, y: 12 };
 const TICK_LIMIT = 600;
 
@@ -33,15 +27,14 @@ function buildSim(): Sim {
     isAI: id === 1,
   }));
   const sim = new Sim(createWorld({ width: 24, height: 24, seed: 1, players }));
-  installProduction(sim, defs, rules);
-  installMovement(sim, defSpeedTable(data, defs), footprintTable(data, defs));
+  installGameSystems(sim, data);
   for (const [id, x, y] of [
     ["yard", 1, 1],
     ["power", 5, 1],
     ["barracks", 8, 1],
   ] as const) {
     const entry = defs.structure(id);
-    if (!entry) throw new Error(id);
+    if (!entry) throw new Error(`${id} missing from shipped data`);
     const at = { x: fromInt(x), y: fromInt(y) };
     spawnEntity(sim.world, {
       def: entry.index,
