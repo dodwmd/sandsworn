@@ -33,12 +33,11 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 - `src/ui`: DOM screens and HUD pieces (faction select, sidebar, build menu, minimap, alerts, selection, placement, result screen, audio).
 - `src/game`: worker protocol, snapshot interpolation, progress, app state and the client that talks to the sim.
 - `src/data`: JSON definitions for factions, levels and story, with the loader, schema and validation.
-- `src/ai`: enemy command generator, a consumer of the sim.
-- `src/worker`: web worker entry that hosts the sim.
+- `src/ai`, `src/worker`: reserved by the layer rules for the enemy AI and the sim worker; see [plan.md](specs/001-first-level-vertical-slice/plan.md) for what goes there.
 - `src/main.ts`: entry point.
 - `assets/`: Blender sources and the [asset pipeline](assets/README.md).
 - `tests/`: unit, data, perf and UI tests (Vitest). `tests/ui/controls.md` lists manual control smoke steps.
-- `specs/`: Spec Kit specification, plan and tasks. Task status is in [specs/001-first-level-vertical-slice/tasks.md](specs/001-first-level-vertical-slice/tasks.md). Directories not on main yet are listed in [plan.md](specs/001-first-level-vertical-slice/plan.md).
+- `specs/`: Spec Kit specification, plan and tasks. Task status is in [specs/001-first-level-vertical-slice/tasks.md](specs/001-first-level-vertical-slice/tasks.md). Planned directories are listed in [plan.md](specs/001-first-level-vertical-slice/plan.md).
 
 ## Layer map
 
@@ -68,7 +67,7 @@ Circular imports are an error everywhere. Orphan modules produce a warning (`.d.
 5. `make dead`: knip dead code and unused dependency check. Entry points are `src/main.ts`, `tests/**/*.test.ts` and `tests/perf/**/*.bench.ts`.
 6. `make dup`: jscpd over `src` with a 3 percent threshold, minimum 8 lines and 70 tokens.
 
-`make coverage` runs Vitest with v8 coverage over `src/sim`, `src/ai` and `src/data`. Thresholds: lines 85, functions 85, statements 85, branches 80.
+`make coverage` runs Vitest with v8 coverage over `src/sim`, `src/ai`, `src/data`, `src/shared`, `src/game` and the `.ts` files in `src/ui`. Thresholds: lines 85, functions 85, statements 85, branches 80.
 
 `make build` typechecks and runs the Vite production build.
 
@@ -78,11 +77,11 @@ Circular imports are an error everywhere. Orphan modules produce a warning (`.d.
 
 ## Determinism rule
 
-The simulation advances on a fixed 20 Hz tick and must be reproducible. It is designed to run in a web worker (`src/worker`). It uses a seeded RNG and fixed-point arithmetic, never `Math.random`, wall-clock time or floating-point state. Sim and AI code never imports render, UI, game, worker, Babylon or DOM code. The dependency-cruiser layer rules enforce this in `make ci`.
+The simulation is designed around a fixed 20 Hz tick and must be reproducible. It is designed to run in a web worker (planned as `src/worker`, see plan.md). It uses a seeded RNG and fixed-point arithmetic, never `Math.random`, wall-clock time or floating-point state. Sim and AI code never imports render, UI, game, worker, Babylon or DOM code. The dependency-cruiser layer rules enforce this in `make ci`.
 
 ## Content as data
 
-Factions, units, structures, levels and story text are defined in data files, separate from game logic (FR-021). Adding a unit means adding data, not changing sim code.
+Factions, units, structures, levels and story text are defined, or will be, in data files, separate from game logic (FR-021).
 
 ## Contributing
 
