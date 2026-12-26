@@ -144,7 +144,9 @@ describe("missingPaths", () => {
   const root = mkdtempSync(resolve(tmpdir(), "tasks-doc-"));
   mkdirSync(resolve(root, "src/sim"), { recursive: true });
   writeFileSync(resolve(root, "src/sim/present.ts"), "");
-  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
 
   it("reports a ticked task citing a missing file", () => {
     const tasks = parseTasks("- [x] T001 `src/sim/absent.ts`");
