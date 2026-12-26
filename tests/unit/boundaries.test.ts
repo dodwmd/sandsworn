@@ -33,3 +33,15 @@ describe("sim and ai import boundaries", () => {
     }
   });
 });
+
+describe("src/shared is a neutral layer", () => {
+  const otherLayerImport = /from\s+["'][^"']*\b(sim|ai|render|ui|game|worker|data)\//;
+
+  it("has files and imports nothing from other src layers", () => {
+    const files = tsFiles("src/shared");
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      expect(otherLayerImport.test(readFileSync(file, "utf8")), file).toBe(false);
+    }
+  });
+});

@@ -1,8 +1,6 @@
-export const HIDDEN = 0 as const;
-export const EXPLORED = 1 as const;
-export const VISIBLE = 2 as const;
+import { EXPLORED, HIDDEN, VISIBLE, type FogState } from "../shared/fogState";
 
-export type FogState = typeof HIDDEN | typeof EXPLORED | typeof VISIBLE;
+export { EXPLORED, HIDDEN, VISIBLE, type FogState };
 
 export interface Viewer {
   x: number;
@@ -27,6 +25,10 @@ export class Fog {
       if (cells[i] === VISIBLE) cells[i] = EXPLORED;
     }
     for (const viewer of viewers) this.reveal(cells, viewer);
+  }
+
+  snapshotGrid(player: number): Uint8Array {
+    return this.cells(player).slice();
   }
 
   private cells(player: number): Uint8Array {

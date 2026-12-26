@@ -1,13 +1,19 @@
+import { EXPLORED, HIDDEN, VISIBLE } from "../shared/fogState";
+
 export const HIDDEN_ALPHA = 255;
 export const EXPLORED_ALPHA = 140;
 export const VISIBLE_ALPHA = 0;
 
-const ALPHA_BY_STATE: readonly number[] = [HIDDEN_ALPHA, EXPLORED_ALPHA, VISIBLE_ALPHA];
+const ALPHA_BY_STATE: ReadonlyMap<number, number> = new Map([
+  [HIDDEN, HIDDEN_ALPHA],
+  [EXPLORED, EXPLORED_ALPHA],
+  [VISIBLE, VISIBLE_ALPHA],
+]);
 const ALPHA_CHANNEL = 3;
 const CHANNELS = 4;
 
 function alphaFor(state: number): number {
-  const alpha = ALPHA_BY_STATE.at(state);
+  const alpha = ALPHA_BY_STATE.get(state);
   if (alpha === undefined) throw new RangeError(`unknown fog state ${String(state)}`);
   return alpha;
 }

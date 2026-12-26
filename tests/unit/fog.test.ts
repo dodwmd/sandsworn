@@ -132,4 +132,45 @@ describe("Fog", () => {
     expect(() => fog.stateAt(-1, 0, 0)).toThrow(RangeError);
     expect(() => fog.stateAt(99, -1, 0)).toThrow(RangeError);
   });
+
+  describe("snapshotGrid", () => {
+    it("returns a Uint8Array matching stateAt on a non-square map", () => {
+      const fog = new Fog(7, 4, 1);
+      fog.update(0, [{ x: 5, y: 1, radius: 1 }]);
+      const grid = fog.snapshotGrid(0);
+      expect(grid).toBeInstanceOf(Uint8Array);
+      expect(grid).toHaveLength(28);
+      expect(Array.from(grid)).toEqual(snapshot(fog, 0, 7, 4));
+      expect(grid[1 * 7 + 5]).toBe(VISIBLE);
+    });
+
+    it("returns a copy so mutating it leaves the fog unchanged", () => {
+      const fog = new Fog(5, 3, 1);
+      fog.update(0, [{ x: 2, y: 1, radius: 1 }]);
+      const before = snapshot(fog, 0, 5, 3);
+      fog.snapshotGrid(0).fill(HIDDEN);
+      expect(snapshot(fog, 0, 5, 3)).toEqual(before);
+      fog.snapshotGrid(0)[0] = VISIBLE;
+      expect(fog.stateAt(0, 0, 0)).toBe(HIDDEN);
+    });
+
+    it("returns each player's own grid", () => {
+      const fog = new Fog(6, 3, 2);
+      fog.update(1, [{ x: 4, y: 2, radius: 0 }]);
+      expect(fog.snapshotGrid(0).every((cell) => cell === HIDDEN)).toBe(true);
+      expect(fog.snapshotGrid(1)[2 * 6 + 4]).toBe(VISIBLE);
+    });
+
+    it("reflects visible then explored across updates", () => {
+      const fog = new Fog(6, 3, 1);
+      fog.update(0, [{ x: 1, y: 1, radius: 0 }]);
+      expect(fog.snapshotGrid(0)[1 * 6 + 1]).toBe(VISIBLE);
+      fog.update(0, []);
+      expect(fog.snapshotGrid(0)[1 * 6 + 1]).toBe(EXPLORED);
+    });
+
+    it.each([-1, 2])("throws RangeError for unknown player %i", (player) => {
+      expect(() => new Fog(4, 4, 2).snapshotGrid(player)).toThrow(RangeError);
+    });
+  });
 });

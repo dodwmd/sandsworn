@@ -23,6 +23,13 @@ module.exports = {
       to: { path: "^src/(sim|ai|worker)" },
     },
     {
+      name: "shared-is-neutral",
+      comment: "Shared code may be imported by every layer and imports nothing from them.",
+      severity: "error",
+      from: { path: "^src/shared" },
+      to: { path: "^src/(sim|ai|render|ui|game|worker|data)|^node_modules/@babylonjs" },
+    },
+    {
       name: "no-orphans",
       severity: "warn",
       from: { orphan: true, pathNot: ["\\.d\\.ts$", "main\\.ts$"] },
