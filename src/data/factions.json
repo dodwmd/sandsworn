@@ -4,7 +4,7 @@
     "name": "The Meridian Combine",
     "description": "A chartered consortium of foundry cities that plants fortified works on the bedrock and grinds its enemies down with armour, discipline and sheer output.",
     "playStyle": "Slow, heavily armoured and methodical. Build up a massed, well-protected force and advance behind artillery.",
-    "color": "#3b6ea8",
+    "color": "#5b8fd1",
     "structures": [
       "yard",
       "power",
@@ -26,8 +26,8 @@
       "meridian-bulwark-tank"
     ],
     "modifiers": {
-      "buildSpeed": 1100,
-      "harvestRate": 1200,
+      "buildSpeed": 900,
+      "harvestRate": 1000,
       "unitSpeed": 850,
       "unitCost": 1150,
       "unitHealth": 1300
@@ -60,11 +60,11 @@
       "tessarine-gale-marksman"
     ],
     "modifiers": {
-      "buildSpeed": 900,
-      "harvestRate": 950,
+      "buildSpeed": 1150,
+      "harvestRate": 1000,
       "unitSpeed": 1250,
       "unitCost": 800,
-      "unitHealth": 800
+      "unitHealth": 750
     }
   }
 ]
