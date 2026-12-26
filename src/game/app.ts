@@ -130,12 +130,26 @@ function assertValidLevelIds(levelIds: readonly string[]): void {
   }
 }
 
-interface Processor {
-  state(): AppState;
-  dispatch(event: AppEvent): AppState;
+function presentThenRun(state: AppState, effect: Effect | undefined, deps: AppDeps): void {
+  const failures: unknown[] = [];
+  const attempt = (step: () => void): void => {
+    try {
+      step();
+    } catch (error) {
+      failures.push(error);
+    }
+  };
+  attempt(() => {
+    deps.presenter.show(state);
+  });
+  if (effect)
+    attempt(() => {
+      runEffect(effect, deps);
+    });
+  if (failures.length > 0) throw failures[0];
 }
 
-function createProcessor(deps: AppDeps): Processor {
+function createProcessor(deps: AppDeps): App {
   let current: AppState = Object.freeze({ screen: "title" });
   let processing = false;
   const queue: AppEvent[] = [];
@@ -144,8 +158,7 @@ function createProcessor(deps: AppDeps): Processor {
     const { state, effect } = transition(current, event, deps);
     if (state === current) return;
     current = state;
-    deps.presenter.show(current);
-    if (effect) runEffect(effect, deps);
+    presentThenRun(current, effect, deps);
   }
 
   // A failure resets the flag and drops queued events: they were meant for a state the failed step never finished.

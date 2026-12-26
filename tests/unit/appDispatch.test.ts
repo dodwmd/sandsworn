@@ -172,4 +172,53 @@ describe("run-to-completion dispatch", () => {
       outcome: "victory",
     });
   });
+
+  describe("when the presenter throws", () => {
+    function failingShowOn(screen: string, error = "show failed"): Harness {
+      const h = harness();
+      h.deps.presenter.show = (state) => {
+        h.shown.push(state);
+        if (state.screen === screen) throw new Error(error);
+      };
+      return h;
+    }
+
+    it("still saves the victory progress and rethrows", () => {
+      const h = failingShowOn("debrief");
+      const app = createApp(h.deps);
+      for (const event of toBattle) app.dispatch(event);
+      expect(() => app.dispatch({ type: "victory" })).toThrow("show failed");
+      expect(h.saved).toHaveLength(1);
+      expect(h.saved[0]?.completedLevels).toMatchObject({ "dunes-7": ["house-q"] });
+    });
+
+    it("still starts the battle and rethrows", () => {
+      const h = failingShowOn("battle");
+      const app = createApp(h.deps);
+      for (const event of toBriefing) app.dispatch(event);
+      expect(() => app.dispatch({ type: "begin" })).toThrow("show failed");
+      expect(h.battles).toEqual([{ levelId: "dunes-7", houseId: "house-q" }]);
+    });
+
+    it("is not wedged afterwards", () => {
+      const h = failingShowOn("battle");
+      const app = createApp(h.deps);
+      for (const event of toBriefing) app.dispatch(event);
+      expect(() => app.dispatch({ type: "begin" })).toThrow("show failed");
+      expect(app.dispatch({ type: "defeat" })).toMatchObject({
+        screen: "debrief",
+        outcome: "defeat",
+      });
+    });
+
+    it("propagates the presenter error when the effect also throws", () => {
+      const h = failingShowOn("battle");
+      h.deps.startBattle = () => {
+        throw new Error("effect failed");
+      };
+      const app = createApp(h.deps);
+      for (const event of toBriefing) app.dispatch(event);
+      expect(() => app.dispatch({ type: "begin" })).toThrow("show failed");
+    });
+  });
 });
