@@ -26,9 +26,9 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 
 ## Project layout
 
-- `src/sim`: deterministic simulation (terrain, pathfinding, spatial grid, entities, world state, vibration, fixed-point maths, seeded RNG).
+- `src/sim`: deterministic simulation (terrain, pathfinding, spatial grid, entities, world state, vibration, fog, storm, placement, fixed-point maths, seeded RNG).
 - `src/render`: Babylon.js rendering (terrain, camera, picking, ghost, fog overlay, scene).
-- `src/ui`: DOM screens (HUD planned).
+- `src/ui`: DOM screens, HUD sidebar, build menu, minimap, alerts and audio cues.
 - `src/game`: worker protocol, snapshot interpolation and the client that talks to the sim worker.
 - `src/data`: JSON definitions and loader for factions, levels and story.
 - `src/ai`: skirmish opponent (planned, not yet present).

@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 interface Task {
   id: string;
@@ -11,27 +12,35 @@ interface Task {
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const TASKS_FILE = resolve(REPO_ROOT, "specs/001-first-level-vertical-slice/tasks.md");
+const CHECKBOX_LINE = /^\s*[-*+]\s+\[/;
 const TASK_LINE = /^- \[([ xX])\] (T\d+[a-z]?) (.*)$/;
 const CODE_SPAN = /`([^`]+)`/g;
 const PATH_LIKE = /^[\w./-]+$/;
 const FILE_EXTENSION = /\.(ts|tsx|js|json|md|html|css|glb|blend|ya?ml)$/;
 
-export function looksLikePath(span: string): boolean {
+function looksLikePath(span: string): boolean {
   return PATH_LIKE.test(span) && (span.includes("/") || FILE_EXTENSION.test(span));
 }
 
-export function pathsIn(text: string): string[] {
-  return [...text.matchAll(CODE_SPAN)].map((match) => match[1]).filter(looksLikePath);
+function pathsIn(text: string): string[] {
+  const spans = [...text.matchAll(CODE_SPAN)].map((match) => match[1]).filter(looksLikePath);
+  const resolved: string[] = [];
+  for (const span of spans) {
+    const previous = resolved.at(-1);
+    const sibling = span.includes("/") || previous === undefined ? "." : posix.dirname(previous);
+    resolved.push(sibling === "." ? span : posix.join(sibling, span));
+  }
+  return resolved;
 }
 
-export function parseTasks(markdown: string): Task[] {
+function parseTasks(markdown: string): Task[] {
   const tasks: Task[] = [];
   const malformed: string[] = [];
   for (const line of markdown.split("\n")) {
     const match = TASK_LINE.exec(line);
     if (match !== null) {
       tasks.push({ id: match[2], done: match[1] !== " ", paths: pathsIn(match[3]) });
-    } else if (line.startsWith("- [")) {
+    } else if (CHECKBOX_LINE.test(line)) {
       malformed.push(line);
     }
   }
@@ -39,7 +48,7 @@ export function parseTasks(markdown: string): Task[] {
   return tasks;
 }
 
-export function duplicatedIds(tasks: Task[]): string[] {
+function duplicatedIds(tasks: Task[]): string[] {
   const seen = new Set<string>();
   const duplicates = new Set<string>();
   for (const { id } of tasks) {
@@ -49,18 +58,40 @@ export function duplicatedIds(tasks: Task[]): string[] {
   return [...duplicates];
 }
 
+function missingPaths(tasks: Task[], root: string): string[] {
+  return tasks
+    .filter((task) => task.done)
+    .flatMap((task) =>
+      task.paths.filter((path) => !existsSync(resolve(root, path))).map((p) => `${task.id} ${p}`),
+    );
+}
+
 describe("path detection", () => {
   it("accepts nested and top-level files", () => {
-    expect(pathsIn("`src/sim/rng.ts` `README.md` `package.json` `index.html`")).toEqual([
-      "src/sim/rng.ts",
+    expect(pathsIn("`README.md` `package.json` `index.html` `src/sim/rng.ts`")).toEqual([
       "README.md",
       "package.json",
       "index.html",
+      "src/sim/rng.ts",
     ]);
   });
 
   it("accepts directories with a slash", () => {
     expect(pathsIn("`assets/`")).toEqual(["assets/"]);
+  });
+
+  it("resolves a bare file name against the previous path's directory", () => {
+    expect(pathsIn("`src/sim/orders.ts`, `avoidance.ts`")).toEqual([
+      "src/sim/orders.ts",
+      "src/sim/avoidance.ts",
+    ]);
+  });
+
+  it("keeps root-level bare names at the root", () => {
+    expect(pathsIn("`tsconfig.json`, `vite.config.ts`")).toEqual([
+      "tsconfig.json",
+      "vite.config.ts",
+    ]);
   });
 
   it("ignores globs, placeholders, identifiers and spaced code", () => {
@@ -80,6 +111,13 @@ describe("task parsing", () => {
     expect(() => parseTasks("- [x] T001 ok\n- [x] bad line")).toThrow("bad line");
   });
 
+  it.each(["* [x] T018 a", "  - [x] T018 a", "-  [x] T018 a"])(
+    "fails on a malformed checkbox bullet %j",
+    (line) => {
+      expect(() => parseTasks(line)).toThrow("T018");
+    },
+  );
+
   it("reports duplicated ids by name", () => {
     const tasks = parseTasks("- [ ] T001 a\n- [ ] T002 b\n- [ ] T001 c");
     expect(duplicatedIds(tasks)).toEqual(["T001"]);
@@ -98,13 +136,32 @@ describe("tasks.md", () => {
   });
 
   it("only ticks tasks whose referenced files exist", () => {
-    const missing = tasks
-      .filter((task) => task.done)
-      .flatMap((task) =>
-        task.paths
-          .filter((path) => !existsSync(resolve(REPO_ROOT, path)))
-          .map((p) => `${task.id} ${p}`),
-      );
-    expect(missing).toEqual([]);
+    expect(missingPaths(tasks, REPO_ROOT)).toEqual([]);
+  });
+});
+
+describe("missingPaths", () => {
+  const root = mkdtempSync(resolve(tmpdir(), "tasks-doc-"));
+  mkdirSync(resolve(root, "src/sim"), { recursive: true });
+  writeFileSync(resolve(root, "src/sim/present.ts"), "");
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it("reports a ticked task citing a missing file", () => {
+    const tasks = parseTasks("- [x] T001 `src/sim/absent.ts`");
+    expect(missingPaths(tasks, root)).toEqual(["T001 src/sim/absent.ts"]);
+  });
+
+  it("accepts a ticked task citing an existing file and its bare sibling", () => {
+    const tasks = parseTasks("- [x] T001 `src/sim/present.ts`, `present.ts`");
+    expect(missingPaths(tasks, root)).toEqual([]);
+  });
+
+  it("reports a bare sibling missing from the previous path's directory", () => {
+    const tasks = parseTasks("- [x] T001 `src/sim/present.ts`, `other.ts`");
+    expect(missingPaths(tasks, root)).toEqual(["T001 src/sim/other.ts"]);
+  });
+
+  it("ignores unticked tasks", () => {
+    expect(missingPaths(parseTasks("- [ ] T001 `src/sim/absent.ts`"), root)).toEqual([]);
   });
 });
