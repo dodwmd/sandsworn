@@ -93,7 +93,7 @@
 ## Phase 9: US7 Enemy AI (P2)
 
 - [x] T060 [P] [US7] Failing AI tests (build order, harvesters, waves, command-only) `tests/unit/ai-*.test.ts`
-- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch done; level-data grace and enemy supplies pending; #124, #92)
+- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch and enemyConfigFromLevel done; running the AI in the game loop pending, #143; enemy supplies pending, #92)
 - [ ] T062 [US7] Integration test idle player gets attacked `tests/integration/ai-attack.test.ts`
 
 ## Phase 10: US8 Glass storms (P2)
