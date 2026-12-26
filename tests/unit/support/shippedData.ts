@@ -21,9 +21,7 @@ export function spawnShipped(
   sim: Sim,
   defs: DefLookup,
   id: string,
-  owner: number,
-  x: number,
-  y: number,
+  { owner, x, y }: { owner: number; x: number; y: number },
 ): number {
   const structure = defs.structure(id);
   const entry = structure ?? defs.unit(id);

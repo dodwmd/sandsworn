@@ -30,7 +30,7 @@ function newSim(gameData: GameData = data): Sim {
 }
 
 function place(sim: Sim, id: string, x: number, y: number): number {
-  return spawnShipped(sim, defs, id, 0, x, y);
+  return spawnShipped(sim, defs, id, { owner: 0, x, y });
 }
 
 function infantryOtherThan(sim: Sim, parked: number): number[] {

@@ -25,7 +25,7 @@ const GOAL = { x: 9, y: 12 };
 const TICK_LIMIT = 900;
 
 function spawn(sim: Sim, id: string, owner: number, [x, y]: readonly [number, number]): number {
-  return spawnShipped(sim, defs, id, owner, x, y);
+  return spawnShipped(sim, defs, id, { owner, x, y });
 }
 
 function hostedGame(): { host: SimHost; sim: Sim; barracks: number; scout: number } {
