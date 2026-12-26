@@ -11,7 +11,7 @@ beforeEach(() => {
 
 function model(overrides: Partial<SidebarModel> = {}): SidebarModel {
   return {
-    credits: 500,
+    supplies: 500,
     powerProduced: 100,
     powerUsed: 40,
     items: [
@@ -27,10 +27,10 @@ function itemButtons(): HTMLButtonElement[] {
 }
 
 describe("sidebar", () => {
-  it("renders credits, power and items", () => {
+  it("renders supplies, power and items", () => {
     const sidebar = createSidebar(root);
     sidebar.update(model());
-    expect(root.textContent).toContain("500");
+    expect(root.textContent).toContain("Supplies 500");
     expect(root.textContent).toContain("40 / 100");
     expect(itemButtons()).toHaveLength(2);
     expect(itemButtons()[1].textContent).toContain("<i>Wall</i>");
@@ -40,14 +40,60 @@ describe("sidebar", () => {
   it("shows queue progress", () => {
     const sidebar = createSidebar(root);
     sidebar.update(model());
-    const bar = root.querySelector<HTMLElement>(".ui-sidebar-progress");
-    expect(bar?.style.width).toBe("25%");
+    const bar = itemButtons()[1].querySelector<HTMLProgressElement>("progress");
+    expect(bar?.value).toBe(0.25);
+    expect(bar?.max).toBe(1);
+  });
+
+  it("clamps progress to 0..1", () => {
+    const sidebar = createSidebar(root);
+    const withProgress = (progress: number): SidebarModel =>
+      model({ items: [{ id: "a", name: "A", cost: 1, enabled: true, progress }] });
+    sidebar.update(withProgress(-3));
+    expect(root.querySelector<HTMLProgressElement>("progress")?.value).toBe(0);
+    sidebar.update(withProgress(7));
+    expect(root.querySelector<HTMLProgressElement>("progress")?.value).toBe(1);
+  });
+
+  it("hides the progress bar when nothing is queued", () => {
+    const sidebar = createSidebar(root);
+    sidebar.update(model());
+    expect(root.querySelector<HTMLProgressElement>("progress")?.hidden).toBe(true);
+  });
+
+  it("reuses nodes and keeps focus across updates", () => {
+    document.body.append(root);
+    const sidebar = createSidebar(root);
+    const onBuild = vi.fn();
+    sidebar.onBuild(onBuild);
+    sidebar.update(model());
+    const tank = itemButtons()[0];
+    tank.focus();
+    sidebar.update(
+      model({ items: [{ id: "tank", name: "Tank", cost: 300, enabled: true, progress: 0.5 }] }),
+    );
+    expect(itemButtons()[0]).toBe(tank);
+    expect(tank.isConnected).toBe(true);
+    expect(document.activeElement).toBe(tank);
+    expect(tank.querySelector<HTMLProgressElement>("progress")?.value).toBe(0.5);
+    tank.click();
+    expect(onBuild).toHaveBeenCalledWith("tank");
+    root.remove();
+  });
+
+  it("adds and removes only changed items", () => {
+    const sidebar = createSidebar(root);
+    sidebar.update(model());
+    const wall = itemButtons()[1];
+    sidebar.update(model({ items: [{ id: "wall", name: "Wall", cost: 50, enabled: true }] }));
+    expect(itemButtons()).toEqual([wall]);
+    expect(wall.disabled).toBe(false);
   });
 
   it("re-renders on each update", () => {
     const sidebar = createSidebar(root);
     sidebar.update(model());
-    sidebar.update(model({ credits: 7, items: [] }));
+    sidebar.update(model({ supplies: 7, items: [] }));
     expect(root.textContent).toContain("7");
     expect(itemButtons()).toHaveLength(0);
   });
@@ -66,6 +112,8 @@ describe("sidebar", () => {
     const onBuild = vi.fn();
     sidebar.onBuild(onBuild);
     sidebar.update(model());
+    expect(itemButtons()[1].disabled).toBe(true);
+    expect(itemButtons()[0].disabled).toBe(false);
     itemButtons()[1].click();
     expect(onBuild).not.toHaveBeenCalled();
   });
@@ -74,8 +122,10 @@ describe("sidebar", () => {
     const sidebar = createSidebar(root);
     sidebar.update(model({ powerUsed: 100 }));
     expect(root.querySelector(".ui-low-power")).toBeNull();
+    expect(root.textContent).not.toContain("(low)");
     sidebar.update(model({ powerUsed: 101 }));
     expect(root.querySelector(".ui-low-power")).not.toBeNull();
+    expect(root.textContent).toContain("Power 101 / 100 (low)");
   });
 
   it("removes itself on dispose", () => {
