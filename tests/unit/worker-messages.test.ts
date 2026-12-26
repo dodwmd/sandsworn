@@ -5,6 +5,7 @@ import {
   parseClientMessage,
 } from "../../src/worker/messages";
 import { throwNonError } from "./support/throwNonError";
+import { withInherited } from "./support/withInherited";
 
 const init = { type: "init", level: "level-01", factions: ["a", "b"], seed: 3 };
 
@@ -26,7 +27,7 @@ describe("parseClientMessage", () => {
     ["an array", []],
     ["no type", {}],
     ["unknown type", { type: "explode" }],
-    ["inherited type", Object.create({ type: "init" }) as unknown],
+    ["inherited type", withInherited({}, { type: "init" })],
     ["init without level", { ...init, level: undefined }],
     ["init with empty level", { ...init, level: "" }],
     ["init with long level", { ...init, level: "x".repeat(65) }],
@@ -60,8 +61,26 @@ describe("parseClientMessage", () => {
   });
 
   it("ignores fields inherited from the prototype", () => {
-    const inherited = Object.create(init) as unknown;
+    const inherited = withInherited({}, init);
     expect(parseClientMessage(inherited).ok).toBe(false);
+  });
+
+  it.each(Object.keys(init))("rejects an init whose %s is only inherited", (field) => {
+    const { [field]: inheritedValue, ...own } = init as Record<string, unknown>;
+    const message = withInherited(own, { [field]: inheritedValue });
+    expect(parseClientMessage(message).ok).toBe(false);
+  });
+
+  it("rejects commands whose cmds or entry type is only inherited", () => {
+    const cmds = withInherited({ type: "commands" }, { cmds: [{ type: "stop" }] });
+    expect(parseClientMessage(cmds).ok).toBe(false);
+    const entry = withInherited({}, { type: "stop" });
+    expect(parseClientMessage({ type: "commands", cmds: [entry] }).ok).toBe(false);
+  });
+
+  it("rejects a control whose type is only inherited", () => {
+    const message = withInherited({ action: "pause" }, { type: "control" });
+    expect(parseClientMessage(message).ok).toBe(false);
   });
 
   it("limits factions to eight", () => {

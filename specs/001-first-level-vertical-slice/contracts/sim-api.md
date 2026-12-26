@@ -20,7 +20,7 @@ hashWorld(world)              -> string        (8 hex digits, FNV-1a over tick, 
 ## Worker protocol
 
 ```text
-main -> worker: {type:'init', level, factions, seed} | {type:'commands', cmds[]}
+main -> worker: {type:'init', level, factions, seed} | {type:'commands', cmds[]} | {type:'control', action:'pause'|'resume'|'speed', value?}
 worker -> main: {type:'snapshot', tick, entities(typed arrays), events[], vis}
 ```
 
@@ -31,6 +31,7 @@ Snapshots are transferred each tick; the renderer interpolates the last two. Hea
 - `src/worker/sim.worker.ts` wires the worker global scope to `attachSimHost` (`src/worker/attach.ts`); the logic lives in `SimHost` (message handling, one snapshot per tick) and `FixedStepLoop` (accumulator).
 - The loop wakes every 25 ms on an injected monotonic clock, runs one tick per 50 ms of elapsed time and at most 5 ticks per wake; backlog beyond that is dropped, keeping only the sub-step remainder.
 - Commands are submitted for player 0, the local player. Commands before `init`, malformed messages and failed inits answer `{type:'error', message}`; the host keeps running.
+- `control` drives the step loop: `pause` stops ticking, `resume` restarts it from the current clock (no catch-up burst; at most 5 ticks per wake still applies), `speed` takes a finite `value` in (0, 8] (`SimClient.setSpeed`). Only own `action` and `value` fields are read; a missing, non-numeric, non-finite, zero, negative or over-8 value, or an unknown action, answers `{type:'error'}` and leaves the loop unchanged. Control works before `init`. Commands submitted while paused are accepted and queued in the sim; they are applied, and their events reported, on the first tick after resume.
 - Snapshots hold living entities only. Positions are fixed-point divided by `ONE`. Every column buffer is freshly allocated and transferred. `vis` is the local player's (player 0) fog grid, one byte per tile in row-major order (0 hidden, 1 explored, 2 visible), and `entities` holds only that player's own entities plus entities on visible cells. A sim without fog installed sends every living entity and an empty `vis`.
 - Entity ids in a snapshot are store slot indices without a generation. A slot freed and respawned between two ticks keeps its id, so `SnapshotBuffer` interpolates the new entity from the dead one for that one tick (pinned in `tests/unit/worker-loopback.test.ts`).
 - `owner` is a `Uint8Array`: the sim's neutral owner (-1) travels as 255 (`NEUTRAL_WIRE_OWNER`); consumers map it back with `ownerFromWire` before using renderer owner values.
