@@ -14,7 +14,6 @@ import {
   WeaponDefSchema,
   WeaponTargetSchema,
   type FactionDef,
-  type LevelDef,
   type StormDef,
   type StoryBeat,
   type StructureDef,
@@ -66,12 +65,24 @@ const unit: UnitDef = {
   producedBy: ["factory"],
 };
 
-const level: LevelDef = {
+const level = {
   id: "l1",
   name: "First Dune",
-  map: { width: 2, height: 2, tiles: ["sand", "rock", "glint", "sand"] },
+  map: { width: 2, height: 2, rows: [".#", "g."] },
   playerStart: { x: 0, y: 0 },
   startingSupplies: 500,
+  startingSlabs: [{ x: 1, y: 0, w: 1, h: 1 }],
+  storms: [
+    {
+      warnTicks: 100,
+      startTick: 500,
+      durationTicks: 200,
+      dir: 90,
+      speed: 500,
+      width: 8,
+      damage: 2,
+    },
+  ],
   enemy: {
     faction: "dune-clan",
     start: { x: 1, y: 1 },
@@ -80,8 +91,8 @@ const level: LevelDef = {
   },
   glintFields: [{ x: 1, y: 0, radius: 2, amount: 1000 }],
   wyrms: { count: 1, spawn: [{ x: 1, y: 1 }], params: { hunger: 3 } },
-  winCondition: "destroyAll",
-  loseCondition: "loseYard",
+  winCondition: "destroy-all-enemy-structures",
+  loseCondition: "lose-all-player-structures",
   storyRefs: ["b1"],
 };
 
@@ -98,6 +109,7 @@ const beat: StoryBeat = {
 const storm: StormDef = {
   warnTicks: 100,
   startTick: 500,
+  durationTicks: 200,
   dir: 90,
   speed: 500,
   width: 8,
@@ -134,12 +146,19 @@ const entries: Entry[] = [
 ];
 
 describe("valid samples", () => {
-  it.each(entries.map((e) => [e.name, e.schema, e.sample] as const))(
-    "%s parses",
-    (_name, schema, sample) => {
-      expect(schema.parse(sample)).toEqual(sample);
-    },
-  );
+  it.each(
+    entries
+      .filter((e) => e.schema !== LevelDefSchema)
+      .map((e) => [e.name, e.schema, e.sample] as const),
+  )("%s parses", (_name, schema, sample) => {
+    expect(schema.parse(sample)).toEqual(sample);
+  });
+
+  it("level parses and expands its rows to tiles", () => {
+    const parsed = LevelDefSchema.parse(level);
+    expect(parsed.map).toEqual({ width: 2, height: 2, tiles: ["sand", "rock", "glint", "sand"] });
+    expect(parsed.storms).toEqual(level.storms);
+  });
 
   it("accepts a generated map", () => {
     const map = { width: 64, height: 64, generator: "dunes", seed: 7 };
@@ -193,6 +212,7 @@ const numberPaths: [string, z.ZodType, object, string[]][] = [
   ["faction.modifiers", FactionDefSchema, faction, at("modifiers", "harvestRate")],
   ["storm.warnTicks", StormDefSchema, storm, at("warnTicks")],
   ["storm.startTick", StormDefSchema, storm, at("startTick")],
+  ["storm.durationTicks", StormDefSchema, storm, at("durationTicks")],
   ["storm.dir", StormDefSchema, storm, at("dir")],
   ["storm.speed", StormDefSchema, storm, at("speed")],
   ["storm.width", StormDefSchema, storm, at("width")],

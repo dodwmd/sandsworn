@@ -150,3 +150,40 @@ describe("levels", () => {
     ).toEqual([`levels[0].${path}: (99,99) is outside the map`]);
   });
 });
+
+describe("starting slabs", () => {
+  it("accepts a slab on rock", () => {
+    const data = validData();
+    patch(data.levels, 0, { startingSlabs: [{ x: 0, y: 0, w: 1, h: 2 }] });
+    expect(() => loadGameData(data)).not.toThrow();
+  });
+
+  it("rejects a slab that covers sand", () => {
+    expect(
+      problemsFor((d) => {
+        patch(d.levels, 0, { startingSlabs: [{ x: 0, y: 0, w: 3, h: 1 }] });
+      }),
+    ).toEqual(["levels[0].startingSlabs[0]: slab at (0,0) 3x1 covers non-rock tile (2,0)"]);
+  });
+
+  it("rejects a slab that leaves the map", () => {
+    expect(
+      problemsFor((d) => {
+        patch(d.levels, 0, { startingSlabs: [{ x: 3, y: 2, w: 2, h: 1 }] });
+      }),
+    ).toEqual(["levels[0].startingSlabs[0]: slab at (3,2) 2x1 is outside the map"]);
+  });
+
+  it("reports each bad slab by index", () => {
+    expect(
+      problemsFor((d) => {
+        patch(d.levels, 0, {
+          startingSlabs: [
+            { x: 0, y: 0, w: 1, h: 1 },
+            { x: 2, y: 0, w: 1, h: 1 },
+          ],
+        });
+      }),
+    ).toEqual(["levels[0].startingSlabs[1]: slab at (2,0) 1x1 covers non-rock tile (2,0)"]);
+  });
+});

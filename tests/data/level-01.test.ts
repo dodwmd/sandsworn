@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { enemyBuildOrder, enemyWaves } from "../../src/data/enemyPlan";
 import { LevelDefSchema, type FactionDef, type LevelDef } from "../../src/data/schema";
 import { findFranchiseTerms } from "./franchiseTerms";
 import factionData from "../../src/data/factions.json";
@@ -108,9 +109,9 @@ function islandAreas(): number[] {
     .map((region) => region.size);
 }
 
-function enemyFaction(): FactionDef {
-  const found = factions.find((f) => f.id === level.enemy.faction);
-  if (found === undefined) throw new Error(`unknown enemy faction ${level.enemy.faction}`);
+function house(id: string): FactionDef {
+  const found = factions.find((f) => f.id === id);
+  if (found === undefined) throw new Error(`unknown faction ${id}`);
   return found;
 }
 
@@ -201,14 +202,44 @@ describe("level-01 glint", () => {
   });
 });
 
-describe("level-01 enemy", () => {
-  it("plays a house that exists", () => {
-    expect(factions.map((f) => f.id)).toContain(level.enemy.faction);
+describe("level-01 starting slabs", () => {
+  it("covers a 6x6 patch of rock around each start", () => {
+    for (const start of [level.playerStart, level.enemy.start]) {
+      const covering = level.startingSlabs.find(
+        (slab) =>
+          start.x >= slab.x &&
+          start.x < slab.x + slab.w &&
+          start.y >= slab.y &&
+          start.y < slab.y + slab.h,
+      );
+      expect(covering, `slab for start ${label(start)}`).toBeDefined();
+      expect([covering?.w, covering?.h]).toEqual([BASE_PATCH_SIZE, BASE_PATCH_SIZE]);
+    }
   });
 
-  it("builds only structures its house can build", () => {
-    expect(level.enemy.buildOrder.length).toBeGreaterThan(0);
-    for (const id of level.enemy.buildOrder) expect(enemyFaction().structures).toContain(id);
+  it("sits on rock only", () => {
+    for (const slab of level.startingSlabs) {
+      for (let y = slab.y; y < slab.y + slab.h; y++) {
+        for (let x = slab.x; x < slab.x + slab.w; x++) {
+          expect(terrainAt({ x, y }), `slab tile ${label({ x, y })}`).toBe("rock");
+        }
+      }
+    }
+  });
+});
+
+describe("level-01 enemy", () => {
+  const houses = factions.map((f) => f.id);
+
+  it("plays the house the player did not pick", () => {
+    expect(level.enemy.faction).toBe("opposite");
+    expect(houses).toHaveLength(2);
+  });
+
+  it.each(houses)("builds only structures house %s can build", (id) => {
+    const order = enemyBuildOrder(level, id);
+    expect(order.length).toBeGreaterThan(0);
+    for (const structure of order) expect(house(id).structures).toContain(structure);
   });
 
   it("sets a wave grace of whole ticks", () => {
@@ -224,17 +255,22 @@ describe("level-01 enemy", () => {
     expect(waveGraceTicks).toBeLessThan(Math.min(...gaps));
   });
 
-  it("sends waves of units its house can train, rising in time and size", () => {
-    const { waves } = level.enemy;
+  it.each(houses)("sends house %s waves of units it can train, rising in time and size", (id) => {
+    const waves = enemyWaves(level, id);
     expect(waves.length).toBeGreaterThanOrEqual(2);
     waves.forEach((wave, i) => {
       expect(wave.units.length).toBeGreaterThan(0);
-      for (const id of wave.units) expect(enemyFaction().units).toContain(id);
+      for (const unit of wave.units) expect(house(id).units).toContain(unit);
       if (i > 0) {
         expect(wave.tick).toBeGreaterThan(waves[i - 1].tick);
         expect(wave.units.length).toBeGreaterThanOrEqual(waves[i - 1].units.length);
       }
     });
+  });
+
+  it("keeps the same wave ticks for both houses", () => {
+    const [first, second] = houses.map((id) => enemyWaves(level, id).map((w) => w.tick));
+    expect(first).toEqual(second);
   });
 });
 
@@ -267,8 +303,8 @@ describe("level-01 wyrms", () => {
 describe("level-01 setup and text", () => {
   it("starts with supplies and states both conditions", () => {
     expect(level.startingSupplies).toBeGreaterThan(0);
-    expect(level.winCondition.trim()).not.toBe("");
-    expect(level.loseCondition.trim()).not.toBe("");
+    expect(level.winCondition).toBe("destroy-all-enemy-structures");
+    expect(level.loseCondition).toBe("lose-all-player-structures");
   });
 
   it("references each level-01 story beat exactly once", () => {

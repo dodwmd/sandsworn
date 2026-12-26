@@ -72,13 +72,24 @@ export const tiles = [
   "glint",
 ];
 
+const LEGEND_CHARS: Record<string, string> = { sand: ".", rock: "#", glint: "g" };
+
+export function rowsOf(terrain: readonly string[], width: number): string[] {
+  const chars = terrain.map((t) => LEGEND_CHARS[t]);
+  return Array.from({ length: chars.length / width }, (_, y) =>
+    chars.slice(y * width, (y + 1) * width).join(""),
+  );
+}
+
 export function level(id: string, storyRefs: string[], extra: Raw = {}): Raw {
   return {
     id,
     name: `${id} name`,
-    map: { width: 4, height: 3, tiles },
+    map: { width: 4, height: 3, rows: rowsOf(tiles, 4) },
     playerStart: { x: 0, y: 0 },
     startingSupplies: 1500,
+    startingSlabs: [{ x: 0, y: 0, w: 2, h: 1 }],
+    storms: [],
     enemy: {
       faction: "ember",
       start: { x: 3, y: 2 },
@@ -87,8 +98,8 @@ export function level(id: string, storyRefs: string[], extra: Raw = {}): Raw {
     },
     glintFields: [{ x: 3, y: 2, radius: 1, amount: 4000 }],
     wyrms: { count: 2, spawn: [{ x: 2, y: 1 }], params: { hunger: 1200 } },
-    winCondition: "destroyAll",
-    loseCondition: "loseYard",
+    winCondition: "destroy-all-enemy-structures",
+    loseCondition: "lose-all-player-structures",
     storyRefs,
     ...extra,
   };
