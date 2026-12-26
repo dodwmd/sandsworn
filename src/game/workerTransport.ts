@@ -8,6 +8,15 @@ export function createWorkerTransport(): Transport {
     type: "module",
   });
   let handler: Handler = null;
+  const reportError = (message: string): void => {
+    handler?.({ data: { type: "error", message } });
+  };
+  worker.onerror = (event) => {
+    reportError(`worker error: ${event.message || "unknown"}`);
+  };
+  worker.onmessageerror = () => {
+    reportError("worker message could not be deserialised");
+  };
   return {
     postMessage: (message: ClientMessage) => {
       worker.postMessage(message);

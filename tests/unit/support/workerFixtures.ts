@@ -1,6 +1,7 @@
 import { Sim } from "../../../src/sim/tick";
 import { createWorld, spawnEntity, type Player } from "../../../src/sim/world";
 import type { InitMessage, ServerMessage, SnapshotMessage } from "../../../src/game/protocol";
+import type { Schedule } from "../../../src/worker/attach";
 import type { HostPort } from "../../../src/worker/host";
 
 const players: Player[] = [
@@ -52,6 +53,31 @@ export function fakeClock(start = 0): { now: () => number; advance: (ms: number)
       time += ms;
     },
   };
+}
+
+export interface FakeScheduler {
+  readonly schedule: Schedule;
+  readonly intervals: number[];
+  cancelled: number;
+  fire(): void;
+}
+
+export function fakeScheduler(): FakeScheduler {
+  let callback: (() => void) | undefined;
+  const scheduler: FakeScheduler = {
+    intervals: [],
+    cancelled: 0,
+    schedule: (next, intervalMs) => {
+      callback = next;
+      scheduler.intervals.push(intervalMs);
+      return () => {
+        scheduler.cancelled++;
+        callback = undefined;
+      };
+    },
+    fire: () => callback?.(),
+  };
+  return scheduler;
 }
 
 export type Column = Float32Array | Int32Array | Uint8Array | Uint16Array | Uint32Array;

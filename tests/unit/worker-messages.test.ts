@@ -77,6 +77,24 @@ describe("parseClientMessage", () => {
     expect(parseClientMessage({ ...init, factions }).ok).toBe(true);
   });
 
+  it("accepts ids of exactly 64 characters and rejects 65", () => {
+    expect(parseClientMessage({ ...init, level: "l".repeat(64) }).ok).toBe(true);
+    expect(parseClientMessage({ ...init, level: "l".repeat(65) }).ok).toBe(false);
+    expect(parseClientMessage({ ...init, factions: ["f".repeat(64)] }).ok).toBe(true);
+    expect(parseClientMessage({ ...init, factions: ["f".repeat(65)] }).ok).toBe(false);
+  });
+
+  it("rejects the whole init when one faction is invalid", () => {
+    expect(parseClientMessage({ ...init, factions: ["a", ""] }).ok).toBe(false);
+    expect(parseClientMessage({ ...init, factions: ["a", 3] }).ok).toBe(false);
+  });
+
+  it("rejects commands when only some entries are valid", () => {
+    const cmds = [{ type: "stop" }, 5];
+    expect(parseClientMessage({ type: "commands", cmds }).ok).toBe(false);
+    expect(parseClientMessage({ type: "commands", cmds: [5, { type: "stop" }] }).ok).toBe(false);
+  });
+
   it("does not throw on a throwing getter", () => {
     const hostile = {
       get type(): string {

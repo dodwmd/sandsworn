@@ -108,6 +108,69 @@ describe("SimHost", () => {
     ]);
   });
 
+  it("applies a mixed batch and ignores a player field set by the client", () => {
+    const { host, sims } = rig();
+    host.handle(initMessage);
+    host.handle({
+      type: "commands",
+      cmds: [
+        { type: "stop", unitIds: [0], player: 1 },
+        { type: "stop", unitIds: [0] },
+      ],
+    });
+    host.tick();
+    expect(sims[0]?.log.map((entry) => entry.player)).toEqual([LOCAL_PLAYER, LOCAL_PLAYER]);
+  });
+
+  it("reports a throwing system as an error, drops the sim and never steps it again", () => {
+    const { host, port, sims } = rig();
+    host.handle(initMessage);
+    host.tick();
+    let calls = 0;
+    sims[0]?.systems.push(() => {
+      calls++;
+      throw new Error("system exploded");
+    });
+    host.tick();
+    host.tick();
+    host.tick();
+    expect(errors(port)).toEqual(["step failed: system exploded"]);
+    expect(calls).toBe(1);
+    expect(port.snapshots()).toHaveLength(1);
+  });
+
+  it("reports a non-Error step failure", () => {
+    const { host, port, sims } = rig();
+    host.handle(initMessage);
+    sims[0]?.systems.push(() => {
+      throw "plain" as unknown as Error;
+    });
+    host.tick();
+    expect(errors(port)).toEqual(["step failed: plain"]);
+  });
+
+  it("recovers from a failed step on a fresh init", () => {
+    const { host, port, sims } = rig();
+    host.handle(initMessage);
+    sims[0]?.systems.push(() => {
+      throw new Error("x");
+    });
+    host.tick();
+    host.handle(initMessage);
+    host.tick();
+    expect(port.snapshots().map((s) => s.tick)).toEqual([1]);
+  });
+
+  it("passes the init seed to the factory untouched", () => {
+    const seen: number[] = [];
+    const host = new SimHost(recordingPort(), (init) => {
+      seen.push(init.seed);
+      return makeTestSim(init);
+    });
+    host.handle({ ...initMessage, seed: 424242 });
+    expect(seen).toEqual([424242]);
+  });
+
   it("rejects commands before init with an error message", () => {
     const { host, port } = rig();
     host.handle({ type: "commands", cmds: [{ type: "stop", unitIds: [0] }] });

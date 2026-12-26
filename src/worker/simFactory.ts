@@ -1,15 +1,20 @@
+import factions from "../data/factions.json";
 import level01 from "../data/levels/level-01.json";
-import { LevelDefSchema, type LevelDef } from "../data/schema";
+import { loadGameData, type GameData } from "../data/loader";
+import type { LevelDef } from "../data/schema";
+import story01 from "../data/story/level-01.json";
+import structures from "../data/structures.json";
+import units from "../data/units.json";
 import type { InitMessage } from "../game/protocol";
 import { Sim } from "../sim/tick";
 import { createWorld, type Player } from "../sim/world";
 
-const levels = new Map<string, LevelDef>(
-  [level01].map((raw) => {
-    const level = LevelDefSchema.parse(raw);
-    return [level.id, level];
-  }),
-);
+let content: GameData | undefined;
+
+function gameData(): GameData {
+  content ??= loadGameData({ factions, structures, units, levels: [level01], story: story01 });
+  return content;
+}
 
 function playersFor(init: InitMessage, level: LevelDef): Player[] {
   return init.factions.map((factionId, id) => ({
@@ -37,7 +42,10 @@ export function createSimFromLevel(init: InitMessage, level: LevelDef): Sim {
 }
 
 export function createSimFromInit(init: InitMessage): Sim {
-  const level = levels.get(init.level);
+  const data = gameData();
+  const level = data.levels.get(init.level);
   if (!level) throw new Error(`unknown level '${init.level}'`);
+  const unknown = init.factions.find((id) => !data.factions.has(id));
+  if (unknown !== undefined) throw new Error(`unknown faction '${unknown}'`);
   return createSimFromLevel(init, level);
 }

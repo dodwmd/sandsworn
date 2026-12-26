@@ -23,8 +23,7 @@ export class FixedStepLoop {
     this.accumulatedMs += elapsed * this.speed;
     const due = Math.floor(this.accumulatedMs / SIM_STEP_MS);
     const steps = Math.min(due, MAX_STEPS_PER_WAKE);
-    this.accumulatedMs =
-      due > steps ? this.accumulatedMs % SIM_STEP_MS : this.accumulatedMs - steps * SIM_STEP_MS;
+    this.accumulatedMs %= SIM_STEP_MS;
     for (let step = 0; step < steps; step++) this.onStep();
     return steps;
   }

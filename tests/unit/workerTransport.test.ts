@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkerTransport } from "../../src/game/workerTransport";
+import { SimClient } from "../../src/game/simClient";
 import type { ServerMessage } from "../../src/game/protocol";
 
 class FakeWorker {
   static readonly created: FakeWorker[] = [];
   onmessage: ((event: { data: unknown }) => void) | null = null;
+  onerror: ((event: { message: string }) => void) | null = null;
+  onmessageerror: (() => void) | null = null;
   sent: unknown[] = [];
   constructor(
     readonly url: URL,
@@ -60,5 +63,53 @@ describe("createWorkerTransport", () => {
     expect(received).toEqual([message]);
     transport.onmessage = null;
     expect(last()?.onmessage).toBeNull();
+  });
+
+  it("maps worker onerror into an error server message", () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    const transport = createWorkerTransport();
+    const received: ServerMessage[] = [];
+    transport.onmessage = (event) => received.push(event.data);
+    last()?.onerror?.({ message: "Uncaught SyntaxError" });
+    last()?.onerror?.({ message: "" });
+    expect(received).toEqual([
+      { type: "error", message: "worker error: Uncaught SyntaxError" },
+      { type: "error", message: "worker error: unknown" },
+    ]);
+  });
+
+  it("maps worker onmessageerror into an error server message", () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    const transport = createWorkerTransport();
+    const received: ServerMessage[] = [];
+    transport.onmessage = (event) => received.push(event.data);
+    last()?.onmessageerror?.();
+    expect(received).toEqual([
+      { type: "error", message: "worker message could not be deserialised" },
+    ]);
+  });
+
+  it("drops worker failures while no handler is attached", () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    createWorkerTransport();
+    expect(() => {
+      last()?.onerror?.({ message: "x" });
+      last()?.onmessageerror?.();
+    }).not.toThrow();
+  });
+
+  it("reaches SimClient.onError through the single error path", () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    const client = new SimClient(createWorkerTransport());
+    const seen: string[] = [];
+    client.onError((message) => seen.push(message));
+    last()?.onerror?.({ message: "boom" });
+    last()?.onmessageerror?.();
+    last()?.onmessage?.({ data: { type: "error", message: "host says no" } });
+    expect(seen).toEqual([
+      "worker error: boom",
+      "worker message could not be deserialised",
+      "host says no",
+    ]);
   });
 });

@@ -89,6 +89,13 @@ describe("FixedStepLoop", () => {
     expect(loop.wake()).toBe(2);
   });
 
+  it("accepts the upper speed bound of 8", () => {
+    const { loop, clock } = makeLoop();
+    loop.setSpeed(8);
+    clock.advance(SIM_STEP_MS / 8);
+    expect(loop.wake()).toBe(1);
+  });
+
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, 9])("rejects speed %s", (speed) => {
     expect(() => {
       makeLoop().loop.setSpeed(speed);

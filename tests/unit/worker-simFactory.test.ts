@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LevelDef } from "../../src/data/schema";
+import type * as LoaderModule from "../../src/data/loader";
+import { Rng } from "../../src/sim/rng";
+import { SimHost } from "../../src/worker/host";
+import { recordingPort } from "./support/workerFixtures";
 import { createSimFromInit, createSimFromLevel } from "../../src/worker/simFactory";
 
 describe("createSimFromInit", () => {
@@ -7,14 +11,14 @@ describe("createSimFromInit", () => {
     const sim = createSimFromInit({
       type: "init",
       level: "level-01",
-      factions: ["house-a", "house-b"],
+      factions: ["meridian", "tessarine"],
       seed: 5,
     });
     expect(sim.world.grid.width).toBe(96);
     expect(sim.world.grid.height).toBe(96);
     expect(sim.world.players.map((p) => [p.id, p.factionId, p.isAI])).toEqual([
-      [0, "house-a", false],
-      [1, "house-b", true],
+      [0, "meridian", false],
+      [1, "tessarine", true],
     ]);
     expect(sim.world.players[0]?.supplies).toBe(2000);
   });
@@ -47,5 +51,82 @@ describe("createSimFromInit", () => {
     expect(() =>
       createSimFromLevel({ type: "init", level: "gen", factions: ["a"], seed: 1 }, generated),
     ).toThrow("level 'gen' uses a generated map");
+  });
+});
+
+describe("createSimFromInit data checks", () => {
+  it("seeds the world rng from init.seed", () => {
+    const make = (seed: number): number =>
+      createSimFromInit({ type: "init", level: "level-01", factions: ["meridian"], seed }).world
+        .rngState;
+    expect(make(5)).toBe(new Rng(5).state);
+    expect(make(5)).not.toBe(make(0));
+  });
+
+  it("rejects a faction that the game data does not define", () => {
+    expect(() =>
+      createSimFromInit({
+        type: "init",
+        level: "level-01",
+        factions: ["meridian", "ghosts"],
+        seed: 1,
+      }),
+    ).toThrow("unknown faction 'ghosts'");
+  });
+});
+
+describe("lazy level parsing", () => {
+  afterEach(() => {
+    vi.doUnmock("../../src/data/levels/level-01.json");
+    vi.resetModules();
+  });
+
+  it("parses the game data once for many inits", async () => {
+    vi.resetModules();
+    const parse = vi.fn();
+    vi.doMock("../../src/data/loader", async (importOriginal) => {
+      const actual = await importOriginal<typeof LoaderModule>();
+      return {
+        loadGameData: (raw: unknown) => {
+          parse();
+          return actual.loadGameData(raw);
+        },
+      };
+    });
+    const factory = await import("../../src/worker/simFactory");
+    const init = { type: "init", level: "level-01", factions: ["meridian"], seed: 1 } as const;
+    factory.createSimFromInit(init);
+    factory.createSimFromInit(init);
+    vi.doUnmock("../../src/data/loader");
+    expect(parse).toHaveBeenCalledTimes(1);
+  });
+
+  it("imports cleanly with a bad level and reports the problem on init", async () => {
+    vi.resetModules();
+    vi.doMock("../../src/data/levels/level-01.json", () => ({ default: { id: "level-01" } }));
+    const factory = await import("../../src/worker/simFactory");
+    expect(() =>
+      factory.createSimFromInit({
+        type: "init",
+        level: "level-01",
+        factions: ["meridian"],
+        seed: 1,
+      }),
+    ).toThrow(/Invalid game data/);
+  });
+
+  it("surfaces a bad level as an error message through the host", async () => {
+    vi.resetModules();
+    vi.doMock("../../src/data/levels/level-01.json", () => ({ default: { id: "level-01" } }));
+    const factory = await import("../../src/worker/simFactory");
+    const port = recordingPort();
+    new SimHost(port, factory.createSimFromInit).handle({
+      type: "init",
+      level: "level-01",
+      factions: ["meridian"],
+      seed: 1,
+    });
+    expect(port.posted.map((p) => p.message.type)).toEqual(["error"]);
+    expect(JSON.stringify(port.posted[0].message)).toContain("init failed: Invalid game data");
   });
 });

@@ -1,5 +1,4 @@
 import type { GameCommand, InitMessage, ServerMessage } from "../game/protocol";
-import type { Command } from "../sim/commands";
 import type { Sim } from "../sim/tick";
 import { parseClientMessage } from "./messages";
 import { buildSnapshot } from "./snapshotMessage";
@@ -11,6 +10,9 @@ export interface HostPort {
 }
 
 export type SimFactory = (init: InitMessage) => Sim;
+
+const describe = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 export class SimHost {
   private sim: Sim | undefined;
@@ -30,10 +32,15 @@ export class SimHost {
   }
 
   tick(): void {
-    if (!this.sim) return;
-    const events = this.sim.step();
-    const { message, transfer } = buildSnapshot(this.sim, events);
-    this.port.postMessage(message, transfer);
+    const { sim } = this;
+    if (!sim) return;
+    try {
+      const { message, transfer } = buildSnapshot(sim, sim.step());
+      this.port.postMessage(message, transfer);
+    } catch (error) {
+      this.sim = undefined;
+      this.fail(`step failed: ${describe(error)}`);
+    }
   }
 
   dispose(): void {
@@ -46,7 +53,7 @@ export class SimHost {
       this.sim = this.createSim(init);
     } catch (error) {
       this.sim = undefined;
-      this.fail(`init failed: ${error instanceof Error ? error.message : String(error)}`);
+      this.fail(`init failed: ${describe(error)}`);
     }
   }
 
@@ -56,7 +63,7 @@ export class SimHost {
       this.fail("commands received before init");
       return;
     }
-    for (const command of cmds) sim.submit(command as unknown as Command, LOCAL_PLAYER);
+    for (const command of cmds) sim.submit(command, LOCAL_PLAYER);
   }
 
   private fail(message: string): void {
