@@ -1,0 +1,136 @@
+import type { PathOptions, PathResult, Point } from "../../../src/sim/pathfinding";
+import { ONE, fromInt, fsqrt } from "../../../src/sim/fixed";
+import type { Grid } from "../../../src/sim/terrain";
+
+type Walkable = (x: number, y: number) => boolean;
+
+interface OpenNode {
+  index: number;
+  score: number;
+}
+
+const DIAGONAL_COST = fsqrt(fromInt(2));
+const UNSEEN = 0x7fffffff;
+
+const DIRECTIONS: readonly (readonly [number, number])[] = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+  [-1, -1],
+];
+
+export const linearStats = { comparisons: 0 };
+
+const UNREACHABLE: PathResult = { reachable: false, steps: [] };
+
+class AStar {
+  private readonly width: number;
+  private readonly cost: Int32Array;
+  private readonly previous: Int32Array;
+  private readonly closed: Uint8Array;
+  private readonly open: OpenNode[] = [];
+
+  constructor(
+    grid: Grid,
+    private readonly goal: Point,
+    private readonly walkable: Walkable,
+  ) {
+    const size = grid.width * grid.height;
+    this.width = grid.width;
+    this.cost = new Int32Array(size).fill(UNSEEN);
+    this.previous = new Int32Array(size).fill(-1);
+    this.closed = new Uint8Array(size);
+  }
+
+  run(from: Point): PathResult {
+    const start = this.indexOf(from.x, from.y);
+    const goal = this.indexOf(this.goal.x, this.goal.y);
+    this.cost[start] = 0;
+    this.open.push({ index: start, score: this.heuristic(from.x, from.y) });
+    for (let node = this.popBest(); node; node = this.popBest()) {
+      if (this.closed[node.index] === 1) continue;
+      this.closed[node.index] = 1;
+      if (node.index === goal) return { reachable: true, steps: this.buildPath(start, goal) };
+      this.expand(node.index);
+    }
+    return UNREACHABLE;
+  }
+
+  private indexOf(x: number, y: number): number {
+    return y * this.width + x;
+  }
+
+  private heuristic(x: number, y: number): number {
+    const dx = Math.abs(x - this.goal.x);
+    const dy = Math.abs(y - this.goal.y);
+    return (dx + dy) * ONE + (DIAGONAL_COST - 2 * ONE) * Math.min(dx, dy);
+  }
+
+  private popBest(): OpenNode | undefined {
+    let best = -1;
+    for (let i = 0; i < this.open.length; i++) {
+      if (best < 0 || this.isBetter(this.open[i], this.open[best])) best = i;
+    }
+    return best < 0 ? undefined : this.open.splice(best, 1)[0];
+  }
+
+  private isBetter(a: OpenNode | undefined, b: OpenNode | undefined): boolean {
+    if (!a || !b) return false;
+    linearStats.comparisons++;
+    return a.score < b.score || (a.score === b.score && a.index < b.index);
+  }
+
+  private expand(index: number): void {
+    const cx = index % this.width;
+    const cy = Math.floor(index / this.width);
+    for (const [dx, dy] of DIRECTIONS) {
+      if (this.canStep(cx, cy, dx, dy)) this.relax(index, cx + dx, cy + dy, dx !== 0 && dy !== 0);
+    }
+  }
+
+  private canStep(cx: number, cy: number, dx: number, dy: number): boolean {
+    if (!this.walkable(cx + dx, cy + dy)) return false;
+    const diagonal = dx !== 0 && dy !== 0;
+    return !diagonal || (this.walkable(cx + dx, cy) && this.walkable(cx, cy + dy));
+  }
+
+  private relax(from: number, nx: number, ny: number, diagonal: boolean): void {
+    const next = this.indexOf(nx, ny);
+    if (this.closed[next] === 1) return;
+    const newCost = this.cost[from] + (diagonal ? DIAGONAL_COST : ONE);
+    if (newCost >= this.cost[next]) return;
+    this.cost[next] = newCost;
+    this.previous[next] = from;
+    this.open.push({ index: next, score: newCost + this.heuristic(nx, ny) });
+  }
+
+  private buildPath(start: number, goal: number): Point[] {
+    const path: Point[] = [];
+    for (let i = goal; i !== start; i = this.previous[i]) {
+      path.push({ x: i % this.width, y: Math.floor(i / this.width) });
+    }
+    return path.reverse();
+  }
+}
+
+function walkability(grid: Grid, { blocked, safeOnly }: PathOptions): Walkable {
+  return (x, y) =>
+    grid.inBounds(x, y) && (!safeOnly || grid.isSafe(x, y)) && !(blocked?.(x, y) ?? false);
+}
+
+export function findPathLinear(
+  grid: Grid,
+  from: Point,
+  to: Point,
+  options: PathOptions = {},
+): PathResult {
+  if (!grid.inBounds(from.x, from.y)) return UNREACHABLE;
+  if (from.x === to.x && from.y === to.y) return { reachable: true, steps: [] };
+  const walkable = walkability(grid, options);
+  if (!walkable(to.x, to.y)) return UNREACHABLE;
+  return new AStar(grid, to, walkable).run(from);
+}

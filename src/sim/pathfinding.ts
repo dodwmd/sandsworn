@@ -1,4 +1,5 @@
 import { ONE, fromInt, fsqrt } from "./fixed";
+import { NodeHeap } from "./nodeHeap";
 import type { Grid } from "./terrain";
 
 export interface Point {
@@ -17,11 +18,6 @@ export interface PathOptions {
 }
 
 type Walkable = (x: number, y: number) => boolean;
-
-interface OpenNode {
-  index: number;
-  score: number;
-}
 
 const DIAGONAL_COST = fsqrt(fromInt(2));
 const UNSEEN = 0x7fffffff;
@@ -44,7 +40,7 @@ class AStar {
   private readonly cost: Int32Array;
   private readonly previous: Int32Array;
   private readonly closed: Uint8Array;
-  private readonly open: OpenNode[] = [];
+  private readonly open = new NodeHeap();
 
   constructor(
     grid: Grid,
@@ -62,12 +58,13 @@ class AStar {
     const start = this.indexOf(from.x, from.y);
     const goal = this.indexOf(this.goal.x, this.goal.y);
     this.cost[start] = 0;
-    this.open.push({ index: start, score: this.heuristic(from.x, from.y) });
-    for (let node = this.popBest(); node; node = this.popBest()) {
-      if (this.closed[node.index] === 1) continue;
-      this.closed[node.index] = 1;
-      if (node.index === goal) return { reachable: true, steps: this.buildPath(start, goal) };
-      this.expand(node.index);
+    this.open.push(start, this.heuristic(from.x, from.y));
+    while (!this.open.isEmpty()) {
+      const current = this.open.pop();
+      if (this.closed[current] === 1) continue;
+      this.closed[current] = 1;
+      if (current === goal) return { reachable: true, steps: this.buildPath(start, goal) };
+      this.expand(current);
     }
     return UNREACHABLE;
   }
@@ -80,19 +77,6 @@ class AStar {
     const dx = Math.abs(x - this.goal.x);
     const dy = Math.abs(y - this.goal.y);
     return (dx + dy) * ONE + (DIAGONAL_COST - 2 * ONE) * Math.min(dx, dy);
-  }
-
-  private popBest(): OpenNode | undefined {
-    let best = -1;
-    for (let i = 0; i < this.open.length; i++) {
-      if (best < 0 || this.isBetter(this.open[i], this.open[best])) best = i;
-    }
-    return best < 0 ? undefined : this.open.splice(best, 1)[0];
-  }
-
-  private isBetter(a: OpenNode | undefined, b: OpenNode | undefined): boolean {
-    if (!a || !b) return false;
-    return a.score < b.score || (a.score === b.score && a.index < b.index);
   }
 
   private expand(index: number): void {
@@ -116,7 +100,7 @@ class AStar {
     if (newCost >= this.cost[next]) return;
     this.cost[next] = newCost;
     this.previous[next] = from;
-    this.open.push({ index: next, score: newCost + this.heuristic(nx, ny) });
+    this.open.push(next, newCost + this.heuristic(nx, ny));
   }
 
   private buildPath(start: number, goal: number): Point[] {
