@@ -8,10 +8,12 @@ export interface EngineHarness {
   stopLoop: MockInstance<NullEngine["stopRenderLoop"]>;
 }
 
-export function engineHarness(deltaMs = 100): EngineHarness {
+export function engineHarness(): EngineHarness {
   const engine = new NullEngine();
   const frames = new Set<() => void>();
-  vi.spyOn(engine, "getDeltaTime").mockReturnValue(deltaMs);
+  vi.spyOn(engine, "getDeltaTime").mockImplementation(() => {
+    throw new Error("the render loop owns the frame clock; do not read engine.getDeltaTime()");
+  });
   const runLoop = vi.spyOn(engine, "runRenderLoop").mockImplementation((fn) => {
     frames.add(fn);
   });

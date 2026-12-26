@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startBattleView } from "../../src/game/battleView";
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
 
 const WIDTH = 6;
@@ -20,6 +21,11 @@ function start(): { harness: EngineHarness; stop: () => void; canvas: HTMLCanvas
   const canvas = document.createElement("canvas");
   document.body.append(canvas);
   return { harness, canvas, stop: startBattleView(harness.engine, canvas, terrain, onFrameError) };
+}
+
+function cameraTargetZ(harness: EngineHarness): number | undefined {
+  const camera = harness.engine.scenes[0].activeCamera;
+  return camera instanceof ArcRotateCamera ? camera.target.z : undefined;
 }
 
 function press(code: string): void {
@@ -43,10 +49,13 @@ describe("startBattleView", () => {
 
   it("moves the camera when a pan key is held and a frame renders", () => {
     const { harness } = start();
-    const before = harness.engine.scenes[0].activeCamera?.position.z;
+    let ms = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => (ms += 50));
+    const before = cameraTargetZ(harness);
     press("KeyW");
     harness.frame();
-    expect(harness.engine.scenes[0].activeCamera?.position.z).not.toBe(before);
+    harness.frame();
+    expect(cameraTargetZ(harness)).not.toBe(before);
   });
 
   it("stops the loop, disposes the scene and unbinds input on stop", () => {

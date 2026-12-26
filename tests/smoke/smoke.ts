@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { launch } from "./browser.ts";
 import { connect, type Cdp } from "./cdp.ts";
+import { cameraProblems } from "./input.ts";
 import { serve } from "./staticServer.ts";
 
 const SETTLE_MS = 3000;
@@ -89,21 +90,24 @@ async function run(): Promise<string[]> {
     const problems = collectProblems(page);
     const screen = await playThrough(page, site.url);
     if (screen) problems.push(screen);
+    else problems.push(...(await cameraProblems(page)));
     const shotPath = process.env.SMOKE_SCREENSHOT;
     if (shotPath) await saveScreenshot(page, shotPath);
     page.close();
     return problems;
   } finally {
-    browser.close();
+    await browser.close();
     site.close();
   }
 }
 
-const problems = await run();
+const problems = await run().catch((error: unknown) => [
+  `smoke could not run: ${error instanceof Error ? error.message : String(error)}`,
+]);
 if (problems.length > 0) {
   process.stderr.write(`smoke FAILED\n${problems.join("\n")}\n`);
   process.exit(1);
 }
 process.stdout.write(
-  "smoke passed: title -> house -> briefing -> battle rendered with no errors\n",
+  "smoke passed: title -> house -> briefing -> battle rendered, pan key and wheel zoom moved the view, no errors\n",
 );

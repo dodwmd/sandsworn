@@ -20,11 +20,14 @@ export interface Bootstrap {
   dispose: Dispose;
 }
 
+const STARTUP_HEADING = "Sandsworn could not start";
+const RUNTIME_HEADING = "Sandsworn stopped unexpectedly";
+
 const describe = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 function failed(root: HTMLElement, summary: string, error: unknown): Bootstrap {
-  const dismiss = showError(root, `${summary}: ${describe(error)}`);
+  const dismiss = showError(root, STARTUP_HEADING, `${summary}: ${describe(error)}`);
   return { dispatch: () => undefined, dispose: dismiss };
 }
 
@@ -66,9 +69,8 @@ function run(deps: BootstrapDeps, data: GameData, engine: AbstractEngine): Boots
     engine.dispose();
   };
   function fail(error: unknown): void {
-    if (dismissError) return;
+    dismissError = showError(root, RUNTIME_HEADING, `Something went wrong: ${describe(error)}`);
     host.end();
-    dismissError = showError(root, `Something went wrong: ${describe(error)}`);
   }
   let app: App;
   try {

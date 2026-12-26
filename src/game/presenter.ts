@@ -40,7 +40,6 @@ function present(root: HTMLElement, data: GameData, dispatch: Dispatch, state: A
         dispatch({ type: "begin" });
       });
     case "battle":
-      root.replaceChildren();
       return () => undefined;
     case "debrief": {
       const beat = findBeat(data, debriefKind(state.outcome), state.levelId, state.houseId);

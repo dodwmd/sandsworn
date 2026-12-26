@@ -36,6 +36,12 @@ function enterBattle(): void {
   click("Continue");
 }
 
+function failNextFrame(): void {
+  vi.spyOn(harness.engine.scenes[0], "render").mockImplementation(() => {
+    throw new Error("frame failed");
+  });
+}
+
 beforeEach(() => {
   document.body.replaceChildren();
   root = document.createElement("div");
@@ -140,13 +146,51 @@ describe("bootstrap", () => {
   it("stops the loop and shows an error when a frame throws", () => {
     launch();
     enterBattle();
-    vi.spyOn(harness.engine, "getDeltaTime").mockImplementation(() => {
-      throw new Error("frame failed");
-    });
+    failNextFrame();
     harness.frame();
     expect(root.querySelector('[role="alert"]')?.textContent).toContain("frame failed");
     expect(harness.stopLoop).toHaveBeenCalledTimes(1);
     expect(harness.engine.scenes).toHaveLength(0);
+  });
+
+  it("titles a mid-battle failure as a runtime failure, not a start-up failure", () => {
+    launch();
+    enterBattle();
+    failNextFrame();
+    harness.frame();
+    expect(root.querySelector("h1")?.textContent).toBe("Sandsworn stopped unexpectedly");
+  });
+
+  it("titles a start-up failure as such", () => {
+    started = bootstrap({ canvas, root, raw: {}, createEngine: () => harness.engine });
+    expect(root.querySelector("h1")?.textContent).toBe("Sandsworn could not start");
+  });
+
+  it("still shows the error screen when ending the battle throws", () => {
+    launch();
+    enterBattle();
+    const scene = harness.engine.scenes[0];
+    vi.spyOn(scene, "render").mockImplementation(() => {
+      throw new Error("frame failed");
+    });
+    const sceneDispose = vi.spyOn(scene, "dispose").mockImplementation(() => {
+      throw new Error("dispose failed");
+    });
+    expect(() => {
+      harness.frame();
+    }).toThrow("dispose failed");
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain("frame failed");
+    sceneDispose.mockRestore();
+  });
+
+  it("removes the runtime error screen when disposed after a failure", () => {
+    const { dispose } = launch();
+    enterBattle();
+    failNextFrame();
+    harness.frame();
+    dispose();
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(root.children).toHaveLength(0);
   });
 
   it("shows an error and releases the engine when the app cannot be constructed", () => {

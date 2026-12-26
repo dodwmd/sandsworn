@@ -1,22 +1,27 @@
 import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 import type { Scene } from "@babylonjs/core/scene";
+import { createFrameClock, monotonicNow, type NowMs } from "./frameClock";
 
-type LoopEngine = Pick<AbstractEngine, "runRenderLoop" | "stopRenderLoop" | "getDeltaTime">;
+type LoopEngine = Pick<AbstractEngine, "runRenderLoop" | "stopRenderLoop">;
 
-const MS_PER_SECOND = 1000;
+export interface FrameHandlers {
+  readonly onFrame: (deltaSeconds: number) => void;
+  readonly onError: (error: unknown) => void;
+}
 
 export function startRenderLoop(
   engine: LoopEngine,
   scene: Scene,
-  onFrame: (deltaSeconds: number) => void,
-  onError: (error: unknown) => void,
+  handlers: FrameHandlers,
+  now: NowMs = monotonicNow,
 ): () => void {
+  const tick = createFrameClock(now);
   const frame = (): void => {
     try {
-      onFrame(engine.getDeltaTime() / MS_PER_SECOND);
+      handlers.onFrame(tick());
       scene.render();
     } catch (error) {
-      onError(error);
+      handlers.onError(error);
     }
   };
   engine.runRenderLoop(frame);

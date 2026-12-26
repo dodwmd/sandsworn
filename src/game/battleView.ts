@@ -4,8 +4,6 @@ import { createGameScene } from "../render/scene";
 import type { Dispose } from "../ui/dom";
 import type { LevelTerrain } from "./levelTerrain";
 
-const NO_FRAME_WORK = (): void => undefined;
-
 export function startBattleView(
   engine: AbstractEngine,
   canvas: HTMLCanvasElement,
@@ -15,7 +13,10 @@ export function startBattleView(
   const game = createGameScene({ engine, canvas, ...level });
   let stopLoop: Dispose;
   try {
-    stopLoop = startRenderLoop(engine, game.scene, NO_FRAME_WORK, onFrameError);
+    stopLoop = startRenderLoop(engine, game.scene, {
+      onFrame: game.step,
+      onError: onFrameError,
+    });
   } catch (error) {
     game.dispose();
     throw error;
