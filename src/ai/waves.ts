@@ -42,8 +42,8 @@ interface WaveState {
 function currentWave(config: EnemyConfig, memory: AiMemory): WaveState {
   if (!isNonNegativeSafeInteger(memory.launchedWaves)) return { memory, wave: undefined };
   const groups = waveGroups(config);
-  let index = memory.launchedWaves;
-  while (groups.at(index)?.units.length === 0) index += 1;
+  const found = groups.findIndex((g, i) => i >= memory.launchedWaves && g.units.length > 0);
+  const index = found < 0 ? Math.max(groups.length, memory.launchedWaves) : found;
   const wave = groups.at(index);
   const settled = index === memory.launchedWaves ? memory : { launchedWaves: index };
   return { memory: settled, wave };

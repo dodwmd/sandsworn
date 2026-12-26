@@ -5,6 +5,12 @@ import { built, config, pending, snapshot, unit, plan as planFrom } from "./supp
 const ALL_WAVES_LAUNCHED = { launchedWaves: 2 };
 const plan: typeof planFrom = (snap, cfg, tick) => planFrom(snap, cfg, tick, ALL_WAVES_LAUNCHED);
 
+function moveToIndex(units: EnemyConfig["units"], id: string, index: number): EnemyConfig["units"] {
+  const rest = units.filter((u) => u.id !== id);
+  const moved = units.filter((u) => u.id === id);
+  return [...rest.slice(0, index), ...moved, ...rest.slice(index)];
+}
+
 describe("harvesters", () => {
   const AFTER_WAVES = 5000;
   const economy = built("power", "refinery", "barracks", "factory");
@@ -123,10 +129,13 @@ describe("harvesters", () => {
     ]);
   });
 
-  describe("with a harvester whose id differs from its class", () => {
+  describe.each([0, 1])("with a renamed harvester at index %i and another unit last", (index) => {
+    const renamed = config.units.map((u) =>
+      u.class === "harvester" ? { ...u, id: "sand-hauler" } : u,
+    );
     const hauler: EnemyConfig = {
       ...config,
-      units: config.units.map((u) => (u.class === "harvester" ? { ...u, id: "sand-hauler" } : u)),
+      units: moveToIndex(renamed, "sand-hauler", index),
       structures: config.structures.map((s) =>
         s.id === "factory" ? { ...s, produces: ["scout-buggy", "sand-hauler"] } : s,
       ),

@@ -80,6 +80,23 @@ describe("empty wave groups", () => {
     expect(run.memory).toEqual({ launchedWaves: 1 });
   });
 
+  it("skips two empty groups back to back in one call", () => {
+    const double: EnemyConfig = {
+      ...config,
+      waves: [
+        { tick: 100, units: [] },
+        { tick: 150, units: [] },
+        { tick: 200, units: ["infantry"] },
+      ],
+    };
+    const snap = snapshot({ structures: economy, units: [harvester, unit(41, "infantry")] });
+    const run = planEnemyCommands(snap, double, 200, EMPTY_AI_MEMORY);
+    expect(run.commands.filter((c) => c.type === "attackMove").map((c) => c.unitIds)).toEqual([
+      [41],
+    ]);
+    expect(run.memory).toEqual({ launchedWaves: 3 });
+  });
+
   it("skips an empty group between waves and after the last", () => {
     const middle: EnemyConfig = {
       ...config,
