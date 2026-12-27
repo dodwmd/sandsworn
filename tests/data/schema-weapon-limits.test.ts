@@ -7,7 +7,8 @@ import {
   MAX_WEAPON_COOLDOWN,
   MAX_WEAPON_RANGE,
 } from "../../src/data/limits";
-import { StructureDefSchema, UnitDefSchema } from "../../src/data/schema";
+import { LevelDefSchema, StructureDefSchema, UnitDefSchema } from "../../src/data/schema";
+import { level } from "./loaderFixtures";
 import { fromInt } from "../../src/sim/fixed";
 
 const unit = units[0];
@@ -43,5 +44,18 @@ describe("fixed-point query bounds", () => {
 
   it("keeps the cooldown inside an Int32Array slot", () => {
     expect(MAX_WEAPON_COOLDOWN).toBeLessThan(2 ** 31);
+  });
+});
+
+describe.each(["width", "height"])("generated map %s ceiling", (side) => {
+  const parse = (size: number): boolean =>
+    LevelDefSchema.safeParse({
+      ...level("l1", []),
+      map: { width: 8, height: 8, generator: "dunes", seed: 1, [side]: size },
+    }).success;
+
+  it("accepts the ceiling and rejects one above", () => {
+    expect(parse(MAX_MAP_SIDE)).toBe(true);
+    expect(parse(MAX_MAP_SIDE + 1)).toBe(false);
   });
 });

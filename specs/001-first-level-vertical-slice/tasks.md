@@ -47,7 +47,7 @@
 - [x] T030 [US1] Implement `src/sim/orders.ts`, `avoidance.ts` (with `movement.ts`, `goals.ts`, `deadlock.ts`, `orderState.ts`, `pathStore.ts`, `unitSpeeds.ts`, `footprints.ts`)
 - [ ] T031 [US1] Implement `src/sim/economy.ts`
 - [x] T032 [US1] Implement `src/sim/production.ts`, `power.ts` (cite data-model.md `StructureDef.power`, `UnitDef.producedBy`)
-- [x] T033 [US1] Implement `src/sim/combat.ts` (with `combatTable.ts`, `combatReach.ts`, `battle.ts`; damage rounding in `damage.ts`, issue #24; attack pursuit tracked in #196)
+- [x] T033 [US1] Implement `src/sim/combat.ts` (with `combatTable.ts`, `combatReach.ts`, `targetSearch.ts`, `battle.ts`; damage rounding in `damage.ts`, issue #24; attack pursuit tracked in #196)
 - [x] T034 [US1] Implement `src/sim/victory.ts` (issue #24)
 - [x] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start)
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
