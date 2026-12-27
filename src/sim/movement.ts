@@ -1,6 +1,7 @@
 import { Occupancy, stepOrigin } from "./avoidance";
 import { BlockPolicy, Verdict } from "./blocking";
 import { ONE, fmul, fromInt, fsqrt, toInt } from "./fixed";
+import type { FlierLookup } from "./fliers";
 import type { Footprint } from "./footprints";
 import { NEAREST_FREE_RADIUS } from "./goals";
 import { findNearestFree } from "./nearestFree";
@@ -22,11 +23,13 @@ class Mover {
     private readonly world: World,
     private readonly occupancy: Occupancy,
     private readonly speeds: Int32Array,
+    private readonly isFlier: FlierLookup,
   ) {
     this.policy = new BlockPolicy(world, occupancy);
   }
 
   update(id: number): void {
+    if (this.isFlier(this.world.store.def[id])) return;
     const speed = this.speedOf(id);
     if (speed === 0) this.settleImmobile(id);
     else this.run(id, speed);
@@ -157,9 +160,10 @@ class Mover {
 function createMovementSystem(
   speeds: Int32Array,
   footprints: readonly Footprint[],
+  isFlier: FlierLookup,
 ): (world: World) => void {
   return (world) => {
-    const mover = new Mover(world, Occupancy.from(world, footprints), speeds);
+    const mover = new Mover(world, Occupancy.from(world, footprints, isFlier), speeds, isFlier);
     for (const id of world.store.alive()) mover.update(id);
   };
 }
@@ -168,10 +172,11 @@ export function installMovement(
   sim: Sim,
   speeds: Int32Array,
   footprints: readonly Footprint[],
+  isFlier: FlierLookup,
 ): void {
-  sim.systems.push(createMovementSystem(speeds, footprints));
+  sim.systems.push(createMovementSystem(speeds, footprints, isFlier));
   sim.handlers.push((world, _player, command) => {
-    applyOrder(world, command, footprints);
+    applyOrder(world, command, { footprints, isFlier });
     return null;
   });
 }

@@ -1,5 +1,6 @@
 import type { Report } from "./gameData";
 import type { LevelDef } from "./schema";
+import { checkWyrms } from "./wyrmChecks";
 
 type TiledLevel = LevelDef & { map: { tiles: string[]; width: number; height: number } };
 interface Slab extends Point {
@@ -78,6 +79,7 @@ function checkTiledLevel(level: TiledLevel, path: string, report: Report): void 
   const where = `${path} '${level.id}'`;
   checkPlayerStart(level, where, report);
   checkPointsInMap(level, path, report);
+  checkWyrms(level.wyrms, level.map, path, report);
   level.startingSlabs.forEach((slab, i) => {
     checkSlab(level.map, slab, `${path}.startingSlabs[${String(i)}]`, report);
   });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { GameData } from "../../src/data/loader";
 import type { LevelDef } from "../../src/data/schema";
 import { EntityKind } from "../../src/sim/defs";
 import { fromInt } from "../../src/sim/fixed";
@@ -22,6 +23,11 @@ function withWyrms(count: number, spawn = SPAWN): LevelDef {
 
 function build(level: LevelDef, seed = 9): World {
   return createLevelWorld(data, level, { seed, factions: HOUSES });
+}
+
+function withoutWormUnits(): GameData {
+  const units = new Map([...data.units].filter(([, unit]) => unit.class !== "worm"));
+  return { ...data, units };
 }
 
 function wyrmsOf(world: World): number[] {
@@ -84,11 +90,18 @@ describe("createLevelWorld wyrms", () => {
     expect(() => build(withWyrms(5))).toThrow(/5 wyrms but 4 spawn points/);
   });
 
-  it.each([
-    { x: 24, y: 3 },
-    { x: 3, y: 16 },
-  ])("rejects the spawn point $x,$y outside the map", (point) => {
-    expect(() => build(withWyrms(1, [point]))).toThrow(`${String(point.x)},${String(point.y)}`);
+  it("rejects a level that has wyrms but no worm unit is defined", () => {
+    expect(() =>
+      createLevelWorld(withoutWormUnits(), withWyrms(1), { seed: 9, factions: HOUSES }),
+    ).toThrow("no worm unit is defined");
+  });
+
+  it("needs no worm unit when the level has no wyrms", () => {
+    const world = createLevelWorld(withoutWormUnits(), withWyrms(0, []), {
+      seed: 9,
+      factions: HOUSES,
+    });
+    expect(wyrmsOf(world)).toHaveLength(0);
   });
 });
 

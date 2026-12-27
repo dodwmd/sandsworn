@@ -195,3 +195,40 @@ describe("starting slabs", () => {
     ).toEqual(["levels[0].startingSlabs[1]: slab at (2,0) 1x1 covers non-rock tile (2,0)"]);
   });
 });
+
+describe("wyrm spawn checks", () => {
+  const withWyrms = (count: number, spawn: { x: number; y: number }[]) => (d: RawData) => {
+    patch(d.levels, 0, { wyrms: { count, spawn, params: { warningRange: 12000 } } });
+  };
+  const sand = { x: 2, y: 1 };
+  const otherSand = { x: 1, y: 1 };
+
+  it("accepts a count equal to the number of distinct sand spawn points", () => {
+    expect(problemsFor(withWyrms(2, [sand, otherSand]))).toEqual([]);
+  });
+
+  it("accepts no wyrms and no spawn points", () => {
+    expect(problemsFor(withWyrms(0, []))).toEqual([]);
+  });
+
+  it("rejects a count above the number of spawn points", () => {
+    expect(problemsFor(withWyrms(3, [sand, otherSand]))).toEqual([
+      "levels[0].wyrms: count 3 exceeds 2 spawn points",
+    ]);
+  });
+
+  it.each([
+    ["rock", { x: 0, y: 1 }],
+    ["glint", { x: 3, y: 1 }],
+  ])("rejects a spawn point on %s", (_terrain, point) => {
+    expect(problemsFor(withWyrms(1, [sand, point]))).toEqual([
+      `levels[0].wyrms.spawn[1]: (${String(point.x)},${String(point.y)}) is not sand`,
+    ]);
+  });
+
+  it("rejects a repeated spawn point and names the first one", () => {
+    expect(problemsFor(withWyrms(1, [otherSand, sand, { ...sand }]))).toEqual([
+      "levels[0].wyrms.spawn[2]: (2,1) repeats spawn[1]",
+    ]);
+  });
+});

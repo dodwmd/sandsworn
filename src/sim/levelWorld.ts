@@ -4,7 +4,7 @@ import type { FactionDef, LevelDef } from "../data/schema";
 import { createDefLookup, type DefLookup } from "./defs";
 import { canPlaceSlab } from "./placement";
 import { trySpawnStructure } from "./structureSpawn";
-import { spawnWyrms } from "./wyrmSpawn";
+import { spawnLevelWyrms, type DefSource } from "./wyrmSpawn";
 import { createWorld, type Player, type World } from "./world";
 
 export interface LevelInit {
@@ -94,24 +94,12 @@ function spawnYard(world: World, defs: DefLookup, { seat, yard, at }: YardSite):
   }
 }
 
-function spawnStartingYards(world: World, data: GameData, level: LevelDef): void {
-  const defs = createDefLookup(data);
+function spawnStartingYards(world: World, source: DefSource, level: LevelDef): void {
+  const { data, defs } = source;
   const starts = [level.playerStart, level.enemy.start];
   world.players.forEach((seat, index) => {
     spawnYard(world, defs, { seat, yard: yardOf(data, defs, seat.factionId), at: starts[index] });
   });
-}
-
-function wyrmEntryOf(data: GameData, defs: DefLookup): NonNullable<ReturnType<DefLookup["unit"]>> {
-  const found = [...data.units.values()].find((unit) => unit.class === "worm");
-  const entry = found && defs.unit(found.id);
-  if (!entry) throw new Error("no worm unit is defined");
-  return entry;
-}
-
-function spawnLevelWyrms(world: World, data: GameData, level: LevelDef): void {
-  if (level.wyrms.count === 0) return;
-  spawnWyrms(world, wyrmEntryOf(data, createDefLookup(data)), level.wyrms);
 }
 
 export function createLevelWorld(data: GameData, level: LevelDef, init: LevelInit): World {
@@ -126,7 +114,8 @@ export function createLevelWorld(data: GameData, level: LevelDef, init: LevelIni
     tiles: map.tiles,
   });
   for (const slab of level.startingSlabs) laySlab(world, slab);
-  spawnStartingYards(world, data, level);
-  spawnLevelWyrms(world, data, level);
+  const source = { data, defs: createDefLookup(data) };
+  spawnStartingYards(world, source, level);
+  spawnLevelWyrms(world, level.wyrms, source);
   return world;
 }

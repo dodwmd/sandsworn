@@ -10,16 +10,12 @@ import { spawnEntity } from "../../src/sim/world";
 import { SimHost } from "../../src/worker/host";
 import type { Sim } from "../../src/sim/tick";
 import { warningsForAssetAt, withWarningRange } from "./support/warningScenario";
-import { requireLevel } from "./support/shippedData";
+import { requireLevel, withoutWyrms } from "./support/shippedData";
 import { recordingPort } from "./support/workerFixtures";
 import { createSimFromInit, createSimFromLevel } from "../../src/worker/simFactory";
 
 function shippedLevel(): LevelDef {
   return requireLevel(loadGameData(rawGameContent), "level-01");
-}
-
-function withoutWyrms(level: LevelDef): LevelDef {
-  return { ...level, wyrms: { ...level.wyrms, count: 0, spawn: [] } };
 }
 
 describe("createSimFromInit", () => {
