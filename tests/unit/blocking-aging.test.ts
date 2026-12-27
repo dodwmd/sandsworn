@@ -160,3 +160,21 @@ describe("aging: a unit that has waited longest is served first", () => {
     });
   });
 });
+
+describe("the blocked count only runs behind a stalled chain", () => {
+  it("does not count while the unit in front is halfway through a step", () => {
+    const setup = pair();
+    setup.sim.world.store.stepping[setup.ahead] = 1;
+    const policy = new BlockPolicy(setup.sim.world, Occupancy.from(setup.sim.world, [], NO_FLIERS));
+    for (let tick = 0; tick < 10; tick++) policy.resolve(setup.mover, { x: 4, y: 5 });
+    expect(setup.sim.world.store.blockedTicks[setup.mover]).toBe(0);
+    expect(setup.sim.world.store.waitedTicks[setup.mover]).toBe(10);
+  });
+
+  it("counts behind a parked unit", () => {
+    const setup = pair();
+    setup.sim.world.store.order[setup.ahead] = 0;
+    blockFor(setup, 2);
+    expect(setup.sim.world.store.blockedTicks[setup.mover]).toBe(2);
+  });
+});
