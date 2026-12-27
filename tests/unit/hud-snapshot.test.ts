@@ -15,7 +15,13 @@ import {
 } from "./support/productionFixture";
 import { recordingPort } from "./support/workerFixtures";
 
-const handleOf = ({ id, producer, kind, def, ready }: HudQueueEntry) => ({
+const handleOf = ({
+  id,
+  producer,
+  kind,
+  def,
+  ready,
+}: HudQueueEntry): Omit<HudQueueEntry, "progress"> => ({
   id,
   producer,
   kind,
