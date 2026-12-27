@@ -1,6 +1,6 @@
 import { rawGameContent } from "../../../src/data/content";
 import multipliersJson from "../../../src/data/damageMultipliers.json";
-import { loadDamageMultipliers } from "../../../src/data/damageMultipliers";
+import { loadDamageMultipliers, type DamageMultipliers } from "../../../src/data/damageMultipliers";
 import { loadGameData, type GameData } from "../../../src/data/loader";
 import type { WeaponDef } from "../../../src/data/schema";
 import { installCombat } from "../../../src/sim/combat";
@@ -41,10 +41,11 @@ export interface CombatRig {
 export function combatRig(
   gameData: GameData = data,
   players: readonly Player[] = PLAYERS,
+  damageTable: DamageMultipliers = multipliers,
 ): CombatRig {
   const sim = new Sim(createWorld({ width: 32, height: 32, seed: 7, players }));
   installMovement(sim, defSpeedTable(gameData, defs), footprintTable(gameData, defs));
-  installCombat(sim, combatTable(gameData, multipliers));
+  installCombat(sim, combatTable(gameData, damageTable));
   installVictory(sim);
   return {
     sim,
