@@ -39,18 +39,6 @@ export class ReachView {
     return holder !== undefined && holder !== id;
   }
 
-  isOpenFor(id: number, tile: Point): boolean {
-    const { grid } = this.world;
-    const labels = this.labels("structures");
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const open = grid.inBounds(tile.x + dx, tile.y + dy);
-        if (!open || labels[grid.idx(tile.x + dx, tile.y + dy)] < 0) return false;
-      }
-    }
-    return !this.isOccupiedByOther(id, tile);
-  }
-
   private standing(): Map<number, number> {
     if (this.standingAt) return this.standingAt;
     const { grid, store } = this.world;

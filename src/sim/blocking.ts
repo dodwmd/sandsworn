@@ -26,12 +26,18 @@ export class BlockPolicy {
 
   resolve(id: number, obstacle: Point): number {
     const owner = this.occupancy.ownerAt(obstacle.x, obstacle.y);
+    if (this.occupancy.isWaiter(owner)) return this.yieldTo(id, owner);
     if (!this.isStalled(owner)) return Verdict.Wait;
     const { blockedTicks } = this.world.store;
     const waited = ++blockedTicks[id];
     if (waited >= GIVE_UP_TICKS) return Verdict.GiveUp;
     if (waited % BLOCK_PATIENCE !== 0) return Verdict.Wait;
     return this.unblock(id, owner);
+  }
+
+  private yieldTo(id: number, waiter: number): number {
+    this.breaker.swapWith(id, waiter);
+    return Verdict.Wait;
   }
 
   private unblock(id: number, owner: number): number {

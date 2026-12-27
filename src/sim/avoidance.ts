@@ -2,6 +2,7 @@ import { EntityKind } from "./defs";
 import { fromInt, toInt } from "./fixed";
 import { tilesOfEntity, type Footprint } from "./footprints";
 import type { Point } from "./pathfinding";
+import { isWaiting } from "./harvestState";
 import { Stepping, isMovingOrder } from "./orderState";
 import type { World } from "./world";
 
@@ -59,7 +60,14 @@ export class Occupancy {
 
   isParked(owner: number): boolean {
     const { stepping, order } = this.world.store;
-    return stepping[owner] === Stepping.Idle && !isMovingOrder(order[owner]);
+    return (
+      stepping[owner] === Stepping.Idle && !isMovingOrder(order[owner]) && !this.isWaiter(owner)
+    );
+  }
+
+  isWaiter(owner: number): boolean {
+    const { store } = this.world;
+    return store.kind[owner] === EntityKind.unit && isWaiting(store.state[owner]);
   }
 
   private claimBody(world: World, id: number): void {

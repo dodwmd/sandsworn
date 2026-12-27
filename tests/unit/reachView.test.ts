@@ -168,28 +168,4 @@ describe("ReachView with the mover's blockers", () => {
     const id = spawnAt(sim, HARVESTER_DEF, 0, [0, 5]);
     expect(reach(sim, id, [19, 4], "now")).toBe(false);
   });
-
-  it("calls a tile open only when it and its eight neighbours are on the map and free of structures", () => {
-    const sim = makeEconomySim({ movement: false });
-    const id = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
-    spawnAt(sim, TURRET_DEF, 0, [10, 10]);
-    const view = viewOf(sim);
-    expect(view.isOpenFor(id, point([6, 6]))).toBe(true);
-    expect(view.isOpenFor(id, point([0, 6]))).toBe(false);
-    expect(view.isOpenFor(id, point([6, 0]))).toBe(false);
-    expect(view.isOpenFor(id, point([-1, 6]))).toBe(false);
-    expect(view.isOpenFor(id, point([9, 9]))).toBe(false);
-    expect(view.isOpenFor(id, point([8, 8]))).toBe(true);
-    expect(view.isOpenFor(id, point([12, 12]))).toBe(false);
-    expect(view.isOpenFor(id, point([13, 13]))).toBe(true);
-  });
-
-  it("does not call a tile open when another unit stands on it, but does for the harvester itself", () => {
-    const sim = makeEconomySim({ movement: false });
-    const id = spawnAt(sim, HARVESTER_DEF, 0, [6, 6]);
-    spawnAt(sim, TANK_DEF, 0, [8, 8]);
-    const view = viewOf(sim);
-    expect(view.isOpenFor(id, point([6, 6]))).toBe(true);
-    expect(view.isOpenFor(id, point([8, 8]))).toBe(false);
-  });
 });

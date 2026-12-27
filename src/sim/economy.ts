@@ -4,7 +4,6 @@ import { REACH, nearestRefinery, refineryAt, tileOf, type RefineryTarget } from 
 import { harvesterSpecAt, type EconomyTables, type HarvesterSpec } from "./economyTables";
 import { footprintAt, type Footprint } from "./footprints";
 import { glintChoice } from "./harvestChoice";
-import { HoldingSpot } from "./holdingSpot";
 import { HarvestGiveUp } from "./harvestGiveUp";
 import { ReachView } from "./reachView";
 import { HarvestState } from "./harvestState";
@@ -21,7 +20,6 @@ function isWithin(a: Point, b: Point, reach: number): boolean {
 class Economy {
   private readonly dockContext: DockContext;
   private readonly giveUp: HarvestGiveUp;
-  private readonly holding: HoldingSpot;
 
   constructor(
     private readonly world: World,
@@ -30,7 +28,6 @@ class Economy {
   ) {
     this.dockContext = { world, tables, footprints, view: new ReachView(world, footprints) };
     this.giveUp = new HarvestGiveUp(world.store);
-    this.holding = new HoldingSpot(world, this.dockContext.view);
   }
 
   update(id: number): void {
@@ -121,9 +118,7 @@ class Economy {
   }
 
   private stopAndWait(id: number, state: number): void {
-    const spot = this.holding.find(id);
-    if (spot) issueMove(this.world, id, spot.x, spot.y);
-    else issueStop(this.world, id);
+    issueStop(this.world, id);
     this.world.store.state[id] = state;
     this.giveUp.beginWait(id);
   }

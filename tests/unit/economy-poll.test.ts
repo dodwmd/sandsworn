@@ -139,14 +139,11 @@ describe("a cell waiter searches from where it stands, not from its old target",
   });
 });
 
-describe("a waiter does not stand in a lane", () => {
-  function fullRing(
-    at: [number, number],
-    glint: [number, number] = [12, 12],
-  ): { sim: Sim; harvester: number } {
+describe("a waiter stops where it stands", () => {
+  function fullRing(at: [number, number]): { sim: Sim; harvester: number } {
     const sim = makeEconomySim({ movement: false, size: 40 });
     spawnAt(sim, REFINERY_DEF, 0, [18, 18]);
-    sim.world.grid.setGlint(glint[0], glint[1], 100);
+    sim.world.grid.setGlint(12, 12, 100);
     for (let y = 17; y <= 20; y++) {
       for (let x = 17; x <= 21; x++) {
         if (x < 18 || x > 20 || y < 18 || y > 19) spawnAt(sim, TANK_DEF, 0, [x, y]);
@@ -159,26 +156,8 @@ describe("a waiter does not stand in a lane", () => {
     return { sim, harvester };
   }
 
-  it("a dock waiter next to a glint cell walks to an off-lane tile", () => {
+  it("a dock waiter next to a glint cell stays put with no order", () => {
     const { sim, harvester } = fullRing([13, 12]);
-    const { store } = sim.world;
-    expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
-    expect(store.order[harvester]).toBe(Order.Move);
-    expect(
-      Math.max(Math.abs(store.destX[harvester] - 12), Math.abs(store.destY[harvester] - 12)),
-    ).toBeGreaterThan(1);
-  });
-
-  it("walks to a tile near where it stood, not mirrored across the map", () => {
-    const { sim, harvester } = fullRing([30, 6], [30, 5]);
-    const { store } = sim.world;
-    expect(store.order[harvester]).toBe(Order.Move);
-    expect(Math.abs(store.destX[harvester] - 30)).toBeLessThanOrEqual(8);
-    expect(Math.abs(store.destY[harvester] - 6)).toBeLessThanOrEqual(8);
-  });
-
-  it("a dock waiter that already stands off every lane stays where it is", () => {
-    const { sim, harvester } = fullRing([30, 30]);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
     expect(sim.world.store.order[harvester]).toBe(Order.Idle);
   });
