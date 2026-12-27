@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ServerMessage } from "../../src/game/protocol";
 import { SimClient, type Transport } from "../../src/game/simClient";
 import { attachSimHost, type WorkerScope } from "../../src/worker/attach";
-import { MAX_STEPS_PER_WAKE, SIM_STEP_MS } from "../../src/worker/stepLoop";
+import { MAX_STEPS_PER_WAKE } from "../../src/worker/stepLoop";
+import { SIM_STEP_MS } from "../../src/shared/tickRate";
 import { fakeClock, fakeScheduler, makeTestSim } from "./support/workerFixtures";
 
 interface Rig {

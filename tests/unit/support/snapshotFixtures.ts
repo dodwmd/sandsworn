@@ -1,0 +1,28 @@
+import type { SnapshotMessage } from "../../../src/game/protocol";
+
+export interface Row {
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly owner?: number;
+  readonly kind?: number;
+}
+
+export function snapshotOfRows(tick: number, rows: readonly Row[]): SnapshotMessage {
+  const count = rows.length;
+  return {
+    type: "snapshot",
+    tick,
+    entities: {
+      id: Uint32Array.from(rows, (r) => r.id),
+      x: Float32Array.from(rows, (r) => r.x),
+      y: Float32Array.from(rows, (r) => r.y),
+      hp: new Int32Array(count).fill(1),
+      owner: Uint8Array.from(rows, (r) => r.owner ?? 0),
+      def: new Uint16Array(count),
+      kind: Uint8Array.from(rows, (r) => r.kind ?? 1),
+    },
+    events: [],
+    vis: new Uint8Array(0),
+  };
+}
