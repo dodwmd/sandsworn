@@ -1,10 +1,10 @@
 import type { GameData } from "../data/loader";
-import { OPPOSITE_FACTION, type LevelDef } from "../data/schema";
-import { createDefLookup, EntityKind, type DefLookup } from "./defs";
-import { fromInt } from "./fixed";
-import { occupiedTiles } from "./occupancy";
-import { canPlaceSlab, canPlaceStructure } from "./placement";
-import { createWorld, spawnEntity, type Player, type World } from "./world";
+import { resolveEnemyFaction } from "../data/enemyPlan";
+import type { FactionDef, LevelDef } from "../data/schema";
+import { createDefLookup, type DefLookup } from "./defs";
+import { canPlaceSlab } from "./placement";
+import { trySpawnStructure } from "./structureSpawn";
+import { createWorld, type Player, type World } from "./world";
 
 export interface LevelInit {
   readonly seed: number;
@@ -20,6 +20,8 @@ interface YardSite {
   readonly yard: YardEntry;
   readonly at: LevelDef["playerStart"];
 }
+
+const STARTS = 2;
 
 const SLAB_PROBLEMS = {
   outOfBounds: "is off the map",
@@ -38,10 +40,24 @@ function playersFor(init: LevelInit, level: LevelDef): Player[] {
   }));
 }
 
-function checkEnemyHouse(level: LevelDef, factions: readonly string[]): void {
-  const named = level.enemy.faction;
-  if (named === OPPOSITE_FACTION || factions.length < 2 || factions[1] === named) return;
-  throw new Error(`level '${level.id}' enemy is '${named}' but seat 1 is '${factions[1]}'`);
+function factionOf(data: GameData, factionId: string): FactionDef {
+  const faction = data.factions.get(factionId);
+  if (!faction) throw new Error(`unknown faction '${factionId}'`);
+  return faction;
+}
+
+function checkSeats(data: GameData, level: LevelDef, factions: readonly string[]): void {
+  factions.forEach((id) => factionOf(data, id));
+  if (factions.length > STARTS) {
+    throw new Error(
+      `level '${level.id}' has ${String(STARTS)} starts but ${String(factions.length)} seats`,
+    );
+  }
+  if (factions.length < STARTS) return;
+  const enemy = resolveEnemyFaction(level, factions[0], data.factions.keys());
+  if (enemy !== factions[1]) {
+    throw new Error(`level '${level.id}' enemy is '${enemy}' but seat 1 is '${factions[1]}'`);
+  }
 }
 
 function layTile(world: World, slab: Slab, x: number, y: number): void {
@@ -59,37 +75,26 @@ function laySlab(world: World, slab: Slab): void {
 }
 
 function yardOf(data: GameData, defs: DefLookup, factionId: string): YardEntry {
-  const faction = data.factions.get(factionId);
-  if (!faction) throw new Error(`unknown faction '${factionId}'`);
-  for (const id of faction.structures) {
-    const entry = defs.structure(id);
-    if (entry?.def.function === "yard") return entry;
-  }
-  throw new Error(`faction '${factionId}' has no yard`);
+  const faction = factionOf(data, factionId);
+  const yard = [...data.structures]
+    .filter(([id, def]) => def.function === "yard" && faction.structures.includes(id))
+    .map(([id]) => defs.structure(id))
+    .find((entry): entry is YardEntry => entry !== undefined);
+  if (!yard) throw new Error(`faction '${factionId}' has no yard`);
+  return yard;
 }
 
-function spawnYard(world: World, defs: DefLookup, { seat, yard: entry, at }: YardSite): void {
-  const occupied = occupiedTiles(world, defs);
-  const fit = canPlaceStructure(world.grid, { x: at.x, y: at.y, ...entry.def.footprint }, (index) =>
-    occupied.has(index),
-  );
-  if (!fit.ok) {
+function spawnYard(world: World, defs: DefLookup, { seat, yard, at }: YardSite): void {
+  const spawn = { entry: yard, tile: at, owner: seat.id, hp: yard.def.hp };
+  if (!trySpawnStructure(world, defs, spawn).ok) {
     throw new Error(`yard of '${seat.factionId}' cannot be placed at ${at.x},${at.y}`);
   }
-  spawnEntity(world, {
-    def: entry.index,
-    kind: EntityKind.structure,
-    owner: seat.id,
-    x: fromInt(at.x),
-    y: fromInt(at.y),
-    hp: entry.def.hp,
-  });
 }
 
 function spawnStartingYards(world: World, data: GameData, level: LevelDef): void {
   const defs = createDefLookup(data);
   const starts = [level.playerStart, level.enemy.start];
-  world.players.slice(0, starts.length).forEach((seat, index) => {
+  world.players.forEach((seat, index) => {
     spawnYard(world, defs, { seat, yard: yardOf(data, defs, seat.factionId), at: starts[index] });
   });
 }
@@ -97,7 +102,7 @@ function spawnStartingYards(world: World, data: GameData, level: LevelDef): void
 export function createLevelWorld(data: GameData, level: LevelDef, init: LevelInit): World {
   const { map } = level;
   if (!("tiles" in map)) throw new Error(`level '${level.id}' uses a generated map`);
-  checkEnemyHouse(level, init.factions);
+  checkSeats(data, level, init.factions);
   const world = createWorld({
     width: map.width,
     height: map.height,
