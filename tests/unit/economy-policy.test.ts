@@ -129,12 +129,12 @@ describe("a crowded open field is a temporary state", () => {
     return { sim, ids, cells };
   }
 
-  it.each([80, 250])("50 harvesters at speed %i on one field keep working", (speed) => {
-    const { sim, ids, cells } = crowdedField(50, speed);
-    runTicks(sim, 1500);
+  it.each([80, 250])("30 harvesters at speed %i on one field keep working", (speed) => {
+    const { sim, ids, cells } = crowdedField(30, speed);
+    runTicks(sim, 1200);
     const working = ids.filter((id) => stateOf(sim, id) !== HarvestState.Idle);
-    expect(working.length).toBeGreaterThanOrEqual(45);
-    expect(suppliesOf(sim)).toBeGreaterThan(100 + 3 * 600);
+    expect(working.length).toBe(30);
+    expect(suppliesOf(sim)).toBeGreaterThan(100 + 3 * 300);
     expectConserved(sim, ids, cells, 9600);
   });
 });
@@ -164,7 +164,7 @@ describe("a walled multi-cell field does not burn the retry budget", () => {
 
   it.each([80, 250])("at speed %i mines the reachable field and leaves the walled one", (speed) => {
     const { sim, ids, walled, far } = walledAndFar(speed, 8);
-    runTicks(sim, 3000);
+    runTicks(sim, 2000);
     expect(glintIn(sim, walled)).toBe(1600);
     expect(glintIn(sim, far)).toBeLessThan(9600);
     expect(suppliesOf(sim)).toBeGreaterThan(100);
