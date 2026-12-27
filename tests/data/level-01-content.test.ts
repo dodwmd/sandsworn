@@ -29,6 +29,7 @@ const MIN_STORMS = 3;
 const MAX_STORMS = 5;
 const MIN_FIRST_WARNING_TICK = 3600;
 const MIN_WARN_TICKS = 400;
+const MIN_STORM_WIDTH = 8;
 const MAX_WYRM_TO_FIELD = 25;
 const MAX_FIELD_TO_ROCK = 25;
 const MAX_FIRST_HARVEST_DISTANCE = 20;
@@ -189,6 +190,10 @@ describe("level-01 storm schedule", () => {
 
   it("warns at least 20 seconds ahead of every storm", () => {
     for (const storm of storms) expect(storm.warnTicks).toBeGreaterThanOrEqual(MIN_WARN_TICKS);
+  });
+
+  it("sends fronts wide enough to catch a harvester crossing them", () => {
+    for (const storm of storms) expect(storm.width).toBeGreaterThanOrEqual(MIN_STORM_WIDTH);
   });
 
   it("finishes each storm before the next one is announced", () => {
