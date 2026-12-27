@@ -11,6 +11,10 @@ export function requireLevel(data: GameData, id: string): LevelDef {
   return level;
 }
 
+export function withoutWyrms(level: LevelDef): LevelDef {
+  return { ...level, wyrms: { ...level.wyrms, count: 0, spawn: [] } };
+}
+
 export function withStorms(level: LevelDef, storms: StormDef[]): LevelDef {
   return { ...level, storms };
 }
