@@ -1,3 +1,4 @@
+import { isFlierClass } from "./fliers";
 import type { DamageMultipliers } from "../data/damageMultipliers";
 import type { StructureDef, UnitDef, WeaponDef } from "../data/schema";
 import { damageMultiplier, scaledDamage } from "./damage";
@@ -23,7 +24,7 @@ export interface CombatTable {
 function categoryOf({ kind, def }: Entry): WeaponTarget | undefined {
   if (kind === "structure") return "structure";
   if (def.class === "worm") return undefined;
-  return def.class === "air" ? "air" : "ground";
+  return isFlierClass(def.class) ? "air" : "ground";
 }
 
 function hitAgainst(multipliers: DamageMultipliers, attacker: Entry, target: Entry): number {

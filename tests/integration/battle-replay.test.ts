@@ -30,14 +30,14 @@ describe("battle replay through installGameSystems", () => {
   it("matches the pinned golden hashes", () => {
     const { hashes } = runBattle(SEED);
     expect(PROBES.map((tick) => hashes[tick])).toEqual([
-      "1b0033d0",
-      "9b78589d",
-      "82308cab",
-      "1c2c34d9",
-      "861d7f7c",
-      "fb5c23ea",
-      "c0bad94d",
-      "382f7bf6",
+      "dff7a588",
+      "1e44b235",
+      "c928adc3",
+      "6e952f71",
+      "439e57d4",
+      "dc5f03c2",
+      "deaa78e5",
+      "02824e0e",
     ]);
   });
 });

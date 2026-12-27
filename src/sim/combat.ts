@@ -36,7 +36,7 @@ class CombatPass {
     for (const index of this.indexes) index.clear();
     for (const id of store.alive()) {
       const index = this.indexes[store.owner[id]] as SpatialHash | undefined;
-      if (!index) continue;
+      if (!index || store.carriedBy[id] >= 0) continue;
       indexTarget(index, this.world, this.table, id);
     }
   }
@@ -44,7 +44,7 @@ class CombatPass {
   private engage(id: number): void {
     const { store } = this.world;
     const def = store.def[id];
-    if (this.table.cooldown[def] === 0 || store.owner[id] < 0) return;
+    if (this.table.cooldown[def] === 0 || store.owner[id] < 0 || store.carriedBy[id] >= 0) return;
     if (store.cooldown[id] > 0) store.cooldown[id]--;
     if (store.cooldown[id] > 0) return;
     const target = this.targetOf(id);
@@ -67,6 +67,7 @@ class CombatPass {
   private canHit(attacker: number, target: number): boolean {
     const { store } = this.world;
     if (!store.isAlive(target) || store.owner[target] < 0) return false;
+    if (store.carriedBy[target] >= 0) return false;
     if (store.owner[target] === store.owner[attacker]) return false;
     return hitDamage(this.table, store.def[attacker], store.def[target]) > 0;
   }

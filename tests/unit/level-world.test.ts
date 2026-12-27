@@ -220,6 +220,6 @@ describe("createLevelWorld determinism", () => {
 
   it("pins the shipped level-01 world hash", () => {
     const world = build(["meridian", "tessarine"], 5, shippedLevel);
-    expect(hashWorld(world)).toBe("24a90651");
+    expect(hashWorld(world)).toBe("21348571");
   });
 });
