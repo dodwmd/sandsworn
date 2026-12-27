@@ -18,6 +18,7 @@ function steady(count: number, gapMs = EVERY_MS, endAt = 10000): WorkerReport {
   const snapshots = Array.from({ length: count }, (_, index) => ({
     at: endAt - (count - 1 - index) * gapMs,
     tick: index + 1,
+    entities: 12,
   }));
   return { workers: 1, snapshots, now: endAt };
 }
@@ -31,8 +32,30 @@ describe("worker snapshot verdict", () => {
     expect(workerProblems(undefined)).toEqual(["worker probe was not installed"]);
   });
 
-  it("passes when no worker was started", () => {
-    expect(workerProblems({ workers: 0, snapshots: [], now: 10000 })).toEqual([]);
+  it("fails when the page never created a worker", () => {
+    expect(workerProblems({ workers: 0, snapshots: [], now: 10000 })).toEqual([
+      "the page never created a worker",
+    ]);
+  });
+
+  it("fails when the latest snapshot carries no entities", () => {
+    const report = steady(100);
+    const snapshots = report.snapshots.map((s, i) => (i === 99 ? { ...s, entities: 0 } : s));
+    expect(workerProblems({ ...report, snapshots })).toEqual([
+      "worker snapshots: the latest snapshot carried no entities to render",
+    ]);
+  });
+
+  it("passes when the latest snapshot carries exactly one entity", () => {
+    const report = steady(100);
+    const snapshots = report.snapshots.map((s, i) => (i === 99 ? { ...s, entities: 1 } : s));
+    expect(workerProblems({ ...report, snapshots })).toEqual([]);
+  });
+
+  it("passes when only earlier snapshots were empty", () => {
+    const report = steady(100);
+    const snapshots = report.snapshots.map((s, i) => (i === 0 ? { ...s, entities: 0 } : s));
+    expect(workerProblems({ ...report, snapshots })).toEqual([]);
   });
 
   it("fails when a worker started and no snapshot arrived", () => {
@@ -62,7 +85,7 @@ describe("worker snapshot verdict", () => {
 
   it("ignores snapshots older than the window", () => {
     const report = steady(100);
-    const old = { at: 100, tick: 0 };
+    const old = { at: 100, tick: 0, entities: 12 };
     expect(workerProblems({ ...report, snapshots: [old, ...report.snapshots] })).toEqual([]);
     expect(workerProblems({ ...report, snapshots: [old, old, old] })[0]).toMatch(
       /^worker snapshots: 0 arrived/,
@@ -125,19 +148,19 @@ function deliver(worker: FakeWorker, data: unknown): void {
 }
 
 describe("worker wrapper script", () => {
-  it("records tick and arrival time of snapshot messages only", () => {
+  it("records tick, arrival time and entity count of snapshot messages only", () => {
     let time = 0;
     const { Worker, window } = wrapped(() => (time += 10));
     const worker = new Worker();
-    deliver(worker, { type: "snapshot", tick: 7 });
+    deliver(worker, { type: "snapshot", tick: 7, entities: { id: [1, 2, 3] } });
     deliver(worker, { type: "error", message: "x" });
     deliver(worker, null);
-    deliver(worker, { type: "snapshot", tick: 8 });
+    deliver(worker, { type: "snapshot", tick: 8, entities: { id: [] } });
     expect(window.__workerProbe).toEqual({
       workers: 1,
       snapshots: [
-        { at: 10, tick: 7 },
-        { at: 20, tick: 8 },
+        { at: 10, tick: 7, entities: 3 },
+        { at: 20, tick: 8, entities: 0 },
       ],
     });
   });
@@ -169,12 +192,17 @@ describe("injected page scripts", () => {
     runPageScript(WORKER_WRAPPER, window, { now: () => 1234.5 });
     const Wrapped = window.Worker as typeof FakeWorker;
     const worker = new Wrapped();
-    worker.dispatchEvent(new MessageEvent("message", { data: { type: "snapshot", tick: 3 } }));
-    expect(window.__workerProbe).toEqual({ workers: 1, snapshots: [{ at: 1234.5, tick: 3 }] });
+    worker.dispatchEvent(
+      new MessageEvent("message", { data: { type: "snapshot", tick: 3, entities: { id: [9] } } }),
+    );
+    expect(window.__workerProbe).toEqual({
+      workers: 1,
+      snapshots: [{ at: 1234.5, tick: 3, entities: 1 }],
+    });
   });
 
   it("read the recording stamped with the page clock", () => {
-    const recording = { workers: 1, snapshots: [{ at: 1, tick: 2 }] };
+    const recording = { workers: 1, snapshots: [{ at: 1, tick: 2, entities: 4 }] };
     const report = runPageScript(READ_REPORT, { __workerProbe: recording }, { now: () => 777.25 });
     expect(report).toEqual({ ...recording, now: 777.25 });
   });
@@ -206,7 +234,7 @@ describe("worker probe over cdp", () => {
 
   it("reads the recorded report with the page clock", async () => {
     const calls: Call[] = [];
-    const recorded = { workers: 1, snapshots: [{ at: 1, tick: 2 }], now: 5 };
+    const recorded = { workers: 1, snapshots: [{ at: 1, tick: 2, entities: 4 }], now: 5 };
     const report = await readWorkerReport(fakePage(recorded, calls));
     expect(report).toEqual(recorded);
     expect(calls[0][0]).toBe("Runtime.evaluate");
