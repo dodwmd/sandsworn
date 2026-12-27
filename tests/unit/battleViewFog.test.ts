@@ -19,7 +19,11 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function start() {
+function start(): {
+  deliver: (snapshot: SnapshotMessage) => void;
+  frame: () => void;
+  stop: () => void;
+} {
   const harness = engineHarness();
   const listeners = new Set<(snapshot: SnapshotMessage) => void>();
   const canvas = document.createElement("canvas");
@@ -40,7 +44,9 @@ function start() {
         listener(snapshot);
       });
     },
-    frame: harness.frame,
+    frame: () => {
+      harness.frame();
+    },
     stop,
   };
 }

@@ -1,7 +1,7 @@
-import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Effect } from "@babylonjs/core/Materials/effect";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
@@ -30,16 +30,34 @@ function overlayGeometry({ width, height }: MapSize): VertexData {
   return data;
 }
 
-function overlayMaterial(scene: Scene, texture: RawTexture): StandardMaterial {
-  const material = new StandardMaterial("fog", scene);
+Effect.ShadersStore.fogOverlayVertexShader = `
+attribute vec3 position;
+attribute vec2 uv;
+uniform mat4 worldViewProjection;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = worldViewProjection * vec4(position, 1.0);
+}`;
+Effect.ShadersStore.fogOverlayFragmentShader = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D fogTexture;
+void main() {
+  gl_FragColor = texture2D(fogTexture, vUv);
+}`;
+
+function applyOverlayMaterial(mesh: Mesh, texture: RawTexture): void {
+  const material = new ShaderMaterial("fog", mesh.getScene(), "fogOverlay", {
+    attributes: ["position", "uv"],
+    uniforms: ["worldViewProjection"],
+    samplers: ["fogTexture"],
+    needAlphaBlending: true,
+  });
   texture.hasAlpha = true;
-  material.diffuseTexture = texture;
-  material.useAlphaFromDiffuseTexture = true;
-  material.disableLighting = true;
-  material.emissiveColor = Color3.Black();
-  material.specularColor = Color3.Black();
+  material.setTexture("fogTexture", texture);
   material.backFaceCulling = false;
-  return material;
+  mesh.material = material;
 }
 
 export function createFogLayer(scene: Scene, size: MapSize): FogLayer {
@@ -56,7 +74,7 @@ export function createFogLayer(scene: Scene, size: MapSize): FogLayer {
   );
   const mesh = new Mesh("fog", scene);
   overlayGeometry(size).applyToMesh(mesh);
-  mesh.material = overlayMaterial(scene, texture);
+  applyOverlayMaterial(mesh, texture);
   mesh.isPickable = false;
   return {
     update(vis) {

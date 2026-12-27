@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, type Mock } from "vitest";
 import { createVisPresenter } from "../../src/game/visPresenter";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import { snapshotOfRows } from "./support/snapshotFixtures";
@@ -12,7 +12,12 @@ function withVis(tick: number, vis: number[]): SnapshotMessage {
   };
 }
 
-function setup() {
+function setup(): {
+  latest: { current: SnapshotMessage | undefined };
+  fog: Mock;
+  minimap: Mock;
+  step: () => void;
+} {
   const latest: { current: SnapshotMessage | undefined } = { current: undefined };
   const fog = vi.fn();
   const minimap = vi.fn();

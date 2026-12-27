@@ -18,15 +18,15 @@ export interface VisSinks {
 }
 
 export interface VisPresenter {
-  step(): void;
+  readonly step: () => void;
 }
 
 function minimapEntities(snapshot: SnapshotMessage): MinimapFrame["entities"] {
   const { x, y, owner } = snapshot.entities;
   return Array.from(x, (cellX, row) => ({
     cellX: Math.floor(cellX),
-    cellY: Math.floor(y[row] ?? 0),
-    owner: ownerFromWire(owner[row] ?? 0),
+    cellY: Math.floor(y[row]),
+    owner: ownerFromWire(owner[row]),
   }));
 }
 

@@ -6,7 +6,7 @@ import type { LevelTerrain } from "./levelTerrain";
 import type { SnapshotMessage } from "./protocol";
 import { createVisPresenter, type VisPresenter } from "./visPresenter";
 
-export const LOCAL_PLAYER = 0;
+const LOCAL_PLAYER = 0;
 const COLOR_MAX = 255;
 
 export interface FogViews extends VisPresenter {

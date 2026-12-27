@@ -25,7 +25,7 @@ export function startBattleView(
   const game = createGameScene({ engine, canvas, ...level });
   const layer = createEntityLayer(game.scene);
   const feed = createSnapshotFeed(hooks.snapshots, layer, secondsNow, hooks.shapeOf);
-  const fogViews = mountFogViews(game.scene, level, feed.latest);
+  const fogViews = mountFogViews(game.scene, level, () => feed.latest());
   let stopLoop: Dispose;
   try {
     stopLoop = startRenderLoop(engine, game.scene, {
