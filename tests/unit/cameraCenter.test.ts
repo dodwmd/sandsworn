@@ -24,14 +24,14 @@ describe("centerOnCell", () => {
     expect([after.zoom, after.rotation]).toEqual([20, 1.25]);
   });
 
-  it("clamps the far edges to each axis own extent", () => {
-    const state = centerOnCell(createCameraState(bounds), bounds, { x: 70, y: 50 });
-    expect([state.targetX, state.targetZ]).toEqual([64, 48]);
-  });
-
-  it("clamps to the map", () => {
-    const state = centerOnCell(createCameraState(bounds), bounds, { x: 70, y: -4 });
-    expect([state.targetX, state.targetZ]).toEqual([64, 0]);
+  it.each([
+    ["x below 0", { x: -5, y: 20 }, [0, 20.5]],
+    ["x above width", { x: 80, y: 20 }, [64, 20.5]],
+    ["y below 0", { x: 30, y: -7 }, [30.5, 0]],
+    ["y above height", { x: 30, y: 90 }, [30.5, 48]],
+  ])("clamps %s to the map", (_edge, cell, expected) => {
+    const state = centerOnCell(createCameraState(bounds), bounds, cell);
+    expect([state.targetX, state.targetZ]).toEqual(expected);
   });
 });
 

@@ -102,6 +102,17 @@ describe("canvas pointer", () => {
     expect(preview).toHaveBeenLastCalledWith(null);
   });
 
+  it("only the canvas starts a drag or an order, not a sibling element", () => {
+    const sibling = document.createElement("div");
+    document.body.append(sibling);
+    mouse(sibling, "mousedown", [5, 6]);
+    mouse(window, "mouseup", [50, 60]);
+    const menu = mouse(sibling, "contextmenu", [5, 6], { button: 2 });
+    expect(select).not.toHaveBeenCalled();
+    expect(order).not.toHaveBeenCalled();
+    expect(menu.defaultPrevented).toBe(false);
+  });
+
   it("stops listening after dispose", () => {
     dispose();
     mouse(canvas, "mousedown", [5, 6]);
