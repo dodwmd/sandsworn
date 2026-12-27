@@ -151,7 +151,11 @@ describe("enemy AI seats", () => {
   });
 
   it("drives every AI seat, each with its own house", () => {
-    const sim = aiSim(data, aiLevel, (world) => {
+    const roomy = {
+      ...aiLevel,
+      startingSlabs: [{ x: 0, y: 2, w: 9, h: 10 }, aiLevel.startingSlabs[1]],
+    };
+    const sim = aiSim(data, roomy, (world) => {
       world.players[0].isAI = true;
     });
     stepTo(sim, 2);

@@ -1,7 +1,7 @@
 import type { AiSnapshot, OwnedStructure, OwnedUnit, Point } from "../ai/types";
 import { HIDDEN } from "../shared/fogState";
 import { EntityKind } from "./defs";
-import { placementSitesFor, productionOf } from "./enemyAiProduction";
+import { placementFor, productionOf } from "./enemyAiProduction";
 import type { AiView } from "./enemyAiView";
 import { toInt } from "./fixed";
 import { Order } from "./orderState";
@@ -50,6 +50,7 @@ export function buildAiSnapshot(view: AiView, player: number): AiSnapshot {
   const structures = structuresOf(view, (owner) => owner === player);
   const production = productionOf(world, defs, player);
   const near = structures.at(0) ?? { x: 0, y: 0 };
+  const placement = placementFor(view, player, near);
   const seat = playerOf(world, player);
   if (!seat) throw new RangeError(`unknown player ${String(player)}`);
   return {
@@ -58,7 +59,8 @@ export function buildAiSnapshot(view: AiView, player: number): AiSnapshot {
     structures,
     units: unitsOf(view, player),
     ...production,
-    placementSites: placementSitesFor(view, player, production.readyStructures, near),
+    placementSites: placement.sites,
+    unplaceableStructures: placement.unplaceable,
     glintSites: glintSitesOf(view, player),
     visibleEnemyStructures: enemyStructuresOf(view, player),
   };

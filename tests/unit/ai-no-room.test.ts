@@ -52,9 +52,10 @@ describe("a structure with no room to stand", () => {
 
   it("lets wave stocking train units instead of waiting for it", () => {
     const economy = built("power", "refinery", "barracks");
-    expect(plan(snapshot({ structures: economy }), config, 700)).toEqual([structure("factory")]);
+    const cfg = withOrder(["power", "refinery", "barracks", "factory"]);
+    expect(plan(snapshot({ structures: economy }), cfg, 700)).toEqual([structure("factory")]);
     const blocked = snapshot({ structures: economy, unplaceableStructures: ["factory"] });
-    expect(plan(blocked, config, 700)).toEqual([
+    expect(plan(blocked, cfg, 700)).toEqual([
       { type: "queueUnit", player: 2, producerId: 22, unitId: "infantry" },
     ]);
   });
@@ -65,6 +66,8 @@ describe("a structure with no room to stand", () => {
       units: [unit(31, "infantry"), unit(32, "infantry"), unit(33, "scout-buggy")],
       unplaceableStructures: ["factory"],
     });
-    expect(plan(snap, config, 700).map((c) => c.type)).toEqual(["attackMove"]);
+    expect(
+      plan(snap, withOrder(["power", "refinery", "barracks", "factory"]), 700).map((c) => c.type),
+    ).toEqual(["attackMove"]);
   });
 });

@@ -3,6 +3,7 @@ import type { DefLookup } from "./defs";
 import { placementArea } from "./enemyAiArea";
 import type { AiView } from "./enemyAiView";
 import { findPlacementSite } from "./enemyAiSites";
+import type { Footprint } from "./footprints";
 import { STRUCTURE_QUEUE, type QueueItem } from "./production-state";
 import { isLiveItem } from "./production-sweep";
 import type { World } from "./world";
@@ -26,14 +27,25 @@ function pendingOf(item: QueueItem, defId: string): PendingItem {
   return { id: item.id, defId, remaining: item.cost - item.spent };
 }
 
+interface QueuedStructure {
+  item: QueueItem;
+  defId: string;
+}
+
+function queuedStructures(world: World, defs: DefLookup, player: number): QueuedStructure[] {
+  return liveItemsOf(world, player)
+    .filter((item) => item.producerId === STRUCTURE_QUEUE)
+    .flatMap((item) => {
+      const def = defs.structureAt(item.index);
+      return def === undefined ? [] : [{ item, defId: def.id }];
+    });
+}
+
 export function productionOf(world: World, defs: DefLookup, player: number): ProductionView {
-  const items = liveItemsOf(world, player);
-  const structureItems = items.filter((item) => item.producerId === STRUCTURE_QUEUE);
-  const unitItems = items.filter((item) => item.producerId !== STRUCTURE_QUEUE);
-  const named = structureItems.flatMap((item) => {
-    const def = defs.structureAt(item.index);
-    return def === undefined ? [] : [{ item, defId: def.id }];
-  });
+  const named = queuedStructures(world, defs, player);
+  const unitItems = liveItemsOf(world, player).filter(
+    (item) => item.producerId !== STRUCTURE_QUEUE,
+  );
   return {
     pendingStructures: named.map(({ item, defId }) => pendingOf(item, defId)),
     pendingUnits: unitItems.flatMap((item) => {
@@ -46,24 +58,36 @@ export function productionOf(world: World, defs: DefLookup, player: number): Pro
   };
 }
 
-export function placementSitesFor(
-  view: AiView,
-  player: number,
-  ready: readonly ReadyStructure[],
-  near: Point,
-): Partial<Record<number, Point>> {
-  const sites: Partial<Record<number, Point>> = {};
-  const open = placementArea(view, player);
-  for (const { id, defId } of ready) {
-    const footprint = view.defs.structure(defId)?.def.footprint;
-    const site = footprint && findPlacementSite(view.world, open, footprint, near);
-    if (!site) continue;
-    sites[id] = site;
-    for (let dy = 0; dy < footprint.h; dy++) {
-      for (let dx = 0; dx < footprint.w; dx++) {
-        open.delete(view.world.grid.idx(site.x + dx, site.y + dy));
-      }
+export interface Placement {
+  sites: Partial<Record<number, Point>>;
+  unplaceable: string[];
+}
+
+function footprintOf(view: AiView, defId: string): Footprint | undefined {
+  return view.defs.structure(defId)?.def.footprint;
+}
+
+function claim(view: AiView, open: Set<number>, footprint: Footprint, site: Point): void {
+  for (let dy = 0; dy < footprint.h; dy++) {
+    for (let dx = 0; dx < footprint.w; dx++) {
+      open.delete(view.world.grid.idx(site.x + dx, site.y + dy));
     }
   }
-  return sites;
+}
+
+export function placementFor(view: AiView, player: number, near: Point): Placement {
+  const sites: Partial<Record<number, Point>> = {};
+  const open = placementArea(view, player);
+  for (const { item, defId } of queuedStructures(view.world, view.defs, player)) {
+    const footprint = footprintOf(view, defId);
+    const site = footprint && findPlacementSite(view.world, open, footprint, near);
+    if (!site) continue;
+    if (item.ready) sites[item.id] = site;
+    claim(view, open, footprint, site);
+  }
+  const unplaceable = view.candidates.filter((defId) => {
+    const footprint = footprintOf(view, defId);
+    return !footprint || !findPlacementSite(view.world, open, footprint, near);
+  });
+  return { sites, unplaceable };
 }

@@ -8,4 +8,5 @@ export interface AiView {
   readonly defs: DefLookup;
   readonly fog: Fog | undefined;
   readonly glintFields: readonly Point[];
+  readonly candidates: readonly string[];
 }

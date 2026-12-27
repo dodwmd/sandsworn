@@ -15,6 +15,7 @@ export const AI_THINK_INTERVAL_TICKS = TICKS_PER_SECOND;
 interface Brain {
   readonly player: number;
   readonly config: EnemyConfig;
+  readonly candidates: readonly string[];
   memory: AiMemory;
 }
 
@@ -26,11 +27,9 @@ function think(sim: Sim, brain: Brain, view: AiView): void {
 }
 
 function brainFor(data: GameData, level: LevelDef, seat: Player): Brain {
-  return {
-    player: seat.id,
-    config: enemyConfigFor(data, level, seat.factionId),
-    memory: EMPTY_AI_MEMORY,
-  };
+  const config = enemyConfigFor(data, level, seat.factionId);
+  const candidates = config.structures.map((structure) => structure.id);
+  return { player: seat.id, config, candidates, memory: EMPTY_AI_MEMORY };
 }
 
 export function installEnemyAi(sim: Sim, defs: DefLookup, data: GameData, level: LevelDef): void {
@@ -39,7 +38,8 @@ export function installEnemyAi(sim: Sim, defs: DefLookup, data: GameData, level:
   const glintFields = level.glintFields.map(({ x, y }) => ({ x, y }));
   sim.systems.push((world) => {
     if (world.tick % AI_THINK_INTERVAL_TICKS !== 0) return;
-    const view: AiView = { world, defs, fog: sim.fog, glintFields };
-    for (const brain of brains) think(sim, brain, view);
+    for (const brain of brains) {
+      think(sim, brain, { world, defs, fog: sim.fog, glintFields, candidates: brain.candidates });
+    }
   });
 }
