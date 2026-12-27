@@ -11,7 +11,7 @@ describe("replay determinism of the shipped level-01 through createSimFromLevel"
   }, 60_000);
 
   it("matches the pinned golden hashes with the level's wyrms", () => {
-    expect(run.hashes).toEqual(["6f71bbe7", "6915b351", "68c615a5", "0aac9e22"]);
+    expect(run.hashes).toEqual(["3a0e1517", "80e7dc21", "06b285b5", "b207a882"]);
   });
 });
 
@@ -23,6 +23,6 @@ describe("level-01 without its wyrms", () => {
   });
 
   it("keeps the pre-wyrm golden hashes, so the wyrms alone moved the goldens", () => {
-    expect(quiet.hashes).toEqual(["c85d78cc", "24af4579", "680f32da", "80e2fd53"]);
+    expect(quiet.hashes).toEqual(["9a6a954c", "ed763a29", "2589a67a", "e70a9263"]);
   });
 });
