@@ -49,25 +49,22 @@ describe("footprintBox of other shapes", () => {
     [
       "yard",
       "structure",
-      0,
-      0,
+      [0, 0],
       { left: 0, top: 0, right: 196608, bottom: 196608, centreX: 98304, centreY: 98304 },
     ],
     [
       "power",
       "structure",
-      65536,
-      131072,
+      [65536, 131072],
       { left: 65536, top: 131072, right: 196608, bottom: 262144, centreX: 131072, centreY: 196608 },
     ],
     [
       "infantry",
       "unit",
-      1000,
-      2000,
+      [1000, 2000],
       { left: 1000, top: 2000, right: 66536, bottom: 67536, centreX: 33768, centreY: 34768 },
     ],
-  ] as const)("%s at its literal position", (id, kind, x, y, expected) => {
+  ] as const)("%s at its literal position", (id, kind, [x, y], expected) => {
     const { world, entity } = place(id, kind, x, y);
     expect(footprintBox(world, table, entity)).toEqual(expected);
   });
