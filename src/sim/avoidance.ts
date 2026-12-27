@@ -23,13 +23,18 @@ export class Occupancy {
   private constructor(
     private readonly world: World,
     private readonly footprints: readonly Footprint[],
+    private readonly fliers: readonly boolean[],
   ) {
     this.grid = world.grid;
     this.owners = new Int32Array(this.grid.width * this.grid.height).fill(FREE);
   }
 
-  static from(world: World, footprints: readonly Footprint[]): Occupancy {
-    const occupancy = new Occupancy(world, footprints);
+  static from(
+    world: World,
+    footprints: readonly Footprint[],
+    fliers: readonly boolean[] = [],
+  ): Occupancy {
+    const occupancy = new Occupancy(world, footprints, fliers);
     for (const id of world.store.alive()) occupancy.claimBody(world, id);
     return occupancy;
   }
@@ -64,7 +69,7 @@ export class Occupancy {
 
   private claimBody(world: World, id: number): void {
     const { store, paths } = world;
-    if (store.carriedBy[id] >= 0) return;
+    if (store.carriedBy[id] >= 0 || this.fliers[store.def[id]]) return;
     if (store.kind[id] === EntityKind.structure) {
       this.claimFootprint(id);
       return;

@@ -5,6 +5,7 @@ const CARRIABLE_CLASSES: ReadonlySet<string> = new Set(["vehicle", "harvester"])
 export interface LiftEntry {
   readonly capacity: number;
   readonly carriable: boolean;
+  readonly flier: boolean;
 }
 
 export type LiftTable = readonly LiftEntry[];
@@ -20,10 +21,11 @@ export interface LiftSource {
 }
 
 function entryOf(entry: OrderedDef<unknown, LiftDefSource>): LiftEntry {
-  if (entry.kind !== "unit") return { capacity: 0, carriable: false };
+  if (entry.kind !== "unit") return { capacity: 0, carriable: false, flier: false };
   return {
     capacity: entry.def.lift?.capacity ?? 0,
     carriable: CARRIABLE_CLASSES.has(entry.def.class),
+    flier: entry.def.class === "air",
   };
 }
 
@@ -36,4 +38,8 @@ export function liftEntryOf(table: LiftTable, def: number): LiftEntry {
     throw new RangeError(`no lift table entry for def ${String(def)}`);
   }
   return table[def];
+}
+
+export function fliersOf(table: LiftTable): readonly boolean[] {
+  return table.map((entry) => entry.flier);
 }

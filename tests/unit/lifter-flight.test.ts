@@ -91,6 +91,7 @@ describe("a lifter is a flier", () => {
     const lifter = spawn(sim, DEFS.lifter, 5, 5);
     const cargo = spawn(sim, DEFS.tank, 5, 5);
     sim.submit({ type: "liftPickup", lifterId: lifter, targetId: cargo }, 0);
+    sim.step();
     const walker = spawn(sim, DEFS.tank, 2, 5);
     sim.submit({ type: "move", unitIds: [walker], x: 5, y: 5 }, 0);
     stepTimes(sim, MOVE_TICKS);

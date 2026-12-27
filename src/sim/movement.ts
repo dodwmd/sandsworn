@@ -22,11 +22,13 @@ class Mover {
     private readonly world: World,
     private readonly occupancy: Occupancy,
     private readonly speeds: Int32Array,
+    private readonly fliers: readonly boolean[],
   ) {
     this.policy = new BlockPolicy(world, occupancy);
   }
 
   update(id: number): void {
+    if (this.fliers[this.world.store.def[id]]) return;
     const speed = this.speedOf(id);
     if (speed === 0) this.settleImmobile(id);
     else this.run(id, speed);
@@ -157,9 +159,10 @@ class Mover {
 function createMovementSystem(
   speeds: Int32Array,
   footprints: readonly Footprint[],
+  fliers: readonly boolean[],
 ): (world: World) => void {
   return (world) => {
-    const mover = new Mover(world, Occupancy.from(world, footprints), speeds);
+    const mover = new Mover(world, Occupancy.from(world, footprints, fliers), speeds, fliers);
     for (const id of world.store.alive()) mover.update(id);
   };
 }
@@ -168,8 +171,9 @@ export function installMovement(
   sim: Sim,
   speeds: Int32Array,
   footprints: readonly Footprint[],
+  fliers: readonly boolean[] = [],
 ): void {
-  sim.systems.push(createMovementSystem(speeds, footprints));
+  sim.systems.push(createMovementSystem(speeds, footprints, fliers));
   sim.handlers.push((world, _player, command) => {
     applyOrder(world, command, footprints);
     return null;
