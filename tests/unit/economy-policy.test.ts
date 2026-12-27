@@ -133,7 +133,7 @@ describe("a crowded open field is a temporary state", () => {
     const { sim, ids, cells } = crowdedField(30, speed);
     runTicks(sim, 1200);
     const working = ids.filter((id) => stateOf(sim, id) !== HarvestState.Idle);
-    expect(working.length).toBe(30);
+    expect(working).toHaveLength(30);
     expect(suppliesOf(sim)).toBeGreaterThan(100 + 3 * 300);
     expectConserved(sim, ids, cells, 9600);
   });
