@@ -53,9 +53,9 @@ function completesOnNextStep(sim: Sim): boolean {
 }
 
 describe("installGameSystems", () => {
-  it("installs movement, vibration, wyrms and production once each and the Sim-owned fog layer", () => {
+  it("installs movement, vibration, wyrms, combat, victory and production once each and the Sim-owned fog layer", () => {
     const sim = newSim();
-    expect(sim.systems).toHaveLength(4);
+    expect(sim.systems).toHaveLength(6);
     expect(sim.handlers).toHaveLength(2);
     expect(sim.fog).toBeDefined();
   });

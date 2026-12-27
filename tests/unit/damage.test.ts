@@ -3,7 +3,7 @@ import multipliersJson from "../../src/data/damageMultipliers.json";
 import { loadDamageMultipliers } from "../../src/data/damageMultipliers";
 import { ArmourClassSchema, DamageTypeSchema } from "../../src/data/schema";
 import type { UnitDef, WeaponDef } from "../../src/data/schema";
-import { damageMultiplier } from "../../src/sim/damage";
+import { damageMultiplier, scaledDamage } from "../../src/sim/damage";
 
 const table = loadDamageMultipliers(multipliersJson);
 
@@ -55,5 +55,27 @@ describe("damageMultiplier", () => {
   it("names the unknown class in the error", () => {
     expect(() => damageMultiplier(table, asDamageType("plasma"), "light")).toThrow(/plasma/);
     expect(() => damageMultiplier(table, "small-arms", asArmour("adamant"))).toThrow(/adamant/);
+  });
+});
+
+describe("scaledDamage", () => {
+  it.each([
+    [6, 1250, 7],
+    [6, 1000, 6],
+    [6, 500, 3],
+    [45, 500, 22],
+    [45, 1250, 56],
+    [10, 333, 3],
+    [150, 2000, 300],
+    [1, 250, 1],
+    [1, 1, 1],
+    [6, 0, 0],
+    [0, 1000, 0],
+  ])("scales %i damage at %i per mille to %i, at least 1 for a positive hit", (d, m, want) => {
+    expect(scaledDamage(d, m)).toBe(want);
+  });
+
+  it("scales the largest allowed numbers without overflow", () => {
+    expect(scaledDamage(1_000_000, 10_000)).toBe(10_000_000);
   });
 });

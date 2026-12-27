@@ -1,0 +1,51 @@
+import { rawGameContent } from "../../../src/data/content";
+import multipliersJson from "../../../src/data/damageMultipliers.json";
+import { loadDamageMultipliers } from "../../../src/data/damageMultipliers";
+import { loadGameData, type GameData } from "../../../src/data/loader";
+import type { WeaponDef } from "../../../src/data/schema";
+import { installCombat } from "../../../src/sim/combat";
+import { combatTable } from "../../../src/sim/combatTable";
+import { createDefLookup } from "../../../src/sim/defs";
+import { Sim } from "../../../src/sim/tick";
+import { installVictory } from "../../../src/sim/victory";
+import { createWorld, type Player, type SimEvent } from "../../../src/sim/world";
+import { spawnShipped } from "./shippedData";
+
+export const data = loadGameData(rawGameContent);
+export const defs = createDefLookup(data);
+export const multipliers = loadDamageMultipliers(multipliersJson);
+
+const PLAYERS: Player[] = [
+  { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
+  { id: 1, factionId: "tessarine", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
+];
+
+export function withWeapon(unitId: string, patch: Partial<WeaponDef>): GameData {
+  const unit = data.units.get(unitId);
+  if (!unit?.weapon) throw new Error(`${unitId} has no weapon in shipped data`);
+  const patched = { ...unit, weapon: { ...unit.weapon, ...patch } };
+  return { ...data, units: new Map(data.units).set(unitId, patched) };
+}
+
+export interface CombatRig {
+  readonly sim: Sim;
+  spawn(id: string, owner: number, x: number, y: number): number;
+  hp(id: number): number;
+  run(ticks: number): SimEvent[];
+}
+
+export function combatRig(gameData: GameData = data): CombatRig {
+  const sim = new Sim(createWorld({ width: 32, height: 32, seed: 7, players: PLAYERS }));
+  installCombat(sim, combatTable(gameData, multipliers));
+  installVictory(sim);
+  return {
+    sim,
+    spawn: (id, owner, x, y) => spawnShipped(sim, defs, id, { owner, x, y }),
+    hp: (id) => sim.world.store.hp[id],
+    run: (ticks) => Array.from({ length: ticks }, () => sim.step()).flat(),
+  };
+}
+
+export function eventsOf(events: readonly SimEvent[], type: SimEvent["type"]): SimEvent[] {
+  return events.filter((event) => event.type === type);
+}
