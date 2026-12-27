@@ -98,10 +98,8 @@ describe("battle minimap on a non-square map", () => {
     expect(createImageData).toHaveBeenCalledTimes(1);
     expect(createImageData).toHaveBeenCalledWith(WIDTH, HEIGHT);
     expect(putImageData).toHaveBeenCalledTimes(2);
-    expect(putImageData.mock.calls.map(([, left, top]) => [left, top])).toEqual([
-      [0, 0],
-      [0, 0],
-    ]);
+    expect(putImageData).toHaveBeenNthCalledWith(1, expect.anything(), 0, 0);
+    expect(putImageData).toHaveBeenNthCalledWith(2, expect.anything(), 0, 0);
   });
 
   it("draws a vis grid handed in later over the snapshot's own", () => {
