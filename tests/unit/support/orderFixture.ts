@@ -8,6 +8,7 @@ import units from "../../../src/data/units.json";
 import { createDefLookup } from "../../../src/sim/defs";
 import { defSpeedTable } from "../../../src/sim/unitSpeeds";
 import { ONE, fromInt, toInt } from "../../../src/sim/fixed";
+import { NO_FLIERS } from "./noFliers";
 import { installMovement } from "../../../src/sim/movement";
 import { Sim } from "../../../src/sim/tick";
 import type { Command } from "../../../src/sim/commands";
@@ -32,7 +33,7 @@ export function shippedSpeed(unitId: string): number {
 export function makeSim(speed = ONE, size = 12, height = size): Sim {
   const world = createWorld({ width: size, height, seed: 3, players });
   const sim = new Sim(world);
-  installMovement(sim, Int32Array.of(0, speed, 0), [ONE_BY_ONE_STRUCTURE]);
+  installMovement(sim, Int32Array.of(0, speed, 0), [ONE_BY_ONE_STRUCTURE], NO_FLIERS);
   return sim;
 }
 

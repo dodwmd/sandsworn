@@ -6,6 +6,7 @@ import { isPreyDef, type WyrmTable } from "./wyrmParams";
 
 function isMovingGroundUnit(world: World, table: WyrmTable, id: number): boolean {
   const { store } = world;
+  if (store.carriedBy[id] >= 0) return false;
   return store.stepping[id] !== Stepping.Idle && isPreyDef(table, store.def[id]);
 }
 
