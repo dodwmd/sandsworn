@@ -9,7 +9,7 @@ function squaredDistance(a: Point, b: Point): number {
 
 export function findPlacementSite(
   world: World,
-  taken: ReadonlySet<number>,
+  open: ReadonlySet<number>,
   footprint: Footprint,
   near: Point,
 ): Point | undefined {
@@ -20,7 +20,7 @@ export function findPlacementSite(
     for (let x = 0; x < grid.width; x++) {
       const distance = squaredDistance({ x, y }, near);
       if (distance >= bestDistance) continue;
-      if (canPlaceStructure(grid, { x, y, ...footprint }, (index) => taken.has(index)).ok) {
+      if (canPlaceStructure(grid, { x, y, ...footprint }, (index) => !open.has(index)).ok) {
         best = { x, y };
         bestDistance = distance;
       }

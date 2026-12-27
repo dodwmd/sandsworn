@@ -93,7 +93,7 @@
 ## Phase 9: US7 Enemy AI (P2)
 
 - [x] T060 [P] [US7] Failing AI tests (build order, harvesters, waves, command-only) `tests/unit/ai-*.test.ts`
-- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch and enemyConfigFromLevel done; the AI runs in the game loop through `src/sim/enemyAi.ts`, #143; enemy supplies decided: the enemy starts with level startingSupplies, no field, #92; the opposite house resolved by `resolveEnemyFaction`, which the battle host must call, #180)
+- [ ] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch and enemyConfigFromLevel done; the AI runs in the game loop through `src/sim/enemyAi.ts`, #143; enemy supplies decided: the enemy starts with level startingSupplies, no field, #92; the opposite house resolved by `resolveEnemyFaction` in the battle host, #180; still pending: the AI cannot lay slabs, so it stalls once its connected starting slab is full, tracked by the follow-up on AI slab laying)
 - [ ] T062 [US7] Integration test idle player gets attacked `tests/integration/ai-attack.test.ts`
 
 ## Phase 10: US8 Glass storms (P2)

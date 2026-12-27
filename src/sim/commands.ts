@@ -23,6 +23,7 @@ export interface QueuedCommand {
   player: number;
   command: unknown;
   rejection?: RejectReason;
+  generated?: true;
 }
 
 export interface LoggedCommand {

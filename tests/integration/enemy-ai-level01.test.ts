@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
-import type { LoggedCommand } from "../../src/sim/commands";
 import { EntityKind } from "../../src/sim/defs";
 import { toInt } from "../../src/sim/fixed";
-import { hashWorld } from "../../src/sim/hash";
+import type { Sim } from "../../src/sim/tick";
 import { createSimFromInit } from "../../src/worker/simFactory";
 import { requireLevel } from "../unit/support/shippedData";
 
@@ -19,20 +18,13 @@ function inside(slab: typeof enemySlab, x: number, y: number): boolean {
   return x >= slab.x && x < slab.x + slab.w && y >= slab.y && y < slab.y + slab.h;
 }
 
-function play(factions: string[], humanLog: readonly LoggedCommand[] = []) {
+function play(factions: string[]): Sim {
   const sim = createSimFromInit({ type: "init", level: "level-01", factions, seed: SEED });
-  const hashes: string[] = [];
-  for (let tick = 0; tick < RUN_TICKS; tick++) {
-    for (const entry of humanLog.filter((candidate) => candidate.tick === sim.world.tick)) {
-      sim.submit(entry.command, entry.player);
-    }
-    sim.step();
-    hashes.push(hashWorld(sim.world));
-  }
-  return { sim, hashes };
+  for (let tick = 0; tick < RUN_TICKS; tick++) sim.step();
+  return sim;
 }
 
-function structuresOwnedBy(sim: ReturnType<typeof play>["sim"], owner: number) {
+function structuresOwnedBy(sim: Sim, owner: number): { x: number; y: number }[] {
   const { store } = sim.world;
   return [...store.alive()]
     .filter((id) => store.owner[id] === owner && store.kind[id] === EntityKind.structure)
@@ -43,7 +35,7 @@ describe.each([
   ["meridian", "tessarine"],
   ["tessarine", "meridian"],
 ])("level-01 with a %s player against a %s enemy", (...factions) => {
-  const { sim } = play(factions);
+  const sim = play(factions);
 
   it("places only on the enemy's own starting slab", () => {
     const placed = sim.generatedLog.filter((entry) => entry.command.type === "placeStructure");

@@ -3,8 +3,12 @@ import type { EnemyConfig } from "../ai/types";
 import type { GameData } from "../data/loader";
 import type { LevelDef } from "../data/schema";
 
-function listedIn<T extends { id: string }>(table: ReadonlyMap<string, T>, ids: string[]): T[] {
-  return [...table.values()].filter((def) => ids.includes(def.id));
+function listed<T>(table: ReadonlyMap<string, T>, ids: readonly string[], kind: string): T[] {
+  return ids.map((id) => {
+    const def = table.get(id);
+    if (def === undefined) throw new Error(`unknown ${kind} '${id}'`);
+    return def;
+  });
 }
 
 export function enemyConfigFor(data: GameData, level: LevelDef, factionId: string): EnemyConfig {
@@ -12,8 +16,8 @@ export function enemyConfigFor(data: GameData, level: LevelDef, factionId: strin
   if (!faction) throw new Error(`unknown faction '${factionId}'`);
   return enemyConfigFromLevel(
     level,
-    listedIn(data.structures, faction.structures),
-    listedIn(data.units, faction.units),
+    listed(data.structures, faction.structures, "structure"),
+    listed(data.units, faction.units, "unit"),
     factionId,
   );
 }

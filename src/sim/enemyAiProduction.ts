@@ -1,6 +1,7 @@
 import type { PendingItem, Point } from "../ai/types";
 import type { DefLookup } from "./defs";
-import { occupiedTiles } from "./occupancy";
+import { placementArea } from "./enemyAiArea";
+import type { AiView } from "./enemyAiView";
 import { findPlacementSite } from "./enemyAiSites";
 import { STRUCTURE_QUEUE, type QueueItem } from "./production-state";
 import { isLiveItem } from "./production-sweep";
@@ -46,20 +47,22 @@ export function productionOf(world: World, defs: DefLookup, player: number): Pro
 }
 
 export function placementSitesFor(
-  world: World,
-  defs: DefLookup,
+  view: AiView,
+  player: number,
   ready: readonly ReadyStructure[],
   near: Point,
 ): Partial<Record<number, Point>> {
   const sites: Partial<Record<number, Point>> = {};
-  const taken = occupiedTiles(world, defs);
+  const open = placementArea(view, player);
   for (const { id, defId } of ready) {
-    const footprint = defs.structure(defId)?.def.footprint;
-    const site = footprint && findPlacementSite(world, taken, footprint, near);
+    const footprint = view.defs.structure(defId)?.def.footprint;
+    const site = footprint && findPlacementSite(view.world, open, footprint, near);
     if (!site) continue;
     sites[id] = site;
     for (let dy = 0; dy < footprint.h; dy++) {
-      for (let dx = 0; dx < footprint.w; dx++) taken.add(world.grid.idx(site.x + dx, site.y + dy));
+      for (let dx = 0; dx < footprint.w; dx++) {
+        open.delete(view.world.grid.idx(site.x + dx, site.y + dy));
+      }
     }
   }
   return sites;

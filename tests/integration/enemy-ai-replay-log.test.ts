@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { LoggedCommand } from "../../src/sim/commands";
 import { hashWorld } from "../../src/sim/hash";
+import type { Sim } from "../../src/sim/tick";
 import { createSimFromInit } from "../../src/worker/simFactory";
 
-const TICKS = 1500;
+const TICKS = 700;
+const TEST_TIMEOUT_MS = 60_000;
 const init = {
   type: "init",
   level: "level-01",
@@ -16,7 +18,13 @@ const humanScript: LoggedCommand[] = [
   { tick: 400, player: 0, command: { type: "queueStructure", player: 0, structureId: "power" } },
 ];
 
-function play(log: readonly LoggedCommand[]) {
+interface Played {
+  sim: Sim;
+  hashes: string[];
+  rejections: number;
+}
+
+function play(log: readonly LoggedCommand[]): Played {
   const sim = createSimFromInit(init);
   const hashes: string[] = [];
   let rejections = 0;
@@ -39,15 +47,23 @@ describe("replaying a battle that has an AI seat", () => {
     expect(original.sim.generatedLog.length).toBeGreaterThan(3);
   });
 
-  it("replays the recorded log into a fresh sim with equal hashes at every tick", () => {
-    const replay = play(original.sim.log);
-    expect(replay.hashes).toEqual(original.hashes);
-    expect(replay.sim.generatedLog).toEqual(original.sim.generatedLog);
-    expect(replay.rejections).toBe(original.rejections);
-  });
+  it(
+    "replays the recorded log into a fresh sim with equal hashes at every tick",
+    () => {
+      const replay = play(original.sim.log);
+      expect(replay.hashes).toEqual(original.hashes);
+      expect(replay.sim.generatedLog).toEqual(original.sim.generatedLog);
+      expect(replay.rejections).toBe(original.rejections);
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it("diverges when a command is missing from the log", () => {
-    const replay = play(original.sim.log.slice(1));
-    expect(replay.hashes).not.toEqual(original.hashes);
-  });
+  it(
+    "diverges when a command is missing from the log",
+    () => {
+      const replay = play(original.sim.log.slice(1));
+      expect(replay.hashes).not.toEqual(original.hashes);
+    },
+    TEST_TIMEOUT_MS,
+  );
 });

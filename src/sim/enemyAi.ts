@@ -5,7 +5,8 @@ import type { LevelDef } from "../data/schema";
 import { TICKS_PER_SECOND } from "../shared/tickRate";
 import type { DefLookup } from "./defs";
 import { enemyConfigFor } from "./enemyAiConfig";
-import { buildAiSnapshot, type AiView } from "./enemyAiSnapshot";
+import { buildAiSnapshot } from "./enemyAiSnapshot";
+import type { AiView } from "./enemyAiView";
 import type { Player } from "./world";
 import type { Sim } from "./tick";
 
@@ -21,7 +22,7 @@ function think(sim: Sim, brain: Brain, view: AiView): void {
   const snapshot = buildAiSnapshot(view, brain.player);
   const plan = planEnemyCommands(snapshot, brain.config, sim.world.tick, brain.memory);
   brain.memory = plan.memory;
-  for (const command of plan.commands) sim.submit(command, brain.player);
+  for (const command of plan.commands) sim.submitGenerated(command, brain.player);
 }
 
 function brainFor(data: GameData, level: LevelDef, seat: Player): Brain {

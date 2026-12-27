@@ -1,19 +1,12 @@
 import type { AiSnapshot, OwnedStructure, OwnedUnit, Point } from "../ai/types";
 import { HIDDEN } from "../shared/fogState";
-import { EntityKind, type DefLookup } from "./defs";
+import { EntityKind } from "./defs";
 import { placementSitesFor, productionOf } from "./enemyAiProduction";
-import type { Fog } from "./fog";
+import type { AiView } from "./enemyAiView";
 import { toInt } from "./fixed";
 import { Order } from "./orderState";
 import { playerOf } from "./production-context";
 import type { World } from "./world";
-
-export interface AiView {
-  readonly world: World;
-  readonly defs: DefLookup;
-  readonly fog: Fog | undefined;
-  readonly glintFields: readonly Point[];
-}
 
 function tileOf(world: World, id: number): Point {
   return { x: toInt(world.store.x[id]), y: toInt(world.store.y[id]) };
@@ -65,7 +58,7 @@ export function buildAiSnapshot(view: AiView, player: number): AiSnapshot {
     structures,
     units: unitsOf(view, player),
     ...production,
-    placementSites: placementSitesFor(world, defs, production.readyStructures, near),
+    placementSites: placementSitesFor(view, player, production.readyStructures, near),
     glintSites: glintSitesOf(view, player),
     visibleEnemyStructures: enemyStructuresOf(view, player),
   };

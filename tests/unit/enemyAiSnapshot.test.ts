@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AiSnapshot } from "../../src/ai/types";
-import { buildAiSnapshot, type AiView } from "../../src/sim/enemyAiSnapshot";
+import { buildAiSnapshot } from "../../src/sim/enemyAiSnapshot";
+import type { AiView } from "../../src/sim/enemyAiView";
 import { EntityKind } from "../../src/sim/defs";
 import { Fog } from "../../src/sim/fog";
 import { fromInt } from "../../src/sim/fixed";
@@ -234,9 +235,21 @@ describe("buildAiSnapshot placement area", () => {
 
   it("does not grow out of slab that only touches at a corner", () => {
     const world = aiWorld();
-    keepSlab(world, [...YARD_TILES, ...[15, 16].flatMap((x) => [5, 6].map((y) => ({ x, y })))]);
+    keepSlab(world, [...YARD_TILES, ...[16, 17].flatMap((x) => [5, 6].map((y) => ({ x, y })))]);
     addItem(world, { ready: true, spent: 150 });
     expect(snapshotOf(world).placementSites).toEqual({});
+  });
+
+  it.each([
+    ["left of", { x: 12, y: 7 }],
+    ["right of", { x: 16, y: 7 }],
+    ["above", { x: 14, y: 6 }],
+    ["below", { x: 14, y: 10 }],
+  ])("grows to a single tile %s the yard", (_side, tile) => {
+    const world = aiWorld();
+    keepSlab(world, [...YARD_TILES, tile]);
+    const watch = addItem(world, { index: structureIndex("emplacement"), ready: true, spent: 200 });
+    expect(snapshotOf(world).placementSites).toEqual({ [watch]: tile });
   });
 
   it("never builds on the other seat's slab when its own has no room left", () => {
