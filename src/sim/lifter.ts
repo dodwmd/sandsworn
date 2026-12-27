@@ -1,4 +1,4 @@
-import type { Footprint } from "./footprints";
+import type { GroundView } from "./fliers";
 import { createLiftHandler } from "./liftCommands";
 import { createLiftSystem } from "./liftMission";
 import type { LiftTable } from "./liftTable";
@@ -8,8 +8,8 @@ export function installLifter(
   sim: Sim,
   table: LiftTable,
   speeds: Int32Array,
-  footprints: readonly Footprint[],
+  ground: GroundView,
 ): void {
-  sim.systems.push(createLiftSystem(table, speeds, footprints));
+  sim.systems.push(createLiftSystem(table, speeds, ground));
   sim.handlers.push(createLiftHandler(table));
 }

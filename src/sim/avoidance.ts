@@ -1,5 +1,6 @@
 import { EntityKind } from "./defs";
 import { fromInt, toInt } from "./fixed";
+import { isGroundBody, type FlierLookup } from "./fliers";
 import { tilesOfEntity, type Footprint } from "./footprints";
 import type { Point } from "./pathfinding";
 import { Stepping, isMovingOrder } from "./orderState";
@@ -23,18 +24,14 @@ export class Occupancy {
   private constructor(
     private readonly world: World,
     private readonly footprints: readonly Footprint[],
-    private readonly fliers: readonly boolean[],
+    private readonly isFlier: FlierLookup,
   ) {
     this.grid = world.grid;
     this.owners = new Int32Array(this.grid.width * this.grid.height).fill(FREE);
   }
 
-  static from(
-    world: World,
-    footprints: readonly Footprint[],
-    fliers: readonly boolean[] = [],
-  ): Occupancy {
-    const occupancy = new Occupancy(world, footprints, fliers);
+  static from(world: World, footprints: readonly Footprint[], isFlier: FlierLookup): Occupancy {
+    const occupancy = new Occupancy(world, footprints, isFlier);
     for (const id of world.store.alive()) occupancy.claimBody(world, id);
     return occupancy;
   }
@@ -69,7 +66,7 @@ export class Occupancy {
 
   private claimBody(world: World, id: number): void {
     const { store, paths } = world;
-    if (store.carriedBy[id] >= 0 || this.fliers[store.def[id]]) return;
+    if (!isGroundBody(store, this.isFlier, id)) return;
     if (store.kind[id] === EntityKind.structure) {
       this.claimFootprint(id);
       return;

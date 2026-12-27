@@ -45,7 +45,7 @@ lifter picking itself up as `invalidTarget`.
 
 | Command | Fields | Rule |
 |---------|--------|------|
-| `move` | `unitIds[], x, y` | Owner check; pathfind; units on sand may be targeted by wyrms. Units of class `air` (lifters) are fliers: they are never pathed, never block or are blocked by ground units, and fly straight to the cell, each axis moving up to their speed per tick |
+| `move` | `unitIds[], x, y` | Owner check; pathfind; units on sand may be targeted by wyrms. Units of class `air` (lifters) are fliers: they are never pathed, never block or are blocked by ground units, are left out of per-unit goal assignment (every flier hovers exactly on the ordered cell, even a structure tile) and fly straight there, each axis moving up to their speed per tick; `attackMove` flies the same way |
 | `attack` | `unitIds[], targetId` | Target must be enemy |
 | `attackMove` | `unitIds[], x, y` | Move, engaging enemies en route |
 | `holdPosition` | `unitIds[]` | Fire only at targets in range |

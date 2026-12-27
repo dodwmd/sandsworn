@@ -1,31 +1,19 @@
 import { isSameEntity, targetRefOf } from "./entityRef";
 import { ONE, fromInt, toInt } from "./fixed";
-import type { Footprint } from "./footprints";
+import { flyToDestination, flyToward } from "./flight";
+import type { GroundView } from "./fliers";
 import { attachCargo, cargoOf, holdCargo, NOT_CARRIED } from "./liftCargo";
 import { dropCargo } from "./liftDrop";
-import { fliersOf, liftEntryOf, type LiftTable } from "./liftTable";
-import { Order, isMovingOrder } from "./orderState";
-import type { Point } from "./pathfinding";
+import { liftEntryOf, type LiftTable } from "./liftTable";
+import { Order } from "./orderState";
 import type { System } from "./tick";
 import type { World } from "./world";
 
 const NO_TARGET = -1;
 
-function stepToward(from: number, goal: number, speed: number): number {
-  return from + Math.max(-speed, Math.min(speed, goal - from));
-}
-
-function flyToward(world: World, id: number, goal: Point, speed: number): void {
-  const { store } = world;
-  store.x[id] = stepToward(store.x[id], goal.x, speed);
-  store.y[id] = stepToward(store.y[id], goal.y, speed);
-}
-
-interface LiftContext {
+interface LiftContext extends GroundView {
   readonly table: LiftTable;
   readonly speeds: Int32Array;
-  readonly footprints: readonly Footprint[];
-  readonly fliers: readonly boolean[];
 }
 
 function isFetchable(world: World, ctx: LiftContext, lifter: number): boolean {
@@ -75,35 +63,21 @@ function fetch(world: World, ctx: LiftContext, lifter: number): void {
   endMission(world, lifter);
 }
 
-function flyToDestination(world: World, ctx: LiftContext, lifter: number): boolean {
-  const { store } = world;
-  const goal = { x: fromInt(store.destX[lifter]), y: fromInt(store.destY[lifter]) };
-  flyToward(world, lifter, goal, ctx.speeds[store.def[lifter]]);
-  return store.x[lifter] === goal.x && store.y[lifter] === goal.y;
-}
-
 function deliver(world: World, ctx: LiftContext, lifter: number): void {
-  if (flyToDestination(world, ctx, lifter)) dropCargo(world, ctx, lifter);
+  if (flyToDestination(world, lifter, ctx.speeds[world.store.def[lifter]])) {
+    dropCargo(world, ctx, lifter);
+  }
   if (cargoOf(world, lifter).length === 0) endMission(world, lifter);
-}
-
-function cruise(world: World, ctx: LiftContext, lifter: number): void {
-  if (flyToDestination(world, ctx, lifter)) endMission(world, lifter);
 }
 
 function runMission(world: World, ctx: LiftContext, lifter: number): void {
   const order = world.store.order[lifter];
   if (order === Order.Pickup) fetch(world, ctx, lifter);
   else if (order === Order.Drop) deliver(world, ctx, lifter);
-  else if (isMovingOrder(order)) cruise(world, ctx, lifter);
 }
 
-export function createLiftSystem(
-  table: LiftTable,
-  speeds: Int32Array,
-  footprints: readonly Footprint[],
-): System {
-  const ctx: LiftContext = { table, speeds, footprints, fliers: fliersOf(table) };
+export function createLiftSystem(table: LiftTable, speeds: Int32Array, ground: GroundView): System {
+  const ctx: LiftContext = { table, speeds, ...ground };
   return (world) => {
     for (const id of world.store.alive()) {
       if (liftEntryOf(table, world.store.def[id]).capacity === 0) continue;

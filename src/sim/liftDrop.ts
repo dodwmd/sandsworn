@@ -1,19 +1,16 @@
 import { fromInt } from "./fixed";
-import { tilesOfEntity, type Footprint } from "./footprints";
+import { isGroundBody, type GroundView } from "./fliers";
+import { tilesOfEntity } from "./footprints";
 import { cargoOf, NOT_CARRIED } from "./liftCargo";
 import { findNearestFree } from "./nearestFree";
 import type { World } from "./world";
 
-function occupiedOnGround(
-  world: World,
-  footprints: readonly Footprint[],
-  fliers: readonly boolean[],
-): Set<number> {
+function occupiedOnGround(world: World, ground: GroundView): Set<number> {
   const { store, grid } = world;
   const tiles = new Set<number>();
   for (const id of store.alive()) {
-    if (store.carriedBy[id] !== NOT_CARRIED || fliers[store.def[id]]) continue;
-    for (const { x, y } of tilesOfEntity(world, footprints, id)) tiles.add(grid.idx(x, y));
+    if (!isGroundBody(store, ground.isFlier, id)) continue;
+    for (const { x, y } of tilesOfEntity(world, ground.footprints, id)) tiles.add(grid.idx(x, y));
   }
   return tiles;
 }
@@ -26,13 +23,9 @@ function setDown(world: World, cargo: number, x: number, y: number): void {
   world.events.push({ type: "unitDropped", id: cargo, x, y });
 }
 
-export function dropCargo(
-  world: World,
-  ground: { footprints: readonly Footprint[]; fliers: readonly boolean[] },
-  lifter: number,
-): void {
+export function dropCargo(world: World, ground: GroundView, lifter: number): void {
   const { store, grid } = world;
-  const occupied = occupiedOnGround(world, ground.footprints, ground.fliers);
+  const occupied = occupiedOnGround(world, ground);
   const target = { x: store.destX[lifter], y: store.destY[lifter] };
   const reach = Math.max(grid.width, grid.height);
   for (const cargo of cargoOf(world, lifter)) {
