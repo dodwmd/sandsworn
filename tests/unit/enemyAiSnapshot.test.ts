@@ -373,8 +373,9 @@ describe("buildAiSnapshot structures with no room", () => {
 describe("buildAiSnapshot placement area seeds", () => {
   it("is not grown from the seat's units, only from its structures", () => {
     const world = aiWorld();
-    keepSlab(world, [...YARD_TILES, ...ISLAND]);
-    spawn(world, "infantry", ENEMY_SEAT, { x: 20, y: 14 });
+    const wide = [20, 21, 22].flatMap((x) => [14, 15].map((y) => ({ x, y })));
+    keepSlab(world, [...YARD_TILES, ...wide]);
+    spawn(world, "infantry", ENEMY_SEAT, { x: 22, y: 15 });
     addItem(world, { ready: true, spent: 150 });
     expect(snapshotOf(world).placementSites).toEqual({});
   });
@@ -395,5 +396,24 @@ describe("buildAiSnapshot placement area seeds", () => {
     spawn(world, "emplacement", ENEMY_SEAT, { x: 23, y: 15 });
     const watch = addItem(world, { index: structureIndex("emplacement"), ready: true, spent: 200 });
     expect(snapshotOf(world).placementSites).toEqual({ [watch]: { x: 22, y: 14 } });
+  });
+});
+
+describe("buildAiSnapshot placement area at the map edge", () => {
+  it.each([
+    ["left edge, slab on the far side of the previous row", { x: 0, y: 5 }, { x: 23, y: 4 }],
+    ["right edge, slab on the far side of the next row", { x: 23, y: 5 }, { x: 0, y: 6 }],
+  ])("does not wrap around a row: %s", (_label, base, across) => {
+    const world = aiWorld();
+    keepSlab(world, [...YARD_TILES, base, across]);
+    spawn(world, "emplacement", ENEMY_SEAT, base);
+    addItem(world, { index: structureIndex("emplacement"), ready: true, spent: 200 });
+    expect(snapshotOf(world).placementSites).toEqual({});
+  });
+
+  it("offers only the ready structures a site, not the ones still being built", () => {
+    const world = aiWorld();
+    addItem(world, { spent: 40 });
+    expect(snapshotOf(world).placementSites).toEqual({});
   });
 });
