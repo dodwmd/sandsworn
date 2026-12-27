@@ -3,6 +3,7 @@ import { Fnv1a } from "./fnv1a";
 import type { PathStore } from "./pathStore";
 import type { ProductionState, QueueItem } from "./production-state";
 import type { Grid } from "./terrain";
+import type { Vibration } from "./vibration";
 import type { Player, World } from "./world";
 
 type Column = ArrayLike<number>;
@@ -103,6 +104,10 @@ function mixProduction(hash: Fnv1a, production: ProductionState): void {
   }
 }
 
+function mixVibration(hash: Fnv1a, vibration: Vibration): void {
+  mixColumn(hash, vibration.cells, vibration.cells.length);
+}
+
 export function hashWorld(world: World): string {
   const hash = new Fnv1a();
   hash.int(world.tick);
@@ -113,5 +118,6 @@ export function hashWorld(world: World): string {
   mixStore(hash, world.store);
   mixPaths(hash, world.paths, world.store.highWater);
   mixProduction(hash, world.production);
+  mixVibration(hash, world.vibration);
   return hash.digest();
 }

@@ -13,7 +13,7 @@ function isPrey(world: World, table: WyrmTable, id: number): boolean {
   return !grid.isSafe(toInt(store.x[id]), toInt(store.y[id]));
 }
 
-function chebyshev(world: World, a: number, b: number): number {
+export function chebyshev(world: World, a: number, b: number): number {
   const { x, y } = world.store;
   return Math.max(Math.abs(x[a] - x[b]), Math.abs(y[a] - y[b]));
 }
@@ -32,9 +32,15 @@ function nearestPrey(world: World, table: WyrmTable, wyrm: number, range: number
   return best;
 }
 
-export function devourNearest(world: World, table: WyrmTable, wyrm: number, range: number): void {
+export function devourNearest(
+  world: World,
+  table: WyrmTable,
+  wyrm: number,
+  range: number,
+): boolean {
   const prey = nearestPrey(world, table, wyrm, range);
-  if (prey < 0) return;
+  if (prey < 0) return false;
   world.events.push({ type: "unitDevoured", id: prey });
   despawnEntity(world, prey);
+  return true;
 }

@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { lintPurity } from "./support/purityLint";
+import { beforeAll, describe, expect, it } from "vitest";
+import { lintPurity, warmUpPurityLint } from "./support/purityLint";
+
+beforeAll(warmUpPurityLint);
 
 const PURE_LAYERS = ["src/shared", "src/sim", "src/ai"];
 

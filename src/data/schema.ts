@@ -15,7 +15,8 @@
  * - dir:                whole degrees, 0-359
  * - damage multipliers: integer per-mille per damage type and armour class (damageMultipliers.json)
  * - modifiers:          integer per-mille (1100 = 110%, 1000 = 100%)
- * - wyrm.* (unit def):  ranges and radius in thousandths of a tile, speeds in thousandths of a tile per tick
+ * - wyrm.* (unit def):  ranges and radius in thousandths of a tile, speeds in thousandths of a tile per tick,
+ *                       devourCooldown in ticks between two devours by one wyrm
  * - wyrms.params:       warningRange (required) in thousandths of a tile, 1000 to 100000
  * - cost, hp, damage, power: whole numbers
  */
@@ -27,6 +28,7 @@ import {
   MAX_COST,
   MAX_HP,
   MAX_WARNING_RANGE,
+  MAX_WYRM_DEVOUR_COOLDOWN,
   MAX_WYRM_DEVOUR_RANGE,
   MAX_WYRM_HUNT_RANGE,
   MAX_WYRM_ROAM_RADIUS,
@@ -132,6 +134,7 @@ const WyrmBehaviorSchema = z.strictObject({
   huntRange: signedInt.min(MIN_WYRM_HUNT_RANGE).max(MAX_WYRM_HUNT_RANGE),
   devourRange: count.max(MAX_WYRM_DEVOUR_RANGE),
   roamRadius: signedInt.min(MIN_WYRM_ROAM_RADIUS).max(MAX_WYRM_ROAM_RADIUS),
+  devourCooldown: positive.max(MAX_WYRM_DEVOUR_COOLDOWN),
 });
 
 const UnitObjectSchema = z.strictObject({
