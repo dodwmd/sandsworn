@@ -155,11 +155,34 @@ describe("battle controls mounted by the host", () => {
     expect([camera.target.x, camera.target.z]).toEqual([24.5, 72.5]);
   });
 
-  it("draws the terrain and units onto the minimap", () => {
+  it("draws own units in their colour and hides unseen enemies on the minimap", () => {
     harness.frame();
-    expect(putImageData).toHaveBeenCalled();
     const image = putImageData.mock.calls.at(-1)?.[0] as { data: Uint8ClampedArray };
-    expect(image.data.some((value) => value > 0)).toBe(true);
+    const pixel = (x: number, y: number): number[] => [
+      ...image.data.slice((y * MAP_SIZE + x) * 4, (y * MAP_SIZE + x) * 4 + 4),
+    ];
+    expect(pixel(48, 48)).toEqual([90, 170, 255, 255]);
+    expect(pixel(44, 52)).toEqual([0, 0, 0, 255]);
+  });
+
+  it("redraws the minimap only when a new tick arrives", () => {
+    harness.frame();
+    harness.frame();
+    expect(putImageData).toHaveBeenCalledTimes(1);
+    transport.deliver(snapshotOfRows(2, [unitRow(OWN_TANK, OWN, 48.5, 48.5)]));
+    harness.frame();
+    expect(putImageData).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops handling minimap clicks once the battle ends", () => {
+    const minimap = root.querySelector<HTMLCanvasElement>(".ui-minimap");
+    const camera = harness.engine.scenes[0].activeCamera as unknown as { target: { x: number } };
+    const before = camera.target.x;
+    if (minimap)
+      minimap.getBoundingClientRect = () => ({ left: 0, top: 0, width: 96, height: 96 }) as DOMRect;
+    host.end();
+    minimap?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientX: 1, clientY: 1 }));
+    expect(camera.target.x).toBe(before);
   });
 
   it("removes the controls and stops listening when the battle ends", () => {
