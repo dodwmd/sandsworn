@@ -6,11 +6,20 @@ import { defsInIndexOrder } from "../../src/sim/defs";
 import { ONE, fromInt } from "../../src/sim/fixed";
 import { installMovement } from "../../src/sim/movement";
 import { Sim } from "../../src/sim/tick";
-import { Vibration } from "../../src/sim/vibration";
 import { createWorld } from "../../src/sim/world";
 import { installWyrms } from "../../src/sim/wyrm";
-import { wyrmParamsOf, wyrmTable } from "../../src/sim/wyrmParams";
-import { FLYER, HUT, PREY, WYRM, SIZE, source, spawnPrey, spawnWyrm } from "./support/wyrmFixture";
+import { warningRangeOf, wyrmParamsOf, wyrmTable } from "../../src/sim/wyrmParams";
+import {
+  FLYER,
+  HUT,
+  PREY,
+  WARNING_RANGE,
+  WYRM,
+  SIZE,
+  source,
+  spawnPrey,
+  spawnWyrm,
+} from "./support/wyrmFixture";
 
 describe("wyrmTable", () => {
   it("indexes like the def lookup: structures, then units, null for non-wyrms", () => {
@@ -26,6 +35,7 @@ describe("wyrmTable", () => {
       huntRange: 4,
       devourRange: ONE,
       roamRadius: 3,
+      devourCooldown: 1,
     });
   });
 
@@ -43,6 +53,7 @@ describe("wyrmTable", () => {
               huntRange: 4999,
               devourRange: 1,
               roamRadius: 2999,
+              devourCooldown: 7,
             },
           },
         ],
@@ -54,6 +65,7 @@ describe("wyrmTable", () => {
       huntRange: 4,
       devourRange: Math.floor(ONE / 1000),
       roamRadius: 2,
+      devourCooldown: 7,
     });
   });
 
@@ -78,6 +90,7 @@ describe("wyrmTable", () => {
       huntRange: 20,
       devourRange: Math.floor((1500 * ONE) / 1000),
       roamRadius: 8,
+      devourCooldown: 100,
     });
   });
 });
@@ -113,20 +126,31 @@ describe("shipped prey eligibility", () => {
 describe("installWyrms", () => {
   it("pushes one system and no command handler", () => {
     const sim = new Sim(createWorld({ width: SIZE, height: SIZE, seed: 1, players: [] }));
-    installWyrms(sim, wyrmTable(source), new Vibration(SIZE, SIZE));
+    installWyrms(sim, wyrmTable(source), WARNING_RANGE);
     expect([sim.systems.length, sim.handlers.length]).toEqual([1, 0]);
   });
 
   it("runs beside the movement system without being moved by it", () => {
     const sim = new Sim(createWorld({ width: SIZE, height: SIZE, seed: 1, players: [] }));
     installMovement(sim, new Int32Array(wyrmTable(source).length), []);
-    const vibration = new Vibration(SIZE, SIZE);
-    installWyrms(sim, wyrmTable(source), vibration);
+    const { vibration } = sim.world;
+    installWyrms(sim, wyrmTable(source), WARNING_RANGE);
     const id = spawnWyrm(sim, 2, 6);
     const prey = spawnPrey(sim, 9, 9);
     vibration.emit(9, 6, 100);
     sim.step();
     expect(sim.world.store.x[id]).toBe(fromInt(2) + ONE);
     expect(sim.world.store.isAlive(prey)).toBe(true);
+  });
+});
+
+describe("warningRangeOf", () => {
+  it("converts thousandths of a tile to fixed point", () => {
+    expect(warningRangeOf({ warningRange: 12000 })).toBe(12 * ONE);
+    expect(warningRangeOf({ warningRange: 1 })).toBe(Math.floor(ONE / 1000));
+  });
+
+  it("throws when the level declares no warning range", () => {
+    expect(() => warningRangeOf({})).toThrow(RangeError);
   });
 });

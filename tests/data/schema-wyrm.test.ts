@@ -24,7 +24,14 @@ const wyrmUnit: UnitDef = {
   armour: "light",
   speed: 0,
   sight: 20000,
-  wyrm: { roamSpeed: 400, huntSpeed: 900, huntRange: 20000, devourRange: 1500, roamRadius: 8000 },
+  wyrm: {
+    roamSpeed: 400,
+    huntSpeed: 900,
+    huntRange: 20000,
+    devourRange: 1500,
+    roamRadius: 8000,
+    devourCooldown: 100,
+  },
   producedBy: [],
 };
 
@@ -42,12 +49,18 @@ describe("wyrm behavior", () => {
     expect(UnitDefSchema.parse(wyrmUnit)).toEqual(wyrmUnit);
   });
 
+  it("rejects a wyrm block without a devourCooldown", () => {
+    const wyrm: object = { ...wyrmUnit.wyrm };
+    Reflect.deleteProperty(wyrm, "devourCooldown");
+    expect(failingPaths({ ...wyrmUnit, wyrm })).toContain("wyrm.devourCooldown");
+  });
+
   it("rejects unknown keys in the block", () => {
     const wyrm = { ...wyrmUnit.wyrm, typo: 1 };
     expect(UnitDefSchema.safeParse({ ...wyrmUnit, wyrm }).success).toBe(false);
   });
 
-  it.each(["roamSpeed", "huntSpeed", "huntRange", "devourRange", "roamRadius"])(
+  it.each(["roamSpeed", "huntSpeed", "huntRange", "devourRange", "roamRadius", "devourCooldown"])(
     "rejects a float %s",
     (key) => {
       const wyrm = { ...wyrmUnit.wyrm, [key]: 1500.5 };
@@ -67,6 +80,8 @@ describe("wyrm behavior", () => {
     ["devourRange over the maximum", withWyrm({ devourRange: 10_001 })],
     ["roamRadius under one tile", withWyrm({ roamRadius: 999 })],
     ["roamRadius over the maximum", withWyrm({ roamRadius: 100_001 })],
+    ["devourCooldown 0", withWyrm({ devourCooldown: 0 })],
+    ["devourCooldown over the maximum", withWyrm({ devourCooldown: 12_001 })],
   ];
 
   it.each(rejectedBounds)("rejects %s", (_name, def) => {
@@ -75,13 +90,21 @@ describe("wyrm behavior", () => {
 
   it("accepts every bound exactly", () => {
     const edges = [
-      { roamSpeed: 1, huntSpeed: 1000, huntRange: 1000, devourRange: 0, roamRadius: 1000 },
+      {
+        roamSpeed: 1,
+        huntSpeed: 1000,
+        huntRange: 1000,
+        devourRange: 0,
+        roamRadius: 1000,
+        devourCooldown: 1,
+      },
       {
         roamSpeed: 1000,
         huntSpeed: 1,
         huntRange: 100_000,
         devourRange: 10_000,
         roamRadius: 100_000,
+        devourCooldown: 12_000,
       },
     ];
     for (const edge of edges) expect(UnitDefSchema.safeParse(withWyrm(edge)).success).toBe(true);

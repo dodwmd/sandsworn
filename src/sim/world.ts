@@ -4,6 +4,7 @@ import { PathStore } from "./pathStore";
 import { createProductionState, type ProductionState } from "./production-state";
 import { Rng } from "./rng";
 import { Grid, type Terrain } from "./terrain";
+import { Vibration } from "./vibration";
 
 export const ENTITY_CAPACITY = 4096;
 export const MAX_SUPPLIES = 0x7fffffff;
@@ -53,6 +54,7 @@ export interface World {
   rngState: number;
   events: SimEvent[];
   production: ProductionState;
+  vibration: Vibration;
 }
 
 function applyTiles(grid: Grid, tiles: readonly Terrain[]): void {
@@ -76,6 +78,7 @@ export function createWorld(init: WorldInit): World {
     rngState: new Rng(init.seed).state,
     events: [],
     production: createProductionState(),
+    vibration: new Vibration(init.width, init.height),
   };
 }
 

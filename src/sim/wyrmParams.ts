@@ -9,6 +9,7 @@ export interface WyrmParams {
   readonly huntRange: number;
   readonly devourRange: number;
   readonly roamRadius: number;
+  readonly devourCooldown: number;
 }
 
 interface WyrmEntry {
@@ -26,6 +27,7 @@ interface WyrmDefSource {
     readonly huntRange: number;
     readonly devourRange: number;
     readonly roamRadius: number;
+    readonly devourCooldown: number;
   };
 }
 
@@ -46,6 +48,7 @@ function paramsOf(wyrm: NonNullable<WyrmDefSource["wyrm"]>): WyrmParams {
     huntRange: toTiles(wyrm.huntRange),
     devourRange: toFixed(wyrm.devourRange),
     roamRadius: toTiles(wyrm.roamRadius),
+    devourCooldown: wyrm.devourCooldown,
   };
 }
 
@@ -57,6 +60,12 @@ function entryOf(entry: OrderedDef<unknown, WyrmDefSource>): WyrmEntry {
 
 export function wyrmTable({ structures, units }: WyrmSource): WyrmTable {
   return defsInIndexOrder(structures, units).map(entryOf);
+}
+
+export function warningRangeOf(params: Readonly<Partial<Record<string, number>>>): number {
+  const thousandths = params.warningRange;
+  if (thousandths === undefined) throw new RangeError("level wyrm params have no warningRange");
+  return toFixed(thousandths);
 }
 
 function entryAt(table: WyrmTable, def: number): WyrmEntry {
