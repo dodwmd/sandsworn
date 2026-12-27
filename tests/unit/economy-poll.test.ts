@@ -6,6 +6,7 @@ import type { Sim } from "../../src/sim/tick";
 import {
   CAPACITY,
   HARVESTER_DEF,
+  TANK_DEF,
   REFINERY_DEF,
   makeEconomySim,
   order,
@@ -84,6 +85,27 @@ describe("a poll keeps what the leg has already excluded", () => {
     const { sim, harvester } = waitingForCell();
     sim.world.store.timer[harvester] = 1;
     sim.step();
+    expect(sim.world.store.retries[harvester]).toBe(0);
+  });
+});
+
+describe("a poll with only excluded targets left starts the leg afresh", () => {
+  it("a dock waiter tries its one free tile again", () => {
+    const sim = makeEconomySim({ movement: false });
+    spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
+    const ring: [number, number][] = [];
+    for (let y = 1; y <= 4; y++) {
+      for (let x = 9; x <= 13; x++) if (x < 10 || x > 12 || y < 2 || y > 3) ring.push([x, y]);
+    }
+    for (const tile of ring.slice(1)) spawnAt(sim, TANK_DEF, 0, tile);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    sim.world.store.cargo[harvester] = CAPACITY;
+    order(sim, [harvester]);
+    failOnce(sim, harvester);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
+    sim.world.store.timer[harvester] = 1;
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
     expect(sim.world.store.retries[harvester]).toBe(0);
   });
 });

@@ -88,6 +88,17 @@ describe("dockChoice", () => {
     expect(choice).not.toEqual({ kind: "go", target: { x: 9, y: 4 } });
   });
 
+  it("does not take a ring tile held by a moving unit", () => {
+    const sim = makeEconomySim({ movement: false });
+    const refinery = spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
+    const mover = spawnAt(sim, TANK_DEF, 0, [9, 4]);
+    sim.world.store.order[mover] = 1;
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 4]);
+    const choice = dock(sim, harvester, refinery);
+    expect(choice.kind).toBe("go");
+    expect(choice).not.toEqual({ kind: "go", target: { x: 9, y: 4 } });
+  });
+
   it("waits when every ring tile is held by a unit", () => {
     const sim = makeEconomySim({ movement: false });
     const refinery = spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
@@ -239,6 +250,45 @@ describe("glintChoice", () => {
     expect(glint(sim, harvester, [8, 7], excluded)).toEqual({
       kind: "go",
       target: { x: 20, y: 3 },
+    });
+  });
+
+  it.each([
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ])("reaches a cell closed in on four sides through its diagonal %i,%i", (dx, dy) => {
+    const sim = makeEconomySim({ movement: false });
+    sim.world.grid.setGlint(8, 8, 10);
+    for (const [x, y] of [
+      [8, 7],
+      [9, 8],
+      [8, 9],
+      [7, 8],
+    ])
+      spawnAt(sim, TANK_DEF, 0, [x, y]);
+    for (const [ox, oy] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ])
+      if (ox !== dx || oy !== dy) spawnAt(sim, TANK_DEF, 0, [8 + ox, 8 + oy]);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    expect(glint(sim, harvester, [2, 2])).toEqual({ kind: "go", target: { x: 8, y: 8 } });
+  });
+
+  it.each([
+    [24, 16],
+    [16, 24],
+  ])("reads cell coordinates on a %i by %i map", (width, height) => {
+    const sim = makeEconomySim({ movement: false, size: width, height });
+    sim.world.grid.setGlint(width - 2, height - 3, 10);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [0, 0]);
+    expect(glint(sim, harvester, [0, 0])).toEqual({
+      kind: "go",
+      target: { x: width - 2, y: height - 3 },
     });
   });
 });

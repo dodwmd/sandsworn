@@ -1,7 +1,6 @@
 import { refinerySpecAt, type EconomyTables, type RefinerySpec } from "./economyTables";
 import { toInt } from "./fixed";
 import type { Point } from "./pathfinding";
-import type { Grid } from "./terrain";
 import type { World } from "./world";
 
 export const REACH = 1;
@@ -17,25 +16,6 @@ export function squaredDistance(a: Point, b: Point): number {
 
 export function tileOf(world: World, id: number): Point {
   return { x: toInt(world.store.x[id]), y: toInt(world.store.y[id]) };
-}
-
-export function nearestGlint(
-  grid: Grid,
-  from: Point,
-  excluded?: ReadonlySet<number>,
-): Point | null {
-  let best: Point | null = null;
-  let bestDistance = Infinity;
-  for (let index = 0; index < grid.glints.length; index++) {
-    if (grid.glints[index] <= 0 || excluded?.has(index)) continue;
-    const cell = { x: index % grid.width, y: Math.floor(index / grid.width) };
-    const distance = squaredDistance(cell, from);
-    if (distance < bestDistance) {
-      best = cell;
-      bestDistance = distance;
-    }
-  }
-  return best;
 }
 
 export function refineryAt(world: World, tables: EconomyTables, id: number): RefineryTarget | null {
