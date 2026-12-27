@@ -154,4 +154,18 @@ describe("ReachView with the mover's blockers", () => {
     sealedByTanks(sim, [10, 10]);
     expect(reach(sim, id, [10, 10], "now")).toBe(false);
   });
+
+  it("does not wrap a harvester on the west edge into the east end of the row above", () => {
+    const sim = makeEconomySim({ movement: false, size: 20, height: 12 });
+    for (const tile of [
+      [18, 3],
+      [18, 4],
+      [18, 5],
+      [19, 3],
+      [19, 5],
+    ] as const)
+      spawnAt(sim, TANK_DEF, 0, tile);
+    const id = spawnAt(sim, HARVESTER_DEF, 0, [0, 5]);
+    expect(reach(sim, id, [19, 4], "now")).toBe(false);
+  });
 });
