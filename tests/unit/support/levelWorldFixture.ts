@@ -28,6 +28,7 @@ export const asymmetricLevel: LevelDef = {
     { x: 14, y: 8, w: 5, h: 5 },
   ],
   enemy: { ...shippedLevel.enemy, faction: "opposite", start: { x: 15, y: 9 } },
+  wyrms: { ...shippedLevel.wyrms, count: 0, spawn: [] },
 };
 
 export function yardIdOf(factionId: string): string {

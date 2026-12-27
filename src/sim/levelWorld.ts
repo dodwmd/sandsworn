@@ -4,6 +4,7 @@ import type { FactionDef, LevelDef } from "../data/schema";
 import { createDefLookup, type DefLookup } from "./defs";
 import { canPlaceSlab } from "./placement";
 import { trySpawnStructure } from "./structureSpawn";
+import { spawnWyrms } from "./wyrmSpawn";
 import { createWorld, type Player, type World } from "./world";
 
 export interface LevelInit {
@@ -101,6 +102,18 @@ function spawnStartingYards(world: World, data: GameData, level: LevelDef): void
   });
 }
 
+function wyrmEntryOf(data: GameData, defs: DefLookup): NonNullable<ReturnType<DefLookup["unit"]>> {
+  const found = [...data.units.values()].find((unit) => unit.class === "worm");
+  const entry = found && defs.unit(found.id);
+  if (!entry) throw new Error("no worm unit is defined");
+  return entry;
+}
+
+function spawnLevelWyrms(world: World, data: GameData, level: LevelDef): void {
+  if (level.wyrms.count === 0) return;
+  spawnWyrms(world, wyrmEntryOf(data, createDefLookup(data)), level.wyrms);
+}
+
 export function createLevelWorld(data: GameData, level: LevelDef, init: LevelInit): World {
   const { map } = level;
   if (!("tiles" in map)) throw new Error(`level '${level.id}' uses a generated map`);
@@ -114,5 +127,6 @@ export function createLevelWorld(data: GameData, level: LevelDef, init: LevelIni
   });
   for (const slab of level.startingSlabs) laySlab(world, slab);
   spawnStartingYards(world, data, level);
+  spawnLevelWyrms(world, data, level);
   return world;
 }
