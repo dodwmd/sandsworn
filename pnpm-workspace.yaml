@@ -1,2 +1,5 @@
+catalog:
+  typescript: ~5.9.3
+
 overrides:
-  "eslint-plugin-sonarjs>typescript": "$typescript"
+  "eslint-plugin-sonarjs>typescript": "catalog:"
