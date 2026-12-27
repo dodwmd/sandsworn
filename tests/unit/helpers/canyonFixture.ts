@@ -60,8 +60,14 @@ function layout(variant: CanyonVariant): { refinery: Tile; walls: Tile[] } {
   };
 }
 
+function corridorSpawn(index: number): Tile {
+  const x = 9 + index;
+  if (x >= 27) throw new Error("the corridor holds at most 18 harvesters");
+  return [x, 18];
+}
+
 function spawnTile(variant: CanyonVariant, index: number): Tile {
-  if (variant === "both") return [9 + index, 18];
+  if (variant === "both") return corridorSpawn(index);
   return [29 + (index % 5) * 2, 6 + Math.floor(index / 5) * 2];
 }
 
