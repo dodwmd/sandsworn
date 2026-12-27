@@ -116,11 +116,11 @@ function sandReachFromPlateau(start: Point): Set<number> {
     seen.add(key);
     queue.push(p);
   };
-  plateau.forEach((key) => {
-    const rim = { x: key % width, y: Math.floor(key / width) };
-    NEIGHBOURS.forEach(({ dx, dy }) => visit({ x: rim.x + dx, y: rim.y + dy }));
-  });
-  for (const cur of queue) NEIGHBOURS.forEach(({ dx, dy }) => visit({ x: cur.x + dx, y: cur.y + dy }));
+  const visitAround = (at: Point): void => {
+    for (const { dx, dy } of NEIGHBOURS) visit({ x: at.x + dx, y: at.y + dy });
+  };
+  for (const key of plateau) visitAround({ x: key % width, y: Math.floor(key / width) });
+  for (const cur of queue) visitAround(cur);
   return seen;
 }
 
@@ -182,7 +182,9 @@ describe("level-01 storm schedule", () => {
   });
 
   it("gives the player time to build before the first warning", () => {
-    expect(storms[0].startTick - storms[0].warnTicks).toBeGreaterThanOrEqual(MIN_FIRST_WARNING_TICK);
+    expect(storms[0].startTick - storms[0].warnTicks).toBeGreaterThanOrEqual(
+      MIN_FIRST_WARNING_TICK,
+    );
   });
 
   it("warns at least 20 seconds ahead of every storm", () => {
@@ -246,7 +248,7 @@ describe("level-01 storm schedule", () => {
 describe("level-01 supplies and build orders", () => {
   const houses = Object.keys(
     Array.isArray(level.enemy.buildOrder) ? {} : level.enemy.buildOrder,
-  ).sort();
+  ).sort((a, b) => a.localeCompare(b));
 
   it("pays for a power plant, a refinery and a harvester at the start", () => {
     const opening = costOf(["power", "refinery"]) + harvester.cost;
