@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiMemory, AiPlan } from "../../src/ai/types";
+import type * as EnemyModule from "../../src/ai/enemy";
 import { EMPTY_AI_MEMORY } from "../../src/ai/types";
 import { AI_THINK_INTERVAL_TICKS } from "../../src/sim/enemyAi";
 import { installGameSystems } from "../../src/sim/gameSystems";
@@ -17,7 +18,7 @@ interface Planned {
 const planned = vi.hoisted((): Planned[] => []);
 
 vi.mock("../../src/ai/enemy", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/ai/enemy")>();
+  const actual = await importOriginal<typeof EnemyModule>();
   return {
     ...actual,
     planEnemyCommands: (...args: Parameters<typeof actual.planEnemyCommands>): AiPlan => {

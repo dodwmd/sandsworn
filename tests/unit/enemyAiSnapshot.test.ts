@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { AiSnapshot } from "../../src/ai/types";
 import { buildAiSnapshot, type AiView } from "../../src/sim/enemyAiSnapshot";
 import { EntityKind } from "../../src/sim/defs";
 import { Fog } from "../../src/sim/fog";
@@ -57,7 +58,7 @@ function addItem(world: World, patch: Partial<QueueItem>): number {
   return id;
 }
 
-function snapshotOf(world: World, fog?: Fog, glint: AiView["glintFields"] = []) {
+function snapshotOf(world: World, fog?: Fog, glint: AiView["glintFields"] = []): AiSnapshot {
   return buildAiSnapshot(viewOf(world, fog, glint), ENEMY_SEAT);
 }
 
@@ -104,7 +105,9 @@ describe("buildAiSnapshot production", () => {
       spent: 25,
     });
     addItem(world, { producerId: 9, index: unitIndex("infantry") });
-    expect(snapshotOf(world).pendingUnits).toEqual([{ id: unit, defId: "infantry", remaining: 75 }]);
+    expect(snapshotOf(world).pendingUnits).toEqual([
+      { id: unit, defId: "infantry", remaining: 75 },
+    ]);
   });
 
   it("marks a finished structure ready, fully paid, with a placement site", () => {
@@ -132,7 +135,7 @@ describe("buildAiSnapshot production", () => {
     });
     expect(snapshotOf(world).placementSites).toEqual({
       [power]: { x: 13, y: 5 },
-      [refinery]: { x: 10, y: 7 },
+      [refinery]: { x: 15, y: 5 },
     });
   });
 

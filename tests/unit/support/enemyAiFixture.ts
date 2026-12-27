@@ -8,7 +8,7 @@ import { asymmetricLevel, data, defs } from "./levelWorldFixture";
 
 export { data, defs };
 
-export const HOUSES = ["meridian", "tessarine"];
+const HOUSES = ["meridian", "tessarine"];
 export const ENEMY_SEAT = 1;
 
 export const aiLevel: LevelDef = {

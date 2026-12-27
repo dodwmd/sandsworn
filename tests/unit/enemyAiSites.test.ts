@@ -50,7 +50,9 @@ describe("findPlacementSite", () => {
 
   it("returns nothing when every tile is taken", () => {
     const { world } = setup();
-    const every = new Set(Array.from({ length: world.grid.width * world.grid.height }, (_, i) => i));
+    const every = new Set(
+      Array.from({ length: world.grid.width * world.grid.height }, (_, i) => i),
+    );
     expect(findPlacementSite(world, every, ONE_TILE, YARD)).toBeUndefined();
   });
 

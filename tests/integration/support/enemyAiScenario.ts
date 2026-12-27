@@ -6,9 +6,9 @@ import type { SimEvent } from "../../../src/sim/world";
 import { createSimFromLevel } from "../../../src/worker/simFactory";
 import { aiLevel, defs } from "../../unit/support/enemyAiFixture";
 
-export const AI_RUN_TICKS = 250;
+const AI_RUN_TICKS = 250;
 
-export interface TimedEvent {
+interface TimedEvent {
   readonly tick: number;
   readonly event: SimEvent;
 }
