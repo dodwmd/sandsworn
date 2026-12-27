@@ -66,6 +66,17 @@ describe("combat orders", () => {
     expect([targetId[first], targetId[second]]).toEqual([-1, -1]);
   });
 
+  it("drops an attack order aimed at a unit of its own side", () => {
+    const rig = combatRig();
+    const shooter = rig.spawn("infantry", 0, 5, 5);
+    const friend = rig.spawn("infantry", 0, 7, 5);
+    rig.sim.world.store.order[shooter] = Order.Attack;
+    rig.sim.world.store.targetId[shooter] = friend;
+    rig.run(2);
+    expect(rig.hp(friend)).toBe(80);
+    expect(rig.sim.world.store.order[shooter]).toBe(Order.Idle);
+  });
+
   it("drops an attack order aimed at a neutral entity", () => {
     const rig = combatRig();
     const shooter = rig.spawn("infantry", 0, 5, 5);

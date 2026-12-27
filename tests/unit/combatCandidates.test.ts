@@ -3,7 +3,7 @@ import { SpatialHash } from "../../src/sim/spatial";
 import { buildSkirmish } from "../perf/combatScenario";
 
 const POPULATION = 300;
-const TICKS = 3;
+const TICKS = 6;
 
 interface QueryStats {
   readonly queries: number;

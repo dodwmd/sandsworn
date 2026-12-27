@@ -66,6 +66,17 @@ describe("combat range from and to footprints", () => {
     expect(rig.hp(squad)).toBe(expected);
   });
 
+  it.each([
+    [4950, YARD_HP - 1],
+    [4949, YARD_HP],
+  ])("with range %i a diagonal shot at a yard corner leaves it at %i", (range, expected) => {
+    const rig = combatRig(withWeapon("infantry", { range }));
+    const yard = rig.spawn("yard", 1, 10, 10);
+    rig.spawn("infantry", 0, 16, 16);
+    rig.run(1);
+    expect(rig.hp(yard)).toBe(expected);
+  });
+
   it("reaches the corner of a large footprint from a diagonal", () => {
     const rig = combatRig(withWeapon("infantry", { range: 6000 }));
     const yard = rig.spawn("yard", 1, 10, 10);
