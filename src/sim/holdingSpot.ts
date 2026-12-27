@@ -1,7 +1,4 @@
-import { footprintAt, type Footprint } from "./footprints";
-import { refineryAt, squaredDistance, tileOf } from "./economySearch";
-import { touchesFootprint } from "./economyDock";
-import type { EconomyTables } from "./economyTables";
+import { squaredDistance, tileOf } from "./economySearch";
 import type { Point } from "./pathfinding";
 import type { ReachView } from "./reachView";
 import type { World } from "./world";
@@ -11,17 +8,14 @@ const SEARCH_RADIUS = 8;
 export class HoldingSpot {
   constructor(
     private readonly world: World,
-    private readonly tables: EconomyTables,
-    private readonly footprints: readonly Footprint[],
     private readonly view: ReachView,
   ) {}
 
   find(id: number): Point | null {
     const from = tileOf(this.world, id);
-    const docks = this.dockAreas();
-    const candidates = this.tilesAround(from).filter((tile) => this.isOffLane(tile, docks));
-    const usable = candidates.filter((tile) => this.view.isOpenFor(id, tile));
-    const reachable = usable.filter((tile) => this.view.canReach(id, [tile], "now"));
+    const open = this.tilesAround(from).filter((tile) => this.view.isOpenFor(id, tile));
+    const offLane = open.filter((tile) => !this.nearGlint(tile));
+    const reachable = offLane.filter((tile) => this.view.canReach(id, [tile], "now"));
     const spot = this.nearest(reachable, from);
     return spot && squaredDistance(spot, from) > 0 ? spot : null;
   }
@@ -36,30 +30,11 @@ export class HoldingSpot {
     return tiles;
   }
 
-  private dockAreas(): { origin: Point; size: Footprint }[] {
-    const { store } = this.world;
-    const areas: { origin: Point; size: Footprint }[] = [];
-    for (const id of store.alive()) {
-      if (refineryAt(this.world, this.tables, id)) {
-        areas.push({
-          origin: tileOf(this.world, id),
-          size: footprintAt(this.footprints, store.def[id]),
-        });
-      }
-    }
-    return areas;
-  }
-
-  private isOffLane(tile: Point, docks: readonly { origin: Point; size: Footprint }[]): boolean {
-    if (docks.some(({ origin, size }) => touchesFootprint(tile, origin, size))) return false;
-    return !this.nearGlint(tile);
-  }
-
   private nearGlint({ x, y }: Point): boolean {
     const { grid } = this.world;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
-        if (grid.inBounds(x + dx, y + dy) && grid.glint(x + dx, y + dy) > 0) return true;
+        if (grid.glint(x + dx, y + dy) > 0) return true;
       }
     }
     return false;

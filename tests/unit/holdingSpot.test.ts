@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { createDefLookup } from "../../src/sim/defs";
-import { economyTables } from "../../src/sim/economyTables";
 import { footprintTable } from "../../src/sim/footprints";
 import { HoldingSpot } from "../../src/sim/holdingSpot";
 import { ReachView } from "../../src/sim/reachView";
@@ -22,7 +21,7 @@ const FOOTPRINTS = footprintTable(TABLES, DEFS);
 
 function spotFor(sim: Sim, harvester: number): { x: number; y: number } | null {
   const view = new ReachView(sim.world, FOOTPRINTS);
-  return new HoldingSpot(sim.world, economyTables(TABLES, DEFS), FOOTPRINTS, view).find(harvester);
+  return new HoldingSpot(sim.world, view).find(harvester);
 }
 
 function scene(): Sim {
@@ -92,5 +91,67 @@ describe("a holding spot is off every lane", () => {
       for (let x = 10; x <= 30; x++) sim.world.grid.setGlint(x, y, 100);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [20, 20]);
     expect(spotFor(sim, harvester)).toBeNull();
+  });
+
+  function glintBlock(sim: Sim, low: number, high: number): void {
+    for (let y = low; y <= high; y++)
+      for (let x = low; x <= high; x++) sim.world.grid.setGlint(x, y, 100);
+  }
+
+  it("takes the first of several equally near tiles, by row then column", () => {
+    const sim = scene();
+    glintBlock(sim, 14, 26);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [20, 20]);
+    expect(spotFor(sim, harvester)).toEqual({ x: 20, y: 12 });
+  });
+
+  it("finds a tile exactly eight away", () => {
+    const sim = scene();
+    glintBlock(sim, 14, 26);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [20, 20]);
+    expect(spotFor(sim, harvester)).not.toBeNull();
+  });
+
+  it("gives up on a tile nine away", () => {
+    const sim = scene();
+    glintBlock(sim, 13, 27);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [20, 20]);
+    expect(spotFor(sim, harvester)).toBeNull();
+  });
+
+  it.each([
+    [-1, -1],
+    [0, -1],
+    [1, -1],
+    [-1, 0],
+    [1, 0],
+    [-1, 1],
+    [0, 1],
+    [1, 1],
+  ])("leaves a tile whose neighbour %i,%i has glint", (dx, dy) => {
+    const sim = scene();
+    sim.world.grid.setGlint(20 + dx, 20 + dy, 100);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [20, 20]);
+    expect(spotFor(sim, harvester)).not.toBeNull();
+  });
+
+  it("does not choose a tile it cannot reach now, even if structures alone would allow it", () => {
+    const sim = scene();
+    sim.world.grid.setGlint(21, 20, 100);
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++)
+        if (dx !== 0 || dy !== 0) spawnAt(sim, TANK_DEF, 0, [20 + dx, 20 + dy]);
+    }
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [20, 20]);
+    expect(spotFor(sim, harvester)).toBeNull();
+  });
+
+  it("looks for open tiles at the map edge without leaving the map", () => {
+    const sim = scene();
+    sim.world.grid.setGlint(1, 1, 100);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    const spot = spotFor(sim, harvester);
+    expect(spot).not.toBeNull();
+    expect(spot?.x).toBeGreaterThan(0);
   });
 });

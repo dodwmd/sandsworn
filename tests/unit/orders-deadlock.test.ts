@@ -144,6 +144,13 @@ describe("deadlock breaking", () => {
     expect(tile(sim, follower)).toEqual([2, 1]);
   });
 
+  it("does not rotate a ring of thirty-three either", () => {
+    const tiles = perimeter(9, 10).filter(([x, y]) => x !== 8 || y !== 0);
+    const ring = ringOf(tiles);
+    for (let tick = 0; tick < 6; tick++) ring.step();
+    expect(ring.tiles()).toEqual(ring.start);
+  });
+
   it("gives up on a ring too large to rotate only after waiting a long time", () => {
     const ring = ringOf(perimeter(9, 10));
     for (let tick = 0; tick < 1199; tick++) ring.step();

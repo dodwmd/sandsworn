@@ -30,7 +30,7 @@ class Economy {
   ) {
     this.dockContext = { world, tables, footprints, view: new ReachView(world, footprints) };
     this.giveUp = new HarvestGiveUp(world.store);
-    this.holding = new HoldingSpot(world, tables, footprints, this.dockContext.view);
+    this.holding = new HoldingSpot(world, this.dockContext.view);
   }
 
   update(id: number): void {
