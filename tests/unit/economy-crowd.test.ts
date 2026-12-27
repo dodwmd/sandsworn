@@ -1,40 +1,14 @@
 import { describe, expect, it } from "vitest";
-import {
-  HARVESTER_DEF,
-  REFINERY_DEF,
-  harvestCommand,
-  makeEconomySim,
-  spawnAt,
-} from "./helpers/economyFixture";
-import type { Sim } from "../../src/sim/tick";
+import { crowd, wallsWithGap, windowGains } from "./helpers/crowdFixture";
 
-const WINDOW = 500;
-
-function nearFieldCrowd(count: number, speed: number): Sim {
-  const sim = makeEconomySim({ harvesterSpeed: speed, size: 40 });
-  spawnAt(sim, REFINERY_DEF, 0, [18, 18]);
-  for (const [x, y] of [
-    [10, 18],
-    [11, 18],
-    [10, 19],
-    [11, 19],
-  ] as const)
-    sim.world.grid.setGlint(x, y, 100000);
-  const ids = Array.from({ length: count }, (_, i) =>
-    spawnAt(sim, HARVESTER_DEF, 0, [1 + (i % 19) * 2, 34 + Math.floor(i / 19) * 2]),
-  );
-  sim.submit(harvestCommand(ids, 10, 18), 0);
-  return sim;
-}
-
-function windowGains(sim: Sim, windows: number): number[] {
-  const gains: number[] = [];
-  for (let window = 0; window < windows; window++) {
-    const before = sim.world.players[0].supplies;
-    for (let tick = 0; tick < WINDOW; tick++) sim.step();
-    gains.push(sim.world.players[0].supplies - before);
-  }
-  return gains;
+function expectEveryWindowEarns(
+  count: number,
+  speed: number,
+  windows: number,
+  walls = wallsWithGap([], 19),
+): void {
+  const gains = windowGains(crowd(count, speed, walls), windows);
+  expect(gains.filter((gain) => gain <= 0)).toEqual([]);
 }
 
 describe("a crowd on a field five tiles from the refinery", () => {
@@ -45,8 +19,36 @@ describe("a crowd on a field five tiles from the refinery", () => {
   ])(
     "%i harvesters at speed %i earn in every one of %i windows of 500 ticks",
     (count, speed, windows) => {
-      const gains = windowGains(nearFieldCrowd(count, speed), windows);
-      expect(gains.filter((gain) => gain <= 0)).toEqual([]);
+      expectEveryWindowEarns(count, speed, windows);
     },
   );
+});
+
+describe("a crowd that has to pass a one-tile gap in a wall", () => {
+  it.each([
+    [8, 80],
+    [8, 250],
+    [16, 80],
+    [16, 250],
+  ])("%i harvesters at speed %i earn in every window of 500 ticks", (count, speed) => {
+    expectEveryWindowEarns(count, speed, 5, wallsWithGap([14], 19));
+  });
+});
+
+describe("a crowd that has to pass a two-tile gap in a wall", () => {
+  it.each([
+    [16, 80],
+    [16, 250],
+  ])("%i harvesters at speed %i earn in every window of 500 ticks", (count, speed) => {
+    expectEveryWindowEarns(count, speed, 5, wallsWithGap([14], 20));
+  });
+});
+
+describe("a crowd that has to use a one-tile corridor six tiles long", () => {
+  it.each([
+    [8, 80],
+    [16, 250],
+  ])("%i harvesters at speed %i earn in every window of 500 ticks", (count, speed) => {
+    expectEveryWindowEarns(count, speed, 5, wallsWithGap([12, 14, 16], 19));
+  });
 });
