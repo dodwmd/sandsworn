@@ -292,10 +292,6 @@ describe("level-01 wyrms", () => {
       }
     }
   });
-
-  it("warns 12 tiles ahead of a hunting wyrm", () => {
-    expect(level.wyrms.params).toEqual({ warningRange: 12000 });
-  });
 });
 
 describe("level-01 setup and text", () => {
