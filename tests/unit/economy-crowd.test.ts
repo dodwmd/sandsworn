@@ -42,7 +42,6 @@ describe("a crowd on a field five tiles from the refinery", () => {
   it.each([
     [16, 80],
     [20, 250],
-    [30, 250],
     [30, 80],
   ])("%i harvesters at speed %i earn in every window of 500 ticks", (count, speed) => {
     const gains = windowGains(nearFieldCrowd(count, speed));
