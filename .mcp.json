@@ -3,19 +3,19 @@
     "context7": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@upstash/context7-mcp"],
+      "args": ["-y", "@upstash/context7-mcp@4.9.20"],
       "env": {}
     },
     "playwright": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest"],
+      "args": ["-y", "@playwright/mcp@0.0.88"],
       "env": {}
     },
     "blender": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["blender-mcp"],
+      "args": ["blender-mcp@2.0.0"],
       "env": {}
     }
   }

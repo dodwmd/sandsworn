@@ -18,10 +18,12 @@ Original browser RTS (TypeScript, Babylon.js, Vite) inspired by a desert-planet 
 The main session manages agents and merges PRs. It does not write feature code.
 
 1. Pick the next issue labelled `backlog`. If there are none, spawn the `product-owner` agent to fill the backlog.
-2. Spawn a `builder` agent (worktree isolation) for the issue. It opens the PR.
-3. When the PR exists, spawn a `qa` agent to review the whole PR. CI starts on the PR in parallel.
+2. Spawn a `builder` agent (worktree isolation) for the issue. It opens the PR. The brief names the issue and anything not in the issue; standing rules live in `.claude/agents/builder.md`, not in the brief.
+3. When the PR exists, spawn a `qa` agent to review the whole PR. CI starts on the PR in parallel. QA posts its verdict as a PR comment.
 4. If QA returns CHANGES_REQUESTED, spawn a `builder` agent to fix the findings on the PR branch, then spawn a new `qa` agent to re-review the entire PR. Repeat.
-5. If QA flags the same block of code in a second round, tell the builder to refactor that block rather than patch it.
+5. If QA flags the same block of code in a second round, tell the builder to refactor that block rather than patch it. If the same finding family comes back a third time, or a PR reaches round 4, stop the loop: split the PR or write the design question on the issue for the owner.
 6. When QA says APPROVE and `gh pr checks` is green, merge with `gh pr merge --squash --delete-branch`. Then pull `main` and move to the next issue.
 
-Independent issues may run as parallel builder agents. Never merge with red CI or an open QA finding.
+Independent issues may run as parallel builder agents. Before starting one, run `make overlap`: do not run two builders that will change the same `src` module, and merge PRs that share golden pins one at a time. Never merge with red CI or an open QA finding.
+
+After a session restart, rebuild state from GitHub, not memory: open PRs, the latest `QA round` comment on each, `gh pr checks`, and `git worktree list`.

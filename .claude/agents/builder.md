@@ -21,3 +21,10 @@ For QA findings on an existing PR:
 3. Run `make ci`, commit, push, and report what changed per finding.
 
 Rules: keep functions small, classes single-purpose, and comments minimal. Code should explain itself through names. Do not add workarounds, and do not commit files unrelated to the change.
+
+PR body: it describes the current head only, in these sections: What and why, Spec and tasks, Test-first evidence, Owner decisions (each labelled "orchestrator decision, owner to confirm"), Body claims checked (every claim re-observed on the final head sha), Checklist. Put each fix round in a PR comment headed `Round N`, not in the body; correct the body when a round makes it wrong.
+
+Tests:
+- Get a def index from the data through `createDefLookup` (`src/sim/defs.ts`), never a numeric literal or a local copy of the ordering.
+- Never raise a test timeout. If a test is slow under load, make it smaller.
+- When your change moves a golden hash, re-pin it in its own commit that says why it moved, after merging `origin/main`.

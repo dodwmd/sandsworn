@@ -20,3 +20,5 @@ FINDINGS:
 REPEATS: list any block of code that the review history or commit log shows was already fixed once for a similar problem, and recommend a refactor of it.
 
 Approve only when there are no blocker or major findings and `make ci` passes. Be specific and do not pad the list.
+
+5. Post the same text as a PR comment headed `QA round N on <head sha>` with `gh pr comment <number> --body-file <file>`, then return it. Before reviewing, read the earlier `QA round` comments so REPEATS uses them.
