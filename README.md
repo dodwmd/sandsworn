@@ -13,18 +13,20 @@ All names, art, audio and story text are original. The original-IP rule is in `.
 
 Run `make help` to list targets. Each target calls a script in `scripts/`.
 
-| Command         | Purpose                                          |
-| --------------- | ------------------------------------------------ |
-| `make setup`    | Install dependencies                             |
-| `make run`      | Start the Vite dev server                        |
-| `make test`     | Run unit, data, perf and UI tests                |
-| `make bench`    | Time sim hot paths for 300 units (no assertions) |
-| `make coverage` | Run tests with coverage thresholds               |
-| `make build`    | Typecheck and produce a production build         |
-| `make preview`  | Serve the production build                       |
-| `make quality`  | Typecheck, lint, format, deps, dead code, dup    |
-| `make clean`    | Remove generated files (see `scripts/clean.sh`)  |
-| `make ci`       | Everything CI runs                               |
+| Command         | Purpose                                               |
+| --------------- | ----------------------------------------------------- |
+| `make setup`    | Install dependencies                                  |
+| `make run`      | Start the Vite dev server                             |
+| `make test`     | Run unit, data, perf and UI tests                     |
+| `make bench`    | Time sim hot paths for 300 units (no assertions)      |
+| `make coverage` | Run tests with coverage thresholds                    |
+| `make build`    | Typecheck and produce a production build              |
+| `make preview`  | Serve the production build                            |
+| `make quality`  | Typecheck, lint, format, deps, dead code, dup         |
+| `make clean`    | Remove generated files (see `scripts/clean.sh`)       |
+| `make smoke`    | Build, then load the game in headless Chromium        |
+| `make overlap`  | List files changed by more than one open pull request |
+| `make ci`       | Everything CI runs                                    |
 
 ## Project layout
 
