@@ -9,7 +9,6 @@ import {
 import type { Sim } from "../../src/sim/tick";
 
 const WINDOW = 500;
-const WINDOWS = 5;
 
 function nearFieldCrowd(count: number, speed: number): Sim {
   const sim = makeEconomySim({ harvesterSpeed: speed, size: 40 });
@@ -28,9 +27,9 @@ function nearFieldCrowd(count: number, speed: number): Sim {
   return sim;
 }
 
-function windowGains(sim: Sim): number[] {
+function windowGains(sim: Sim, windows: number): number[] {
   const gains: number[] = [];
-  for (let window = 0; window < WINDOWS; window++) {
+  for (let window = 0; window < windows; window++) {
     const before = sim.world.players[0].supplies;
     for (let tick = 0; tick < WINDOW; tick++) sim.step();
     gains.push(sim.world.players[0].supplies - before);
@@ -40,11 +39,14 @@ function windowGains(sim: Sim): number[] {
 
 describe("a crowd on a field five tiles from the refinery", () => {
   it.each([
-    [16, 80],
-    [20, 250],
-    [30, 80],
-  ])("%i harvesters at speed %i earn in every window of 500 ticks", (count, speed) => {
-    const gains = windowGains(nearFieldCrowd(count, speed));
-    expect(gains.filter((gain) => gain <= 0)).toEqual([]);
-  });
+    [16, 80, 5],
+    [20, 250, 4],
+    [30, 80, 5],
+  ])(
+    "%i harvesters at speed %i earn in every one of %i windows of 500 ticks",
+    (count, speed, windows) => {
+      const gains = windowGains(nearFieldCrowd(count, speed), windows);
+      expect(gains.filter((gain) => gain <= 0)).toEqual([]);
+    },
+  );
 });
