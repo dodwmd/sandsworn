@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LevelDef } from "../../src/data/schema";
+import type { FactionDef, LevelDef } from "../../src/data/schema";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { fromInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
@@ -154,6 +154,39 @@ describe("createLevelWorld further rejections and accepts", () => {
     const [id] = entitiesOf(world, 1);
     expect([...yardLast.keys()].indexOf("yard")).toBeGreaterThan(0);
     expect(world.store.def[id]).toBe(reorderedDefs.structure(yardIdOf("meridian"))?.index);
+  });
+
+  it("spawns the first listed yard-type structure of each house, not the shared yard", () => {
+    const yard = data.structures.get("yard");
+    if (!yard) throw new Error("yard missing");
+    const clone = (id: string): [string, typeof yard] => [id, { ...yard, id }];
+    const structures = new Map([
+      ...data.structures,
+      clone("meridian-yard"),
+      clone("meridian-yard-annex"),
+      clone("tessarine-yard"),
+    ]);
+    const houseWith = (id: string, yards: string[]): [string, FactionDef] => {
+      const house = data.factions.get(id);
+      if (!house) throw new Error(`${id} missing`);
+      const rest = house.structures.filter((entry) => entry !== "yard");
+      return [id, { ...house, structures: [...rest, ...yards] }];
+    };
+    const custom = {
+      ...data,
+      structures,
+      factions: new Map([
+        ...data.factions,
+        houseWith("meridian", ["meridian-yard", "meridian-yard-annex"]),
+        houseWith("tessarine", ["tessarine-yard"]),
+      ]),
+    };
+    const world = createLevelWorld(custom, asymmetricLevel, { seed: 1, factions: HOUSES });
+    const customDefs = createDefLookup(custom);
+    const [player] = entitiesOf(world, 0);
+    const [enemy] = entitiesOf(world, 1);
+    expect(world.store.def[player]).toBe(customDefs.structure("tessarine-yard")?.index);
+    expect(world.store.def[enemy]).toBe(customDefs.structure("meridian-yard")?.index);
   });
 
   it("rejects the same house in both seats when the level says opposite", () => {
