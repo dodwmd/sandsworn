@@ -52,7 +52,6 @@ export class BlockPolicy {
     const aged = waitedTicks[id] >= AGING_TICKS && waitedTicks[id] % BLOCK_PATIENCE === 0;
     return (
       aged &&
-      owner !== FREE &&
       this.occupancy.isStanding(owner) &&
       !this.occupancy.isParked(owner) &&
       waitedTicks[owner] + 1 < waitedTicks[id]

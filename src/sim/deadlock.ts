@@ -38,7 +38,7 @@ export class DeadlockBreaker {
 
   private keepRoute(id: number, from: Point): void {
     const { paths, store } = this.world;
-    if (!paths.has(id) || paths.exhausted(id)) return;
+    if (paths.exhausted(id)) return;
     const next = paths.next(id);
     const here = { x: toInt(store.x[id]), y: toInt(store.y[id]) };
     if (next.x === here.x && next.y === here.y) paths.advance(id);

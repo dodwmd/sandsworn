@@ -212,4 +212,20 @@ describe("ReachView with the mover's blockers", () => {
     const isTank = (def: number): boolean => def === TANK_DEF;
     expect(viewOf(sim, isTank).canReach(id, [point([10, 10])], "now")).toBe(true);
   });
+
+  it("does not treat a unit that is finishing a step after a stop as a wall", () => {
+    const sim = makeEconomySim({ movement: false });
+    const id = spawnAt(sim, HARVESTER_DEF, 0, [2, 6]);
+    sealedByTanks(sim, [10, 10]);
+    expect(reach(sim, id, [10, 10], "now")).toBe(false);
+    const first = [...sim.world.store.alive()].filter((entity) => entity !== id)[1];
+    sim.world.store.stepping[first] = 2;
+    sim.world.paths.assign(first, [
+      {
+        x: Math.floor(sim.world.store.x[first] / 65536),
+        y: Math.floor(sim.world.store.y[first] / 65536),
+      },
+    ]);
+    expect(reach(sim, id, [10, 10], "now")).toBe(true);
+  });
 });

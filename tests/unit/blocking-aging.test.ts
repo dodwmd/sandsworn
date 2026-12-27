@@ -113,4 +113,50 @@ describe("aging: a unit that has waited longest is served first", () => {
     blockFor(setup, 2);
     expect(setup.policy.resolve(setup.mover, { x: 4, y: 5 })).toBe(Verdict.Wait);
   });
+
+  describe("aging: details of an exchange", () => {
+    it("exchanges with a unit that has waited two ticks less", () => {
+      const setup = pair();
+      setup.sim.world.store.waitedTicks[setup.mover] = 99;
+      setup.sim.world.store.waitedTicks[setup.ahead] = 100;
+      blockFor(setup, 3);
+      expect(tile(setup.sim, setup.mover)).toEqual([4, 5]);
+    });
+
+    it("starts the mover's blocked count afresh", () => {
+      const setup = pair();
+      setup.sim.world.store.waitedTicks[setup.mover] = 99;
+      setup.sim.world.store.blockedTicks[setup.mover] = 7;
+      blockFor(setup, 3);
+      expect(setup.sim.world.store.blockedTicks[setup.mover]).toBe(0);
+    });
+
+    it("copes with a unit whose path is already exhausted", () => {
+      const setup = pair();
+      setup.sim.world.paths.advance(setup.ahead);
+      setup.sim.world.paths.advance(setup.ahead);
+      setup.sim.world.store.waitedTicks[setup.mover] = 99;
+      blockFor(setup, 3);
+      expect(tile(setup.sim, setup.mover)).toEqual([4, 5]);
+    });
+
+    it("moves neither unit again in the tick of the exchange", () => {
+      const sim = makeSim(ONE, 10);
+      const mover = unit(sim, 3, 5);
+      const ahead = unit(sim, 4, 5);
+      unit(sim, 5, 5);
+      sendAlong(sim, ahead, [
+        { x: 5, y: 5 },
+        { x: 6, y: 5 },
+      ]);
+      sendAlong(sim, mover, [
+        { x: 4, y: 5 },
+        { x: 5, y: 5 },
+      ]);
+      sim.world.store.waitedTicks[mover] = 101;
+      sim.step();
+      expect(tile(sim, mover)).toEqual([4, 5]);
+      expect(tile(sim, ahead)).toEqual([3, 5]);
+    });
+  });
 });
