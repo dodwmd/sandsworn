@@ -1,22 +1,22 @@
+import { FACTION_PALETTE } from "../render/meshes";
+import { LOCAL_PLAYER } from "../shared/localPlayer";
+import { element, type Dispose } from "../ui/dom";
 import { renderMinimap, type Point } from "../ui/minimap";
 import { bindMinimapClick } from "../ui/minimapClick";
-import { element, type Dispose } from "../ui/dom";
 import type { LevelTerrain } from "./levelTerrain";
-import type { SnapshotMessage } from "./protocol";
-import { ownerFromWire } from "./protocol";
+import { ownerFromWire, type SnapshotMessage } from "./protocol";
 
 export interface BattleMinimap {
   update(snapshot: SnapshotMessage): void;
+  setVis(vis: Uint8Array): void;
   dispose: Dispose;
 }
 
-type Rgb = readonly [number, number, number];
-
-const OWNER_COLORS: readonly Rgb[] = [
-  [90, 170, 255],
-  [255, 90, 80],
-];
-const VIEWER_SEAT = 0;
+const BYTE_MAX = 255;
+const OWNER_COLORS = FACTION_PALETTE.map(
+  ([r, g, b]) =>
+    [Math.round(r * BYTE_MAX), Math.round(g * BYTE_MAX), Math.round(b * BYTE_MAX)] as const,
+);
 
 function minimapEntities(
   snapshot: SnapshotMessage,
@@ -45,29 +45,47 @@ export function mountBattleMinimap(
   canvas.width = size.width;
   canvas.height = size.height;
   const context = contextOf(canvas);
+  const image = context.createImageData(size.width, size.height);
   host.append(canvas);
+  const lifetime = new AbortController();
+  canvas.addEventListener(
+    "contextmenu",
+    (event) => {
+      event.preventDefault();
+    },
+    { signal: lifetime.signal },
+  );
   const stopClicks = bindMinimapClick(canvas, { map: size, minimap: size }, onCell);
   let drawnTick = -1;
+  let latest: SnapshotMessage | undefined;
+  let visOverride: Uint8Array | undefined;
+  const draw = (snapshot: SnapshotMessage): void => {
+    drawnTick = snapshot.tick;
+    image.data.set(
+      renderMinimap({
+        map: size,
+        size,
+        terrain: level.terrain,
+        fog: visOverride ?? snapshot.vis,
+        entities: minimapEntities(snapshot),
+        viewerOwner: LOCAL_PLAYER,
+        ownerColors: OWNER_COLORS,
+      }),
+    );
+    context.putImageData(image, 0, 0);
+  };
   return {
     update(snapshot) {
-      if (snapshot.tick === drawnTick) return;
-      drawnTick = snapshot.tick;
-      const image = context.createImageData(size.width, size.height);
-      image.data.set(
-        renderMinimap({
-          map: size,
-          size,
-          terrain: level.terrain,
-          fog: snapshot.vis,
-          entities: minimapEntities(snapshot),
-          viewerOwner: VIEWER_SEAT,
-          ownerColors: OWNER_COLORS,
-        }),
-      );
-      context.putImageData(image, 0, 0);
+      latest = snapshot;
+      if (snapshot.tick !== drawnTick) draw(snapshot);
+    },
+    setVis(vis) {
+      visOverride = vis;
+      if (latest) draw(latest);
     },
     dispose() {
       stopClicks();
+      lifetime.abort();
       canvas.remove();
     },
   };

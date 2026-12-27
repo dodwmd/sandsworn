@@ -162,6 +162,6 @@ if (interruptedWith === undefined) {
     process.exit(1);
   }
   process.stdout.write(
-    "smoke passed: title -> house -> briefing -> battle rendered, pan key, wheel zoom, drag box and minimap click moved the view, a box select, move order and stop raised no errors\n",
+    "smoke passed: title -> house -> briefing -> battle rendered, pan key, wheel zoom, drag box and minimap click moved the view, and an empty-selection right click and X raised no errors (level-01 starts with no player units, so no order is sent)\n",
   );
 }

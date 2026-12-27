@@ -108,7 +108,7 @@ async function rightClick(page: Cdp, at: Point): Promise<void> {
   await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...base, buttons: 0 });
 }
 
-async function orderProblems(page: Cdp): Promise<string[]> {
+async function idleOrderProblems(page: Cdp): Promise<string[]> {
   await rightClick(page, ORDER_AT);
   await holdKey(page, "KeyX", "x", 88);
   await sleep(SETTLE_MS);
@@ -131,7 +131,7 @@ export async function cameraProblems(page: Cdp): Promise<string[]> {
   const zoomed = await frameHash(page);
   if (zoomed === panned) problems.push("mouse wheel did not change the canvas");
   problems.push(...(await selectionBoxProblems(page)));
-  problems.push(...(await orderProblems(page)));
+  problems.push(...(await idleOrderProblems(page)));
   problems.push(...(await minimapProblems(page, await frameHash(page))));
   return problems;
 }

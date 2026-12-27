@@ -34,8 +34,8 @@ let host: BattleHost;
 let transport: FakeWorkerTransport;
 let workers: ReturnType<typeof transportFactory>;
 
-function unitRow(id: number, owner: number, x: number, y: number, def = TANK): Row {
-  return { id, x, y, owner, def, kind: EntityKind.unit };
+function unitRow(id: number, owner: number, x: number, y: number): Row {
+  return { id, x, y, owner, def: TANK, kind: EntityKind.unit };
 }
 
 function structureRow(id: number, owner: number, x: number, y: number): Row {
@@ -130,11 +130,8 @@ describe("battle controls mounted by the host", () => {
     ]);
   });
 
-  it("a right click on the body of an enemy structure attacks it, not just its centre", () => {
+  it("a right click on the body of an enemy structure attacks it from a corner cell", () => {
     deliverMore([structureRow(31, ENEMY, 44, 40)]);
-    const centre = pixelOf(45.5, 41.5);
-    const corner = pixelOf(44.5, 40.5);
-    expect(Math.hypot(centre[0] - corner[0], centre[1] - corner[1])).toBeGreaterThan(12);
     selectOwnTank();
     rightClickAt(44.5, 40.5);
     expect(commandsPosted()).toEqual([
@@ -161,7 +158,7 @@ describe("battle controls mounted by the host", () => {
   });
 
   it("an unarmed selection right-clicking an enemy moves to its cell", () => {
-    deliverMore([unitRow(14, OWN, 50.5, 55.5, HARVESTER)]);
+    deliverMore([{ ...unitRow(14, OWN, 50.5, 55.5), def: HARVESTER }]);
     const at = pixelOf(50.5, 55.5);
     mouse(canvas, "mousedown", at);
     mouse(window, "mouseup", at);

@@ -9,11 +9,13 @@ import type { Dispose } from "../ui/dom";
 import {
   groundTargetAt,
   selectedUnitById,
+  structureTargetAt,
   targetNear,
   unitScreenPoints,
   type PickingView,
 } from "./battlePicking";
 import { mountBattleMinimap } from "./battleMinimap";
+import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { LevelTerrain } from "./levelTerrain";
 import type { SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
@@ -43,8 +45,6 @@ export interface BattleControls {
   dispose: Dispose;
 }
 
-const PLAYER_SEAT = 0;
-
 function viewOf(deps: ControlsDeps): PickingView | undefined {
   const snapshot = deps.latest();
   if (!snapshot) return undefined;
@@ -54,10 +54,11 @@ function viewOf(deps: ControlsDeps): PickingView | undefined {
 
 function targetAt(deps: ControlsDeps, pixel: PixelPoint): ClickTarget | null {
   const view = viewOf(deps);
-  const entity = view && targetNear(view, pixel);
-  if (entity) return entity;
+  const unit = view && targetNear(view, pixel);
+  if (unit) return unit;
   const cell = cellAtScreen(deps.game.scene, pixel, deps.level);
-  return cell && groundTargetAt(deps.level, cell);
+  if (!cell) return null;
+  return (view && structureTargetAt(view, cell)) ?? groundTargetAt(deps.level, cell);
 }
 
 export function mountBattleControls(deps: ControlsDeps): BattleControls {
@@ -65,7 +66,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
     centerCamera(deps.game.rts, cell);
   });
   const input = bindBattleInput({
-    player: PLAYER_SEAT,
+    player: LOCAL_PLAYER,
     canvas: deps.canvas,
     host: deps.root,
     unitPoints: () => {

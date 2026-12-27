@@ -5,11 +5,10 @@ import type {
   InitMessage,
   ServerMessage,
 } from "../game/protocol";
+import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { Sim } from "../sim/tick";
 import { parseClientMessage } from "./messages";
 import { buildSnapshot } from "./snapshotMessage";
-
-export const LOCAL_PLAYER = 0;
 
 export interface HostPort {
   postMessage(message: ServerMessage, transfer: ArrayBuffer[]): void;
