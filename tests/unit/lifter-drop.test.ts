@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fromInt, toInt } from "../../src/sim/fixed";
 import type { Sim } from "../../src/sim/tick";
-import { Order } from "../../src/sim/orderState";
+import { Order, Stepping } from "../../src/sim/orderState";
 import {
   DEFS,
   carryingScene,
@@ -146,14 +146,37 @@ describe("liftDrop rejections", () => {
 });
 
 describe("liftDrop and a walker stepping into the drop cell", () => {
+  function expectArrivingOnDropTick(sim: Sim, walker: number, state: number): void {
+    expect(sim.world.store.stepping[walker]).toBe(state);
+    expect(sim.world.paths.next(walker)).toEqual({ x: 13, y: 5 });
+  }
+
   it("does not set the cargo down on the tile the walker is arriving on", () => {
     const { sim, lifter, tank } = carryingScene();
     const walker = spawn(sim, DEFS.tank, 12, 5);
     sim.submit({ type: "liftDrop", lifterId: lifter, x: 13, y: 5 }, 0);
     stepTimes(sim, 3);
     sim.submit({ type: "move", unitIds: [walker], x: 13, y: 5 }, 0);
-    stepTimes(sim, 8);
+    sim.step();
     expect(sim.world.store.carriedBy[tank]).toBe(-1);
+    expectArrivingOnDropTick(sim, walker, Stepping.Moving);
+    stepTimes(sim, 8);
+    expect(cellOf(sim, walker)).toEqual([13, 5]);
+    expect(cellOf(sim, tank)).not.toEqual([13, 5]);
+  });
+
+  it("does the same for a walker re-ordered mid-step, which still arrives on its step target", () => {
+    const { sim, lifter, tank } = carryingScene();
+    const walker = spawn(sim, DEFS.harvester, 12, 5);
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 13, y: 5 }, 0);
+    sim.step();
+    sim.submit({ type: "move", unitIds: [walker], x: 13, y: 5 }, 0);
+    stepTimes(sim, 2);
+    sim.submit({ type: "move", unitIds: [walker], x: 13, y: 5 }, 0);
+    sim.step();
+    expect(sim.world.store.carriedBy[tank]).toBe(-1);
+    expectArrivingOnDropTick(sim, walker, Stepping.ThenReplan);
+    stepTimes(sim, 40);
     expect(cellOf(sim, walker)).toEqual([13, 5]);
     expect(cellOf(sim, tank)).not.toEqual([13, 5]);
   });
