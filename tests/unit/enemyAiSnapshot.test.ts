@@ -139,6 +139,21 @@ describe("buildAiSnapshot production", () => {
     });
   });
 
+  it("keeps the whole footprint of the first site out of the second one", () => {
+    const world = aiWorld();
+    const refinery = addItem(world, {
+      index: structureIndex("refinery"),
+      cost: 450,
+      spent: 450,
+      ready: true,
+    });
+    const watch = addItem(world, { index: structureIndex("emplacement"), ready: true });
+    expect(snapshotOf(world).placementSites).toEqual({
+      [refinery]: { x: 13, y: 5 },
+      [watch]: { x: 12, y: 7 },
+    });
+  });
+
   it("offers no site for a ready structure that fits nowhere", () => {
     const world = aiWorld();
     world.grid.slabs.fill(0);

@@ -56,6 +56,12 @@ describe("findPlacementSite", () => {
     expect(findPlacementSite(world, every, ONE_TILE, YARD)).toBeUndefined();
   });
 
+  it("considers the last row and column of the map", () => {
+    const { world, taken } = setup();
+    world.grid.setSlab(23, 15, true);
+    expect(findPlacementSite(world, taken, ONE_TILE, { x: 23, y: 15 })).toEqual({ x: 23, y: 15 });
+  });
+
   it("never offers a tile off the slab, even when the reference is off it", () => {
     const { world, taken } = setup();
     expect(findPlacementSite(world, taken, ONE_TILE, { x: 23, y: 15 })).toEqual({ x: 19, y: 12 });

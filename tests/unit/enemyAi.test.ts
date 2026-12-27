@@ -48,6 +48,13 @@ describe("enemy AI cadence", () => {
     expect(planned[2].memory).toBe(planned[1].plan.memory);
   });
 
+  it("keeps the memory a plan returns, even when it changed", () => {
+    const level = { ...aiLevel, enemy: { ...aiLevel.enemy, waves: [{ tick: 0, units: [] }] } };
+    stepTo(aiSim(data, level), AI_THINK_INTERVAL_TICKS + 1);
+    expect(planned[0].plan.memory).toEqual({ launchedWaves: 1 });
+    expect(planned[1].memory).toBe(planned[0].plan.memory);
+  });
+
   it("does not think for a world without an AI seat", () => {
     const players = [
       { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },

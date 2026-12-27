@@ -52,7 +52,6 @@ export function placementSitesFor(
   near: Point,
 ): Partial<Record<number, Point>> {
   const sites: Partial<Record<number, Point>> = {};
-  if (ready.length === 0) return sites;
   const taken = occupiedTiles(world, defs);
   for (const { id, defId } of ready) {
     const footprint = defs.structure(defId)?.def.footprint;
