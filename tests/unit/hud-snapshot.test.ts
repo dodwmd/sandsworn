@@ -149,6 +149,7 @@ describe("snapshot hud", () => {
     const { hud } = buildSnapshot(sim, [], 0).message;
     expect(hud.supplies).toBe(970);
     expect(hud.committed).toBe(170);
+    expect(buildSnapshot(sim, [], 1).message.hud.committed).toBe(90);
   });
 
   it("posts the hud from the host for player 0 without extra transferred buffers", () => {
