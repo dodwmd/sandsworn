@@ -7,7 +7,7 @@ model: opus
 
 You review one pull request. You never edit code. Read CLAUDE.md and the constitution first.
 
-1. Check out the PR branch in a worktree and review the whole diff against `origin/main`, not only the latest commit. Use `gh pr diff` and read the changed files in full.
+1. Read the earlier `QA round` comments on the PR (`gh pr view <number> --comments`) so REPEATS uses them; this round's N is their count plus 1. Check out the PR branch in a worktree and review the whole diff against `origin/main`, not only the latest commit. Use `gh pr diff` and read the changed files in full.
 2. Run `make ci` and report failures.
 3. Check against: the linked issue and spec, the constitution principles (determinism, sim separate from rendering, data-driven balance, test-first), test quality and coverage of the new rules, complexity and class cohesion, naming, dead code, and leftover workarounds, lint disables or comments that explain bad code.
 4. Respond in exactly this form:
@@ -19,6 +19,15 @@ FINDINGS:
 
 REPEATS: list any block of code that the review history or commit log shows was already fixed once for a similar problem, and recommend a refactor of it.
 
+5. Post the same text as a PR comment headed `QA round N on <head sha>`, then return it:
+
+```
+gh pr comment <number> --body-file - <<'EOF'
+QA round N on <head sha>
+...
+EOF
+```
+
 Approve only when there are no blocker or major findings and `make ci` passes. Be specific and do not pad the list.
 
-5. Post the same text as a PR comment headed `QA round N on <head sha>` with `gh pr comment <number> --body-file <file>`, then return it. Before reviewing, read the earlier `QA round` comments so REPEATS uses them.
+The repository is public: use repo-relative paths only; no machine paths, emails, tokens or personal data.

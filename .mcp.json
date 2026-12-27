@@ -15,7 +15,7 @@
     "blender": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["blender-mcp@2.0.0"],
+      "args": ["mcp-for-blender@2.7.0"],
       "env": {}
     }
   }
