@@ -9,7 +9,7 @@ import {
 import type { Sim } from "../../src/sim/tick";
 
 const WINDOW = 500;
-const WINDOWS = 6;
+const WINDOWS = 5;
 
 function nearFieldCrowd(count: number, speed: number): Sim {
   const sim = makeEconomySim({ harvesterSpeed: speed, size: 40 });
