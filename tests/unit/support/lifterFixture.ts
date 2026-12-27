@@ -1,0 +1,92 @@
+import { EntityKind, defsInIndexOrder } from "../../../src/sim/defs";
+import { ONE, fromInt } from "../../../src/sim/fixed";
+import { installLifter } from "../../../src/sim/lifter";
+import { liftTable, type LiftSource } from "../../../src/sim/liftTable";
+import { installMovement } from "../../../src/sim/movement";
+import type { Terrain } from "../../../src/sim/terrain";
+import { Sim } from "../../../src/sim/tick";
+import { installVibration } from "../../../src/sim/vibrationEmitter";
+import { createWorld, spawnEntity, type Player, type SimEvent } from "../../../src/sim/world";
+import { installWyrms } from "../../../src/sim/wyrm";
+import { wyrmTable, type WyrmSource } from "../../../src/sim/wyrmParams";
+import { fixtureBehavior } from "./wyrmFixture";
+
+export const WIDTH = 16;
+export const HEIGHT = 12;
+export const LIFTER_SPEED = ONE + ONE / 2;
+const MOVE_VIBRATION = 40;
+
+const source: LiftSource & WyrmSource = {
+  structures: new Map([["hut", {}]]),
+  units: new Map([
+    ["lifter", { class: "air", lift: { capacity: 1 } }],
+    ["hauler", { class: "air", lift: { capacity: 2 } }],
+    ["tank", { class: "vehicle" }],
+    ["harvester", { class: "harvester" }],
+    ["grunt", { class: "infantry" }],
+    ["wyrm", { class: "worm", wyrm: fixtureBehavior }],
+  ]),
+};
+
+const order = defsInIndexOrder(source.structures, source.units);
+
+function defIndex(id: string): number {
+  const def = source.units.get(id);
+  const index = order.findIndex((entry) => entry.kind === "unit" && entry.def === def);
+  if (index < 0) throw new RangeError(`fixture has no unit ${id}`);
+  return index;
+}
+
+export const DEFS = {
+  hut: order.findIndex((entry) => entry.kind === "structure"),
+  lifter: defIndex("lifter"),
+  hauler: defIndex("hauler"),
+  tank: defIndex("tank"),
+  harvester: defIndex("harvester"),
+  grunt: defIndex("grunt"),
+  wyrm: defIndex("wyrm"),
+} as const;
+
+const players: Player[] = [
+  { id: 0, factionId: "a", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
+  { id: 1, factionId: "b", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
+];
+
+function speeds(): Int32Array {
+  const table = new Int32Array(order.length);
+  table[DEFS.lifter] = LIFTER_SPEED;
+  table[DEFS.hauler] = LIFTER_SPEED;
+  table[DEFS.tank] = ONE / 2;
+  table[DEFS.harvester] = ONE / 4;
+  return table;
+}
+
+export function tilesWithRockAt(rocks: readonly (readonly [number, number])[]): Terrain[] {
+  const tiles = Array.from({ length: WIDTH * HEIGHT }, (): Terrain => "sand");
+  for (const [x, y] of rocks) tiles[y * WIDTH + x] = "rock";
+  return tiles;
+}
+
+export function liftRig(tiles?: readonly Terrain[], seed = 5): Sim {
+  const sim = new Sim(createWorld({ width: WIDTH, height: HEIGHT, seed, players, tiles }));
+  const footprints = [{ w: 1, h: 1 }];
+  const wyrms = wyrmTable(source);
+  installMovement(sim, speeds(), footprints);
+  installLifter(sim, liftTable(source), speeds(), footprints);
+  installVibration(sim, wyrms, MOVE_VIBRATION);
+  installWyrms(sim, wyrms, fromInt(3));
+  return sim;
+}
+
+export function spawn(sim: Sim, def: number, x: number, y: number, owner = 0): number {
+  const kind = def === DEFS.hut ? EntityKind.structure : EntityKind.unit;
+  return spawnEntity(sim.world, { def, kind, owner, x: fromInt(x), y: fromInt(y), hp: 9 });
+}
+
+export function stepTimes(sim: Sim, ticks: number): SimEvent[] {
+  return Array.from({ length: ticks }, () => sim.step()).flat();
+}
+
+export function rejections(events: readonly SimEvent[]): string[] {
+  return events.flatMap((event) => (event.type === "commandRejected" ? [event.reason] : []));
+}

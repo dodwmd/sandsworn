@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import { fromInt, toInt } from "../../src/sim/fixed";
+import { Order } from "../../src/sim/orderState";
+import {
+  DEFS,
+  liftRig,
+  rejections,
+  spawn,
+  stepTimes,
+  tilesWithRockAt,
+} from "./support/lifterFixture";
+
+const DROP_TICKS = 4;
+
+function carryingScene(rocks: readonly (readonly [number, number])[] = []) {
+  const sim = liftRig(tilesWithRockAt(rocks));
+  const lifter = spawn(sim, DEFS.lifter, 8, 5);
+  const tank = spawn(sim, DEFS.tank, 8, 5);
+  sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+  sim.step();
+  return { sim, lifter, tank };
+}
+
+function cellOf(sim: ReturnType<typeof liftRig>, id: number): number[] {
+  return [toInt(sim.world.store.x[id]), toInt(sim.world.store.y[id])];
+}
+
+describe("liftDrop", () => {
+  it("flies to the cell and sets the unit down on rock on the exact tick", () => {
+    const { sim, lifter, tank } = carryingScene([[13, 9]]);
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 13, y: 9 }, 0);
+    stepTimes(sim, DROP_TICKS - 1);
+    expect(sim.world.store.carriedBy[tank]).toBe(lifter);
+    const events = sim.step();
+    expect(sim.world.store.carriedBy[tank]).toBe(-1);
+    expect(events).toContainEqual({ type: "unitDropped", id: tank, x: 13, y: 9 });
+    expect(sim.world.store.x[tank]).toBe(fromInt(13));
+    expect(sim.world.store.y[tank]).toBe(fromInt(9));
+    expect(sim.world.store.order[lifter]).toBe(Order.Idle);
+    expect(sim.world.grid.isSafe(13, 9)).toBe(true);
+  });
+
+  it("drops on sand as well", () => {
+    const { sim, lifter, tank } = carryingScene();
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 13, y: 9 }, 0);
+    stepTimes(sim, DROP_TICKS);
+    expect(sim.world.store.carriedBy[tank]).toBe(-1);
+    expect(sim.world.grid.isSafe(13, 9)).toBe(false);
+  });
+
+  it("keeps the unit in the air above the lifter until the drop", () => {
+    const { sim, lifter, tank } = carryingScene();
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 13, y: 9 }, 0);
+    stepTimes(sim, 2);
+    expect(cellOf(sim, tank)).toEqual(cellOf(sim, lifter));
+    expect(cellOf(sim, lifter)).toEqual([11, 8]);
+  });
+
+  it("drops on the nearest free cell when the target cell is taken", () => {
+    const { sim, lifter, tank } = carryingScene();
+    spawn(sim, DEFS.grunt, 13, 9);
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 13, y: 9 }, 0);
+    stepTimes(sim, DROP_TICKS);
+    expect(cellOf(sim, tank)).toEqual([12, 8]);
+  });
+
+  it("drops two units from a hauler on distinct cells", () => {
+    const sim = liftRig();
+    const hauler = spawn(sim, DEFS.hauler, 5, 5);
+    const first = spawn(sim, DEFS.tank, 5, 5);
+    const second = spawn(sim, DEFS.harvester, 5, 5);
+    for (const targetId of [first, second]) {
+      sim.submit({ type: "liftPickup", lifterId: hauler, targetId }, 0);
+      sim.step();
+    }
+    sim.submit({ type: "liftDrop", lifterId: hauler, x: 5, y: 5 }, 0);
+    const events = sim.step();
+    expect([first, second].map((id) => cellOf(sim, id))).toEqual([
+      [5, 5],
+      [4, 4],
+    ]);
+    expect(events.filter((event) => event.type === "unitDropped")).toHaveLength(2);
+  });
+
+  it("is cancelled by a stop command", () => {
+    const { sim, lifter, tank } = carryingScene();
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 13, y: 9 }, 0);
+    sim.step();
+    sim.submit({ type: "stop", unitIds: [lifter] }, 0);
+    stepTimes(sim, 8);
+    expect(sim.world.store.carriedBy[tank]).toBe(lifter);
+  });
+});
+
+describe("liftDrop rejections", () => {
+  it("rejects a drop when nothing is carried", () => {
+    const sim = liftRig();
+    const lifter = spawn(sim, DEFS.lifter, 2, 2);
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 5, y: 5 }, 0);
+    expect(rejections(sim.step())).toEqual(["notCarrying"]);
+    expect(sim.world.store.order[lifter]).toBe(Order.Idle);
+    expect(sim.log).toEqual([]);
+  });
+
+  it("rejects a drop ordered to a non-lifter", () => {
+    const sim = liftRig();
+    const tank = spawn(sim, DEFS.tank, 2, 2);
+    sim.submit({ type: "liftDrop", lifterId: tank, x: 5, y: 5 }, 0);
+    expect(rejections(sim.step())).toEqual(["notAllowed"]);
+  });
+
+  it("rejects a drop outside the map as invalidTile", () => {
+    const { sim, lifter } = carryingScene();
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 16, y: 5 }, 0);
+    expect(rejections(sim.step())).toEqual(["invalidTile"]);
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 5, y: 12 }, 0);
+    expect(rejections(sim.step())).toEqual(["invalidTile"]);
+  });
+});
