@@ -186,7 +186,8 @@ describe("injected page scripts", () => {
     runPageScript(WORKER_WRAPPER, window, { now: () => 1234.5 });
     const Wrapped = window.Worker as typeof FakeWorker;
     const worker = new Wrapped();
-    worker.dispatchEvent(new MessageEvent("message", { data: { type: "snapshot", tick: 3, entities: { id: [9] } } }),
+    worker.dispatchEvent(
+      new MessageEvent("message", { data: { type: "snapshot", tick: 3, entities: { id: [9] } } }),
     );
     expect(window.__workerProbe).toEqual({
       workers: 1,
