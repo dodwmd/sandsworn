@@ -13,6 +13,8 @@ export type SimEvent =
   | { type: "wyrmWarning"; x: number; y: number }
   | { type: "unitDevoured"; id: number }
   | { type: "unitDied"; id: number }
+  | { type: "unitLifted"; id: number; lifterId: number }
+  | { type: "unitDropped"; id: number; x: number; y: number }
   | { type: "structureDestroyed"; id: number }
   | { type: "buildComplete"; id: number }
   | { type: "victory"; player: number }
@@ -93,9 +95,18 @@ export function spawnEntity(world: World, spawn: EntitySpawn): number {
   return id;
 }
 
+function destroyCargoOf(world: World, lifter: number): void {
+  for (const id of [...world.store.alive()]) {
+    if (world.store.carriedBy[id] !== lifter) continue;
+    despawnEntity(world, id);
+    world.events.push({ type: "unitDied", id });
+  }
+}
+
 export function despawnEntity(world: World, id: number): void {
   world.store.free(id);
   world.paths.clear(id);
+  destroyCargoOf(world, id);
 }
 
 export function drainEvents(world: World): SimEvent[] {

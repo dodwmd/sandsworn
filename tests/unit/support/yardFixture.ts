@@ -7,6 +7,7 @@ import units from "../../../src/data/units.json";
 import { EntityKind, createDefLookup } from "../../../src/sim/defs";
 import { fromInt, toInt } from "../../../src/sim/fixed";
 import { footprintTable } from "../../../src/sim/footprints";
+import { flierLookup } from "../../../src/sim/fliers";
 import { installMovement } from "../../../src/sim/movement";
 import { Sim } from "../../../src/sim/tick";
 import { defSpeedTable } from "../../../src/sim/unitSpeeds";
@@ -29,7 +30,12 @@ export interface Rect {
 
 export function makeShippedSim(size: number): Sim {
   const sim = new Sim(createWorld({ width: size, height: size, seed: 5, players }));
-  installMovement(sim, defSpeedTable(shipped, lookup), footprintTable(shipped, lookup));
+  installMovement(
+    sim,
+    defSpeedTable(shipped, lookup),
+    footprintTable(shipped, lookup),
+    flierLookup(lookup),
+  );
   return sim;
 }
 
