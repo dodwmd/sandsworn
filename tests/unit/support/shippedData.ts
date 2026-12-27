@@ -1,5 +1,5 @@
 import type { GameData } from "../../../src/data/loader";
-import type { LevelDef } from "../../../src/data/schema";
+import type { LevelDef, StormDef } from "../../../src/data/schema";
 import { EntityKind, type DefLookup } from "../../../src/sim/defs";
 import { fromInt } from "../../../src/sim/fixed";
 import type { Sim } from "../../../src/sim/tick";
@@ -9,6 +9,10 @@ export function requireLevel(data: GameData, id: string): LevelDef {
   const level = data.levels.get(id);
   if (!level) throw new Error(`${id} missing from shipped data`);
   return level;
+}
+
+export function withStorms(level: LevelDef, storms: StormDef[]): LevelDef {
+  return { ...level, storms };
 }
 
 export function withUnitBuildTime(data: GameData, unitId: string, buildTime: number): GameData {
