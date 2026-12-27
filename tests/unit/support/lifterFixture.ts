@@ -70,7 +70,7 @@ function speeds(): Int32Array {
   return table;
 }
 
-export function tilesWithRockAt(rocks: readonly (readonly [number, number])[]): Terrain[] {
+function tilesWithRockAt(rocks: readonly (readonly [number, number])[]): Terrain[] {
   const tiles = Array.from({ length: WIDTH * HEIGHT }, (): Terrain => "sand");
   for (const [x, y] of rocks) tiles[y * WIDTH + x] = "rock";
   return tiles;
