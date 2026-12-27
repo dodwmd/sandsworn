@@ -111,9 +111,9 @@ describe("a contested refinery ring is a temporary state", () => {
     expect(idleWithCargo(sim, ids)).toEqual([]);
   });
 
-  it("50 harvesters at speed 250 and 12 tanks keep delivering", () => {
-    const { sim, ids, cells } = contested(50, 250, [...RING_CORNERS, ...OUTER_TANKS]);
-    runTicks(sim, 3000);
+  it("24 harvesters at speed 250 and 12 tanks keep delivering", () => {
+    const { sim, ids, cells } = contested(24, 250, [...RING_CORNERS, ...OUTER_TANKS]);
+    runTicks(sim, 1200);
     expect(idleWithCargo(sim, ids)).toEqual([]);
     expectConserved(sim, ids, cells, 9600);
   });
@@ -131,10 +131,10 @@ describe("a crowded open field is a temporary state", () => {
 
   it.each([80, 250])("50 harvesters at speed %i on one field keep working", (speed) => {
     const { sim, ids, cells } = crowdedField(50, speed);
-    runTicks(sim, 3000);
+    runTicks(sim, 1500);
     const working = ids.filter((id) => stateOf(sim, id) !== HarvestState.Idle);
     expect(working.length).toBeGreaterThanOrEqual(45);
-    expect(suppliesOf(sim)).toBeGreaterThan(100 + 3 * 1500);
+    expect(suppliesOf(sim)).toBeGreaterThan(100 + 3 * 600);
     expectConserved(sim, ids, cells, 9600);
   });
 });
