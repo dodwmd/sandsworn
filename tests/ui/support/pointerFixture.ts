@@ -1,5 +1,5 @@
-export const CANVAS_LEFT = 10;
-export const CANVAS_TOP = 20;
+const CANVAS_LEFT = 10;
+const CANVAS_TOP = 20;
 
 export function sizedElement<K extends "canvas" | "div">(
   tag: K,
@@ -26,8 +26,7 @@ export interface MouseOptions {
 export function mouse(
   target: EventTarget,
   type: string,
-  localX: number,
-  localY: number,
+  [localX, localY]: readonly [number, number],
   options: MouseOptions = {},
 ): MouseEvent {
   const event = new MouseEvent(type, {

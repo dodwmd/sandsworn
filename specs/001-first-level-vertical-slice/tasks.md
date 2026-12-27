@@ -74,7 +74,7 @@
 
 - [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts` (north-up default orientation settled in #94)
 - [x] T050 [P] [US6] Picking `src/render/picking.ts`
-- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts and order translation in src/ui/commands.ts done; box/click wiring pending; #117)
+- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts and order translation in src/ui/commands.ts done; pointer, box, shift/ctrl, right-click orders, X stop and minimap click done in #117 against injected ports; mounting them in the battle view waits for the snapshot feed in #156; attack-move and hold hotkeys not bound, KeyA is camera pan)
 - [x] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
 - [x] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
 

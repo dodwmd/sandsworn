@@ -67,13 +67,15 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function drag(x0: number, y0: number, x1: number, y1: number, keys = {}): void {
-  mouse(canvas, "mousedown", x0, y0);
-  mouse(window, "mouseup", x1, y1, keys);
+type Pixel = readonly [number, number];
+
+function drag([x0, y0]: Pixel, [x1, y1]: Pixel, keys = {}): void {
+  mouse(canvas, "mousedown", [x0, y0]);
+  mouse(window, "mouseup", [x1, y1], keys);
 }
 
 const click = (x: number, y: number, keys = {}): void => {
-  drag(x, y, x, y, keys);
+  drag([x, y], [x, y], keys);
 };
 
 describe("click selection", () => {
@@ -103,7 +105,7 @@ describe("click selection", () => {
 
 describe("box, add and toggle", () => {
   it("selects own units inside the box, sorted, skipping enemies", () => {
-    drag(80, 60, 150, 220);
+    drag([80, 60], [150, 220]);
     expect(input.selection()).toEqual([3, 7]);
   });
 
@@ -114,7 +116,7 @@ describe("box, add and toggle", () => {
   });
 
   it("toggles one unit off and on with ctrl-click", () => {
-    drag(80, 60, 150, 220);
+    drag([80, 60], [150, 220]);
     click(130, 80, { ctrlKey: true });
     expect(input.selection()).toEqual([7]);
     click(130, 80, { ctrlKey: true });
@@ -129,53 +131,53 @@ describe("box, add and toggle", () => {
   });
 
   it("shows the selection box while dragging and hides it on release", () => {
-    mouse(canvas, "mousedown", 80, 60);
-    mouse(window, "mousemove", 150, 220);
+    mouse(canvas, "mousedown", [80, 60]);
+    mouse(window, "mousemove", [150, 220]);
     const box = host.querySelector<HTMLElement>(".ui-selection-box");
     expect(box?.hidden).toBe(false);
     expect(box?.style.left).toBe("80px");
     expect(box?.style.top).toBe("60px");
-    mouse(window, "mouseup", 150, 220);
+    mouse(window, "mouseup", [150, 220]);
     expect(box?.hidden).toBe(true);
   });
 });
 
 describe("orders", () => {
   it("right-click on ground moves the selection to the cell", () => {
-    drag(80, 60, 150, 220);
-    mouse(canvas, "contextmenu", 355, 247, { button: 2 });
+    drag([80, 60], [150, 220]);
+    mouse(canvas, "contextmenu", [355, 247], { button: 2 });
     expect(submit).toHaveBeenCalledWith([{ type: "move", unitIds: [3, 7], x: 35, y: 24 }]);
   });
 
   it("right-click on an enemy attacks with the armed units only", () => {
     click(100, 200);
     click(300, 40, { shiftKey: true });
-    mouse(canvas, "contextmenu", 110, 205, { button: 2 });
+    mouse(canvas, "contextmenu", [110, 205], { button: 2 });
     expect(submit).toHaveBeenCalledWith([{ type: "attack", unitIds: [7], targetId: 9 }]);
   });
 
   it("sends nothing without a selection", () => {
-    mouse(canvas, "contextmenu", 355, 247, { button: 2 });
+    mouse(canvas, "contextmenu", [355, 247], { button: 2 });
     expect(submit).not.toHaveBeenCalled();
   });
 
   it("sends nothing when the click is off the map", () => {
     click(100, 200);
-    mouse(canvas, "contextmenu", -3, 50, { button: 2 });
+    mouse(canvas, "contextmenu", [-3, 50], { button: 2 });
     expect(submit).not.toHaveBeenCalled();
   });
 
   it("drops units that no longer exist", () => {
-    drag(80, 60, 150, 220);
+    drag([80, 60], [150, 220]);
     alive.delete(3);
-    mouse(canvas, "contextmenu", 355, 247, { button: 2 });
+    mouse(canvas, "contextmenu", [355, 247], { button: 2 });
     expect(submit).toHaveBeenCalledWith([{ type: "move", unitIds: [7], x: 35, y: 24 }]);
   });
 });
 
 describe("stop hotkey", () => {
   it("X stops the selected units", () => {
-    drag(80, 60, 150, 220);
+    drag([80, 60], [150, 220]);
     press("KeyX");
     expect(submit).toHaveBeenCalledWith([{ type: "stop", unitIds: [3, 7] }]);
   });
@@ -186,7 +188,7 @@ describe("stop hotkey", () => {
   });
 
   it("S does not stop: it stays the camera pan key", () => {
-    drag(80, 60, 150, 220);
+    drag([80, 60], [150, 220]);
     press("KeyS");
     expect(submit).not.toHaveBeenCalled();
   });

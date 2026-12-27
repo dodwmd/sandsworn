@@ -22,8 +22,8 @@ afterEach(() => {
 
 describe("canvas pointer", () => {
   it("reports the drag rectangle in canvas pixels, normalised, on release", () => {
-    mouse(canvas, "mousedown", 200, 150);
-    mouse(window, "mouseup", 120, 90);
+    mouse(canvas, "mousedown", [200, 150]);
+    mouse(window, "mouseup", [120, 90]);
     expect(select).toHaveBeenCalledWith(
       { x0: 120, y0: 90, x1: 200, y1: 150 },
       { shift: false, ctrl: false },
@@ -31,8 +31,8 @@ describe("canvas pointer", () => {
   });
 
   it("treats a press and release in place as a degenerate rectangle", () => {
-    mouse(canvas, "mousedown", 33, 44);
-    mouse(window, "mouseup", 33, 44);
+    mouse(canvas, "mousedown", [33, 44]);
+    mouse(window, "mouseup", [33, 44]);
     expect(select).toHaveBeenCalledWith(
       { x0: 33, y0: 44, x1: 33, y1: 44 },
       { shift: false, ctrl: false },
@@ -40,65 +40,65 @@ describe("canvas pointer", () => {
   });
 
   it("passes the shift and ctrl state at release", () => {
-    mouse(canvas, "mousedown", 5, 6);
-    mouse(window, "mouseup", 5, 6, { shiftKey: true, ctrlKey: true });
+    mouse(canvas, "mousedown", [5, 6]);
+    mouse(window, "mouseup", [5, 6], { shiftKey: true, ctrlKey: true });
     expect(select.mock.calls[0]?.[1]).toEqual({ shift: true, ctrl: true });
   });
 
   it("previews the box only once the drag exceeds the click size", () => {
-    mouse(canvas, "mousedown", 100, 100);
-    mouse(window, "mousemove", 102, 103);
+    mouse(canvas, "mousedown", [100, 100]);
+    mouse(window, "mousemove", [102, 103]);
     expect(preview).toHaveBeenLastCalledWith(null);
-    mouse(window, "mousemove", 140, 103);
+    mouse(window, "mousemove", [140, 103]);
     expect(preview).toHaveBeenLastCalledWith({ x0: 100, y0: 100, x1: 140, y1: 103 });
   });
 
   it("hides the preview when the button is released", () => {
-    mouse(canvas, "mousedown", 100, 100);
-    mouse(window, "mouseup", 160, 180);
+    mouse(canvas, "mousedown", [100, 100]);
+    mouse(window, "mouseup", [160, 180]);
     expect(preview).toHaveBeenLastCalledWith(null);
   });
 
   it("ignores moves and releases that did not start on the canvas", () => {
-    mouse(window, "mousemove", 50, 60);
-    mouse(window, "mouseup", 50, 60);
+    mouse(window, "mousemove", [50, 60]);
+    mouse(window, "mouseup", [50, 60]);
     expect(select).not.toHaveBeenCalled();
     expect(preview).not.toHaveBeenCalled();
   });
 
   it("ignores the right and middle buttons for selection", () => {
-    mouse(canvas, "mousedown", 5, 6, { button: 2 });
-    mouse(canvas, "mousedown", 5, 6, { button: 1 });
-    mouse(window, "mouseup", 50, 60);
+    mouse(canvas, "mousedown", [5, 6], { button: 2 });
+    mouse(canvas, "mousedown", [5, 6], { button: 1 });
+    mouse(window, "mouseup", [50, 60]);
     expect(select).not.toHaveBeenCalled();
   });
 
   it("does not select twice for one press", () => {
-    mouse(canvas, "mousedown", 5, 6);
-    mouse(window, "mouseup", 50, 60);
-    mouse(window, "mouseup", 50, 60);
+    mouse(canvas, "mousedown", [5, 6]);
+    mouse(window, "mouseup", [50, 60]);
+    mouse(window, "mouseup", [50, 60]);
     expect(select).toHaveBeenCalledTimes(1);
   });
 
   it("issues an order at the right-click position and suppresses the menu", () => {
-    const event = mouse(canvas, "contextmenu", 321, 87, { button: 2 });
+    const event = mouse(canvas, "contextmenu", [321, 87], { button: 2 });
     expect(order).toHaveBeenCalledWith({ sx: 321, sy: 87 });
     expect(event.defaultPrevented).toBe(true);
   });
 
   it("cancels the drag when the window loses focus", () => {
-    mouse(canvas, "mousedown", 5, 6);
+    mouse(canvas, "mousedown", [5, 6]);
     window.dispatchEvent(new Event("blur"));
-    mouse(window, "mouseup", 50, 60);
+    mouse(window, "mouseup", [50, 60]);
     expect(select).not.toHaveBeenCalled();
     expect(preview).toHaveBeenLastCalledWith(null);
   });
 
   it("stops listening after dispose", () => {
     dispose();
-    mouse(canvas, "mousedown", 5, 6);
-    mouse(window, "mouseup", 50, 60);
-    mouse(canvas, "contextmenu", 5, 6);
+    mouse(canvas, "mousedown", [5, 6]);
+    mouse(window, "mouseup", [50, 60]);
+    mouse(canvas, "contextmenu", [5, 6]);
     expect(select).not.toHaveBeenCalled();
     expect(order).not.toHaveBeenCalled();
   });

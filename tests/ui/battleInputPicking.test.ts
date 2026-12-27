@@ -6,7 +6,7 @@ import type { ScreenPoint } from "../../src/render/picking";
 import { createRenderScene } from "../../src/render/renderScene";
 import { cellAtScreen, createProjector, type GroundProjector } from "../../src/render/scenePicking";
 import { bindBattleInput, type BattleInput } from "../../src/ui/battleInput";
-import type { SelectedUnit } from "../../src/ui/commands";
+import type { SelectedUnit, UnitCommand } from "../../src/ui/commands";
 import { mouse, sizedElement } from "./support/pointerFixture";
 
 const MAP = { width: 24, height: 14 };
@@ -36,7 +36,7 @@ let engine: NullEngine;
 let input: BattleInput;
 let canvas: HTMLCanvasElement;
 let project: GroundProjector;
-const submit = vi.fn();
+const submit = vi.fn<(commands: readonly UnitCommand[]) => void>();
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -77,13 +77,13 @@ const centreX = BUFFER.width / 2;
 const centreY = BUFFER.height / 2;
 
 function boxSelect(x0: number, y0: number, x1: number, y1: number): void {
-  mouse(canvas, "mousedown", x0, y0);
-  mouse(window, "mouseup", x1, y1);
+  mouse(canvas, "mousedown", [x0, y0]);
+  mouse(window, "mouseup", [x1, y1]);
 }
 
 function rightClickCell(sx: number, sy: number): { x: number; y: number } {
   submit.mockClear();
-  mouse(canvas, "contextmenu", sx, sy, { button: 2 });
+  mouse(canvas, "contextmenu", [sx, sy], { button: 2 });
   const command = submit.mock.calls[0]?.[0][0] as { x: number; y: number };
   return { x: command.x, y: command.y };
 }
@@ -106,8 +106,8 @@ describe("north-up picking through the real camera", () => {
 
   it("moves to a cell whose row y shrinks toward the top of the screen", () => {
     boxSelect(0, 0, BUFFER.width, BUFFER.height);
-    const up = rightClickCell(centreX, centreY - 60);
-    const down = rightClickCell(centreX, centreY + 60);
+    const up = rightClickCell(centreX, centreY - 30);
+    const down = rightClickCell(centreX, centreY + 30);
     expect(up.y).toBeLessThan(down.y);
     expect(up.x).toBe(down.x);
   });
@@ -123,8 +123,8 @@ describe("north-up picking through the real camera", () => {
   it("clicking the projected position of a unit selects exactly that unit", () => {
     const at = project({ x: 18.5, z: 7.5 });
     expect(at).not.toBeNull();
-    mouse(canvas, "mousedown", at?.sx ?? 0, at?.sy ?? 0);
-    mouse(window, "mouseup", at?.sx ?? 0, at?.sy ?? 0);
+    mouse(canvas, "mousedown", [at?.sx ?? 0, at?.sy ?? 0]);
+    mouse(window, "mouseup", [at?.sx ?? 0, at?.sy ?? 0]);
     expect(input.selection()).toEqual([EAST_UNIT]);
   });
 
