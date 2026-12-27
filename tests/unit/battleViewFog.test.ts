@@ -3,10 +3,9 @@ import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startBattleView } from "../../src/game/battleView";
 import type { SnapshotMessage } from "../../src/game/protocol";
-import { engineHarness, type EngineHarness } from "./support/engineHarness";
+import { engineHarness, stubCanvasContext, type EngineHarness } from "./support/engineHarness";
 import { shapeByWireKind } from "./support/kindShapes";
 import { snapshotOfRows } from "./support/snapshotFixtures";
-import { stubCanvasContext } from "./support/canvasContext";
 
 const terrain = {
   width: 2,

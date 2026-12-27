@@ -7,9 +7,8 @@ import { rawGameContent } from "../../src/data/content";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { translationOf } from "./support/entityLayerHarness";
 import { snapshotOfRows } from "./support/snapshotFixtures";
-import { engineHarness } from "./support/engineHarness";
+import { engineHarness, stubCanvasContext } from "./support/engineHarness";
 import { transportFactory } from "./support/fakeWorkerTransport";
-import { stubCanvasContext } from "./support/canvasContext";
 
 const data = loadGameData(rawGameContent);
 const harness = engineHarness();

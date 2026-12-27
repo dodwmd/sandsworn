@@ -108,10 +108,10 @@ describe("fog layer", () => {
     });
 
     it("has one texel per map cell, nearest sampled, with alpha", () => {
-      const texture = fogMesh().material.getActiveTextures()[0];
-      expect(texture?.getSize()).toEqual({ width: SIZE.width, height: SIZE.height });
-      expect(texture?.samplingMode).toBe(Texture.NEAREST_SAMPLINGMODE);
-      expect(texture?.hasAlpha).toBe(true);
+      const [texture] = fogMesh().material.getActiveTextures();
+      expect(texture.getSize()).toEqual({ width: SIZE.width, height: SIZE.height });
+      expect(texture.samplingMode).toBe(Texture.NEAREST_SAMPLINGMODE);
+      expect(texture.hasAlpha).toBe(true);
     });
 
     it("blends, draws both faces and has the fog texture bound", () => {

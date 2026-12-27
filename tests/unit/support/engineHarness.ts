@@ -29,3 +29,16 @@ export function engineHarness(): EngineHarness {
     stopLoop,
   };
 }
+
+export function stubCanvasContext(): void {
+  const context = {
+    createImageData: (width: number, height: number) => ({
+      width,
+      height,
+      data: new Uint8ClampedArray(width * height * 4),
+    }),
+    putImageData: () => undefined,
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((id: string) =>
+    id === "2d" ? context : null) as unknown as HTMLCanvasElement["getContext"]);
+}

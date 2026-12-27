@@ -4,9 +4,8 @@ import { loadGameData } from "../../src/data/loader";
 import { bootstrap, bootstrapDocument, type Bootstrap } from "../../src/game/bootstrap";
 import { rawGameContent } from "../../src/data/content";
 import { loadProgress } from "../../src/game/progress";
-import { engineHarness, type EngineHarness } from "./support/engineHarness";
+import { engineHarness, stubCanvasContext, type EngineHarness } from "./support/engineHarness";
 import { transportFactory } from "./support/fakeWorkerTransport";
-import { stubCanvasContext } from "./support/canvasContext";
 
 let root: HTMLElement;
 let canvas: HTMLCanvasElement;

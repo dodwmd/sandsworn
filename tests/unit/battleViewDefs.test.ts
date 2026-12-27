@@ -7,10 +7,9 @@ import { startBattleView } from "../../src/game/battleView";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import { createShapeResolver } from "../../src/game/shapeResolver";
 import { defsInIndexOrder, EntityKind } from "../../src/sim/defs";
-import { engineHarness, type EngineHarness } from "./support/engineHarness";
+import { engineHarness, stubCanvasContext, type EngineHarness } from "./support/engineHarness";
 import { translationOf } from "./support/entityLayerHarness";
 import { snapshotOfRows } from "./support/snapshotFixtures";
-import { stubCanvasContext } from "./support/canvasContext";
 
 type Listener = (snapshot: SnapshotMessage) => void;
 
