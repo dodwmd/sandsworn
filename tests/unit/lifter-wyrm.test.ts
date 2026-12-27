@@ -56,11 +56,13 @@ describe("a carried unit", () => {
 
   it("is skipped by the vibration emitter by itself, whatever its stepping state", () => {
     const sim = vibrationRig();
+    const carrier = spawn(sim, DEFS.lifter, 1, 1);
     const tank = spawn(sim, DEFS.tank, 4, 4);
     sim.world.store.stepping[tank] = Stepping.Moving;
     sim.step();
     expect(sim.world.vibration.strongest().value).toBeGreaterThan(0);
-    sim.world.store.carriedBy[tank] = 7;
+    expect(carrier).toBe(0);
+    sim.world.store.carriedBy[tank] = carrier;
     stepTimes(sim, 40);
     expect(sim.world.vibration.strongest().value).toBe(0);
   });

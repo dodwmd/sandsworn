@@ -11,6 +11,7 @@ import {
   liftRig,
   rejections,
   spawn,
+  spawnEnemy,
   stepTimes,
 } from "./support/lifterFixture";
 
@@ -89,9 +90,8 @@ describe("liftPickup", () => {
     expect(sim.world.store.y[lifter]).toBe(fromInt(5));
   });
 
-  it("carries the unit along with the lifter and ignores the unit's own orders", () => {
+  it("carries the unit along with the lifter", () => {
     const { sim, lifter, tank } = carryingScene();
-    sim.submit({ type: "move", unitIds: [tank], x: 1, y: 1 }, 0);
     sim.submit({ type: "move", unitIds: [lifter], x: 12, y: 8 }, 0);
     stepTimes(sim, 3);
     const { x, y, order } = sim.world.store;
@@ -99,6 +99,35 @@ describe("liftPickup", () => {
     expect(y[tank]).toBe(y[lifter]);
     expect(order[tank]).toBe(Order.Idle);
     expect(x[lifter]).toBeGreaterThan(fromInt(8));
+  });
+
+  it.each([
+    ["move", { type: "move", unitIds: [0], x: 1, y: 1 }],
+    ["stop", { type: "stop", unitIds: [0] }],
+    ["holdPosition", { type: "holdPosition", unitIds: [0] }],
+  ] as const)("rejects a %s command to a carried unit and logs nothing", (_name, command) => {
+    const { sim, tank } = carryingScene();
+    sim.submit({ ...command, unitIds: [tank] }, 0);
+    expect(rejections(sim.step())).toEqual(["invalidTarget"]);
+    expect(sim.log.filter((entry) => entry.command.type !== "liftPickup")).toEqual([]);
+    expect(sim.world.store.order[tank]).toBe(Order.Idle);
+  });
+
+  it("accepts commands to a unit again once it is set down", () => {
+    const { sim, lifter, tank } = carryingScene();
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 8, y: 5 }, 0);
+    sim.step();
+    sim.submit({ type: "move", unitIds: [tank], x: 1, y: 1 }, 0);
+    expect(rejections(sim.step())).toEqual([]);
+  });
+
+  it("snaps the lifter to the target's tile when it lifts, so a later move starts on the grid", () => {
+    const { sim, lifter, tank } = pickupScene();
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    stepTimes(sim, PICKUP_TICKS);
+    expect(sim.world.store.x[lifter]).toBe(fromInt(9));
+    expect(sim.world.store.y[lifter]).toBe(fromInt(5));
+    expect(sim.world.store.x[tank]).toBe(fromInt(9));
   });
 
   it("lifts a harvester", () => {
@@ -144,6 +173,57 @@ describe("liftPickup", () => {
     sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
     stepTimes(sim, 12);
     expect(sim.world.store.carriedBy[tank]).toBe(lifter);
+  });
+});
+
+describe("a pickup whose target slot was reused", () => {
+  function reusedSlot(spawnReplacement: (sim: Sim) => number): {
+    sim: Sim;
+    lifter: number;
+    reused: number;
+    tank: number;
+  } {
+    const { sim, lifter, tank } = pickupScene();
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    sim.step();
+    despawnEntity(sim.world, tank);
+    const reused = spawnReplacement(sim);
+    return { sim, lifter, reused, tank };
+  }
+
+  it.each([
+    ["an enemy tank", (sim: Sim) => spawnEnemy(sim, DEFS.tank, 9, 5)],
+    ["own infantry", (sim: Sim) => spawn(sim, DEFS.grunt, 9, 5)],
+    ["a different own tank", (sim: Sim) => spawn(sim, DEFS.tank, 9, 5)],
+    ["an own structure", (sim: Sim) => spawn(sim, DEFS.hut, 9, 5)],
+  ])("never lifts %s that took over the target's slot", (_label, replacement) => {
+    const { sim, lifter, reused, tank } = reusedSlot(replacement);
+    expect(reused).toBe(tank);
+    const events = stepTimes(sim, 20);
+    expect(sim.world.store.carriedBy[reused]).toBe(-1);
+    expect(events.filter((event) => event.type === "unitLifted")).toEqual([]);
+    expect(sim.world.store.order[lifter]).toBe(Order.Idle);
+  });
+
+  it("still lifts the original target when nothing was reused", () => {
+    const { sim, lifter, tank } = pickupScene();
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    stepTimes(sim, 8);
+    expect(sim.world.store.carriedBy[tank]).toBe(lifter);
+  });
+
+  it("ends when the target changes owner or class in place", () => {
+    const first = pickupScene();
+    first.sim.submit({ type: "liftPickup", lifterId: first.lifter, targetId: first.tank }, 0);
+    first.sim.world.store.owner[first.tank] = 1;
+    stepTimes(first.sim, 8);
+    expect(first.sim.world.store.carriedBy[first.tank]).toBe(-1);
+    const second = pickupScene();
+    second.sim.submit({ type: "liftPickup", lifterId: second.lifter, targetId: second.tank }, 0);
+    second.sim.step();
+    second.sim.world.store.def[second.tank] = DEFS.grunt;
+    stepTimes(second.sim, 8);
+    expect(second.sim.world.store.carriedBy[second.tank]).toBe(-1);
   });
 });
 

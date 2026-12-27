@@ -71,6 +71,24 @@ describe("liftDrop", () => {
     expect(cellOf(sim, tank)).toEqual([12, 8]);
   });
 
+  it("redirects a drop aimed at any tile of a multi-tile structure", () => {
+    const { sim, lifter, tank } = carryingScene();
+    spawn(sim, DEFS.fort, 6, 6);
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 7, y: 7 }, 0);
+    stepTimes(sim, DROP_TICKS);
+    expect(cellOf(sim, tank)).toEqual([8, 6]);
+  });
+
+  it("searches beyond the first ring when the cells around the target are all taken", () => {
+    const { sim, lifter, tank } = carryingScene();
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) spawn(sim, DEFS.grunt, 13 + dx, 9 + dy);
+    }
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 13, y: 9 }, 0);
+    stepTimes(sim, DROP_TICKS);
+    expect(cellOf(sim, tank)).toEqual([11, 7]);
+  });
+
   it("drops two units from a hauler on distinct cells", () => {
     const sim = liftRig();
     const hauler = spawn(sim, DEFS.hauler, 5, 5);

@@ -17,7 +17,10 @@ export const LIFTER_SPEED = ONE + ONE / 2;
 const MOVE_VIBRATION = 40;
 
 const source: LiftSource & WyrmSource = {
-  structures: new Map([["hut", {}]]),
+  structures: new Map([
+    ["hut", {}],
+    ["fort", {}],
+  ]),
   units: new Map([
     ["lifter", { class: "air", lift: { capacity: 1 } }],
     ["hauler", { class: "air", lift: { capacity: 2 } }],
@@ -37,8 +40,14 @@ function defIndex(id: string): number {
   return index;
 }
 
+function structureIndex(id: string): number {
+  const def = source.structures.get(id);
+  return order.findIndex((entry) => entry.kind === "structure" && entry.def === def);
+}
+
 export const DEFS = {
-  hut: order.findIndex((entry) => entry.kind === "structure"),
+  hut: structureIndex("hut"),
+  fort: structureIndex("fort"),
   lifter: defIndex("lifter"),
   hauler: defIndex("hauler"),
   tank: defIndex("tank"),
@@ -69,7 +78,10 @@ export function tilesWithRockAt(rocks: readonly (readonly [number, number])[]): 
 
 export function liftRig(tiles?: readonly Terrain[], seed = 5): Sim {
   const sim = new Sim(createWorld({ width: WIDTH, height: HEIGHT, seed, players, tiles }));
-  const footprints = [{ w: 1, h: 1 }];
+  const footprints = [
+    { w: 1, h: 1 },
+    { w: 2, h: 2 },
+  ];
   const wyrms = wyrmTable(source);
   installMovement(sim, speeds(), footprints);
   installLifter(sim, liftTable(source), speeds(), footprints);
@@ -79,7 +91,8 @@ export function liftRig(tiles?: readonly Terrain[], seed = 5): Sim {
 }
 
 function spawnOwned(sim: Sim, def: number, at: { x: number; y: number }, owner: number): number {
-  const kind = def === DEFS.hut ? EntityKind.structure : EntityKind.unit;
+  const isStructure = def === DEFS.hut || def === DEFS.fort;
+  const kind = isStructure ? EntityKind.structure : EntityKind.unit;
   const [x, y] = [fromInt(at.x), fromInt(at.y)];
   return spawnEntity(sim.world, { def, kind, owner, x, y, hp: 9 });
 }
@@ -94,6 +107,10 @@ export const LIFT_TABLE = liftTable(source);
 
 export function spawn(sim: Sim, def: number, x: number, y: number): number {
   return spawnOwned(sim, def, { x, y }, 0);
+}
+
+export function spawnEnemy(sim: Sim, def: number, x: number, y: number): number {
+  return spawnOwned(sim, def, { x, y }, 1);
 }
 
 export function spawnWyrm(sim: Sim, x: number, y: number): number {
