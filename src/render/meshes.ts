@@ -1,15 +1,7 @@
-export const UNIT_KINDS = ["infantry", "buggy", "tank", "artillery", "lifter", "wyrm"] as const;
-export const STRUCTURE_KINDS = [
-  "power",
-  "refinery",
-  "barracks",
-  "factory",
-  "turret",
-  "yard",
-] as const;
+import { STRUCTURE_MESH_KINDS, type UNIT_MESH_KINDS } from "../data/meshKinds";
 
-type UnitKind = (typeof UNIT_KINDS)[number];
-type StructureKind = (typeof STRUCTURE_KINDS)[number];
+type UnitKind = (typeof UNIT_MESH_KINDS)[number];
+type StructureKind = (typeof STRUCTURE_MESH_KINDS)[number];
 export type MeshKind = UnitKind | StructureKind;
 
 export interface MeshSpec {
@@ -108,6 +100,11 @@ const UNIT_BOXES: Record<UnitKind, readonly Box[]> = {
     [-0.45, 0, -0.6, 0.45, 0.3, 0.6],
     [-0.1, 0.3, -0.5, 0.1, 0.9, 0.9],
   ],
+  harvester: [
+    [-0.45, 0, -0.6, 0.45, 0.5, 0.6],
+    [-0.35, 0.5, -0.5, 0.35, 0.9, 0.1],
+    [-0.15, 0.5, 0.1, 0.15, 0.7, 0.6],
+  ],
   lifter: [
     [-0.6, 0, -0.4, 0.6, 0.35, 0.4],
     [-0.3, 0.35, -0.3, 0.3, 0.6, 0.3],
@@ -149,7 +146,7 @@ const STRUCTURE_BOXES: Record<StructureKind, readonly Box[]> = {
 };
 
 function isStructure(kind: MeshKind): kind is StructureKind {
-  return (STRUCTURE_KINDS as readonly string[]).includes(kind);
+  return (STRUCTURE_MESH_KINDS as readonly string[]).includes(kind);
 }
 
 function scaleToFootprint(box: Box, footprint: Footprint): Box {
@@ -185,7 +182,7 @@ function appendFace(box: Box, axis: Axis, side: number, out: MeshBuffers): void 
     out.positions.push(...faceCorner(box, axis, side, corner));
     out.normals.push(...normal);
   }
-  out.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+  out.indices.push(first, first + 2, first + 1, first, first + 3, first + 2);
 }
 
 interface MeshBuffers {

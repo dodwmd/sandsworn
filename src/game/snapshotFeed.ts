@@ -2,6 +2,7 @@ import type { EntityLayer } from "../render/entityLayer";
 import { ArrivalClock } from "./arrivalClock";
 import { SnapshotBuffer } from "./interp";
 import type { SnapshotMessage } from "./protocol";
+import type { ShapeResolver } from "./shapeResolver";
 import type { SimClient } from "./simClient";
 import { snapshotToRenderEntities } from "./snapshotRender";
 
@@ -17,6 +18,7 @@ export function createSnapshotFeed(
   source: SnapshotSource,
   layer: EntityLayer,
   now: () => number,
+  shapeOf: ShapeResolver,
 ): SnapshotFeed {
   const buffer = new SnapshotBuffer();
   let latest: SnapshotMessage | undefined;
@@ -30,7 +32,10 @@ export function createSnapshotFeed(
   return {
     step() {
       if (!latest) return;
-      layer.sync(snapshotToRenderEntities(latest, buffer.view(clock.alpha(now()))), latest.tick);
+      layer.sync(
+        snapshotToRenderEntities(latest, buffer.view(clock.alpha(now())), shapeOf),
+        latest.tick,
+      );
     },
     latest: () => latest,
     dispose: unsubscribe,
