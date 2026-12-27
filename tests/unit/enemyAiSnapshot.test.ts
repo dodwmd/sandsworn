@@ -14,8 +14,13 @@ const PLAYER_YARD = 0;
 const ENEMY_YARD = 1;
 const NEUTRAL = -1;
 
-function viewOf(world: World, fog?: Fog, glintFields: AiView["glintFields"] = []): AiView {
-  return { world, defs, fog, glintFields };
+function viewOf(
+  world: World,
+  fog?: Fog,
+  glintFields: AiView["glintFields"] = [],
+  candidates: readonly string[] = [],
+): AiView {
+  return { world, defs, fog, glintFields, candidates };
 }
 
 function unitIndex(id: string): number {
@@ -316,5 +321,79 @@ describe("buildAiSnapshot guards", () => {
 
   it("refuses a seat the world does not have", () => {
     expect(() => buildAiSnapshot(viewOf(aiWorld()), 5)).toThrow("unknown player 5");
+  });
+});
+
+function withCandidates(world: World, candidates: readonly string[], fog?: Fog): AiSnapshot {
+  return buildAiSnapshot(viewOf(world, fog, [], candidates), ENEMY_SEAT);
+}
+
+describe("buildAiSnapshot structures with no room", () => {
+  const candidates = ["power", "refinery", "emplacement", "phantom"];
+
+  it("lists the candidates that fit nowhere on the joined slab", () => {
+    const world = aiWorld();
+    keepSlab(world, [...YARD_TILES, ...SQUARE_AT_13_5]);
+    expect(withCandidates(world, candidates).unplaceableStructures).toEqual([
+      "refinery",
+      "phantom",
+    ]);
+  });
+
+  it("lists nothing when every candidate fits", () => {
+    expect(withCandidates(aiWorld(), ["power", "refinery"]).unplaceableStructures).toEqual([]);
+  });
+
+  it("keeps room for what is already being built, ready or not", () => {
+    const world = aiWorld();
+    keepSlab(world, [...YARD_TILES, ...SQUARE_AT_13_5]);
+    addItem(world, { spent: 40 });
+    expect(withCandidates(world, candidates).unplaceableStructures).toEqual([
+      "power",
+      "refinery",
+      "emplacement",
+      "phantom",
+    ]);
+  });
+
+  it("does not let one candidate take room from the next", () => {
+    const world = aiWorld();
+    keepSlab(world, [...YARD_TILES, ...SQUARE_AT_13_5]);
+    const names = ["power", "power", "emplacement"];
+    expect(withCandidates(world, names).unplaceableStructures).toEqual([]);
+  });
+
+  it("counts slab the seat has not seen as no room", () => {
+    const world = aiWorld();
+    const hidden = withCandidates(world, ["power"], new Fog(24, 16, 2));
+    expect(hidden.unplaceableStructures).toEqual(["power"]);
+  });
+});
+
+describe("buildAiSnapshot placement area seeds", () => {
+  it("is not grown from the seat's units, only from its structures", () => {
+    const world = aiWorld();
+    keepSlab(world, [...YARD_TILES, ...ISLAND]);
+    spawn(world, "infantry", ENEMY_SEAT, { x: 20, y: 14 });
+    addItem(world, { ready: true, spent: 150 });
+    expect(snapshotOf(world).placementSites).toEqual({});
+  });
+
+  it("offers slab the seat has explored but cannot see right now", () => {
+    const world = aiWorld();
+    const fog = new Fog(24, 16, 2);
+    fog.update(ENEMY_SEAT, [{ x: 14, y: 8, radius: 6 }]);
+    fog.update(ENEMY_SEAT, []);
+    const power = addItem(world, { ready: true, spent: 150 });
+    expect(snapshotOf(world, fog).placementSites).toEqual({ [power]: { x: 13, y: 5 } });
+  });
+
+  it("copes with a structure on the edge of the map", () => {
+    const world = aiWorld();
+    const corner = [22, 23].flatMap((x) => [14, 15].map((y) => ({ x, y })));
+    keepSlab(world, [...YARD_TILES, ...corner]);
+    spawn(world, "emplacement", ENEMY_SEAT, { x: 23, y: 15 });
+    const watch = addItem(world, { index: structureIndex("emplacement"), ready: true, spent: 200 });
+    expect(snapshotOf(world).placementSites).toEqual({ [watch]: { x: 22, y: 14 } });
   });
 });

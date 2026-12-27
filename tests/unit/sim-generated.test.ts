@@ -40,13 +40,20 @@ describe("Sim.submitGenerated", () => {
     expect(sim.generatedLog).toEqual([]);
   });
 
-  it("keeps human commands in the log, in order with generated ones", () => {
+  it("applies human and generated commands in submission order, each to its own log", () => {
     const sim = makeSim();
+    const other: Command = { type: "queueStructure", player: 0, structureId: "mill" };
+    const seen: Command[] = [];
+    sim.handlers.push((_world, _player, accepted) => {
+      seen.push(accepted);
+      return null;
+    });
+    sim.submitGenerated(other, 0);
     sim.submit(command, 0);
-    sim.submitGenerated(command, 0);
     sim.step();
-    expect(sim.log).toHaveLength(1);
-    expect(sim.generatedLog).toHaveLength(1);
+    expect(seen).toEqual([other, command]);
+    expect(sim.log).toEqual([{ tick: 0, player: 0, command }]);
+    expect(sim.generatedLog).toEqual([{ tick: 0, player: 0, command: other }]);
   });
 
   it("returns copies of both logs", () => {

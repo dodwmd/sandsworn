@@ -20,7 +20,7 @@ const place = (tick: number, structureId: string, x: number, y: number): LoggedC
 describe("enemy AI through createSimFromLevel", () => {
   it("a tessarine enemy queues, finishes and places a power plant, then queues a refinery", () => {
     const run = runEnemyAi(["meridian", "tessarine"], SEED);
-    expect(run.log).toEqual([
+    expect(run.generatedLog).toEqual([
       queue(1, "power"),
       place(201, "power", 13, 5),
       queue(221, "refinery"),
@@ -34,7 +34,7 @@ describe("enemy AI through createSimFromLevel", () => {
 
   it("a meridian enemy follows its own pace: slower build, later placement", () => {
     const run = runEnemyAi(["tessarine", "meridian"], SEED);
-    expect(run.log).toEqual([
+    expect(run.generatedLog).toEqual([
       queue(1, "power"),
       place(221, "power", 13, 5),
       queue(241, "refinery"),
@@ -44,7 +44,7 @@ describe("enemy AI through createSimFromLevel", () => {
 
   it("the human seat is untouched and nothing the AI sent was rejected", () => {
     const run = runEnemyAi(["meridian", "tessarine"], SEED);
-    expect(run.log.some((entry) => entry.player !== ENEMY)).toBe(false);
+    expect(run.generatedLog.some((entry) => entry.player !== ENEMY)).toBe(false);
     expect(run.events.some(({ event }) => event.type === "commandRejected")).toBe(false);
     expect(run.structuresOf(0)).toEqual([{ defId: "yard", x: 3, y: 5 }]);
   });
@@ -52,13 +52,13 @@ describe("enemy AI through createSimFromLevel", () => {
   it("replays to identical commands and per-tick hashes from the same seed", () => {
     const first = runEnemyAi(["meridian", "tessarine"], SEED);
     const second = runEnemyAi(["meridian", "tessarine"], SEED);
-    expect(second.log).toEqual(first.log);
+    expect(second.generatedLog).toEqual(first.generatedLog);
     expect(second.hashes).toEqual(first.hashes);
   });
 
   it("the AI draws no randomness: a different seed changes no command", () => {
     const first = runEnemyAi(["meridian", "tessarine"], SEED);
     const other = runEnemyAi(["meridian", "tessarine"], SEED + 1);
-    expect(other.log).toEqual(first.log);
+    expect(other.generatedLog).toEqual(first.generatedLog);
   });
 });
