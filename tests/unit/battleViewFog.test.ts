@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startBattleView } from "../../src/game/battleView";
 import type { SnapshotMessage } from "../../src/game/protocol";
-import { engineHarness } from "./support/engineHarness";
+import { engineHarness, type EngineHarness } from "./support/engineHarness";
 import { shapeByWireKind } from "./support/kindShapes";
 import { snapshotOfRows } from "./support/snapshotFixtures";
 import { stubCanvasContext } from "./support/canvasContext";
@@ -77,8 +76,12 @@ describe("battle view fog wiring", () => {
 });
 
 describe("battle view fog failure paths", () => {
-  function attempt(): { unsubscribed: ReturnType<typeof vi.fn>; scenes: () => number } {
+  function attempt(onHarness?: (harness: EngineHarness) => void): {
+    unsubscribed: ReturnType<typeof vi.fn>;
+    scenes: () => number;
+  } {
     const harness = engineHarness();
+    onHarness?.(harness);
     const unsubscribed = vi.fn();
     const canvas = document.createElement("canvas");
     document.body.append(canvas);
@@ -101,10 +104,11 @@ describe("battle view fog failure paths", () => {
   });
 
   it("removes the minimap when the render loop cannot start", () => {
-    vi.spyOn(NullEngine.prototype, "runRenderLoop").mockImplementation(() => {
-      throw new Error("no loop");
+    const { unsubscribed } = attempt((harness) => {
+      harness.runLoop.mockImplementation(() => {
+        throw new Error("no loop");
+      });
     });
-    const { unsubscribed } = attempt();
     expect(unsubscribed).toHaveBeenCalledTimes(1);
     expect(document.querySelector("canvas.minimap")).toBeNull();
   });

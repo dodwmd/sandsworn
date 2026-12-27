@@ -4,7 +4,7 @@ import { startRenderLoop } from "../render/loop";
 import { createGameScene } from "../render/scene";
 import type { Dispose } from "../ui/dom";
 import type { LevelTerrain } from "./levelTerrain";
-import { mountFogViews } from "./fogViews";
+import { mountFogViews, type FogViews } from "./fogViews";
 import type { ShapeResolver } from "./shapeResolver";
 import { createSnapshotFeed, type SnapshotSource } from "./snapshotFeed";
 
@@ -25,21 +25,26 @@ export function startBattleView(
   const game = createGameScene({ engine, canvas, ...level });
   const layer = createEntityLayer(game.scene);
   const feed = createSnapshotFeed(hooks.snapshots, layer, secondsNow, hooks.shapeOf);
-  const fogViews = mountFogViews(game.scene, level, () => feed.latest());
+  let fogViews: FogViews | undefined;
+  const release = (): void => {
+    fogViews?.dispose();
+    feed.dispose();
+    game.dispose();
+  };
   let stopLoop: Dispose;
   try {
+    const mounted = mountFogViews(game.scene, level, () => feed.latest());
+    fogViews = mounted;
     stopLoop = startRenderLoop(engine, game.scene, {
       onFrame: (seconds) => {
         game.step(seconds);
         feed.step();
-        fogViews.step();
+        mounted.step();
       },
       onError: hooks.onFrameError,
     });
   } catch (error) {
-    fogViews.dispose();
-    feed.dispose();
-    game.dispose();
+    release();
     throw error;
   }
   let stopped = false;
@@ -47,8 +52,6 @@ export function startBattleView(
     if (stopped) return;
     stopped = true;
     stopLoop();
-    fogViews.dispose();
-    feed.dispose();
-    game.dispose();
+    release();
   };
 }

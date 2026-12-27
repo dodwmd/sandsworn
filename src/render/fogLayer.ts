@@ -16,11 +16,11 @@ interface MapSize {
   readonly height: number;
 }
 
-const OVERLAY_HEIGHT = 0.05;
+const DEPTH_BIAS = -1;
 const CHANNELS = 4;
 
 function overlayGeometry({ width, height }: MapSize): VertexData {
-  const lift = OVERLAY_HEIGHT;
+  const lift = 0;
   const data = new VertexData();
   data.positions = [0, lift, 0, width, lift, 0, 0, lift, height, width, lift, height];
   data.uvs = [0, 0, 1, 0, 0, 1, 1, 1];
@@ -56,6 +56,7 @@ function applyOverlayMaterial(mesh: Mesh, texture: RawTexture): void {
   texture.hasAlpha = true;
   material.setTexture("fogTexture", texture);
   material.backFaceCulling = false;
+  material.zOffset = DEPTH_BIAS;
   mesh.material = material;
 }
 
