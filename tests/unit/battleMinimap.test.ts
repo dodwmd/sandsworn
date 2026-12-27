@@ -97,6 +97,10 @@ describe("battle minimap on a non-square map", () => {
     minimap.update(snapshotOfRows(2, rows));
     expect(createImageData).toHaveBeenCalledTimes(1);
     expect(putImageData).toHaveBeenCalledTimes(2);
+    expect(putImageData.mock.calls.map(([, left, top]) => [left, top])).toEqual([
+      [0, 0],
+      [0, 0],
+    ]);
   });
 
   it("draws a vis grid handed in later over the snapshot's own", () => {
