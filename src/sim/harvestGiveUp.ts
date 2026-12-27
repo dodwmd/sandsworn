@@ -2,7 +2,7 @@ import type { EntityStore } from "./entities";
 
 export const MAX_RETRIES = 3;
 export const POLL_TICKS = 10;
-export const YIELD_TICKS = 30;
+const YIELD_TICKS = 30;
 
 export class HarvestGiveUp {
   private readonly failed: readonly Int32Array[];
