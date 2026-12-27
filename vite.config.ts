@@ -22,7 +22,6 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",
-    setupFiles: ["tests/unit/support/canvas2d.ts"],
     coverage: {
       provider: "v8",
       include: [

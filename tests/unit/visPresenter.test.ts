@@ -73,4 +73,45 @@ describe("vis presenter", () => {
     expect(fog).not.toHaveBeenCalled();
     expect(minimap).not.toHaveBeenCalled();
   });
+
+  it("skips a non-empty vis grid of the wrong size", () => {
+    const { latest, fog, minimap, step } = setup();
+    latest.current = withVis(1, [2, 2, 2]);
+    step();
+    expect(fog).not.toHaveBeenCalled();
+    expect(minimap).not.toHaveBeenCalled();
+  });
+
+  it("presents a first snapshot at tick 0", () => {
+    const { latest, fog, step } = setup();
+    latest.current = withVis(0, [0, 0, 0, 0]);
+    step();
+    expect(fog).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps the neutral wire owner to -1", () => {
+    const { latest, minimap, step } = setup();
+    latest.current = {
+      ...withVis(1, [2, 2, 2, 2]),
+      ...snapshotOfRows(1, [{ id: 1, x: 0, y: 0, owner: 255 }]),
+      vis: Uint8Array.from([2, 2, 2, 2]),
+    };
+    step();
+    const input = minimap.mock.calls[0]?.[0] as { entities: { owner: number }[] };
+    expect(input.entities[0]?.owner).toBe(-1);
+  });
+
+  it("hands the viewer seat and owner colours to the minimap", () => {
+    const minimap = vi.fn();
+    const colors = [[9, 8, 7]] as const;
+    const presenter = createVisPresenter(
+      () => withVis(1, [0, 0, 0, 0]),
+      { map: MAP, viewerOwner: 4, ownerColors: colors },
+      { fog: { update: vi.fn() }, minimap: { update: minimap } },
+    );
+    presenter.step();
+    const input = minimap.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(input.viewerOwner).toBe(4);
+    expect(input.ownerColors).toBe(colors);
+  });
 });

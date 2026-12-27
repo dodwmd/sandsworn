@@ -6,6 +6,7 @@ import { rawGameContent } from "../../src/data/content";
 import { loadProgress } from "../../src/game/progress";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
 import { transportFactory } from "./support/fakeWorkerTransport";
+import { stubCanvasContext } from "./support/canvasContext";
 
 let root: HTMLElement;
 let canvas: HTMLCanvasElement;
@@ -51,6 +52,7 @@ function failNextFrame(): void {
 }
 
 beforeEach(() => {
+  stubCanvasContext();
   document.body.replaceChildren();
   root = document.createElement("div");
   canvas = document.createElement("canvas");

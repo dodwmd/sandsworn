@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startBattleView } from "../../src/game/battleView";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import { engineHarness } from "./support/engineHarness";
 import { shapeByWireKind } from "./support/kindShapes";
 import { snapshotOfRows } from "./support/snapshotFixtures";
+import { stubCanvasContext } from "./support/canvasContext";
 
 const terrain = {
   width: 2,
@@ -13,6 +15,10 @@ const terrain = {
   terrain: new Uint8Array(2),
   slab: new Uint8Array(2),
 };
+
+beforeEach(() => {
+  stubCanvasContext();
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -66,6 +72,40 @@ describe("battle view fog wiring", () => {
     const minimap = document.querySelector<HTMLCanvasElement>("canvas.minimap");
     expect([minimap?.width, minimap?.height]).toEqual([2, 1]);
     view.stop();
+    expect(document.querySelector("canvas.minimap")).toBeNull();
+  });
+});
+
+describe("battle view fog failure paths", () => {
+  function attempt(): { unsubscribed: ReturnType<typeof vi.fn>; scenes: () => number } {
+    const harness = engineHarness();
+    const unsubscribed = vi.fn();
+    const canvas = document.createElement("canvas");
+    document.body.append(canvas);
+    expect(() =>
+      startBattleView(harness.engine, canvas, terrain, {
+        onFrameError: vi.fn(),
+        snapshots: { onSnapshot: () => unsubscribed },
+        shapeOf: shapeByWireKind,
+      }),
+    ).toThrow();
+    return { unsubscribed, scenes: () => harness.engine.scenes.length };
+  }
+
+  it("releases the scene and the snapshot feed when the fog views cannot mount", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const { unsubscribed, scenes } = attempt();
+    expect(unsubscribed).toHaveBeenCalledTimes(1);
+    expect(scenes()).toBe(0);
+    expect(document.querySelector("canvas.minimap")).toBeNull();
+  });
+
+  it("removes the minimap when the render loop cannot start", () => {
+    vi.spyOn(NullEngine.prototype, "runRenderLoop").mockImplementation(() => {
+      throw new Error("no loop");
+    });
+    const { unsubscribed } = attempt();
+    expect(unsubscribed).toHaveBeenCalledTimes(1);
     expect(document.querySelector("canvas.minimap")).toBeNull();
   });
 });

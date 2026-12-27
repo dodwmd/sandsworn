@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startBattleView } from "../../src/game/battleView";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type { SnapshotMessage } from "../../src/game/protocol";
@@ -8,6 +8,7 @@ import { engineHarness, type EngineHarness } from "./support/engineHarness";
 import { COLOR_STRIDE, colorBuffer, translationOf } from "./support/entityLayerHarness";
 import { shapeByWireKind } from "./support/kindShapes";
 import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
+import { stubCanvasContext } from "./support/canvasContext";
 
 const WIDTH = 6;
 const HEIGHT = 4;
@@ -79,6 +80,10 @@ function cameraTargetZ(harness: EngineHarness): number | undefined {
 function press(code: string): void {
   window.dispatchEvent(new KeyboardEvent("keydown", { code }));
 }
+
+beforeEach(() => {
+  stubCanvasContext();
+});
 
 afterEach(() => {
   vi.restoreAllMocks();

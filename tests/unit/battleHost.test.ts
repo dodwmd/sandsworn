@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "../../src/data/loader";
 import { defsInIndexOrder, EntityKind } from "../../src/sim/defs";
 import { createBattleHost } from "../../src/game/battleHost";
@@ -9,6 +9,7 @@ import { translationOf } from "./support/entityLayerHarness";
 import { snapshotOfRows } from "./support/snapshotFixtures";
 import { engineHarness } from "./support/engineHarness";
 import { transportFactory } from "./support/fakeWorkerTransport";
+import { stubCanvasContext } from "./support/canvasContext";
 
 const data = loadGameData(rawGameContent);
 const harness = engineHarness();
@@ -28,6 +29,10 @@ function hostWith(onError = vi.fn()): {
   });
   return { host, workers, onError };
 }
+
+beforeEach(() => {
+  stubCanvasContext();
+});
 
 afterEach(() => {
   harness.engine.dispose();

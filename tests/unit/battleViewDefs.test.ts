@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
@@ -10,6 +10,7 @@ import { defsInIndexOrder, EntityKind } from "../../src/sim/defs";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
 import { translationOf } from "./support/entityLayerHarness";
 import { snapshotOfRows } from "./support/snapshotFixtures";
+import { stubCanvasContext } from "./support/canvasContext";
 
 type Listener = (snapshot: SnapshotMessage) => void;
 
@@ -47,6 +48,10 @@ function startView(onFrameError: () => void): { harness: EngineHarness; deliver:
     },
   };
 }
+
+beforeEach(() => {
+  stubCanvasContext();
+});
 
 afterEach(() => {
   for (const { engine } of harnesses.splice(0)) engine.dispose();
