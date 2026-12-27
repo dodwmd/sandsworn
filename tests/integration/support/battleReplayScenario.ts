@@ -19,7 +19,7 @@ const players: Player[] = [
   { id: 1, factionId: "tessarine", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
 ];
 
-export interface BattleIds {
+interface BattleIds {
   readonly tank: number;
   readonly buggy: number;
   readonly yard: number;
@@ -60,7 +60,7 @@ function buildBattle(seed: number): Built {
   return { sim, ids: { tank, buggy, yard, barracks } };
 }
 
-export function battleScript(ids: BattleIds): LoggedCommand[] {
+function battleScript(ids: BattleIds): LoggedCommand[] {
   return [
     { tick: 0, player: 0, command: { type: "attackMove", unitIds: [1, 2], x: 10, y: 13 } },
     { tick: 5, player: 0, command: { type: "attack", unitIds: [ids.tank], targetId: ids.yard } },
