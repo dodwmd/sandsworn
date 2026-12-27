@@ -1,6 +1,5 @@
-import { EntityKind } from "./defs";
 import { HarvestState } from "./harvestState";
-import { footprintAt, tilesOfEntity, type Footprint } from "./footprints";
+import { footprintAt, type Footprint } from "./footprints";
 import type { Point } from "./pathfinding";
 import { REACH, squaredDistance, tileOf } from "./economySearch";
 import { harvesterSpecAt, type EconomyTables } from "./economyTables";
@@ -28,27 +27,14 @@ export function touchesFootprint(tile: Point, origin: Point, size: Footprint): b
   );
 }
 
-function surroundings(world: World, origin: Point, size: Footprint): Point[] {
+function surroundings(origin: Point, size: Footprint): Point[] {
   const tiles: Point[] = [];
   for (let y = origin.y - REACH; y < origin.y + size.h + REACH; y++) {
     for (let x = origin.x - REACH; x < origin.x + size.w + REACH; x++) {
-      if (world.grid.inBounds(x, y)) tiles.push({ x, y });
+      tiles.push({ x, y });
     }
   }
   return tiles;
-}
-
-function structureTiles(
-  world: World,
-  footprints: readonly Footprint[],
-  harvester: number,
-): Set<number> {
-  const held = new Set<number>();
-  for (const id of world.store.alive()) {
-    if (id === harvester || world.store.kind[id] !== EntityKind.structure) continue;
-    for (const tile of tilesOfEntity(world, footprints, id)) held.add(keyOf(world, tile));
-  }
-  return held;
 }
 
 function claimedDocks({ world, tables }: DockContext, harvester: number): Set<number> {
@@ -83,14 +69,12 @@ export function dockChoice(
 ): Choice {
   const { world, footprints, view } = context;
   const size = footprintAt(footprints, world.store.def[refinery]);
-  const surround = surroundings(world, tileOf(world, refinery), size);
-  const structures = structureTiles(world, footprints, harvester);
-  const ring = surround.filter((tile) => !structures.has(keyOf(world, tile)));
+  const ring = surroundings(tileOf(world, refinery), size);
   if (!view.canReach(harvester, ring, "structures")) return GIVE_UP;
   const claimed = claimedDocks(context, harvester);
   const free = ring.filter((tile) => {
     const key = keyOf(world, tile);
-    return !claimed.has(key) && !failed.includes(key);
+    return !view.holdsOtherUnit(harvester, tile) && !claimed.has(key) && !failed.includes(key);
   });
   const reachable = free.filter((tile) => view.canReach(harvester, [tile], "now"));
   const target = nearestTo(reachable, tileOf(world, harvester));

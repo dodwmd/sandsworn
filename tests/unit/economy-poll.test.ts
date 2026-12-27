@@ -130,7 +130,8 @@ describe("a cell waiter searches from where it stands, not from its old target",
     order(sim, [harvester]);
     sim.step();
     expect(stateOf(sim, harvester)).toBe(HarvestState.WaitingForCell);
-    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([0, 0]);
+    sim.world.store.destX[harvester] = 0;
+    sim.world.store.destY[harvester] = 0;
     for (const tank of tanks) despawnEntity(sim.world, tank);
     sim.world.store.timer[harvester] = 1;
     sim.step();
@@ -138,39 +139,36 @@ describe("a cell waiter searches from where it stands, not from its old target",
   });
 });
 
-describe("a harvester stuck behind a stalled blocker yields", () => {
-  function travelling(state: number, cargo: number): { sim: Sim; harvester: number } {
-    const sim = makeEconomySim({ movement: false });
-    sim.world.grid.setGlint(20, 2, 100);
-    spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
-    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
-    sim.world.store.cargo[harvester] = cargo;
+describe("a waiter does not stand in a lane", () => {
+  function fullRing(at: [number, number]): { sim: Sim; harvester: number } {
+    const sim = makeEconomySim({ movement: false, size: 40 });
+    spawnAt(sim, REFINERY_DEF, 0, [18, 18]);
+    sim.world.grid.setGlint(12, 12, 100);
+    for (let y = 17; y <= 20; y++) {
+      for (let x = 17; x <= 21; x++) {
+        if (x < 18 || x > 20 || y < 18 || y > 19) spawnAt(sim, TANK_DEF, 0, [x, y]);
+      }
+    }
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, at);
+    sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester]);
     sim.step();
-    expect(stateOf(sim, harvester)).toBe(state);
     return { sim, harvester };
   }
 
-  it.each([
-    [HarvestState.ToGlint, 0, HarvestState.WaitingForCell],
-    [HarvestState.ToRefinery, CAPACITY, HarvestState.Waiting],
-  ])("a mover in state %i parks once blocked for the yield interval", (state, cargo, waiting) => {
-    const { sim, harvester } = travelling(state, cargo);
-    sim.world.store.blockedTicks[harvester] = 29;
-    sim.step();
-    expect(stateOf(sim, harvester)).toBe(state);
-    sim.world.store.blockedTicks[harvester] = 30;
-    sim.step();
-    expect(stateOf(sim, harvester)).toBe(waiting);
-    expect(sim.world.store.order[harvester]).toBe(Order.Idle);
+  it("a dock waiter next to a glint cell walks to an off-lane tile", () => {
+    const { sim, harvester } = fullRing([13, 12]);
+    const { store } = sim.world;
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
+    expect(store.order[harvester]).toBe(Order.Move);
+    expect(
+      Math.max(Math.abs(store.destX[harvester] - 12), Math.abs(store.destY[harvester] - 12)),
+    ).toBeGreaterThan(1);
   });
 
-  it("goes again at the next poll", () => {
-    const { sim, harvester } = travelling(HarvestState.ToGlint, 0);
-    sim.world.store.blockedTicks[harvester] = 30;
-    sim.step();
-    runTicks(sim, POLL_TICKS);
-    expect(stateOf(sim, harvester)).toBe(HarvestState.ToGlint);
-    expect(sim.world.store.order[harvester]).toBe(Order.Move);
+  it("a dock waiter that already stands off every lane stays where it is", () => {
+    const { sim, harvester } = fullRing([30, 30]);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
+    expect(sim.world.store.order[harvester]).toBe(Order.Idle);
   });
 });

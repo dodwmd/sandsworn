@@ -26,13 +26,22 @@ function sendAlong(sim: Sim, id: number, steps: { x: number; y: number }[]): voi
   paths.assign(id, steps);
 }
 
+function perimeter(width: number, height: number): number[][] {
+  const tiles: number[][] = [];
+  for (let x = 0; x < width - 1; x++) tiles.push([x, 0]);
+  for (let y = 0; y < height - 1; y++) tiles.push([width - 1, y]);
+  for (let x = width - 1; x > 0; x--) tiles.push([x, height - 1]);
+  for (let y = height - 1; y > 0; y--) tiles.push([0, y]);
+  return tiles;
+}
+
 function ringOf(corners: number[][]): {
   step: () => void;
   tiles: () => number[][];
   orders: () => number[];
   start: number[][];
 } {
-  const sim = makeSim(undefined, 8);
+  const sim = makeSim(undefined, 12);
   const ids = corners.map(([x, y]) => unit(sim, x, y));
   ids.forEach((id, index) => {
     const [x, y] = corners[(index + 1) % corners.length];
@@ -80,35 +89,17 @@ describe("deadlock breaking", () => {
     expect([a, b, c].map((id) => sim.world.store.order[id])).toEqual([0, 0, 0]);
   });
 
-  it("rotates a ring of eight but not a ring of nine", () => {
-    const perimeter = [
-      [0, 0],
-      [1, 0],
-      [2, 0],
-      [2, 1],
-      [2, 2],
-      [1, 2],
-      [0, 2],
-      [0, 1],
-    ];
-    const eight = ringOf(perimeter);
-    const nine = ringOf([
-      [0, 0],
-      [1, 0],
-      [2, 0],
-      [3, 1],
-      [3, 2],
-      [2, 2],
-      [1, 2],
-      [0, 2],
-      [0, 1],
-    ]);
+  it("rotates a ring of thirty-two but not a ring of thirty-four", () => {
+    const small = perimeter(9, 9);
+    const large = perimeter(9, 10);
+    const rotated = ringOf(small);
+    const stuck = ringOf(large);
     for (let tick = 0; tick < 6; tick++) {
-      eight.step();
-      nine.step();
+      rotated.step();
+      stuck.step();
     }
-    expect(eight.tiles()).toEqual([...perimeter.slice(1), perimeter[0]]);
-    expect(nine.tiles()).toEqual(nine.start);
+    expect(rotated.tiles()).toEqual([...small.slice(1), small[0]]);
+    expect(stuck.tiles()).toEqual(stuck.start);
   });
 
   it("ignores a neighbour whose path is already exhausted", () => {
@@ -154,21 +145,11 @@ describe("deadlock breaking", () => {
   });
 
   it("gives up on a ring too large to rotate only after waiting a long time", () => {
-    const nine = ringOf([
-      [0, 0],
-      [1, 0],
-      [2, 0],
-      [3, 1],
-      [3, 2],
-      [2, 2],
-      [1, 2],
-      [0, 2],
-      [0, 1],
-    ]);
-    for (let tick = 0; tick < 1199; tick++) nine.step();
-    expect(nine.orders()).toEqual(Array<number>(9).fill(Order.Move));
-    nine.step();
-    expect(nine.orders()).toEqual(Array<number>(9).fill(Order.Idle));
-    expect(nine.tiles()).toEqual(nine.start);
+    const ring = ringOf(perimeter(9, 10));
+    for (let tick = 0; tick < 1199; tick++) ring.step();
+    expect(ring.orders()).toEqual(Array<number>(34).fill(Order.Move));
+    ring.step();
+    expect(ring.orders()).toEqual(Array<number>(34).fill(Order.Idle));
+    expect(ring.tiles()).toEqual(ring.start);
   });
 });

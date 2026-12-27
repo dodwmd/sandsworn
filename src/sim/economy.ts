@@ -4,6 +4,7 @@ import { REACH, nearestRefinery, refineryAt, tileOf, type RefineryTarget } from 
 import { harvesterSpecAt, type EconomyTables, type HarvesterSpec } from "./economyTables";
 import { footprintAt, type Footprint } from "./footprints";
 import { glintChoice } from "./harvestChoice";
+import { HoldingSpot } from "./holdingSpot";
 import { HarvestGiveUp } from "./harvestGiveUp";
 import { ReachView } from "./reachView";
 import { HarvestState } from "./harvestState";
@@ -20,6 +21,7 @@ function isWithin(a: Point, b: Point, reach: number): boolean {
 class Economy {
   private readonly dockContext: DockContext;
   private readonly giveUp: HarvestGiveUp;
+  private readonly holding: HoldingSpot;
 
   constructor(
     private readonly world: World,
@@ -28,6 +30,7 @@ class Economy {
   ) {
     this.dockContext = { world, tables, footprints, view: new ReachView(world, footprints) };
     this.giveUp = new HarvestGiveUp(world.store);
+    this.holding = new HoldingSpot(world, tables, footprints, this.dockContext.view);
   }
 
   update(id: number): void {
@@ -118,7 +121,9 @@ class Economy {
   }
 
   private stopAndWait(id: number, state: number): void {
-    issueStop(this.world, id);
+    const spot = this.holding.find(id);
+    if (spot) issueMove(this.world, id, spot.x, spot.y);
+    else issueStop(this.world, id);
     this.world.store.state[id] = state;
     this.giveUp.beginWait(id);
   }
@@ -202,7 +207,6 @@ class Economy {
     if (grid.glint(cell.x, cell.y) <= 0) this.seekGlint(id, this.searchOrigin(id));
     else if (isWithin(tileOf(this.world, id), cell, REACH)) this.startMining(id);
     else if (store.order[id] === Order.Idle) this.onFailedRoute(id);
-    else if (this.giveUp.mustYield(id)) this.waitForCell(id);
   }
 
   private mine(id: number, spec: HarvesterSpec): void {
@@ -226,7 +230,6 @@ class Economy {
     if (!refinery) this.headHome(id);
     else if (this.isDocked(id, refinery)) this.dock(id, refinery);
     else if (this.world.store.order[id] === Order.Idle) this.onFailedRoute(id);
-    else if (this.giveUp.mustYield(id)) this.waitForDock(id);
   }
 
   private isDocked(id: number, { id: refinery }: RefineryTarget): boolean {

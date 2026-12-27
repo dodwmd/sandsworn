@@ -10,6 +10,7 @@ export type ReachMode = "now" | "structures";
 
 export class ReachView {
   private occupancy: Occupancy | null = null;
+  private standingAt: Map<number, number> | null = null;
   private readonly labelsOf = new Map<ReachMode, Int32Array>();
 
   constructor(
@@ -31,6 +32,38 @@ export class ReachView {
         if (!grid.inBounds(x, y)) return false;
         return (x === own.x && y === own.y) || home.has(labels[grid.idx(x, y)]);
       });
+  }
+
+  holdsOtherUnit(id: number, tile: Point): boolean {
+    const holder = this.standing().get(this.world.grid.idx(tile.x, tile.y));
+    return holder !== undefined && holder !== id;
+  }
+
+  private standing(): Map<number, number> {
+    if (this.standingAt) return this.standingAt;
+    const { grid, store } = this.world;
+    this.standingAt = new Map();
+    for (const unit of store.alive()) {
+      if (store.kind[unit] !== EntityKind.unit) continue;
+      const tile = tileOf(this.world, unit);
+      if (grid.inBounds(tile.x, tile.y)) this.standingAt.set(grid.idx(tile.x, tile.y), unit);
+    }
+    return this.standingAt;
+  }
+
+  isOpenFor(id: number, tile: Point): boolean {
+    const { grid } = this.world;
+    const labels = this.labels("structures");
+    if (!grid.inBounds(tile.x, tile.y)) return false;
+    const owner = this.ownership().ownerAt(tile.x, tile.y);
+    if (owner !== FREE && owner !== id) return false;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const open = grid.inBounds(tile.x + dx, tile.y + dy);
+        if (!open || labels[grid.idx(tile.x + dx, tile.y + dy)] < 0) return false;
+      }
+    }
+    return true;
   }
 
   private ownership(): Occupancy {

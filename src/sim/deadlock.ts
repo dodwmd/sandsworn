@@ -1,7 +1,7 @@
 import { FREE, type Occupancy } from "./avoidance";
 import type { World } from "./world";
 
-const MAX_RING = 8;
+const MAX_RING = 32;
 
 export class DeadlockBreaker {
   constructor(

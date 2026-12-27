@@ -88,13 +88,15 @@ describe("dockChoice", () => {
     expect(choice).not.toEqual({ kind: "go", target: { x: 9, y: 4 } });
   });
 
-  it("takes a ring tile whose unit is moving away, as the mover does", () => {
+  it("does not take a ring tile a moving unit stands on", () => {
     const sim = makeEconomySim({ movement: false });
     const refinery = spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
     const mover = spawnAt(sim, TANK_DEF, 0, [9, 4]);
     sim.world.store.order[mover] = 1;
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 4]);
-    expect(dock(sim, harvester, refinery)).toEqual({ kind: "go", target: { x: 9, y: 4 } });
+    const choice = dock(sim, harvester, refinery);
+    expect(choice.kind).toBe("go");
+    expect(choice).not.toEqual({ kind: "go", target: { x: 9, y: 4 } });
   });
 
   it("does not take a ring tile held by a parked unit", () => {
@@ -105,6 +107,13 @@ describe("dockChoice", () => {
     const choice = dock(sim, harvester, refinery);
     expect(choice.kind).toBe("go");
     expect(choice).not.toEqual({ kind: "go", target: { x: 9, y: 4 } });
+  });
+
+  it("takes a ring tile the harvester itself stands on", () => {
+    const sim = makeEconomySim({ movement: false });
+    const refinery = spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [9, 4]);
+    expect(dock(sim, harvester, refinery)).toEqual({ kind: "go", target: { x: 9, y: 4 } });
   });
 
   it("waits when every ring tile is held by a unit", () => {
