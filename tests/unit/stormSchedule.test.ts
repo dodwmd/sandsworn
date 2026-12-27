@@ -26,6 +26,10 @@ describe("stormScheduleOf unit conversion", () => {
     expect(schedule.width).toBe(fromInt(6));
   });
 
+  it("rounds an inexact speed down to whole 16.16 steps", () => {
+    expect(stormScheduleOf({ ...def, speed: 1 }, MAP).speed).toBe(65);
+  });
+
   it("converts the largest allowed speed without overflowing 16.16", () => {
     const schedule = stormScheduleOf({ ...def, speed: 10_000 }, MAP);
     expect(schedule.speed).toBe(fromInt(10));
@@ -40,6 +44,7 @@ describe("stormScheduleOf heading", () => {
     ["south", 90, 0, fromInt(1)],
     ["west", 180, -fromInt(1), 0],
     ["north", 270, 0, -fromInt(1)],
+    ["45 degrees", 45, 46_341, 46_341],
     ["30 degrees", 30, cos30, half],
     ["120 degrees", 120, -half, cos30],
     ["210 degrees", 210, -cos30, -half],

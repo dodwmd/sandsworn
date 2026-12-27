@@ -27,7 +27,7 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
   installProduction(sim, defs, rules);
   installStorm(
     sim,
-    level.storms.map((storm) => stormScheduleOf(storm, level.map)),
+    level.storms.map((storm) => stormScheduleOf(storm, sim.world.grid)),
     defs,
   );
   installFog(sim, defs, sightTable(data));

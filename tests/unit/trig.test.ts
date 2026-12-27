@@ -14,7 +14,7 @@ describe("sinDegrees and cosDegrees", () => {
     [270, -ONE],
     [330, -ONE / 2],
   ])("sin of %s degrees is %s", (degrees, expected) => {
-    expect(sinDegrees(degrees) + 0).toBe(expected);
+    expect(sinDegrees(degrees)).toBe(expected);
   });
 
   it.each([
@@ -24,12 +24,19 @@ describe("sinDegrees and cosDegrees", () => {
     [180, -ONE],
     [300, ONE / 2],
   ])("cos of %s degrees is %s", (degrees, expected) => {
-    expect(cosDegrees(degrees) + 0).toBe(expected);
+    expect(cosDegrees(degrees)).toBe(expected);
+  });
+
+  it("matches the rounded sine of every whole degree", () => {
+    for (let degrees = 0; degrees < 360; degrees++) {
+      const expected = Math.round(Math.sin((degrees * Math.PI) / 180) * ONE);
+      expect(sinDegrees(degrees), `sin ${String(degrees)}`).toBe(expected);
+    }
   });
 
   it("wraps angles outside 0 to 359", () => {
     expect(sinDegrees(390)).toBe(ONE / 2);
     expect(sinDegrees(-30)).toBe(-ONE / 2);
-    expect(cosDegrees(-90) + 0).toBe(0);
+    expect(cosDegrees(-90)).toBe(0);
   });
 });

@@ -8,6 +8,7 @@ import { Sim } from "../../../src/sim/tick";
 import type { Terrain } from "../../../src/sim/terrain";
 import { createWorld, type Player, type World } from "../../../src/sim/world";
 import { requireLevel, spawnShipped, withStorms } from "../../unit/support/shippedData";
+import { footprintRect } from "../../unit/support/yardFixture";
 
 const STORM_TICKS = 60;
 export const STORM_DAMAGE = 5;
@@ -55,7 +56,9 @@ function stormWorld(seed: number): World {
 function buildStormSim(seed: number): { sim: Sim; units: StormUnits } {
   const sim = new Sim(stormWorld(seed));
   installGameSystems(sim, data, withStorms(requireLevel(data, "level-01"), [eastwardStorm]));
-  spawnShipped(sim, defs, "power", { owner: 0, x: 2, y: 8 });
+  const power = footprintRect("power", 2, 8);
+  spawnShipped(sim, defs, "power", { owner: 0, x: power.x, y: power.y });
+  const beside = { x: power.x + power.w, y: power.y };
   const place = (x: number, y: number, hp: number): number => {
     const id = spawnShipped(sim, defs, "infantry", { owner: 0, x, y });
     sim.world.store.hp[id] = hp;
@@ -65,7 +68,7 @@ function buildStormSim(seed: number): { sim: Sim; units: StormUnits } {
     doomed: place(6, 4, 2 * STORM_DAMAGE),
     open: place(20, 4, 100),
     onRock: place(ROCK.x, ROCK.y, 100),
-    nearStructure: place(2, 8, 100),
+    nearStructure: place(beside.x, beside.y, 100),
   };
   return { sim, units };
 }

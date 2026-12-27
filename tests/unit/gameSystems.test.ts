@@ -37,23 +37,24 @@ function newSim(gameData: GameData = data, level = requireLevel(gameData, "level
   return sim;
 }
 
+const SWEEP = {
+  warnTicks: 0,
+  startTick: 0,
+  durationTicks: 100_000,
+  dir: 0,
+  speed: 10_000,
+  width: 200,
+  damage: STORM_DAMAGE,
+};
+
 function rockSimUnderStorm(): Sim {
-  const everywhere = {
-    warnTicks: 0,
-    startTick: 0,
-    durationTicks: 100_000,
-    dir: 0,
-    speed: 10_000,
-    width: 200,
-    damage: STORM_DAMAGE,
-  };
   const tiles = new Array<Terrain>(32 * 32).fill("sand");
   tiles[ROCK.y * 32 + ROCK.x] = "rock";
   const players = [
     { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
   ];
   const sim = new Sim(createWorld({ width: 32, height: 32, seed: 1, players, tiles }));
-  installGameSystems(sim, data, withStorms(requireLevel(data, "level-01"), [everywhere]));
+  installGameSystems(sim, data, withStorms(requireLevel(data, "level-01"), [SWEEP]));
   return sim;
 }
 
@@ -181,6 +182,30 @@ describe("installGameSystems", () => {
       expect(sim.world.store.hp[walker]).toBe(onRock ? full : full - STORM_DAMAGE);
     }
     expect(toInt(sim.world.store.x[walker])).toBe(ROCK.x + 1);
+  });
+
+  it("installs every storm of the level: two overlapping storms both hurt in the same tick", () => {
+    const storm = { ...SWEEP, damage: 3 };
+    const level = withStorms(requireLevel(data, "level-01"), [storm, { ...storm, damage: 7 }]);
+    const sim = newSim(data, level);
+    const walker = place(sim, "infantry", 10, 10);
+    const full = sim.world.store.hp[walker];
+    sim.step();
+    sim.step();
+    expect(sim.world.store.hp[walker]).toBe(full - 10);
+  });
+
+  it("sizes the storm entry from the world grid, not the level map", () => {
+    const level = requireLevel(data, "level-01");
+    expect(level.map.width).toBeGreaterThan(32);
+    const westward = { ...SWEEP, dir: 180, speed: 1000 };
+    const sim = newSim(data, withStorms(level, [westward]));
+    const walker = place(sim, "infantry", 10, 10);
+    const full = sim.world.store.hp[walker];
+    for (let tick = 0; tick < 21; tick++) sim.step();
+    expect(sim.world.store.hp[walker]).toBe(full);
+    sim.step();
+    expect(sim.world.store.hp[walker]).toBe(full - SWEEP.damage);
   });
 
   it("keeps a marching unit off every tile of a multi-tile structure", () => {
