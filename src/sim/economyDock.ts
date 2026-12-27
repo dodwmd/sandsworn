@@ -90,7 +90,7 @@ export function dockChoice(
   const claimed = claimedDocks(context, harvester);
   const free = ring.filter((tile) => {
     const key = keyOf(world, tile);
-    return !view.holdsParkedUnit(harvester, tile) && !claimed.has(key) && !failed.includes(key);
+    return !claimed.has(key) && !failed.includes(key);
   });
   const reachable = free.filter((tile) => view.canReach(harvester, [tile], "now"));
   const target = nearestTo(reachable, tileOf(world, harvester));

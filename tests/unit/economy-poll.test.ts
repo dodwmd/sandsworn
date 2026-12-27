@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { POLL_TICKS, YIELD_TICKS } from "../../src/sim/harvestGiveUp";
+import { POLL_TICKS } from "../../src/sim/harvestGiveUp";
 import { HarvestState } from "../../src/sim/harvestState";
 import { Order } from "../../src/sim/orderState";
 import type { Sim } from "../../src/sim/tick";
@@ -156,10 +156,10 @@ describe("a harvester stuck behind a stalled blocker yields", () => {
     [HarvestState.ToRefinery, CAPACITY, HarvestState.Waiting],
   ])("a mover in state %i parks once blocked for the yield interval", (state, cargo, waiting) => {
     const { sim, harvester } = travelling(state, cargo);
-    sim.world.store.blockedTicks[harvester] = YIELD_TICKS - 1;
+    sim.world.store.blockedTicks[harvester] = 29;
     sim.step();
     expect(stateOf(sim, harvester)).toBe(state);
-    sim.world.store.blockedTicks[harvester] = YIELD_TICKS;
+    sim.world.store.blockedTicks[harvester] = 30;
     sim.step();
     expect(stateOf(sim, harvester)).toBe(waiting);
     expect(sim.world.store.order[harvester]).toBe(Order.Idle);
@@ -167,7 +167,7 @@ describe("a harvester stuck behind a stalled blocker yields", () => {
 
   it("goes again at the next poll", () => {
     const { sim, harvester } = travelling(HarvestState.ToGlint, 0);
-    sim.world.store.blockedTicks[harvester] = YIELD_TICKS;
+    sim.world.store.blockedTicks[harvester] = 30;
     sim.step();
     runTicks(sim, POLL_TICKS);
     expect(stateOf(sim, harvester)).toBe(HarvestState.ToGlint);

@@ -33,16 +33,6 @@ export class ReachView {
       });
   }
 
-  holdsParkedUnit(id: number, tile: Point): boolean {
-    const owner = this.ownership().ownerAt(tile.x, tile.y);
-    return (
-      owner !== FREE &&
-      owner !== id &&
-      this.world.store.kind[owner] === EntityKind.unit &&
-      this.ownership().isParked(owner)
-    );
-  }
-
   private ownership(): Occupancy {
     this.occupancy ??= Occupancy.from(this.world, this.footprints);
     return this.occupancy;
