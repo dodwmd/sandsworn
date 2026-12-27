@@ -32,7 +32,7 @@ const STOP_KEY = "KeyX";
 
 export function bindBattleInput(ports: BattleInputPorts): BattleInput {
   let selected: number[] = [];
-  const box = createSelectionBox(ports.host);
+  const box = createSelectionBox(ports.host, ports.canvas);
   const liveSelection = (): SelectedUnit[] => {
     const alive = resolveSelection(selected, (id) => ports.lookup(id));
     selected = alive.map((unit) => unit.id);

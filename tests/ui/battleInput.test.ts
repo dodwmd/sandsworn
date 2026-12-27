@@ -135,8 +135,8 @@ describe("box, add and toggle", () => {
     mouse(window, "mousemove", [150, 220]);
     const box = host.querySelector<HTMLElement>(".ui-selection-box");
     expect(box?.hidden).toBe(false);
-    expect(box?.style.left).toBe("80px");
-    expect(box?.style.top).toBe("60px");
+    expect(box?.style.left).toBe("90px");
+    expect(box?.style.top).toBe("80px");
     mouse(window, "mouseup", [150, 220]);
     expect(box?.hidden).toBe(true);
   });
