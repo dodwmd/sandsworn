@@ -105,8 +105,9 @@ describe("selectedUnitById", () => {
 
 describe("targetNear", () => {
   it("returns the entity under the pixel with its owner and class", () => {
-    const rows = [unit(4, OWN), unit(9, ENEMY, HARVESTER)];
-    const [at] = unitScreenPoints(view([unit(9, ENEMY, HARVESTER)]));
+    const enemy = { ...unit(9, ENEMY, HARVESTER), x: 26.5 };
+    const rows = [unit(4, OWN), enemy];
+    const [at] = unitScreenPoints(view([enemy]));
     const target = targetNear(view(rows), { sx: at.sx + 3, sy: at.sy - 2 });
     expect(target).toMatchObject({ kind: "entity", id: 9, owner: ENEMY, unitClass: "harvester" });
   });

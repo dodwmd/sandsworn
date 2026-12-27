@@ -4,6 +4,7 @@ import { loadGameData } from "../../src/data/loader";
 import { bootstrap, bootstrapDocument, type Bootstrap } from "../../src/game/bootstrap";
 import { rawGameContent } from "../../src/data/content";
 import { loadProgress } from "../../src/game/progress";
+import { stubCanvasContext } from "./support/controlsHooks";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
 import { transportFactory } from "./support/fakeWorkerTransport";
 
@@ -51,6 +52,7 @@ function failNextFrame(): void {
 }
 
 beforeEach(() => {
+  stubCanvasContext();
   document.body.replaceChildren();
   root = document.createElement("div");
   canvas = document.createElement("canvas");
@@ -81,7 +83,10 @@ describe("bootstrap", () => {
     expect(harness.engine.scenes).toHaveLength(1);
     expect(harness.engine.scenes[0].getMeshByName("terrain")?.getTotalVertices()).toBe(96 * 96 * 4);
     expect(harness.runLoop).toHaveBeenCalledTimes(1);
-    expect(root.children).toHaveLength(0);
+    expect([...root.children].map((child) => child.className).sort()).toEqual([
+      "ui-minimap",
+      "ui-selection-box",
+    ]);
   });
 
   it("disposes the scene and loop on leaving the battle and rebuilds on retry", () => {
@@ -91,6 +96,7 @@ describe("bootstrap", () => {
     expect(harness.engine.scenes).toHaveLength(0);
     expect(harness.stopLoop).toHaveBeenCalledTimes(1);
     expect(root.textContent).toContain("Defeat");
+    expect(root.querySelector(".ui-minimap")).toBeNull();
     click("Retry");
     expect(harness.engine.scenes).toHaveLength(1);
     expect(harness.runLoop).toHaveBeenCalledTimes(2);

@@ -7,6 +7,7 @@ import type { ClientMessage } from "../../src/game/protocol";
 import { createProjector } from "../../src/render/scenePicking";
 import { defsInIndexOrder, EntityKind } from "../../src/sim/defs";
 import { mouse, press, sizedElement } from "../ui/support/pointerFixture";
+import { putImageData, stubCanvasContext } from "./support/controlsHooks";
 import { engineHarness } from "./support/engineHarness";
 import { transportFactory, type FakeWorkerTransport } from "./support/fakeWorkerTransport";
 import { snapshotOfRows } from "./support/snapshotFixtures";
@@ -28,7 +29,6 @@ let root: HTMLElement;
 let canvas: HTMLCanvasElement;
 let host: BattleHost;
 let transport: FakeWorkerTransport;
-const putImageData = vi.fn();
 
 function unitRow(id: number, owner: number, x: number, y: number) {
   return { id, x, y, owner, def: TANK, kind: EntityKind.unit };
@@ -51,12 +51,7 @@ function selectOwnTank(): void {
 }
 
 beforeEach(() => {
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
-    createImageData: (width: number, height: number) => ({
-      data: new Uint8ClampedArray(width * height * 4),
-    }),
-    putImageData,
-  } as unknown as CanvasRenderingContext2D);
+  stubCanvasContext();
   canvas = sizedElement("canvas", harness.engine.getRenderWidth(), harness.engine.getRenderHeight());
   root = document.createElement("div");
   document.body.append(root);
@@ -82,7 +77,6 @@ beforeEach(() => {
 
 afterEach(() => {
   host.end();
-  vi.restoreAllMocks();
   putImageData.mockClear();
   document.body.replaceChildren();
 });
