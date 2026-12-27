@@ -11,6 +11,7 @@ import {
   ownerColor,
   type MeshKind,
 } from "../../src/render/meshes";
+import { buildTerrainGeometry } from "../../src/render/terrainData";
 
 const ALL_KINDS: readonly MeshKind[] = [...UNIT_KINDS, ...STRUCTURE_KINDS];
 
@@ -59,7 +60,7 @@ describe("meshSpec", () => {
   });
 
   it.each(ALL_KINDS)(
-    "%s triangles are non-degenerate and wind counter-clockwise along their normals",
+    "%s triangles are non-degenerate and wind clockwise about their normals",
     (kind) => {
       const { positions, indices, normals } = meshSpec(kind);
       for (let t = 0; t < indices.length; t += 3) {
@@ -72,10 +73,28 @@ describe("meshSpec", () => {
           e1[0] * e2[1] - e1[1] * e2[0],
         ];
         const alignment = [0, 1, 2].reduce((sum, k) => sum + cross[k] * normals[a + k], 0);
-        expect(alignment).toBeGreaterThan(1e-6);
+        expect(alignment).toBeLessThan(-1e-6);
       }
     },
   );
+
+  it("winds top faces the same way as the terrain tiles so both face the camera", () => {
+    const terrain = buildTerrainGeometry(1, 1, new Uint8Array(1), new Uint8Array(1));
+    const spec = meshSpec("tank");
+    const topY = (positions: ArrayLike<number>, indices: ArrayLike<number>, t: number): number => {
+      const [a, b, c] = [indices[t], indices[t + 1], indices[t + 2]].map((i) => i * 3);
+      const e1 = [positions[b] - positions[a], positions[b + 2] - positions[a + 2]];
+      const e2 = [positions[c] - positions[a], positions[c + 2] - positions[a + 2]];
+      return Math.sign(e1[1] * e2[0] - e1[0] * e2[1]);
+    };
+    const topTriangle = Array.from({ length: spec.indices.length / 3 }, (_, i) => i * 3).find(
+      (t) => spec.normals[spec.indices[t] * 3 + 1] === 1,
+    );
+    expect(topTriangle).toBeDefined();
+    expect(topY(spec.positions, spec.indices, topTriangle ?? 0)).toBe(
+      topY(terrain.positions, terrain.indices, 0),
+    );
+  });
 
   it.each(ALL_KINDS)("%s stands on the ground plane", (kind) => {
     expect(boundingBox(meshSpec(kind).positions).min[1]).toBeCloseTo(0, 5);
