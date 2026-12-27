@@ -96,6 +96,7 @@ describe("battle minimap on a non-square map", () => {
     minimap.update(snapshotOfRows(1, rows));
     minimap.update(snapshotOfRows(2, rows));
     expect(createImageData).toHaveBeenCalledTimes(1);
+    expect(createImageData).toHaveBeenCalledWith(WIDTH, HEIGHT);
     expect(putImageData).toHaveBeenCalledTimes(2);
     expect(putImageData.mock.calls.map(([, left, top]) => [left, top])).toEqual([
       [0, 0],

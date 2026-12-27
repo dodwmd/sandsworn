@@ -157,6 +157,17 @@ describe("battle controls mounted by the host", () => {
     ]);
   });
 
+  it("a right click that lands off the map sends nothing", () => {
+    selectOwnTank();
+    const minimap = root.querySelector<HTMLCanvasElement>(".ui-minimap");
+    if (!minimap) throw new Error("no minimap mounted");
+    minimap.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: MINIMAP_CSS, height: MINIMAP_CSS }) as DOMRect;
+    minimap.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientX: 1, clientY: 1 }));
+    mouse(canvas, "contextmenu", [2, canvas.getBoundingClientRect().height / 2], { button: 2 });
+    expect(commandsPosted()).toEqual([]);
+  });
+
   it("an unarmed selection right-clicking an enemy moves to its cell", () => {
     deliverMore([{ ...unitRow(14, OWN, 50.5, 55.5), def: HARVESTER }]);
     const at = pixelOf(50.5, 55.5);

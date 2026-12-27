@@ -164,7 +164,9 @@ describe("structureTargetAt", () => {
 
   it("keeps the clicked cell as the order cell and skips units", () => {
     const target = structureTargetAt(view([unit(4, OWN), row]), { x: 21, y: 16 });
-    expect(target).toMatchObject({ id: 5, x: 21, y: 16 });
+    expect(target).toMatchObject({ id: 5, x: 21, y: 16, unitClass: undefined });
+    const shifted = { ...row, x: 20.6 };
+    expect(structureTargetAt(view([shifted]), { x: 20, y: 15 })).toMatchObject({ id: 5 });
     expect(structureTargetAt(view([unit(4, OWN)]), { x: 20, y: 15 })).toBeUndefined();
   });
 });
