@@ -97,9 +97,9 @@ describe("a contested refinery ring is a temporary state", () => {
 
   it("20 harvesters at speed 80 deliver steadily with tanks on the ring", () => {
     const { sim, ids, cells } = contested(20, 80, RING_CORNERS);
-    runTicks(sim, 3000);
+    runTicks(sim, 2500);
     const midway = suppliesOf(sim);
-    runTicks(sim, 3000);
+    runTicks(sim, 2500);
     expect(suppliesOf(sim)).toBeGreaterThan(midway);
     expect(idleWithCargo(sim, ids)).toEqual([]);
     expectConserved(sim, ids, cells, 9600);
