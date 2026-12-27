@@ -124,7 +124,7 @@ describe("createLevelWorld further rejections and accepts", () => {
     const level = {
       ...asymmetricLevel,
       enemy: { ...asymmetricLevel.enemy, start: { x: 4, y: 6 } },
-      startingSlabs: [{ x: 2, y: 4, w: 5, h: 4 }],
+      startingSlabs: [{ x: 2, y: 4, w: 5, h: 6 }],
     };
     expect(() => build(HOUSES, 1, level)).toThrow("yard of 'meridian' cannot be placed at 4,6");
   });
@@ -139,6 +139,11 @@ describe("createLevelWorld further rejections and accepts", () => {
     expect(() =>
       createLevelWorld(yardless, asymmetricLevel, { seed: 1, factions: HOUSES }),
     ).toThrow("faction 'meridian' has no yard");
+  });
+
+  it("accepts a named enemy house when the init has no seat 1", () => {
+    const level = { ...asymmetricLevel, enemy: { ...asymmetricLevel.enemy, faction: "meridian" } };
+    expect(entitiesOf(build(["tessarine"], 1, level), 0)).toHaveLength(1);
   });
 
   it("accepts an enemy house named by the level when it holds seat 1", () => {
