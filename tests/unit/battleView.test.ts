@@ -174,6 +174,27 @@ describe("startBattleView", () => {
     expect(halfway - start0).toBeCloseTo((end - start0) / 2, 4);
   });
 
+  it("caps the interpolation at 200 ms after arrivals a second apart, which fixes the clock unit", () => {
+    let nowMs = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => nowMs);
+    const { harness } = start();
+    deliver(1, [{ id: 1, x: 0, y: 0 }]);
+    nowMs = 2000;
+    deliver(2, [{ id: 1, x: 10, y: 0 }]);
+    const xAt = (at: number): number => {
+      nowMs = at;
+      harness.frame();
+      return translationOf(batch(harness, "entity-infantry"), 0)[0] ?? Number.NaN;
+    };
+    const start0 = xAt(2000);
+    const afterHalfCap = xAt(2100);
+    const afterCap = xAt(2200);
+    const later = xAt(2400);
+    expect(afterHalfCap - start0).toBeCloseTo((afterCap - start0) / 2, 4);
+    expect(afterCap).toBeGreaterThan(start0);
+    expect(afterCap).toBeCloseTo(later, 4);
+  });
+
   it("draws nothing before the first snapshot", () => {
     const { harness } = start();
     harness.frame();
