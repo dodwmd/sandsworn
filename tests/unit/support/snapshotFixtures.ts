@@ -1,4 +1,6 @@
-import type { SnapshotMessage } from "../../../src/game/protocol";
+import type { HudRecord, SnapshotMessage } from "../../../src/game/protocol";
+
+export const EMPTY_HUD: HudRecord = { supplies: 0, powerProduced: 0, powerUsed: 0, queue: [] };
 
 export interface Row {
   readonly id: number;
@@ -25,5 +27,6 @@ export function snapshotOfRows(tick: number, rows: readonly Row[]): SnapshotMess
     },
     events: [],
     vis: new Uint8Array(0),
+    hud: EMPTY_HUD,
   };
 }
