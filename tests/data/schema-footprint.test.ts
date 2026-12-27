@@ -19,6 +19,10 @@ describe("structure footprint ceiling", () => {
     expect(result.error?.issues[0].path).toEqual(["footprint", side]);
   });
 
+  it("allows 32 tiles per side, the largest the padding arithmetic supports", () => {
+    expect(MAX_FOOTPRINT_SIDE).toBe(32);
+  });
+
   it("keeps the squared diagonal of the largest footprint inside the fixed-point range", () => {
     expect(2 * MAX_FOOTPRINT_SIDE ** 2).toBeLessThan(2 ** 15);
   });
