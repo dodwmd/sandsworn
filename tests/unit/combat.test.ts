@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combatRig, eventsOf, withWeapon } from "./support/combatFixture";
+import { combatRig, eventsOf, playerOf, withWeapon } from "./support/combatFixture";
 
 const YARD_HP = 3000;
 
@@ -261,6 +261,24 @@ describe("combat targeting rules", () => {
     rig.spawn("infantry", 0, 5, 5);
     rig.run(1);
     expect([rig.hp(far), rig.hp(near)]).toEqual([80, 80 - 7]);
+  });
+
+  it("breaks a tie between two other sides with the lowest id, whatever the side order", () => {
+    const rig = combatRig(undefined, [playerOf(0, false), playerOf(1, true), playerOf(2, true)]);
+    const east = rig.spawn("infantry", 2, 8, 5);
+    const west = rig.spawn("infantry", 1, 2, 5);
+    rig.spawn("infantry", 0, 5, 5);
+    rig.run(1);
+    expect([rig.hp(east), rig.hp(west)]).toEqual([80 - 7, 80]);
+  });
+
+  it("picks the nearer of two other sides", () => {
+    const rig = combatRig(undefined, [playerOf(0, false), playerOf(1, true), playerOf(2, true)]);
+    const far = rig.spawn("harvester", 1, 9, 5);
+    const near = rig.spawn("harvester", 2, 7, 5);
+    rig.spawn("infantry", 0, 5, 5);
+    rig.run(1);
+    expect([rig.hp(far), rig.hp(near)]).toEqual([400, 397]);
   });
 
   it("breaks an exact distance tie with the lowest id", () => {

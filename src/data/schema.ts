@@ -26,6 +26,7 @@ import {
   MAX_BUILD_TIME,
   MAX_COST,
   MAX_HP,
+  MAX_WEAPON_DAMAGE,
   MAX_STORM_SPEED,
   MAX_STORM_TICKS,
   MAX_STORM_WIDTH,
@@ -86,7 +87,7 @@ const WeaponTargetListSchema = z
   });
 
 export const WeaponDefSchema = z.strictObject({
-  damage: positive,
+  damage: positive.max(MAX_WEAPON_DAMAGE),
   damageType: DamageTypeSchema,
   range: positive,
   cooldown: positive,

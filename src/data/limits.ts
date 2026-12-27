@@ -2,6 +2,7 @@ export const MAX_COST = 1_000_000;
 export const MAX_DAMAGE_MULTIPLIER = 10_000;
 export const MAX_BUILD_TIME = 10_000;
 export const MAX_HP = 1_000_000;
+export const MAX_WEAPON_DAMAGE = 1_000_000;
 export const MAX_PRODUCTION_MODIFIER = 10_000;
 export const MAX_WYRM_SPEED = 1000;
 export const MIN_WYRM_HUNT_RANGE = 1000;

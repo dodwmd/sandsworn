@@ -2,7 +2,7 @@ import type { DamageMultipliers } from "../data/damageMultipliers";
 import type { StructureDef, UnitDef, WeaponDef } from "../data/schema";
 import { damageMultiplier, scaledDamage } from "./damage";
 import { defsInIndexOrder, type DefTables, type OrderedDef } from "./defs";
-import { ONE } from "./fixed";
+import { ONE, fromInt, fsqrt } from "./fixed";
 
 type WeaponTarget = WeaponDef["targets"][number];
 type Entry = OrderedDef<StructureDef, UnitDef>;
@@ -53,6 +53,14 @@ function footprintOf({ kind, def }: Entry): { w: number; h: number } {
   return kind === "structure" ? def.footprint : UNIT_FOOTPRINT;
 }
 
+function halfDiagonal(entries: readonly Entry[]): number {
+  const squares = entries.map((entry) => {
+    const { w, h } = footprintOf(entry);
+    return w * w + h * h;
+  });
+  return (fsqrt(fromInt(Math.max(...squares))) >> 1) + 1;
+}
+
 export function combatTable(
   source: Pick<DefTables, "structures" | "units">,
   multipliers: DamageMultipliers,
@@ -65,7 +73,7 @@ export function combatTable(
     width: Int32Array.from(entries, (entry) => footprintOf(entry).w),
     height: Int32Array.from(entries, (entry) => footprintOf(entry).h),
     hits: hitMatrix(multipliers, entries),
-    slack: Math.max(...entries.map((entry) => footprintOf(entry).w + footprintOf(entry).h)) * ONE,
+    slack: halfDiagonal(entries),
   };
 }
 

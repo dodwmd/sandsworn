@@ -41,6 +41,6 @@ describe("combat target search", () => {
 
   it("looks at a small fraction of the population for each query", () => {
     const { queries, candidates } = measureQueries();
-    expect(candidates / queries).toBeLessThan(POPULATION / 10);
+    expect(candidates / queries).toBeLessThan(POPULATION / 20);
   });
 });

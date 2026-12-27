@@ -18,7 +18,7 @@ class CombatPass {
   constructor(
     private readonly world: World,
     private readonly table: CombatTable,
-    private readonly index: SpatialHash,
+    private readonly indexes: readonly SpatialHash[],
     private readonly pending: Int32Array,
   ) {}
 
@@ -31,9 +31,12 @@ class CombatPass {
 
   private indexTargets(): void {
     const { store } = this.world;
-    this.index.clear();
+    for (const index of this.indexes) index.clear();
     for (const id of store.alive()) {
-      if (store.owner[id] >= 0) this.index.insert(id, store.x[id], store.y[id]);
+      const index = this.indexes[store.owner[id]] as SpatialHash | undefined;
+      if (!index) continue;
+      const centre = centreOf(this.world, this.table, id);
+      index.insert(id, centre.x, centre.y);
     }
   }
 
@@ -76,14 +79,19 @@ class CombatPass {
     const centre = centreOf(this.world, this.table, attacker);
     let best = NO_TARGET;
     let bestGap = Infinity;
-    for (const target of this.index.query(centre.x, centre.y, reach + this.table.slack)) {
-      if (!this.canHit(attacker, target)) continue;
-      const gap = gapSquared(this.world, this.table, attacker, target);
-      if (gap <= reach * reach && gap < bestGap) {
-        best = target;
-        bestGap = gap;
+    const owner = this.world.store.owner[attacker];
+    this.indexes.forEach((index, side) => {
+      if (side === owner) return;
+      for (const target of index.query(centre.x, centre.y, reach + this.table.slack)) {
+        if (!this.canHit(attacker, target)) continue;
+        const gap = gapSquared(this.world, this.table, attacker, target);
+        const closer = gap < bestGap || (gap === bestGap && target < best);
+        if (gap <= reach * reach && closer) {
+          best = target;
+          bestGap = gap;
+        }
       }
-    }
+    });
     return best;
   }
 
@@ -120,10 +128,12 @@ class CombatPass {
 
 export function installCombat(sim: Sim, table: CombatTable): void {
   const { world } = sim;
-  const index = new SpatialHash(world.grid.width, world.grid.height, CELL_SIZE);
+  const indexes = world.players.map(
+    () => new SpatialHash(world.grid.width, world.grid.height, CELL_SIZE),
+  );
   const pending = new Int32Array(world.store.capacity);
   sim.systems.push((current) => {
     if (current.battle.outcome === Outcome.Running)
-      new CombatPass(current, table, index, pending).run();
+      new CombatPass(current, table, indexes, pending).run();
   });
 }
