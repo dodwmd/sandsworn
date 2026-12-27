@@ -11,30 +11,34 @@ const RIFLE_COOLDOWN = 12;
 
 type Rig = ReturnType<typeof combatRig>;
 
-function rigWithTakenFirstId(gameData?: Parameters<typeof combatRig>[0]): Rig {
+function rigWithCarrierId(padded: boolean, gameData?: Parameters<typeof combatRig>[0]): Rig {
   const rig = combatRig(gameData);
-  rig.spawn("harvester", 0, 30, 30);
+  if (padded) rig.spawn("harvester", 0, 30, 30);
   return rig;
 }
+
+const CARRIER_IDS = [
+  ["id 0", false],
+  ["a non-zero id", true],
+] as const;
 
 function carry(rig: Rig, cargo: number, lifter: number): void {
   rig.sim.world.store.carriedBy[cargo] = lifter;
 }
 
-describe("combat and carried units, with a carrier whose id is not 0", () => {
+describe.each(CARRIER_IDS)("combat and carried units, carrier with %s", (_name, padded) => {
   it("a carried unit does not fire", () => {
-    const rig = rigWithTakenFirstId();
+    const rig = rigWithCarrierId(padded);
     const lifter = rig.spawn("lifter", 0, 3, 3);
     const shooter = rig.spawn("infantry", 0, 4, 4);
     const enemy = rig.spawn("infantry", 1, 6, 4);
     carry(rig, shooter, lifter);
-    expect(lifter).toBeGreaterThan(0);
     rig.run(1);
     expect(rig.hp(enemy)).toBe(START_HP);
   });
 
   it("a carried unit is not hit by a ground weapon in range", () => {
-    const rig = rigWithTakenFirstId();
+    const rig = rigWithCarrierId(padded);
     const lifter = rig.spawn("lifter", 0, 20, 20);
     const cargo = rig.spawn("infantry", 0, 6, 4);
     rig.spawn("infantry", 1, 4, 4);
@@ -44,7 +48,7 @@ describe("combat and carried units, with a carrier whose id is not 0", () => {
   });
 
   it("auto-acquire skips a nearer carried unit and takes the farther free one", () => {
-    const rig = rigWithTakenFirstId();
+    const rig = rigWithCarrierId(padded);
     const lifter = rig.spawn("lifter", 0, 20, 20);
     const carried = rig.spawn("infantry", 0, 5, 4);
     const free = rig.spawn("infantry", 0, 7, 4);
@@ -55,7 +59,7 @@ describe("combat and carried units, with a carrier whose id is not 0", () => {
   });
 
   it("an attack order against a carried unit is dropped and the shooter goes idle", () => {
-    const rig = rigWithTakenFirstId();
+    const rig = rigWithCarrierId(padded);
     const lifter = rig.spawn("lifter", 0, 20, 20);
     const shooter = rig.spawn("infantry", 1, 4, 4);
     const cargo = rig.spawn("infantry", 0, 5, 4);
@@ -74,7 +78,7 @@ describe("combat and carried units, with a carrier whose id is not 0", () => {
 
 describe("combat cooldown of a carried unit", () => {
   it("is frozen while carried and resumes with the same remaining ticks when dropped", () => {
-    const rig = rigWithTakenFirstId();
+    const rig = rigWithCarrierId(true);
     const lifter = rig.spawn("lifter", 0, 20, 20);
     const shooter = rig.spawn("infantry", 0, 4, 4);
     rig.spawn("infantry", 1, 6, 4);
@@ -106,7 +110,8 @@ describe("combat with other cases", () => {
   });
 
   it("a destroyed lifter takes its cargo with it, one unitDied each", () => {
-    const rig = rigWithTakenFirstId(
+    const rig = rigWithCarrierId(
+      true,
       withWeapon("infantry", { targets: ["ground", "air"], damage: 1000 }),
     );
     const lifter = rig.spawn("lifter", 1, 5, 4);
@@ -123,7 +128,7 @@ describe("combat with other cases", () => {
 
 describe("victory with carried units", () => {
   it("a carried unit does not keep a side alive once its last structure falls", () => {
-    const rig = rigWithTakenFirstId();
+    const rig = rigWithCarrierId(true);
     const lifter = rig.spawn("lifter", 0, 20, 20);
     const squad = rig.spawn("infantry", 0, 8, 8);
     const yard = rig.spawn("yard", 0, 2, 2);
@@ -136,9 +141,9 @@ describe("victory with carried units", () => {
   });
 });
 
-describe("commands aimed at carried units", () => {
+describe.each(CARRIER_IDS)("commands aimed at carried units, carrier with %s", (_name, padded) => {
   it("rejects an attack command whose target is carried", () => {
-    const rig = rigWithTakenFirstId();
+    const rig = rigWithCarrierId(padded);
     const lifter = rig.spawn("lifter", 1, 20, 20);
     const cargo = rig.spawn("infantry", 1, 21, 21);
     const attacker = rig.spawn("infantry", 0, 4, 4);
@@ -149,7 +154,7 @@ describe("commands aimed at carried units", () => {
   });
 
   it("accepts an attack command on the lifter itself", () => {
-    const rig = rigWithTakenFirstId();
+    const rig = rigWithCarrierId(padded);
     const lifter = rig.spawn("lifter", 1, 20, 20);
     const attacker = rig.spawn("infantry", 0, 4, 4);
     expect(
@@ -158,7 +163,7 @@ describe("commands aimed at carried units", () => {
   });
 
   it("rejects the whole group command when one issued unit is carried", () => {
-    const rig = rigWithTakenFirstId();
+    const rig = rigWithCarrierId(padded);
     const lifter = rig.spawn("lifter", 0, 20, 20);
     const carried = rig.spawn("infantry", 0, 5, 5);
     const free = rig.spawn("infantry", 0, 6, 6);
