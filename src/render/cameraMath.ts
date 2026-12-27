@@ -96,3 +96,15 @@ export function applyRotate(state: CameraState, radians: number): CameraState {
   const wrapped = (state.rotation + radians) % FULL_TURN;
   return { ...state, rotation: wrapped < 0 ? wrapped + FULL_TURN : wrapped };
 }
+
+export function centerOnCell(
+  state: CameraState,
+  bounds: CameraBounds,
+  cell: { readonly x: number; readonly y: number },
+): CameraState {
+  return {
+    ...state,
+    targetX: clamp(cell.x + 0.5, 0, bounds.width),
+    targetZ: clamp(cell.y + 0.5, 0, bounds.height),
+  };
+}

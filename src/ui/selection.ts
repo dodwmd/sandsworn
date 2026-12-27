@@ -18,3 +18,17 @@ export function toggleSelection(current: readonly number[], id: number): number[
     : [...current, id];
   return sortedUnique(toggled);
 }
+
+export interface PickModifiers {
+  readonly shift: boolean;
+  readonly ctrl: boolean;
+}
+
+export function applyPick(
+  current: readonly number[],
+  picked: readonly number[],
+  modifiers: PickModifiers,
+): number[] {
+  if (modifiers.ctrl) return picked.reduce(toggleSelection, sortedUnique(current));
+  return applySelection(current, picked, modifiers.shift ? "add" : "replace");
+}

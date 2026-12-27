@@ -78,7 +78,7 @@ export function clickSelect(
   return best?.id ?? null;
 }
 
-function normalizeRect(rect: ScreenRect): ScreenRect {
+export function normalizeRect(rect: ScreenRect): ScreenRect {
   return {
     x0: Math.min(rect.x0, rect.x1),
     y0: Math.min(rect.y0, rect.y1),
@@ -89,6 +89,13 @@ function normalizeRect(rect: ScreenRect): ScreenRect {
 
 function isClickSized(rect: ScreenRect, thresholdPx: number): boolean {
   return rect.x1 - rect.x0 < thresholdPx && rect.y1 - rect.y0 < thresholdPx;
+}
+
+export function isDragBox(
+  rect: ScreenRect,
+  thresholdPx: number = DEFAULT_DRAG_THRESHOLD_PX,
+): boolean {
+  return !isClickSized(normalizeRect(rect), thresholdPx);
 }
 
 function isInside(point: ScreenPoint, rect: ScreenRect): boolean {
