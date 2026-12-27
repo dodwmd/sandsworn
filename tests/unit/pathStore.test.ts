@@ -75,6 +75,9 @@ describe("PathStore", () => {
   });
 
   it("refuses to put a step in front of an entity without a path", () => {
-    expect(() => new PathStore(4, 10).prepend(1, { x: 0, y: 0 })).toThrow(/no path/);
+    const store = new PathStore(4, 10);
+    expect(() => {
+      store.prepend(1, { x: 0, y: 0 });
+    }).toThrow(/no path/);
   });
 });
