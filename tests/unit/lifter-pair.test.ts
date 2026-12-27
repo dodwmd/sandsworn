@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
+import type { Sim } from "../../src/sim/tick";
 import { DEFS, liftRig, rejections, spawn, stepTimes } from "./support/lifterFixture";
 
-function twoLiftersCarrying() {
+interface Pair {
+  sim: Sim;
+  west: number;
+  east: number;
+  westCargo: number;
+  eastCargo: number;
+}
+
+function twoLiftersCarrying(): Pair {
   const sim = liftRig();
   const west = spawn(sim, DEFS.lifter, 3, 3);
   const east = spawn(sim, DEFS.lifter, 11, 8);

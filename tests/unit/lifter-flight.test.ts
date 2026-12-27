@@ -15,7 +15,16 @@ function cellOf(sim: Sim, id: number): number[] {
   return [toInt(sim.world.store.x[id]), toInt(sim.world.store.y[id])];
 }
 
-function carryAndDrop(lifterFirst: boolean, rocks: readonly (readonly [number, number])[] = []) {
+interface Dropped {
+  sim: Sim;
+  lifter: number;
+  tank: number;
+}
+
+function carryAndDrop(
+  lifterFirst: boolean,
+  rocks: readonly (readonly [number, number])[] = [],
+): Dropped {
   const sim = liftRig(tilesWithRockAt(rocks));
   const ids = lifterFirst
     ? { lifter: spawn(sim, DEFS.lifter, 4, 4), tank: spawn(sim, DEFS.harvester, 4, 4) }

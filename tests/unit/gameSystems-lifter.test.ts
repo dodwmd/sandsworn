@@ -4,7 +4,6 @@ import { loadGameData } from "../../src/data/loader";
 import { createDefLookup } from "../../src/sim/defs";
 import { fromInt, toInt } from "../../src/sim/fixed";
 import { installGameSystems } from "../../src/sim/gameSystems";
-import { Order } from "../../src/sim/orderState";
 import { hashWorld } from "../../src/sim/hash";
 import type { Terrain } from "../../src/sim/terrain";
 import { Sim } from "../../src/sim/tick";
