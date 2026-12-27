@@ -7,7 +7,13 @@ import { hashWorld } from "../../src/sim/hash";
 import { createLevelWorld } from "../../src/sim/levelWorld";
 import type { World } from "../../src/sim/world";
 import { createSimFromLevel } from "../../src/worker/simFactory";
-import { asymmetricLevel, data, defs, shippedLevel } from "./support/levelWorldFixture";
+import {
+  asymmetricLevel,
+  asymmetricMap,
+  data,
+  defs,
+  shippedLevel,
+} from "./support/levelWorldFixture";
 
 const HOUSES = ["tessarine", "meridian"];
 const SPAWN = [
@@ -17,8 +23,15 @@ const SPAWN = [
   { x: 20, y: 14 },
 ];
 
+function sandAt(spawn: readonly { x: number; y: number }[]): LevelDef["map"] {
+  const { width, height, tiles } = asymmetricMap;
+  const onSpawn = new Set(spawn.map((p) => p.y * width + p.x));
+  return { width, height, tiles: tiles.map((t, i) => (onSpawn.has(i) ? "sand" : t)) };
+}
+
 function withWyrms(count: number, spawn = SPAWN): LevelDef {
-  return { ...asymmetricLevel, wyrms: { ...asymmetricLevel.wyrms, count, spawn } };
+  const wyrms = { ...asymmetricLevel.wyrms, count, spawn };
+  return { ...asymmetricLevel, map: sandAt(spawn), wyrms };
 }
 
 function build(level: LevelDef, seed = 9): World {
