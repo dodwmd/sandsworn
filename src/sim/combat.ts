@@ -1,8 +1,10 @@
+import { MAX_HP } from "../data/limits";
 import { Outcome } from "./battle";
 import { centreOf, gapSquared } from "./combatReach";
 import { hitDamage, type CombatTable } from "./combatTable";
 import { Order } from "./orderState";
 import { SpatialHash } from "./spatial";
+import { candidatesInReach, indexTarget } from "./targetSearch";
 import type { Sim } from "./tick";
 import { despawnEntity, type World } from "./world";
 import { EntityKind } from "./defs";
@@ -35,8 +37,7 @@ class CombatPass {
     for (const id of store.alive()) {
       const index = this.indexes[store.owner[id]] as SpatialHash | undefined;
       if (!index) continue;
-      const centre = centreOf(this.world, this.table, id);
-      index.insert(id, centre.x, centre.y);
+      indexTarget(index, this.world, this.table, id);
     }
   }
 
@@ -48,7 +49,8 @@ class CombatPass {
     if (store.cooldown[id] > 0) return;
     const target = this.targetOf(id);
     if (target === NO_TARGET) return;
-    this.pending[target] += hitDamage(this.table, def, store.def[target]);
+    const hit = hitDamage(this.table, def, store.def[target]);
+    this.pending[target] = Math.min(this.pending[target] + hit, MAX_HP);
     store.cooldown[id] = this.table.cooldown[def];
   }
 
@@ -82,7 +84,7 @@ class CombatPass {
     const owner = this.world.store.owner[attacker];
     this.indexes.forEach((index, side) => {
       if (side === owner) return;
-      for (const target of index.query(centre.x, centre.y, reach + this.table.slack)) {
+      for (const target of candidatesInReach(index, centre, reach, this.table.slack)) {
         if (!this.canHit(attacker, target)) continue;
         const gap = gapSquared(this.world, this.table, attacker, target);
         const closer = gap < bestGap || (gap === bestGap && target < best);

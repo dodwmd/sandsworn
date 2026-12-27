@@ -25,6 +25,7 @@ import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
 import {
   MAX_BUILD_TIME,
   MAX_COST,
+  MAX_FOOTPRINT_SIDE,
   MAX_HP,
   MAX_WEAPON_DAMAGE,
   MAX_STORM_SPEED,
@@ -111,7 +112,10 @@ export const FactionDefSchema = z.strictObject({
 export const StructureDefSchema = z.strictObject({
   id: DefIdSchema,
   name: nonEmpty,
-  footprint: z.strictObject({ w: positive, h: positive }),
+  footprint: z.strictObject({
+    w: positive.max(MAX_FOOTPRINT_SIDE),
+    h: positive.max(MAX_FOOTPRINT_SIDE),
+  }),
   cost,
   buildTime,
   hp: hitPoints,
