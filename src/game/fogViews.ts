@@ -37,7 +37,6 @@ export function mountFogViews(
     step: presenter.step,
     dispose() {
       canvas.remove();
-      fog.dispose();
     },
   };
 }

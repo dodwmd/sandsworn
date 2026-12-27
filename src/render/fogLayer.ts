@@ -9,7 +9,6 @@ import { fogOverlay } from "./fog";
 
 export interface FogLayer {
   update(vis: Uint8Array): void;
-  dispose(): void;
 }
 
 interface MapSize {
@@ -79,11 +78,6 @@ export function createFogLayer(scene: Scene, size: MapSize): FogLayer {
   return {
     update(vis) {
       texture.update(fogOverlay(vis, width, height, pixels));
-    },
-    dispose() {
-      mesh.material?.dispose();
-      texture.dispose();
-      mesh.dispose();
     },
   };
 }

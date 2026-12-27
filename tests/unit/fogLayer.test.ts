@@ -52,9 +52,16 @@ describe("fog layer", () => {
     }).toThrow(RangeError);
   });
 
-  it("removes its mesh on dispose", () => {
+  it("is not pickable so clicks reach the terrain and units", () => {
     const scene = newScene();
-    createFogLayer(scene, { width: 2, height: 2 }).dispose();
+    createFogLayer(scene, { width: 2, height: 2 });
+    expect(scene.getMeshByName("fog")?.isPickable).toBe(false);
+  });
+
+  it("is disposed with its scene", () => {
+    const scene = newScene();
+    createFogLayer(scene, { width: 2, height: 2 });
+    scene.dispose();
     expect(scene.getMeshByName("fog")).toBeNull();
   });
 });
