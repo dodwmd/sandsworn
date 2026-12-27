@@ -49,6 +49,27 @@ function start(): { harness: EngineHarness; stop: () => void; canvas: HTMLCanvas
   return { harness, canvas, stop: startBattleView(harness.engine, canvas, terrain, hooks) };
 }
 
+function timedView(): {
+  harness: EngineHarness;
+  setNow: (ms: number) => void;
+  xAt: (ms: number) => number;
+} {
+  let nowMs = 1000;
+  vi.spyOn(performance, "now").mockImplementation(() => nowMs);
+  const { harness } = start();
+  return {
+    harness,
+    setNow: (ms) => {
+      nowMs = ms;
+    },
+    xAt: (ms) => {
+      nowMs = ms;
+      harness.frame();
+      return translationOf(batch(harness, "entity-infantry"), 0)[0] ?? Number.NaN;
+    },
+  };
+}
+
 function cameraTargetZ(harness: EngineHarness): number | undefined {
   const camera = harness.engine.scenes[0].activeCamera;
   return camera instanceof ArcRotateCamera ? camera.target.z : undefined;
@@ -156,17 +177,10 @@ describe("startBattleView", () => {
   });
 
   it("times interpolation by real arrival time in seconds", () => {
-    let nowMs = 1000;
-    vi.spyOn(performance, "now").mockImplementation(() => nowMs);
-    const { harness } = start();
+    const { setNow, xAt } = timedView();
     deliver(1, [{ id: 1, x: 0, y: 0 }]);
-    nowMs = 1100;
+    setNow(1100);
     deliver(2, [{ id: 1, x: 10, y: 0 }]);
-    const xAt = (at: number): number => {
-      nowMs = at;
-      harness.frame();
-      return translationOf(batch(harness, "entity-infantry"), 0)[0] ?? Number.NaN;
-    };
     const start0 = xAt(1100);
     const halfway = xAt(1150);
     const end = xAt(1200);
@@ -175,17 +189,10 @@ describe("startBattleView", () => {
   });
 
   it("caps the interpolation at 200 ms after arrivals a second apart, which fixes the clock unit", () => {
-    let nowMs = 1000;
-    vi.spyOn(performance, "now").mockImplementation(() => nowMs);
-    const { harness } = start();
+    const { setNow, xAt } = timedView();
     deliver(1, [{ id: 1, x: 0, y: 0 }]);
-    nowMs = 2000;
+    setNow(2000);
     deliver(2, [{ id: 1, x: 10, y: 0 }]);
-    const xAt = (at: number): number => {
-      nowMs = at;
-      harness.frame();
-      return translationOf(batch(harness, "entity-infantry"), 0)[0] ?? Number.NaN;
-    };
     const start0 = xAt(2000);
     const afterHalfCap = xAt(2100);
     const afterCap = xAt(2200);

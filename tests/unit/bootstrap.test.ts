@@ -269,10 +269,13 @@ describe("bootstrap", () => {
 });
 
 describe("bootstrapDocument", () => {
-  it("mounts into #game and #ui", () => {
+  it("mounts into #game and #ui and passes its transport factory to the battle", () => {
     document.body.innerHTML = '<canvas id="game"></canvas><div id="ui"></div>';
     started = bootstrapDocument(document, rawGameContent, () => harness.engine, workers.create);
     expect(document.getElementById("ui")?.textContent).toContain("Sandsworn");
+    root = document.getElementById("ui") ?? root;
+    enterBattle();
+    expect(workers.created).toHaveLength(1);
   });
 
   it("reports missing elements on the body instead of a blank page", () => {
