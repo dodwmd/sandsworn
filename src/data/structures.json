@@ -14,7 +14,8 @@
     "power": 0,
     "requires": [],
     "function": "yard",
-    "produces": []
+    "produces": [],
+    "mesh": "yard"
   },
   {
     "id": "power",
@@ -31,7 +32,8 @@
     "power": 100,
     "requires": ["yard"],
     "function": "power",
-    "produces": []
+    "produces": [],
+    "mesh": "power"
   },
   {
     "id": "refinery",
@@ -48,7 +50,8 @@
     "power": -30,
     "requires": ["power"],
     "function": "refinery",
-    "produces": []
+    "produces": [],
+    "mesh": "refinery"
   },
   {
     "id": "barracks",
@@ -65,7 +68,8 @@
     "power": -20,
     "requires": ["power"],
     "function": "barracks",
-    "produces": ["infantry"]
+    "produces": ["infantry"],
+    "mesh": "barracks"
   },
   {
     "id": "factory",
@@ -82,7 +86,8 @@
     "power": -40,
     "requires": ["refinery"],
     "function": "factory",
-    "produces": ["scout-buggy", "medium-tank", "artillery", "harvester", "lifter"]
+    "produces": ["scout-buggy", "medium-tank", "artillery", "harvester", "lifter"],
+    "mesh": "factory"
   },
   {
     "id": "emplacement",
@@ -106,7 +111,8 @@
       "range": 7000,
       "cooldown": 20,
       "targets": ["ground", "air"]
-    }
+    },
+    "mesh": "turret"
   },
   {
     "id": "meridian-slab-works",
@@ -124,7 +130,8 @@
     "requires": ["factory"],
     "function": "factory",
     "produces": ["meridian-rampart-guard", "meridian-bulwark-tank"],
-    "factionOnly": "meridian"
+    "factionOnly": "meridian",
+    "mesh": "factory"
   },
   {
     "id": "meridian-bastion-battery",
@@ -149,7 +156,8 @@
       "cooldown": 30,
       "targets": ["ground", "air"]
     },
-    "factionOnly": "meridian"
+    "factionOnly": "meridian",
+    "mesh": "turret"
   },
   {
     "id": "tessarine-caravan-post",
@@ -167,7 +175,8 @@
     "requires": ["barracks"],
     "function": "barracks",
     "produces": ["tessarine-ridge-skiff", "tessarine-gale-marksman"],
-    "factionOnly": "tessarine"
+    "factionOnly": "tessarine",
+    "mesh": "barracks"
   },
   {
     "id": "tessarine-dust-sail",
@@ -185,6 +194,7 @@
     "requires": ["yard"],
     "function": "power",
     "produces": [],
-    "factionOnly": "tessarine"
+    "factionOnly": "tessarine",
+    "mesh": "power"
   }
 ]

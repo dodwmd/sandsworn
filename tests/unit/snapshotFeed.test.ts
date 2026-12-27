@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import { createSnapshotFeed, type SnapshotFeed } from "../../src/game/snapshotFeed";
 import type { EntityLayer, RenderEntities } from "../../src/render/entityLayer";
+import { shapeByWireKind } from "./support/kindShapes";
 import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
 
 const WIRE_NEUTRAL = 255;
@@ -36,7 +37,7 @@ function setup(): {
       };
     },
   };
-  const feed = createSnapshotFeed(source, layer, () => now);
+  const feed = createSnapshotFeed(source, layer, () => now, shapeByWireKind);
   return {
     synced,
     deliver: (snapshot) => {
@@ -82,7 +83,7 @@ describe("createSnapshotFeed", () => {
     expect(entities.id).toEqual([1, 2, 3]);
     expect(entities.x).toEqual([2, 4, 6]);
     expect(entities.y).toEqual([3, 5, 7]);
-    expect(entities.kind).toEqual([1, 1, 1]);
+    expect(entities.shape.map((shape) => shape.key)).toEqual(["infantry", "infantry", "infantry"]);
   });
 
   it("syncs an empty snapshot as zero entities", () => {

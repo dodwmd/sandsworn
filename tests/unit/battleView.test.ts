@@ -6,6 +6,7 @@ import type { SnapshotMessage } from "../../src/game/protocol";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
 import { COLOR_STRIDE, colorBuffer, translationOf } from "./support/entityLayerHarness";
+import { shapeByWireKind } from "./support/kindShapes";
 import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
 
 const WIDTH = 6;
@@ -29,7 +30,7 @@ const snapshots = {
     };
   },
 };
-const hooks = { onFrameError, snapshots };
+const hooks = { onFrameError, snapshots, shapeOf: shapeByWireKind };
 
 function deliver(tick: number, rows: readonly Row[]): void {
   for (const listener of listeners) listener(snapshotOfRows(tick, rows));

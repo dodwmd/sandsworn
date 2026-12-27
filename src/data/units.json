@@ -16,7 +16,8 @@
       "cooldown": 12,
       "targets": ["ground", "structure"]
     },
-    "producedBy": ["barracks"]
+    "producedBy": ["barracks"],
+    "mesh": "infantry"
   },
   {
     "id": "scout-buggy",
@@ -35,7 +36,8 @@
       "cooldown": 8,
       "targets": ["ground", "structure"]
     },
-    "producedBy": ["factory"]
+    "producedBy": ["factory"],
+    "mesh": "buggy"
   },
   {
     "id": "medium-tank",
@@ -54,7 +56,8 @@
       "cooldown": 30,
       "targets": ["ground", "structure"]
     },
-    "producedBy": ["factory"]
+    "producedBy": ["factory"],
+    "mesh": "tank"
   },
   {
     "id": "artillery",
@@ -73,7 +76,8 @@
       "cooldown": 48,
       "targets": ["structure", "ground"]
     },
-    "producedBy": ["factory"]
+    "producedBy": ["factory"],
+    "mesh": "artillery"
   },
   {
     "id": "harvester",
@@ -89,7 +93,8 @@
       "capacity": 500,
       "rate": 2
     },
-    "producedBy": ["factory"]
+    "producedBy": ["factory"],
+    "mesh": "harvester"
   },
   {
     "id": "lifter",
@@ -104,7 +109,8 @@
     "lift": {
       "capacity": 1
     },
-    "producedBy": ["factory"]
+    "producedBy": ["factory"],
+    "mesh": "lifter"
   },
   {
     "id": "sandwyrm",
@@ -124,7 +130,8 @@
       "roamRadius": 8000,
       "devourCooldown": 100
     },
-    "producedBy": []
+    "producedBy": [],
+    "mesh": "wyrm"
   },
   {
     "id": "meridian-rampart-guard",
@@ -143,7 +150,8 @@
       "cooldown": 14,
       "targets": ["ground", "structure"]
     },
-    "producedBy": ["meridian-slab-works"]
+    "producedBy": ["meridian-slab-works"],
+    "mesh": "infantry"
   },
   {
     "id": "meridian-bulwark-tank",
@@ -162,7 +170,8 @@
       "cooldown": 36,
       "targets": ["ground", "structure"]
     },
-    "producedBy": ["meridian-slab-works"]
+    "producedBy": ["meridian-slab-works"],
+    "mesh": "tank"
   },
   {
     "id": "tessarine-ridge-skiff",
@@ -181,7 +190,8 @@
       "cooldown": 8,
       "targets": ["ground", "structure"]
     },
-    "producedBy": ["tessarine-caravan-post"]
+    "producedBy": ["tessarine-caravan-post"],
+    "mesh": "buggy"
   },
   {
     "id": "tessarine-gale-marksman",
@@ -200,6 +210,7 @@
       "cooldown": 20,
       "targets": ["ground", "structure"]
     },
-    "producedBy": ["tessarine-caravan-post"]
+    "producedBy": ["tessarine-caravan-post"],
+    "mesh": "infantry"
   }
 ]

@@ -8,10 +8,10 @@ import {
   type EntityLayer,
   type RenderEntities,
 } from "../../../src/render/entityLayer";
-import type { MeshKind } from "../../../src/render/meshes";
+import { entityShape, type EntityShape } from "../../../src/render/entityShape";
+import { SHAPES_BY_INDEX } from "./kindShapes";
 
-const KINDS: readonly MeshKind[] = ["infantry", "tank", "refinery"];
-const kindOf = (index: number): MeshKind => KINDS[index] ?? "infantry";
+const shapeOf = (index: number): EntityShape => SHAPES_BY_INDEX[index] ?? entityShape("infantry");
 export const COLOR_STRIDE = 4;
 const MATRIX_STRIDE = 16;
 const TRANSLATION_OFFSET = 12;
@@ -27,7 +27,7 @@ function makeScene(): Scene {
 
 export function setup(): { scene: Scene; layer: EntityLayer } {
   const scene = makeScene();
-  const layer = createEntityLayer(scene, kindOf);
+  const layer = createEntityLayer(scene);
   layers.push(layer);
   return { scene, layer };
 }
@@ -40,7 +40,7 @@ export function entities(
     x: rows.map((r) => r[1]),
     y: rows.map((r) => r[2]),
     owner: rows.map((r) => r[3]),
-    kind: rows.map((r) => r[4]),
+    shape: rows.map((r) => shapeOf(r[4])),
     moving: rows.map((r) => r[5]),
   };
 }

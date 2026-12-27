@@ -21,6 +21,7 @@
  */
 import { z } from "zod";
 import { expandRows } from "./mapRows";
+import { STRUCTURE_MESH_KINDS, UNIT_MESH_KINDS } from "./meshKinds";
 import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
 import {
   MAX_BUILD_TIME,
@@ -131,6 +132,7 @@ export const StructureDefSchema = z.strictObject({
   produces: idList,
   weapon: WeaponDefSchema.optional(),
   factionOnly: DefIdSchema.optional(),
+  mesh: z.enum(STRUCTURE_MESH_KINDS).optional(),
 });
 
 const WyrmBehaviorSchema = z.strictObject({
@@ -157,6 +159,7 @@ const UnitObjectSchema = z.strictObject({
   lift: z.strictObject({ capacity: positive }).optional(),
   wyrm: WyrmBehaviorSchema.optional(),
   producedBy: idList,
+  mesh: z.enum(UNIT_MESH_KINDS).optional(),
 });
 
 export const UnitDefSchema = UnitObjectSchema.refine(
