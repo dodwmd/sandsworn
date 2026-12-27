@@ -68,6 +68,13 @@ describe("snapshot hud", () => {
     });
   });
 
+  it("reports full progress for an item with no build time", () => {
+    const sim = withYard();
+    queueStructure(sim, "yard");
+    const [entry] = buildSnapshot(sim, [], 0).message.hud.queue;
+    expect(entry.progress).toBe(1);
+  });
+
   it("omits items whose producer has died before the sweep refunds them", () => {
     const { sim, works } = withWorks();
     queueUnit(sim, works, "hauler");
