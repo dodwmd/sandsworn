@@ -27,14 +27,25 @@ export function wallsWithGap(columns: readonly number[], below: number): Tile[] 
   return walls;
 }
 
+function openSpawnTiles(walls: readonly Tile[], count: number): Tile[] {
+  const covered = new Set(
+    walls.flatMap(([x, y]) => [`${x},${y}`, `${x + 1},${y}`, `${x},${y + 1}`, `${x + 1},${y + 1}`]),
+  );
+  const tiles: Tile[] = [];
+  for (let y = 34; tiles.length < count; y += 2) {
+    for (let x = 1; x < 39 && tiles.length < count; x += 2) {
+      if (!covered.has(`${x},${y}`)) tiles.push([x, y]);
+    }
+  }
+  return tiles;
+}
+
 export function crowd(count: number, speed: number, walls: readonly Tile[] = []): Sim {
   const sim = makeEconomySim({ harvesterSpeed: speed, size: 40 });
   spawnAt(sim, REFINERY_DEF, 0, [18, 18]);
   for (const [x, y] of FIELD) sim.world.grid.setGlint(x, y, 100000);
   for (const wall of walls) spawnAt(sim, TURRET_DEF, 0, wall);
-  const ids = Array.from({ length: count }, (_, i) =>
-    spawnAt(sim, HARVESTER_DEF, 0, [1 + (i % 19) * 2, 34 + Math.floor(i / 19) * 2]),
-  );
+  const ids = openSpawnTiles(walls, count).map((tile) => spawnAt(sim, HARVESTER_DEF, 0, tile));
   sim.submit(harvestCommand(ids, 10, 18), 0);
   return sim;
 }

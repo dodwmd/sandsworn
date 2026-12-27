@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ONE } from "../../src/sim/fixed";
 import { Order } from "../../src/sim/orderState";
 import {
   IMMOBILE_UNIT_DEF,
@@ -159,4 +160,40 @@ describe("deadlock breaking", () => {
     expect(ring.orders()).toEqual(Array<number>(34).fill(Order.Idle));
     expect(ring.tiles()).toEqual(ring.start);
   });
+
+  it.each([
+    [2, 2, 2],
+    [3, 3, 3],
+    [3, 4, 5],
+    [5, 5, 3],
+    [9, 9, 5],
+  ])(
+    "moves no unit more than a tile in a tick in a %ix%i ring with %i-step paths",
+    (w, h, laps) => {
+      const corners = perimeter(w, h);
+      const sim = makeSim(ONE / 4, 12);
+      const ids = corners.map(([x, y]) => unit(sim, x, y));
+      ids.forEach((id, index) => {
+        const steps = Array.from({ length: laps }, (_, lap) => {
+          const [x, y] = corners[(index + lap + 1) % corners.length];
+          return { x, y };
+        });
+        sendAlong(sim, id, steps);
+      });
+      const { store } = sim.world;
+      let longest = 0;
+      for (let tick = 0; tick < 200; tick++) {
+        const before = ids.map((id) => [store.x[id], store.y[id]]);
+        sim.step();
+        ids.forEach((id, index) => {
+          const jump = Math.max(
+            Math.abs(store.x[id] - before[index][0]),
+            Math.abs(store.y[id] - before[index][1]),
+          );
+          longest = Math.max(longest, jump);
+        });
+      }
+      expect(longest).toBeLessThanOrEqual(ONE);
+    },
+  );
 });
