@@ -3,6 +3,7 @@ import type { SnapshotMessage } from "../../src/game/protocol";
 import { SnapshotBuffer } from "../../src/game/interp";
 import { snapshotToRenderEntities } from "../../src/game/snapshotRender";
 import { NEUTRAL_COLOR, ownerColor } from "../../src/render/meshes";
+import { shapeByKind, SHAPES_BY_INDEX } from "./support/kindShapes";
 import {
   byName,
   COLOR_STRIDE,
@@ -50,7 +51,7 @@ function colorAt(slot: number, owners: readonly number[]): number[] {
 function render(snapshot: SnapshotMessage): ReturnType<typeof snapshotToRenderEntities> {
   const buffer = new SnapshotBuffer();
   buffer.push(snapshot);
-  return snapshotToRenderEntities(snapshot, buffer.view(1));
+  return snapshotToRenderEntities(snapshot, buffer.view(1), shapeByKind);
 }
 
 const fround = (rgb: readonly number[]): number[] => rgb.map((v) => Math.fround(v));
@@ -74,8 +75,31 @@ describe("snapshotToRenderEntities", () => {
     expect(rows.id).toEqual([10, 11, 12, 13]);
     expect(rows.x).toEqual(X_OF_ROW);
     expect(rows.y).toEqual(Y_OF_ROW);
-    expect(rows.kind).toEqual([0, 1, 2, 0]);
+    expect(rows.shape).toEqual([0, 1, 2, 0].map((kind) => SHAPES_BY_INDEX[kind]));
     expect(rows.moving).toEqual([false, false, false, false]);
+  });
+
+  it("resolves each shape from the def and wire kind columns", () => {
+    const base = snapshotOf([0, 0]);
+    const snapshot: SnapshotMessage = {
+      ...base,
+      entities: {
+        ...base.entities,
+        def: Uint16Array.from([7, 3]),
+        kind: Uint8Array.from([2, 1]),
+      },
+    };
+    const calls: number[][] = [];
+    const buffer = new SnapshotBuffer();
+    buffer.push(snapshot);
+    snapshotToRenderEntities(snapshot, buffer.view(1), (def, kind) => {
+      calls.push([def, kind]);
+      return SHAPES_BY_INDEX[0];
+    });
+    expect(calls).toEqual([
+      [7, 2],
+      [3, 1],
+    ]);
   });
 
   it("takes positions and moving flags from the frame view by entity id", () => {
@@ -93,7 +117,7 @@ describe("snapshotToRenderEntities", () => {
     const buffer = new SnapshotBuffer();
     buffer.push(first);
     buffer.push(second);
-    const rows = snapshotToRenderEntities(second, buffer.view(0.5));
+    const rows = snapshotToRenderEntities(second, buffer.view(0.5), shapeByKind);
     expect(rows.x).toEqual([2.5, 2.25, -3.75]);
     expect(rows.y).toEqual([2.25, 4.75, -6.5]);
     expect(rows.moving).toEqual([true, true, false]);
@@ -102,7 +126,7 @@ describe("snapshotToRenderEntities", () => {
   it("rejects a frame view that lacks an entity of the snapshot", () => {
     const snapshot = snapshotOf([1]);
     expect(() =>
-      snapshotToRenderEntities(snapshot, { positions: new Map(), moving: new Set() }),
+      snapshotToRenderEntities(snapshot, { positions: new Map(), moving: new Set() }, shapeByKind),
     ).toThrow(/entity 10 is in the snapshot/);
   });
 });

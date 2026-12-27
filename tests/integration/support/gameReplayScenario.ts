@@ -7,10 +7,12 @@ import { installGameSystems } from "../../../src/sim/gameSystems";
 import { Sim } from "../../../src/sim/tick";
 import { createWorld, type Player, type SimEvent } from "../../../src/sim/world";
 import { requireLevel, spawnShipped } from "../../unit/support/shippedData";
+import { withWarningRange } from "../../unit/support/warningScenario";
 
 export const GAME_TICKS = 60;
 const SIZE = 32;
 const WILD = -1;
+const WARNING_RANGE = 12_000;
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
@@ -35,7 +37,7 @@ export interface GameRun {
 export function buildGameSim(seed: number): Sim {
   const world = createWorld({ width: SIZE, height: SIZE, seed, players });
   const sim = new Sim(world);
-  installGameSystems(sim, data, requireLevel(data, "level-01"));
+  installGameSystems(sim, data, withWarningRange(requireLevel(data, "level-01"), WARNING_RANGE));
   spawnShipped(sim, defs, "infantry", { owner: 0, x: 3, y: 3 });
   spawnShipped(sim, defs, "infantry", { owner: 0, x: 4, y: 3 });
   spawnShipped(sim, defs, "power", { owner: 0, x: 2, y: 8 });

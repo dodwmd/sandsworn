@@ -142,8 +142,8 @@ describe("installGameSystems", () => {
   });
 
   it.each([
-    ["warns for an asset just inside the 12-tile range of level-01", 9, 1],
-    ["stays silent for an asset just outside the 12-tile range of level-01", 8, 0],
+    ["warns for an asset just inside the 20-tile range of level-01", 1, 1],
+    ["stays silent for an asset just outside the 20-tile range of level-01", 0, 0],
   ])("%s", (_label, assetX, expected) => {
     expect(warningsForAssetAt(newSim(), assetX)).toBe(expected);
   });
