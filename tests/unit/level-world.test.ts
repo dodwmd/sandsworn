@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LevelDef } from "../../src/data/schema";
-import { EntityKind } from "../../src/sim/defs";
+import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { fromInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
 import { createLevelWorld } from "../../src/sim/levelWorld";
@@ -86,7 +86,9 @@ describe("createLevelWorld rejections", () => {
 
   it("rejects a yard that is not on a slab", () => {
     const level = { ...asymmetricLevel, startingSlabs: [asymmetricLevel.startingSlabs[0]] };
-    expect(() => build(HOUSES, 1, level)).toThrow("yard of 'meridian' cannot be placed at 15,9");
+    expect(() => build(HOUSES, 1, level)).toThrow(
+      "yard of 'meridian' cannot be placed at 15,9 (noSlab)",
+    );
   });
 
   it("rejects a slab that is off the map", () => {
@@ -127,7 +129,9 @@ describe("createLevelWorld further rejections and accepts", () => {
       enemy: { ...asymmetricLevel.enemy, start: { x: 4, y: 6 } },
       startingSlabs: [{ x: 2, y: 4, w: 5, h: 6 }],
     };
-    expect(() => build(HOUSES, 1, level)).toThrow("yard of 'meridian' cannot be placed at 4,6");
+    expect(() => build(HOUSES, 1, level)).toThrow(
+      "yard of 'meridian' cannot be placed at 4,6 (occupied)",
+    );
   });
 
   it("rejects a house with no yard", () => {
@@ -142,18 +146,14 @@ describe("createLevelWorld further rejections and accepts", () => {
     ).toThrow("faction 'meridian' has no yard");
   });
 
-  it("finds the yard when the house lists other structures before it", () => {
-    const meridian = data.factions.get("meridian");
-    if (!meridian) throw new Error("meridian missing");
-    const reversed = [...meridian.structures].reverse();
-    const reordered = {
-      ...data,
-      factions: new Map(data.factions).set("meridian", { ...meridian, structures: reversed }),
-    };
+  it("finds the yard when other structures of the house precede it in the data", () => {
+    const yardLast = new Map([...data.structures].reverse());
+    const reordered = { ...data, structures: yardLast };
     const world = createLevelWorld(reordered, asymmetricLevel, { seed: 1, factions: HOUSES });
+    const reorderedDefs = createDefLookup(reordered);
     const [id] = entitiesOf(world, 1);
-    expect(reversed[0]).not.toBe(yardIdOf("meridian"));
-    expect(world.store.def[id]).toBe(defs.structure(yardIdOf("meridian"))?.index);
+    expect([...yardLast.keys()].indexOf("yard")).toBeGreaterThan(0);
+    expect(world.store.def[id]).toBe(reorderedDefs.structure(yardIdOf("meridian"))?.index);
   });
 
   it("rejects the same house in both seats when the level says opposite", () => {

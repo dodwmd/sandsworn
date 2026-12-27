@@ -58,6 +58,6 @@ describe("trySpawnStructure", () => {
     for (let i = 0; i < ENTITY_CAPACITY; i++) {
       spawnEntity(world, { def: 0, kind: EntityKind.unit, owner: 0, x: 0, y: 0, hp: 1 });
     }
-    expect(spawnAt(world, 4, 3)).toEqual({ ok: false, reason: "noRoom", tiles: [] });
+    expect(spawnAt(world, 4, 3)).toEqual({ ok: false, reason: "noRoom" });
   });
 });
