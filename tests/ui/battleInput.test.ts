@@ -171,6 +171,7 @@ describe("orders", () => {
     drag([80, 60], [150, 220]);
     alive.delete(3);
     mouse(canvas, "contextmenu", [355, 247], { button: 2 });
+    expect(input.selection()).toEqual([7]);
     expect(submit).toHaveBeenCalledWith([{ type: "move", unitIds: [7], x: 35, y: 24 }]);
   });
 });
@@ -180,6 +181,13 @@ describe("stop hotkey", () => {
     drag([80, 60], [150, 220]);
     press("KeyX");
     expect(submit).toHaveBeenCalledWith([{ type: "stop", unitIds: [3, 7] }]);
+  });
+
+  it("X skips units that no longer exist", () => {
+    drag([80, 60], [150, 220]);
+    alive.delete(3);
+    press("KeyX");
+    expect(submit).toHaveBeenCalledWith([{ type: "stop", unitIds: [7] }]);
   });
 
   it("X without a selection sends nothing", () => {

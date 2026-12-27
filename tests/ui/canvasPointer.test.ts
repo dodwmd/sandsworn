@@ -73,6 +73,14 @@ describe("canvas pointer", () => {
     expect(select).not.toHaveBeenCalled();
   });
 
+  it("ignores the release of another button during a drag", () => {
+    mouse(canvas, "mousedown", [5, 6]);
+    mouse(window, "mouseup", [50, 60], { button: 2 });
+    expect(select).not.toHaveBeenCalled();
+    mouse(window, "mouseup", [50, 60]);
+    expect(select).toHaveBeenCalledTimes(1);
+  });
+
   it("does not select twice for one press", () => {
     mouse(canvas, "mousedown", [5, 6]);
     mouse(window, "mouseup", [50, 60]);

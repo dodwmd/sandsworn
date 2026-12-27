@@ -47,6 +47,14 @@ describe("hotkeys", () => {
     expect(stop).not.toHaveBeenCalled();
   });
 
+  it("ignores presses typed into a text area", () => {
+    bind();
+    const area = document.createElement("textarea");
+    document.body.append(area);
+    area.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyX", bubbles: true }));
+    expect(stop).not.toHaveBeenCalled();
+  });
+
   it("stops listening after dispose", () => {
     bind();
     dispose();

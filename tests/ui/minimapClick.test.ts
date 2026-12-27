@@ -48,6 +48,12 @@ describe("minimap click", () => {
     expect(onCell).not.toHaveBeenCalled();
   });
 
+  it("ignores clicks when only the width or only the height is zero", () => {
+    mouse(bind(0, 32), "mousedown", [6, 4]);
+    mouse(bind(48, 0), "mousedown", [6, 4]);
+    expect(onCell).not.toHaveBeenCalled();
+  });
+
   it("stops after dispose", () => {
     const element = bind(48, 32);
     dispose();
