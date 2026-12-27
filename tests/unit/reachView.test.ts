@@ -24,10 +24,10 @@ const POCKET_WALL: Tile[] = [
   [5, 7],
 ];
 
-function viewOf(sim: Sim): ReachView {
+function viewOf(sim: Sim, isFlier: (def: number) => boolean = NO_FLIERS): ReachView {
   return new ReachView(sim.world, {
     footprints: footprintTable(TABLES, createDefLookup(TABLES)),
-    isFlier: NO_FLIERS,
+    isFlier,
   });
 }
 
@@ -194,5 +194,22 @@ describe("ReachView with the mover's blockers", () => {
     const gate = spawnAt(sim, HARVESTER_DEF, 0, [10, 9]);
     sim.world.store.state[gate] = state;
     expect(reach(sim, id, [10, 10], "now")).toBe(open);
+  });
+
+  it("does not let a structure with a waiting state value open its own tiles", () => {
+    const sim = makeEconomySim({ movement: false });
+    const id = spawnAt(sim, HARVESTER_DEF, 0, [2, 6]);
+    const turret = spawnAt(sim, TURRET_DEF, 0, [9, 9]);
+    sim.world.store.state[turret] = HarvestState.Waiting;
+    expect(reach(sim, id, [9, 9], "now")).toBe(false);
+  });
+
+  it("lets a flier stand over a tile without blocking it", () => {
+    const sim = makeEconomySim({ movement: false });
+    const id = spawnAt(sim, HARVESTER_DEF, 0, [2, 6]);
+    sealedByTanks(sim, [10, 10]);
+    expect(viewOf(sim).canReach(id, [point([10, 10])], "now")).toBe(false);
+    const isTank = (def: number): boolean => def === TANK_DEF;
+    expect(viewOf(sim, isTank).canReach(id, [point([10, 10])], "now")).toBe(true);
   });
 });

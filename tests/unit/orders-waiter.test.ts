@@ -64,4 +64,43 @@ describe("a waiting unit is passed, never a wall", () => {
     expect(walkers.every((id) => tile(sim, id)[0] > 4)).toBe(true);
     expect(tile(sim, waiter)[0]).toBeLessThan(4);
   });
+
+  it("advances the walker one tile for each exchange and never sends it back", () => {
+    const sim = makeSim(undefined, 10);
+    corridor(sim);
+    waiterIn(sim, 4, HarvestState.Waiting);
+    const walker = unit(sim, 3, 5);
+    order(sim, { type: "move", unitIds: [walker], x: 8, y: 5 });
+    let previous = 3;
+    for (let tick = 0; tick < 40; tick++) {
+      sim.step();
+      const [x] = tile(sim, walker);
+      expect(x).toBeGreaterThanOrEqual(previous);
+      previous = x;
+    }
+    expect(previous).toBe(8);
+  });
+
+  it("exchanges a waiter with only one of two units that reach it in the same tick", () => {
+    const sim = makeSim(ONE / 2, 10);
+    corridor(sim);
+    const waiter = waiterIn(sim, 4, HarvestState.Waiting);
+    const east = unit(sim, 3, 5);
+    const west = unit(sim, 5, 5);
+    order(sim, { type: "move", unitIds: [east], x: 8, y: 5 });
+    order(sim, { type: "move", unitIds: [west], x: 1, y: 5 });
+    const { store } = sim.world;
+    const ids = [waiter, east, west];
+    let longest = 0;
+    for (let tick = 0; tick < 80; tick++) {
+      const before = ids.map((id) => store.x[id]);
+      sim.step();
+      ids.forEach((id, index) => {
+        longest = Math.max(longest, Math.abs(store.x[id] - before[index]));
+      });
+    }
+    expect(longest).toBeLessThanOrEqual(ONE);
+    expect(tile(sim, east)[0]).toBe(8);
+    expect(tile(sim, west)[0]).toBe(1);
+  });
 });
