@@ -15,6 +15,6 @@ describe("replay determinism of the shipped level-01 through createSimFromLevel"
   });
 
   it("matches the pinned golden hashes", () => {
-    expect(run.hashes).toEqual(["24593ac8", "36dfd5e5", "c3d06a36", "568516df"]);
+    expect(run.hashes).toEqual(["c85d78cc", "24af4579", "680f32da", "80e2fd53"]);
   });
 });

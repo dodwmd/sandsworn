@@ -1,5 +1,6 @@
 import { defsInIndexOrder, type OrderedDef } from "./defs";
 import { ONE } from "./fixed";
+import { isFlierClass } from "./fliers";
 
 const THOUSANDTHS_PER_TILE = 1000;
 
@@ -55,7 +56,7 @@ function paramsOf(wyrm: NonNullable<WyrmDefSource["wyrm"]>): WyrmParams {
 function entryOf(entry: OrderedDef<unknown, WyrmDefSource>): WyrmEntry {
   if (entry.kind !== "unit") return { params: null, prey: false };
   const params = entry.def.wyrm ? paramsOf(entry.def.wyrm) : null;
-  return { params, prey: params === null && entry.def.class !== "air" };
+  return { params, prey: params === null && !isFlierClass(entry.def.class) };
 }
 
 export function wyrmTable({ structures, units }: WyrmSource): WyrmTable {

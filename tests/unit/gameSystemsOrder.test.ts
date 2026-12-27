@@ -24,6 +24,8 @@ async function recording(
 }
 
 vi.mock("../../src/sim/movement", (load) => recording(load, "installMovement"));
+vi.mock("../../src/sim/flight", (load) => recording(load, "installFlight"));
+vi.mock("../../src/sim/lifter", (load) => recording(load, "installLifter"));
 vi.mock("../../src/sim/vibrationEmitter", (load) => recording(load, "installVibration"));
 vi.mock("../../src/sim/wyrm", (load) => recording(load, "installWyrms"));
 vi.mock("../../src/sim/combat", (load) => recording(load, "installCombat"));
@@ -33,7 +35,7 @@ vi.mock("../../src/sim/stormSystem", (load) => recording(load, "installStorm"));
 vi.mock("../../src/sim/fogSystem", (load) => recording(load, "installFog"));
 
 describe("installGameSystems order", () => {
-  it("installs movement, vibration, wyrms, combat, victory, production, storm, then the fog layer", () => {
+  it("installs movement, flight, lifter, vibration, wyrms, combat, victory, production, storm, then the fog layer", () => {
     const data = loadGameData(rawGameContent);
     const players = [
       { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
@@ -42,6 +44,8 @@ describe("installGameSystems order", () => {
     installGameSystems(sim, data, requireLevel(data, "level-01"));
     expect(installed).toEqual([
       "installMovement",
+      "installFlight",
+      "installLifter",
       "installVibration",
       "installWyrms",
       "installCombat",

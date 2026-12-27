@@ -4,6 +4,7 @@ import units from "../../src/data/units.json";
 import { UnitDefSchema } from "../../src/data/schema";
 import { defsInIndexOrder } from "../../src/sim/defs";
 import { ONE, fromInt } from "../../src/sim/fixed";
+import { NO_FLIERS } from "./support/noFliers";
 import { installMovement } from "../../src/sim/movement";
 import { Sim } from "../../src/sim/tick";
 import { createWorld } from "../../src/sim/world";
@@ -132,7 +133,7 @@ describe("installWyrms", () => {
 
   it("runs beside the movement system without being moved by it", () => {
     const sim = new Sim(createWorld({ width: SIZE, height: SIZE, seed: 1, players: [] }));
-    installMovement(sim, new Int32Array(wyrmTable(source).length), []);
+    installMovement(sim, new Int32Array(wyrmTable(source).length), [], NO_FLIERS);
     const { vibration } = sim.world;
     installWyrms(sim, wyrmTable(source), WARNING_RANGE);
     const id = spawnWyrm(sim, 2, 6);

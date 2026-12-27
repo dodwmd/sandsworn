@@ -41,11 +41,19 @@ export function footprintAt(table: readonly Footprint[], def: number): Footprint
   return table[def];
 }
 
+export function tableFootprint(
+  store: EntityStore,
+  table: readonly Footprint[],
+  id: number,
+): Footprint {
+  return store.kind[id] === EntityKind.structure
+    ? footprintAt(table, store.def[id])
+    : UNIT_FOOTPRINT;
+}
+
 export function tilesOfEntity(world: World, table: readonly Footprint[], id: number): Point[] {
   const { store, grid } = world;
-  const size =
-    store.kind[id] === EntityKind.structure ? footprintAt(table, store.def[id]) : UNIT_FOOTPRINT;
-  return footprintTiles(grid, store, id, size);
+  return footprintTiles(grid, store, id, tableFootprint(store, table, id));
 }
 
 export function footprintTiles(
