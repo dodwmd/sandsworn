@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSnapshot } from "../../src/worker/snapshotMessage";
+import { despawnEntity } from "../../src/sim/world";
 import { SimHost } from "../../src/worker/host";
 import {
   addSlab,
@@ -65,6 +66,13 @@ describe("snapshot hud", () => {
       producer: works,
       def: DEFS.unit("hauler")?.index,
     });
+  });
+
+  it("omits items whose producer has died before the sweep refunds them", () => {
+    const { sim, works } = withWorks();
+    queueUnit(sim, works, "hauler");
+    despawnEntity(sim.world, works);
+    expect(buildSnapshot(sim, [], 0).message.hud.queue).toEqual([]);
   });
 
   it("never leaks the opponent's supplies, power or queue", () => {
