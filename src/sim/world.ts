@@ -1,4 +1,6 @@
+import { createBattleState, noteStructureOwner, type BattleState } from "./battle";
 import type { RejectReason } from "./commands";
+import { EntityKind } from "./defs";
 import { EntityStore } from "./entities";
 import { PathStore } from "./pathStore";
 import { createProductionState, type ProductionState } from "./production-state";
@@ -55,6 +57,7 @@ export interface World {
   events: SimEvent[];
   production: ProductionState;
   vibration: Vibration;
+  battle: BattleState;
 }
 
 function applyTiles(grid: Grid, tiles: readonly Terrain[]): void {
@@ -79,6 +82,7 @@ export function createWorld(init: WorldInit): World {
     events: [],
     production: createProductionState(),
     vibration: new Vibration(init.width, init.height),
+    battle: createBattleState(init.players.length),
   };
 }
 
@@ -90,6 +94,7 @@ export function spawnEntity(world: World, spawn: EntitySpawn): number {
   world.store.x[id] = spawn.x;
   world.store.y[id] = spawn.y;
   world.store.hp[id] = spawn.hp;
+  if (spawn.kind === EntityKind.structure) noteStructureOwner(world.battle, spawn.owner);
   return id;
 }
 

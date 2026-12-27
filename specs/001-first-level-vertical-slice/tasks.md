@@ -41,14 +41,14 @@
 - [x] T024 [P] [US1] Author `src/data/structures.json`, `src/data/units.json` (infantry, scout buggy, medium tank, artillery, harvester, lifter, sandwyrm) for both factions
 - [ ] T025 [P] [US1] Failing economy tests (mine, capacity, unload→credits, depletion, loaded loss) `tests/unit/economy.test.ts`
 - [x] T026 [P] [US1] Failing production+power tests (queue, progress, pause, low power slows, prerequisites, cancel) `tests/unit/production.test.ts`
-- [ ] T027 [P] [US1] Failing combat tests (range, cooldown, damage types, rock-paper-scissors from data) `tests/unit/combat.test.ts`
+- [x] T027 [P] [US1] Failing combat tests (range, cooldown, damage types, rock-paper-scissors from data) `tests/unit/combat.test.ts`
 - [x] T028 [P] [US1] Failing movement/orders tests (move, attack, attack-move, stop, hold, avoidance) `tests/unit/orders.test.ts`
-- [ ] T029 [P] [US1] Failing victory/defeat tests `tests/unit/victory.test.ts`
+- [x] T029 [P] [US1] Failing victory/defeat tests `tests/unit/victory.test.ts`
 - [x] T030 [US1] Implement `src/sim/orders.ts`, `avoidance.ts` (with `movement.ts`, `goals.ts`, `deadlock.ts`, `orderState.ts`, `pathStore.ts`, `unitSpeeds.ts`, `footprints.ts`)
 - [ ] T031 [US1] Implement `src/sim/economy.ts`
 - [x] T032 [US1] Implement `src/sim/production.ts`, `power.ts` (cite data-model.md `StructureDef.power`, `UnitDef.producedBy`)
-- [ ] T033 [US1] Implement `src/sim/combat.ts`
-- [ ] T034 [US1] Implement `src/sim/victory.ts`
+- [x] T033 [US1] Implement `src/sim/combat.ts` (with `combatTable.ts`, `combatReach.ts`, `battle.ts`; damage rounding in `damage.ts`, issue #24; attack pursuit tracked in #196)
+- [x] T034 [US1] Implement `src/sim/victory.ts` (issue #24)
 - [x] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start)
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
 - [x] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`

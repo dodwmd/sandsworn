@@ -6,7 +6,10 @@ import type { WeaponDef } from "../../../src/data/schema";
 import { installCombat } from "../../../src/sim/combat";
 import { combatTable } from "../../../src/sim/combatTable";
 import { createDefLookup } from "../../../src/sim/defs";
+import { footprintTable } from "../../../src/sim/footprints";
+import { installMovement } from "../../../src/sim/movement";
 import { Sim } from "../../../src/sim/tick";
+import { defSpeedTable } from "../../../src/sim/unitSpeeds";
 import { installVictory } from "../../../src/sim/victory";
 import { createWorld, type Player, type SimEvent } from "../../../src/sim/world";
 import { spawnShipped } from "./shippedData";
@@ -36,6 +39,7 @@ export interface CombatRig {
 
 export function combatRig(gameData: GameData = data): CombatRig {
   const sim = new Sim(createWorld({ width: 32, height: 32, seed: 7, players: PLAYERS }));
+  installMovement(sim, defSpeedTable(gameData, defs), footprintTable(gameData, defs));
   installCombat(sim, combatTable(gameData, multipliers));
   installVictory(sim);
   return {

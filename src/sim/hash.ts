@@ -1,3 +1,4 @@
+import type { BattleState } from "./battle";
 import type { EntityStore } from "./entities";
 import { Fnv1a } from "./fnv1a";
 import type { PathStore } from "./pathStore";
@@ -103,6 +104,11 @@ function mixVibration(hash: Fnv1a, vibration: Vibration): void {
   mixColumn(hash, vibration.cells, vibration.cells.length);
 }
 
+function mixBattle(hash: Fnv1a, battle: BattleState): void {
+  hash.int(battle.outcome);
+  mixColumn(hash, battle.seen, battle.seen.length);
+}
+
 export function hashWorld(world: World): string {
   const hash = new Fnv1a();
   hash.int(world.tick);
@@ -114,5 +120,6 @@ export function hashWorld(world: World): string {
   mixPaths(hash, world.paths, world.store.highWater);
   mixProduction(hash, world.production);
   mixVibration(hash, world.vibration);
+  mixBattle(hash, world.battle);
   return hash.digest();
 }

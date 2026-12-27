@@ -17,15 +17,16 @@ function newSim(gameData: GameData = data): Sim {
   return sim;
 }
 
-function place(sim: Sim, id: string, owner: number, x: number, y: number): number {
-  return spawnShipped(sim, defs, id, { owner, x, y });
+function placer(sim: Sim): (id: string, owner: number, x: number, y: number) => number {
+  return (id, owner, x, y) => spawnShipped(sim, defs, id, { owner, x, y });
 }
 
 describe("combat in the canonical system order", () => {
   it("fires a unit that movement brings into range on the same tick (combat after movement)", () => {
     const sim = newSim(withWeapon("infantry", { range: 3480 }));
-    const walker = place(sim, "infantry", 0, 5, 5);
-    const enemy = place(sim, "infantry", 1, 9, 5);
+    const place = placer(sim);
+    const walker = place("infantry", 0, 5, 5);
+    const enemy = place("infantry", 1, 9, 5);
     sim.submit({ type: "attackMove", unitIds: [walker], x: 7, y: 5 }, 0);
     sim.step();
     expect(sim.world.store.hp[enemy]).toBe(80 - 7);
@@ -33,10 +34,11 @@ describe("combat in the canonical system order", () => {
 
   it("does not fire a unit a wyrm devoured this tick (combat after wyrms)", () => {
     const sim = newSim();
-    const wyrm = place(sim, "sandwyrm", 0, 10, 10);
+    const place = placer(sim);
+    const wyrm = place("sandwyrm", 0, 10, 10);
     sim.world.store.owner[wyrm] = -1;
-    const prey = place(sim, "infantry", 0, 10, 11);
-    const enemy = place(sim, "infantry", 1, 13, 11);
+    const prey = place("infantry", 0, 10, 11);
+    const enemy = place("infantry", 1, 13, 11);
     const events = sim.step();
     expect(events).toContainEqual({ type: "unitDevoured", id: prey });
     expect(sim.world.store.hp[enemy]).toBe(80);
@@ -44,10 +46,11 @@ describe("combat in the canonical system order", () => {
 
   it("emits victory on the tick of the last kill (victory after combat)", () => {
     const sim = newSim();
-    place(sim, "yard", 0, 20, 22);
-    const yard = place(sim, "yard", 1, 10, 8);
+    const place = placer(sim);
+    place("yard", 0, 20, 22);
+    const yard = place("yard", 1, 10, 8);
     sim.world.store.hp[yard] = 1;
-    place(sim, "infantry", 0, 6, 9);
+    place("infantry", 0, 6, 9);
     expect(sim.step()).toContainEqual({ type: "victory", player: 0 });
   });
 });

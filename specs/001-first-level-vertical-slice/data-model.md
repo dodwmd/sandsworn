@@ -14,7 +14,8 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
 
 ## Runtime state (sim; stored as flat typed arrays, fixed-point ints)
 
-- **World**: `tick`, `rngState`, `grid` (tiles), `store` (EntityStore: entities and id allocation), `players[]`, `events[]`, `production`.
+- **World**: `tick`, `rngState`, `grid` (tiles), `store` (EntityStore: entities and id allocation), `players[]`, `events[]`, `production`, `vibration`, `battle`.
+- **World.battle**: `outcome` (`Running|Victory|Defeat`, terminal once left) and `seen` (one byte per player, set when a structure first spawns for it); both are in `hashWorld`. Player ids are their index in `players`.
 - **World.production**: `items[]` (queue items in queue order), `nextItemId`, `rally` (map of producer entity id to a tile and the producer's generation). An item holds `id`, `player`, `producerId` (an entity id, or -1 for the player's structure queue), `producerGen` (the producer's `store.gen` when queued), `index` (a `def` index), `cost`, `total`, `hp`, `buildSpeed`, `progress`, `spent`, `ready`. An item or rally point whose producer is dead or has a different generation is orphaned: each tick it is dropped and the amount spent is refunded (clamped to the supply ceiling). Hashing `production` (items in array order, `nextItemId`, rally sorted by producer id, never map order) is part of the world hash (`hashWorld`).
 - **Tile**: `terrain` (`sand|rock|glint`), `glint` amount, `slab: boolean`, `occupant?`.
 - **Map orientation (north-up)**: north is the top of the screen in every view. Cell column `x` grows east (right) and row `y` grows south (down); row 0 is the northern edge. Render maps cell `(x, y)` to world `(x, z = y)` in a right-handed scene whose default camera looks toward -z, so W pans toward row 0. The minimap draws row `y` at pixel row `y`, and the storm compass names the side a front approaches from (`unitDirection` `y > 0` travels south and is announced from `N`). Pinned by `tests/unit/northConvention.test.ts` (issue #94).
@@ -39,4 +40,4 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
 - Production item: `queued -> building -> ready (-> placed | spawned)`; pauses if supplies < remaining cost step. A unit item stays `ready` while no free cell or entity slot exists. Orphaned items (producer dead or replaced) are refunded and dropped.
 - Wyrm: `roam -> hunt -> surface -> submerge -> roam`.
 - Unit: `idle <-> moving <-> attacking`; harvester: `idle -> toGlint -> mining -> toRefinery -> unloading`.
-- Battle: `running -> victory | defeat` (terminal).
+- Battle: `running -> victory | defeat` (terminal). Damage dealt is `max(1, floor(weapon.damage x multiplier / 1000))` (0 for a zero multiplier); see contracts/sim-api.md for combat rules.

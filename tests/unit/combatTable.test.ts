@@ -67,6 +67,8 @@ describe("combatTable", () => {
     const longer = combatTable(withWeapon("infantry", { range: 4500 }), multipliers);
     expect(table.range[infantry]).toBe(4 * ONE);
     expect(longer.range[infantry]).toBe(4 * ONE + ONE / 2);
+    const fractional = combatTable(withWeapon("infantry", { range: 4501 }), multipliers);
+    expect(fractional.range[infantry]).toBe(294977);
     expect(table.cooldown[infantry]).toBe(12);
     expect(table.cooldown[unitIndex("harvester")]).toBe(0);
   });
