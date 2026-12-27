@@ -18,7 +18,9 @@ const OWNER_COLORS: readonly Rgb[] = [
 ];
 const VIEWER_SEAT = 0;
 
-function minimapEntities(snapshot: SnapshotMessage): { cellX: number; cellY: number; owner: number }[] {
+function minimapEntities(
+  snapshot: SnapshotMessage,
+): { cellX: number; cellY: number; owner: number }[] {
   const { id, x, y, owner } = snapshot.entities;
   return Array.from(id, (_, row) => ({
     cellX: Math.floor(x[row]),

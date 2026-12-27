@@ -139,7 +139,7 @@ describe("createBattleHost", () => {
     const host = createBattleHost({
       engine: harness.engine,
       canvas: document.createElement("canvas"),
-    root: document.createElement("div"),
+      root: document.createElement("div"),
       data,
       createTransport: () => {
         const transport = workers.create();

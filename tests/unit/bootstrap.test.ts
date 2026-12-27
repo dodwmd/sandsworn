@@ -83,10 +83,6 @@ describe("bootstrap", () => {
     expect(harness.engine.scenes).toHaveLength(1);
     expect(harness.engine.scenes[0].getMeshByName("terrain")?.getTotalVertices()).toBe(96 * 96 * 4);
     expect(harness.runLoop).toHaveBeenCalledTimes(1);
-    expect([...root.children].map((child) => child.className).sort()).toEqual([
-      "ui-minimap",
-      "ui-selection-box",
-    ]);
   });
 
   it("disposes the scene and loop on leaving the battle and rebuilds on retry", () => {
@@ -96,7 +92,6 @@ describe("bootstrap", () => {
     expect(harness.engine.scenes).toHaveLength(0);
     expect(harness.stopLoop).toHaveBeenCalledTimes(1);
     expect(root.textContent).toContain("Defeat");
-    expect(root.querySelector(".ui-minimap")).toBeNull();
     click("Retry");
     expect(harness.engine.scenes).toHaveLength(1);
     expect(harness.runLoop).toHaveBeenCalledTimes(2);

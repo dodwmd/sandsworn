@@ -19,7 +19,7 @@ import type { SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
 import type { UnitDefLookup } from "./unitDefLookup";
 
-export interface CommandSink {
+interface CommandSink {
   submit(commands: readonly UnitCommand[]): void;
 }
 

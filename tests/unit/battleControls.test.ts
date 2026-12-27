@@ -10,7 +10,7 @@ import { mouse, press, sizedElement } from "../ui/support/pointerFixture";
 import { putImageData, stubCanvasContext } from "./support/controlsHooks";
 import { engineHarness } from "./support/engineHarness";
 import { transportFactory, type FakeWorkerTransport } from "./support/fakeWorkerTransport";
-import { snapshotOfRows } from "./support/snapshotFixtures";
+import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
 
 const data = loadGameData(rawGameContent);
 const ordered = defsInIndexOrder(data.structures, data.units);
@@ -30,7 +30,7 @@ let canvas: HTMLCanvasElement;
 let host: BattleHost;
 let transport: FakeWorkerTransport;
 
-function unitRow(id: number, owner: number, x: number, y: number) {
+function unitRow(id: number, owner: number, x: number, y: number): Row {
   return { id, x, y, owner, def: TANK, kind: EntityKind.unit };
 }
 
@@ -52,7 +52,11 @@ function selectOwnTank(): void {
 
 beforeEach(() => {
   stubCanvasContext();
-  canvas = sizedElement("canvas", harness.engine.getRenderWidth(), harness.engine.getRenderHeight());
+  canvas = sizedElement(
+    "canvas",
+    harness.engine.getRenderWidth(),
+    harness.engine.getRenderHeight(),
+  );
   root = document.createElement("div");
   document.body.append(root);
   const workers = transportFactory();
