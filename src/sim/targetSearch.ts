@@ -1,4 +1,4 @@
-import { centreOf } from "./combatReach";
+import { footprintBox } from "./footprintBox";
 import type { CombatTable } from "./combatTable";
 import type { SpatialHash } from "./spatial";
 import type { World } from "./world";
@@ -14,8 +14,8 @@ export function indexTarget(
   table: CombatTable,
   id: number,
 ): void {
-  const centre = centreOf(world, table, id);
-  index.insert(id, centre.x, centre.y);
+  const box = footprintBox(world, table, id);
+  index.insert(id, box.centreX, box.centreY);
 }
 
 export function candidatesInReach(

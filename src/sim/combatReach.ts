@@ -1,20 +1,14 @@
-import { ONE } from "./fixed";
+import { footprintBox } from "./footprintBox";
 import type { CombatTable } from "./combatTable";
 import type { World } from "./world";
-
-const HALF = ONE >> 1;
 
 function axisGap(point: number, low: number, high: number): number {
   return Math.max(low - point, 0, point - high);
 }
 
 export function centreOf(world: World, table: CombatTable, id: number): { x: number; y: number } {
-  const { store } = world;
-  const def = store.def[id];
-  return {
-    x: store.x[id] + table.width[def] * HALF,
-    y: store.y[id] + table.height[def] * HALF,
-  };
+  const box = footprintBox(world, table, id);
+  return { x: box.centreX, y: box.centreY };
 }
 
 export function gapSquared(
@@ -23,10 +17,9 @@ export function gapSquared(
   attacker: number,
   target: number,
 ): number {
-  const { store } = world;
-  const from = centreOf(world, table, attacker);
-  const targetDef = store.def[target];
-  const dx = axisGap(from.x, store.x[target], store.x[target] + table.width[targetDef] * ONE);
-  const dy = axisGap(from.y, store.y[target], store.y[target] + table.height[targetDef] * ONE);
+  const from = footprintBox(world, table, attacker);
+  const to = footprintBox(world, table, target);
+  const dx = axisGap(from.centreX, to.left, to.right);
+  const dy = axisGap(from.centreY, to.top, to.bottom);
   return dx * dx + dy * dy;
 }

@@ -53,6 +53,19 @@ describe("fixed-point query bounds", () => {
   });
 });
 
+describe.each(["width", "height"])("tiled map %s ceiling", (side) => {
+  const parse = (size: number): boolean => {
+    const dimensions = { width: 4, height: 4, [side]: size };
+    const rows = Array.from({ length: dimensions.height }, () => ".".repeat(dimensions.width));
+    return LevelDefSchema.safeParse({ ...level("l1", []), map: { ...dimensions, rows } }).success;
+  };
+
+  it("accepts the ceiling and rejects one above", () => {
+    expect(parse(MAX_MAP_SIDE)).toBe(true);
+    expect(parse(MAX_MAP_SIDE + 1)).toBe(false);
+  });
+});
+
 describe.each(["width", "height"])("generated map %s ceiling", (side) => {
   const parse = (size: number): boolean =>
     LevelDefSchema.safeParse({
