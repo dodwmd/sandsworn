@@ -1,20 +1,57 @@
 import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
+import { resolveEnemyFaction } from "../data/enemyPlan";
 import type { GameData } from "../data/loader";
 import type { Dispose } from "../ui/dom";
 import { startBattleView } from "./battleView";
 import { levelTerrain } from "./levelTerrain";
+import { SimClient } from "./simClient";
+import type { WorkerTransport } from "./workerTransport";
 
 export interface BattleHost {
-  start(levelId: string): void;
+  start(levelId: string, houseId: string): void;
   end(): void;
 }
 
-export function createBattleHost(
-  engine: AbstractEngine,
-  canvas: HTMLCanvasElement,
-  data: GameData,
-  onFrameError: (error: unknown) => void,
-): BattleHost {
+export interface BattleEnvironment {
+  readonly engine: AbstractEngine;
+  readonly canvas: HTMLCanvasElement;
+  readonly data: GameData;
+  readonly createTransport: () => WorkerTransport;
+  readonly onError: (error: unknown) => void;
+}
+
+const BATTLE_SEED = 1;
+
+function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispose {
+  const level = env.data.levels.get(levelId);
+  if (!level) throw new Error(`unknown level ${levelId}`);
+  const enemy = resolveEnemyFaction(level, houseId, env.data.factions.keys());
+  const transport = env.createTransport();
+  const client = new SimClient(transport);
+  const stopErrors = client.onError((message) => {
+    env.onError(new Error(message));
+  });
+  let stopView: Dispose | undefined;
+  const stop = (): void => {
+    stopView?.();
+    stopErrors();
+    transport.close();
+  };
+  try {
+    const { engine, canvas, onError } = env;
+    stopView = startBattleView(engine, canvas, levelTerrain(level.map), {
+      onFrameError: onError,
+      snapshots: client,
+    });
+    client.init({ level: levelId, factions: [houseId, enemy], seed: BATTLE_SEED });
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return stop;
+}
+
+export function createBattleHost(env: BattleEnvironment): BattleHost {
   let stop: Dispose | undefined;
   const end = (): void => {
     const current = stop;
@@ -22,11 +59,9 @@ export function createBattleHost(
     current?.();
   };
   return {
-    start(levelId) {
+    start(levelId, houseId) {
       end();
-      const level = data.levels.get(levelId);
-      if (!level) throw new Error(`unknown level ${levelId}`);
-      stop = startBattleView(engine, canvas, levelTerrain(level.map), onFrameError);
+      stop = launch(env, levelId, houseId);
     },
     end,
   };

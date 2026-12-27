@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TICKS_PER_SECOND } from "../../src/shared/tickRate";
-import { SIM_STEP_MS } from "../../src/worker/stepLoop";
+import { SIM_STEP_MS, TICKS_PER_SECOND } from "../../src/shared/tickRate";
 import levelData from "../../src/data/levels/level-01.json";
 
 describe("tick rate", () => {
