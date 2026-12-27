@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadDamageMultipliers } from "../../src/data/damageMultipliers";
 import { MAX_HP, MAX_WEAPON_DAMAGE } from "../../src/data/limits";
-import { combatRig, withWeapon } from "./support/combatFixture";
+import { combatRig, withStructure, withWeapon } from "./support/combatFixture";
 
 const YARD_HP = 3000;
 
@@ -17,6 +17,56 @@ describe("combat search at the corners of a shipped structure", () => {
     rig.sim.world.store.y[shooter] = y;
     rig.run(1);
     expect(rig.hp(yard)).toBeLessThan(YARD_HP);
+  });
+});
+
+describe("range to a shipped 3x2 refinery at tile (10,10), squad range 4", () => {
+  it.each([
+    ["east, 3.5 tiles from the edge", 16, 10, true],
+    ["east, 4.5 tiles", 17, 10, false],
+    ["west, 3.5 tiles", 6, 10, true],
+    ["west, 4.5 tiles", 5, 10, false],
+    ["south, 3.5 tiles", 10, 15, true],
+    ["south, 4.5 tiles", 10, 16, false],
+    ["north, 3.5 tiles", 10, 6, true],
+    ["north, 4.5 tiles", 10, 5, false],
+  ])("a squad %s", (_label, tileX, tileY, hits) => {
+    const rig = combatRig();
+    const refinery = rig.spawn("refinery", 1, 10, 10);
+    const before = rig.hp(refinery);
+    rig.spawn("infantry", 0, tileX, tileY);
+    rig.run(1);
+    expect(rig.hp(refinery) < before).toBe(hits);
+  });
+});
+
+describe("range from a 3x1 armed structure with range 2 tiles", () => {
+  const gameData = withStructure("emplacement", {
+    footprint: { w: 3, h: 1 },
+    weapon: {
+      damage: 25,
+      damageType: "small-arms",
+      range: 2000,
+      cooldown: 20,
+      targets: ["ground"],
+    },
+  });
+
+  it.each([
+    ["east, 1.5 tiles", 13, 10, true],
+    ["east, 2.5 tiles", 14, 10, false],
+    ["west, 1.5 tiles", 9, 10, true],
+    ["west, 2.5 tiles", 8, 10, false],
+    ["south, 1.5 tiles", 11, 12, true],
+    ["south, 2.5 tiles", 11, 13, false],
+    ["north, 1.5 tiles", 11, 8, true],
+    ["north, 2.5 tiles", 11, 7, false],
+  ])("a squad %s from the footprint edge", (_label, tileX, tileY, hits) => {
+    const rig = combatRig(gameData);
+    rig.spawn("emplacement", 0, 10, 10);
+    const squad = rig.spawn("infantry", 1, tileX, tileY);
+    rig.run(1);
+    expect(rig.hp(squad) < 80).toBe(hits);
   });
 });
 
