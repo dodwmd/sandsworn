@@ -75,19 +75,21 @@ function laySlab(world: World, slab: Slab): void {
 }
 
 function yardOf(data: GameData, defs: DefLookup, factionId: string): YardEntry {
-  const faction = factionOf(data, factionId);
-  const yard = [...data.structures]
-    .filter(([id, def]) => def.function === "yard" && faction.structures.includes(id))
-    .map(([id]) => defs.structure(id))
-    .find((entry): entry is YardEntry => entry !== undefined);
+  const { structures } = factionOf(data, factionId);
+  const found = [...data.structures].find(
+    ([id, def]) => def.function === "yard" && structures.includes(id),
+  );
+  const yard = found && defs.structure(found[0]);
   if (!yard) throw new Error(`faction '${factionId}' has no yard`);
   return yard;
 }
 
 function spawnYard(world: World, defs: DefLookup, { seat, yard, at }: YardSite): void {
   const spawn = { entry: yard, tile: at, owner: seat.id, hp: yard.def.hp };
-  if (!trySpawnStructure(world, defs, spawn).ok) {
-    throw new Error(`yard of '${seat.factionId}' cannot be placed at ${at.x},${at.y}`);
+  const result = trySpawnStructure(world, defs, spawn);
+  if (!result.ok) {
+    const where = `${String(at.x)},${String(at.y)}`;
+    throw new Error(`yard of '${seat.factionId}' cannot be placed at ${where} (${result.reason})`);
   }
 }
 

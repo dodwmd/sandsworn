@@ -13,10 +13,10 @@ export interface StructureSpawn {
   readonly hp: number;
 }
 
+type Rejected = Exclude<StructureResult, { readonly ok: true }>;
+
 export type SpawnResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly reason: "noRoom"; readonly tiles: readonly number[] }
-  | Exclude<StructureResult, { readonly ok: true }>;
+  { readonly ok: true } | { readonly ok: false; readonly reason: Rejected["reason"] | "noRoom" };
 
 export function trySpawnStructure(
   world: World,
@@ -27,8 +27,8 @@ export function trySpawnStructure(
   const fit = canPlaceStructure(world.grid, { ...tile, ...entry.def.footprint }, (index) =>
     occupied.has(index),
   );
-  if (!fit.ok) return fit;
-  if (!world.store.hasRoom()) return { ok: false, reason: "noRoom", tiles: [] };
+  if (!fit.ok) return { ok: false, reason: fit.reason };
+  if (!world.store.hasRoom()) return { ok: false, reason: "noRoom" };
   spawnEntity(world, {
     def: entry.index,
     kind: EntityKind.structure,
