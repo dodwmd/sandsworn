@@ -86,30 +86,6 @@ describe("lifter through installGameSystems", () => {
     expect(sim.world.store.carriedBy[harvester]).toBe(lifter);
   });
 
-  it("finishes its current ground step before flying to a target", () => {
-    const { sim, lifter } = huntedHarvester();
-    const far = spawnAt(sim, "harvester", 20, 4);
-    sim.submit({ type: "move", unitIds: [lifter], x: 8, y: 14 }, 0);
-    sim.step();
-    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: far }, 0);
-    sim.step();
-    expect(sim.world.store.x[lifter]).toBe(fromInt(8));
-    expect(sim.world.store.order[lifter]).toBe(Order.Pickup);
-  });
-
-  it("lifts before the vibration emitter: a unit lifted this tick adds no vibration this tick", () => {
-    const sim = newSim();
-    const harvester = spawnAt(sim, "harvester", 8, 4);
-    const lifter = spawnAt(sim, "lifter", 7, 4);
-    sim.submit({ type: "move", unitIds: [harvester], x: 8, y: 14 }, 0);
-    sim.step();
-    const heard = sim.world.vibration.strongest().value;
-    expect(heard).toBeGreaterThan(0);
-    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: harvester }, 0);
-    sim.step();
-    expect(sim.world.vibration.strongest().value).toBe(heard - 1);
-  });
-
   it("moves the lifter before the cargo follows: the cargo shares the lifter's final position", () => {
     const { sim, lifter, harvester } = huntedHarvester();
     sim.submit({ type: "liftPickup", lifterId: lifter, targetId: harvester }, 0);

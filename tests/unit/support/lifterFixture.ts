@@ -1,7 +1,7 @@
 import { EntityKind, defsInIndexOrder } from "../../../src/sim/defs";
 import { ONE, fromInt } from "../../../src/sim/fixed";
 import { installLifter } from "../../../src/sim/lifter";
-import { liftTable, type LiftSource } from "../../../src/sim/liftTable";
+import { fliersOf, liftTable, type LiftSource } from "../../../src/sim/liftTable";
 import { installMovement } from "../../../src/sim/movement";
 import type { Terrain } from "../../../src/sim/terrain";
 import { Sim } from "../../../src/sim/tick";
@@ -83,7 +83,7 @@ export function liftRig(tiles?: readonly Terrain[], seed = 5): Sim {
     { w: 2, h: 2 },
   ];
   const wyrms = wyrmTable(source);
-  installMovement(sim, speeds(), footprints);
+  installMovement(sim, speeds(), footprints, fliersOf(liftTable(source)));
   installLifter(sim, liftTable(source), speeds(), footprints);
   installVibration(sim, wyrms, MOVE_VIBRATION);
   installWyrms(sim, wyrms, fromInt(3));

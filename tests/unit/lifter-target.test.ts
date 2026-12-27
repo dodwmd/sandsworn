@@ -130,4 +130,27 @@ describe("lifting a target in detail", () => {
     sim.step();
     expect(sim.world.store.carriedBy[tank]).toBe(lifter);
   });
+
+  it("lifts a target whose generation differs from the lifter's and clears the stored one", () => {
+    const sim = liftRig();
+    const lifter = spawn(sim, DEFS.lifter, 2, 3);
+    for (let churn = 0; churn < 2; churn++) {
+      despawnEntity(sim.world, spawn(sim, DEFS.grunt, 1, 1));
+    }
+    const tank = spawn(sim, DEFS.tank, 9, 5);
+    expect(sim.world.store.gen[tank]).toBe(2);
+    expect(sim.world.store.gen[lifter]).toBe(0);
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    stepTimes(sim, 8);
+    expect(sim.world.store.carriedBy[tank]).toBe(lifter);
+    expect(sim.world.store.targetGen[lifter]).toBe(0);
+  });
+
+  it("rounds the snap down: a target three quarters into a tile snaps to that tile", () => {
+    const { sim, lifter, tank } = pickupScene();
+    sim.world.store.x[tank] = fromInt(9) + (ONE * 3) / 4;
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    stepTimes(sim, 8);
+    expect(sim.world.store.x[lifter]).toBe(fromInt(9));
+  });
 });

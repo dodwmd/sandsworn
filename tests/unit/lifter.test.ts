@@ -147,15 +147,6 @@ describe("liftPickup", () => {
     stepTimes(sim, 8);
     expect(sim.world.store.carriedBy[tank]).toBe(-1);
   });
-
-  it("waits for the lifter to finish its current ground step before flying", () => {
-    const { sim, lifter, tank } = pickupScene();
-    sim.submit({ type: "move", unitIds: [lifter], x: 2, y: 9 }, 0);
-    sim.step();
-    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
-    stepTimes(sim, 12);
-    expect(sim.world.store.carriedBy[tank]).toBe(lifter);
-  });
 });
 
 describe("liftEntryOf", () => {
@@ -164,9 +155,9 @@ describe("liftEntryOf", () => {
   });
 
   it("reads capacity and carriability by def", () => {
-    expect(liftEntryOf(LIFT_TABLE, DEFS.hauler)).toEqual({ capacity: 2, carriable: false });
-    expect(liftEntryOf(LIFT_TABLE, DEFS.harvester)).toEqual({ capacity: 0, carriable: true });
-    expect(liftEntryOf(LIFT_TABLE, DEFS.hut)).toEqual({ capacity: 0, carriable: false });
+    expect(liftEntryOf(LIFT_TABLE, DEFS.hauler)).toEqual({ capacity: 2, carriable: false, flier: true });
+    expect(liftEntryOf(LIFT_TABLE, DEFS.harvester)).toEqual({ capacity: 0, carriable: true, flier: false });
+    expect(liftEntryOf(LIFT_TABLE, DEFS.hut)).toEqual({ capacity: 0, carriable: false, flier: false });
   });
 });
 
