@@ -12,7 +12,7 @@
  *                       glintFields.amount: whole resource units / carried units
  * - refine.unloadRate: carried units unloaded per tick; refine.creditsPerUnit: supplies per unit
  * - storm damage:       hit points per tick to anything inside the storm
- * - dir:                whole degrees, 0-359
+ * - dir:                whole degrees, 0-359, the heading the storm travels: 0 east, 90 south (x grows east, y grows south)
  * - damage multipliers: integer per-mille per damage type and armour class (damageMultipliers.json)
  * - modifiers:          integer per-mille (1100 = 110%, 1000 = 100%)
  * - wyrm.* (unit def):  ranges and radius in thousandths of a tile, speeds in thousandths of a tile per tick,
@@ -27,6 +27,9 @@ import {
   MAX_BUILD_TIME,
   MAX_COST,
   MAX_HP,
+  MAX_STORM_SPEED,
+  MAX_STORM_TICKS,
+  MAX_STORM_WIDTH,
   MAX_WARNING_RANGE,
   MAX_WYRM_DEVOUR_COOLDOWN,
   MAX_WYRM_DEVOUR_RANGE,
@@ -201,13 +204,13 @@ const WinConditionSchema = z.enum(["destroy-all-enemy-structures"]);
 const LoseConditionSchema = z.enum(["lose-all-player-structures"]);
 
 export const StormDefSchema = z.strictObject({
-  warnTicks: count,
-  startTick: count,
-  durationTicks: positive,
+  warnTicks: count.max(MAX_STORM_TICKS),
+  startTick: count.max(MAX_STORM_TICKS),
+  durationTicks: positive.max(MAX_STORM_TICKS),
   dir: degrees,
-  speed: positive,
-  width: positive,
-  damage: count,
+  speed: positive.max(MAX_STORM_SPEED),
+  width: positive.max(MAX_STORM_WIDTH),
+  damage: count.max(MAX_HP),
 });
 
 export const LevelDefSchema = z.strictObject({
