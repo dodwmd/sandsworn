@@ -1,0 +1,62 @@
+import { isDragBox, normalizeRect, type ScreenRect } from "../render/picking";
+import type { PickModifiers } from "./selection";
+import type { Dispose } from "./dom";
+
+export interface PixelPoint {
+  readonly sx: number;
+  readonly sy: number;
+}
+
+export interface PointerHandlers {
+  preview(rect: ScreenRect | null): void;
+  select(rect: ScreenRect, modifiers: PickModifiers): void;
+  order(point: PixelPoint): void;
+}
+
+const PRIMARY_BUTTON = 0;
+
+function localPoint(canvas: HTMLElement, event: MouseEvent): PixelPoint {
+  const bounds = canvas.getBoundingClientRect();
+  return { sx: event.clientX - bounds.left, sy: event.clientY - bounds.top };
+}
+
+const rectBetween = (from: PixelPoint, to: PixelPoint): ScreenRect =>
+  normalizeRect({ x0: from.sx, y0: from.sy, x1: to.sx, y1: to.sy });
+
+export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers): Dispose {
+  const lifetime = new AbortController();
+  const options = { signal: lifetime.signal };
+  let origin: PixelPoint | null = null;
+
+  const cancel = (): void => {
+    origin = null;
+    handlers.preview(null);
+  };
+  const onDown = (event: MouseEvent): void => {
+    if (event.button === PRIMARY_BUTTON) origin = localPoint(canvas, event);
+  };
+  const onMove = (event: MouseEvent): void => {
+    if (!origin) return;
+    const rect = rectBetween(origin, localPoint(canvas, event));
+    handlers.preview(isDragBox(rect) ? rect : null);
+  };
+  const onUp = (event: MouseEvent): void => {
+    if (!origin || event.button !== PRIMARY_BUTTON) return;
+    const rect = rectBetween(origin, localPoint(canvas, event));
+    cancel();
+    handlers.select(rect, { shift: event.shiftKey, ctrl: event.ctrlKey });
+  };
+  const onContext = (event: MouseEvent): void => {
+    event.preventDefault();
+    handlers.order(localPoint(canvas, event));
+  };
+
+  canvas.addEventListener("mousedown", onDown, options);
+  canvas.addEventListener("contextmenu", onContext, options);
+  window.addEventListener("mousemove", onMove, options);
+  window.addEventListener("mouseup", onUp, options);
+  window.addEventListener("blur", cancel, options);
+  return () => {
+    lifetime.abort();
+  };
+}
