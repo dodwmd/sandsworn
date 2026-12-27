@@ -226,6 +226,19 @@ describe("wyrm spawn checks", () => {
     ]);
   });
 
+  it.each([
+    ["x", { x: 4, y: 0 }],
+    ["y", { x: 1, y: 3 }],
+  ])("reports only the map bound for a spawn point past the %s edge", (_axis, point) => {
+    expect(problemsFor(withWyrms(1, [sand, point]))).toEqual([
+      `levels[0].wyrms.spawn[1]: (${String(point.x)},${String(point.y)}) is outside the map`,
+    ]);
+  });
+
+  it("accepts two sand points that share a column", () => {
+    expect(problemsFor(withWyrms(2, [sand, { x: 2, y: 0 }]))).toEqual([]);
+  });
+
   it("rejects a repeated spawn point and names the first one", () => {
     expect(problemsFor(withWyrms(1, [otherSand, sand, { ...sand }]))).toEqual([
       "levels[0].wyrms.spawn[2]: (2,1) repeats spawn[1]",
