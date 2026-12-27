@@ -16,7 +16,15 @@ const ALL_KINDS: readonly MeshKind[] = [...UNIT_KINDS, ...STRUCTURE_KINDS];
 
 describe("kind lists", () => {
   it("covers every required kind", () => {
-    expect([...UNIT_KINDS]).toEqual(["infantry", "buggy", "tank", "artillery", "lifter", "wyrm"]);
+    expect([...UNIT_KINDS]).toEqual([
+      "infantry",
+      "buggy",
+      "tank",
+      "artillery",
+      "harvester",
+      "lifter",
+      "wyrm",
+    ]);
     expect([...STRUCTURE_KINDS]).toEqual([
       "power",
       "refinery",

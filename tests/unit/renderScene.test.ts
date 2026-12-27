@@ -5,6 +5,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { createRenderScene } from "../../src/render/renderScene";
 import { createGameScene } from "../../src/render/scene";
 import { createEntityLayer } from "../../src/render/entityLayer";
+import { entityShape } from "../../src/render/entityShape";
 
 const engines: NullEngine[] = [];
 
@@ -48,8 +49,11 @@ describe("render scene handedness", () => {
 
   it("builds entity batches with the right-handed side orientation", () => {
     const scene = createRenderScene(makeEngine());
-    const layer = createEntityLayer(scene, () => "infantry");
-    layer.sync({ id: [1], x: [0], y: [0], owner: [0], kind: [0], moving: [false] }, 0);
+    const layer = createEntityLayer(scene);
+    layer.sync(
+      { id: [1], x: [0], y: [0], owner: [0], shape: [entityShape("infantry")], moving: [false] },
+      0,
+    );
     const batches = scene.meshes.filter((m) => m instanceof Mesh);
     expect(batches.length).toBeGreaterThan(0);
     for (const mesh of batches)
