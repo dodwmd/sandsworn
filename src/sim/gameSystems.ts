@@ -12,6 +12,8 @@ import { footprintTable } from "./footprints";
 import { installMovement } from "./movement";
 import { installProduction } from "./production";
 import { sightTable } from "./sight";
+import { installStorm } from "./stormSystem";
+import { stormScheduleOf } from "./stormSchedule";
 import type { Sim } from "./tick";
 import { defSpeedTable } from "./unitSpeeds";
 import { installVictory } from "./victory";
@@ -30,5 +32,10 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
   installCombat(sim, combatTable(data, loadDamageMultipliers(damageMultipliersJson)));
   installVictory(sim);
   installProduction(sim, defs, rules);
+  installStorm(
+    sim,
+    level.storms.map((storm) => stormScheduleOf(storm, sim.world.grid)),
+    defs,
+  );
   installFog(sim, defs, sightTable(data));
 }

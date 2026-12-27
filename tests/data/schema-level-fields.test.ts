@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_HP } from "../../src/data/limits";
 import { FactionDefSchema, LevelDefSchema, StormDefSchema } from "../../src/data/schema";
 import { level, type Raw } from "./loaderFixtures";
 
@@ -62,6 +63,28 @@ describe("storms", () => {
 
   it("requires the storms field", () => {
     expect(withLevel({ storms: undefined }).success).toBe(false);
+  });
+
+  it.each([
+    ["warnTicks", 1_000_000],
+    ["startTick", 1_000_000],
+    ["durationTicks", 1_000_000],
+    ["speed", 10_000],
+    ["width", 1000],
+    ["damage", MAX_HP],
+  ])("accepts %s at its limit %s", (key, value) => {
+    expect(StormDefSchema.safeParse({ ...storm, [key]: value }).success).toBe(true);
+  });
+
+  it.each([
+    ["warnTicks", 1_000_001],
+    ["startTick", 1_000_001],
+    ["durationTicks", 1_000_001],
+    ["speed", 10_001],
+    ["width", 1001],
+    ["damage", MAX_HP + 1],
+  ])("rejects %s above its limit (%s)", (key, value) => {
+    expect(StormDefSchema.safeParse({ ...storm, [key]: value }).success).toBe(false);
   });
 
   it.each([
