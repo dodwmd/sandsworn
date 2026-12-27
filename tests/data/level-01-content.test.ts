@@ -23,6 +23,8 @@ const sandwyrm = unitData.find((u) => u.id === "sandwyrm");
 const harvester = unitData.find((u) => u.id === "harvester");
 if (sandwyrm?.wyrm === undefined || harvester === undefined) throw new Error("units missing");
 const wyrm = sandwyrm.wyrm;
+const infantry = unitData.find((u) => u.id === "infantry");
+if (infantry === undefined) throw new Error("infantry missing");
 
 const MIN_WARNING_LEAD_TICKS = TICKS_PER_SECOND;
 const MIN_STORMS = 3;
@@ -58,11 +60,30 @@ function costOf(ids: string[]): number {
   return ids.reduce((sum, id) => sum + (structureCost.get(id) ?? Infinity), 0);
 }
 
+function requirementChain(id: string): string[] {
+  const direct = (structureRequires.get(id) ?? []).filter((need) => need !== "yard");
+  return [...new Set([...direct.flatMap(requirementChain), ...direct])];
+}
+
+function harvesterProducer(): string {
+  return harvester.producedBy[0];
+}
+
+function openingCost(): number {
+  const producer = harvesterProducer();
+  return costOf([...requirementChain(producer), producer]) + harvester.cost;
+}
+
 function affordablePrefix(order: string[], supplies: number): string[] {
   const prefix: string[] = [];
   let left = supplies;
+  let harvesterQueued = false;
   for (const id of order) {
     left -= costOf([id]);
+    if (id === harvesterProducer() && !harvesterQueued) {
+      left -= harvester.cost;
+      harvesterQueued = true;
+    }
     if (left < 0) break;
     prefix.push(id);
   }
@@ -126,7 +147,7 @@ function sandReachFromPlateau(start: Point): Set<number> {
 }
 
 describe("level-01 wyrm warning window", () => {
-  it("warns a hunting wyrm's prey at least one second before it can devour", () => {
+  it("gives up to one second of warning on a straight hunt from the edge of hunt range", () => {
     const leadTicks = Math.floor(
       (level.wyrms.params.warningRange - wyrm.devourRange) / wyrm.huntSpeed,
     );
@@ -241,6 +262,13 @@ describe("level-01 storm schedule", () => {
     expect(player).toBeLessThan(enemy ?? 0);
   });
 
+  it("kills infantry caught in the open by every storm after the first", () => {
+    for (const storm of storms.slice(1)) {
+      const exposedTicks = Math.ceil((storm.width * THOUSANDTH) / storm.speed);
+      expect(storm.damage * exposedTicks).toBeGreaterThanOrEqual(infantry.hp);
+    }
+  });
+
   it("hurts a harvester in the open without killing it", () => {
     for (const storm of storms) {
       const exposedTicks = Math.ceil((storm.width * THOUSANDTH) / storm.speed);
@@ -255,9 +283,9 @@ describe("level-01 supplies and build orders", () => {
     Array.isArray(level.enemy.buildOrder) ? {} : level.enemy.buildOrder,
   ).sort((a, b) => a.localeCompare(b));
 
-  it("pays for a power plant, a refinery and a harvester at the start", () => {
-    const opening = costOf(["power", "refinery"]) + harvester.cost;
-    expect(level.startingSupplies).toBeGreaterThanOrEqual(opening);
+  it("pays for the factory chain and a harvester at the start", () => {
+    expect(openingCost()).toBe(1450);
+    expect(level.startingSupplies).toBeGreaterThanOrEqual(openingCost());
   });
 
   it.each(houses)("lets house %s build only structures whose requirements come first", (id) => {
@@ -270,12 +298,15 @@ describe("level-01 supplies and build orders", () => {
     }
   });
 
-  it.each(houses)("lets house %s afford at least its first six structures", (id) => {
-    const order = enemyBuildOrder(level, id);
-    expect(affordablePrefix(order, level.startingSupplies).length).toBeGreaterThanOrEqual(
-      Math.min(order.length, 6),
-    );
-  });
+  it.each(houses)(
+    "lets house %s afford its first six structures plus the harvester the AI queues with its factory",
+    (id) => {
+      const order = enemyBuildOrder(level, id);
+      expect(affordablePrefix(order, level.startingSupplies).length).toBeGreaterThanOrEqual(
+        Math.min(order.length, 6),
+      );
+    },
+  );
 
   it("keeps both yards three tiles wide on a slab", () => {
     for (const start of [level.playerStart, level.enemy.start]) {
