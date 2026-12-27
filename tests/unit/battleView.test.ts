@@ -92,6 +92,17 @@ afterEach(() => {
 });
 
 describe("startBattleView", () => {
+  it("releases the scene and feed when the controls cannot mount", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const harness = engineHarness();
+    harnesses.push(harness);
+    expect(() =>
+      startBattleView(harness.engine, document.createElement("canvas"), terrain, hooks),
+    ).toThrow("no 2d context");
+    expect(harness.engine.scenes).toHaveLength(0);
+    expect(listeners.size).toBe(0);
+  });
+
   it("creates one scene with the terrain mesh sized to the map and runs the loop", () => {
     const { harness } = start();
     expect(harness.engine.scenes).toHaveLength(1);

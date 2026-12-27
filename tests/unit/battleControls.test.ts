@@ -29,6 +29,7 @@ let root: HTMLElement;
 let canvas: HTMLCanvasElement;
 let host: BattleHost;
 let transport: FakeWorkerTransport;
+let workers: ReturnType<typeof transportFactory>;
 
 function unitRow(id: number, owner: number, x: number, y: number): Row {
   return { id, x, y, owner, def: TANK, kind: EntityKind.unit };
@@ -59,7 +60,7 @@ beforeEach(() => {
   );
   root = document.createElement("div");
   document.body.append(root);
-  const workers = transportFactory();
+  workers = transportFactory();
   host = createBattleHost({
     engine: harness.engine,
     canvas,
@@ -166,6 +167,19 @@ describe("battle controls mounted by the host", () => {
     host.end();
     expect(root.querySelector(".ui-minimap")).toBeNull();
     expect(root.querySelector(".ui-selection-box")).toBeNull();
+    press("KeyX");
+    expect(commandsPosted()).toEqual([]);
+  });
+});
+
+describe("battle controls before the first snapshot", () => {
+  it("ignore clicks, orders and the stop key", () => {
+    host.start("level-01", "meridian");
+    transport = workers.created[1];
+    const at = pixelOf(48.5, 48.5);
+    mouse(canvas, "mousedown", at);
+    mouse(window, "mouseup", at);
+    mouse(canvas, "contextmenu", at, { button: 2 });
     press("KeyX");
     expect(commandsPosted()).toEqual([]);
   });
