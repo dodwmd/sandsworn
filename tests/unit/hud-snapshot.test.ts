@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { buildSnapshot } from "../../src/worker/snapshotMessage";
+import { SimHost } from "../../src/worker/host";
+import {
+  addSlab,
+  addStructure,
+  DEFS,
+  queueStructure,
+  queueUnit,
+  stepAll,
+  withWorks,
+  withYard,
+} from "./support/productionFixture";
+import { recordingPort } from "./support/workerFixtures";
+
+describe("snapshot hud", () => {
+  it("carries the viewer's supplies and power", () => {
+    const { sim } = withWorks();
+    stepAll(sim, 1);
+    const { hud } = buildSnapshot(sim, [], 0).message;
+    expect(hud.supplies).toBe(1000);
+    expect(hud.powerProduced).toBe(50);
+    expect(hud.powerUsed).toBe(30);
+    expect(hud.queue).toEqual([]);
+  });
+
+  it("shows supplies falling once a structure is queued and building", () => {
+    const sim = withYard();
+    queueStructure(sim, "plant");
+    const { hud } = buildSnapshot(sim, [], 0).message;
+    expect(hud.supplies).toBeLessThan(1000);
+    expect(hud.queue).toHaveLength(1);
+  });
+
+  it("lists a building structure with fractional progress", () => {
+    const sim = withYard();
+    queueStructure(sim, "plant");
+    stepAll(sim, 4);
+    const [entry] = buildSnapshot(sim, [], 0).message.hud.queue;
+    expect(entry).toMatchObject({
+      kind: "structure",
+      producer: -1,
+      def: DEFS.structure("plant")?.index,
+      ready: false,
+    });
+    expect(entry.progress).toBeGreaterThan(0);
+    expect(entry.progress).toBeLessThan(1);
+  });
+
+  it("flags a finished structure as ready to place with full progress", () => {
+    const sim = withYard();
+    addSlab(sim, { x: 8, y: 8, w: 4, h: 4 });
+    queueStructure(sim, "plant");
+    stepAll(sim, 15);
+    const [entry] = buildSnapshot(sim, [], 0).message.hud.queue;
+    expect(entry).toMatchObject({ kind: "structure", ready: true, progress: 1 });
+  });
+
+  it("lists unit items with their producer", () => {
+    const { sim, works } = withWorks();
+    queueUnit(sim, works, "hauler");
+    const [entry] = buildSnapshot(sim, [], 0).message.hud.queue;
+    expect(entry).toMatchObject({
+      kind: "unit",
+      producer: works,
+      def: DEFS.unit("hauler")?.index,
+    });
+  });
+
+  it("never leaks the opponent's supplies, power or queue", () => {
+    const sim = withYard();
+    addStructure(sim, "yard", 1, [18, 18]);
+    queueStructure(sim, "plant", 1);
+    sim.world.players[1].supplies = 777;
+    const mine = buildSnapshot(sim, [], 0).message.hud;
+    expect(mine.supplies).toBe(1000);
+    expect(mine.queue).toEqual([]);
+    const theirs = buildSnapshot(sim, [], 1).message.hud;
+    expect(theirs.queue).toHaveLength(1);
+    expect(theirs.supplies).toBe(777);
+  });
+
+  it("reports zeros for an unknown viewer", () => {
+    const { hud } = buildSnapshot(withYard(), [], 9).message;
+    expect(hud).toEqual({ supplies: 0, powerProduced: 0, powerUsed: 0, queue: [] });
+  });
+
+  it("posts the hud from the host for player 0 without extra transferred buffers", () => {
+    const port = recordingPort();
+    const host = new SimHost(port, () => withYard());
+    host.handle({ type: "init", level: "x", factions: ["red", "blue"], seed: 1 });
+    host.tick();
+    expect(port.snapshots()[0]?.hud.supplies).toBe(1000);
+    expect(port.posted[0]?.transfer).toHaveLength(8);
+  });
+});
