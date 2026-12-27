@@ -31,7 +31,6 @@ function isFetchable(world: World, ctx: LiftContext, lifter: number): boolean {
   const { store } = world;
   const ref = targetRefOf(store, lifter);
   return (
-    ref.id !== lifter &&
     isSameEntity(store, ref) &&
     store.owner[ref.id] === store.owner[lifter] &&
     store.carriedBy[ref.id] === NOT_CARRIED &&

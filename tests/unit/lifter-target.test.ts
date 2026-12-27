@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { ONE, fromInt } from "../../src/sim/fixed";
 import { Order } from "../../src/sim/orderState";
 import type { Sim } from "../../src/sim/tick";
 import { despawnEntity } from "../../src/sim/world";
-import { DEFS, pickupScene, spawn, spawnEnemy, stepTimes } from "./support/lifterFixture";
+import { DEFS, liftRig, pickupScene, spawn, spawnEnemy, stepTimes } from "./support/lifterFixture";
 
 describe("a pickup whose target slot was reused", () => {
   function reusedSlot(spawnReplacement: (sim: Sim) => number): {
@@ -86,5 +87,46 @@ describe("a pickup whose target slot changed", () => {
     sim.step();
     expect(sim.world.store.order[lifter]).toBe(Order.Idle);
     expect(sim.world.store.carriedBy[lifter]).toBe(-1);
+  });
+});
+
+describe("lifting a target in detail", () => {
+  it("lifts a target whose slot was used before", () => {
+    const sim = liftRig();
+    const spare = [spawn(sim, DEFS.tank, 1, 1), spawn(sim, DEFS.tank, 2, 1)];
+    for (const id of spare) despawnEntity(sim.world, id);
+    const lifter = spawn(sim, DEFS.lifter, 2, 3);
+    const tank = spawn(sim, DEFS.tank, 9, 5);
+    expect(sim.world.store.gen[tank]).toBeGreaterThan(0);
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    stepTimes(sim, 8);
+    expect(sim.world.store.carriedBy[tank]).toBe(lifter);
+  });
+
+  it("snaps the lifter to the tile of a target standing between tiles", () => {
+    const { sim, lifter, tank } = pickupScene();
+    sim.world.store.x[tank] = fromInt(9) + ONE / 4;
+    sim.world.store.y[tank] = fromInt(5) + ONE / 3;
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    stepTimes(sim, 8);
+    expect(sim.world.store.carriedBy[tank]).toBe(lifter);
+    expect(sim.world.store.x[lifter]).toBe(fromInt(9));
+    expect(sim.world.store.y[lifter]).toBe(fromInt(5));
+  });
+
+  it.each([
+    ["x", fromInt(4) + ONE / 2 + 1, fromInt(3)],
+    ["y", fromInt(2), fromInt(5) + ONE / 2 + 1],
+  ])("does not lift while a gap of one tile and a hair remains on %s", (_axis, x, y) => {
+    const sim = liftRig();
+    const lifter = spawn(sim, DEFS.lifter, 2, 3);
+    const tank = spawn(sim, DEFS.tank, 2, 3);
+    sim.world.store.x[tank] = x;
+    sim.world.store.y[tank] = y;
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    sim.step();
+    expect(sim.world.store.carriedBy[tank]).toBe(-1);
+    sim.step();
+    expect(sim.world.store.carriedBy[tank]).toBe(lifter);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fromInt, toInt } from "../../src/sim/fixed";
 import { liftEntryOf } from "../../src/sim/liftTable";
-import { Order } from "../../src/sim/orderState";
+import { Order, Stepping } from "../../src/sim/orderState";
 import { despawnEntity } from "../../src/sim/world";
 import {
   DEFS,
@@ -28,6 +28,7 @@ describe("liftPickup", () => {
     expect(sim.world.store.carriedBy[tank]).toBe(lifter);
     expect(events).toContainEqual({ type: "unitLifted", id: tank, lifterId: lifter });
     expect(sim.world.store.order[lifter]).toBe(Order.Idle);
+    expect(sim.world.store.targetId[lifter]).toBe(-1);
   });
 
   it("flies away from the target direction in steps of its speed on every axis", () => {
@@ -59,6 +60,8 @@ describe("liftPickup", () => {
     sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
     sim.step();
     expect(sim.world.paths.has(tank)).toBe(false);
+    expect(sim.world.store.order[tank]).toBe(Order.Idle);
+    expect(sim.world.store.stepping[tank]).toBe(Stepping.Idle);
   });
 
   it("flies each axis independently and stops on the target row", () => {
