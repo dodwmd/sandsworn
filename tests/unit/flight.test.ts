@@ -67,3 +67,23 @@ describe("goal assignment leaves fliers out", () => {
     expect(cellOf(sim, lifter)).toEqual([8, 6]);
   });
 });
+
+describe("a flier in flight", () => {
+  function tankTrail(withFlier: boolean): number[] {
+    const sim = liftRig();
+    const tank = spawn(sim, DEFS.tank, 5, 3);
+    if (withFlier) {
+      const lifter = spawn(sim, DEFS.lifter, 2, 3);
+      sim.submit({ type: "move", unitIds: [lifter], x: 14, y: 3 }, 0);
+    }
+    sim.submit({ type: "move", unitIds: [tank], x: 12, y: 3 }, 0);
+    return Array.from({ length: 16 }, () => {
+      sim.step();
+      return sim.world.store.x[tank];
+    });
+  }
+
+  it("never holds up a ground unit crossing its path", () => {
+    expect(tankTrail(true)).toEqual(tankTrail(false));
+  });
+});
