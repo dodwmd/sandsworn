@@ -4,6 +4,7 @@ import { loadGameData } from "../../src/data/loader";
 import { createDefLookup } from "../../src/sim/defs";
 import { fromInt, toInt } from "../../src/sim/fixed";
 import { installGameSystems } from "../../src/sim/gameSystems";
+import { Order } from "../../src/sim/orderState";
 import { hashWorld } from "../../src/sim/hash";
 import type { Terrain } from "../../src/sim/terrain";
 import { Sim } from "../../src/sim/tick";
@@ -83,6 +84,17 @@ describe("lifter through installGameSystems", () => {
     sim.submit({ type: "liftPickup", lifterId: lifter, targetId: harvester }, 0);
     expect(devoured(sim.step())).toEqual([]);
     expect(sim.world.store.carriedBy[harvester]).toBe(lifter);
+  });
+
+  it("finishes its current ground step before flying to a target", () => {
+    const { sim, lifter } = huntedHarvester();
+    const far = spawnAt(sim, "harvester", 20, 4);
+    sim.submit({ type: "move", unitIds: [lifter], x: 8, y: 14 }, 0);
+    sim.step();
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: far }, 0);
+    sim.step();
+    expect(sim.world.store.x[lifter]).toBe(fromInt(8));
+    expect(sim.world.store.order[lifter]).toBe(Order.Pickup);
   });
 
   it("moves the lifter before the cargo follows: the cargo shares the lifter's final position", () => {

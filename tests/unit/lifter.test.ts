@@ -51,6 +51,37 @@ describe("liftPickup", () => {
     expect(sim.world.store.order[lifter]).toBe(Order.Idle);
   });
 
+  it("flies away from the target direction in steps of its speed on every axis", () => {
+    const sim = liftRig();
+    const lifter = spawn(sim, DEFS.lifter, 13, 9);
+    const tank = spawn(sim, DEFS.tank, 4, 2);
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    sim.step();
+    expect(sim.world.store.x[lifter]).toBe(fromInt(13) - LIFTER_SPEED);
+    expect(sim.world.store.y[lifter]).toBe(fromInt(9) - LIFTER_SPEED);
+  });
+
+  it("lifts when exactly one tile remains on the y axis", () => {
+    const sim = liftRig();
+    const lifter = spawn(sim, DEFS.lifter, 2, 3);
+    const tank = spawn(sim, DEFS.tank, 2, 7);
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    stepTimes(sim, 2);
+    expect(sim.world.store.carriedBy[tank]).toBe(lifter);
+  });
+
+  it("drops a path the lifted unit was following", () => {
+    const sim = liftRig();
+    const lifter = spawn(sim, DEFS.lifter, 4, 4);
+    const tank = spawn(sim, DEFS.tank, 4, 4);
+    sim.submit({ type: "move", unitIds: [tank], x: 4, y: 9 }, 0);
+    sim.step();
+    expect(sim.world.paths.has(tank)).toBe(true);
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    sim.step();
+    expect(sim.world.paths.has(tank)).toBe(false);
+  });
+
   it("flies each axis independently and stops on the target row", () => {
     const { sim, lifter, tank } = pickupScene();
     sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
@@ -121,10 +152,23 @@ describe("a pickup whose target slot changed", () => {
     const { sim, lifter, tank } = pickupScene();
     sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
     sim.step();
-    sim.world.store.targetId[lifter] = spawn(sim, DEFS.hut, 5, 5);
-    sim.step();
+    const hut = spawn(sim, DEFS.hut, 5, 5);
+    sim.world.store.targetId[lifter] = hut;
+    stepTimes(sim, 3);
     expect(sim.world.store.order[lifter]).toBe(Order.Idle);
     expect(sim.world.store.targetId[lifter]).toBe(-1);
+    expect(sim.world.store.carriedBy[hut]).toBe(-1);
+  });
+
+  it("ends when another lifter picked the target up first", () => {
+    const { sim, lifter, tank } = pickupScene();
+    const quick = spawn(sim, DEFS.hauler, 9, 5);
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    sim.step();
+    sim.submit({ type: "liftPickup", lifterId: quick, targetId: tank }, 0);
+    stepTimes(sim, 12);
+    expect(sim.world.store.carriedBy[tank]).toBe(quick);
+    expect(sim.world.store.order[lifter]).toBe(Order.Idle);
   });
 
   it("ends when the target is the lifter itself", () => {
@@ -133,6 +177,7 @@ describe("a pickup whose target slot changed", () => {
     sim.world.store.targetId[lifter] = lifter;
     sim.step();
     expect(sim.world.store.order[lifter]).toBe(Order.Idle);
+    expect(sim.world.store.carriedBy[lifter]).toBe(-1);
   });
 });
 
