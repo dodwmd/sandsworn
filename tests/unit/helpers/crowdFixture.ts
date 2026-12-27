@@ -31,13 +31,11 @@ function openSpawnTiles(walls: readonly Tile[], count: number): Tile[] {
   const covered = new Set(
     walls.flatMap(([x, y]) => [`${x},${y}`, `${x + 1},${y}`, `${x},${y + 1}`, `${x + 1},${y + 1}`]),
   );
-  const tiles: Tile[] = [];
-  for (let y = 34; tiles.length < count; y += 2) {
-    for (let x = 1; x < 39 && tiles.length < count; x += 2) {
-      if (!covered.has(`${x},${y}`)) tiles.push([x, y]);
-    }
+  const candidates: Tile[] = [];
+  for (let y = 34; y < 40; y += 2) {
+    for (let x = 1; x < 39; x += 2) candidates.push([x, y]);
   }
-  return tiles;
+  return candidates.filter(([x, y]) => !covered.has(`${x},${y}`)).slice(0, count);
 }
 
 export function crowd(count: number, speed: number, walls: readonly Tile[] = []): Sim {

@@ -18,9 +18,12 @@ describe("harvesters never freeze each other in a dead-end canyon behind a one-t
   it.each([
     [24, 250, 3],
     [40, 250, 3],
-  ])("%i harvesters at speed %i earn in each of %i windows after the first", (count, speed, windows) => {
-    expectEveryWindowEarns("fieldout", count, speed, windows);
-  });
+  ])(
+    "%i harvesters at speed %i earn in each of %i windows after the first",
+    (count, speed, windows) => {
+      expectEveryWindowEarns("fieldout", count, speed, windows);
+    },
+  );
 });
 
 describe("harvesters never freeze each other with the refinery in a pocket", () => {
