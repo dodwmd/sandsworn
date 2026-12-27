@@ -1,7 +1,9 @@
 import { EntityKind, defsInIndexOrder } from "../../../src/sim/defs";
 import { ONE, fromInt } from "../../../src/sim/fixed";
 import { installLifter } from "../../../src/sim/lifter";
-import { fliersOf, liftTable, type LiftSource } from "../../../src/sim/liftTable";
+import { liftTable, type LiftSource } from "../../../src/sim/liftTable";
+import { flierLookup } from "../../../src/sim/fliers";
+import { installFlight } from "../../../src/sim/flight";
 import { installMovement } from "../../../src/sim/movement";
 import type { Terrain } from "../../../src/sim/terrain";
 import { Sim } from "../../../src/sim/tick";
@@ -28,6 +30,7 @@ const source: LiftSource & WyrmSource = {
     ["harvester", { class: "harvester" }],
     ["grunt", { class: "infantry" }],
     ["wyrm", { class: "worm", wyrm: fixtureBehavior }],
+    ["scout", { class: "air" }],
   ]),
 };
 
@@ -54,6 +57,7 @@ export const DEFS = {
   harvester: defIndex("harvester"),
   grunt: defIndex("grunt"),
   wyrm: defIndex("wyrm"),
+  scout: defIndex("scout"),
 } as const;
 
 const players: Player[] = [
@@ -61,10 +65,18 @@ const players: Player[] = [
   { id: 1, factionId: "b", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
 ];
 
+const fixtureDefs = {
+  unitAt: (index: number): { readonly class: string } | undefined => {
+    const entry = order[index];
+    return entry.kind === "unit" ? entry.def : undefined;
+  },
+};
+
 function speeds(): Int32Array {
   const table = new Int32Array(order.length);
   table[DEFS.lifter] = LIFTER_SPEED;
   table[DEFS.hauler] = LIFTER_SPEED;
+  table[DEFS.scout] = LIFTER_SPEED;
   table[DEFS.tank] = ONE / 2;
   table[DEFS.harvester] = ONE / 4;
   return table;
@@ -83,8 +95,10 @@ export function liftRig(tiles?: readonly Terrain[], seed = 5): Sim {
     { w: 2, h: 2 },
   ];
   const wyrms = wyrmTable(source);
-  installMovement(sim, speeds(), footprints, fliersOf(liftTable(source)));
-  installLifter(sim, liftTable(source), speeds(), footprints);
+  const isFlier = flierLookup(fixtureDefs);
+  installMovement(sim, speeds(), footprints, isFlier);
+  installFlight(sim, speeds(), isFlier);
+  installLifter(sim, liftTable(source), speeds(), { footprints, isFlier });
   installVibration(sim, wyrms, MOVE_VIBRATION);
   installWyrms(sim, wyrms, fromInt(3));
   return sim;

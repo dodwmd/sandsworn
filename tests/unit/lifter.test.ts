@@ -155,21 +155,9 @@ describe("liftEntryOf", () => {
   });
 
   it("reads capacity and carriability by def", () => {
-    expect(liftEntryOf(LIFT_TABLE, DEFS.hauler)).toEqual({
-      capacity: 2,
-      carriable: false,
-      flier: true,
-    });
-    expect(liftEntryOf(LIFT_TABLE, DEFS.harvester)).toEqual({
-      capacity: 0,
-      carriable: true,
-      flier: false,
-    });
-    expect(liftEntryOf(LIFT_TABLE, DEFS.hut)).toEqual({
-      capacity: 0,
-      carriable: false,
-      flier: false,
-    });
+    expect(liftEntryOf(LIFT_TABLE, DEFS.hauler)).toEqual({ capacity: 2, carriable: false });
+    expect(liftEntryOf(LIFT_TABLE, DEFS.harvester)).toEqual({ capacity: 0, carriable: true });
+    expect(liftEntryOf(LIFT_TABLE, DEFS.hut)).toEqual({ capacity: 0, carriable: false });
   });
 });
 
