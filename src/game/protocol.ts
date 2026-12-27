@@ -47,6 +47,7 @@ export interface HudQueueEntry {
 
 export interface HudRecord {
   readonly supplies: number;
+  readonly committed: number;
   readonly powerProduced: number;
   readonly powerUsed: number;
   readonly queue: readonly HudQueueEntry[];

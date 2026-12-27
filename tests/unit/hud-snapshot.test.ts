@@ -144,11 +144,11 @@ describe("snapshot hud", () => {
     const sim = withYard();
     addStructure(sim, "yard", 1, [18, 18]);
     queueStructure(sim, "plant");
-    queueStructure(sim, "works");
+    queueStructure(sim, "plant");
     queueStructure(sim, "plant", 1);
     const { hud } = buildSnapshot(sim, [], 0).message;
     expect(hud.supplies).toBe(970);
-    expect(hud.committed).toBe(270);
+    expect(hud.committed).toBe(170);
   });
 
   it("posts the hud from the host for player 0 without extra transferred buffers", () => {

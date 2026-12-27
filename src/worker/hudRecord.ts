@@ -1,5 +1,6 @@
 import type { HudQueueEntry, HudRecord } from "../game/protocol";
 import { STRUCTURE_QUEUE, type QueueItem } from "../sim/production-state";
+import { committedSupplies } from "../sim/production-queue";
 import { isLiveItem } from "../sim/production-sweep";
 import type { World } from "../sim/world";
 
@@ -25,6 +26,7 @@ export function buildHud(world: World, playerId: number): HudRecord {
     .map(entryOf);
   return {
     supplies: player?.supplies ?? 0,
+    committed: committedSupplies(world, playerId),
     powerProduced: player?.powerProduced ?? 0,
     powerUsed: player?.powerUsed ?? 0,
     queue,
