@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NO_FLIERS } from "./support/noFliers";
 import { installMovement } from "../../src/sim/movement";
 import { Sim } from "../../src/sim/tick";
 import { createWorld, spawnEntity, type Player } from "../../src/sim/world";
@@ -10,7 +11,7 @@ const players: Player[] = [
 
 function installed(): Sim {
   const sim = new Sim(createWorld({ width: 6, height: 6, seed: 1, players }));
-  installMovement(sim, Int32Array.of(ONE), []);
+  installMovement(sim, Int32Array.of(ONE), [], NO_FLIERS);
   return sim;
 }
 

@@ -41,7 +41,8 @@ function claimedDocks({ world, tables }: DockContext, harvester: number): Set<nu
   const { store } = world;
   const claimed = new Set<number>();
   for (const id of store.alive()) {
-    if (id === harvester || store.state[id] !== HarvestState.ToRefinery) continue;
+    if (id === harvester || store.carriedBy[id] >= 0) continue;
+    if (store.state[id] !== HarvestState.ToRefinery) continue;
     if (!harvesterSpecAt(tables, store.def[id])) continue;
     claimed.add(keyOf(world, { x: store.destX[id], y: store.destY[id] }));
   }

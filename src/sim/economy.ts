@@ -2,7 +2,8 @@ import type { Command, RejectReason } from "./commands";
 import { dockChoice, touchesFootprint, type DockContext } from "./economyDock";
 import { REACH, nearestRefinery, refineryAt, tileOf, type RefineryTarget } from "./economySearch";
 import { harvesterSpecAt, type EconomyTables, type HarvesterSpec } from "./economyTables";
-import { footprintAt, type Footprint } from "./footprints";
+import type { GroundView } from "./fliers";
+import { footprintAt } from "./footprints";
 import { glintChoice } from "./harvestChoice";
 import { HarvestGiveUp } from "./harvestGiveUp";
 import { ReachView } from "./reachView";
@@ -24,15 +25,16 @@ class Economy {
   constructor(
     private readonly world: World,
     private readonly tables: EconomyTables,
-    private readonly footprints: readonly Footprint[],
+    private readonly ground: GroundView,
   ) {
-    this.dockContext = { world, tables, footprints, view: new ReachView(world, footprints) };
+    const { footprints } = ground;
+    this.dockContext = { world, tables, footprints, view: new ReachView(world, ground) };
     this.giveUp = new HarvestGiveUp(world.store);
   }
 
   update(id: number): void {
     const { store } = this.world;
-    if (store.state[id] === HarvestState.Idle) return;
+    if (store.state[id] === HarvestState.Idle || store.carriedBy[id] >= 0) return;
     const spec = harvesterSpecAt(this.tables, store.def[id]);
     if (spec) this.run(id, spec);
   }
@@ -228,7 +230,7 @@ class Economy {
   }
 
   private isDocked(id: number, { id: refinery }: RefineryTarget): boolean {
-    const size = footprintAt(this.footprints, this.world.store.def[refinery]);
+    const size = footprintAt(this.ground.footprints, this.world.store.def[refinery]);
     return touchesFootprint(tileOf(this.world, id), tileOf(this.world, refinery), size);
   }
 
@@ -257,12 +259,12 @@ class Economy {
 function startHarvest(
   world: World,
   tables: EconomyTables,
-  footprints: readonly Footprint[],
+  ground: GroundView,
   command: Extract<Command, { type: "harvest" }>,
 ): RejectReason | null {
   const specs = command.unitIds.map((id) => harvesterSpecAt(tables, world.store.def[id]));
   if (specs.includes(null)) return "unknownUnit";
-  const economy = new Economy(world, tables, footprints);
+  const economy = new Economy(world, tables, ground);
   command.unitIds.forEach((id, index) => {
     const spec = specs[index];
     if (spec) economy.begin(id, spec, command);
@@ -274,17 +276,13 @@ function cancelHarvest(world: World, unitIds: readonly number[]): void {
   for (const id of unitIds) world.store.state[id] = HarvestState.Idle;
 }
 
-export function installEconomy(
-  sim: Sim,
-  tables: EconomyTables,
-  footprints: readonly Footprint[],
-): void {
+export function installEconomy(sim: Sim, tables: EconomyTables, ground: GroundView): void {
   sim.systems.push((world) => {
-    const economy = new Economy(world, tables, footprints);
+    const economy = new Economy(world, tables, ground);
     for (const id of world.store.alive()) economy.update(id);
   });
   const handler: CommandHandler = (world, _player, command) => {
-    if (command.type === "harvest") return startHarvest(world, tables, footprints, command);
+    if (command.type === "harvest") return startHarvest(world, tables, ground, command);
     if ("unitIds" in command) cancelHarvest(world, command.unitIds);
     return null;
   };

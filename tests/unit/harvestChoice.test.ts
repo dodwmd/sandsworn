@@ -5,6 +5,7 @@ import { economyTables } from "../../src/sim/economyTables";
 import { footprintTable } from "../../src/sim/footprints";
 import { glintChoice, type Choice } from "../../src/sim/harvestChoice";
 import { ReachView } from "../../src/sim/reachView";
+import { NO_FLIERS } from "./support/noFliers";
 import type { Sim } from "../../src/sim/tick";
 import {
   HARVESTER_DEF,
@@ -26,7 +27,7 @@ function context(sim: Sim): Parameters<typeof dockChoice>[0] {
     world: sim.world,
     tables: economyTables(TABLES, DEFS),
     footprints: FOOTPRINTS,
-    view: new ReachView(sim.world, FOOTPRINTS),
+    view: new ReachView(sim.world, { footprints: FOOTPRINTS, isFlier: NO_FLIERS }),
   };
 }
 

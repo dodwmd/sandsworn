@@ -1,6 +1,6 @@
 import { FREE, Occupancy } from "./avoidance";
 import { EntityKind } from "./defs";
-import type { Footprint } from "./footprints";
+import type { GroundView } from "./fliers";
 import type { Point } from "./pathfinding";
 import { labelRegions, regionsAround } from "./reachLabels";
 import { tileOf } from "./economySearch";
@@ -15,7 +15,7 @@ export class ReachView {
 
   constructor(
     private readonly world: World,
-    private readonly footprints: readonly Footprint[],
+    private readonly ground: GroundView,
   ) {}
 
   canReach(id: number, tiles: readonly Point[], mode: ReachMode): boolean {
@@ -44,6 +44,7 @@ export class ReachView {
     const { grid, store } = this.world;
     this.standingAt = new Map();
     for (const entity of store.alive()) {
+      if (store.carriedBy[entity] >= 0) continue;
       const tile = tileOf(this.world, entity);
       this.standingAt.set(grid.idx(tile.x, tile.y), entity);
     }
@@ -51,7 +52,7 @@ export class ReachView {
   }
 
   private ownership(): Occupancy {
-    this.occupancy ??= Occupancy.from(this.world, this.footprints);
+    this.occupancy ??= Occupancy.from(this.world, this.ground.footprints, this.ground.isFlier);
     return this.occupancy;
   }
 

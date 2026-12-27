@@ -3,6 +3,7 @@ import { HarvestState } from "../../src/sim/harvestState";
 import { createDefLookup } from "../../src/sim/defs";
 import { footprintTable } from "../../src/sim/footprints";
 import { ReachView } from "../../src/sim/reachView";
+import { NO_FLIERS } from "./support/noFliers";
 import type { Sim } from "../../src/sim/tick";
 import {
   HARVESTER_DEF,
@@ -24,7 +25,10 @@ const POCKET_WALL: Tile[] = [
 ];
 
 function viewOf(sim: Sim): ReachView {
-  return new ReachView(sim.world, footprintTable(TABLES, createDefLookup(TABLES)));
+  return new ReachView(sim.world, {
+    footprints: footprintTable(TABLES, createDefLookup(TABLES)),
+    isFlier: NO_FLIERS,
+  });
 }
 
 function point([x, y]: Tile): { x: number; y: number } {

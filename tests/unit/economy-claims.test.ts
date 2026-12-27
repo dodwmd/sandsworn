@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fromInt } from "../../src/sim/fixed";
 import { HarvestState } from "../../src/sim/harvestState";
 import {
   CAPACITY,
@@ -36,5 +37,53 @@ describe("ring tiles on a grid taller than wide", () => {
     order(sim, [harvester], 0, 0);
     sim.step();
     expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([6, 16]);
+  });
+});
+
+describe("a unit that is being carried does not take part", () => {
+  const CARRIER = 0;
+
+  it("does not hold a dock tile", () => {
+    const sim = makeEconomySim();
+    spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
+    const carried = spawnAt(sim, HARVESTER_DEF, 0, [20, 20]);
+    const { store } = sim.world;
+    store.state[carried] = HarvestState.ToRefinery;
+    store.destX[carried] = 9;
+    store.destY[carried] = 3;
+    store.carriedBy[carried] = CARRIER;
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    store.cargo[harvester] = CAPACITY;
+    order(sim, [harvester], 0, 0);
+    sim.step();
+    expect([store.destX[harvester], store.destY[harvester]]).toEqual([9, 3]);
+  });
+
+  it("does not make a ring tile unavailable by hanging over it", () => {
+    const sim = makeEconomySim();
+    spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
+    const hanging = spawnAt(sim, TANK_DEF, 0, [9, 3]);
+    sim.world.store.carriedBy[hanging] = CARRIER;
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    sim.world.store.cargo[harvester] = CAPACITY;
+    order(sim, [harvester], 0, 0);
+    sim.step();
+    const { store } = sim.world;
+    expect([store.destX[harvester], store.destY[harvester]]).toEqual([9, 3]);
+  });
+
+  it("is not advanced by the economy", () => {
+    const sim = makeEconomySim({ movement: false });
+    spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    const { store } = sim.world;
+    store.cargo[harvester] = CAPACITY;
+    order(sim, [harvester], 0, 0);
+    sim.step();
+    store.carriedBy[harvester] = CARRIER;
+    store.x[harvester] = fromInt(9);
+    store.y[harvester] = fromInt(2);
+    sim.step();
+    expect(store.state[harvester]).toBe(HarvestState.ToRefinery);
   });
 });

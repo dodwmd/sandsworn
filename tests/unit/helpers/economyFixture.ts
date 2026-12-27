@@ -3,6 +3,7 @@ import type { Command } from "../../../src/sim/commands";
 import { createDefLookup, EntityKind, type DefLookup, type DefTables } from "../../../src/sim/defs";
 import { installEconomy } from "../../../src/sim/economy";
 import { economyTables } from "../../../src/sim/economyTables";
+import { flierLookup } from "../../../src/sim/fliers";
 import { fromInt } from "../../../src/sim/fixed";
 import { footprintTable } from "../../../src/sim/footprints";
 import { installMovement } from "../../../src/sim/movement";
@@ -114,8 +115,9 @@ export function makeEconomySim({
   const defs = custom ? createDefLookup(tables) : DEFS;
   const sim = new Sim(createWorld({ width: size, height, seed: 3, players: players() }));
   const footprints = footprintTable(tables, defs);
-  if (movement) installMovement(sim, defSpeedTable(tables, defs), footprints);
-  installEconomy(sim, economyTables(tables, defs), footprints);
+  const isFlier = flierLookup(defs);
+  if (movement) installMovement(sim, defSpeedTable(tables, defs), footprints, isFlier);
+  installEconomy(sim, economyTables(tables, defs), { footprints, isFlier });
   return sim;
 }
 

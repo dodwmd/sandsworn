@@ -25,6 +25,8 @@ export class EntityStore {
   readonly stepping: Uint8Array;
   readonly blockedTicks: Uint16Array;
   readonly repaths: Uint8Array;
+  readonly carriedBy: Int32Array;
+  readonly targetGen: Uint16Array;
 
   private readonly resetFields: NumericArray[];
   private readonly freeIds: number[] = [];
@@ -55,6 +57,8 @@ export class EntityStore {
     this.stepping = new Uint8Array(capacity);
     this.blockedTicks = new Uint16Array(capacity);
     this.repaths = new Uint8Array(capacity);
+    this.carriedBy = new Int32Array(capacity).fill(-1);
+    this.targetGen = new Uint16Array(capacity);
     this.resetFields = [
       this.def,
       this.kind,
@@ -77,6 +81,7 @@ export class EntityStore {
       this.stepping,
       this.blockedTicks,
       this.repaths,
+      this.targetGen,
     ];
   }
 
@@ -100,6 +105,7 @@ export class EntityStore {
     this.gen[id] = (this.gen[id] + 1) & 0xffff;
     for (const field of this.resetFields) field[id] = 0;
     this.targetId[id] = -1;
+    this.carriedBy[id] = -1;
     this.insertFreeId(id);
   }
 
