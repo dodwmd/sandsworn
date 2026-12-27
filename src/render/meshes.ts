@@ -185,7 +185,7 @@ function appendFace(box: Box, axis: Axis, side: number, out: MeshBuffers): void 
     out.positions.push(...faceCorner(box, axis, side, corner));
     out.normals.push(...normal);
   }
-  out.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+  out.indices.push(first, first + 2, first + 1, first, first + 3, first + 2);
 }
 
 interface MeshBuffers {

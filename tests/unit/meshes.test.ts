@@ -111,8 +111,8 @@ describe("meshSpec", () => {
     for (let t = 0; t < indices.length; t += 6) {
       const shared = indices.slice(t, t + 3).filter((i) => indices.slice(t + 3, t + 6).includes(i));
       expect(shared).toHaveLength(2);
-      const side = separation(positions, indices[t], indices[t + 1]);
-      const otherSide = separation(positions, indices[t + 1], indices[t + 2]);
+      const side = separation(positions, indices[t], indices[t + 2]);
+      const otherSide = separation(positions, indices[t + 2], indices[t + 1]);
       expect(separation(positions, shared[0], shared[1])).toBeCloseTo(
         Math.hypot(side, otherSide),
         5,

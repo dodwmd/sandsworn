@@ -45,6 +45,10 @@ describe("createShapeResolver", () => {
     expect(() => resolve(ordered.length, EntityKind.unit)).toThrow(RangeError);
   });
 
+  it("rejects a negative def index", () => {
+    expect(() => resolve(-1, EntityKind.unit)).toThrow(RangeError);
+  });
+
   it("rejects a wire kind that disagrees with the registry", () => {
     const unitIndex = ordered.findIndex((entry) => entry.kind === "unit");
     expect(() => resolve(unitIndex, EntityKind.structure)).toThrow(/entity kind/);
