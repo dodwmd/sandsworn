@@ -117,6 +117,17 @@ describe("defeat", () => {
     expect(rig.sim.world.battle.outcome).toBe(Outcome.Defeat);
   });
 
+  it("ignores a neutral structure when counting the player's structures", () => {
+    const rig = combatRig();
+    rig.spawn("yard", ENEMY, 20, 22);
+    const neutral = rig.spawn("power", PLAYER, 25, 3);
+    rig.sim.world.store.owner[neutral] = -1;
+    const yard = rig.spawn("yard", PLAYER, 5, 6);
+    rig.sim.world.store.hp[yard] = 1;
+    rig.spawn("infantry", ENEMY, 9, 7);
+    expect(eventsOf(rig.run(1), "defeat")).toEqual([{ type: "defeat", player: PLAYER }]);
+  });
+
   it("does not defeat a player who still owns another structure", () => {
     const rig = combatRig();
     rig.spawn("yard", ENEMY, 20, 22);

@@ -124,5 +124,6 @@ describe("combat determinism", () => {
 
   it("replays to the same hash", () => {
     expect(skirmishHash()).toBe(skirmishHash());
+    expect(skirmishHash()).toBe("fada7711");
   });
 });

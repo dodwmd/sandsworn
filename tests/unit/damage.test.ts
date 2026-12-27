@@ -3,6 +3,7 @@ import multipliersJson from "../../src/data/damageMultipliers.json";
 import { loadDamageMultipliers } from "../../src/data/damageMultipliers";
 import { ArmourClassSchema, DamageTypeSchema } from "../../src/data/schema";
 import type { UnitDef, WeaponDef } from "../../src/data/schema";
+import { MAX_DAMAGE_MULTIPLIER, MAX_WEAPON_DAMAGE } from "../../src/data/limits";
 import { damageMultiplier, scaledDamage } from "../../src/sim/damage";
 
 const table = loadDamageMultipliers(multipliersJson);
@@ -75,7 +76,9 @@ describe("scaledDamage", () => {
     expect(scaledDamage(d, m)).toBe(want);
   });
 
-  it("scales the largest allowed numbers without overflow", () => {
-    expect(scaledDamage(1_000_000, 10_000)).toBe(10_000_000);
+  it("keeps the strongest allowed hit exact and inside an Int32Array slot", () => {
+    const hit = scaledDamage(MAX_WEAPON_DAMAGE, MAX_DAMAGE_MULTIPLIER);
+    expect(hit).toBe((MAX_WEAPON_DAMAGE * MAX_DAMAGE_MULTIPLIER) / 1000);
+    expect(Int32Array.of(hit)[0]).toBe(hit);
   });
 });

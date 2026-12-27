@@ -80,6 +80,19 @@ describe("combatTable", () => {
     expect(sizeOf(unitIndex("infantry"))).toEqual([1, 1]);
   });
 
+  it("pads the target search by the largest footprint half-diagonal, rounded up", () => {
+    const exact = (Math.sqrt(3 * 3 + 3 * 3) / 2) * ONE;
+    expect(table.slack).toBeGreaterThanOrEqual(exact);
+    expect(table.slack).toBeLessThanOrEqual(Math.ceil(exact) + 1);
+  });
+
+  it("pads a roster of one-tile defs by the half-diagonal of one tile", () => {
+    const tiny = combatTable({ structures: new Map(), units: data.units }, multipliers);
+    const exact = (Math.sqrt(2) / 2) * ONE;
+    expect(tiny.slack).toBeGreaterThanOrEqual(exact);
+    expect(tiny.slack).toBeLessThanOrEqual(Math.ceil(exact) + 1);
+  });
+
   it("rejects an out-of-table def", () => {
     expect(() => hitDamage(table, table.defCount, 0)).toThrow(RangeError);
     expect(() => hitDamage(table, 0, -1)).toThrow(RangeError);
