@@ -59,8 +59,9 @@ describe("createLevelWorld structures", () => {
 
 describe("createLevelWorld terrain and players", () => {
   it("lays exactly the starting slabs", () => {
-    const { grid } = build();
-    expect(slabCount(build())).toBe(5 * 4 + 5 * 5);
+    const world = build();
+    const { grid } = world;
+    expect(slabCount(world)).toBe(5 * 4 + 5 * 5);
     expect([grid.slab(2, 4), grid.slab(6, 7), grid.slab(18, 12)]).toEqual([true, true, true]);
     expect([grid.slab(7, 7), grid.slab(13, 8), grid.slab(2, 8)]).toEqual([false, false, false]);
   });
@@ -139,6 +140,32 @@ describe("createLevelWorld further rejections and accepts", () => {
     expect(() =>
       createLevelWorld(yardless, asymmetricLevel, { seed: 1, factions: HOUSES }),
     ).toThrow("faction 'meridian' has no yard");
+  });
+
+  it("finds the yard when the house lists other structures before it", () => {
+    const meridian = data.factions.get("meridian");
+    if (!meridian) throw new Error("meridian missing");
+    const reversed = [...meridian.structures].reverse();
+    const reordered = {
+      ...data,
+      factions: new Map(data.factions).set("meridian", { ...meridian, structures: reversed }),
+    };
+    const world = createLevelWorld(reordered, asymmetricLevel, { seed: 1, factions: HOUSES });
+    const [id] = entitiesOf(world, 1);
+    expect(reversed[0]).not.toBe(yardIdOf("meridian"));
+    expect(world.store.def[id]).toBe(defs.structure(yardIdOf("meridian"))?.index);
+  });
+
+  it("rejects the same house in both seats when the level says opposite", () => {
+    expect(() => build(["meridian", "meridian"])).toThrow(
+      "level 'asymmetric' enemy is 'tessarine' but seat 1 is 'meridian'",
+    );
+  });
+
+  it("rejects more seats than the level has starts", () => {
+    expect(() => build(["meridian", "tessarine", "meridian"])).toThrow(
+      "level 'asymmetric' has 2 starts but 3 seats",
+    );
   });
 
   it("accepts a named enemy house when the init has no seat 1", () => {
