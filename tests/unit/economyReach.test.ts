@@ -65,6 +65,25 @@ describe("isWalledOff", () => {
   });
 });
 
+describe("isWalledOff corner cases", () => {
+  it("is true for a harvester standing off the map", () => {
+    expect(walled(makeEconomySim({ movement: false }), [-1, 5], [6, 6])).toBe(true);
+  });
+
+  it("does not squeeze through a diagonal gap between structures", () => {
+    const sim = makeEconomySim({ movement: false });
+    for (const tile of [
+      [8, 6],
+      [9, 8],
+      [6, 8],
+      [7, 9],
+      [9, 10],
+    ] as const)
+      spawnAt(sim, TURRET_DEF, 0, tile);
+    expect(walled(sim, [2, 2], [9, 9])).toBe(true);
+  });
+});
+
 describe("approaches", () => {
   it("lists the cell and its eight neighbours", () => {
     const tiles = approaches({ x: 5, y: 7 }).map(({ x, y }) => `${x},${y}`);
