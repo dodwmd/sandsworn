@@ -18,6 +18,10 @@ function shippedLevel(): LevelDef {
   return requireLevel(loadGameData(rawGameContent), "level-01");
 }
 
+function withoutWyrms(level: LevelDef): LevelDef {
+  return { ...level, wyrms: { ...level.wyrms, count: 0, spawn: [] } };
+}
+
 describe("createSimFromInit", () => {
   it("builds a world sized from the level with one player per faction", () => {
     const sim = createSimFromInit({
@@ -55,7 +59,7 @@ describe("createSimFromInit", () => {
     expect(sim.world.store.x[id]).toBe(Math.floor((60 * ONE) / 1000));
   });
 
-  it("spawns both yards from the level data into the first snapshot", () => {
+  it("spawns both yards then the level's wyrms into the first snapshot", () => {
     const sim = createSimFromInit({
       type: "init",
       level: "level-01",
@@ -63,10 +67,10 @@ describe("createSimFromInit", () => {
       seed: 5,
     });
     const snap = sim.snapshot();
-    expect(Array.from(snap.alive)).toEqual([1, 1]);
-    expect(Array.from(snap.owner)).toEqual([0, 1]);
-    expect(Array.from(snap.x)).toEqual([14 * ONE, 82 * ONE]);
-    expect(Array.from(snap.y)).toEqual([80 * ONE, 14 * ONE]);
+    expect(Array.from(snap.alive)).toEqual([1, 1, 1, 1]);
+    expect(Array.from(snap.owner)).toEqual([0, 1, -1, -1]);
+    expect(Array.from(snap.x).slice(0, 2)).toEqual([14 * ONE, 82 * ONE]);
+    expect(Array.from(snap.y).slice(0, 2)).toEqual([80 * ONE, 14 * ONE]);
   });
 
   it("rejects an unknown level", () => {
@@ -77,7 +81,7 @@ describe("createSimFromInit", () => {
 
   it("copies the level tiles into the grid", () => {
     const level = {
-      ...shippedLevel(),
+      ...withoutWyrms(shippedLevel()),
       id: "tiny",
       startingSupplies: 0,
       startingSlabs: [],
@@ -110,7 +114,7 @@ describe("createSimFromLevel warning range", () => {
   const init = { type: "init", level: "level-01", factions: ["meridian"], seed: 1 } as const;
   const build = (thousandths: number): Sim =>
     createSimFromLevel(init, {
-      ...withWarningRange(shippedLevel(), thousandths),
+      ...withWarningRange(withoutWyrms(shippedLevel()), thousandths),
       playerStart: { x: 0, y: 0 },
       startingSlabs: [{ x: 0, y: 0, w: 6, h: 6 }],
       map: sand,
@@ -126,9 +130,10 @@ describe("createSimFromLevel warning range", () => {
 
 describe("createSimFromInit data checks", () => {
   it("seeds the world rng from init.seed", () => {
+    const level = withoutWyrms(shippedLevel());
     const make = (seed: number): number =>
-      createSimFromInit({ type: "init", level: "level-01", factions: ["meridian"], seed }).world
-        .rngState;
+      createSimFromLevel({ type: "init", level: level.id, factions: ["meridian"], seed }, level)
+        .world.rngState;
     expect(make(5)).toBe(new Rng(5).state);
     expect(make(5)).not.toBe(make(0));
   });
