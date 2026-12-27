@@ -14,6 +14,8 @@ interface Indexed<T> {
   readonly def: T;
 }
 
+export type UnitEntry = Indexed<UnitDef>;
+
 export interface DefLookup {
   faction(id: string): FactionDef | undefined;
   structure(id: string): Indexed<StructureDef> | undefined;
