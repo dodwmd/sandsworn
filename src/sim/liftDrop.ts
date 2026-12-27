@@ -1,18 +1,16 @@
 import { fromInt } from "./fixed";
-import { isGroundBody, type GroundView } from "./fliers";
-import { tilesOfEntity } from "./footprints";
+import type { GroundView } from "./fliers";
+import { tableFootprint } from "./footprints";
 import { cargoOf, NOT_CARRIED } from "./liftCargo";
 import { findNearestFree } from "./nearestFree";
+import { groundTiles } from "./occupancy";
 import type { World } from "./world";
 
 function occupiedOnGround(world: World, ground: GroundView): Set<number> {
-  const { store, grid } = world;
-  const tiles = new Set<number>();
-  for (const id of store.alive()) {
-    if (!isGroundBody(store, ground.isFlier, id)) continue;
-    for (const { x, y } of tilesOfEntity(world, ground.footprints, id)) tiles.add(grid.idx(x, y));
-  }
-  return tiles;
+  return groundTiles(world, {
+    isFlier: ground.isFlier,
+    sizeOf: (id) => tableFootprint(world.store, ground.footprints, id),
+  });
 }
 
 function setDown(world: World, cargo: number, x: number, y: number): void {
