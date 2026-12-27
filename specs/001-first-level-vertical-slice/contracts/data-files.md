@@ -19,6 +19,8 @@ Production bounds (`src/data/limits.ts`, enforced by the schema): `cost` at most
 
 Damage types and armour: every weapon has a `damageType` (`small-arms|armour-piercing|explosive`) and every unit and structure def has an `armour` class (`light|heavy|fortified`); both enums live in `src/data/schema.ts`. The multiplier table is what makes the roster rock-paper-scissors. Neither is world state, so the world hash is unaffected.
 
+Render keys: a unit or structure def has an optional `mesh` naming its placeholder mesh (units: `UNIT_MESH_KINDS`, structures: `STRUCTURE_MESH_KINDS`, both in `src/data/meshKinds.ts`; the schema rejects a key from the other family). The game layer (`createShapeResolver`, `src/game/shapeResolver.ts`) reads it for the snapshot `def` index and rejects a def without one, so every shipped def carries it. It is not world state.
+
 Weapons: `targets` is a non-empty array of `ground|air|structure` without duplicates; a weapon
 hits any listed kind. Unit weapons are optional, so the wild sandwyrm has none (the devour rule
 in the sim kills). The sandwyrm's unit `speed` is 0: it never moves through the movement system. Its behavior

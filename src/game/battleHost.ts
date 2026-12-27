@@ -4,6 +4,7 @@ import type { GameData } from "../data/loader";
 import type { Dispose } from "../ui/dom";
 import { startBattleView } from "./battleView";
 import { levelTerrain } from "./levelTerrain";
+import { createShapeResolver } from "./shapeResolver";
 import { SimClient } from "./simClient";
 import type { WorkerTransport } from "./workerTransport";
 
@@ -42,6 +43,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
     stopView = startBattleView(engine, canvas, levelTerrain(level.map), {
       onFrameError: onError,
       snapshots: client,
+      shapeOf: createShapeResolver(env.data),
     });
     client.init({ level: levelId, factions: [houseId, enemy], seed: BATTLE_SEED });
   } catch (error) {

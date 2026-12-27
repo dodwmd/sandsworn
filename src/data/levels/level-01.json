@@ -122,7 +122,44 @@
       "h": 6
     }
   ],
-  "storms": [],
+  "storms": [
+    {
+      "warnTicks": 600,
+      "startTick": 4200,
+      "durationTicks": 440,
+      "dir": 0,
+      "speed": 250,
+      "width": 10,
+      "damage": 1
+    },
+    {
+      "warnTicks": 600,
+      "startTick": 9000,
+      "durationTicks": 370,
+      "dir": 90,
+      "speed": 300,
+      "width": 12,
+      "damage": 2
+    },
+    {
+      "warnTicks": 600,
+      "startTick": 15000,
+      "durationTicks": 440,
+      "dir": 225,
+      "speed": 350,
+      "width": 14,
+      "damage": 3
+    },
+    {
+      "warnTicks": 600,
+      "startTick": 21000,
+      "durationTicks": 290,
+      "dir": 180,
+      "speed": 400,
+      "width": 16,
+      "damage": 3
+    }
+  ],
   "enemy": {
     "faction": "opposite",
     "start": {
@@ -256,7 +293,7 @@
       }
     ],
     "params": {
-      "warningRange": 12000
+      "warningRange": 20000
     }
   },
   "winCondition": "destroy-all-enemy-structures",

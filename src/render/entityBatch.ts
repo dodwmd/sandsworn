@@ -3,7 +3,8 @@ import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
-import { meshSpec, ownerColor, type MeshKind } from "./meshes";
+import type { EntityShape } from "./entityShape";
+import { meshSpec, ownerColor } from "./meshes";
 
 const MATRIX_STRIDE = 16;
 const COLOR_STRIDE = 4;
@@ -35,9 +36,9 @@ function allocate(batch: EntityBatch, capacity: number): void {
   attachBuffers(batch);
 }
 
-export function createBatch(scene: Scene, name: string, kind: MeshKind): EntityBatch {
+export function createBatch(scene: Scene, name: string, shape: EntityShape): EntityBatch {
   const mesh = new Mesh(name, scene);
-  const spec = meshSpec(kind);
+  const spec = meshSpec(shape.mesh, shape.footprint);
   const data = new VertexData();
   data.positions = spec.positions;
   data.normals = spec.normals;
