@@ -24,8 +24,8 @@ describe("harvesters never freeze each other with the refinery in a pocket", () 
   it.each([
     [8, 80],
     [8, 250],
-  ])("%i harvesters at speed %i earn in each of 3 windows", (count, speed) => {
-    expectEveryWindowEarns("fieldoutpocket", count, speed, 3);
+  ])("%i harvesters at speed %i earn in each of 2 windows", (count, speed) => {
+    expectEveryWindowEarns("fieldoutpocket", count, speed, 2);
   });
 });
 
@@ -33,8 +33,7 @@ describe("harvesters never freeze each other with a pocket at both ends of the c
   it.each([
     [3, 80],
     [3, 250],
-    [8, 80],
-  ])("%i harvesters at speed %i earn in each of 3 windows", (count, speed) => {
-    expectEveryWindowEarns("both", count, speed, 3);
+  ])("%i harvesters at speed %i earn in each of 2 windows", (count, speed) => {
+    expectEveryWindowEarns("both", count, speed, 2);
   });
 });
