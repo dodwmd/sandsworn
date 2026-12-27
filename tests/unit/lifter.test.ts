@@ -53,10 +53,11 @@ describe("liftPickup", () => {
   it("drops a path the lifted unit was following", () => {
     const sim = liftRig();
     const lifter = spawn(sim, DEFS.lifter, 4, 4);
-    const tank = spawn(sim, DEFS.tank, 4, 4);
+    const tank = spawn(sim, DEFS.harvester, 4, 4);
     sim.submit({ type: "move", unitIds: [tank], x: 4, y: 9 }, 0);
-    sim.step();
+    stepTimes(sim, 2);
     expect(sim.world.paths.has(tank)).toBe(true);
+    expect(sim.world.store.stepping[tank]).toBe(Stepping.Moving);
     sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
     sim.step();
     expect(sim.world.paths.has(tank)).toBe(false);

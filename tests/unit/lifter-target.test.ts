@@ -44,6 +44,7 @@ describe("a pickup whose target slot was reused", () => {
   it("ends when the target changes owner or class in place", () => {
     const first = pickupScene();
     first.sim.submit({ type: "liftPickup", lifterId: first.lifter, targetId: first.tank }, 0);
+    first.sim.step();
     first.sim.world.store.owner[first.tank] = 1;
     stepTimes(first.sim, 8);
     expect(first.sim.world.store.carriedBy[first.tank]).toBe(-1);
