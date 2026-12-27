@@ -21,6 +21,7 @@ export class EntityStore {
   readonly blockedTicks: Uint16Array;
   readonly repaths: Uint8Array;
   readonly carriedBy: Int32Array;
+  readonly targetGen: Uint16Array;
 
   private readonly resetFields: NumericArray[];
   private readonly freeIds: number[] = [];
@@ -47,6 +48,7 @@ export class EntityStore {
     this.blockedTicks = new Uint16Array(capacity);
     this.repaths = new Uint8Array(capacity);
     this.carriedBy = new Int32Array(capacity).fill(-1);
+    this.targetGen = new Uint16Array(capacity);
     this.resetFields = [
       this.def,
       this.kind,
@@ -64,6 +66,7 @@ export class EntityStore {
       this.stepping,
       this.blockedTicks,
       this.repaths,
+      this.targetGen,
     ];
   }
 

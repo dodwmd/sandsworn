@@ -64,6 +64,7 @@ export class Occupancy {
 
   private claimBody(world: World, id: number): void {
     const { store, paths } = world;
+    if (store.carriedBy[id] >= 0) return;
     if (store.kind[id] === EntityKind.structure) {
       this.claimFootprint(id);
       return;

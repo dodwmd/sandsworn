@@ -4,28 +4,13 @@ import type { Sim } from "../../src/sim/tick";
 import { isTargetable } from "../../src/sim/wyrmPrey";
 import {
   DEFS,
+  carryingScene,
   liftRig,
   spawn,
   spawnWyrm,
   stepTimes,
-  tilesWithRockAt,
   vibrationRig,
 } from "./support/lifterFixture";
-
-interface Scene {
-  sim: Sim;
-  lifter: number;
-  tank: number;
-}
-
-function carryingScene(rocks: readonly (readonly [number, number])[] = []): Scene {
-  const sim = liftRig(tilesWithRockAt(rocks));
-  const lifter = spawn(sim, DEFS.lifter, 8, 5);
-  const tank = spawn(sim, DEFS.tank, 8, 5);
-  sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
-  sim.step();
-  return { sim, lifter, tank };
-}
 
 function devouredIds(sim: Sim, ticks: number): number[] {
   return stepTimes(sim, ticks).flatMap((event) =>

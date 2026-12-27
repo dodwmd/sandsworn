@@ -4,29 +4,14 @@ import type { Sim } from "../../src/sim/tick";
 import { Order } from "../../src/sim/orderState";
 import {
   DEFS,
+  carryingScene,
   liftRig,
   rejections,
   spawn,
   stepTimes,
-  tilesWithRockAt,
 } from "./support/lifterFixture";
 
 const DROP_TICKS = 4;
-
-interface Scene {
-  sim: Sim;
-  lifter: number;
-  tank: number;
-}
-
-function carryingScene(rocks: readonly (readonly [number, number])[] = []): Scene {
-  const sim = liftRig(tilesWithRockAt(rocks));
-  const lifter = spawn(sim, DEFS.lifter, 8, 5);
-  const tank = spawn(sim, DEFS.tank, 8, 5);
-  sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
-  sim.step();
-  return { sim, lifter, tank };
-}
 
 function cellOf(sim: Sim, id: number): number[] {
   return [toInt(sim.world.store.x[id]), toInt(sim.world.store.y[id])];

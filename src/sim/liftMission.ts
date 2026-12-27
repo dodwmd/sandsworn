@@ -1,6 +1,6 @@
-import { ONE, fromInt } from "./fixed";
+import { isSameEntity, targetRefOf } from "./entityRef";
+import { ONE, fromInt, toInt } from "./fixed";
 import type { Footprint } from "./footprints";
-import { EntityKind } from "./defs";
 import { attachCargo, cargoOf, holdCargo, NOT_CARRIED } from "./liftCargo";
 import { dropCargo } from "./liftDrop";
 import { liftEntryOf, type LiftTable } from "./liftTable";
@@ -21,13 +21,21 @@ function flyToward(world: World, id: number, goal: Point, speed: number): void {
   store.y[id] = stepToward(store.y[id], goal.y, speed);
 }
 
-function isFetchable(world: World, lifter: number, target: number): boolean {
+interface LiftContext {
+  readonly table: LiftTable;
+  readonly speeds: Int32Array;
+  readonly footprints: readonly Footprint[];
+}
+
+function isFetchable(world: World, ctx: LiftContext, lifter: number): boolean {
   const { store } = world;
+  const ref = targetRefOf(store, lifter);
   return (
-    target !== lifter &&
-    store.isAlive(target) &&
-    store.kind[target] === EntityKind.unit &&
-    store.carriedBy[target] === NOT_CARRIED
+    ref.id !== lifter &&
+    isSameEntity(store, ref) &&
+    store.owner[ref.id] === store.owner[lifter] &&
+    store.carriedBy[ref.id] === NOT_CARRIED &&
+    liftEntryOf(ctx.table, store.def[ref.id]).carriable
   );
 }
 
@@ -41,43 +49,45 @@ function endMission(world: World, lifter: number): void {
   world.store.targetId[lifter] = NO_TARGET;
 }
 
-function fetch(world: World, lifter: number, speed: number): void {
+function snapToTile(world: World, id: number, to: number): void {
+  const { store } = world;
+  store.x[id] = fromInt(toInt(store.x[to]));
+  store.y[id] = fromInt(toInt(store.y[to]));
+}
+
+function fetch(world: World, ctx: LiftContext, lifter: number): void {
   const { store } = world;
   const target = store.targetId[lifter];
-  if (!isFetchable(world, lifter, target)) {
+  if (!isFetchable(world, ctx, lifter)) {
     endMission(world, lifter);
     return;
   }
-  flyToward(world, lifter, { x: store.x[target], y: store.y[target] }, speed);
+  flyToward(
+    world,
+    lifter,
+    { x: store.x[target], y: store.y[target] },
+    ctx.speeds[store.def[lifter]],
+  );
   if (!isWithinOneTile(world, lifter, target)) return;
+  snapToTile(world, lifter, target);
   attachCargo(world, lifter, target);
   endMission(world, lifter);
 }
 
-function deliver(
-  world: World,
-  footprints: readonly Footprint[],
-  lifter: number,
-  speed: number,
-): void {
+function deliver(world: World, ctx: LiftContext, lifter: number): void {
   const { store } = world;
   const goal = { x: fromInt(store.destX[lifter]), y: fromInt(store.destY[lifter]) };
-  flyToward(world, lifter, goal, speed);
+  flyToward(world, lifter, goal, ctx.speeds[store.def[lifter]]);
   const arrived = store.x[lifter] === goal.x && store.y[lifter] === goal.y;
-  if (arrived) dropCargo(world, footprints, lifter);
+  if (arrived) dropCargo(world, ctx.footprints, lifter);
   if (cargoOf(world, lifter).length === 0) endMission(world, lifter);
 }
 
-function runMission(
-  world: World,
-  footprints: readonly Footprint[],
-  lifter: number,
-  speed: number,
-): void {
+function runMission(world: World, ctx: LiftContext, lifter: number): void {
   const { store } = world;
   if (store.stepping[lifter] !== Stepping.Idle) return;
-  if (store.order[lifter] === Order.Pickup) fetch(world, lifter, speed);
-  else if (store.order[lifter] === Order.Drop) deliver(world, footprints, lifter, speed);
+  if (store.order[lifter] === Order.Pickup) fetch(world, ctx, lifter);
+  else if (store.order[lifter] === Order.Drop) deliver(world, ctx, lifter);
 }
 
 export function createLiftSystem(
@@ -85,11 +95,11 @@ export function createLiftSystem(
   speeds: Int32Array,
   footprints: readonly Footprint[],
 ): System {
+  const ctx: LiftContext = { table, speeds, footprints };
   return (world) => {
     for (const id of world.store.alive()) {
-      const def = world.store.def[id];
-      if (liftEntryOf(table, def).capacity === 0) continue;
-      runMission(world, footprints, id, speeds[def]);
+      if (liftEntryOf(table, world.store.def[id]).capacity === 0) continue;
+      runMission(world, ctx, id);
       holdCargo(world, id);
     }
   };

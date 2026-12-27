@@ -55,10 +55,10 @@ describe("replay determinism", () => {
   it("matches the pinned golden hashes", () => {
     const hashes = run(buildSim(42), script);
     expect([hashes[0], hashes[9], hashes[19], hashes[TICKS - 1]]).toEqual([
-      "9ccdf7cd",
-      "55bcece5",
-      "bf319ce5",
-      "8713b7ab",
+      "a85917cd",
+      "772c17a5",
+      "8f6752e5",
+      "75399d6b",
     ]);
   });
 });

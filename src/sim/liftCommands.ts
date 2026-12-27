@@ -1,4 +1,5 @@
 import type { Command, RejectReason } from "./commands";
+import { bindTarget } from "./entityRef";
 import { cargoOf, NOT_CARRIED } from "./liftCargo";
 import { liftEntryOf, type LiftTable } from "./liftTable";
 import { Order } from "./orderState";
@@ -24,7 +25,7 @@ function pickUp(world: World, table: LiftTable, command: Pickup): RejectReason |
   if (!isCarriable(world, table, command.targetId)) return "invalidTarget";
   if (cargoOf(world, command.lifterId).length >= capacity) return "overCapacity";
   resetOrder(world, command.lifterId, Order.Pickup);
-  world.store.targetId[command.lifterId] = command.targetId;
+  bindTarget(world.store, command.lifterId, command.targetId);
   return null;
 }
 

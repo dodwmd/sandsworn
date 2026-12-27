@@ -37,6 +37,8 @@ until `placeStructure` puts it on a free slab footprint; a finished unit spawns 
 rally point, or the cell below it, moved to the nearest free cell (`buildComplete` carries the
 unit id). `cancelQueue` refunds the amount already spent. When the entity store is full a finished unit waits and `placeStructure` is rejected as `invalidTile`. Items and rally points of a producer that died or whose id was reused are dropped by the next tick with a refund; commands never do this.
 
+A unit that is carried cannot be named in `unitIds`: the command is rejected with `invalidTarget` (nothing is logged) until the unit is set down.
+
 When several fields are wrong, the first failing field in schema order (the order of the Fields
 column below) sets the reason. `liftPickup` checks `lifterId`, then `targetId`, then rejects a
 lifter picking itself up as `invalidTarget`.
@@ -54,7 +56,7 @@ lifter picking itself up as `invalidTarget`.
 | `placeSlab` | `player, x, y` | Rock only, not already slab; cost |
 | `queueUnit` | `player, producerId, unitId` | Producer must list unit |
 | `cancelQueue` | `player, itemId` | Refunds spent amount |
-| `liftPickup` | `lifterId, targetId` | Own lifter (`lift` capacity above 0, else `notAllowed`) and own target vehicle or harvester not already carried (else `invalidTarget`), with the lifter below its capacity in carried units (else `overCapacity`). The lifter flies straight to the target at its speed (ignoring terrain) and lifts it once within one tile (`unitLifted`); a newer order or a vanished target cancels the mission |
+| `liftPickup` | `lifterId, targetId` | Own lifter (`lift` capacity above 0, else `notAllowed`) and own target vehicle or harvester not already carried (else `invalidTarget`), with the lifter below its capacity in carried units (else `overCapacity`). The lifter flies straight to the target at its speed (ignoring terrain) and lifts it once within one tile (`unitLifted`); a newer order or a vanished target cancels the mission. The target is bound by entity id and generation: if its slot is freed and reused, or it changes owner or class, the mission ends without lifting. On lifting, the lifter snaps to the target's tile |
 | `liftDrop` | `lifterId, x, y` | The lifter must carry something (else `notCarrying`). It flies to the cell and sets every carried unit down on that cell, or the nearest free cell, on rock, slab or sand alike (`unitDropped`) |
 | `setRally` | `producerId, x, y` | Rally point |
 | `sell` | `structureId` | Optional, refund fraction |

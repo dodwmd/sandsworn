@@ -124,3 +124,25 @@ export function stepTimes(sim: Sim, ticks: number): SimEvent[] {
 export function rejections(events: readonly SimEvent[]): string[] {
   return events.flatMap((event) => (event.type === "commandRejected" ? [event.reason] : []));
 }
+
+export interface Scene {
+  sim: Sim;
+  lifter: number;
+  tank: number;
+}
+
+export function pickupScene(): Scene {
+  const sim = liftRig();
+  const lifter = spawn(sim, DEFS.lifter, 2, 3);
+  const tank = spawn(sim, DEFS.tank, 9, 5);
+  return { sim, lifter, tank };
+}
+
+export function carryingScene(rocks: readonly (readonly [number, number])[] = []): Scene {
+  const sim = liftRig(tilesWithRockAt(rocks));
+  const lifter = spawn(sim, DEFS.lifter, 8, 5);
+  const tank = spawn(sim, DEFS.tank, 8, 5);
+  sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+  sim.step();
+  return { sim, lifter, tank };
+}
