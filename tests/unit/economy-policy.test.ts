@@ -95,26 +95,21 @@ describe("a contested refinery ring is a temporary state", () => {
     return { sim, ids, cells };
   }
 
-  it("20 harvesters at speed 80 and 4 tanks on the ring leave nobody idle with cargo", () => {
-    const { sim, ids, cells } = contested(20, 80, RING_CORNERS);
-    runTicks(sim, 6000);
-    expect(idleWithCargo(sim, ids)).toEqual([]);
-    expectConserved(sim, ids, cells, 9600);
-  });
-
   it("20 harvesters at speed 80 deliver steadily with tanks on the ring", () => {
-    const { sim, ids } = contested(20, 80, RING_CORNERS);
+    const { sim, ids, cells } = contested(20, 80, RING_CORNERS);
     runTicks(sim, 3000);
     const midway = suppliesOf(sim);
     runTicks(sim, 3000);
     expect(suppliesOf(sim)).toBeGreaterThan(midway);
     expect(idleWithCargo(sim, ids)).toEqual([]);
+    expectConserved(sim, ids, cells, 9600);
   });
 
   it("24 harvesters at speed 250 and 12 tanks keep delivering", () => {
     const { sim, ids, cells } = contested(24, 250, [...RING_CORNERS, ...OUTER_TANKS]);
     runTicks(sim, 1200);
     expect(idleWithCargo(sim, ids)).toEqual([]);
+    expect(suppliesOf(sim)).toBeGreaterThan(100 + 3 * 400);
     expectConserved(sim, ids, cells, 9600);
   });
 });
@@ -195,32 +190,6 @@ describe("a walled multi-cell field does not burn the retry budget", () => {
     expect(glintIn(sim, [...near, ...mid])).toBe(1000);
     expect(glintIn(sim, reachable)).toBeLessThan(500);
   });
-
-  it("stops after the retry budget when four separate fields are walled", () => {
-    const sim = makeEconomySim({ harvesterSpeed: 200, size: 60 });
-    const rows = [6, 16, 26, 36, 46];
-    for (const y of rows) {
-      for (const [dx, dy] of [
-        [-1, -2],
-        [1, -2],
-        [-2, 0],
-        [1, 0],
-        [-1, 1],
-      ])
-        spawnAt(sim, TURRET_DEF, 0, [6 + dx, y + dy]);
-      sim.world.grid.setGlint(6, y, 500);
-    }
-    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 10]);
-    sim.submit(harvestCommand([harvester], 6, 6), 0);
-    const targets: string[] = [];
-    for (let tick = 0; tick < 3000; tick++) {
-      sim.step();
-      const target = `${sim.world.store.destY[harvester]}`;
-      if (targets.at(-1) !== target) targets.push(target);
-    }
-    expect(targets).toHaveLength(4);
-    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
-  });
 });
 
 describe("a refinery that cannot be reached", () => {
@@ -251,18 +220,14 @@ describe("a refinery that cannot be reached", () => {
     return { sim, harvester };
   }
 
-  it("tries four different ring tiles and then idles with the cargo kept", () => {
+  it("is given up on at once, keeping the cargo, without walking anywhere", () => {
     const { sim, harvester } = sealed();
-    const tried = new Set<string>();
-    for (let tick = 0; tick < 300; tick++) {
-      sim.step();
-      expect(stateOf(sim, harvester)).not.toBe(HarvestState.Waiting);
-      tried.add(`${sim.world.store.destX[harvester]},${sim.world.store.destY[harvester]}`);
-    }
+    const start = [sim.world.store.x[harvester], sim.world.store.y[harvester]];
+    runTicks(sim, 300);
+    expect([sim.world.store.x[harvester], sim.world.store.y[harvester]]).toEqual(start);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
     expect(cargoOf(sim, harvester)).toBe(CAPACITY);
     expect(suppliesOf(sim)).toBe(100);
-    expect(tried.size).toBe(4);
   });
 
   it("goes idle at once when every ring tile is a structure", () => {

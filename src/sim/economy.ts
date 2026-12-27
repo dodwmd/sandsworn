@@ -1,18 +1,11 @@
 import type { Command, RejectReason } from "./commands";
-import { dockTileFor, touchesFootprint, type DockContext } from "./economyDock";
-import { isWalledOff } from "./economyReach";
-import {
-  REACH,
-  nearestGlint,
-  nearestRefinery,
-  refineryAt,
-  tileOf,
-  type RefineryTarget,
-} from "./economySearch";
+import { dockChoice, touchesFootprint, type DockContext } from "./economyDock";
+import { REACH, nearestRefinery, refineryAt, tileOf, type RefineryTarget } from "./economySearch";
 import { harvesterSpecAt, type EconomyTables, type HarvesterSpec } from "./economyTables";
 import { footprintAt, type Footprint } from "./footprints";
-import { connectedGlint } from "./glintField";
+import { glintChoice } from "./harvestChoice";
 import { HarvestGiveUp } from "./harvestGiveUp";
+import { ReachView } from "./reachView";
 import { HarvestState } from "./harvestState";
 import { Order } from "./orderState";
 import { issueMove, issueStop } from "./orders";
@@ -33,7 +26,7 @@ class Economy {
     private readonly tables: EconomyTables,
     private readonly footprints: readonly Footprint[],
   ) {
-    this.dockContext = { world, tables, footprints };
+    this.dockContext = { world, tables, footprints, view: new ReachView(world, footprints) };
     this.giveUp = new HarvestGiveUp(world.store);
   }
 
@@ -75,9 +68,8 @@ class Economy {
   }
 
   private seekGlint(id: number, from: Point): void {
-    const cell = nearestGlint(this.world.grid, from);
-    if (cell) this.startGlintLeg(id, cell);
-    else this.noGlintLeft(id);
+    this.giveUp.startLeg(id);
+    this.chooseGlint(id, from, false);
   }
 
   private startGlintLeg(id: number, cell: Point): void {
@@ -85,27 +77,31 @@ class Economy {
     this.goTo(id, cell, HarvestState.ToGlint);
   }
 
-  private noGlintLeft(id: number): void {
-    if (this.world.store.cargo[id] > 0) this.headHome(id);
-    else this.idle(id);
+  private chooseGlint(id: number, from: Point, throttled: boolean): void {
+    const failed = this.giveUp.failedTargets(id);
+    const choice = glintChoice(this.dockContext, id, from, failed);
+    if (choice.kind === "go" && !throttled) this.goTo(id, choice.target, HarvestState.ToGlint);
+    else if (this.world.store.cargo[id] > 0) this.headHome(id);
+    else if (choice.kind === "giveUp") this.idle(id);
+    else this.waitForCell(id);
   }
 
   private headHome(id: number): void {
     this.giveUp.startLeg(id);
-    this.dockOrWait(id);
+    this.chooseDock(id, false);
   }
 
-  private dockOrWait(id: number): void {
+  private chooseDock(id: number, throttled: boolean): void {
     const refinery = nearestRefinery(this.world, this.tables, id);
     if (!refinery) {
       this.idle(id);
       return;
     }
     const failed = this.giveUp.failedTargets(id);
-    const choice = dockTileFor(this.dockContext, id, refinery.id, failed);
-    if (choice.kind === "tile") this.goToDock(id, choice.tile, refinery);
-    else if (choice.kind === "contested") this.waitForDock(id);
-    else this.idle(id);
+    const choice = dockChoice(this.dockContext, id, refinery.id, failed);
+    if (choice.kind === "go" && !throttled) this.goToDock(id, choice.target, refinery);
+    else if (choice.kind === "giveUp") this.idle(id);
+    else this.waitForDock(id);
   }
 
   private goToDock(id: number, tile: Point, refinery: RefineryTarget): void {
@@ -128,41 +124,35 @@ class Economy {
   }
 
   private waitForFreeDock(id: number): void {
-    if (this.giveUp.pollDue(id)) this.dockOrWait(id);
+    if (!this.giveUp.pollDue(id)) return;
+    if (this.giveUp.failedTargets(id).length > 0 && this.noDockLeft(id)) this.giveUp.startLeg(id);
+    this.chooseDock(id, false);
   }
 
   private waitForFreeCell(id: number): void {
-    if (this.giveUp.pollDue(id)) this.retargetGlint(id);
+    if (!this.giveUp.pollDue(id)) return;
+    const from = tileOf(this.world, id);
+    if (this.giveUp.failedTargets(id).length > 0 && this.noGlintLeft(id, from))
+      this.giveUp.startLeg(id);
+    this.chooseGlint(id, from, false);
+  }
+
+  private noDockLeft(id: number): boolean {
+    const refinery = nearestRefinery(this.world, this.tables, id);
+    if (!refinery) return false;
+    const failed = this.giveUp.failedTargets(id);
+    return dockChoice(this.dockContext, id, refinery.id, failed).kind === "wait";
+  }
+
+  private noGlintLeft(id: number, from: Point): boolean {
+    return glintChoice(this.dockContext, id, from, this.giveUp.failedTargets(id)).kind === "wait";
   }
 
   private onFailedRoute(id: number): void {
     const cell = this.cellOf(id);
-    if (!isWalledOff(this.dockContext, tileOf(this.world, id), cell)) this.waitForTarget(id);
-    else if (this.giveUp.recordFailure(id, this.world.grid.idx(cell.x, cell.y))) this.repick(id);
-    else this.giveUpTarget(id);
-  }
-
-  private waitForTarget(id: number): void {
-    if (this.world.store.state[id] === HarvestState.ToRefinery) this.waitForDock(id);
-    else this.waitForCell(id);
-  }
-
-  private repick(id: number): void {
-    if (this.world.store.state[id] === HarvestState.ToRefinery) this.dockOrWait(id);
-    else this.retargetGlint(id);
-  }
-
-  private giveUpTarget(id: number): void {
-    if (this.world.store.state[id] === HarvestState.ToRefinery) this.idle(id);
-    else this.noGlintLeft(id);
-  }
-
-  private retargetGlint(id: number): void {
-    const { grid } = this.world;
-    const excluded = connectedGlint(grid, this.giveUp.failedTargets(id));
-    const cell = nearestGlint(grid, tileOf(this.world, id), excluded);
-    if (cell) this.goTo(id, cell, HarvestState.ToGlint);
-    else this.noGlintLeft(id);
+    const hasBudget = this.giveUp.recordFailure(id, this.world.grid.idx(cell.x, cell.y));
+    if (this.world.store.state[id] === HarvestState.ToRefinery) this.chooseDock(id, !hasBudget);
+    else this.chooseGlint(id, tileOf(this.world, id), !hasBudget);
   }
 
   private goTo(id: number, tile: Point, state: number): void {

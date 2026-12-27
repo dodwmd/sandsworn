@@ -4,15 +4,18 @@ import { footprintAt, tilesOfEntity, type Footprint } from "./footprints";
 import type { Point } from "./pathfinding";
 import { REACH, squaredDistance, tileOf } from "./economySearch";
 import { harvesterSpecAt, type EconomyTables } from "./economyTables";
+import { GIVE_UP, WAIT, type Choice } from "./harvestChoice";
+import type { ReachView } from "./reachView";
 import type { World } from "./world";
 
 export interface DockContext {
   readonly world: World;
   readonly tables: EconomyTables;
   readonly footprints: readonly Footprint[];
+  readonly view: ReachView;
 }
 
-export function keyOf(world: World, tile: Point): number {
+function keyOf(world: World, tile: Point): number {
   return world.grid.idx(tile.x, tile.y);
 }
 
@@ -35,7 +38,7 @@ function surroundings(world: World, origin: Point, size: Footprint): Point[] {
   return tiles;
 }
 
-export function tilesHeldBy(
+function tilesHeldBy(
   world: World,
   footprints: readonly Footprint[],
   harvester: number,
@@ -73,29 +76,25 @@ function nearestTo(candidates: readonly Point[], from: Point): Point | null {
   return best;
 }
 
-export type DockChoice =
-  | { readonly kind: "tile"; readonly tile: Point }
-  | { readonly kind: "contested" }
-  | { readonly kind: "walled" };
-
-export function dockTileFor(
+export function dockChoice(
   context: DockContext,
   harvester: number,
   refinery: number,
   failed: readonly number[],
-): DockChoice {
-  const { world, footprints } = context;
+): Choice {
+  const { world, footprints, view } = context;
   const size = footprintAt(footprints, world.store.def[refinery]);
   const surround = surroundings(world, tileOf(world, refinery), size);
   const structures = tilesHeldBy(world, footprints, harvester, EntityKind.structure);
-  const reachable = surround.filter((tile) => !structures.has(keyOf(world, tile)));
-  if (reachable.length === 0) return { kind: "walled" };
+  const ring = surround.filter((tile) => !structures.has(keyOf(world, tile)));
+  if (!view.canReach(harvester, ring, "structures")) return GIVE_UP;
   const units = tilesHeldBy(world, footprints, harvester, EntityKind.unit);
   const claimed = claimedDocks(context, harvester);
-  const free = reachable.filter((tile) => {
+  const free = ring.filter((tile) => {
     const key = keyOf(world, tile);
     return !units.has(key) && !claimed.has(key) && !failed.includes(key);
   });
-  const tile = nearestTo(free, tileOf(world, harvester));
-  return tile ? { kind: "tile", tile } : { kind: "contested" };
+  const reachable = free.filter((tile) => view.canReach(harvester, [tile], "now"));
+  const target = nearestTo(reachable, tileOf(world, harvester));
+  return target ? { kind: "go", target } : WAIT;
 }

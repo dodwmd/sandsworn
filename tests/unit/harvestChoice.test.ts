@@ -3,7 +3,7 @@ import { createDefLookup } from "../../src/sim/defs";
 import { dockChoice } from "../../src/sim/economyDock";
 import { economyTables } from "../../src/sim/economyTables";
 import { footprintTable } from "../../src/sim/footprints";
-import { glintChoice } from "../../src/sim/harvestChoice";
+import { glintChoice, type Choice } from "../../src/sim/harvestChoice";
 import { ReachView } from "../../src/sim/reachView";
 import type { Sim } from "../../src/sim/tick";
 import {
@@ -30,13 +30,13 @@ function context(sim: Sim): Parameters<typeof dockChoice>[0] {
   };
 }
 
-function dock(sim: Sim, harvester: number, refinery: number, failed: number[] = []) {
+function dock(sim: Sim, harvester: number, refinery: number, failed: number[] = []): Choice {
   return dockChoice(context(sim), harvester, refinery, failed);
 }
 
-function glint(sim: Sim, harvester: number, from: Tile, excluded: number[] = []) {
+function glint(sim: Sim, harvester: number, from: Tile, excluded: number[] = []): Choice {
   const { world, view } = context(sim);
-  return glintChoice({ world, view }, harvester, { x: from[0], y: from[1] }, new Set(excluded));
+  return glintChoice({ world, view }, harvester, { x: from[0], y: from[1] }, excluded);
 }
 
 function ringOf(refinery: Tile): Tile[] {

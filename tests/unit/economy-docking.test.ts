@@ -91,19 +91,37 @@ describe("when movement gives up", () => {
     expect(stateOf(sim, harvester)).toBe(HarvestState.WaitingForCell);
   });
 
-  it("waits when the route to a reachable dock tile ended short", () => {
+  it("re-picks another ring tile at once when the route to a dock tile ended short", () => {
     const sim = makeEconomySim({ movement: false });
     spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester]);
     sim.step();
-    expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
+    const first = [sim.world.store.destX[harvester], sim.world.store.destY[harvester]];
     sim.world.store.order[harvester] = 0;
     sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
+    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).not.toEqual(first);
+    expect(sim.world.store.retries[harvester]).toBe(1);
+  });
+
+  it("waits, keeping its cargo, once its dock retries are spent", () => {
+    const sim = makeEconomySim({ movement: false });
+    spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    sim.world.store.cargo[harvester] = CAPACITY;
+    order(sim, [harvester]);
+    const tried = new Set<string>();
+    for (let failure = 0; failure < 4; failure++) {
+      sim.step();
+      tried.add(`${sim.world.store.destX[harvester]},${sim.world.store.destY[harvester]}`);
+      sim.world.store.order[harvester] = 0;
+    }
+    sim.step();
+    expect(tried.size).toBe(4);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
     expect(sim.world.store.timer[harvester]).toBe(POLL_TICKS);
-    expect(sim.world.store.retries[harvester]).toBe(0);
     expect(cargoOf(sim, harvester)).toBe(CAPACITY);
   });
 

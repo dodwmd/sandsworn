@@ -15,7 +15,6 @@ import {
   runTicks,
   spawnAt,
   stateOf,
-  wallAround,
 } from "./helpers/economyFixture";
 
 describe("retargeting searches from the harvester, not from the failed cell", () => {
@@ -24,7 +23,6 @@ describe("retargeting searches from the harvester, not from the failed cell", ()
     sim.world.grid.setGlint(20, 20, 100);
     sim.world.grid.setGlint(3, 10, 100);
     sim.world.grid.setGlint(17, 22, 100);
-    wallAround(sim, [20, 20]);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
     sim.submit(harvestCommand([harvester], 20, 20), 0);
     sim.step();
@@ -39,7 +37,6 @@ describe("retargeting searches from the harvester, not from the failed cell", ()
     sim.world.grid.setGlint(21, 21, 100);
     sim.world.grid.setGlint(22, 22, 100);
     sim.world.grid.setGlint(3, 21, 100);
-    wallAround(sim, [20, 20]);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [20, 16]);
     sim.submit(harvestCommand([harvester], 20, 20), 0);
     sim.step();
@@ -50,9 +47,8 @@ describe("retargeting searches from the harvester, not from the failed cell", ()
 });
 
 describe("the retry budget restarts at every new leg", () => {
-  function started(cargo = 0, walled = false): { sim: Sim; harvester: number; refinery: number } {
+  function started(cargo = 0): { sim: Sim; harvester: number; refinery: number } {
     const sim = makeEconomySim({ movement: false });
-    if (walled) wallAround(sim, [6, 2]);
     sim.world.grid.setGlint(6, 2, 100);
     sim.world.grid.setGlint(12, 12, 100);
     const refinery = spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
@@ -63,8 +59,8 @@ describe("the retry budget restarts at every new leg", () => {
     return { sim, harvester, refinery };
   }
 
-  it("counts one retry per walled-off target", () => {
-    const { sim, harvester } = started(0, true);
+  it("counts one retry per failed target", () => {
+    const { sim, harvester } = started();
     sim.world.store.order[harvester] = Order.Idle;
     sim.step();
     expect(sim.world.store.retries[harvester]).toBe(1);
@@ -114,7 +110,7 @@ describe("the retry budget restarts at every new leg", () => {
   });
 
   it("restarts when partial cargo goes home because no other field is left", () => {
-    const { sim, harvester } = started(5, true);
+    const { sim, harvester } = started(5);
     sim.world.grid.setGlint(12, 12, 0);
     sim.world.store.retries[harvester] = 2;
     sim.world.store.order[harvester] = Order.Idle;
@@ -138,7 +134,7 @@ describe("the retry budget restarts at every new leg", () => {
   });
 
   it("goes home with its cargo when the glint budget is spent", () => {
-    const { sim, harvester } = started(5, true);
+    const { sim, harvester } = started(5);
     sim.world.store.retries[harvester] = 3;
     sim.world.store.order[harvester] = Order.Idle;
     sim.step();
@@ -146,12 +142,12 @@ describe("the retry budget restarts at every new leg", () => {
     expect(sim.world.store.retries[harvester]).toBe(0);
   });
 
-  it("idles when the glint budget is spent and it carries nothing", () => {
-    const { sim, harvester } = started(0, true);
+  it("waits when the glint budget is spent and it carries nothing", () => {
+    const { sim, harvester } = started();
     sim.world.store.retries[harvester] = 3;
     sim.world.store.order[harvester] = Order.Idle;
     sim.step();
-    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.WaitingForCell);
   });
 
   it("restarts on a fresh harvest command", () => {
@@ -189,11 +185,11 @@ describe("a failed route to a reachable glint cell waits for a free approach", (
     return { sim, harvester };
   }
 
-  it("stops and waits without spending a retry", () => {
+  it("stops and waits once the failed cell is its only option", () => {
     const { sim, harvester } = failedAtField();
     expect(stateOf(sim, harvester)).toBe(HarvestState.WaitingForCell);
     expect(sim.world.store.order[harvester]).toBe(Order.Idle);
-    expect(sim.world.store.retries[harvester]).toBe(0);
+    expect(sim.world.store.retries[harvester]).toBe(1);
     expect(sim.world.store.timer[harvester]).toBe(POLL_TICKS);
   });
 

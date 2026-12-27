@@ -146,13 +146,13 @@ describe("a harvester parked in a corridor", () => {
     return { sim, blocker, follower };
   }
 
-  it("makes the follower give up and wait instead of looping forever", () => {
+  it("makes the follower wait at once instead of walking into the blocker", () => {
     const { sim, blocker, follower } = corridor();
     order(sim, [follower], 22, 4);
     runTicks(sim, 80);
     expect(stateOf(sim, follower)).toBe(HarvestState.WaitingForCell);
     expect(sim.world.store.order[follower]).toBe(Order.Idle);
-    expect(toInt(sim.world.store.x[follower])).toBe(11);
+    expect(toInt(sim.world.store.x[follower])).toBe(2);
     expect(stateOf(sim, blocker)).toBe(HarvestState.Idle);
     expect(sim.world.grid.glint(22, 4)).toBe(100);
   });

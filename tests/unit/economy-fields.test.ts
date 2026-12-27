@@ -56,17 +56,13 @@ describe("a harvester whose glint cell is unreachable tries another field", () =
     return { sim, harvester };
   }
 
-  it("tries each unreachable field once and idles when none is left", () => {
+  it("never walks to fields walled in by structures and idles when none is left", () => {
     const { sim, harvester } = twoWalledFields();
-    const targets: string[] = [];
-    for (let tick = 0; tick < 1500; tick++) {
-      sim.step();
-      const { destX, destY } = sim.world.store;
-      const target = `${destX[harvester]},${destY[harvester]}`;
-      if (targets.at(-1) !== target) targets.push(target);
-    }
-    expect(targets).toEqual(["6,6", "6,16"]);
+    const start = [sim.world.store.x[harvester], sim.world.store.y[harvester]];
+    runTicks(sim, 300);
+    expect([sim.world.store.x[harvester], sim.world.store.y[harvester]]).toEqual(start);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
+    expect(sim.world.grid.glint(6, 6) + sim.world.grid.glint(6, 16)).toBe(1000);
   });
 
   it("takes partial cargo home when the only field is unreachable", () => {
