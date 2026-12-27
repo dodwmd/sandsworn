@@ -3,8 +3,10 @@ import { resolveEnemyFaction } from "../data/enemyPlan";
 import type { FactionDef, LevelDef } from "../data/schema";
 import { createDefLookup, type DefLookup } from "./defs";
 import { canPlaceSlab } from "./placement";
+import { spawnStartingUnits } from "./startingUnitSpawn";
 import { trySpawnStructure } from "./structureSpawn";
 import { createWorld, type Player, type World } from "./world";
+import type { YardSite } from "./yardSite";
 
 export interface LevelInit {
   readonly seed: number;
@@ -13,13 +15,7 @@ export interface LevelInit {
 
 type Slab = LevelDef["startingSlabs"][number];
 
-type YardEntry = NonNullable<ReturnType<DefLookup["structure"]>>;
-
-interface YardSite {
-  readonly seat: Player;
-  readonly yard: YardEntry;
-  readonly at: LevelDef["playerStart"];
-}
+type YardEntry = YardSite["yard"];
 
 const STARTS = 2;
 
@@ -93,11 +89,13 @@ function spawnYard(world: World, defs: DefLookup, { seat, yard, at }: YardSite):
   }
 }
 
-function spawnStartingYards(world: World, data: GameData, level: LevelDef): void {
+function spawnStartingYards(world: World, data: GameData, level: LevelDef): YardSite[] {
   const defs = createDefLookup(data);
   const starts = [level.playerStart, level.enemy.start];
-  world.players.forEach((seat, index) => {
-    spawnYard(world, defs, { seat, yard: yardOf(data, defs, seat.factionId), at: starts[index] });
+  return world.players.map((seat, index) => {
+    const site = { seat, yard: yardOf(data, defs, seat.factionId), at: starts[index] };
+    spawnYard(world, defs, site);
+    return site;
   });
 }
 
@@ -113,6 +111,6 @@ export function createLevelWorld(data: GameData, level: LevelDef, init: LevelIni
     tiles: map.tiles,
   });
   for (const slab of level.startingSlabs) laySlab(world, slab);
-  spawnStartingYards(world, data, level);
+  spawnStartingUnits(world, data, level, spawnStartingYards(world, data, level));
   return world;
 }

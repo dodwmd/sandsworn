@@ -27,6 +27,7 @@ import {
   MAX_BUILD_TIME,
   MAX_COST,
   MAX_HP,
+  MAX_STARTING_UNITS_PER_ENTRY,
   MAX_STORM_SPEED,
   MAX_STORM_TICKS,
   MAX_STORM_WIDTH,
@@ -42,6 +43,7 @@ import {
 } from "./limits";
 
 export const OPPOSITE_FACTION = "opposite";
+export const STARTING_UNIT_ROLES = ["harvester", "trooper"] as const;
 
 export { MAP_LEGEND } from "./mapRows";
 
@@ -186,6 +188,18 @@ const EnemyDefSchema = z.strictObject({
 
 const SlabSchema = z.strictObject({ x: count, y: count, w: positive, h: positive });
 
+const startingCount = positive.max(MAX_STARTING_UNITS_PER_ENTRY);
+
+const StartingUnitSchema = z.union([
+  z.strictObject({ role: z.enum(STARTING_UNIT_ROLES), count: startingCount }),
+  z.strictObject({ unit: DefIdSchema, count: startingCount }),
+]);
+
+const StartingUnitsSchema = z.strictObject({
+  player: z.array(StartingUnitSchema),
+  enemy: z.array(StartingUnitSchema),
+});
+
 const GlintFieldSchema = z.strictObject({ x: count, y: count, radius: positive, amount: positive });
 
 const WyrmsDefSchema = z.strictObject({
@@ -216,6 +230,7 @@ export const LevelDefSchema = z.strictObject({
   playerStart: point,
   startingSupplies: count,
   startingSlabs: z.array(SlabSchema),
+  startingUnits: StartingUnitsSchema,
   storms: z.array(StormDefSchema),
   enemy: EnemyDefSchema,
   glintFields: z.array(GlintFieldSchema),
@@ -240,5 +255,7 @@ export type StructureDef = z.infer<typeof StructureDefSchema>;
 export type UnitDef = z.infer<typeof UnitDefSchema>;
 export type WeaponDef = z.infer<typeof WeaponDefSchema>;
 export type LevelDef = z.infer<typeof LevelDefSchema>;
+export type StartingUnit = z.infer<typeof StartingUnitSchema>;
+export type StartingUnitRole = (typeof STARTING_UNIT_ROLES)[number];
 export type StoryBeat = z.infer<typeof StoryBeatSchema>;
 export type StormDef = z.infer<typeof StormDefSchema>;

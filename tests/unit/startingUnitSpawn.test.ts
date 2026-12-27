@@ -40,7 +40,9 @@ function structureTiles(world: World): Set<string> {
     if (world.store.kind[id] !== EntityKind.structure || !footprint) continue;
     for (let dy = 0; dy < footprint.h; dy++) {
       for (let dx = 0; dx < footprint.w; dx++) {
-        tiles.add(`${String(toInt(world.store.x[id]) + dx)},${String(toInt(world.store.y[id]) + dy)}`);
+        tiles.add(
+          `${String(toInt(world.store.x[id]) + dx)},${String(toInt(world.store.y[id]) + dy)}`,
+        );
       }
     }
   }
@@ -52,7 +54,14 @@ describe("starting unit spawn", () => {
     const world = build();
     for (const owner of [0, 1]) {
       const kinds = unitsOf(world, owner).map((id) => defs.unitAt(world.store.def[id])?.id);
-      expect(kinds).toEqual(["harvester", "harvester", "infantry", "infantry", "infantry", "infantry"]);
+      expect(kinds).toEqual([
+        "harvester",
+        "harvester",
+        "infantry",
+        "infantry",
+        "infantry",
+        "infantry",
+      ]);
     }
   });
 
@@ -67,7 +76,9 @@ describe("starting unit spawn", () => {
     expect(unitsOf(world, 0)).toHaveLength(6);
     expect(unitsOf(world, 1)).toHaveLength(6);
     const first = unitsOf(world, 0)[0];
-    expect(world.store.hp[first]).toBe(defs.unit("harvester")?.def.hp);
+    const [enemyFirst] = unitsOf(world, 1);
+    expect(world.store.hp[first]).toBe(300);
+    expect(world.store.hp[enemyFirst]).toBe(540);
   });
 
   it("places every unit on its own free tile inside the map and off the structures", () => {

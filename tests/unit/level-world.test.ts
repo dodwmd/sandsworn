@@ -220,6 +220,11 @@ describe("createLevelWorld determinism", () => {
 
   it("pins the shipped level-01 world hash", () => {
     const world = build(["meridian", "tessarine"], 5, shippedLevel);
-    expect(hashWorld(world)).toBe("24a90651");
+    expect(hashWorld(world)).toBe("26010c99");
+  });
+
+  it("reproduces the pre-#224 level-01 world hash when the level declares no starting units", () => {
+    const bare = { ...shippedLevel, startingUnits: { player: [], enemy: [] } };
+    expect(hashWorld(build(["meridian", "tessarine"], 5, bare))).toBe("24a90651");
   });
 });

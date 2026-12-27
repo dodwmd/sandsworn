@@ -122,6 +122,16 @@
       "h": 6
     }
   ],
+  "startingUnits": {
+    "player": [
+      { "role": "harvester", "count": 2 },
+      { "role": "trooper", "count": 4 }
+    ],
+    "enemy": [
+      { "role": "harvester", "count": 2 },
+      { "role": "trooper", "count": 4 }
+    ]
+  },
   "storms": [
     {
       "warnTicks": 600,

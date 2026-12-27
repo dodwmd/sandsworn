@@ -12,8 +12,14 @@ const OPEN_GROUND = { x: 40, y: 40 };
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
 
-export function runLevel(seed: number): { hashes: string[]; hp: number } {
-  const level = requireLevel(data, "level-01");
+const NO_STARTING_UNITS = { player: [], enemy: [] };
+
+export function runLevel(
+  seed: number,
+  { withStartingUnits = true } = {},
+): { hashes: string[]; hp: number } {
+  const shipped = requireLevel(data, "level-01");
+  const level = withStartingUnits ? shipped : { ...shipped, startingUnits: NO_STARTING_UNITS };
   const sim = createSimFromLevel(
     { type: "init", level: level.id, factions: ["meridian", "tessarine"], seed },
     level,
