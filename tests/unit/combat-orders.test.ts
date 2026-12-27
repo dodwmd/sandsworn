@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hashWorld } from "../../src/sim/hash";
 import { Order } from "../../src/sim/orderState";
-import { combatRig } from "./support/combatFixture";
+import { combatRig, withWeapon } from "./support/combatFixture";
 
 describe("combat orders", () => {
   it("keeps firing at the ordered target in preference to a nearer enemy", () => {
@@ -24,6 +24,18 @@ describe("combat orders", () => {
     expect([rig.hp(near), rig.hp(chosen)]).toEqual([80, 80]);
     expect(rig.sim.world.store.order[shooter]).toBe(Order.Attack);
     expect(rig.sim.world.store.targetId[shooter]).toBe(chosen);
+  });
+
+  it("fires an attack order at exactly the range and not beyond", () => {
+    const hitsAt = (range: number): number => {
+      const rig = combatRig(withWeapon("infantry", { range }));
+      const shooter = rig.spawn("infantry", 0, 7, 3);
+      const target = rig.spawn("infantry", 1, 2, 3);
+      rig.sim.submit({ type: "attack", unitIds: [shooter], targetId: target }, 0);
+      rig.run(1);
+      return rig.hp(target);
+    };
+    expect([hitsAt(4500), hitsAt(4499)]).toEqual([80 - 7, 80]);
   });
 
   it("returns to idle and acquires others when the ordered target dies", () => {

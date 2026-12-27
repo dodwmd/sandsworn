@@ -18,10 +18,11 @@ export const data = loadGameData(rawGameContent);
 export const defs = createDefLookup(data);
 export const multipliers = loadDamageMultipliers(multipliersJson);
 
-const PLAYERS: Player[] = [
-  { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
-  { id: 1, factionId: "tessarine", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
-];
+export function playerOf(id: number, isAI: boolean): Player {
+  return { id, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI };
+}
+
+const PLAYERS: Player[] = [playerOf(0, false), playerOf(1, true)];
 
 export function withWeapon(unitId: string, patch: Partial<WeaponDef>): GameData {
   const unit = data.units.get(unitId);
@@ -37,8 +38,11 @@ export interface CombatRig {
   run(ticks: number): SimEvent[];
 }
 
-export function combatRig(gameData: GameData = data): CombatRig {
-  const sim = new Sim(createWorld({ width: 32, height: 32, seed: 7, players: PLAYERS }));
+export function combatRig(
+  gameData: GameData = data,
+  players: readonly Player[] = PLAYERS,
+): CombatRig {
+  const sim = new Sim(createWorld({ width: 32, height: 32, seed: 7, players }));
   installMovement(sim, defSpeedTable(gameData, defs), footprintTable(gameData, defs));
   installCombat(sim, combatTable(gameData, multipliers));
   installVictory(sim);

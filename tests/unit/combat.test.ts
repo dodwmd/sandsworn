@@ -52,6 +52,39 @@ describe("combat range to a structure footprint", () => {
   });
 });
 
+describe("combat range from and to footprints", () => {
+  it.each([
+    ["east", 20, 10, 80 - 22],
+    ["east, one tile further", 21, 10, 80],
+    ["south", 10, 20, 80 - 22],
+    ["south, one tile further", 10, 21, 80],
+  ])("a 2x2 battery reaches a rifle squad %s", (_label, x, y, expected) => {
+    const rig = combatRig();
+    rig.spawn("meridian-bastion-battery", 0, 10, 10);
+    const squad = rig.spawn("infantry", 1, x, y);
+    rig.run(1);
+    expect(rig.hp(squad)).toBe(expected);
+  });
+
+  it("reaches the corner of a large footprint from a diagonal", () => {
+    const rig = combatRig(withWeapon("infantry", { range: 6000 }));
+    const yard = rig.spawn("yard", 1, 10, 10);
+    rig.spawn("infantry", 0, 16, 16);
+    rig.run(1);
+    expect(rig.hp(yard)).toBe(YARD_HP - 1);
+  });
+});
+
+describe("combat unarmed entities", () => {
+  it("leaves the cooldown column of an unarmed unit to its owner system", () => {
+    const rig = combatRig();
+    const harvester = rig.spawn("harvester", 0, 10, 10);
+    rig.sim.world.store.cooldown[harvester] = 5;
+    rig.run(1);
+    expect(rig.sim.world.store.cooldown[harvester]).toBe(5);
+  });
+});
+
 describe("combat cooldown", () => {
   it("fires once per cooldown period", () => {
     const rig = combatRig();
@@ -208,14 +241,15 @@ describe("combat target filter", () => {
 
   it("does not attack its own side or neutral entities", () => {
     const rig = combatRig();
-    rig.spawn("infantry", 0, 10, 10);
+    const guard = rig.spawn("infantry", 0, 10, 10);
     const friend = rig.spawn("infantry", 0, 12, 11);
     const neutral = rig.spawn("harvester", 0, 11, 13);
     rig.sim.world.store.owner[neutral] = -1;
     const alien = rig.spawn("infantry", 0, 9, 12);
     rig.sim.world.store.owner[alien] = -1;
     rig.run(25);
-    expect([rig.hp(friend), rig.hp(neutral), rig.hp(alien)]).toEqual([80, 400, 80]);
+    const survivors = [guard, friend, neutral, alien].map((id) => rig.hp(id));
+    expect(survivors).toEqual([80, 80, 400, 80]);
   });
 });
 

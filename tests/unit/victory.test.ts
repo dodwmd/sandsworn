@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { hashWorld } from "../../src/sim/hash";
 import { Outcome } from "../../src/sim/battle";
 import { despawnEntity } from "../../src/sim/world";
-import { combatRig, eventsOf, type CombatRig } from "./support/combatFixture";
+import { combatRig, eventsOf, playerOf, type CombatRig } from "./support/combatFixture";
 
 const PLAYER = 0;
 const ENEMY = 1;
@@ -70,6 +70,37 @@ describe("victory", () => {
     rig.run(3);
     shootsYard(rig, 10, 8);
     expect(eventsOf(rig.run(1), "victory")).toHaveLength(1);
+  });
+});
+
+describe("sides with several players", () => {
+  it("waits until every AI player has lost its structures", () => {
+    const rig = combatRig(undefined, [playerOf(0, false), playerOf(1, true), playerOf(2, true)]);
+    rig.spawn("yard", PLAYER, 20, 22);
+    shootsYard(rig, 10, 8);
+    rig.spawn("yard", 2, 24, 4);
+    const events = rig.run(5);
+    expect(eventsOf(events, "structureDestroyed")).toHaveLength(1);
+    expect(eventsOf(events, "victory")).toEqual([]);
+  });
+
+  it("announces defeat only to humans who owned a structure", () => {
+    const rig = combatRig(undefined, [playerOf(0, false), playerOf(1, false), playerOf(2, true)]);
+    rig.spawn("yard", 2, 20, 22);
+    const yard = rig.spawn("yard", PLAYER, 5, 6);
+    rig.sim.world.store.hp[yard] = 1;
+    rig.spawn("infantry", 2, 9, 7);
+    expect(eventsOf(rig.run(1), "defeat")).toEqual([{ type: "defeat", player: PLAYER }]);
+  });
+
+  it("announces victory to every human", () => {
+    const rig = combatRig(undefined, [playerOf(0, false), playerOf(1, true), playerOf(2, false)]);
+    shootsYard(rig, 10, 8);
+    rig.spawn("yard", PLAYER, 20, 22);
+    expect(eventsOf(rig.run(1), "victory")).toEqual([
+      { type: "victory", player: 0 },
+      { type: "victory", player: 2 },
+    ]);
   });
 });
 
