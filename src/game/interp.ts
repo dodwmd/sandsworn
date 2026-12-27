@@ -5,6 +5,13 @@ export interface Position {
   readonly y: number;
 }
 
+export interface FrameView {
+  readonly positions: ReadonlyMap<number, Position>;
+  readonly moving: ReadonlySet<number>;
+}
+
+export const MOVED_EPSILON_TILES = 1 / 1024;
+
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
@@ -22,6 +29,18 @@ function lerp(from: number, to: number, alpha: number): number {
   return from + (to - from) * alpha;
 }
 
+function movedIds(
+  previous: ReadonlyMap<number, Position> | undefined,
+  latest: ReadonlyMap<number, Position>,
+): Set<number> {
+  const moved = new Set<number>();
+  for (const [entityId, to] of latest) {
+    const from = previous?.get(entityId);
+    if (from && Math.hypot(to.x - from.x, to.y - from.y) > MOVED_EPSILON_TILES) moved.add(entityId);
+  }
+  return moved;
+}
+
 /**
  * Holds the latest two snapshots. Entities present in both are interpolated;
  * entities only in the latest snapshot snap to their position; entities only
@@ -31,12 +50,19 @@ export class SnapshotBuffer {
   private previous: Map<number, Position> | undefined;
   private latest: Map<number, Position> | undefined;
   private latestTick = -Infinity;
+  private moving = new Set<number>();
 
   push(snapshot: SnapshotMessage): void {
     if (snapshot.tick <= this.latestTick) return;
     this.previous = this.latest;
-    this.latest = positionsById(snapshot);
+    const latestPositions = positionsById(snapshot);
+    this.latest = latestPositions;
     this.latestTick = snapshot.tick;
+    this.moving = movedIds(this.previous, latestPositions);
+  }
+
+  view(alpha: number): FrameView {
+    return { positions: this.sample(alpha), moving: this.moving };
   }
 
   sample(alpha: number): Map<number, Position> {

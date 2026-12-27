@@ -53,7 +53,7 @@
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
 - [x] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
 - [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
-- [ ] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene, loop and frame clock mounted by #116 in `src/render/loop.ts` and `src/render/frameClock.ts`; snapshot to render rows adapter with wire owner 255 mapped to neutral via ownerFromWire in `src/game/snapshotRender.ts` by #142; feeding it from the SimClient into the scene and deriving moving flags pending, tracked in #156)
+- [x] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene, loop and frame clock mounted by #116 in `src/render/loop.ts` and `src/render/frameClock.ts`; snapshot to render rows adapter with wire owner 255 mapped to neutral via ownerFromWire in `src/game/snapshotRender.ts` by #142; snapshots fed from the SimClient through SnapshotBuffer and the adapter into the entity layer, moving flags derived from position change, by #156; fog and minimap from the snapshot vis tracked in #147)
 - [x] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts`
 
 ## Phase 4: US2 Concrete placement (P1)
@@ -74,7 +74,7 @@
 
 - [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts` (north-up default orientation settled in #94)
 - [x] T050 [P] [US6] Picking `src/render/picking.ts`
-- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts and order translation in src/ui/commands.ts done; box/click wiring pending; #117)
+- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts and order translation in src/ui/commands.ts done; pointer, box, shift/ctrl, right-click orders, X stop and minimap click done in #117 against injected ports; mounting in the battle view, the minimap element, attack-move and hold keys with KeyA being camera pan, lifter drop and Meta toggle remain in #117)
 - [x] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
 - [x] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
 

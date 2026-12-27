@@ -5,6 +5,7 @@ import {
   applyPan,
   applyRotate,
   applyZoom,
+  centerOnCell,
   panByOffset,
   createCameraState,
   type PanInput,
@@ -100,6 +101,14 @@ export function stepCamera(
   const input = combinePan(panDirection(held), edge);
   const panned = applyPan(rts.state, rts.bounds, input, seconds);
   rts.state = applyRotate(panned, rotateDirection(held) * ROTATE_SPEED * seconds);
+  syncCamera(rts);
+}
+
+export function centerCamera(
+  rts: RtsCamera,
+  cell: { readonly x: number; readonly y: number },
+): void {
+  rts.state = centerOnCell(rts.state, rts.bounds, cell);
   syncCamera(rts);
 }
 

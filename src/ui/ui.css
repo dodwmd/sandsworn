@@ -99,3 +99,15 @@
 .ui-sidebar-progress[hidden] {
   display: none;
 }
+
+.ui-selection-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid #7bd389;
+  background: rgb(123 211 137 / 15%);
+  pointer-events: none;
+}
+
+.ui-selection-box[hidden] {
+  display: none;
+}

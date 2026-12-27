@@ -7,12 +7,14 @@ import { createApp, type App, type AppEvent } from "./app";
 import { createBattleHost, type BattleHost } from "./battleHost";
 import { createPresenter, type Presenter } from "./presenter";
 import { loadProgress, saveProgress } from "./progress";
+import type { WorkerTransport } from "./workerTransport";
 
 export interface BootstrapDeps {
   readonly canvas: HTMLCanvasElement;
   readonly root: HTMLElement;
   readonly raw: unknown;
   readonly createEngine: (canvas: HTMLCanvasElement) => AbstractEngine;
+  readonly createTransport: () => WorkerTransport;
 }
 
 export interface Bootstrap {
@@ -46,16 +48,22 @@ function buildApp(data: GameData, host: BattleHost, presenter: Presenter): App {
         saveProgress(progress);
       },
     },
-    startBattle: (levelId) => {
-      host.start(levelId);
+    startBattle: (levelId, houseId) => {
+      host.start(levelId, houseId);
     },
   });
 }
 
 function run(deps: BootstrapDeps, data: GameData, engine: AbstractEngine): Bootstrap {
-  const { root, canvas } = deps;
-  const host = createBattleHost(engine, canvas, data, (error) => {
-    fail(error);
+  const { root, canvas, createTransport } = deps;
+  const host = createBattleHost({
+    engine,
+    canvas,
+    data,
+    createTransport,
+    onError: (error) => {
+      fail(error);
+    },
   });
   const presenter = createPresenter(root, data, (event) => {
     dispatch(event);
@@ -116,11 +124,12 @@ export function bootstrapDocument(
   doc: Document,
   raw: unknown,
   createEngine: BootstrapDeps["createEngine"],
+  createTransport: BootstrapDeps["createTransport"],
 ): Bootstrap {
   const canvas = doc.getElementById("game");
   const root = doc.getElementById("ui");
   if (!(canvas instanceof HTMLCanvasElement) || !(root instanceof HTMLElement)) {
     return failed(doc.body, "Page is missing the #game canvas or #ui element", "cannot mount");
   }
-  return bootstrap({ canvas, root, raw, createEngine });
+  return bootstrap({ canvas, root, raw, createEngine, createTransport });
 }
