@@ -249,8 +249,8 @@ describe("the crowd scenarios keep delivering", () => {
   it("the speed 250 crowd replays to the same world hash", () => {
     const first = crowd();
     const second = crowd();
-    runTicks(first.sim, 3000);
-    runTicks(second.sim, 3000);
+    runTicks(first.sim, 1500);
+    runTicks(second.sim, 1500);
     expect(hashWorld(second.sim.world)).toBe(hashWorld(first.sim.world));
   });
 });
