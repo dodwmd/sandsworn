@@ -114,5 +114,8 @@ describe("a lifter is a flier", () => {
     expect(occupiedTiles(sim.world, defs).size).toBe(0);
     spawnShipped(sim, defs, "infantry", { owner: 0, x: 4, y: 3 });
     expect([...occupiedTiles(sim.world, defs)]).toEqual([sim.world.grid.idx(4, 3)]);
+    const cargo = spawnShipped(sim, defs, "infantry", { owner: 0, x: 3, y: 3 });
+    sim.world.store.carriedBy[cargo] = 0;
+    expect([...occupiedTiles(sim.world, defs)]).toEqual([sim.world.grid.idx(4, 3)]);
   });
 });
