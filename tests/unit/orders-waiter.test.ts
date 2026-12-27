@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { WyrmState } from "../../src/sim/wyrmMove";
 import { HarvestState } from "../../src/sim/harvestState";
 import { ONE } from "../../src/sim/fixed";
 import { Order } from "../../src/sim/orderState";
@@ -102,5 +103,26 @@ describe("a waiting unit is passed, never a wall", () => {
     expect(longest).toBeLessThanOrEqual(ONE);
     expect(tile(sim, east)[0]).toBe(8);
     expect(tile(sim, west)[0]).toBe(1);
+  });
+});
+
+describe("the wait of a unit is dropped with its order", () => {
+  it("drops the wait on a new order and when the order finishes", () => {
+    const sim = makeSim(undefined, 10);
+    const walker = unit(sim, 1, 1);
+    sim.world.store.waitedTicks[walker] = 9;
+    order(sim, { type: "move", unitIds: [walker], x: 3, y: 1 });
+    sim.step();
+    expect(sim.world.store.waitedTicks[walker]).toBe(0);
+    sim.world.store.waitedTicks[walker] = 9;
+    for (let tick = 0; tick < 6; tick++) sim.step();
+    expect(sim.world.store.order[walker]).toBe(Order.Idle);
+    expect(sim.world.store.waitedTicks[walker]).toBe(0);
+  });
+});
+
+describe("the shared state column", () => {
+  it("never gives a wyrm a waiting value", () => {
+    expect(Math.max(...Object.values(WyrmState))).toBeLessThan(HarvestState.Waiting);
   });
 });

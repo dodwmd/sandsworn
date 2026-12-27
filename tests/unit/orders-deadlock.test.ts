@@ -6,6 +6,7 @@ import {
   assertNoSharedTiles,
   makeSim,
   order,
+  sendAlong,
   tile,
   unit,
 } from "./support/orderFixture";
@@ -16,15 +17,6 @@ function heldRow(sim: Sim, row: number, from: number, to: number): void {
     const wall = unit(sim, x, row);
     order(sim, { type: "holdPosition", unitIds: [wall] });
   }
-}
-
-function sendAlong(sim: Sim, id: number, steps: { x: number; y: number }[]): void {
-  const end = steps[steps.length - 1];
-  const { store, paths } = sim.world;
-  store.order[id] = Order.Move;
-  store.destX[id] = end.x;
-  store.destY[id] = end.y;
-  paths.assign(id, steps);
 }
 
 function perimeter(width: number, height: number): number[][] {

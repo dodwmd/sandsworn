@@ -2,18 +2,8 @@ import { describe, expect, it } from "vitest";
 import { HarvestState } from "../../src/sim/harvestState";
 import { ONE } from "../../src/sim/fixed";
 import { issueStop } from "../../src/sim/orders";
-import { Order } from "../../src/sim/orderState";
-import { makeSim, order, tile, unit } from "./support/orderFixture";
+import { makeSim, sendAlong, order, tile, unit } from "./support/orderFixture";
 import type { Sim } from "../../src/sim/tick";
-
-function sendAlong(sim: Sim, id: number, steps: { x: number; y: number }[]): void {
-  const end = steps[steps.length - 1];
-  const { store, paths } = sim.world;
-  store.order[id] = Order.Move;
-  store.destX[id] = end.x;
-  store.destY[id] = end.y;
-  paths.assign(id, steps);
-}
 
 interface Trace {
   longest: number;

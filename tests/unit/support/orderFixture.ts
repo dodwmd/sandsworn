@@ -5,6 +5,7 @@ import { loadGameData } from "../../../src/data/loader";
 import story from "../../../src/data/story/level-01.json";
 import structures from "../../../src/data/structures.json";
 import units from "../../../src/data/units.json";
+import { Order } from "../../../src/sim/orderState";
 import { createDefLookup } from "../../../src/sim/defs";
 import { defSpeedTable } from "../../../src/sim/unitSpeeds";
 import { ONE, fromInt, toInt } from "../../../src/sim/fixed";
@@ -77,4 +78,13 @@ export function assertNoSharedTiles(sim: Sim, ids: number[]): void {
     expect(seen.has(key)).toBe(false);
     seen.add(key);
   }
+}
+
+export function sendAlong(sim: Sim, id: number, steps: { x: number; y: number }[]): void {
+  const end = steps[steps.length - 1];
+  const { store, paths } = sim.world;
+  store.order[id] = Order.Move;
+  store.destX[id] = end.x;
+  store.destY[id] = end.y;
+  paths.assign(id, steps);
 }
