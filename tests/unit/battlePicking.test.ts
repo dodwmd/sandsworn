@@ -6,6 +6,7 @@ import { loadGameData } from "../../src/data/loader";
 import {
   groundTargetAt,
   selectedUnitById,
+  structureTargetAt,
   targetNear,
   unitScreenPoints,
   type PickingView,
@@ -116,7 +117,7 @@ describe("targetNear", () => {
     expect(targetNear(view([unit(4, OWN)]), { sx: 100, sy: 100 })).toBeUndefined();
   });
 
-  it("targets a structure at the centre of its footprint", () => {
+  it("ignores structures: they are targeted by footprint cell instead", () => {
     const row: Row = {
       id: 5,
       x: 20,
@@ -125,13 +126,46 @@ describe("targetNear", () => {
       def: FACTORY,
       kind: EntityKind.structure,
     };
-    const footprint = createShapeResolver(data)(FACTORY, EntityKind.structure).footprint;
-    const centre = view([row]).project({
-      x: 20 + (footprint?.w ?? 0) / 2,
-      z: 15 + (footprint?.h ?? 0) / 2,
-    });
-    const target = targetNear(view([row]), { sx: centre?.sx ?? 0, sy: centre?.sy ?? 0 });
-    expect(target).toMatchObject({ kind: "entity", id: 5, owner: ENEMY });
+    expect(targetNear(view([row]), { sx: 400, sy: 300 })).toBeUndefined();
+  });
+});
+
+describe("structureTargetAt", () => {
+  const footprint = createShapeResolver(data)(FACTORY, EntityKind.structure).footprint;
+  const row: Row = { id: 5, x: 20, y: 15, owner: ENEMY, def: FACTORY, kind: EntityKind.structure };
+  const width = footprint?.w ?? 0;
+  const height = footprint?.h ?? 0;
+
+  it("targets the structure from every corner cell of its footprint", () => {
+    const corners = [
+      { x: 20, y: 15 },
+      { x: 20 + width - 1, y: 15 },
+      { x: 20, y: 15 + height - 1 },
+      { x: 20 + width - 1, y: 15 + height - 1 },
+    ];
+    for (const cell of corners) {
+      expect(structureTargetAt(view([row]), cell)).toMatchObject({
+        kind: "entity",
+        id: 5,
+        owner: ENEMY,
+      });
+    }
+  });
+
+  it("returns nothing one cell outside the footprint on each side", () => {
+    const outside = [
+      { x: 19, y: 15 },
+      { x: 20 + width, y: 15 },
+      { x: 20, y: 14 },
+      { x: 20, y: 15 + height },
+    ];
+    for (const cell of outside) expect(structureTargetAt(view([row]), cell)).toBeUndefined();
+  });
+
+  it("keeps the clicked cell as the order cell and skips units", () => {
+    const target = structureTargetAt(view([unit(4, OWN), row]), { x: 21, y: 16 });
+    expect(target).toMatchObject({ id: 5, x: 21, y: 16 });
+    expect(structureTargetAt(view([unit(4, OWN)]), { x: 20, y: 15 })).toBeUndefined();
   });
 });
 

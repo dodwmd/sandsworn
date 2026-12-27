@@ -2,12 +2,13 @@ import { vi } from "vitest";
 import type { ControlsHooks } from "../../../src/game/battleControls";
 
 export const putImageData = vi.fn();
+export const createImageData = vi.fn((width: number, height: number) => ({
+  data: new Uint8ClampedArray(width * height * 4),
+}));
 
 export function stubCanvasContext(): void {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
-    createImageData: (width: number, height: number) => ({
-      data: new Uint8ClampedArray(width * height * 4),
-    }),
+    createImageData,
     putImageData,
   } as unknown as CanvasRenderingContext2D);
 }

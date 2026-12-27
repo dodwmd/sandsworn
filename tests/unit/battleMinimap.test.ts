@@ -1,0 +1,109 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mountBattleMinimap, type BattleMinimap } from "../../src/game/battleMinimap";
+import { ownerColor } from "../../src/render/meshes";
+import { VISIBLE } from "../../src/shared/fogState";
+import { createImageData, putImageData, stubCanvasContext } from "./support/controlsHooks";
+import { snapshotOfRows } from "./support/snapshotFixtures";
+
+const WIDTH = 12;
+const HEIGHT = 8;
+const level = {
+  width: WIDTH,
+  height: HEIGHT,
+  terrain: new Uint8Array(WIDTH * HEIGHT),
+  slab: new Uint8Array(WIDTH * HEIGHT),
+};
+const OWN_CELL = { x: 3, y: 6 };
+const ENEMY_CELL = { x: 9, y: 1 };
+const rows = [
+  { id: 1, x: OWN_CELL.x + 0.5, y: OWN_CELL.y + 0.5, owner: 0 },
+  { id: 2, x: ENEMY_CELL.x + 0.5, y: ENEMY_CELL.y + 0.5, owner: 1 },
+];
+
+let host: HTMLElement;
+let minimap: BattleMinimap;
+const onCell = vi.fn();
+
+const toByte = (value: number): number => Math.round(value * 255);
+const tint = (owner: number): number[] => [...ownerColor(owner).map(toByte), 255];
+
+function visibleAt(cell: { x: number; y: number }): Uint8Array {
+  const vis = new Uint8Array(WIDTH * HEIGHT);
+  vis[cell.y * WIDTH + cell.x] = VISIBLE;
+  return vis;
+}
+
+function lastPixel(cell: { x: number; y: number }): number[] {
+  const image = putImageData.mock.calls.at(-1)?.[0] as { data: Uint8ClampedArray };
+  const offset = (cell.y * WIDTH + cell.x) * 4;
+  return [...image.data.slice(offset, offset + 4)];
+}
+
+function canvasOf(): HTMLCanvasElement {
+  const canvas = host.querySelector<HTMLCanvasElement>(".ui-minimap");
+  if (!canvas) throw new Error("no minimap");
+  return canvas;
+}
+
+beforeEach(() => {
+  stubCanvasContext();
+  host = document.createElement("div");
+  document.body.append(host);
+  minimap = mountBattleMinimap(host, level, onCell);
+});
+
+afterEach(() => {
+  minimap.dispose();
+  document.body.replaceChildren();
+  putImageData.mockClear();
+  createImageData.mockClear();
+  onCell.mockClear();
+});
+
+describe("battle minimap on a non-square map", () => {
+  it("sizes the canvas to the map and draws each unit at its own column and row", () => {
+    minimap.update({ ...snapshotOfRows(1, rows), vis: visibleAt(ENEMY_CELL) });
+    expect([canvasOf().width, canvasOf().height]).toEqual([WIDTH, HEIGHT]);
+    expect(lastPixel(OWN_CELL)).toEqual(tint(0));
+    expect(lastPixel(ENEMY_CELL)).toEqual(tint(1));
+    expect(lastPixel({ x: OWN_CELL.y, y: OWN_CELL.x })).toEqual([0, 0, 0, 255]);
+    expect(lastPixel({ x: 0, y: 0 })).toEqual([0, 0, 0, 255]);
+  });
+
+  it("colours each seat exactly as the 3D view tints it", () => {
+    minimap.update({ ...snapshotOfRows(1, rows), vis: visibleAt(ENEMY_CELL) });
+    expect(lastPixel(OWN_CELL).slice(0, 3)).toEqual(ownerColor(0).map(toByte));
+    expect(lastPixel(ENEMY_CELL).slice(0, 3)).toEqual(ownerColor(1).map(toByte));
+  });
+
+  it("maps a click to the cell under the pointer on both axes", () => {
+    canvasOf().getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: WIDTH * 2, height: HEIGHT * 2 }) as DOMRect;
+    canvasOf().dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, clientX: 14, clientY: 10 }),
+    );
+    expect(onCell).toHaveBeenCalledWith({ x: 7, y: 5 });
+  });
+
+  it("suppresses the browser context menu on the minimap", () => {
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    canvasOf().dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("creates its pixel buffer once and reuses it for every tick", () => {
+    minimap.update(snapshotOfRows(1, rows));
+    minimap.update(snapshotOfRows(2, rows));
+    expect(createImageData).toHaveBeenCalledTimes(1);
+    expect(putImageData).toHaveBeenCalledTimes(2);
+  });
+
+  it("draws a vis grid handed in later over the snapshot's own", () => {
+    minimap.update({ ...snapshotOfRows(1, rows), vis: new Uint8Array(WIDTH * HEIGHT) });
+    expect(lastPixel(ENEMY_CELL)).not.toEqual(tint(1));
+    minimap.setVis(visibleAt(ENEMY_CELL));
+    expect(lastPixel(ENEMY_CELL)).toEqual(tint(1));
+    expect(putImageData).toHaveBeenCalledTimes(2);
+  });
+});

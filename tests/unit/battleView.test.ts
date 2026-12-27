@@ -158,8 +158,10 @@ describe("startBattleView", () => {
       throw new Error("loop failed");
     });
     const canvas = document.createElement("canvas");
-    expect(() => startBattleView(harness.engine, canvas, terrain, hooks)).toThrow("loop failed");
+    const own = { ...hooks, controls: idleControls() };
+    expect(() => startBattleView(harness.engine, canvas, terrain, own)).toThrow("loop failed");
     expect(harness.engine.scenes).toHaveLength(0);
+    expect(own.controls.root.children).toHaveLength(0);
   });
 
   it("draws a delivered snapshot through the entity layer with wire owners mapped", () => {

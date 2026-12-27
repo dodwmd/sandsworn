@@ -4,6 +4,7 @@ import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import { createBattleHost, type BattleHost } from "../../src/game/battleHost";
 import type { ClientMessage } from "../../src/game/protocol";
+import { ownerColor } from "../../src/render/meshes";
 import { createProjector } from "../../src/render/scenePicking";
 import { defsInIndexOrder, EntityKind } from "../../src/sim/defs";
 import { mouse, press, sizedElement } from "../ui/support/pointerFixture";
@@ -16,6 +17,8 @@ const data = loadGameData(rawGameContent);
 const ordered = defsInIndexOrder(data.structures, data.units);
 const indexOf = (id: string): number => ordered.findIndex((entry) => entry.def.id === id);
 const TANK = indexOf("medium-tank");
+const YARD = indexOf("yard");
+const HARVESTER = indexOf("harvester");
 const OWN_TANK = 11;
 const FAR_TANK = 12;
 const ENEMY_TANK = 21;
@@ -31,8 +34,26 @@ let host: BattleHost;
 let transport: FakeWorkerTransport;
 let workers: ReturnType<typeof transportFactory>;
 
-function unitRow(id: number, owner: number, x: number, y: number): Row {
-  return { id, x, y, owner, def: TANK, kind: EntityKind.unit };
+function unitRow(id: number, owner: number, x: number, y: number, def = TANK): Row {
+  return { id, x, y, owner, def, kind: EntityKind.unit };
+}
+
+function structureRow(id: number, owner: number, x: number, y: number): Row {
+  return { id, x, y, owner, def: YARD, kind: EntityKind.structure };
+}
+
+const BASE_ROWS = (): Row[] => [
+  unitRow(OWN_TANK, OWN, 48.5, 48.5),
+  unitRow(FAR_TANK, OWN, 52.5, 44.5),
+  unitRow(ENEMY_TANK, ENEMY, 44.5, 52.5),
+];
+
+function deliverMore(rows: Row[]): void {
+  transport.deliver(snapshotOfRows(2, [...BASE_ROWS(), ...rows]));
+}
+
+function rightClickAt(x: number, z: number): void {
+  mouse(canvas, "contextmenu", pixelOf(x, z), { button: 2 });
 }
 
 function pixelOf(x: number, z: number): [number, number] {
@@ -71,13 +92,7 @@ beforeEach(() => {
   });
   host.start("level-01", "meridian");
   transport = workers.created[0];
-  transport.deliver(
-    snapshotOfRows(1, [
-      unitRow(OWN_TANK, OWN, 48.5, 48.5),
-      unitRow(FAR_TANK, OWN, 52.5, 44.5),
-      unitRow(ENEMY_TANK, ENEMY, 44.5, 52.5),
-    ]),
-  );
+  transport.deliver(snapshotOfRows(1, BASE_ROWS()));
 });
 
 afterEach(() => {
@@ -112,6 +127,47 @@ describe("battle controls mounted by the host", () => {
     mouse(canvas, "contextmenu", pixelOf(44.5, 52.5), { button: 2 });
     expect(commandsPosted()).toEqual([
       { type: "commands", cmds: [{ type: "attack", unitIds: [OWN_TANK], targetId: ENEMY_TANK }] },
+    ]);
+  });
+
+  it("a right click on the body of an enemy structure attacks it, not just its centre", () => {
+    deliverMore([structureRow(31, ENEMY, 44, 40)]);
+    const centre = pixelOf(45.5, 41.5);
+    const corner = pixelOf(44.5, 40.5);
+    expect(Math.hypot(centre[0] - corner[0], centre[1] - corner[1])).toBeGreaterThan(12);
+    selectOwnTank();
+    rightClickAt(44.5, 40.5);
+    expect(commandsPosted()).toEqual([
+      { type: "commands", cmds: [{ type: "attack", unitIds: [OWN_TANK], targetId: 31 }] },
+    ]);
+  });
+
+  it("a right click on an own structure moves to the clicked cell", () => {
+    deliverMore([structureRow(32, OWN, 40, 40)]);
+    selectOwnTank();
+    rightClickAt(42.5, 41.5);
+    expect(commandsPosted()).toEqual([
+      { type: "commands", cmds: [{ type: "move", unitIds: [OWN_TANK], x: 42, y: 41 }] },
+    ]);
+  });
+
+  it("a right click on an own unit moves to the cell under its fractional position", () => {
+    deliverMore([unitRow(13, OWN, 55.7, 41.3)]);
+    selectOwnTank();
+    rightClickAt(55.7, 41.3);
+    expect(commandsPosted()).toEqual([
+      { type: "commands", cmds: [{ type: "move", unitIds: [OWN_TANK], x: 55, y: 41 }] },
+    ]);
+  });
+
+  it("an unarmed selection right-clicking an enemy moves to its cell", () => {
+    deliverMore([unitRow(14, OWN, 50.5, 55.5, HARVESTER)]);
+    const at = pixelOf(50.5, 55.5);
+    mouse(canvas, "mousedown", at);
+    mouse(window, "mouseup", at);
+    rightClickAt(44.5, 52.5);
+    expect(commandsPosted()).toEqual([
+      { type: "commands", cmds: [{ type: "move", unitIds: [14], x: 44, y: 52 }] },
     ]);
   });
 
@@ -161,7 +217,7 @@ describe("battle controls mounted by the host", () => {
     const pixel = (x: number, y: number): number[] => [
       ...image.data.slice((y * MAP_SIZE + x) * 4, (y * MAP_SIZE + x) * 4 + 4),
     ];
-    expect(pixel(48, 48)).toEqual([90, 170, 255, 255]);
+    expect(pixel(48, 48)).toEqual([...ownerColor(0).map((v) => Math.round(v * 255)), 255]);
     expect(pixel(44, 52)).toEqual([0, 0, 0, 255]);
   });
 
