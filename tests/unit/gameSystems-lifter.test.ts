@@ -98,6 +98,19 @@ describe("lifter through installGameSystems", () => {
     expect(sim.world.vibration.strongest().value).toBe(heard - 1);
   });
 
+  it("runs movement before the lifter: a target that crosses into the next tile this tick is lifted from that tile", () => {
+    const sim = newSim();
+    const harvester = spawnAt(sim, "harvester", 8, 4);
+    const lifter = spawnAt(sim, "lifter", 8, 5);
+    sim.submit({ type: "move", unitIds: [harvester], x: 12, y: 4 }, 0);
+    for (let tick = 0; tick < 12; tick++) sim.step();
+    expect(toInt(sim.world.store.x[harvester])).toBe(8);
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: harvester }, 0);
+    sim.step();
+    expect(sim.world.store.carriedBy[harvester]).toBe(lifter);
+    expect(sim.world.store.x[lifter]).toBe(fromInt(9));
+  });
+
   it("moves the lifter before the cargo follows: the cargo shares the lifter's final position", () => {
     const { sim, lifter, harvester } = huntedHarvester();
     sim.submit({ type: "liftPickup", lifterId: lifter, targetId: harvester }, 0);
