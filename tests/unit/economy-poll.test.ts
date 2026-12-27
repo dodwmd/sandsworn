@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { POLL_TICKS } from "../../src/sim/harvestGiveUp";
+import { POLL_TICKS, YIELD_TICKS } from "../../src/sim/harvestGiveUp";
 import { HarvestState } from "../../src/sim/harvestState";
 import { Order } from "../../src/sim/orderState";
 import type { Sim } from "../../src/sim/tick";
+import { despawnEntity } from "../../src/sim/world";
 import {
   CAPACITY,
   HARVESTER_DEF,
@@ -107,5 +108,69 @@ describe("a poll with only excluded targets left starts the leg afresh", () => {
     sim.step();
     expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
     expect(sim.world.store.retries[harvester]).toBe(0);
+  });
+});
+
+function pocketed(sim: Sim, [x, y]: readonly [number, number]): number[] {
+  sim.world.grid.setGlint(x, y, 100);
+  const tanks: number[] = [];
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx !== 0 || dy !== 0) tanks.push(spawnAt(sim, TANK_DEF, 0, [x + dx, y + dy]));
+    }
+  }
+  return tanks;
+}
+
+describe("a cell waiter searches from where it stands, not from its old target", () => {
+  it("picks the field near itself when the poll finds two open fields", () => {
+    const sim = makeEconomySim({ movement: false, size: 40 });
+    const tanks = [...pocketed(sim, [30, 28]), ...pocketed(sim, [3, 3])];
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [28, 28]);
+    order(sim, [harvester]);
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.WaitingForCell);
+    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([0, 0]);
+    for (const tank of tanks) despawnEntity(sim.world, tank);
+    sim.world.store.timer[harvester] = 1;
+    sim.step();
+    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([30, 28]);
+  });
+});
+
+describe("a harvester stuck behind a stalled blocker yields", () => {
+  function travelling(state: number, cargo: number): { sim: Sim; harvester: number } {
+    const sim = makeEconomySim({ movement: false });
+    sim.world.grid.setGlint(20, 2, 100);
+    spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+    sim.world.store.cargo[harvester] = cargo;
+    order(sim, [harvester]);
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(state);
+    return { sim, harvester };
+  }
+
+  it.each([
+    [HarvestState.ToGlint, 0, HarvestState.WaitingForCell],
+    [HarvestState.ToRefinery, CAPACITY, HarvestState.Waiting],
+  ])("a mover in state %i parks once blocked for the yield interval", (state, cargo, waiting) => {
+    const { sim, harvester } = travelling(state, cargo);
+    sim.world.store.blockedTicks[harvester] = YIELD_TICKS - 1;
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(state);
+    sim.world.store.blockedTicks[harvester] = YIELD_TICKS;
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(waiting);
+    expect(sim.world.store.order[harvester]).toBe(Order.Idle);
+  });
+
+  it("goes again at the next poll", () => {
+    const { sim, harvester } = travelling(HarvestState.ToGlint, 0);
+    sim.world.store.blockedTicks[harvester] = YIELD_TICKS;
+    sim.step();
+    runTicks(sim, POLL_TICKS);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.ToGlint);
+    expect(sim.world.store.order[harvester]).toBe(Order.Move);
   });
 });

@@ -123,16 +123,18 @@ describe("waiting is served as soon as a way opens", () => {
     const sim = makeEconomySim({ harvesterSpeed: 200 });
     spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [3, 14]);
-    const boxers = [
-      [2, 13],
-      [3, 13],
-      [4, 13],
-      [2, 14],
-      [4, 14],
-      [2, 15],
-      [3, 15],
-      [4, 15],
-    ].map((tile) => spawnAt(sim, TANK_DEF, 0, tile as unknown as Tile));
+    const boxers = (
+      [
+        [2, 13],
+        [3, 13],
+        [4, 13],
+        [2, 14],
+        [4, 14],
+        [2, 15],
+        [3, 15],
+        [4, 15],
+      ] as const
+    ).map((tile) => spawnAt(sim, TANK_DEF, 0, tile));
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester], 0, 0);
     runTicks(sim, 200);

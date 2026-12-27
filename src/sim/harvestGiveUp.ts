@@ -2,6 +2,7 @@ import type { EntityStore } from "./entities";
 
 export const MAX_RETRIES = 3;
 export const POLL_TICKS = 10;
+export const YIELD_TICKS = 30;
 
 export class HarvestGiveUp {
   private readonly failed: readonly Int32Array[];
@@ -28,6 +29,10 @@ export class HarvestGiveUp {
 
   beginWait(id: number): void {
     this.store.timer[id] = POLL_TICKS;
+  }
+
+  mustYield(id: number): boolean {
+    return this.store.blockedTicks[id] >= YIELD_TICKS;
   }
 
   pollDue(id: number): boolean {

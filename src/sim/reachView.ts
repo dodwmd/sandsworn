@@ -18,14 +18,33 @@ export class ReachView {
   ) {}
 
   canReach(id: number, tiles: readonly Point[], mode: ReachMode): boolean {
+    return this.reacher(id, mode)(tiles);
+  }
+
+  reacher(id: number, mode: ReachMode): (tiles: readonly Point[]) => boolean {
     const { grid } = this.world;
     const own = tileOf(this.world, id);
     const labels = this.labels(mode);
     const home = regionsAround(grid, labels, own);
-    return tiles.some(({ x, y }) => {
-      if (!grid.inBounds(x, y)) return false;
-      return (x === own.x && y === own.y) || home.has(labels[grid.idx(x, y)]);
-    });
+    return (tiles) =>
+      tiles.some(({ x, y }) => {
+        if (!grid.inBounds(x, y)) return false;
+        return (x === own.x && y === own.y) || home.has(labels[grid.idx(x, y)]);
+      });
+  }
+
+  holdsParkedUnit(id: number, tile: Point): boolean {
+    const owner = this.ownership().ownerAt(tile.x, tile.y);
+    return (
+      owner !== FREE &&
+      owner !== id &&
+      this.world.store.kind[owner] === EntityKind.unit &&
+      this.ownership().isParked(owner)
+    );
+  }
+
+  private ownership(): Occupancy {
+    return (this.occupancy ??= Occupancy.from(this.world, this.footprints));
   }
 
   private labels(mode: ReachMode): Int32Array {
@@ -38,7 +57,7 @@ export class ReachView {
 
   private isBlocked(index: number, mode: ReachMode): boolean {
     const { grid, store } = this.world;
-    const occupancy = (this.occupancy ??= Occupancy.from(this.world, this.footprints));
+    const occupancy = this.ownership();
     const owner = occupancy.ownerAt(index % grid.width, Math.floor(index / grid.width));
     if (owner === FREE) return false;
     if (mode === "structures") return store.kind[owner] === EntityKind.structure;

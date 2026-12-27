@@ -61,10 +61,10 @@ export function glintChoice(
   const { grid } = world;
   const cells = glintCells(world);
   const excluded = connectedGlint(grid, failed);
-  const reaches = (cell: Point, mode: "now" | "structures"): boolean =>
-    view.canReach(harvester, approaches(cell), mode);
+  const now = view.reacher(harvester, "now");
   const open = cells.filter((cell) => !excluded.has(grid.idx(cell.x, cell.y)));
-  const target = nearestMatching(open, from, (cell) => reaches(cell, "now"));
+  const target = nearestMatching(open, from, (cell) => now(approaches(cell)));
   if (target) return { kind: "go", target };
-  return nearestMatching(cells, from, (cell) => reaches(cell, "structures")) ? WAIT : GIVE_UP;
+  const structures = view.reacher(harvester, "structures");
+  return nearestMatching(cells, from, (cell) => structures(approaches(cell))) ? WAIT : GIVE_UP;
 }

@@ -131,7 +131,7 @@ class Economy {
 
   private waitForFreeCell(id: number): void {
     if (!this.giveUp.pollDue(id)) return;
-    const from = tileOf(this.world, id);
+    const from = this.searchOrigin(id);
     if (this.giveUp.failedTargets(id).length > 0 && this.noGlintLeft(id, from))
       this.giveUp.startLeg(id);
     this.chooseGlint(id, from, false);
@@ -152,7 +152,7 @@ class Economy {
     const cell = this.cellOf(id);
     const hasBudget = this.giveUp.recordFailure(id, this.world.grid.idx(cell.x, cell.y));
     if (this.world.store.state[id] === HarvestState.ToRefinery) this.chooseDock(id, !hasBudget);
-    else this.chooseGlint(id, tileOf(this.world, id), !hasBudget);
+    else this.chooseGlint(id, this.searchOrigin(id), !hasBudget);
   }
 
   private goTo(id: number, tile: Point, state: number): void {
@@ -188,6 +188,10 @@ class Economy {
     return target && store.gen[refinery] === store.refineryGen[id] ? target : null;
   }
 
+  private searchOrigin(id: number): Point {
+    return tileOf(this.world, id);
+  }
+
   private cellOf(id: number): Point {
     return { x: this.world.store.destX[id], y: this.world.store.destY[id] };
   }
@@ -195,9 +199,10 @@ class Economy {
   private travelToGlint(id: number): void {
     const { store, grid } = this.world;
     const cell = this.cellOf(id);
-    if (grid.glint(cell.x, cell.y) <= 0) this.seekGlint(id, tileOf(this.world, id));
+    if (grid.glint(cell.x, cell.y) <= 0) this.seekGlint(id, this.searchOrigin(id));
     else if (isWithin(tileOf(this.world, id), cell, REACH)) this.startMining(id);
     else if (store.order[id] === Order.Idle) this.onFailedRoute(id);
+    else if (this.giveUp.mustYield(id)) this.waitForCell(id);
   }
 
   private mine(id: number, spec: HarvesterSpec): void {
@@ -221,6 +226,7 @@ class Economy {
     if (!refinery) this.headHome(id);
     else if (this.isDocked(id, refinery)) this.dock(id, refinery);
     else if (this.world.store.order[id] === Order.Idle) this.onFailedRoute(id);
+    else if (this.giveUp.mustYield(id)) this.waitForDock(id);
   }
 
   private isDocked(id: number, { id: refinery }: RefineryTarget): boolean {
@@ -246,7 +252,7 @@ class Economy {
       MAX_SUPPLIES,
       player.supplies + unloaded * refinery.spec.creditsPerUnit,
     );
-    if (store.cargo[id] === 0) this.seekGlint(id, tileOf(this.world, id));
+    if (store.cargo[id] === 0) this.seekGlint(id, this.searchOrigin(id));
   }
 }
 

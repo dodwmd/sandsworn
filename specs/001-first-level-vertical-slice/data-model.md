@@ -38,5 +38,5 @@ All definitions live in JSON (Zod-validated); runtime state lives in the sim `Wo
 - Structure placement: all footprint tiles `slab` and free. Slab placement: tile `terrain=rock`, not slab.
 - Production item: `queued -> building -> ready (-> placed | spawned)`; pauses if supplies < remaining cost step. A unit item stays `ready` while no free cell or entity slot exists. Orphaned items (producer dead or replaced) are refunded and dropped.
 - Wyrm: `roam -> hunt -> surface -> submerge -> roam`.
-- Unit: `idle <-> moving <-> attacking`; harvester: `idle -> toGlint -> mining -> toRefinery -> unloading`, plus `waiting` (no ring tile is free and reachable now) and `waitingForCell` (no glint cell is reachable now), both polling every 10 ticks and both left as soon as a candidate is reachable.
+- Unit: `idle <-> moving <-> attacking`; harvester: `idle -> toGlint -> mining -> toRefinery -> unloading`, plus `waiting` (a loaded harvester has no ring tile it can take now, or has spent its dock retries, or yielded to a stalled blocker) and `waitingForCell` (the same for an empty harvester and a glint cell). Both poll every 10 ticks and leave at the first poll that finds a candidate; they are never left sooner.
 - Battle: `running -> victory | defeat` (terminal).
