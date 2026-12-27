@@ -61,6 +61,12 @@ describe("starting units checks", () => {
     ]);
   });
 
+  it("accepts a seat exactly at the total cap", () => {
+    const rest = MAX_STARTING_UNITS_PER_SIDE - 1;
+    const full = [harvester, { ...trooperRole, count: rest - 1 }, { ...trooperId, count: 1 }];
+    expect(withUnits(full, [harvester])).toEqual([]);
+  });
+
   it("rejects a seat over the total cap", () => {
     const half = Math.ceil(MAX_STARTING_UNITS_PER_SIDE / 2);
     const big = [harvester, { ...trooperRole, count: half }, { ...trooperId, count: half }];
