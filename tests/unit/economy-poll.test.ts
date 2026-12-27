@@ -156,6 +156,26 @@ describe("a waiter stops where it stands", () => {
     return { sim, harvester };
   }
 
+  it("a waiter drops its path and its blocked count when it stops", () => {
+    const sim = makeEconomySim({ movement: false, size: 40 });
+    spawnAt(sim, REFINERY_DEF, 0, [18, 18]);
+    for (let y = 17; y <= 20; y++) {
+      for (let x = 17; x <= 21; x++) {
+        if (x < 18 || x > 20 || y < 18 || y > 19) spawnAt(sim, TANK_DEF, 0, [x, y]);
+      }
+    }
+    const harvester = spawnAt(sim, HARVESTER_DEF, 0, [13, 12]);
+    const { store, paths } = sim.world;
+    store.cargo[harvester] = CAPACITY;
+    paths.assign(harvester, [{ x: 14, y: 12 }]);
+    store.blockedTicks[harvester] = 5;
+    order(sim, [harvester]);
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
+    expect(paths.has(harvester)).toBe(false);
+    expect(store.blockedTicks[harvester]).toBe(0);
+  });
+
   it("a dock waiter next to a glint cell stays put with no order", () => {
     const { sim, harvester } = fullRing([13, 12]);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Waiting);
