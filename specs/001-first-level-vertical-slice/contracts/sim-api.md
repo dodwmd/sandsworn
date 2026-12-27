@@ -1,6 +1,7 @@
 # Sim Boundary Contract
 
 ```text
+createLevelWorld(data, level, {seed, factions}) -> World   (src/sim/levelWorld.ts: createWorld plus starting slabs, one yard per seat at playerStart / enemy.start, level startingSupplies; seat 0 is the player, seat 1 the AI enemy and must be the house resolveEnemyFaction gives (at most two seats); rejects generated maps (already rejected at load), unknown houses and a yard that does not fit on a slab; structure spawning shares `trySpawnStructure` (src/sim/structureSpawn.ts) with `placeStructure`; spawns no wyrms, #184)
 createWorld(init: WorldInit)  -> World         (WorldInit: width, height, seed, players[], tiles?)
 new Sim(world)                -> Sim
 sim.submit(command, player)   -> void          (queued; sanitized copy; invalid input is rejected, never thrown; definition ids are strings, entity ids numbers; arrays over the entity capacity are rejected; at most 1024 commands wait for the next step, the newest beyond that are dropped and answered by one `commandRejected{tooManyCommands}` per overflowing player, so a paused loop cannot grow the queue)
