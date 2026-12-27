@@ -77,7 +77,8 @@ describe("combat and carried units", () => {
     const died = eventsOf(rig.run(1), "unitDied").flatMap((event) =>
       "id" in event ? [event.id] : [],
     );
-    expect(died.sort()).toEqual([lifter, cargo].sort());
+    expect(new Set(died)).toEqual(new Set([lifter, cargo]));
+    expect(died).toHaveLength(2);
   });
 });
 
