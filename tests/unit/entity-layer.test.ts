@@ -144,7 +144,7 @@ describe("entity layer lifecycle", () => {
     expect(upload).toHaveBeenCalledWith(VertexBuffer.ColorInstanceKind);
   });
 
-  describe.each(["x", "y", "owner", "kind", "moving"] as const)("column %s", (name) => {
+  describe.each(["x", "y", "owner", "shape", "moving"] as const)("column %s", (name) => {
     const base = (): RenderEntities => entities([[1, 3, 8, 0, 1, false]]);
     const withColumn = (length: number): RenderEntities => ({
       ...base(),
