@@ -19,12 +19,19 @@ const { width, height, tiles } = level.map;
 
 const structureCost = new Map(structureData.map((s) => [s.id, s.cost]));
 const structureRequires = new Map(structureData.map((s) => [s.id, s.requires]));
-const sandwyrm = unitData.find((u) => u.id === "sandwyrm");
-const harvester = unitData.find((u) => u.id === "harvester");
-if (sandwyrm?.wyrm === undefined || harvester === undefined) throw new Error("units missing");
+type UnitRow = (typeof unitData)[number];
+
+function unitById(id: string): UnitRow {
+  const found = unitData.find((u) => u.id === id);
+  if (found === undefined) throw new Error(`unit ${id} missing`);
+  return found;
+}
+
+const harvester = unitById("harvester");
+const infantry = unitById("infantry");
+const sandwyrm = unitById("sandwyrm");
+if (sandwyrm.wyrm === undefined) throw new Error("sandwyrm has no wyrm block");
 const wyrm = sandwyrm.wyrm;
-const infantry = unitData.find((u) => u.id === "infantry");
-if (infantry === undefined) throw new Error("infantry missing");
 
 const MIN_WARNING_LEAD_TICKS = TICKS_PER_SECOND;
 const MIN_STORMS = 3;
