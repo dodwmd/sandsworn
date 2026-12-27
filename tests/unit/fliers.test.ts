@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EntityKind } from "../../src/sim/defs";
-import { flierLookup, isGroundBody } from "../../src/sim/fliers";
+import { flierLookup, isFlierClass, isGroundBody } from "../../src/sim/fliers";
 import { createWorld, spawnEntity } from "../../src/sim/world";
 
 const DEFS = { structure: 0, ground: 1, air: 2 };
@@ -23,6 +23,19 @@ describe("flierLookup", () => {
       false,
       false,
       true,
+      false,
+    ]);
+  });
+});
+
+describe("isFlierClass", () => {
+  it("is true only for the class air", () => {
+    expect(["air", "vehicle", "worm", "harvester", "infantry", ""].map(isFlierClass)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
       false,
     ]);
   });

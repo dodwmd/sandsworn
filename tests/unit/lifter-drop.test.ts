@@ -144,3 +144,17 @@ describe("liftDrop rejections", () => {
     expect(rejections(sim.step())).toEqual(["invalidTile"]);
   });
 });
+
+describe("liftDrop and a walker stepping into the drop cell", () => {
+  it("does not set the cargo down on the tile the walker is arriving on", () => {
+    const { sim, lifter, tank } = carryingScene();
+    const walker = spawn(sim, DEFS.tank, 12, 5);
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 13, y: 5 }, 0);
+    stepTimes(sim, 3);
+    sim.submit({ type: "move", unitIds: [walker], x: 13, y: 5 }, 0);
+    stepTimes(sim, 8);
+    expect(sim.world.store.carriedBy[tank]).toBe(-1);
+    expect(cellOf(sim, walker)).toEqual([13, 5]);
+    expect(cellOf(sim, tank)).not.toEqual([13, 5]);
+  });
+});
