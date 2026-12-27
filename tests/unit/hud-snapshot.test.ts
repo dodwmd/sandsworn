@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { HudQueueEntry } from "../../src/game/protocol";
 import { buildSnapshot } from "../../src/worker/snapshotMessage";
 import { despawnEntity } from "../../src/sim/world";
 import { SimHost } from "../../src/worker/host";
@@ -13,6 +14,14 @@ import {
   withYard,
 } from "./support/productionFixture";
 import { recordingPort } from "./support/workerFixtures";
+
+const handleOf = ({ id, producer, kind, def, ready }: HudQueueEntry) => ({
+  id,
+  producer,
+  kind,
+  def,
+  ready,
+});
 
 describe("snapshot hud", () => {
   it("carries the viewer's supplies and power", () => {
@@ -97,7 +106,49 @@ describe("snapshot hud", () => {
 
   it("reports zeros for an unknown viewer", () => {
     const { hud } = buildSnapshot(withYard(), [], 9).message;
-    expect(hud).toEqual({ supplies: 0, powerProduced: 0, powerUsed: 0, queue: [] });
+    expect(hud).toEqual({ supplies: 0, committed: 0, powerProduced: 0, powerUsed: 0, queue: [] });
+  });
+
+  it("lists every live item of the viewer in queue order with exact handles", () => {
+    const { sim, works } = withWorks();
+    const second = addStructure(sim, "works", 0, [14, 2]);
+    addStructure(sim, "yard", 1, [18, 18]);
+    queueStructure(sim, "plant");
+    queueStructure(sim, "plant", 1);
+    queueStructure(sim, "works");
+    queueUnit(sim, works, "hauler");
+    queueUnit(sim, second, "grunt");
+    const { queue } = buildSnapshot(sim, [], 0).message.hud;
+    const plant = DEFS.structure("plant")?.index;
+    const factory = DEFS.structure("works")?.index;
+    expect(queue.map(handleOf)).toEqual([
+      { id: 0, producer: -1, kind: "structure", def: plant, ready: false },
+      { id: 2, producer: -1, kind: "structure", def: factory, ready: false },
+      { id: 3, producer: works, kind: "unit", def: DEFS.unit("hauler")?.index, ready: false },
+      { id: 4, producer: second, kind: "unit", def: DEFS.unit("grunt")?.index, ready: false },
+    ]);
+    expect(queue[1].progress).toBe(0);
+  });
+
+  it("reports full progress for a waiting item with no build time", () => {
+    const sim = withYard();
+    sim.submit({ type: "queueStructure", player: 0, structureId: "yard" }, 0);
+    sim.submit({ type: "queueStructure", player: 0, structureId: "yard" }, 0);
+    sim.step();
+    const waiting = buildSnapshot(sim, [], 0).message.hud.queue.filter((entry) => !entry.ready);
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0].progress).toBe(1);
+  });
+
+  it("reports the supplies still owed to the viewer's queued items", () => {
+    const sim = withYard();
+    addStructure(sim, "yard", 1, [18, 18]);
+    queueStructure(sim, "plant");
+    queueStructure(sim, "works");
+    queueStructure(sim, "plant", 1);
+    const { hud } = buildSnapshot(sim, [], 0).message;
+    expect(hud.supplies).toBe(970);
+    expect(hud.committed).toBe(270);
   });
 
   it("posts the hud from the host for player 0 without extra transferred buffers", () => {

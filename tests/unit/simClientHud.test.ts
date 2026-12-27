@@ -11,6 +11,7 @@ function makeClient(): { client: SimClient; deliver: (message: ServerMessage) =>
 
 const hudOf = (supplies: number): HudRecord => ({
   supplies,
+  committed: 0,
   powerProduced: 0,
   powerUsed: 0,
   queue: [],
@@ -34,6 +35,35 @@ describe("SimClient hud", () => {
     deliver(withHud(2, 450));
     expect(seen).toEqual([500, 450]);
     expect(client.hud?.supplies).toBe(450);
+  });
+
+  it("updates the latest hud before any snapshot listener runs", () => {
+    const { client, deliver } = makeClient();
+    const seen: (number | undefined)[] = [];
+    client.onSnapshot(() => seen.push(client.hud?.supplies));
+    deliver(withHud(1, 321));
+    expect(seen).toEqual([321]);
+  });
+
+  it("delivers the snapshot to snapshot listeners before hud listeners", () => {
+    const { client, deliver } = makeClient();
+    const order: string[] = [];
+    client.onHud(() => order.push("hud"));
+    client.onSnapshot(() => order.push("snapshot"));
+    deliver(withHud(1, 1));
+    expect(order).toEqual(["snapshot", "hud"]);
+  });
+
+  it("still reaches later hud listeners when one unsubscribes while being called", () => {
+    const { client, deliver } = makeClient();
+    const seen: string[] = [];
+    const stopFirst = client.onHud(() => {
+      seen.push("first");
+      stopFirst();
+    });
+    client.onHud(() => seen.push("second"));
+    deliver(withHud(1, 1));
+    expect(seen).toEqual(["first", "second"]);
   });
 
   it("stops notifying after unsubscribe and ignores error messages", () => {

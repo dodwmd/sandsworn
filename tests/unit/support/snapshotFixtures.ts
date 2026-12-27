@@ -1,6 +1,12 @@
 import type { HudRecord, SnapshotMessage } from "../../../src/game/protocol";
 
-export const EMPTY_HUD: HudRecord = { supplies: 0, powerProduced: 0, powerUsed: 0, queue: [] };
+export const EMPTY_HUD: HudRecord = {
+  supplies: 0,
+  committed: 0,
+  powerProduced: 0,
+  powerUsed: 0,
+  queue: [],
+};
 
 export interface Row {
   readonly id: number;
