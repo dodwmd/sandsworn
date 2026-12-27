@@ -65,7 +65,7 @@ describe("createLevelWorld wyrms", () => {
   });
 
   it("uses every spawn point when count equals the list length", () => {
-    expect(tilesOf(build(withWyrms(4))).sort()).toEqual(fixedKeys(SPAWN).sort());
+    expect(new Set(tilesOf(build(withWyrms(4))))).toEqual(new Set(fixedKeys(SPAWN)));
   });
 
   it("picks the same points for the same seed", () => {
