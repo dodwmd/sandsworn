@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { SpatialHash } from "../../src/sim/spatial";
 import { validateCommand } from "../../src/sim/validation";
 import { Outcome } from "../../src/sim/battle";
 import { Order } from "../../src/sim/orderState";
@@ -12,6 +13,20 @@ function carry(rig: ReturnType<typeof combatRig>, cargo: number, lifter: number)
 }
 
 describe("combat and carried units", () => {
+  it("a carried unit is never inserted into the target index", () => {
+    const insert = vi.spyOn(SpatialHash.prototype, "insert");
+    const rig = combatRig();
+    const lifter = rig.spawn("lifter", 0, 20, 20);
+    const cargo = rig.spawn("infantry", 0, 5, 4);
+    const free = rig.spawn("infantry", 1, 4, 4);
+    carry(rig, cargo, lifter);
+    rig.run(1);
+    const indexed = insert.mock.calls.map(([id]) => id);
+    insert.mockRestore();
+    expect(indexed).toContain(free);
+    expect(indexed).not.toContain(cargo);
+  });
+
   it("a carried unit does not fire", () => {
     const rig = combatRig();
     const lifter = rig.spawn("lifter", 0, 3, 3);
