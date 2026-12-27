@@ -65,6 +65,17 @@ describe("isWalledOff", () => {
   });
 });
 
+describe("isWalledOff from every side", () => {
+  it.each([
+    [[2, 6], "west"],
+    [[10, 6], "east"],
+    [[6, 2], "north"],
+    [[6, 10], "south"],
+  ] as const)("is false in the open from %j (%s)", (from) => {
+    expect(walled(makeEconomySim({ movement: false }), from, [6, 6])).toBe(false);
+  });
+});
+
 describe("isWalledOff corner cases", () => {
   it("is true for a harvester standing off the map", () => {
     expect(walled(makeEconomySim({ movement: false }), [-1, 5], [6, 6])).toBe(true);
