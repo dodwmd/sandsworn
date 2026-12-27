@@ -93,7 +93,8 @@ function spawnStartingYards(world: World, data: GameData, level: LevelDef): Yard
   const defs = createDefLookup(data);
   const starts = [level.playerStart, level.enemy.start];
   return world.players.map((seat, index) => {
-    const site = { seat, yard: yardOf(data, defs, seat.factionId), at: starts[index] };
+    const faction = factionOf(data, seat.factionId);
+    const site = { seat, faction, yard: yardOf(data, defs, seat.factionId), at: starts[index] };
     spawnYard(world, defs, site);
     return site;
   });

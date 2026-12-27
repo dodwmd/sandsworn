@@ -43,7 +43,7 @@ import {
 } from "./limits";
 
 export const OPPOSITE_FACTION = "opposite";
-export const STARTING_UNIT_ROLES = ["harvester", "trooper"] as const;
+const STARTING_UNIT_ROLES = ["harvester", "trooper"] as const;
 
 export { MAP_LEGEND } from "./mapRows";
 

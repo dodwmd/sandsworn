@@ -55,18 +55,11 @@ function checkTotals(check: SeatCheck, entries: StartingUnit[]): void {
   }
 }
 
-function checkSeat(
-  data: GameData,
-  level: LevelDef,
-  seat: Seat,
-  where: string,
-  report: Report,
-): void {
+function checkSeat(base: Omit<SeatCheck, "houses">, level: LevelDef, seat: Seat): void {
   const check = {
-    data,
-    path: `${where}.startingUnits.${seat}`,
-    houses: housesFor(data, level, seat),
-    report,
+    ...base,
+    path: `${base.path}.startingUnits.${seat}`,
+    houses: housesFor(base.data, level, seat),
   };
   const entries = level.startingUnits[seat];
   entries.forEach((entry, index) => {
@@ -77,7 +70,8 @@ function checkSeat(
 
 export function checkStartingUnits(data: GameData, levels: LevelDef[], report: Report): void {
   levels.forEach((level, i) => {
-    checkSeat(data, level, "player", `levels[${String(i)}]`, report);
-    checkSeat(data, level, "enemy", `levels[${String(i)}]`, report);
+    const base = { data, report, path: `levels[${String(i)}]` };
+    checkSeat(base, level, "player");
+    checkSeat(base, level, "enemy");
   });
 }

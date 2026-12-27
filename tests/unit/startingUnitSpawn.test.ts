@@ -123,6 +123,21 @@ describe("starting unit spawn", () => {
     ]);
   });
 
+  it("throws when the house has no unit for a role", () => {
+    const meridian = data.factions.get("meridian");
+    if (!meridian) throw new Error("meridian missing");
+    const noInfantry = {
+      ...data,
+      factions: new Map(data.factions).set("meridian", {
+        ...meridian,
+        units: meridian.units.filter((id) => data.units.get(id)?.class !== "infantry"),
+      }),
+    };
+    expect(() => createLevelWorld(noInfantry, armed, { seed: 3, factions: HOUSES })).toThrow(
+      "faction 'meridian' cannot field a starting unit",
+    );
+  });
+
   it("throws a clear error when no free tile is left", () => {
     const full: LevelDef = {
       ...armed,

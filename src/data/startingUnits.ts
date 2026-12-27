@@ -7,7 +7,7 @@ function unitsOf(data: GameData, faction: FactionDef): UnitDef[] {
   return faction.units.flatMap((id) => data.units.get(id) ?? []);
 }
 
-export function unitForRole(
+function unitForRole(
   data: GameData,
   faction: FactionDef,
   role: StartingUnitRole,
