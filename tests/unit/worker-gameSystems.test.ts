@@ -117,7 +117,7 @@ describe("a sim built by the worker factory", () => {
     expect(sim.view(1)).toBeDefined();
   });
 
-  it("also installs all seven systems through createSimFromLevel, once", () => {
+  it("also installs all nine systems through createSimFromLevel, once", () => {
     const sim = createSimFromLevel(INIT, requireLevel(data, INIT.level));
     expect(sim.systems).toHaveLength(9);
     expect(sim.handlers).toHaveLength(3);
