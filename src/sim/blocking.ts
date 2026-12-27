@@ -7,6 +7,7 @@ import type { World } from "./world";
 const BLOCK_PATIENCE = 3;
 const MAX_REPATHS = 4;
 const GIVE_UP_TICKS = 1200;
+const AGING_TICKS = 30;
 const STALLED = -2;
 const PROGRESSING = -3;
 const ON_TRAIL = -4;
@@ -24,9 +25,15 @@ export class BlockPolicy {
     this.breaker = new DeadlockBreaker(world, occupancy);
   }
 
+  hasMoved(id: number): boolean {
+    return this.breaker.hasMoved(id);
+  }
+
   resolve(id: number, obstacle: Point): number {
     const owner = this.occupancy.ownerAt(obstacle.x, obstacle.y);
     if (this.occupancy.isWaiter(owner)) return this.yieldTo(id, owner);
+    this.world.store.waitedTicks[id]++;
+    if (this.isOlderThan(id, owner)) return this.yieldTo(id, owner);
     if (!this.isStalled(owner)) return Verdict.Wait;
     const { blockedTicks } = this.world.store;
     const waited = ++blockedTicks[id];
@@ -35,9 +42,21 @@ export class BlockPolicy {
     return this.unblock(id, owner);
   }
 
-  private yieldTo(id: number, waiter: number): number {
-    this.breaker.swapWith(id, waiter);
+  private yieldTo(id: number, other: number): number {
+    this.breaker.exchange(id, other);
     return Verdict.Wait;
+  }
+
+  private isOlderThan(id: number, owner: number): boolean {
+    const { waitedTicks } = this.world.store;
+    const aged = waitedTicks[id] >= AGING_TICKS && waitedTicks[id] % BLOCK_PATIENCE === 0;
+    return (
+      aged &&
+      owner !== FREE &&
+      this.occupancy.isStanding(owner) &&
+      !this.occupancy.isParked(owner) &&
+      waitedTicks[owner] + 1 < waitedTicks[id]
+    );
   }
 
   private unblock(id: number, owner: number): number {

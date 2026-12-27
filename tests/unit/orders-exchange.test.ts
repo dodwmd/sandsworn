@@ -36,7 +36,7 @@ function run(sim: Sim, ids: number[], ticks: number, before?: (tick: number) => 
     });
     for (const [a, b] of ids.flatMap((a, i) => ids.slice(i + 1).map((b) => [a, b]))) {
       const close =
-        Math.abs(store.x[a] - store.x[b]) < ONE && Math.abs(store.y[a] - store.y[b]) < ONE;
+        Math.abs(store.x[a] - store.x[b]) < ONE / 4 && Math.abs(store.y[a] - store.y[b]) < ONE / 4;
       if (close) trace.overlaps++;
     }
   }

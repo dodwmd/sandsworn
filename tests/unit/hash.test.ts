@@ -160,7 +160,7 @@ describe("hashWorld", () => {
   });
 
   it("matches the pinned algorithm output", () => {
-    expect(hashWorld(makeWorld())).toBe("9a233d26");
+    expect(hashWorld(makeWorld())).toBe("bea5ace6");
   });
 
   it("zero-pads digests below 0x10000000 to eight characters", () => {

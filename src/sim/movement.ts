@@ -29,6 +29,7 @@ class Mover {
   }
 
   update(id: number): void {
+    if (this.policy.hasMoved(id)) return;
     if (this.isFlier(this.world.store.def[id])) return;
     const speed = this.speedOf(id);
     if (speed === 0) this.settleImmobile(id);
@@ -75,6 +76,7 @@ class Mover {
 
   private finish(id: number): false {
     this.world.store.order[id] = Order.Idle;
+    this.world.store.waitedTicks[id] = 0;
     this.world.paths.clear(id);
     return false;
   }

@@ -10,6 +10,7 @@ export function resetOrder(world: World, id: number, order: number): void {
   store.targetId[id] = -1;
   store.repaths[id] = 0;
   store.blockedTicks[id] = 0;
+  store.waitedTicks[id] = 0;
   if (store.stepping[id] === Stepping.Moving) store.stepping[id] = Stepping.ThenReplan;
   else if (store.stepping[id] === Stepping.Idle) paths.clear(id);
 }

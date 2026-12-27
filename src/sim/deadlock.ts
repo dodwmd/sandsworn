@@ -1,4 +1,6 @@
 import { FREE, type Occupancy } from "./avoidance";
+import { toInt } from "./fixed";
+import type { Point } from "./pathfinding";
 import type { World } from "./world";
 
 const MAX_RING = 32;
@@ -16,17 +18,31 @@ export class DeadlockBreaker {
     if (ring && !ring.some((member) => this.rotated.has(member))) this.rotate(ring);
   }
 
-  swapWith(id: number, waiter: number): boolean {
-    if (this.rotated.has(id) || this.rotated.has(waiter)) return false;
+  hasMoved(id: number): boolean {
+    return this.rotated.has(id);
+  }
+
+  exchange(id: number, other: number): void {
+    if (this.rotated.has(id) || this.rotated.has(other)) return;
     const { store, paths } = this.world;
     const mine = { x: store.x[id], y: store.y[id] };
-    store.x[id] = store.x[waiter];
-    store.y[id] = store.y[waiter];
-    store.x[waiter] = mine.x;
-    store.y[waiter] = mine.y;
+    store.x[id] = store.x[other];
+    store.y[id] = store.y[other];
+    store.x[other] = mine.x;
+    store.y[other] = mine.y;
     paths.advance(id);
-    this.rotated.add(id).add(waiter);
-    return true;
+    this.keepRoute(other, { x: toInt(store.x[id]), y: toInt(store.y[id]) });
+    store.blockedTicks[id] = 0;
+    this.rotated.add(id).add(other);
+  }
+
+  private keepRoute(id: number, from: Point): void {
+    const { paths, store } = this.world;
+    if (!paths.has(id) || paths.exhausted(id)) return;
+    const next = paths.next(id);
+    const here = { x: toInt(store.x[id]), y: toInt(store.y[id]) };
+    if (next.x === here.x && next.y === here.y) paths.advance(id);
+    else paths.prepend(id, from);
   }
 
   private rotate(ring: readonly number[]): void {

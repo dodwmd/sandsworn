@@ -55,6 +55,7 @@ function entityColumns(store: EntityStore): Column[] {
     store.failedThird,
     store.stepping,
     store.blockedTicks,
+    store.waitedTicks,
     store.repaths,
     store.carriedBy,
     store.targetGen,
