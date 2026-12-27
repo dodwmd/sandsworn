@@ -9,7 +9,7 @@ import {
   type EntityBatch,
 } from "./entityBatch";
 import { bakeWalkCycle, bakeWalkNormals, frameAt, WALK_FRAME_COUNT } from "./infantry";
-import type { MeshKind } from "./meshes";
+import type { EntityShape } from "./entityShape";
 
 /** Parallel columns, all the same length; `id` only defines the count and is not drawn. */
 export interface RenderEntities {
@@ -17,7 +17,7 @@ export interface RenderEntities {
   readonly x: readonly number[];
   readonly y: readonly number[];
   readonly owner: readonly number[];
-  readonly kind: readonly number[];
+  readonly shape: readonly EntityShape[];
   readonly moving: readonly boolean[];
 }
 
@@ -30,14 +30,14 @@ const INFANTRY_TILES_PER_TICK = 0.125;
 const WALKING = "infantry";
 const STANDING = "infantry-idle";
 
-function batchKey(kind: MeshKind, moving: boolean): string {
-  if (kind !== "infantry") return kind;
+function batchKey(shape: EntityShape, moving: boolean): string {
+  if (shape.mesh !== "infantry") return shape.key;
   return moving ? WALKING : STANDING;
 }
 
 function assertAligned(entities: RenderEntities): void {
   const expected = entities.id.length;
-  const columns = [entities.x, entities.y, entities.owner, entities.kind, entities.moving];
+  const columns = [entities.x, entities.y, entities.owner, entities.shape, entities.moving];
   if (columns.some((column) => column.length !== expected)) {
     throw new RangeError(`RenderEntities columns must all have length ${String(expected)}`);
   }
@@ -87,17 +87,22 @@ function createWalkAnimator(): (batch: EntityBatch, tick: number) => void {
   };
 }
 
-export function createEntityLayer(
-  scene: Scene,
-  kindOf: (kindIndex: number) => MeshKind,
-): EntityLayer {
+function halfWidth(shape: EntityShape): number {
+  return shape.footprint ? shape.footprint.w / 2 : 0;
+}
+
+function halfDepth(shape: EntityShape): number {
+  return shape.footprint ? shape.footprint.h / 2 : 0;
+}
+
+export function createEntityLayer(scene: Scene): EntityLayer {
   const batches = new Map<string, EntityBatch>();
   const animate = createWalkAnimator();
 
-  function batchFor(key: string, kind: MeshKind): EntityBatch {
+  function batchFor(key: string, shape: EntityShape): EntityBatch {
     const existing = batches.get(key);
     if (existing) return existing;
-    const created = createBatch(scene, `entity-${key}`, kind);
+    const created = createBatch(scene, `entity-${key}`, shape);
     batches.set(key, created);
     return created;
   }
@@ -107,7 +112,13 @@ export function createEntityLayer(
     for (let i = 0; i < entities.id.length; i++) {
       const group = groupOf[i];
       const slot = group.cursor++;
-      placeInstance(group.batch, slot, entities.x[i], entities.y[i]);
+      const shape = entities.shape[i];
+      placeInstance(
+        group.batch,
+        slot,
+        entities.x[i] + halfWidth(shape),
+        entities.y[i] + halfDepth(shape),
+      );
       tintInstance(group.batch, slot, entities.owner[i]);
     }
   }
@@ -115,9 +126,8 @@ export function createEntityLayer(
   return {
     sync(entities, tick) {
       assertAligned(entities);
-      const kindAt = (i: number): MeshKind => kindOf(entities.kind[i]);
-      const keyAt = (i: number): string => batchKey(kindAt(i), entities.moving[i]);
-      const batchAt = (i: number): EntityBatch => batchFor(keyAt(i), kindAt(i));
+      const keyAt = (i: number): string => batchKey(entities.shape[i], entities.moving[i]);
+      const batchAt = (i: number): EntityBatch => batchFor(keyAt(i), entities.shape[i]);
       const grouping = groupByKey(entities, keyAt, batchAt);
       writeEntities(entities, grouping);
       for (const [key, batch] of batches) commitBatch(batch, grouping.groups.get(key)?.count ?? 0);

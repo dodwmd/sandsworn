@@ -1,6 +1,7 @@
 import { createSnapshotFeed } from "../../../src/game/snapshotFeed";
 import type { SnapshotMessage } from "../../../src/game/protocol";
 import type { EntityLayer } from "../../../src/render/entityLayer";
+import { shapeByWireKind } from "./kindShapes";
 import { snapshotOfRows } from "./snapshotFixtures";
 
 export interface Replay {
@@ -33,6 +34,7 @@ export function replayPositions(replay: Replay): number[] {
     },
     layer,
     () => now,
+    shapeByWireKind,
   );
   let next = 0;
   const end = (arrivalsSeconds[arrivalsSeconds.length - 1] ?? 0) + frameSeconds;

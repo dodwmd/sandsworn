@@ -1,12 +1,7 @@
-export const UNIT_KINDS = ["infantry", "buggy", "tank", "artillery", "lifter", "wyrm"] as const;
-export const STRUCTURE_KINDS = [
-  "power",
-  "refinery",
-  "barracks",
-  "factory",
-  "turret",
-  "yard",
-] as const;
+import { STRUCTURE_MESH_KINDS, UNIT_MESH_KINDS } from "../data/meshKinds";
+
+export const UNIT_KINDS = UNIT_MESH_KINDS;
+export const STRUCTURE_KINDS = STRUCTURE_MESH_KINDS;
 
 type UnitKind = (typeof UNIT_KINDS)[number];
 type StructureKind = (typeof STRUCTURE_KINDS)[number];
@@ -107,6 +102,11 @@ const UNIT_BOXES: Record<UnitKind, readonly Box[]> = {
   artillery: [
     [-0.45, 0, -0.6, 0.45, 0.3, 0.6],
     [-0.1, 0.3, -0.5, 0.1, 0.9, 0.9],
+  ],
+  harvester: [
+    [-0.45, 0, -0.6, 0.45, 0.5, 0.6],
+    [-0.35, 0.5, -0.5, 0.35, 0.9, 0.1],
+    [-0.15, 0.5, 0.1, 0.15, 0.7, 0.6],
   ],
   lifter: [
     [-0.6, 0, -0.4, 0.6, 0.35, 0.4],

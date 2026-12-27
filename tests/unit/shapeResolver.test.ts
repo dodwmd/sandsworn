@@ -53,8 +53,7 @@ describe("createShapeResolver", () => {
 
   it("rejects a def with no mesh key instead of drawing a placeholder", () => {
     const [first] = [...data.units.values()];
-    const { mesh: _mesh, ...unmapped } = first;
-    const units = new Map([[first.id, unmapped]]);
+    const units = new Map([[first.id, { ...first, mesh: undefined }]]);
     expect(() => createShapeResolver({ structures: new Map(), units })).toThrow(
       new RegExp(first.id),
     );

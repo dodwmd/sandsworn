@@ -51,7 +51,7 @@ describe("footprint-sized structures", () => {
     expect(
       meshes(scene)
         .map((m) => m.name)
-        .sort(),
+        .sort((a, b) => a.localeCompare(b)),
     ).toEqual(["entity-power-1x3", "entity-power-2x2"]);
     expect(byName(scene, "entity-power-2x2").thinInstanceCount).toBe(2);
   });

@@ -52,7 +52,6 @@ describe("mesh key schema", () => {
 
   it("rejects an unknown mesh and accepts an absent one", () => {
     expect(UnitDefSchema.safeParse({ ...unit, mesh: "dragon" }).success).toBe(false);
-    const { mesh: _mesh, ...bare } = { ...unit };
-    expect(UnitDefSchema.safeParse(bare).success).toBe(true);
+    expect(UnitDefSchema.safeParse({ ...unit, mesh: undefined }).success).toBe(true);
   });
 });
