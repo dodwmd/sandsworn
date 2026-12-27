@@ -12,7 +12,7 @@ export interface BodyView {
 function addStepTarget(world: World, id: number, tiles: Set<number>): void {
   if (world.store.stepping[id] === Stepping.Idle) return;
   const { x, y } = world.paths.next(id);
-  if (world.grid.inBounds(x, y)) tiles.add(world.grid.idx(x, y));
+  tiles.add(world.grid.idx(x, y));
 }
 
 export function groundTiles(world: World, view: BodyView): Set<number> {
