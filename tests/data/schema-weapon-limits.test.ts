@@ -34,6 +34,12 @@ describe.each([
   });
 });
 
+describe("documented ceilings (data-model.md)", () => {
+  it("are 100,000 for weapon range and cooldown and 1024 for a map side", () => {
+    expect([MAX_WEAPON_RANGE, MAX_WEAPON_COOLDOWN, MAX_MAP_SIDE]).toEqual([100_000, 100_000, 1024]);
+  });
+});
+
 describe("fixed-point query bounds", () => {
   it("keeps a query box around any position below the signed 32-bit range", () => {
     const farthestCentre = fromInt(MAX_MAP_SIDE + MAX_FOOTPRINT_SIDE);
