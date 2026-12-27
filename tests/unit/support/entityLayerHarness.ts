@@ -9,13 +9,9 @@ import {
   type RenderEntities,
 } from "../../../src/render/entityLayer";
 import { entityShape, type EntityShape } from "../../../src/render/entityShape";
+import { SHAPES_BY_INDEX } from "./kindShapes";
 
-const SHAPES: readonly EntityShape[] = [
-  entityShape("infantry"),
-  entityShape("tank"),
-  entityShape("refinery"),
-];
-const shapeOf = (index: number): EntityShape => SHAPES[index] ?? entityShape("infantry");
+const shapeOf = (index: number): EntityShape => SHAPES_BY_INDEX[index] ?? entityShape("infantry");
 export const COLOR_STRIDE = 4;
 const MATRIX_STRIDE = 16;
 const TRANSLATION_OFFSET = 12;

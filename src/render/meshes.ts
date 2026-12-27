@@ -1,10 +1,7 @@
-import { STRUCTURE_MESH_KINDS, UNIT_MESH_KINDS } from "../data/meshKinds";
+import { STRUCTURE_MESH_KINDS, type UNIT_MESH_KINDS } from "../data/meshKinds";
 
-export const UNIT_KINDS = UNIT_MESH_KINDS;
-export const STRUCTURE_KINDS = STRUCTURE_MESH_KINDS;
-
-type UnitKind = (typeof UNIT_KINDS)[number];
-type StructureKind = (typeof STRUCTURE_KINDS)[number];
+type UnitKind = (typeof UNIT_MESH_KINDS)[number];
+type StructureKind = (typeof STRUCTURE_MESH_KINDS)[number];
 export type MeshKind = UnitKind | StructureKind;
 
 export interface MeshSpec {
@@ -149,7 +146,7 @@ const STRUCTURE_BOXES: Record<StructureKind, readonly Box[]> = {
 };
 
 function isStructure(kind: MeshKind): kind is StructureKind {
-  return (STRUCTURE_KINDS as readonly string[]).includes(kind);
+  return (STRUCTURE_MESH_KINDS as readonly string[]).includes(kind);
 }
 
 function scaleToFootprint(box: Box, footprint: Footprint): Box {

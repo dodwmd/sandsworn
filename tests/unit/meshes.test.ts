@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { STRUCTURE_MESH_KINDS, UNIT_MESH_KINDS } from "../../src/data/meshKinds";
 import {
   FACTION_PALETTE,
   NEUTRAL_COLOR,
   NEUTRAL_OWNER,
   VERTICES_PER_BOX,
-  STRUCTURE_KINDS,
-  UNIT_KINDS,
   boundingBox,
   meshSpec,
   ownerColor,
@@ -13,11 +12,11 @@ import {
 } from "../../src/render/meshes";
 import { buildTerrainGeometry } from "../../src/render/terrainData";
 
-const ALL_KINDS: readonly MeshKind[] = [...UNIT_KINDS, ...STRUCTURE_KINDS];
+const ALL_KINDS: readonly MeshKind[] = [...UNIT_MESH_KINDS, ...STRUCTURE_MESH_KINDS];
 
 describe("kind lists", () => {
   it("covers every required kind", () => {
-    expect([...UNIT_KINDS]).toEqual([
+    expect([...UNIT_MESH_KINDS]).toEqual([
       "infantry",
       "buggy",
       "tank",
@@ -26,7 +25,7 @@ describe("kind lists", () => {
       "lifter",
       "wyrm",
     ]);
-    expect([...STRUCTURE_KINDS]).toEqual([
+    expect([...STRUCTURE_MESH_KINDS]).toEqual([
       "power",
       "refinery",
       "barracks",
@@ -174,7 +173,7 @@ describe("meshSpec", () => {
   });
 
   it("sizes structures to the requested footprint", () => {
-    for (const kind of STRUCTURE_KINDS) {
+    for (const kind of STRUCTURE_MESH_KINDS) {
       const { min, max } = boundingBox(meshSpec(kind, { w: 3, h: 2 }).positions);
       expect(max[0] - min[0]).toBeCloseTo(3, 5);
       expect(max[2] - min[2]).toBeCloseTo(2, 5);
@@ -186,7 +185,7 @@ describe("meshSpec", () => {
   });
 
   it("keeps structure height independent of the footprint", () => {
-    for (const kind of STRUCTURE_KINDS) {
+    for (const kind of STRUCTURE_MESH_KINDS) {
       const small = boundingBox(meshSpec(kind, { w: 1, h: 1 }).positions);
       const large = boundingBox(meshSpec(kind, { w: 5, h: 5 }).positions);
       expect(large.max[1]).toBeCloseTo(small.max[1], 5);

@@ -31,6 +31,19 @@ describe("footprint-sized structures", () => {
     expect(translationOf(byName(scene, "entity-factory-3x2"), 0)).toEqual([11.5, 0, 21]);
   });
 
+  it("centres odd footprints on the half tile in both axes", () => {
+    const { scene, layer } = setup();
+    layer.sync(
+      rows(
+        [entityShape("barracks", { w: 2, h: 3 }), 6, 4],
+        [entityShape("yard", { w: 3, h: 3 }), 10, 20],
+      ),
+      0,
+    );
+    expect(translationOf(byName(scene, "entity-barracks-2x3"), 0)).toEqual([7, 0, 5.5]);
+    expect(translationOf(byName(scene, "entity-yard-3x3"), 0)).toEqual([11.5, 0, 21.5]);
+  });
+
   it("spans exactly the footprint tiles", () => {
     const { scene, layer } = setup();
     layer.sync(rows([entityShape("yard", { w: 3, h: 4 }), 0, 0]), 0);

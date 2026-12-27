@@ -13,5 +13,5 @@ export const SHAPES_BY_INDEX: readonly EntityShape[] = [
   entityShape("refinery"),
 ];
 
-export const shapeByIndex = (_def: number, kind: number): EntityShape =>
+export const shapeByKind = (_def: number, kind: number): EntityShape =>
   SHAPES_BY_INDEX[kind] ?? INFANTRY;

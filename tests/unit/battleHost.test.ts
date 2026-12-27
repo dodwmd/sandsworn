@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "../../src/data/loader";
-import { EntityKind } from "../../src/sim/defs";
+import { defsInIndexOrder, EntityKind } from "../../src/sim/defs";
 import { createBattleHost } from "../../src/game/battleHost";
 import { rawGameContent } from "../../src/data/content";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { translationOf } from "./support/entityLayerHarness";
 import { snapshotOfRows } from "./support/snapshotFixtures";
 import { engineHarness } from "./support/engineHarness";
 import { transportFactory } from "./support/fakeWorkerTransport";
@@ -93,13 +95,16 @@ describe("createBattleHost", () => {
   it("draws a delivered yard def at its real footprint through the host", () => {
     const { host, workers } = hostWith();
     host.start("level-01", "meridian");
-    const yard = [...data.structures.keys()].indexOf("yard");
+    const yard = defsInIndexOrder(data.structures, data.units).findIndex(
+      (entry) => entry.def.id === "yard",
+    );
     workers.created[0].deliver(
       snapshotOfRows(1, [{ id: 1, x: 14, y: 80, def: yard, kind: EntityKind.structure }]),
     );
     harness.frame();
     const drawn = harness.engine.scenes[0].getMeshByName("entity-yard-3x3");
-    expect(drawn).not.toBeNull();
+    if (!(drawn instanceof Mesh)) throw new Error("no yard batch");
+    expect(translationOf(drawn, 0)).toEqual([15.5, 0, 81.5]);
   });
 
   it("reports a worker error through onError and stops delivering", () => {
