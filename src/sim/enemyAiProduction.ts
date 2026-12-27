@@ -8,7 +8,7 @@ import { STRUCTURE_QUEUE, type QueueItem } from "./production-state";
 import { isLiveItem } from "./production-sweep";
 import type { World } from "./world";
 
-export interface ReadyStructure {
+interface ReadyStructure {
   id: number;
   defId: string;
 }
