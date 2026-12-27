@@ -84,8 +84,11 @@ describe("createLevelWorld wyrms", () => {
     expect(() => build(withWyrms(5))).toThrow(/5 wyrms but 4 spawn points/);
   });
 
-  it("rejects a spawn point outside the map", () => {
-    expect(() => build(withWyrms(1, [{ x: 99, y: 99 }]))).toThrow(/99,99/);
+  it.each([
+    { x: 24, y: 3 },
+    { x: 3, y: 16 },
+  ])("rejects the spawn point $x,$y outside the map", (point) => {
+    expect(() => build(withWyrms(1, [point]))).toThrow(`${String(point.x)},${String(point.y)}`);
   });
 });
 
