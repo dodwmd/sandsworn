@@ -23,7 +23,7 @@ Invalid commands, including unknown types and malformed payloads, are rejected w
 `invalidTarget`, `invalidTile`, `unknownCommand`, `malformedCommand`, and from the production
 systems `unknownDefinition`, `notAllowed` (not on the faction roster, or `factionOnly` of another
 house), `requirementsUnmet`, `notEnoughSupplies` (supplies minus what already queued items of the player still owe are below the full cost when queueing),
-`queueFull`, `notProducer`, `notReady` and `unknownItem`. `tooManyCommands` is reported by the
+`queueFull`, `notProducer`, `notReady` and `unknownItem`, and from the lifter system `overCapacity` and `notCarrying`. `tooManyCommands` is reported by the
 sim itself: at most 1024 commands wait for the next tick; later ones are dropped and each
 player that overflowed gets one `commandRejected{reason:'tooManyCommands'}` after the kept commands
 on the next step.
@@ -54,7 +54,7 @@ lifter picking itself up as `invalidTarget`.
 | `placeSlab` | `player, x, y` | Rock only, not already slab; cost |
 | `queueUnit` | `player, producerId, unitId` | Producer must list unit |
 | `cancelQueue` | `player, itemId` | Refunds spent amount |
-| `liftPickup` | `lifterId, targetId` | Own lifter and own target vehicle or harvester, not already carried |
-| `liftDrop` | `lifterId, x, y` | Drop on rock/slab or sand |
+| `liftPickup` | `lifterId, targetId` | Own lifter (`lift` capacity above 0, else `notAllowed`) and own target vehicle or harvester not already carried (else `invalidTarget`), with the lifter below its capacity in carried units (else `overCapacity`). The lifter flies straight to the target at its speed (ignoring terrain) and lifts it once within one tile (`unitLifted`); a newer order or a vanished target cancels the mission |
+| `liftDrop` | `lifterId, x, y` | The lifter must carry something (else `notCarrying`). It flies to the cell and sets every carried unit down on that cell, or the nearest free cell, on rock, slab or sand alike (`unitDropped`) |
 | `setRally` | `producerId, x, y` | Rally point |
 | `sell` | `structureId` | Optional, refund fraction |

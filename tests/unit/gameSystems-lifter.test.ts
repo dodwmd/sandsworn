@@ -15,6 +15,7 @@ const defs = createDefLookup(data);
 const SIZE = 32;
 const ROCK = { x: 3, y: 9 };
 const RESCUE_TICKS = 40;
+const RESCUE_HASH = "81cdec9f";
 
 function newSim(): Sim {
   const tiles = Array.from({ length: SIZE * SIZE }, (): Terrain => "sand");
@@ -27,15 +28,16 @@ function newSim(): Sim {
   return sim;
 }
 
-function spawnAt(sim: Sim, id: string, x: number, y: number, owner = 0): number {
-  return spawnShipped(sim, defs, id, { owner, x, y });
+function spawnAt(sim: Sim, id: string, x: number, y: number): number {
+  return spawnShipped(sim, defs, id, { owner: 0, x, y });
 }
 
 function huntedHarvester(): { sim: Sim; lifter: number; harvester: number; wyrm: number } {
   const sim = newSim();
   const harvester = spawnAt(sim, "harvester", 8, 4);
   const lifter = spawnAt(sim, "lifter", 8, 4);
-  const wyrm = spawnAt(sim, "sandwyrm", 9, 4, -1);
+  const wyrm = spawnAt(sim, "sandwyrm", 9, 4);
+  sim.world.store.owner[wyrm] = -1;
   return { sim, lifter, harvester, wyrm };
 }
 
@@ -68,7 +70,11 @@ describe("lifter through installGameSystems", () => {
     expect(events).toContainEqual({ type: "unitDropped", id: harvester, ...ROCK });
   });
 
-  it("replays to the same hash", () => {
+  it("replays to the pinned hash", () => {
+    expect(hashWorld(rescueRun().sim.world)).toBe(RESCUE_HASH);
+  });
+
+  it("replays to the same hash twice", () => {
     expect(hashWorld(rescueRun().sim.world)).toBe(hashWorld(rescueRun().sim.world));
   });
 
@@ -83,10 +89,10 @@ describe("lifter through installGameSystems", () => {
     const { sim, lifter, harvester } = huntedHarvester();
     sim.submit({ type: "liftPickup", lifterId: lifter, targetId: harvester }, 0);
     sim.step();
-    sim.submit({ type: "move", unitIds: [lifter], x: 20, y: 12 }, 0);
+    sim.submit({ type: "move", unitIds: [lifter], x: 8, y: 14 }, 0);
     sim.step();
     const { x, y } = sim.world.store;
-    expect(x[lifter]).toBeGreaterThan(fromInt(8));
+    expect(y[lifter]).toBeGreaterThan(fromInt(4));
     expect(x[harvester]).toBe(x[lifter]);
     expect(y[harvester]).toBe(y[lifter]);
   });

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { fromInt, toInt } from "../../src/sim/fixed";
+import { liftEntryOf } from "../../src/sim/liftTable";
 import { Order } from "../../src/sim/orderState";
+import type { Sim } from "../../src/sim/tick";
 import { despawnEntity } from "../../src/sim/world";
 import {
   DEFS,
   LIFTER_SPEED,
+  LIFT_TABLE,
   liftRig,
   rejections,
   spawn,
@@ -13,14 +16,20 @@ import {
 
 const PICKUP_TICKS = 4;
 
-function pickupScene() {
+interface Scene {
+  sim: Sim;
+  lifter: number;
+  tank: number;
+}
+
+function pickupScene(): Scene {
   const sim = liftRig();
   const lifter = spawn(sim, DEFS.lifter, 2, 3);
   const tank = spawn(sim, DEFS.tank, 9, 5);
   return { sim, lifter, tank };
 }
 
-function carryingScene() {
+function carryingScene(): Scene {
   const sim = liftRig();
   const lifter = spawn(sim, DEFS.lifter, 8, 5);
   const tank = spawn(sim, DEFS.tank, 8, 5);
@@ -104,6 +113,38 @@ describe("liftPickup", () => {
     sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
     stepTimes(sim, 12);
     expect(sim.world.store.carriedBy[tank]).toBe(lifter);
+  });
+});
+
+describe("a pickup whose target slot changed", () => {
+  it("ends when the slot now holds a structure", () => {
+    const { sim, lifter, tank } = pickupScene();
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    sim.step();
+    sim.world.store.targetId[lifter] = spawn(sim, DEFS.hut, 5, 5);
+    sim.step();
+    expect(sim.world.store.order[lifter]).toBe(Order.Idle);
+    expect(sim.world.store.targetId[lifter]).toBe(-1);
+  });
+
+  it("ends when the target is the lifter itself", () => {
+    const { sim, lifter } = pickupScene();
+    sim.world.store.order[lifter] = Order.Pickup;
+    sim.world.store.targetId[lifter] = lifter;
+    sim.step();
+    expect(sim.world.store.order[lifter]).toBe(Order.Idle);
+  });
+});
+
+describe("liftEntryOf", () => {
+  it.each([-1, 9])("throws for def %i outside the table", (def) => {
+    expect(() => liftEntryOf(LIFT_TABLE, def)).toThrow(RangeError);
+  });
+
+  it("reads capacity and carriability by def", () => {
+    expect(liftEntryOf(LIFT_TABLE, DEFS.hauler)).toEqual({ capacity: 2, carriable: false });
+    expect(liftEntryOf(LIFT_TABLE, DEFS.harvester)).toEqual({ capacity: 0, carriable: true });
+    expect(liftEntryOf(LIFT_TABLE, DEFS.hut)).toEqual({ capacity: 0, carriable: false });
   });
 });
 
@@ -200,8 +241,8 @@ describe("carrier death", () => {
   it("gives a reused slot no carried-by link", () => {
     const { sim, lifter, tank } = carryingScene();
     despawnEntity(sim.world, lifter);
-    const reused = spawn(sim, DEFS.tank, 1, 1);
-    expect(reused).toBe(tank);
-    expect(sim.world.store.carriedBy[reused]).toBe(-1);
+    const reused = [spawn(sim, DEFS.tank, 1, 1), spawn(sim, DEFS.tank, 2, 2)];
+    expect(new Set(reused)).toEqual(new Set([lifter, tank]));
+    expect(reused.map((id) => sim.world.store.carriedBy[id])).toEqual([-1, -1]);
   });
 });

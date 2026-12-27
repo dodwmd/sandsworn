@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromInt, toInt } from "../../src/sim/fixed";
+import type { Sim } from "../../src/sim/tick";
 import { Order } from "../../src/sim/orderState";
 import {
   DEFS,
@@ -12,7 +13,13 @@ import {
 
 const DROP_TICKS = 4;
 
-function carryingScene(rocks: readonly (readonly [number, number])[] = []) {
+interface Scene {
+  sim: Sim;
+  lifter: number;
+  tank: number;
+}
+
+function carryingScene(rocks: readonly (readonly [number, number])[] = []): Scene {
   const sim = liftRig(tilesWithRockAt(rocks));
   const lifter = spawn(sim, DEFS.lifter, 8, 5);
   const tank = spawn(sim, DEFS.tank, 8, 5);
@@ -21,7 +28,7 @@ function carryingScene(rocks: readonly (readonly [number, number])[] = []) {
   return { sim, lifter, tank };
 }
 
-function cellOf(sim: ReturnType<typeof liftRig>, id: number): number[] {
+function cellOf(sim: Sim, id: number): number[] {
   return [toInt(sim.world.store.x[id]), toInt(sim.world.store.y[id])];
 }
 
@@ -89,6 +96,23 @@ describe("liftDrop", () => {
     sim.submit({ type: "stop", unitIds: [lifter] }, 0);
     stepTimes(sim, 8);
     expect(sim.world.store.carriedBy[tank]).toBe(lifter);
+  });
+});
+
+describe("liftDrop on a crowded map", () => {
+  it("keeps carrying and keeps trying while no cell is free", () => {
+    const { sim, lifter, tank } = carryingScene();
+    const crowd: number[] = [];
+    for (let y = 0; y < 12; y++) {
+      for (let x = 0; x < 16; x++) crowd.push(spawn(sim, DEFS.grunt, x, y));
+    }
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 8, y: 5 }, 0);
+    const events = stepTimes(sim, 3);
+    expect(events.filter((event) => event.type === "unitDropped")).toEqual([]);
+    expect(sim.world.store.carriedBy[tank]).toBe(lifter);
+    expect(sim.world.store.order[lifter]).toBe(Order.Drop);
+    sim.world.store.free(crowd[8 + 5 * 16]);
+    expect(stepTimes(sim, 1)).toContainEqual({ type: "unitDropped", id: tank, x: 8, y: 5 });
   });
 });
 

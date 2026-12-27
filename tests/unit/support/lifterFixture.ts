@@ -11,8 +11,8 @@ import { installWyrms } from "../../../src/sim/wyrm";
 import { wyrmTable, type WyrmSource } from "../../../src/sim/wyrmParams";
 import { fixtureBehavior } from "./wyrmFixture";
 
-export const WIDTH = 16;
-export const HEIGHT = 12;
+const WIDTH = 16;
+const HEIGHT = 12;
 export const LIFTER_SPEED = ONE + ONE / 2;
 const MOVE_VIBRATION = 40;
 
@@ -78,9 +78,26 @@ export function liftRig(tiles?: readonly Terrain[], seed = 5): Sim {
   return sim;
 }
 
-export function spawn(sim: Sim, def: number, x: number, y: number, owner = 0): number {
+function spawnOwned(sim: Sim, def: number, at: { x: number; y: number }, owner: number): number {
   const kind = def === DEFS.hut ? EntityKind.structure : EntityKind.unit;
-  return spawnEntity(sim.world, { def, kind, owner, x: fromInt(x), y: fromInt(y), hp: 9 });
+  const [x, y] = [fromInt(at.x), fromInt(at.y)];
+  return spawnEntity(sim.world, { def, kind, owner, x, y, hp: 9 });
+}
+
+export function vibrationRig(): Sim {
+  const sim = new Sim(createWorld({ width: WIDTH, height: HEIGHT, seed: 5, players }));
+  installVibration(sim, wyrmTable(source), MOVE_VIBRATION);
+  return sim;
+}
+
+export const LIFT_TABLE = liftTable(source);
+
+export function spawn(sim: Sim, def: number, x: number, y: number): number {
+  return spawnOwned(sim, def, { x, y }, 0);
+}
+
+export function spawnWyrm(sim: Sim, x: number, y: number): number {
+  return spawnOwned(sim, DEFS.wyrm, { x, y }, -1);
 }
 
 export function stepTimes(sim: Sim, ticks: number): SimEvent[] {

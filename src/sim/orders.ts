@@ -4,7 +4,7 @@ import { assignDistinctGoals } from "./goals";
 import { Order, Stepping } from "./orderState";
 import type { World } from "./world";
 
-function resetOrder(world: World, id: number, order: number): void {
+export function resetOrder(world: World, id: number, order: number): void {
   const { store, paths } = world;
   store.order[id] = order;
   store.targetId[id] = -1;
