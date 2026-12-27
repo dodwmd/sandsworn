@@ -4,6 +4,7 @@ import type { FactionDef, LevelDef } from "../data/schema";
 import { createDefLookup, type DefLookup } from "./defs";
 import { canPlaceSlab } from "./placement";
 import { trySpawnStructure } from "./structureSpawn";
+import { spawnLevelWyrms, type DefSource } from "./wyrmSpawn";
 import { createWorld, type Player, type World } from "./world";
 
 export interface LevelInit {
@@ -93,8 +94,8 @@ function spawnYard(world: World, defs: DefLookup, { seat, yard, at }: YardSite):
   }
 }
 
-function spawnStartingYards(world: World, data: GameData, level: LevelDef): void {
-  const defs = createDefLookup(data);
+function spawnStartingYards(world: World, source: DefSource, level: LevelDef): void {
+  const { data, defs } = source;
   const starts = [level.playerStart, level.enemy.start];
   world.players.forEach((seat, index) => {
     spawnYard(world, defs, { seat, yard: yardOf(data, defs, seat.factionId), at: starts[index] });
@@ -113,6 +114,8 @@ export function createLevelWorld(data: GameData, level: LevelDef, init: LevelIni
     tiles: map.tiles,
   });
   for (const slab of level.startingSlabs) laySlab(world, slab);
-  spawnStartingYards(world, data, level);
+  const source = { data, defs: createDefLookup(data) };
+  spawnStartingYards(world, source, level);
+  spawnLevelWyrms(world, level.wyrms, source);
   return world;
 }
