@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { enemyBuildOrder, enemyWaves } from "../../src/data/enemyPlan";
 import { enemyConfigFor } from "../../src/sim/enemyAiConfig";
+import type { GameData } from "../../src/data/loader";
 import { aiLevel, data } from "./support/enemyAiFixture";
 
 const config = enemyConfigFor(data, aiLevel, "tessarine");
@@ -39,5 +40,37 @@ describe("enemyConfigFor", () => {
 
   it("rejects a house the game data does not define", () => {
     expect(() => enemyConfigFor(data, aiLevel, "ghosts")).toThrow("unknown faction 'ghosts'");
+  });
+
+  it("rejects a house that lists a structure or unit the data lacks", () => {
+    const faction = data.factions.get("tessarine");
+    if (!faction) throw new Error("tessarine missing");
+    const broken = (key: "structures" | "units"): GameData => ({
+      ...data,
+      factions: new Map(data.factions).set("tessarine", {
+        ...faction,
+        [key]: [...faction[key], "phantom"],
+      }),
+    });
+    expect(() => enemyConfigFor(broken("structures"), aiLevel, "tessarine")).toThrow(
+      "unknown structure 'phantom'",
+    );
+    expect(() => enemyConfigFor(broken("units"), aiLevel, "tessarine")).toThrow(
+      "unknown unit 'phantom'",
+    );
+  });
+
+  it("follows the order of the house list, not the data order", () => {
+    const faction = data.factions.get("tessarine");
+    if (!faction) throw new Error("tessarine missing");
+    const reversed = {
+      ...faction,
+      structures: [...faction.structures].reverse(),
+      units: [...faction.units].reverse(),
+    };
+    const flipped = { ...data, factions: new Map(data.factions).set("tessarine", reversed) };
+    const flippedConfig = enemyConfigFor(flipped, aiLevel, "tessarine");
+    expect(flippedConfig.structures.map((s) => s.id)).toEqual(reversed.structures);
+    expect(flippedConfig.units.map((u) => u.id)).toEqual(reversed.units);
   });
 });

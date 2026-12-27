@@ -8,9 +8,18 @@ const YARD = { x: 13, y: 7 };
 const SQUARE = { w: 2, h: 2 };
 const ONE_TILE = { w: 1, h: 1 };
 
-function setup(): { world: World; taken: Set<number> } {
+function availableTiles(world: World): Set<number> {
+  const occupied = occupiedTiles(world, defs);
+  const open = new Set<number>();
+  for (let index = 0; index < world.grid.slabs.length; index++) {
+    if (world.grid.slabs[index] === 1 && !occupied.has(index)) open.add(index);
+  }
+  return open;
+}
+
+function setup(): { world: World; open: Set<number> } {
   const world = aiWorld();
-  return { world, taken: occupiedTiles(world, defs) };
+  return { world, open: availableTiles(world) };
 }
 
 function tilesOf(world: World, at: { x: number; y: number }, size: typeof SQUARE): number[] {
@@ -22,48 +31,47 @@ function tilesOf(world: World, at: { x: number; y: number }, size: typeof SQUARE
 }
 
 describe("findPlacementSite", () => {
-  it("picks the slab spot nearest the reference, first in row order on a tie", () => {
-    const { world, taken } = setup();
-    expect(findPlacementSite(world, taken, SQUARE, YARD)).toEqual({ x: 13, y: 5 });
+  it("picks the open spot nearest the reference, first in row order on a tie", () => {
+    const { world, open } = setup();
+    expect(findPlacementSite(world, open, SQUARE, YARD)).toEqual({ x: 13, y: 5 });
   });
 
-  it("skips tiles already taken, so a second site is a different one", () => {
-    const { world, taken } = setup();
-    for (const tile of tilesOf(world, { x: 13, y: 5 }, SQUARE)) taken.add(tile);
-    expect(findPlacementSite(world, taken, SQUARE, YARD)).toEqual({ x: 11, y: 7 });
+  it("skips tiles that are no longer open, so a second site is a different one", () => {
+    const { world, open } = setup();
+    for (const tile of tilesOf(world, { x: 13, y: 5 }, SQUARE)) open.delete(tile);
+    expect(findPlacementSite(world, open, SQUARE, YARD)).toEqual({ x: 11, y: 7 });
   });
 
-  it("finds the nearest fit anywhere on the map, not only near the reference", () => {
-    const { world, taken } = setup();
-    expect(findPlacementSite(world, taken, SQUARE, { x: 0, y: 0 })).toEqual({ x: 10, y: 5 });
+  it("offers only open tiles, however near a closed slab tile is", () => {
+    const { world, open } = setup();
+    for (const index of [...open]) if (index < world.grid.idx(0, 10)) open.delete(index);
+    expect(findPlacementSite(world, open, SQUARE, YARD)).toEqual({ x: 13, y: 10 });
   });
 
-  it("uses a single free slab tile when the footprint is one tile", () => {
-    const { world, taken } = setup();
-    expect(findPlacementSite(world, taken, ONE_TILE, { x: 2, y: 4 })).toEqual({ x: 2, y: 4 });
+  it("uses a single open tile when the footprint is one tile", () => {
+    const { world, open } = setup();
+    expect(findPlacementSite(world, open, ONE_TILE, { x: 2, y: 4 })).toEqual({ x: 2, y: 4 });
   });
 
-  it("returns nothing when no slab can hold the footprint", () => {
-    const { world, taken } = setup();
-    expect(findPlacementSite(world, taken, { w: 11, h: 1 }, YARD)).toBeUndefined();
+  it("returns nothing when no open run can hold the footprint", () => {
+    const { world, open } = setup();
+    expect(findPlacementSite(world, open, { w: 11, h: 1 }, YARD)).toBeUndefined();
   });
 
-  it("returns nothing when every tile is taken", () => {
+  it("returns nothing when no tile is open", () => {
     const { world } = setup();
-    const every = new Set(
-      Array.from({ length: world.grid.width * world.grid.height }, (_, i) => i),
-    );
-    expect(findPlacementSite(world, every, ONE_TILE, YARD)).toBeUndefined();
-  });
-
-  it("considers the last row and column of the map", () => {
-    const { world, taken } = setup();
-    world.grid.setSlab(23, 15, true);
-    expect(findPlacementSite(world, taken, ONE_TILE, { x: 23, y: 15 })).toEqual({ x: 23, y: 15 });
+    expect(findPlacementSite(world, new Set(), ONE_TILE, YARD)).toBeUndefined();
   });
 
   it("never offers a tile off the slab, even when the reference is off it", () => {
-    const { world, taken } = setup();
-    expect(findPlacementSite(world, taken, ONE_TILE, { x: 23, y: 15 })).toEqual({ x: 19, y: 12 });
+    const { world, open } = setup();
+    expect(findPlacementSite(world, open, ONE_TILE, { x: 23, y: 15 })).toEqual({ x: 19, y: 12 });
+  });
+
+  it("considers the last row and column of the map", () => {
+    const world = aiWorld();
+    world.grid.setSlab(23, 15, true);
+    const open = availableTiles(world);
+    expect(findPlacementSite(world, open, ONE_TILE, { x: 23, y: 15 })).toEqual({ x: 23, y: 15 });
   });
 });

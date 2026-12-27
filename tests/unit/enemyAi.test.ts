@@ -5,9 +5,19 @@ import { EMPTY_AI_MEMORY } from "../../src/ai/types";
 import { AI_THINK_INTERVAL_TICKS } from "../../src/sim/enemyAi";
 import { installGameSystems } from "../../src/sim/gameSystems";
 import { Sim } from "../../src/sim/tick";
-import { createWorld } from "../../src/sim/world";
+import { EntityKind } from "../../src/sim/defs";
+import { fromInt } from "../../src/sim/fixed";
+import { createWorld, spawnEntity, type World } from "../../src/sim/world";
 import { requireLevel } from "./support/shippedData";
-import { aiLevel, aiSim, data, ENEMY_SEAT, stepTo, withBuildSpeed } from "./support/enemyAiFixture";
+import {
+  aiLevel,
+  aiSim,
+  data,
+  defs,
+  ENEMY_SEAT,
+  stepTo,
+  withBuildSpeed,
+} from "./support/enemyAiFixture";
 
 interface Planned {
   tick: number;
@@ -69,7 +79,7 @@ describe("enemy AI cadence", () => {
 describe("enemy AI commands", () => {
   it("submits through the command queue as the AI seat", () => {
     const sim = aiSim();
-    const submit = vi.spyOn(sim, "submit");
+    const submit = vi.spyOn(sim, "submitGenerated");
     sim.step();
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit).toHaveBeenCalledWith(
@@ -81,9 +91,9 @@ describe("enemy AI commands", () => {
   it("applies the command at the start of the next tick, after validation", () => {
     const sim = aiSim();
     sim.step();
-    expect(sim.log).toEqual([]);
+    expect(sim.generatedLog).toEqual([]);
     sim.step();
-    expect(sim.log).toEqual([
+    expect(sim.generatedLog).toEqual([
       {
         tick: 1,
         player: ENEMY_SEAT,
@@ -110,7 +120,73 @@ describe("enemy AI position in the tick", () => {
   it("sees a structure that production finished this very tick", () => {
     const sim = aiSim(withBuildSpeed(data, "tessarine", 1000));
     stepTo(sim, 203);
-    const power = sim.log.find((entry) => entry.command.type === "placeStructure");
+    const power = sim.generatedLog.find((entry) => entry.command.type === "placeStructure");
     expect(power?.tick).toBe(201);
+  });
+});
+
+function harvesterAt(world: World, x: number, y: number): number {
+  return spawnEntity(world, {
+    def: defs.unit("harvester")?.index ?? -1,
+    kind: EntityKind.unit,
+    owner: ENEMY_SEAT,
+    x: fromInt(x),
+    y: fromInt(y),
+    hp: 10,
+  });
+}
+
+function harvestOrders(sim: Sim): Sim["generatedLog"] {
+  return sim.generatedLog.filter((entry) => entry.command.type === "harvest");
+}
+
+describe("enemy AI seats", () => {
+  it("drives a seat because it is flagged AI, not because of its number", () => {
+    const sim = aiSim(data, aiLevel, (world) => {
+      world.players[ENEMY_SEAT].isAI = false;
+    });
+    stepTo(sim, 45);
+    expect(planned).toEqual([]);
+    expect(sim.generatedLog).toEqual([]);
+  });
+
+  it("drives every AI seat, each with its own house", () => {
+    const sim = aiSim(data, aiLevel, (world) => {
+      world.players[0].isAI = true;
+    });
+    stepTo(sim, 2);
+    expect(sim.generatedLog.map((entry) => [entry.tick, entry.player, entry.command.type])).toEqual(
+      [
+        [1, 0, "queueStructure"],
+        [1, 1, "queueStructure"],
+      ],
+    );
+    expect(planned.map((entry) => entry.tick)).toEqual([0, 0]);
+  });
+});
+
+describe("enemy AI sees only what the seat has seen", () => {
+  const seenField = { x: 16, y: 11, radius: 1, amount: 100 };
+  const farField = { x: 22, y: 2, radius: 1, amount: 100 };
+
+  function withHarvester(field: typeof seenField): Sim {
+    const level = { ...aiLevel, glintFields: [field] };
+    return aiSim(data, level, (world) => {
+      harvesterAt(world, 12, 10);
+    });
+  }
+
+  it("sends an idle harvester to a glint field in sight", () => {
+    const sim = withHarvester(seenField);
+    stepTo(sim, 2);
+    expect(harvestOrders(sim)).toEqual([
+      { tick: 1, player: ENEMY_SEAT, command: { type: "harvest", unitIds: [2], x: 16, y: 11 } },
+    ]);
+  });
+
+  it("does not send it to a glint field in the fog", () => {
+    const sim = withHarvester(farField);
+    stepTo(sim, 2);
+    expect(harvestOrders(sim)).toEqual([]);
   });
 });

@@ -12,9 +12,9 @@ describe("createSimFromInit enemy AI", () => {
   it("runs the AI of seat 1, so its first command lands on the second tick", () => {
     const sim = createSimFromInit(init);
     sim.step();
-    expect(sim.log).toEqual([]);
+    expect(sim.generatedLog).toEqual([]);
     sim.step();
-    expect(sim.log).toEqual([
+    expect(sim.generatedLog).toEqual([
       {
         tick: 1,
         player: 1,
@@ -27,6 +27,6 @@ describe("createSimFromInit enemy AI", () => {
     const sim = createSimFromInit({ ...init, factions: ["tessarine"] });
     sim.step();
     sim.step();
-    expect(sim.log).toEqual([]);
+    expect(sim.generatedLog).toEqual([]);
   });
 });

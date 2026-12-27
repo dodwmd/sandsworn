@@ -78,9 +78,12 @@ describe("buildAiSnapshot ownership", () => {
     const moving = spawn(world, "scout-buggy", ENEMY_SEAT, { x: 14, y: 11 });
     spawn(world, "infantry", 0, { x: 3, y: 9 });
     world.store.order[moving] = Order.Move;
+    const holding = spawn(world, "infantry", ENEMY_SEAT, { x: 16, y: 11 });
+    world.store.order[holding] = Order.Hold;
     expect(snapshotOf(world).units).toEqual([
       { id: idle, defId: "infantry", x: 12, y: 10, activity: "idle" },
       { id: moving, defId: "scout-buggy", x: 14, y: 11, activity: "busy" },
+      { id: holding, defId: "infantry", x: 16, y: 11, activity: "busy" },
     ]);
   });
 });
@@ -202,5 +205,103 @@ describe("buildAiSnapshot fog of war", () => {
     expect(snapshotOf(world).visibleEnemyStructures).toEqual([
       { id: PLAYER_YARD, defId: "yard", x: 3, y: 5 },
     ]);
+  });
+});
+
+function keepSlab(world: World, tiles: readonly { x: number; y: number }[]): void {
+  world.grid.slabs.fill(0);
+  for (const { x, y } of tiles) world.grid.setSlab(x, y, true);
+}
+
+const YARD_TILES = [13, 14, 15].flatMap((x) => [7, 8, 9].map((y) => ({ x, y })));
+const SQUARE_AT_13_5 = [13, 14].flatMap((x) => [5, 6].map((y) => ({ x, y })));
+const ISLAND = [20, 21].flatMap((x) => [14, 15].map((y) => ({ x, y })));
+
+describe("buildAiSnapshot placement area", () => {
+  it("never offers slab that is not joined to the seat's own structures", () => {
+    const world = aiWorld();
+    keepSlab(world, [...YARD_TILES, ...ISLAND]);
+    addItem(world, { ready: true, spent: 150 });
+    expect(snapshotOf(world).placementSites).toEqual({});
+  });
+
+  it("offers slab joined to the seat's own structures through other slab", () => {
+    const world = aiWorld();
+    keepSlab(world, [...YARD_TILES, ...SQUARE_AT_13_5]);
+    const power = addItem(world, { ready: true, spent: 150 });
+    expect(snapshotOf(world).placementSites).toEqual({ [power]: { x: 13, y: 5 } });
+  });
+
+  it("does not grow out of slab that only touches at a corner", () => {
+    const world = aiWorld();
+    keepSlab(world, [...YARD_TILES, ...[15, 16].flatMap((x) => [5, 6].map((y) => ({ x, y })))]);
+    addItem(world, { ready: true, spent: 150 });
+    expect(snapshotOf(world).placementSites).toEqual({});
+  });
+
+  it("never builds on the other seat's slab when its own has no room left", () => {
+    const world = aiWorld();
+    const humanSlab = [2, 3, 4, 5, 6].flatMap((x) => [4, 5, 6, 7].map((y) => ({ x, y })));
+    keepSlab(world, [...YARD_TILES, ...humanSlab]);
+    addItem(world, { index: structureIndex("emplacement"), ready: true, spent: 200 });
+    expect(snapshotOf(world).placementSites).toEqual({});
+  });
+
+  it("grows from every structure the seat owns, not only the first", () => {
+    const world = aiWorld();
+    spawn(world, "power", ENEMY_SEAT, { x: 18, y: 11 });
+    const below = [18, 19].flatMap((x) => [11, 12, 13, 14].map((y) => ({ x, y })));
+    keepSlab(world, [...YARD_TILES, ...below]);
+    const power = addItem(world, { ready: true, spent: 150 });
+    expect(snapshotOf(world).placementSites).toEqual({ [power]: { x: 18, y: 13 } });
+  });
+
+  it("measures distance from the first structure the seat owns", () => {
+    const world = aiWorld();
+    spawn(world, "power", ENEMY_SEAT, { x: 18, y: 11 });
+    const power = addItem(world, { ready: true, spent: 150 });
+    expect(snapshotOf(world).placementSites).toEqual({ [power]: { x: 13, y: 5 } });
+  });
+
+  it("offers only tiles the seat has seen", () => {
+    const world = aiWorld();
+    const fog = new Fog(24, 16, 2);
+    fog.update(ENEMY_SEAT, [{ x: 14, y: 12, radius: 4 }]);
+    const power = addItem(world, { ready: true, spent: 150 });
+    expect(snapshotOf(world, fog).placementSites).toEqual({ [power]: { x: 13, y: 10 } });
+    expect(snapshotOf(world).placementSites).toEqual({ [power]: { x: 13, y: 5 } });
+  });
+
+  it("offers nothing while every tile is hidden", () => {
+    const world = aiWorld();
+    addItem(world, { ready: true, spent: 150 });
+    expect(snapshotOf(world, new Fog(24, 16, 2)).placementSites).toEqual({});
+  });
+
+  it("keeps looking after a ready structure that fits nowhere", () => {
+    const world = aiWorld();
+    keepSlab(world, [...YARD_TILES, ...SQUARE_AT_13_5]);
+    addItem(world, { index: structureIndex("refinery"), cost: 450, spent: 450, ready: true });
+    const power = addItem(world, { ready: true, spent: 150 });
+    expect(snapshotOf(world).placementSites).toEqual({ [power]: { x: 13, y: 5 } });
+  });
+});
+
+describe("buildAiSnapshot guards", () => {
+  it("skips queue items whose definition index is unknown", () => {
+    const world = aiWorld();
+    addItem(world, { index: 999 });
+    addItem(world, {
+      index: 999,
+      producerId: ENEMY_YARD,
+      producerGen: world.store.gen[ENEMY_YARD],
+    });
+    const snapshot = snapshotOf(world);
+    expect(snapshot.pendingStructures).toEqual([]);
+    expect(snapshot.pendingUnits).toEqual([]);
+  });
+
+  it("refuses a seat the world does not have", () => {
+    expect(() => buildAiSnapshot(viewOf(aiWorld()), 5)).toThrow("unknown player 5");
   });
 });

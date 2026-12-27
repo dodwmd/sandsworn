@@ -25,8 +25,14 @@ export function aiWorld(level: LevelDef = aiLevel, factions: readonly string[] =
   return createLevelWorld(data, level, { seed: 7, factions });
 }
 
-export function aiSim(gameData: GameData = data, level: LevelDef = aiLevel): Sim {
-  const sim = new Sim(createLevelWorld(gameData, level, { seed: 7, factions: HOUSES }));
+export function aiSim(
+  gameData: GameData = data,
+  level: LevelDef = aiLevel,
+  prepare: (world: World) => void = () => undefined,
+): Sim {
+  const world = createLevelWorld(gameData, level, { seed: 7, factions: HOUSES });
+  prepare(world);
+  const sim = new Sim(world);
   installGameSystems(sim, gameData, level);
   return sim;
 }

@@ -15,6 +15,7 @@ interface TimedEvent {
 
 export interface AiRun {
   readonly log: LoggedCommand[];
+  readonly humanLog: LoggedCommand[];
   readonly events: TimedEvent[];
   readonly hashes: string[];
   readonly structuresOf: (owner: number) => { defId: string; x: number; y: number }[];
@@ -37,5 +38,5 @@ export function runEnemyAi(factions: readonly string[], seed: number): AiRun {
         x: toInt(store.x[id]),
         y: toInt(store.y[id]),
       }));
-  return { log: sim.log, events, hashes, structuresOf };
+  return { log: sim.generatedLog, humanLog: sim.log, events, hashes, structuresOf };
 }
