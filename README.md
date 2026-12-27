@@ -6,7 +6,7 @@ All names, art, audio and story text are original. The original-IP rule is in `.
 
 ## Prerequisites
 
-- Node.js 22 and pnpm. `nix-shell` (see `shell.nix`) provides both, plus Blender for asset work. `.envrc` enables direnv; run `direnv allow` once to load it.
+- Node.js 22, pnpm and jq (the `make overlap` tests use it). `nix-shell` (see `shell.nix`) provides them, plus Blender for asset work. `.envrc` enables direnv; run `direnv allow` once to load it.
 - Install dependencies with `make setup`.
 
 ## Commands
@@ -27,6 +27,8 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 | `make smoke`    | Build, then load the game in headless Chromium        |
 | `make overlap`  | List files changed by more than one open pull request |
 | `make ci`       | Everything CI runs                                    |
+
+`make overlap` needs the GitHub CLI (`gh`). A renamed file is listed only under its new path. It exits non-zero when gh truncates the PR list or a PR's file list (gh returns at most 100 files per PR).
 
 ## Project layout
 
