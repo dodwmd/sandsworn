@@ -44,7 +44,8 @@ export class ReachView {
   }
 
   private ownership(): Occupancy {
-    return (this.occupancy ??= Occupancy.from(this.world, this.footprints));
+    this.occupancy ??= Occupancy.from(this.world, this.footprints);
+    return this.occupancy;
   }
 
   private labels(mode: ReachMode): Int32Array {
