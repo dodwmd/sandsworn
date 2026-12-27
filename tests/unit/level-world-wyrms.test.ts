@@ -96,6 +96,17 @@ describe("createLevelWorld wyrms", () => {
     ).toThrow("no worm unit is defined");
   });
 
+  it("spawns the first worm unit in data order when several are defined", () => {
+    const first = [...data.units.values()].find((unit) => unit.class === "worm");
+    if (first === undefined) throw new Error("shipped data has no worm unit");
+    const second = { ...first, id: "second-worm", hp: first.hp + 1 };
+    const both = { ...data, units: new Map([...data.units, [second.id, second]]) };
+    const world = createLevelWorld(both, withWyrms(1), { seed: 9, factions: HOUSES });
+    const [id] = wyrmsOf(world);
+    expect(world.store.def[id]).toBe(defs.unit(first.id)?.index);
+    expect(world.store.hp[id]).toBe(first.hp);
+  });
+
   it("needs no worm unit when the level has no wyrms", () => {
     const world = createLevelWorld(withoutWormUnits(), withWyrms(0, []), {
       seed: 9,

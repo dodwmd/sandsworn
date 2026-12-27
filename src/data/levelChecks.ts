@@ -1,23 +1,12 @@
 import type { Report } from "./gameData";
 import type { LevelDef } from "./schema";
+import { describePoint, isOutside, type Point } from "./mapPoints";
 import { checkWyrms } from "./wyrmChecks";
 
 type TiledLevel = LevelDef & { map: { tiles: string[]; width: number; height: number } };
 interface Slab extends Point {
   w: number;
   h: number;
-}
-interface Point {
-  x: number;
-  y: number;
-}
-
-function isOutside(point: Point, map: TiledLevel["map"]): boolean {
-  return point.x >= map.width || point.y >= map.height;
-}
-
-function describePoint(point: Point): string {
-  return `(${String(point.x)},${String(point.y)})`;
 }
 
 function fieldHasGlint(map: TiledLevel["map"], field: Point & { radius: number }): boolean {

@@ -203,7 +203,7 @@ describe("wyrm spawn checks", () => {
   const sand = { x: 2, y: 1 };
   const otherSand = { x: 1, y: 1 };
 
-  it("accepts a count equal to the number of distinct sand spawn points", () => {
+  it("accepts a count equal to the number of distinct spawn points", () => {
     expect(problemsFor(withWyrms(2, [sand, otherSand]))).toEqual([]);
   });
 
@@ -217,12 +217,27 @@ describe("wyrm spawn checks", () => {
     ]);
   });
 
-  it.each([
-    ["rock", { x: 0, y: 1 }],
-    ["glint", { x: 3, y: 1 }],
-  ])("rejects a spawn point on %s", (_terrain, point) => {
-    expect(problemsFor(withWyrms(1, [sand, point]))).toEqual([
-      `levels[0].wyrms.spawn[1]: (${String(point.x)},${String(point.y)}) is not sand`,
+  it("rejects a spawn point on rock", () => {
+    expect(problemsFor(withWyrms(1, [sand, { x: 0, y: 1 }]))).toEqual([
+      "levels[0].wyrms.spawn[1]: (0,1) is on rock",
+    ]);
+  });
+
+  it("reads the tile at the point's own column and row", () => {
+    const rockAtTopRight = (d: RawData): void => {
+      patchLevelMap(d, { width: 4, height: 3, tiles: tiles.map((t, i) => (i === 3 ? "rock" : t)) });
+      withWyrms(1, [sand, { x: 3, y: 0 }])(d);
+    };
+    expect(problemsFor(rockAtTopRight)).toEqual(["levels[0].wyrms.spawn[1]: (3,0) is on rock"]);
+  });
+
+  it("accepts a spawn point on glint, which wyrms can cross", () => {
+    expect(problemsFor(withWyrms(2, [sand, { x: 3, y: 1 }]))).toEqual([]);
+  });
+
+  it("rejects a repeat of the first spawn point and names spawn[0]", () => {
+    expect(problemsFor(withWyrms(1, [sand, { ...sand }]))).toEqual([
+      "levels[0].wyrms.spawn[1]: (2,1) repeats spawn[0]",
     ]);
   });
 

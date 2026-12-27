@@ -134,6 +134,15 @@ describe("createSimFromInit data checks", () => {
     expect(make(5)).not.toBe(make(0));
   });
 
+  it("seeds the level-01 wyrm picks from init.seed through createSimFromInit", () => {
+    const init = (seed: number) =>
+      ({ type: "init", level: "level-01", factions: ["meridian"], seed }) as const;
+    const fromInit = createSimFromInit(init(5)).world.rngState;
+    expect(fromInit).toBe(createSimFromLevel(init(5), shippedLevel()).world.rngState);
+    expect(fromInit).not.toBe(new Rng(5).state);
+    expect(fromInit).not.toBe(createSimFromInit(init(6)).world.rngState);
+  });
+
   it("rejects a faction that the game data does not define", () => {
     expect(() =>
       createSimFromInit({

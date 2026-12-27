@@ -1,4 +1,5 @@
 import type { Report } from "./gameData";
+import { describePoint, isOutside, type Point } from "./mapPoints";
 import type { LevelDef } from "./schema";
 
 interface TiledMap {
@@ -7,24 +8,20 @@ interface TiledMap {
   readonly tiles: readonly string[];
 }
 
-type SpawnPoint = LevelDef["wyrms"]["spawn"][number];
-
-const describe = (point: SpawnPoint): string => `(${String(point.x)},${String(point.y)})`;
-
-function isSandOrOutside(map: TiledMap, { x, y }: SpawnPoint): boolean {
-  return x >= map.width || y >= map.height || map.tiles[y * map.width + x] === "sand";
+function isOnRock(map: TiledMap, { x, y }: Point): boolean {
+  return !isOutside({ x, y }, map) && map.tiles[y * map.width + x] === "rock";
 }
 
-function firstRepeat(spawn: readonly SpawnPoint[], index: number): number {
+function firstRepeat(spawn: readonly Point[], index: number): number {
   const point = spawn[index];
   return spawn.findIndex((other, i) => i < index && other.x === point.x && other.y === point.y);
 }
 
 function problemAt(wyrms: LevelDef["wyrms"], map: TiledMap, index: number): string | undefined {
   const point = wyrms.spawn[index];
-  if (!isSandOrOutside(map, point)) return `${describe(point)} is not sand`;
+  if (isOnRock(map, point)) return `${describePoint(point)} is on rock`;
   const repeated = firstRepeat(wyrms.spawn, index);
-  if (repeated >= 0) return `${describe(point)} repeats spawn[${String(repeated)}]`;
+  if (repeated >= 0) return `${describePoint(point)} repeats spawn[${String(repeated)}]`;
   return undefined;
 }
 
