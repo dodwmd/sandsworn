@@ -66,12 +66,14 @@ describe("isWalledOff", () => {
 });
 
 describe("isWalledOff from every side", () => {
-  it.each([
-    [[2, 6], "west"],
-    [[10, 6], "east"],
-    [[6, 2], "north"],
-    [[6, 10], "south"],
-  ] as const)("is false in the open from %j (%s)", (from) => {
+  const sides: readonly (readonly [string, Tile])[] = [
+    ["west", [2, 6]],
+    ["east", [10, 6]],
+    ["north", [6, 2]],
+    ["south", [6, 10]],
+  ];
+
+  it.each(sides)("is false in the open from the %s", (_side, from) => {
     expect(walled(makeEconomySim({ movement: false }), from, [6, 6])).toBe(false);
   });
 });
