@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EntityKind } from "../../src/sim/defs";
 import { fromInt } from "../../src/sim/fixed";
 import { occupiedTiles } from "../../src/sim/occupancy";
+import { Stepping } from "../../src/sim/orderState";
 import { MAX_BUILD_TIME, MAX_COST, MAX_PRODUCTION_MODIFIER } from "../../src/data/limits";
 import { modifierOf, owedAt, scaled, totalProgress } from "../../src/sim/production-math";
 import type { QueueItem } from "../../src/sim/production-state";
@@ -69,6 +70,21 @@ describe("occupiedTiles", () => {
         (a, b) => a - b,
       ),
     );
+  });
+
+  it("covers the tile a unit is stepping into as well as its own", () => {
+    const sim = makeProduction();
+    const walker = spawnEntity(sim.world, {
+      def: 0,
+      kind: EntityKind.unit,
+      owner: 0,
+      x: fromInt(9),
+      y: fromInt(9),
+      hp: 1,
+    });
+    sim.world.paths.assign(walker, [{ x: 10, y: 9 }]);
+    sim.world.store.stepping[walker] = Stepping.Moving;
+    expect(occupiedTiles(sim.world, DEFS).has(sim.world.grid.idx(10, 9))).toBe(true);
   });
 
   it("clips footprints that hang over the map edge", () => {

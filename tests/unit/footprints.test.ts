@@ -1,3 +1,4 @@
+import { NO_FLIERS } from "./support/noFliers";
 import { describe, expect, it } from "vitest";
 import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
@@ -95,7 +96,7 @@ describe("a structure entity whose def index belongs to a unit", () => {
   it("is refused when movement claims tiles", () => {
     const { sim } = corrupted();
     const table = footprintTable(shipped, lookup);
-    expect(() => Occupancy.from(sim.world, table)).toThrow(RangeError);
+    expect(() => Occupancy.from(sim.world, table, NO_FLIERS)).toThrow(RangeError);
   });
 
   it("is refused by the whole sim step", () => {

@@ -40,6 +40,7 @@ describe("EntityStore", () => {
     "cargo",
     "state",
     "timer",
+    "targetGen",
   ] as const;
   const dirtyFieldNames = [...resetFieldNames, "targetId"] as const;
   it.each(dirtyFieldNames)("resets %s to its default on realloc", (field) => {
@@ -130,5 +131,13 @@ describe("EntityStore", () => {
     s.targetId[a] = 5;
     s.free(a);
     expect(s.targetId[a]).toBe(-1);
+  });
+  it("starts allocated ids uncarried and resets carriedBy to -1 on free", () => {
+    const s = new EntityStore(2);
+    const a = s.alloc();
+    expect(s.carriedBy[a]).toBe(-1);
+    s.carriedBy[a] = 1;
+    s.free(a);
+    expect(s.carriedBy[a]).toBe(-1);
   });
 });

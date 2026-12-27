@@ -4,7 +4,8 @@ import { despawnEntity, type World } from "./world";
 import { isPreyDef, type WyrmTable } from "./wyrmParams";
 
 export function isTargetable(world: World, id: number): boolean {
-  return world.store.isAlive(id) && world.store.kind[id] === EntityKind.unit;
+  const { store } = world;
+  return store.isAlive(id) && store.kind[id] === EntityKind.unit && store.carriedBy[id] < 0;
 }
 
 function isPrey(world: World, table: WyrmTable, id: number): boolean {
