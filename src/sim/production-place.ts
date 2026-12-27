@@ -1,11 +1,8 @@
 import type { RejectReason } from "./commands";
-import { EntityKind } from "./defs";
-import { fromInt } from "./fixed";
-import { occupiedTiles } from "./occupancy";
-import { canPlaceStructure } from "./placement";
 import type { ProductionContext } from "./production-context";
 import { STRUCTURE_QUEUE } from "./production-state";
-import { spawnEntity, type Player } from "./world";
+import { trySpawnStructure } from "./structureSpawn";
+import type { Player } from "./world";
 
 export function placeStructure(
   ctx: ProductionContext,
@@ -24,19 +21,8 @@ export function placeStructure(
       item.ready,
   );
   if (position < 0) return "notReady";
-  const occupied = occupiedTiles(ctx.world, ctx.defs);
-  const fit = canPlaceStructure(ctx.world.grid, { ...tile, ...entry.def.footprint }, (index) =>
-    occupied.has(index),
-  );
-  if (!fit.ok || !ctx.world.store.hasRoom()) return "invalidTile";
-  spawnEntity(ctx.world, {
-    def: entry.index,
-    kind: EntityKind.structure,
-    owner: player.id,
-    x: fromInt(tile.x),
-    y: fromInt(tile.y),
-    hp: items[position].hp,
-  });
+  const spawn = { entry, tile, owner: player.id, hp: items[position].hp };
+  if (!trySpawnStructure(ctx.world, ctx.defs, spawn).ok) return "invalidTile";
   items.splice(position, 1);
   return null;
 }
