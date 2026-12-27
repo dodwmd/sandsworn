@@ -15,8 +15,12 @@ class FakeWorker {
   ) {
     FakeWorker.created.push(this);
   }
+  terminated = false;
   postMessage(message: unknown): void {
     this.sent.push(message);
+  }
+  terminate(): void {
+    this.terminated = true;
   }
 }
 
@@ -111,5 +115,24 @@ describe("createWorkerTransport", () => {
       "worker message could not be deserialised",
       "host says no",
     ]);
+  });
+
+  it("terminates the worker and detaches its handlers on close", () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    const transport = createWorkerTransport();
+    transport.onmessage = () => undefined;
+    transport.close();
+    expect(last()?.terminated).toBe(true);
+    expect(last()?.onmessage).toBeNull();
+  });
+
+  it("reports no worker error after close", () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    const transport = createWorkerTransport();
+    const seen: ServerMessage[] = [];
+    transport.onmessage = (event) => seen.push(event.data);
+    transport.close();
+    last()?.onerror?.({ message: "late" });
+    expect(seen).toEqual([]);
   });
 });

@@ -3,7 +3,11 @@ import type { Transport } from "./simClient";
 
 type Handler = Transport["onmessage"];
 
-export function createWorkerTransport(): Transport {
+export interface WorkerTransport extends Transport {
+  close(): void;
+}
+
+export function createWorkerTransport(): WorkerTransport {
   const worker = new Worker(new URL("../worker/sim.worker.ts", import.meta.url), {
     type: "module",
   });
@@ -18,6 +22,11 @@ export function createWorkerTransport(): Transport {
     reportError("worker message could not be deserialised");
   };
   return {
+    close: () => {
+      handler = null;
+      worker.onmessage = null;
+      worker.terminate();
+    },
     postMessage: (message: ClientMessage) => {
       worker.postMessage(message);
     },
