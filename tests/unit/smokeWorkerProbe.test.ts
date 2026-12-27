@@ -46,6 +46,12 @@ describe("worker snapshot verdict", () => {
     ]);
   });
 
+  it("passes when the latest snapshot carries exactly one entity", () => {
+    const report = steady(100);
+    const snapshots = report.snapshots.map((s, i) => (i === 99 ? { ...s, entities: 1 } : s));
+    expect(workerProblems({ ...report, snapshots })).toEqual([]);
+  });
+
   it("passes when only earlier snapshots were empty", () => {
     const report = steady(100);
     const snapshots = report.snapshots.map((s, i) => (i === 0 ? { ...s, entities: 0 } : s));
@@ -142,7 +148,7 @@ function deliver(worker: FakeWorker, data: unknown): void {
 }
 
 describe("worker wrapper script", () => {
-  it("records tick and arrival time of snapshot messages only", () => {
+  it("records tick, arrival time and entity count of snapshot messages only", () => {
     let time = 0;
     const { Worker, window } = wrapped(() => (time += 10));
     const worker = new Worker();
