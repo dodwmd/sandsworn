@@ -2,7 +2,7 @@ import type { FactionDef, StructureDef } from "../data/schema";
 import type { RejectReason } from "./commands";
 import { EntityKind } from "./defs";
 import type { ProductionContext } from "./production-context";
-import { credit, modifierOf, scaled, totalProgress } from "./production-math";
+import { credit, modifierOf, scaled, totalProgress, unitHp } from "./production-math";
 import { isLiveItem } from "./production-sweep";
 import { STRUCTURE_QUEUE, type QueueItem } from "./production-state";
 import type { Player } from "./world";
@@ -130,7 +130,7 @@ export function queueUnit(
     index: entry.index,
     cost,
     total: totalProgress(entry.def.buildTime),
-    hp: Math.max(1, scaled(entry.def.hp, modifierOf(faction, "unitHealth"))),
+    hp: unitHp(entry.def, faction),
     buildSpeed: modifierOf(faction, "buildSpeed"),
     progress: 0,
     spent: 0,

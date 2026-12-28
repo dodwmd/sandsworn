@@ -76,3 +76,55 @@ describe("starting units checks", () => {
     ]);
   });
 });
+
+describe("starting units checks per seat house", () => {
+  const withEnemyFaction = (faction: string, houses: Raw[] = []) =>
+    problemsFor((d) => {
+      houses.forEach((change, index) => {
+        patch(d.factions, index, change);
+      });
+      patch(d.levels, 0, {
+        enemy: { ...(d.levels[0].enemy as Raw), faction },
+        startingUnits: { player: [harvester], enemy: [harvester, trooperRole] },
+      });
+    });
+
+  it("checks the enemy seat against every house when the level says opposite", () => {
+    expect(withEnemyFaction("opposite", [{}, { units: ["harvester"] }])).toEqual([
+      "levels[0].startingUnits.enemy[1]: faction 'ember' has no unit for role 'trooper'",
+    ]);
+  });
+
+  it("checks the enemy seat against the named house only", () => {
+    expect(withEnemyFaction("ember", [{ units: ["harvester"] }, {}])).toEqual([]);
+    expect(withEnemyFaction("ember", [{}, { units: ["harvester"] }])).toEqual([
+      "levels[0].startingUnits.enemy[1]: faction 'ember' has no unit for role 'trooper'",
+    ]);
+  });
+
+  it("rejects an opposite enemy seat without a harvester", () => {
+    const problems = problemsFor((d) => {
+      patch(d.levels, 0, {
+        enemy: { ...(d.levels[0].enemy as Raw), faction: "opposite" },
+        startingUnits: { player: [harvester], enemy: [trooperRole] },
+      });
+    });
+    expect(problems).toEqual(["levels[0].startingUnits.enemy: needs at least 1 harvester"]);
+  });
+});
+
+describe("starting unit cap of 24", () => {
+  it("accepts 24 units on a side and rejects 25", () => {
+    const twentyFour = [{ role: "harvester", count: 24 }];
+    expect(withUnits(twentyFour, [harvester])).toEqual([]);
+    expect(
+      withUnits(
+        [
+          { role: "harvester", count: 12 },
+          { ...trooperRole, count: 13 },
+        ],
+        [harvester],
+      ),
+    ).toEqual(["levels[0].startingUnits.player: 25 units exceed the limit of 24"]);
+  });
+});

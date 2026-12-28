@@ -2,7 +2,7 @@ import { rawGameContent } from "../../../src/data/content";
 import { loadGameData, type GameData } from "../../../src/data/loader";
 import type { LevelDef } from "../../../src/data/schema";
 import { createDefLookup } from "../../../src/sim/defs";
-import { requireLevel } from "./shippedData";
+import { requireLevel, withoutWyrms } from "./shippedData";
 
 export const data: GameData = loadGameData(rawGameContent);
 export const defs = createDefLookup(data);
@@ -17,7 +17,7 @@ export const asymmetricMap = {
   tiles: Array.from({ length: WIDTH * HEIGHT }, () => "rock" as const),
 };
 
-export const asymmetricLevel: LevelDef = {
+export const asymmetricLevel: LevelDef = withoutWyrms({
   ...shippedLevel,
   id: "asymmetric",
   startingSupplies: 777,
@@ -29,7 +29,7 @@ export const asymmetricLevel: LevelDef = {
   ],
   startingUnits: { player: [], enemy: [] },
   enemy: { ...shippedLevel.enemy, faction: "opposite", start: { x: 15, y: 9 } },
-};
+});
 
 export function yardIdOf(factionId: string): string {
   const faction = data.factions.get(factionId);

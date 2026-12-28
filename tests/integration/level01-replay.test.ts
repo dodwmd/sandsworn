@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { runLevel } from "./support/level01ReplayScenario";
 
 const SEED = 42;
-const PRE_STARTING_UNITS_GOLDEN = ["c85d78cc", "24af4579", "680f32da", "80e2fd53"];
-const NEW_GOLDEN = ["ad875024", "183cbc01", "b7fcfdda", "60262333"];
+const WITH_STARTING_UNITS = ["fb8cb01f", "e1623551", "3db498dd", "d26b70d2"];
+const WYRMS_ONLY = ["6f71bbe7", "6915b351", "68c615a5", "0aac9e22"];
+const BARE_LEVEL = ["c85d78cc", "24af4579", "680f32da", "80e2fd53"];
 
 describe("replay determinism of the shipped level-01 through createSimFromLevel", () => {
   const run = runLevel(SEED);
@@ -12,15 +13,23 @@ describe("replay determinism of the shipped level-01 through createSimFromLevel"
     expect(runLevel(SEED).hashes).toEqual(run.hashes);
   }, 60_000);
 
-  it("hurts a unit left in the open by the first storm, 40 ticks at 1 damage", () => {
-    expect(run.hp).toBe(80 - 40);
+  it("matches the pinned golden hashes with the starting units and wyrms", () => {
+    expect(run.hashes).toEqual(WITH_STARTING_UNITS);
   });
 
-  it("matches the pinned golden hashes", () => {
-    expect(run.hashes).toEqual(NEW_GOLDEN);
-  });
-
-  it("reproduces the pre-#224 golden hashes when the level declares no starting units", () => {
-    expect(runLevel(SEED, { withStartingUnits: false }).hashes).toEqual(PRE_STARTING_UNITS_GOLDEN);
+  it("keeps the wyrm-only golden hashes when the level declares no starting units", () => {
+    expect(runLevel(SEED, { startingUnits: false }).hashes).toEqual(WYRMS_ONLY);
   }, 60_000);
+});
+
+describe("level-01 without its wyrms and starting units", () => {
+  const quiet = runLevel(SEED, { wyrms: false, startingUnits: false });
+
+  it("hurts a unit left in the open by the first storm, 40 ticks at 1 damage", () => {
+    expect(quiet.hp).toBe(80 - 40);
+  });
+
+  it("keeps the bare golden hashes, so wyrms and starting units alone moved the goldens", () => {
+    expect(quiet.hashes).toEqual(BARE_LEVEL);
+  });
 });

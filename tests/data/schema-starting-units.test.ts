@@ -22,6 +22,11 @@ describe("startingUnits", () => {
     expect(withUnits({ player: [], enemy: [] }).success).toBe(true);
   });
 
+  it("pins the entry limit at 24", () => {
+    expect(withUnits({ player: [{ ...entry, count: 24 }], enemy: [] }).success).toBe(true);
+    expect(withUnits({ player: [{ ...entry, count: 25 }], enemy: [] }).success).toBe(false);
+  });
+
   it("accepts the largest count", () => {
     const units = { player: [{ ...entry, count: MAX_STARTING_UNITS_PER_ENTRY }], enemy: [] };
     expect(withUnits(units).success).toBe(true);

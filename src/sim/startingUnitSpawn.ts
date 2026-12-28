@@ -1,22 +1,18 @@
-import type { GameData } from "../data/loader";
 import type { LevelDef, StartingUnit } from "../data/schema";
 import { resolveStartingUnit } from "../data/startingUnits";
-import { createDefLookup, EntityKind, type DefLookup } from "./defs";
+import { EntityKind, type UnitEntry } from "./defs";
 import { fromInt } from "./fixed";
 import { findNearestFree } from "./nearestFree";
 import { occupiedTiles } from "./occupancy";
-import { modifierOf, scaled } from "./production-math";
+import { unitHp } from "./production-math";
 import { spawnEntity, type World } from "./world";
+import type { DefSource } from "./wyrmSpawn";
 import type { YardSite } from "./yardSite";
-
-type UnitEntry = NonNullable<ReturnType<DefLookup["unit"]>>;
 
 const SEATS = ["player", "enemy"] as const;
 
-interface Spawner {
+interface Spawner extends DefSource {
   readonly world: World;
-  readonly data: GameData;
-  readonly defs: DefLookup;
   readonly occupied: Set<number>;
 }
 
@@ -55,7 +51,7 @@ function spawnOne(spawner: Spawner, site: YardSite, unit: UnitEntry): void {
     owner: site.seat.id,
     x: fromInt(spot.x),
     y: fromInt(spot.y),
-    hp: Math.max(1, scaled(unit.def.hp, modifierOf(site.faction, "unitHealth"))),
+    hp: unitHp(unit.def, site.faction),
   });
 }
 
@@ -63,19 +59,21 @@ function spawnEntries(spawner: Spawner, site: YardSite, entries: readonly Starti
   for (const entry of entries) {
     const resolved = resolveStartingUnit(spawner.data, site.faction, entry);
     const unit = resolved && spawner.defs.unit(resolved.id);
-    if (!unit) throw new Error(`faction '${site.faction.id}' cannot field a starting unit`);
+    if (!unit) {
+      const named = "role" in entry ? `role '${entry.role}'` : `unit '${entry.unit}'`;
+      throw new Error(`faction '${site.faction.id}' cannot field starting ${named}`);
+    }
     for (let n = 0; n < entry.count; n++) spawnOne(spawner, site, unit);
   }
 }
 
 export function spawnStartingUnits(
   world: World,
-  data: GameData,
+  source: DefSource,
   level: LevelDef,
   sites: readonly YardSite[],
 ): void {
-  const defs = createDefLookup(data);
-  const spawner = { world, data, defs, occupied: occupiedTiles(world, defs) };
+  const spawner = { ...source, world, occupied: occupiedTiles(world, source.defs) };
   sites.forEach((site, index) => {
     spawnEntries(spawner, site, level.startingUnits[SEATS[index]]);
   });

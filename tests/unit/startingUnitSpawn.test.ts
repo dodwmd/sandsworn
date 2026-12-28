@@ -134,7 +134,7 @@ describe("starting unit spawn", () => {
       }),
     };
     expect(() => createLevelWorld(noInfantry, armed, { seed: 3, factions: HOUSES })).toThrow(
-      "faction 'meridian' cannot field a starting unit",
+      "faction 'meridian' cannot field starting role 'trooper'",
     );
   });
 

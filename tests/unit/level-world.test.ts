@@ -13,6 +13,7 @@ import {
   shippedLevel,
   yardIdOf,
 } from "./support/levelWorldFixture";
+import { withoutWyrms } from "./support/shippedData";
 
 const HOUSES = ["tessarine", "meridian"];
 
@@ -220,11 +221,16 @@ describe("createLevelWorld determinism", () => {
 
   it("pins the shipped level-01 world hash", () => {
     const world = build(["meridian", "tessarine"], 5, shippedLevel);
-    expect(hashWorld(world)).toBe("26010c99");
+    expect(hashWorld(world)).toBe("5580f980");
   });
 
-  it("reproduces the pre-#224 level-01 world hash when the level declares no starting units", () => {
+  it("keeps the wyrm-only level-01 world hash when the level declares no starting units", () => {
     const bare = { ...shippedLevel, startingUnits: { player: [], enemy: [] } };
+    expect(hashWorld(build(["meridian", "tessarine"], 5, bare))).toBe("53c47190");
+  });
+
+  it("keeps the pre-wyrm level-01 world hash without wyrms and starting units", () => {
+    const bare = { ...withoutWyrms(shippedLevel), startingUnits: { player: [], enemy: [] } };
     expect(hashWorld(build(["meridian", "tessarine"], 5, bare))).toBe("24a90651");
   });
 });
