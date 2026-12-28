@@ -58,10 +58,11 @@ function progressAfter(withPower: boolean): number {
   return sim.world.production.items[0].progress;
 }
 
-function producedInfantry(sim: Sim): number | undefined {
+function producedInfantry(sim: Sim, existing: ReadonlySet<number>): number | undefined {
   const index = defs.unit("infantry")?.index;
   return [...sim.world.store.alive()].find(
-    (id) => sim.world.store.def[id] === index && sim.world.store.owner[id] === 0,
+    (id) =>
+      !existing.has(id) && sim.world.store.def[id] === index && sim.world.store.owner[id] === 0,
   );
 }
 
@@ -73,6 +74,7 @@ describe("a sim built by the worker factory", () => {
   it("consumes supplies, produces a unit, and moves it to its goal", () => {
     const { host, sim, barracks } = hostedGame();
     const before = sim.world.players[0].supplies;
+    const existing = new Set(sim.world.store.alive());
     host.handle({
       type: "commands",
       cmds: [{ type: "queueUnit", player: 0, producerId: barracks, unitId: "infantry" }],
@@ -81,7 +83,7 @@ describe("a sim built by the worker factory", () => {
     let arrived = false;
     for (let tick = 0; tick < TICK_LIMIT && !arrived; tick++) {
       host.tick();
-      const unit = producedInfantry(sim);
+      const unit = producedInfantry(sim, existing);
       if (unit === undefined) continue;
       if (!ordered) {
         host.handle({ type: "commands", cmds: [{ type: "move", unitIds: [unit], ...GOAL }] });

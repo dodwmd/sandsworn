@@ -1,4 +1,5 @@
 import { MAX_PRODUCTION_MODIFIER } from "../data/limits";
+import type { GameData } from "../data/loader";
 import type { FactionDef, StructureDef, UnitDef } from "../data/schema";
 
 export const EntityKind = { unit: 1, structure: 2 } as const;
@@ -44,6 +45,11 @@ function checkFactionModifiers(faction: FactionDef): void {
       `faction ${faction.id}: modifier ${key} must be ${String(min)} to ${String(MAX_PRODUCTION_MODIFIER)}, got ${String(value)}`,
     );
   }
+}
+
+export interface DefSource {
+  readonly data: GameData;
+  readonly defs: DefLookup;
 }
 
 export type OrderedDef<S, U> =

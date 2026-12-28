@@ -1,0 +1,71 @@
+import type { GameData, Report } from "./gameData";
+import { MAX_STARTING_UNITS_PER_SIDE } from "./limits";
+import { OPPOSITE_FACTION, type FactionDef, type LevelDef, type StartingUnit } from "./schema";
+import { describeUnfielded, resolveStartingUnit } from "./startingUnits";
+
+type Seat = "player" | "enemy";
+
+interface SeatCheck {
+  readonly data: GameData;
+  readonly path: string;
+  readonly houses: FactionDef[];
+  readonly report: Report;
+}
+
+function housesFor(data: GameData, level: LevelDef, seat: Seat): FactionDef[] {
+  const all = [...data.factions.values()];
+  if (seat === "player" || level.enemy.faction === OPPOSITE_FACTION) return all;
+  return all.filter((house) => house.id === level.enemy.faction);
+}
+
+function checkEntry(check: SeatCheck, entry: StartingUnit, index: number): void {
+  const label = `${check.path}[${String(index)}]`;
+  if ("unit" in entry && !check.data.units.has(entry.unit)) {
+    check.report(`${label}: unit '${entry.unit}' is not a unit`);
+    return;
+  }
+  for (const house of check.houses) {
+    if (!resolveStartingUnit(check.data, house, entry)) {
+      check.report(`${label}: ${describeUnfielded(house, entry)}`);
+    }
+  }
+}
+
+function hasHarvester(check: SeatCheck, entries: StartingUnit[], house: FactionDef): boolean {
+  return entries.some(
+    (entry) => resolveStartingUnit(check.data, house, entry)?.class === "harvester",
+  );
+}
+
+function checkTotals(check: SeatCheck, entries: StartingUnit[]): void {
+  const total = entries.reduce((sum, entry) => sum + entry.count, 0);
+  if (total > MAX_STARTING_UNITS_PER_SIDE) {
+    check.report(
+      `${check.path}: ${String(total)} units exceed the limit of ${String(MAX_STARTING_UNITS_PER_SIDE)}`,
+    );
+  }
+  if (check.houses.some((house) => !hasHarvester(check, entries, house))) {
+    check.report(`${check.path}: needs at least 1 harvester`);
+  }
+}
+
+function checkSeat(base: Omit<SeatCheck, "houses">, level: LevelDef, seat: Seat): void {
+  const check = {
+    ...base,
+    path: `${base.path}.startingUnits.${seat}`,
+    houses: housesFor(base.data, level, seat),
+  };
+  const entries = level.startingUnits[seat];
+  entries.forEach((entry, index) => {
+    checkEntry(check, entry, index);
+  });
+  checkTotals(check, entries);
+}
+
+export function checkStartingUnits(data: GameData, levels: LevelDef[], report: Report): void {
+  levels.forEach((level, i) => {
+    const base = { data, report, path: `levels[${String(i)}]` };
+    checkSeat(base, level, "player");
+    checkSeat(base, level, "enemy");
+  });
+}

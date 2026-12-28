@@ -1,4 +1,4 @@
-import type { FactionDef } from "../data/schema";
+import type { FactionDef, UnitDef } from "../data/schema";
 import type { QueueItem } from "./production-state";
 import { MAX_SUPPLIES, type Player } from "./world";
 
@@ -10,6 +10,10 @@ export function scaled(value: number, perMille: number): number {
 
 export function modifierOf(faction: FactionDef, key: string): number {
   return faction.modifiers[key] ?? PER_MILLE;
+}
+
+export function unitHp(def: UnitDef, faction: FactionDef): number {
+  return Math.max(1, scaled(def.hp, modifierOf(faction, "unitHealth")));
 }
 
 export function totalProgress(buildTime: number): number {

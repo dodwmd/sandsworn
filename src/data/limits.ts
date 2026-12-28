@@ -21,3 +21,5 @@ export const MAX_MOVE_VIBRATION = 255;
 export const MAX_STORM_TICKS = 1_000_000;
 export const MAX_STORM_SPEED = 10_000;
 export const MAX_STORM_WIDTH = 1000;
+export const MAX_STARTING_UNITS_PER_ENTRY = 24;
+export const MAX_STARTING_UNITS_PER_SIDE = 24;
