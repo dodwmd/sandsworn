@@ -6,6 +6,7 @@ import rulesJson from "../data/rules.json";
 import type { FactionDef } from "../data/schema";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { Dispose } from "../ui/dom";
+import { PlacementMode } from "../ui/placement";
 import type { Outcome } from "../ui/outcome";
 import { createDefLookup } from "../sim/defs";
 import { mountBattleHud } from "./battleHud";
@@ -66,11 +67,13 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
       client.submit(commands);
       client.flush();
     };
+    const placement = new PlacementMode(LOCAL_PLAYER);
     stopHud = mountBattleHud(env.root, client, {
       defs: createDefLookup(env.data),
       faction: requireFaction(env.data, houseId),
       queueLimit: loadRules(rulesJson).queueLimit,
       submit,
+      placement,
     });
     stopView = startBattleView(engine, canvas, levelTerrain(level), {
       focus: level.playerStart,
@@ -81,6 +84,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
         root: env.root,
         unitDefOf: createUnitDefLookup(env.data),
         commands: { submit },
+        placement,
       },
     });
     stopOutcome = client.onSnapshot(createOutcomeWatch(LOCAL_PLAYER, env.onOutcome));

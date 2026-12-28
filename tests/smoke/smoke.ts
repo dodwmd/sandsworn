@@ -7,6 +7,7 @@ import { helpProblems } from "./help.ts";
 import { hudProblems } from "./hud.ts";
 import { outcomeProblems } from "./outcome.ts";
 import { layoutProblems } from "./layout.ts";
+import { placementProblems } from "./placement.ts";
 import { cameraProblems } from "./input.ts";
 import { serve } from "./staticServer.ts";
 import { navigateWithProbe, readWorkerReport, workerProblems } from "./workerProbe.ts";
@@ -135,6 +136,7 @@ async function inspect(holder: PageHolder, url: string): Promise<string[]> {
     problems.push(
       ...(await economyProblems(page, { screenshotPath: process.env.SMOKE_ECONOMY_SCREENSHOT })),
     );
+    problems.push(...(await placementProblems(page)));
     problems.push(...(await cameraProblems(page)));
     problems.push(...(await layoutProblems(page)));
     problems.push(...(await helpProblems(page)));
@@ -174,6 +176,6 @@ if (interruptedWith === undefined) {
     process.exit(1);
   }
   process.stdout.write(
-    "smoke passed: title -> house -> briefing -> battle rendered, the starting harvesters delivered glint with no orders and the HUD supplies rose, the canvas was drawn, pan key, wheel zoom, drag box and minimap click moved the view, the HUD panel read its starting glint and kept every cancel button clickable beside the production menu, H opened the how-to-play overlay, a right click and X raised no error screen, and a defeat snapshot from the sim worker showed the Defeat screen with Retry and Quit to title\n",
+    "smoke passed: title -> house -> briefing -> battle rendered, the starting harvesters delivered glint with no orders and the HUD supplies rose, the canvas was drawn, pan key, wheel zoom, drag box and minimap click moved the view, the HUD panel read its starting glint and kept every cancel button clickable beside the production menu, a Power Plant was built from the structure list and placed with a click on the ghost, H opened the how-to-play overlay, a right click and X raised no error screen, and a defeat snapshot from the sim worker showed the Defeat screen with Retry and Quit to title\n",
   );
 }

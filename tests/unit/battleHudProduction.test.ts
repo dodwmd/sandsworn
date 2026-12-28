@@ -5,6 +5,7 @@ import { loadGameData } from "../../src/data/loader";
 import { mountBattleHud } from "../../src/game/battleHud";
 import type { HudRecord, SnapshotMessage } from "../../src/game/protocol";
 import { SimClient } from "../../src/game/simClient";
+import { PlacementMode } from "../../src/ui/placement";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { requireFaction } from "./support/shippedData";
 import { transportFactory } from "./support/fakeWorkerTransport";
@@ -33,7 +34,13 @@ function setup(): {
   const client = new SimClient(transport);
   const root = document.createElement("div");
   const submit = vi.fn();
-  const stop = mountBattleHud(root, client, { defs, faction, queueLimit: 5, submit });
+  const stop = mountBattleHud(root, client, {
+    defs,
+    faction,
+    queueLimit: 5,
+    submit,
+    placement: new PlacementMode(0),
+  });
   const deliver = (overrides: Partial<SnapshotMessage> = {}): void => {
     const hud: HudRecord = { ...EMPTY_HUD, supplies: 1000 };
     transport.deliver({ ...snapshotOfRows(1, [barracks]), hud, ...overrides });

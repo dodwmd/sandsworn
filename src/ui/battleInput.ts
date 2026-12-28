@@ -1,6 +1,6 @@
 import { boxSelect, type ScreenPoint } from "../render/picking";
-import { STOP_KEY } from "./bindings";
-import { bindCanvasPointer, type PixelPoint } from "./canvasPointer";
+import { DISMISS_KEY, STOP_KEY } from "./bindings";
+import { bindCanvasPointer, type PixelPoint, type PointerHandlers } from "./canvasPointer";
 import {
   contextOrder,
   resolveSelection,
@@ -11,6 +11,7 @@ import {
 } from "./commands";
 import type { Dispose } from "./dom";
 import { bindHotkeys } from "./hotkeys";
+import { routePlacement, type PlacementPorts } from "./placementInput";
 import { applyPick } from "./selection";
 import { createSelectionBox } from "./selectionBox";
 
@@ -22,11 +23,18 @@ export interface BattleInputPorts {
   lookup(id: number): SelectedUnit | undefined;
   targetAt(point: PixelPoint): ClickTarget | null;
   submit(commands: readonly UnitCommand[]): void;
+  readonly placement?: PlacementPorts;
+  readonly overlayOpen?: () => boolean;
 }
 
 export interface BattleInput {
   selection(): readonly number[];
   dispose: Dispose;
+}
+
+function cancelPlacement({ placement, overlayOpen }: BattleInputPorts): void {
+  if (overlayOpen?.() === true) return;
+  if (placement?.active() === true) placement.cancel();
 }
 
 export function bindBattleInput(ports: BattleInputPorts): BattleInput {
@@ -40,7 +48,7 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
   const send = (command: UnitCommand | undefined): void => {
     if (command) ports.submit([command]);
   };
-  const stopPointer = bindCanvasPointer(ports.canvas, {
+  const pointer: PointerHandlers = {
     preview: (rect) => {
       if (rect) box.show(rect);
       else box.hide();
@@ -53,7 +61,11 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
       const target = ports.targetAt(point);
       if (target) send(contextOrder(liveSelection(), target, ports.player));
     },
-  });
+  };
+  const stopPointer = bindCanvasPointer(
+    ports.canvas,
+    ports.placement ? routePlacement(pointer, ports.placement) : pointer,
+  );
   const stopHotkeys = bindHotkeys(
     window,
     new Map([
@@ -61,6 +73,12 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
         STOP_KEY,
         () => {
           send(stopOrder(liveSelection(), ports.player));
+        },
+      ],
+      [
+        DISMISS_KEY,
+        () => {
+          cancelPlacement(ports);
         },
       ],
     ]),
