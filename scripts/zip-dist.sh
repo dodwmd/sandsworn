@@ -14,6 +14,7 @@ name="sandsworn-$version"
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
 cp -r "$dist" "$staging/$name"
+chmod -R u=rwX,go=rX "$staging/$name"
 find "$staging/$name" -exec touch -h -d '2000-01-01 00:00:00 UTC' {} +
 mkdir -p "$out_dir"
 archive="$(cd "$out_dir" && pwd)/$name.zip"

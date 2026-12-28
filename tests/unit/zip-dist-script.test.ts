@@ -32,6 +32,11 @@ function zipDist(dist: string, out: string, tag?: string): ReturnType<typeof spa
   return spawnSync(SCRIPT, [], { env, encoding: "utf8" });
 }
 
+function zipDistUnderUmask(dist: string, out: string, umask: string): void {
+  const env = { ...process.env, DIST_DIR: dist, OUT_DIR: out };
+  spawnSync("/bin/sh", ["-c", `umask ${umask} && exec "$0"`, SCRIPT], { env });
+}
+
 describe("scripts/zip-dist.sh", () => {
   it("zips dist under a versioned folder in sorted order", () => {
     const out = join(dir, "out-listing");
@@ -63,6 +68,29 @@ describe("scripts/zip-dist.sh", () => {
       expect(entry.dosDate).toBe(dosDateOf(2000, 1, 1));
       expect(entry.dosTime).toBe(0);
     }
+  });
+
+  it("produces the same bytes under different umasks", () => {
+    const dist = makeDist("dist-umask");
+    zipDistUnderUmask(dist, join(dir, "out-umask-022"), "022");
+    zipDistUnderUmask(dist, join(dir, "out-umask-077"), "077");
+    const name = `sandsworn-${VERSION}.zip`;
+    const open = readFileSync(join(dir, "out-umask-022", name));
+    expect(open.equals(readFileSync(join(dir, "out-umask-077", name)))).toBe(true);
+  });
+
+  it("replaces an earlier archive in the same output folder", () => {
+    const out = join(dir, "out-replace");
+    zipDist(makeDist("dist-first"), out);
+    const second = makeDist("dist-second");
+    writeFileSync(join(second, "assets", "c.js"), "c");
+    rmSync(join(second, "assets", "a.js"));
+    zipDist(second, out);
+    expect(readZipEntries(join(out, `sandsworn-${VERSION}.zip`)).map((e) => e.name)).toEqual([
+      `sandsworn-${VERSION}/assets/b.js`,
+      `sandsworn-${VERSION}/assets/c.js`,
+      `sandsworn-${VERSION}/index.html`,
+    ]);
   });
 
   it("accepts a tag that matches package.json", () => {

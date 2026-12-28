@@ -42,13 +42,19 @@ Run it from source:
 Play the published build, with nothing to install:
 
 - Release zip: each tagged release on the GitHub Releases page carries `sandsworn-<version>.zip`. Unzip it and serve the folder with any static file server, for example `python3 -m http.server --directory sandsworn-<version> 8080`. Opening `index.html` straight from disk does not work, because browsers refuse to start the simulation worker from a `file://` address.
-- GitHub Pages: the same build is published at `https://<owner>.github.io/sandsworn/`, where `<owner>` is the account or organisation that owns the repository. The page exists only after Pages has been enabled for the repository and a release has been published. All asset paths in the build are relative, so it works from that sub-path as well as from a server root.
+- GitHub Pages: the build of the last release tag, or of the last manual deploy from `main`, is published at `https://<owner>.github.io/sandsworn/`, where `<owner>` is the account or organisation that owns the repository. The page exists only after Pages has been enabled for the repository and a release has been published. All asset paths in the build are relative, so it works from that sub-path as well as from a server root.
 
 In the battle, press `H` for the controls overlay.
 
 ## Releasing
 
-Pushing a tag such as `v0.1.0` runs `.github/workflows/release.yml`: it calls the CI workflow, builds with `make package`, attaches `sandsworn-<version>.zip` to a GitHub Release with generated notes, and deploys the same `dist` to GitHub Pages. The tag must equal `v` plus the `version` in `package.json`; otherwise packaging fails. Run the workflow by hand (`workflow_dispatch`) from `main` to redeploy Pages without creating a release. The zip is reproducible: the same `dist` always yields the same bytes. Third-party actions are referenced by major version tag, as in `ci.yml`.
+Pushing a tag such as `v0.1.0` runs `.github/workflows/release.yml`: it checks that the tagged commit is on `main`, calls the CI workflow, builds with `make package`, attaches `sandsworn-<version>.zip` to a GitHub Release with generated notes, and deploys the same `dist` to GitHub Pages. The tag must equal `v` plus the `version` in `package.json`; otherwise packaging fails. Run the workflow by hand (`workflow_dispatch`) from `main` to redeploy Pages from the current head without creating a release; from any other branch every job is skipped. The zip is reproducible: the same `dist` always yields the same bytes. Third-party actions are referenced by major version tag, as in `ci.yml`.
+
+One-time repository setup, done by the owner in the GitHub settings:
+
+1. Settings, Pages, Source: "GitHub Actions".
+2. Settings, Environments, `github-pages`, deployment branches and tags: allow `main` and add the tag rule `v*`. Without the tag rule the Pages job is rejected after the Release has already been published.
+3. Settings, Rules: add a tag ruleset for `v*` that only repository admins can create, so a stray tag cannot publish.
 
 ## Project layout
 
