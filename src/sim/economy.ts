@@ -34,14 +34,42 @@ class Economy {
 
   update(id: number): void {
     const { store } = this.world;
-    if (store.state[id] === HarvestState.Idle || store.carriedBy[id] >= 0) return;
+    if (store.state[id] === HarvestState.Idle) return;
+    if (store.carriedBy[id] >= 0) {
+      this.markLifted(id);
+      return;
+    }
     const spec = harvesterSpecAt(this.tables, store.def[id]);
     if (spec) this.run(id, spec);
   }
 
   begin(id: number, spec: HarvesterSpec, from: Point): void {
+    if (this.isFinishingUnload(id)) return;
     if (this.world.store.cargo[id] >= spec.capacity) this.headHome(id);
     else this.seekGlint(id, from);
+  }
+
+  private isFinishingUnload(id: number): boolean {
+    const { store } = this.world;
+    const refinery = this.linkedRefinery(id);
+    return (
+      store.state[id] === HarvestState.Unloading && refinery !== null && this.isDocked(id, refinery)
+    );
+  }
+
+  private markLifted(id: number): void {
+    const { state } = this.world.store;
+    if (state[id] === HarvestState.ToGlint) state[id] = HarvestState.LiftedToGlint;
+    else if (state[id] === HarvestState.ToRefinery) state[id] = HarvestState.LiftedToRefinery;
+  }
+
+  private resumeAfterLift(id: number): void {
+    const target = this.cellOf(id);
+    const refinery = this.linkedRefinery(id);
+    if (this.world.store.state[id] === HarvestState.LiftedToGlint) {
+      this.goTo(id, target, HarvestState.ToGlint);
+    } else if (refinery) this.goToDock(id, target, refinery);
+    else this.headHome(id);
   }
 
   private run(id: number, spec: HarvesterSpec): void {
@@ -63,6 +91,10 @@ class Economy {
         break;
       case HarvestState.WaitingForCell:
         this.waitForFreeCell(id);
+        break;
+      case HarvestState.LiftedToGlint:
+      case HarvestState.LiftedToRefinery:
+        this.resumeAfterLift(id);
         break;
       default:
         break;

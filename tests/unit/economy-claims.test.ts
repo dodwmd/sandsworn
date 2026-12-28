@@ -72,7 +72,7 @@ describe("a unit that is being carried does not take part", () => {
     expect([store.destX[harvester], store.destY[harvester]]).toEqual([9, 3]);
   });
 
-  it("is not advanced by the economy", () => {
+  it("is only marked as lifted, not advanced, by the economy", () => {
     const sim = makeEconomySim({ movement: false });
     spawnAt(sim, REFINERY_DEF, 0, [10, 2]);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
@@ -84,6 +84,27 @@ describe("a unit that is being carried does not take part", () => {
     store.x[harvester] = fromInt(9);
     store.y[harvester] = fromInt(2);
     sim.step();
-    expect(store.state[harvester]).toBe(HarvestState.ToRefinery);
+    expect(store.state[harvester]).toBe(HarvestState.LiftedToRefinery);
+    expect(store.cargo[harvester]).toBe(CAPACITY);
   });
+});
+
+describe("only a harvester heading home claims a dock", () => {
+  it.each([HarvestState.ToGlint, HarvestState.Mining, HarvestState.Unloading])(
+    "a harvester in state %i with a ring tile as destination does not hold it",
+    (state) => {
+      const sim = makeEconomySim();
+      spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
+      const other = spawnAt(sim, HARVESTER_DEF, 0, [20, 20]);
+      const { store } = sim.world;
+      store.state[other] = state;
+      store.destX[other] = 9;
+      store.destY[other] = 3;
+      const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
+      store.cargo[harvester] = CAPACITY;
+      order(sim, [harvester], 0, 0);
+      sim.step();
+      expect([store.destX[harvester], store.destY[harvester]]).toEqual([9, 3]);
+    },
+  );
 });

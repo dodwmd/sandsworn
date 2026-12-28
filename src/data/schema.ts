@@ -10,6 +10,7 @@
  *                       simulation ticks, TICKS_PER_SECOND (src/shared/tickRate.ts) per second
  * - harvest.rate:       resource units per tick; harvest.capacity, lift.capacity,
  *                       glintFields.amount: whole resource units / carried units
+ * - harvest.capacity, harvest.rate, refine.unloadRate, refine.creditsPerUnit have the ceilings in limits.ts
  * - refine.unloadRate: carried units unloaded per tick; refine.creditsPerUnit: supplies per unit
  * - storm damage:       hit points per tick to anything inside the storm
  * - dir:                whole degrees, 0-359, the heading the storm travels: 0 east, 90 south (x grows east, y grows south)
@@ -45,6 +46,10 @@ import {
   MIN_WARNING_RANGE,
   MIN_WYRM_HUNT_RANGE,
   MIN_WYRM_ROAM_RADIUS,
+  MAX_UNLOAD_RATE,
+  MAX_CREDITS_PER_UNIT,
+  MAX_HARVEST_CAPACITY,
+  MAX_HARVEST_RATE,
 } from "./limits";
 
 export const OPPOSITE_FACTION = "opposite";
@@ -132,7 +137,12 @@ export const StructureDefSchema = z
     requires: idList,
     function: StructureFunctionSchema,
     produces: idList,
-    refine: z.strictObject({ unloadRate: positive, creditsPerUnit: positive }).optional(),
+    refine: z
+      .strictObject({
+        unloadRate: positive.max(MAX_UNLOAD_RATE),
+        creditsPerUnit: positive.max(MAX_CREDITS_PER_UNIT),
+      })
+      .optional(),
     weapon: WeaponDefSchema.optional(),
     factionOnly: DefIdSchema.optional(),
     mesh: z.enum(STRUCTURE_MESH_KINDS).optional(),
@@ -162,7 +172,12 @@ const UnitObjectSchema = z.strictObject({
   speed: count,
   sight: count,
   weapon: WeaponDefSchema.optional(),
-  harvest: z.strictObject({ capacity: positive, rate: positive }).optional(),
+  harvest: z
+    .strictObject({
+      capacity: positive.max(MAX_HARVEST_CAPACITY),
+      rate: positive.max(MAX_HARVEST_RATE),
+    })
+    .optional(),
   lift: z.strictObject({ capacity: positive }).optional(),
   wyrm: WyrmBehaviorSchema.optional(),
   producedBy: idList,

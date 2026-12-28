@@ -127,3 +127,23 @@ describe("harvest command validation", () => {
     ]);
   });
 });
+
+describe("a harvest command to a harvester that is unloading", () => {
+  it("lets it finish unloading at the dock and does not send it away", () => {
+    const { sim, harvester } = scene();
+    sim.world.store.cargo[harvester] = CAPACITY;
+    order(sim, [harvester]);
+    for (let i = 0; i < 100 && stateOf(sim, harvester) !== HarvestState.Unloading; i++) sim.step();
+    sim.step();
+    const before = suppliesOf(sim);
+    order(sim, [harvester], 2, 20);
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Unloading);
+    expect(suppliesOf(sim)).toBeGreaterThan(before);
+    for (let i = 0; i < 100 && cargoOf(sim, harvester) > 0; i++) {
+      order(sim, [harvester], 2, 20);
+      sim.step();
+    }
+    expect(cargoOf(sim, harvester)).toBe(0);
+  });
+});

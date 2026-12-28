@@ -1,7 +1,5 @@
 import type { DefLookup, DefTables } from "./defs";
 
-const MAX_CARGO = 0x7fffffff;
-
 export interface EconomyTables {
   readonly capacity: Int32Array;
   readonly rate: Int32Array;
@@ -32,8 +30,8 @@ export function economyTables(tables: Tables, defs: DefLookup): EconomyTables {
   const refine = (index: number): { unloadRate: number; creditsPerUnit: number } | undefined =>
     defs.structureAt(index)?.refine;
   return {
-    capacity: column(tables, (i) => Math.min(harvest(i)?.capacity ?? 0, MAX_CARGO)),
-    rate: column(tables, (i) => Math.min(harvest(i)?.rate ?? 0, MAX_CARGO)),
+    capacity: column(tables, (i) => harvest(i)?.capacity ?? 0),
+    rate: column(tables, (i) => harvest(i)?.rate ?? 0),
     unloadRate: column(tables, (i) => refine(i)?.unloadRate ?? 0),
     creditsPerUnit: column(tables, (i) => refine(i)?.creditsPerUnit ?? 0),
   };

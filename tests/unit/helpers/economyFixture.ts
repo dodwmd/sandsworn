@@ -6,6 +6,9 @@ import { economyTables } from "../../../src/sim/economyTables";
 import { flierLookup } from "../../../src/sim/fliers";
 import { fromInt } from "../../../src/sim/fixed";
 import { footprintTable } from "../../../src/sim/footprints";
+import { installFlight } from "../../../src/sim/flight";
+import { installLifter } from "../../../src/sim/lifter";
+import { liftTable } from "../../../src/sim/liftTable";
 import { installMovement } from "../../../src/sim/movement";
 import { Sim } from "../../../src/sim/tick";
 import { defSpeedTable } from "../../../src/sim/unitSpeeds";
@@ -71,6 +74,7 @@ export function tablesFor(
     units: byId([
       unit("harvester", { class: "harvester", harvest, speed: harvesterSpeed }),
       unit("tank", {}),
+      unit("lifter", { class: "air", lift: { capacity: 1 }, speed: TILES_PER_TICK }),
     ]),
   };
 }
@@ -87,6 +91,7 @@ export const REFINERY_DEF = indexOf(DEFS.structure("refinery"));
 export const TURRET_DEF = indexOf(DEFS.structure("turret"));
 export const HARVESTER_DEF = indexOf(DEFS.unit("harvester"));
 export const TANK_DEF = indexOf(DEFS.unit("tank"));
+export const LIFTER_DEF = indexOf(DEFS.unit("lifter"));
 const STRUCTURE_COUNT = TABLES.structures.size;
 export const DEF_COUNT = STRUCTURE_COUNT + TABLES.units.size;
 
@@ -99,6 +104,7 @@ export interface SimOptions {
   harvest?: Harvest;
   harvesterSpeed?: number;
   movement?: boolean;
+  lifter?: boolean;
   size?: number;
   height?: number;
 }
@@ -107,6 +113,7 @@ export function makeEconomySim({
   harvest,
   harvesterSpeed,
   movement = true,
+  lifter = false,
   size = 24,
   height = size,
 }: SimOptions = {}): Sim {
@@ -116,7 +123,12 @@ export function makeEconomySim({
   const sim = new Sim(createWorld({ width: size, height, seed: 3, players: players() }));
   const footprints = footprintTable(tables, defs);
   const isFlier = flierLookup(defs);
-  if (movement) installMovement(sim, defSpeedTable(tables, defs), footprints, isFlier);
+  const speeds = defSpeedTable(tables, defs);
+  if (movement) installMovement(sim, speeds, footprints, isFlier);
+  if (lifter) {
+    installFlight(sim, speeds, isFlier);
+    installLifter(sim, liftTable(tables), speeds, { footprints, isFlier });
+  }
   installEconomy(sim, economyTables(tables, defs), { footprints, isFlier });
   return sim;
 }

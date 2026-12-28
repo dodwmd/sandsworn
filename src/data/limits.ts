@@ -21,3 +21,7 @@ export const MAX_MOVE_VIBRATION = 255;
 export const MAX_STORM_TICKS = 1_000_000;
 export const MAX_STORM_SPEED = 10_000;
 export const MAX_STORM_WIDTH = 1000;
+export const MAX_UNLOAD_RATE = 1_000_000;
+export const MAX_CREDITS_PER_UNIT = 10_000;
+export const MAX_HARVEST_CAPACITY = 1_000_000;
+export const MAX_HARVEST_RATE = 1_000_000;

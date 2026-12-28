@@ -17,7 +17,9 @@ const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
 const level = withoutWyrms(requireLevel(data, "level-01"));
 const [{ x: FIELD_X, y: FIELD_Y }] = level.glintFields;
+const CAPACITY = data.units.get("harvester")?.harvest?.capacity ?? 0;
 const CREDITS_PER_UNIT = data.structures.get("refinery")?.refine?.creditsPerUnit ?? 0;
+const REFINERY = { x: 22, y: 76 };
 const SPAWNS = [
   { x: 18, y: 78 },
   { x: 18, y: 82 },
@@ -36,6 +38,7 @@ function totalGlint(sim: Sim): number {
   return sim.world.grid.glints.reduce((sum, amount) => sum + amount, 0);
 }
 
+// createLevelWorld does not apply glintFields amounts yet (#254), and installGameSystems does not install the economy yet (#164)
 function seedField(sim: Sim): void {
   const [field] = level.glintFields;
   const side = 2 * field.radius + 1;
@@ -57,7 +60,7 @@ function scene(harvesters: number): Scene {
     footprints: footprintTable(data, defs),
     isFlier: flierLookup(defs),
   });
-  spawnShipped(sim, defs, "refinery", { owner: 0, x: 22, y: 76 });
+  spawnShipped(sim, defs, "refinery", { owner: 0, x: REFINERY.x, y: REFINERY.y });
   const ids = SPAWNS.slice(0, harvesters).map((at) =>
     spawnShipped(sim, defs, "harvester", { owner: 0, ...at }),
   );
@@ -70,50 +73,50 @@ function scene(harvesters: number): Scene {
   };
 }
 
-function unloadsPerHarvester(setup: Scene, ticks: number): number[] {
+function deliveriesPerHarvester(setup: Scene, ticks: number): number[] {
   const { sim, ids } = setup;
   const { store } = sim.world;
   const counts = ids.map(() => 0);
-  const cargo = ids.map(() => 0);
   for (let tick = 0; tick < ticks; tick++) {
+    const unloading = ids.map((id) => store.state[id] === HarvestState.Unloading);
     sim.step();
     ids.forEach((id, index) => {
-      const unloading = store.state[id] === HarvestState.Unloading;
-      if (unloading && store.cargo[id] < cargo[index] && cargo[index] > 0) counts[index]++;
-      cargo[index] = store.cargo[id];
+      if (unloading[index] && store.cargo[id] === 0) counts[index]++;
     });
   }
   return counts;
 }
 
-function tripsOf(unloads: number[]): number {
-  return Math.min(...unloads);
-}
-
 function run(harvesters: number, ticks: number): { setup: Scene; unloads: number[] } {
   const setup = scene(harvesters);
-  return { setup, unloads: unloadsPerHarvester(setup, ticks) };
+  return { setup, unloads: deliveriesPerHarvester(setup, ticks) };
 }
 
 describe("the economy on the shipped level-01 geometry", () => {
-  const single = run(1, 900);
-  const crowd = run(4, 900);
+  const single = run(1, 1300);
+  const pair = run(2, 1300);
+  const four = run(4, 900);
 
   it("one harvester mines the field next to the yard, carries the load to the refinery and is paid", () => {
-    expect(single.setup.sim.world.players[0].supplies).toBeGreaterThan(single.setup.startSupplies);
-    expect(tripsOf(single.unloads)).toBeGreaterThanOrEqual(3);
-    const hud = buildHud(single.setup.sim.world, 0);
-    expect(hud.supplies).toBe(single.setup.sim.world.players[0].supplies);
-    expect(hud.supplies - hud.committed).toBeGreaterThan(single.setup.startSupplies);
+    expect(single.unloads).toEqual([2]);
+    const { sim, startSupplies } = single.setup;
+    const hud = buildHud(sim.world, 0);
+    expect(hud.supplies).toBe(sim.world.players[0].supplies);
+    expect(hud.supplies - hud.committed).toBe(startSupplies + 2 * CAPACITY * CREDITS_PER_UNIT);
   });
 
-  it("four harvesters each unload repeatedly", () => {
-    expect(crowd.unloads).toHaveLength(4);
-    expect(tripsOf(crowd.unloads)).toBeGreaterThanOrEqual(2);
+  it("two harvesters each complete at least two deliveries", () => {
+    expect(pair.unloads).toHaveLength(2);
+    expect(Math.min(...pair.unloads)).toBeGreaterThanOrEqual(2);
+  });
+
+  it("four harvesters each complete at least one delivery", () => {
+    expect(four.unloads).toHaveLength(4);
+    expect(Math.min(...four.unloads)).toBeGreaterThanOrEqual(1);
   });
 
   it("keeps mined glint equal to credited glint plus what the harvesters carry", () => {
-    const { sim, ids, startGlint, startSupplies } = crowd.setup;
+    const { sim, ids, startGlint, startSupplies } = four.setup;
     const mined = startGlint - totalGlint(sim);
     const carried = ids.reduce((sum, id) => sum + sim.world.store.cargo[id], 0);
     const credited = (sim.world.players[0].supplies - startSupplies) / CREDITS_PER_UNIT;

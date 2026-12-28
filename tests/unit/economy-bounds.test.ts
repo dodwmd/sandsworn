@@ -64,11 +64,4 @@ describe("economyTables", () => {
     expect(tables.unloadRate[HARVESTER_DEF]).toBe(0);
     expect(tables.capacity).toHaveLength(TABLES.structures.size + TABLES.units.size);
   });
-
-  it("clamps absurd capacities so cargo cannot wrap", () => {
-    const huge = tablesFor({ capacity: 2 ** 40, rate: 2 ** 40 });
-    const tables = economyTables(huge, createDefLookup(huge));
-    expect(tables.capacity[HARVESTER_DEF]).toBe(0x7fffffff);
-    expect(tables.rate[HARVESTER_DEF]).toBe(0x7fffffff);
-  });
 });
