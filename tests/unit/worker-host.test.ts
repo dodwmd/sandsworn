@@ -4,6 +4,8 @@ import { SimHost } from "../../src/worker/host";
 import type { Sim } from "../../src/sim/tick";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import {
+  ANY_STRUCTURE_DEF,
+  ANY_UNIT_DEF,
   columnsOf,
   initMessage,
   makeTestSim,
@@ -51,7 +53,7 @@ describe("SimHost", () => {
     expect(Array.from(entities.y)).toEqual([3, 2]);
     expect(Array.from(entities.hp)).toEqual([90, 40]);
     expect(Array.from(entities.owner)).toEqual([0, 1]);
-    expect(Array.from(entities.def)).toEqual([3, 4]);
+    expect(Array.from(entities.def)).toEqual([ANY_UNIT_DEF, ANY_STRUCTURE_DEF]);
     expect(Array.from(entities.kind)).toEqual([1, 2]);
   });
 

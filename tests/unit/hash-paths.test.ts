@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { hashWorld } from "../../src/sim/hash";
 import { createWorld, spawnEntity, type Player, type World } from "../../src/sim/world";
 
+const ANY_UNIT_DEF = 3;
+const ANY_STRUCTURE_DEF = 4;
+
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 100, powerProduced: 10, powerUsed: 4, isAI: false },
   { id: 1, factionId: "b", supplies: 50, powerProduced: 0, powerUsed: 0, isAI: true },
@@ -9,8 +12,8 @@ const players: Player[] = [
 
 function makeWorld(): World {
   const world = createWorld({ width: 4, height: 3, seed: 9, players });
-  spawnEntity(world, { def: 3, kind: 1, owner: 0, x: 1, y: 2, hp: 90 });
-  spawnEntity(world, { def: 4, kind: 2, owner: 1, x: 3, y: 1, hp: 40 });
+  spawnEntity(world, { def: ANY_UNIT_DEF, kind: 1, owner: 0, x: 1, y: 2, hp: 90 });
+  spawnEntity(world, { def: ANY_STRUCTURE_DEF, kind: 2, owner: 1, x: 3, y: 1, hp: 40 });
   return world;
 }
 

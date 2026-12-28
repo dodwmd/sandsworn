@@ -10,6 +10,8 @@ import {
 } from "../../src/sim/world";
 import type { Terrain } from "../../src/sim/terrain";
 
+const ANY_STRUCTURE_DEF = 3;
+
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 100, powerProduced: 10, powerUsed: 4, isAI: false },
   { id: 1, factionId: "b", supplies: 50, powerProduced: 0, powerUsed: 0, isAI: true },
@@ -70,7 +72,7 @@ describe("createWorld", () => {
 describe("spawn and despawn", () => {
   it("goes through the entity store", () => {
     const w = createWorld(init);
-    const id = spawnEntity(w, { def: 3, kind: 2, owner: 1, x: 5, y: 6, hp: 90 });
+    const id = spawnEntity(w, { def: ANY_STRUCTURE_DEF, kind: 2, owner: 1, x: 5, y: 6, hp: 90 });
     expect(w.store.isAlive(id)).toBe(true);
     expect([
       w.store.def[id],
@@ -79,7 +81,7 @@ describe("spawn and despawn", () => {
       w.store.x[id],
       w.store.y[id],
       w.store.hp[id],
-    ]).toEqual([3, 2, 1, 5, 6, 90]);
+    ]).toEqual([ANY_STRUCTURE_DEF, 2, 1, 5, 6, 90]);
     despawnEntity(w, id);
     expect(w.store.isAlive(id)).toBe(false);
   });
