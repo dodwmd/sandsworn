@@ -55,7 +55,9 @@ describe("expectGolden", () => {
     process.env["GOLDEN_UPDATE"] = "1";
     expectGolden("alpha", atTicks([0], ["aaaaaaaa"]));
     const written = readFileSync(join(dir, "hashes.json"), "utf8");
-    expect(Object.keys(JSON.parse(written) as object)).toEqual(["alpha", "zeta"]);
+    const parsed = JSON.parse(written) as Record<string, unknown>;
+    expect(Object.keys(parsed)).toEqual(["alpha", "zeta"]);
+    expect(parsed["alpha"]).toEqual({ "0": "aaaaaaaa" });
     expect(written.endsWith("}\n")).toBe(true);
   });
 });
