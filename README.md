@@ -13,22 +13,42 @@ All names, art, audio and story text are original. The original-IP rule is in `.
 
 Run `make help` to list targets. Each target calls a script in `scripts/`.
 
-| Command         | Purpose                                               |
-| --------------- | ----------------------------------------------------- |
-| `make setup`    | Install dependencies                                  |
-| `make run`      | Start the Vite dev server                             |
-| `make test`     | Run unit, data, perf and UI tests                     |
-| `make bench`    | Time sim hot paths for 300 units (no assertions)      |
-| `make coverage` | Run tests with coverage thresholds                    |
-| `make build`    | Typecheck and produce a production build              |
-| `make preview`  | Serve the production build                            |
-| `make quality`  | Typecheck, lint, format, deps, dead code, dup         |
-| `make clean`    | Remove generated files (see `scripts/clean.sh`)       |
-| `make smoke`    | Build, then load the game in headless Chromium        |
-| `make overlap`  | List files changed by more than one open pull request |
-| `make ci`       | Everything CI runs                                    |
+| Command         | Purpose                                                   |
+| --------------- | --------------------------------------------------------- |
+| `make setup`    | Install dependencies                                      |
+| `make run`      | Start the Vite dev server                                 |
+| `make test`     | Run unit, data, perf and UI tests                         |
+| `make bench`    | Time sim hot paths for 300 units (no assertions)          |
+| `make coverage` | Run tests with coverage thresholds                        |
+| `make build`    | Typecheck and produce a production build                  |
+| `make preview`  | Serve the production build                                |
+| `make quality`  | Typecheck, lint, format, deps, dead code, dup             |
+| `make clean`    | Remove generated files (see `scripts/clean.sh`)           |
+| `make package`  | Build and zip `dist` as `release/sandsworn-<version>.zip` |
+| `make smoke`    | Build, then load the game in headless Chromium            |
+| `make overlap`  | List files changed by more than one open pull request     |
+| `make ci`       | Everything CI runs                                        |
 
 `make overlap` needs the GitHub CLI (`gh`). A renamed file is listed only under its new path. It exits non-zero when gh truncates the PR list or a PR's file list (gh returns at most 100 files per PR).
+
+## How to play
+
+Run it from source:
+
+1. `make setup` once, then `make run`. The game opens at http://127.0.0.1:5173/ (the Vite default).
+2. To reach it from another machine, set `HOST` and `PORT` for the production preview: `HOST=0.0.0.0 PORT=8080 make build preview`. `make preview` serves the built game and reads the same two variables; the default is 127.0.0.1:4173.
+3. On NixOS the firewall blocks inbound connections by default. When another machine cannot connect, open the port for the session (for example `sudo iptables -I nixos-fw -p tcp --dport 8080 -j ACCEPT`) or add it to `networking.firewall.allowedTCPPorts`.
+
+Play the published build, with nothing to install:
+
+- Release zip: each tagged release on the GitHub Releases page carries `sandsworn-<version>.zip`. Unzip it and serve the folder with any static file server, for example `python3 -m http.server --directory sandsworn-<version> 8080`. Opening `index.html` straight from disk does not work, because browsers refuse to start the simulation worker from a `file://` address.
+- GitHub Pages: the same build is published at `https://<owner>.github.io/sandsworn/`, where `<owner>` is the account or organisation that owns the repository. The page exists only after Pages has been enabled for the repository and a release has been published. All asset paths in the build are relative, so it works from that sub-path as well as from a server root.
+
+In the battle, press `H` for the controls overlay.
+
+## Releasing
+
+Pushing a tag such as `v0.1.0` runs `.github/workflows/release.yml`: it calls the CI workflow, builds with `make package`, attaches `sandsworn-<version>.zip` to a GitHub Release with generated notes, and deploys the same `dist` to GitHub Pages. The tag must equal `v` plus the `version` in `package.json`; otherwise packaging fails. Run the workflow by hand (`workflow_dispatch`) from `main` to redeploy Pages without creating a release. The zip is reproducible: the same `dist` always yields the same bytes. Third-party actions are referenced by major version tag, as in `ci.yml`.
 
 ## Project layout
 
