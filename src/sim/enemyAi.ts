@@ -3,6 +3,7 @@ import { EMPTY_AI_MEMORY, type AiMemory, type EnemyConfig } from "../ai/types";
 import type { GameData } from "../data/loader";
 import type { LevelDef } from "../data/schema";
 import { TICKS_PER_SECOND } from "../shared/tickRate";
+import { Outcome } from "./battle";
 import type { DefLookup } from "./defs";
 import { enemyConfigFor } from "./enemyAiConfig";
 import { buildAiSnapshot } from "./enemyAiSnapshot";
@@ -37,6 +38,7 @@ export function installEnemyAi(sim: Sim, defs: DefLookup, data: GameData, level:
   if (brains.length === 0) return;
   const glintFields = level.glintFields.map(({ x, y }) => ({ x, y }));
   sim.systems.push((world) => {
+    if (world.battle.outcome !== Outcome.Running) return;
     if (world.tick % AI_THINK_INTERVAL_TICKS !== 0) return;
     for (const brain of brains) {
       think(sim, brain, { world, defs, fog: sim.fog, glintFields, candidates: brain.candidates });
