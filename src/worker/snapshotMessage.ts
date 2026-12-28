@@ -1,4 +1,5 @@
 import type { SnapshotMessage } from "../game/protocol";
+import { buildHud } from "./hudRecord";
 import { ONE } from "../sim/fixed";
 import type { Sim } from "../sim/tick";
 import type { SimEvent } from "../sim/world";
@@ -49,7 +50,14 @@ export function buildSnapshot(
   const vis = view?.vis ?? new Uint8Array(0);
   const columns = [...Object.values(entities), vis];
   return {
-    message: { type: "snapshot", tick: snap.tick, entities, events: [...events], vis },
+    message: {
+      type: "snapshot",
+      tick: snap.tick,
+      entities,
+      events: [...events],
+      vis,
+      hud: buildHud(sim.world, player),
+    },
     transfer: columns.map((column) => column.buffer),
   };
 }

@@ -2,7 +2,7 @@ import type { GameData } from "../data/loader";
 import { resolveEnemyFaction } from "../data/enemyPlan";
 import type { FactionDef, LevelDef } from "../data/schema";
 import { createDefLookup, type DefLookup } from "./defs";
-import { canPlaceSlab } from "./placement";
+import { layStartingSlabs } from "./startingSlabs";
 import { trySpawnStructure } from "./structureSpawn";
 import { spawnLevelWyrms, type DefSource } from "./wyrmSpawn";
 import { createWorld, type Player, type World } from "./world";
@@ -11,8 +11,6 @@ export interface LevelInit {
   readonly seed: number;
   readonly factions: readonly string[];
 }
-
-type Slab = LevelDef["startingSlabs"][number];
 
 type YardEntry = NonNullable<ReturnType<DefLookup["structure"]>>;
 
@@ -23,12 +21,6 @@ interface YardSite {
 }
 
 const STARTS = 2;
-
-const SLAB_PROBLEMS = {
-  outOfBounds: "is off the map",
-  notRock: "is not on rock",
-  alreadySlab: "overlaps another slab",
-} as const;
 
 function playersFor(init: LevelInit, level: LevelDef): Player[] {
   return init.factions.map((factionId, id) => ({
@@ -58,20 +50,6 @@ function checkSeats(data: GameData, level: LevelDef, factions: readonly string[]
   const enemy = resolveEnemyFaction(level, factions[0], data.factions.keys());
   if (enemy !== factions[1]) {
     throw new Error(`level '${level.id}' enemy is '${enemy}' but seat 1 is '${factions[1]}'`);
-  }
-}
-
-function layTile(world: World, slab: Slab, x: number, y: number): void {
-  const verdict = canPlaceSlab(world.grid, x, y);
-  if (!verdict.ok) {
-    throw new Error(`starting slab ${slab.x},${slab.y} ${SLAB_PROBLEMS[verdict.reason]}`);
-  }
-  world.grid.setSlab(x, y, true);
-}
-
-function laySlab(world: World, slab: Slab): void {
-  for (let y = slab.y; y < slab.y + slab.h; y++) {
-    for (let x = slab.x; x < slab.x + slab.w; x++) layTile(world, slab, x, y);
   }
 }
 
@@ -113,7 +91,7 @@ export function createLevelWorld(data: GameData, level: LevelDef, init: LevelIni
     players: playersFor(init, level),
     tiles: map.tiles,
   });
-  for (const slab of level.startingSlabs) laySlab(world, slab);
+  layStartingSlabs(world.grid, level.startingSlabs);
   const source = { data, defs: createDefLookup(data) };
   spawnStartingYards(world, source, level);
   spawnLevelWyrms(world, level.wyrms, source);
