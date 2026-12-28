@@ -1,16 +1,11 @@
 import type { FactionDef, StructureDef } from "../data/schema";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
-import { EntityKind, type DefLookup } from "../sim/defs";
+import { EntityKind } from "../sim/defs";
 import type { ProductionItemView } from "../ui/productionMenu";
+import type { ProductionContext } from "./productionItems";
 import type { HudQueueEntry, HudRecord, SnapshotMessage } from "./protocol";
 
-export interface StructureContext {
-  readonly defs: DefLookup;
-  readonly faction: FactionDef;
-  readonly queueLimit: number;
-}
-
-function ownedStructureIds(context: StructureContext, snapshot: SnapshotMessage): Set<string> {
+function ownedStructureIds(context: ProductionContext, snapshot: SnapshotMessage): Set<string> {
   const { entities } = snapshot;
   const owned = new Set<string>();
   entities.id.forEach((_, row) => {
@@ -21,7 +16,7 @@ function ownedStructureIds(context: StructureContext, snapshot: SnapshotMessage)
   return owned;
 }
 
-function rosterStructures(context: StructureContext): StructureDef[] {
+function rosterStructures(context: ProductionContext): StructureDef[] {
   return context.faction.structures.flatMap((id) => context.defs.structure(id)?.def ?? []);
 }
 
@@ -30,7 +25,7 @@ function structureEntries(hud: HudRecord): HudQueueEntry[] {
 }
 
 function queuedCopies(
-  context: StructureContext,
+  context: ProductionContext,
   hud: HudRecord,
   structure: StructureDef,
 ): HudQueueEntry[] {
@@ -39,7 +34,7 @@ function queuedCopies(
 }
 
 function missingPrerequisites(
-  context: StructureContext,
+  context: ProductionContext,
   structure: StructureDef,
   owned: ReadonlySet<string>,
 ): string[] {
@@ -49,7 +44,7 @@ function missingPrerequisites(
 }
 
 function refusal(
-  context: StructureContext,
+  context: ProductionContext,
   hud: HudRecord,
   owned: ReadonlySet<string>,
   structure: StructureDef,
@@ -62,7 +57,7 @@ function refusal(
 }
 
 function itemFor(
-  context: StructureContext,
+  context: ProductionContext,
   hud: HudRecord,
   owned: ReadonlySet<string>,
   structure: StructureDef,
@@ -83,12 +78,12 @@ function itemFor(
   return reason === undefined ? withProgress : { ...withProgress, reason };
 }
 
-function isAllowed(context: StructureContext, structure: StructureDef): boolean {
+function isAllowed(context: ProductionContext, structure: StructureDef): boolean {
   return structure.factionOnly === undefined || structure.factionOnly === context.faction.id;
 }
 
 export function structureItems(
-  context: StructureContext,
+  context: ProductionContext,
   hud: HudRecord,
   snapshot: SnapshotMessage,
 ): ProductionItemView[] {
@@ -99,7 +94,7 @@ export function structureItems(
 }
 
 export function readyStructure(
-  context: StructureContext,
+  context: ProductionContext,
   hud: HudRecord,
   structureId: string,
 ): boolean {
@@ -108,7 +103,7 @@ export function readyStructure(
 }
 
 export function structureFootprint(
-  context: StructureContext,
+  context: ProductionContext,
   structureId: string,
 ): StructureDef["footprint"] | undefined {
   return context.defs.structure(structureId)?.def.footprint;

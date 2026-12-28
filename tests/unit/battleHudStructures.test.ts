@@ -113,6 +113,51 @@ describe("battle hud structure menu", () => {
     expect(placement.ghost).toHaveLength(4);
   });
 
+  it("leaves placement when the finished structure disappears from the queue", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ queue: [queueEntry("power", 3, 1, true)] });
+    structureButton(root, "Power Plant")?.click();
+    expect(placement.state.kind).toBe("placingStructure");
+    deliver({ queue: [] });
+    expect(placement.state.kind).toBe("idle");
+  });
+
+  it("keeps placing while the finished structure is still queued", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ queue: [queueEntry("power", 3, 1, true)] });
+    structureButton(root, "Power Plant")?.click();
+    deliver({ queue: [queueEntry("power", 3, 1, true)] });
+    expect(placement.state.kind).toBe("placingStructure");
+  });
+
+  it("re-enters placement when the sim rejects the tile and the item stays ready", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    const queue = [queueEntry("power", 3, 1, true)];
+    deliver({ queue });
+    structureButton(root, "Power Plant")?.click();
+    placement.hover(2, 2, { width: 9, height: 9, isValid: () => true });
+    placement.confirm({ width: 9, height: 9, isValid: () => true });
+    expect(placement.state.kind).toBe("idle");
+    deliver({ queue }, { events: [{ type: "commandRejected", reason: "invalidTile", player: 0 }] });
+    expect(root.querySelector<HTMLElement>(".ui-hud-notice")?.textContent).toBe("Invalid tile");
+    expect(structureButton(root, "Power Plant")?.textContent).toContain("Ready");
+    expect(placement.state).toEqual({ kind: "placingStructure", structureId: "power" });
+  });
+
+  it("does not re-enter placement after the player cancelled", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    const queue = [queueEntry("power", 3, 1, true)];
+    deliver({ queue });
+    structureButton(root, "Power Plant")?.click();
+    placement.cancel();
+    deliver({ queue }, { events: [{ type: "commandRejected", reason: "invalidTile", player: 0 }] });
+    expect(placement.state.kind).toBe("idle");
+  });
+
   it("shows a rejected placement through the shared notice", () => {
     const { root, stop, deliver } = setup();
     stopAll = stop;

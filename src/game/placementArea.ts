@@ -35,18 +35,36 @@ function claim(grid: Grid, tiles: Set<number>, body: Footprint): void {
 
 const ONE_TILE: Size = { w: 1, h: 1 };
 
-function bodySize(view: OccupancyView, row: number): Size | undefined {
+function isFlierRow(view: OccupancyView, row: number): boolean {
   const { def, kind } = view.snapshot.entities;
+  const unit = view.unitDefOf(def[row], kind[row]);
+  return unit !== undefined && isFlierClass(unit.class);
+}
+
+function flierSpots(view: OccupancyView): Set<string> {
+  const { x, y, id } = view.snapshot.entities;
+  const spots = new Set<string>();
+  id.forEach((_, row) => {
+    if (isFlierRow(view, row)) spots.add(`${String(x[row])},${String(y[row])}`);
+  });
+  return spots;
+}
+
+function groundSize(view: OccupancyView, row: number, flying: Set<string>): Size | undefined {
+  const { def, kind, x, y } = view.snapshot.entities;
   if (kind[row] === EntityKind.structure) return view.shapeOf(def[row], kind[row]).footprint;
   const unit = view.unitDefOf(def[row], kind[row]);
-  return unit && !isFlierClass(unit.class) ? ONE_TILE : undefined;
+  if (!unit || isFlierClass(unit.class)) return undefined;
+  const carried = flying.has(`${String(x[row])},${String(y[row])}`);
+  return carried ? undefined : ONE_TILE;
 }
 
 function occupiedTiles(grid: Grid, view: OccupancyView): Set<number> {
   const tiles = new Set<number>();
   const { x, y } = view.snapshot.entities;
+  const flying = flierSpots(view);
   view.snapshot.entities.id.forEach((_, row) => {
-    const size = bodySize(view, row);
+    const size = groundSize(view, row, flying);
     if (size) claim(grid, tiles, { x: Math.floor(x[row]), y: Math.floor(y[row]), ...size });
   });
   return tiles;

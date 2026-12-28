@@ -24,6 +24,7 @@ export interface BattleInputPorts {
   targetAt(point: PixelPoint): ClickTarget | null;
   submit(commands: readonly UnitCommand[]): void;
   readonly placement?: PlacementPorts;
+  readonly overlayOpen?: () => boolean;
 }
 
 export interface BattleInput {
@@ -31,7 +32,8 @@ export interface BattleInput {
   dispose: Dispose;
 }
 
-function cancelPlacement(placement: PlacementPorts | undefined): void {
+function cancelPlacement({ placement, overlayOpen }: BattleInputPorts): void {
+  if (overlayOpen?.() === true) return;
   if (placement?.active() === true) placement.cancel();
 }
 
@@ -76,7 +78,7 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
       [
         DISMISS_KEY,
         () => {
-          cancelPlacement(ports.placement);
+          cancelPlacement(ports);
         },
       ],
     ]),

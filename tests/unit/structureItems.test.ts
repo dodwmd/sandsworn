@@ -2,12 +2,8 @@ import { describe, expect, it } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import type { HudQueueEntry, HudRecord } from "../../src/game/protocol";
-import {
-  readyStructure,
-  structureFootprint,
-  structureItems,
-  type StructureContext,
-} from "../../src/game/structureItems";
+import { readyStructure, structureFootprint, structureItems } from "../../src/game/structureItems";
+import type { ProductionContext } from "../../src/game/productionItems";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { requireFaction } from "./support/shippedData";
 import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
@@ -17,7 +13,7 @@ const defs = createDefLookup(data);
 const QUEUE_LIMIT = 3;
 const STRUCTURE_PRODUCER = 4294967295;
 
-function contextFor(factionId: string): StructureContext {
+function contextFor(factionId: string): ProductionContext {
   return { defs, faction: requireFaction(data, factionId), queueLimit: QUEUE_LIMIT };
 }
 

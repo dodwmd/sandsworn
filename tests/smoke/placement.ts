@@ -19,10 +19,12 @@ const READ_STATE = `(() => {
     powerDisabled: power ? power.disabled : null,
   };
 })()`;
-const CLICK_POWER = `(() => {
+const POWER_BUTTON_CENTRE = `(() => {
   const panel = document.querySelector('#ui section[aria-label="Structures"]');
   const button = [...panel.querySelectorAll("button")].find((b) => b.textContent.startsWith(${JSON.stringify(BUTTON_TEXT)}));
-  button.click();
+  button.scrollIntoView({ block: "nearest" });
+  const box = button.getBoundingClientRect();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 })()`;
 
 interface PanelState {
@@ -43,6 +45,14 @@ async function evaluate<T>(page: Cdp, expression: string): Promise<T | undefined
 
 const readPanel = (page: Cdp): Promise<PanelState | null | undefined> =>
   evaluate<PanelState | null>(page, READ_STATE);
+
+async function pressPowerButton(page: Cdp): Promise<void> {
+  const at = await evaluate<Point>(page, POWER_BUTTON_CENTRE);
+  if (!at) throw new Error("the Power Plant button has no position");
+  await mouse(page, "mousePressed", at, { button: "left", clickCount: 1 });
+  await mouse(page, "mouseReleased", at, { button: "left", clickCount: 1 });
+  await sleep(SETTLE_MS);
+}
 
 async function waitForReady(page: Cdp): Promise<boolean> {
   for (let waited = 0; waited < BUILD_WAIT_MS; waited += POLL_MS) {
@@ -96,9 +106,9 @@ export async function placementProblems(page: Cdp): Promise<string[]> {
   if (listed.powerText === null || listed.powerDisabled === true) {
     return ["the Power Plant cannot be queued at battle start"];
   }
-  await evaluate(page, CLICK_POWER);
+  await pressPowerButton(page);
   if (!(await waitForReady(page))) return ["the queued Power Plant never became ready to place"];
-  await evaluate(page, CLICK_POWER);
+  await pressPowerButton(page);
   return (await placeSomewhereOnTheSlab(page))
     ? []
     : ["no click on the slab placed the Power Plant from its ghost"];

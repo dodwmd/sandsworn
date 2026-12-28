@@ -58,3 +58,14 @@ export function createRejectNotice(player: number): RejectNotice {
     },
   };
 }
+
+export function wasRejected(
+  snapshot: SnapshotMessage,
+  player: number,
+  reason: RejectReason,
+): boolean {
+  return snapshot.events.some(
+    (event) =>
+      event.type === "commandRejected" && event.player === player && event.reason === reason,
+  );
+}

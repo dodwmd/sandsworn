@@ -12,6 +12,7 @@ export interface PointerHandlers {
   select(rect: ScreenRect, modifiers: PickModifiers): void;
   order(point: PixelPoint): void;
   hover?(point: PixelPoint): void;
+  release?(point: PixelPoint): void;
 }
 
 const PRIMARY_BUTTON = 0;
@@ -43,9 +44,11 @@ export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers
   };
   const onUp = (event: MouseEvent): void => {
     if (!origin || event.button !== PRIMARY_BUTTON) return;
-    const rect = rectBetween(origin, localPoint(canvas, event));
+    const at = localPoint(canvas, event);
+    const rect = rectBetween(origin, at);
     cancel();
     handlers.select(rect, { shift: event.shiftKey, ctrl: event.ctrlKey });
+    handlers.release?.(at);
   };
   const onHover = (event: MouseEvent): void => {
     handlers.hover?.(localPoint(canvas, event));

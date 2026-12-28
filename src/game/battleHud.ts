@@ -5,7 +5,7 @@ import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu } from "../ui/productionMenu";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
-import { createRejectNotice } from "./rejectNotice";
+import { createRejectNotice, wasRejected } from "./rejectNotice";
 import { readyStructure, structureFootprint, structureItems } from "./structureItems";
 import type { SimClient } from "./simClient";
 
@@ -44,6 +44,24 @@ function pickStructure(
   context.submit([{ type: "queueStructure", player: LOCAL_PLAYER, structureId }]);
 }
 
+function keepPlacementHonest(context: BattleHudContext, snapshot: SnapshotMessage): void {
+  const { placement } = context;
+  const { state, lastPlaced } = placement;
+  if (
+    state.kind === "placingStructure" &&
+    !readyStructure(context, snapshot.hud, state.structureId)
+  ) {
+    placement.cancel();
+    return;
+  }
+  const refused = wasRejected(snapshot, LOCAL_PLAYER, "invalidTile");
+  if (!refused || state.kind !== "idle") return;
+  const footprint = lastPlaced === undefined ? undefined : structureFootprint(context, lastPlaced);
+  if (lastPlaced !== undefined && footprint && readyStructure(context, snapshot.hud, lastPlaced)) {
+    placement.enterStructure(lastPlaced, footprint);
+  }
+}
+
 export function mountBattleHud(
   root: HTMLElement,
   source: HudSource,
@@ -74,6 +92,7 @@ export function mountBattleHud(
   };
   const unsubscribeSnapshot = source.onSnapshot((snapshot) => {
     latest = snapshot;
+    keepPlacementHonest(context, snapshot);
     menu.update(productionItems(context, snapshot.hud, snapshot));
     structures.update(structureItems(context, snapshot.hud, snapshot));
     panel.notify(notice.observe(snapshot));

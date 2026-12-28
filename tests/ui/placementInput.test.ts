@@ -11,15 +11,18 @@ describe("pointer hover", () => {
   let canvas: HTMLCanvasElement;
   let dispose: () => void;
   const hover = vi.fn();
+  const release = vi.fn();
+  const select = vi.fn();
 
   beforeEach(() => {
     vi.resetAllMocks();
     canvas = createCanvas();
     dispose = bindCanvasPointer(canvas, {
       preview: vi.fn(),
-      select: vi.fn(),
+      select,
       order: vi.fn(),
       hover,
+      release,
     });
   });
 
@@ -33,6 +36,13 @@ describe("pointer hover", () => {
     expect(hover).toHaveBeenCalledExactlyOnceWith({ sx: 40, sy: 55 });
   });
 
+  it("reports the release point after the selection on a left button release", () => {
+    mouse(canvas, "mousedown", [10, 20]);
+    mouse(window, "mouseup", [60, 70]);
+    expect(release).toHaveBeenCalledExactlyOnceWith({ sx: 60, sy: 70 });
+    expect(select.mock.invocationCallOrder[0]).toBeLessThan(release.mock.invocationCallOrder[0]);
+  });
+
   it("stops reporting after dispose", () => {
     dispose();
     mouse(canvas, "mousemove", [40, 55]);
@@ -41,7 +51,13 @@ describe("pointer hover", () => {
 });
 
 describe("routePlacement", () => {
-  const base = { preview: vi.fn(), select: vi.fn(), order: vi.fn(), hover: vi.fn() };
+  const base = {
+    preview: vi.fn(),
+    select: vi.fn(),
+    order: vi.fn(),
+    hover: vi.fn(),
+    release: vi.fn(),
+  };
   let busy = false;
   const placement: PlacementPorts = {
     active: () => busy,
@@ -63,6 +79,8 @@ describe("routePlacement", () => {
     routed.select(rect, mods);
     routed.order({ sx: 5, sy: 6 });
     routed.hover?.({ sx: 7, sy: 8 });
+    routed.release?.({ sx: 9, sy: 9 });
+    expect(base.release).toHaveBeenCalledWith({ sx: 9, sy: 9 });
     expect(base.preview).toHaveBeenCalledWith(rect);
     expect(base.select).toHaveBeenCalledWith(rect, mods);
     expect(base.order).toHaveBeenCalledWith({ sx: 5, sy: 6 });
@@ -75,8 +93,9 @@ describe("routePlacement", () => {
     busy = true;
     const routed = routePlacement(base, placement);
     routed.select(rect, mods);
+    routed.release?.({ sx: 3, sy: 4 });
     routed.order({ sx: 5, sy: 6 });
-    expect(placement.confirm).toHaveBeenCalledOnce();
+    expect(placement.confirm).toHaveBeenCalledExactlyOnceWith({ sx: 3, sy: 4 });
     expect(placement.cancel).toHaveBeenCalledOnce();
     expect(base.select).not.toHaveBeenCalled();
     expect(base.order).not.toHaveBeenCalled();
@@ -96,6 +115,7 @@ describe("battle input with placement", () => {
   let canvas: HTMLCanvasElement;
   let input: BattleInput;
   let busy: boolean;
+  let overlayOpen = false;
   const submit = vi.fn();
   const placement: PlacementPorts = {
     active: () => busy,
@@ -119,6 +139,7 @@ describe("battle input with placement", () => {
       targetAt: () => ({ kind: "ground", x: 1, y: 1 }),
       submit,
       placement,
+      overlayOpen: () => overlayOpen,
     });
   });
 
@@ -130,7 +151,7 @@ describe("battle input with placement", () => {
   it("a left click on the canvas confirms the placement and keeps the selection", () => {
     mouse(canvas, "mousedown", [130, 80]);
     mouse(window, "mouseup", [130, 80]);
-    expect(placement.confirm).toHaveBeenCalledOnce();
+    expect(placement.confirm).toHaveBeenCalledExactlyOnceWith({ sx: 130, sy: 80 });
     expect(input.selection()).toEqual([]);
   });
 
@@ -148,6 +169,15 @@ describe("battle input with placement", () => {
   it("moving over the canvas hovers the ghost", () => {
     mouse(canvas, "mousemove", [20, 30]);
     expect(placement.hover).toHaveBeenCalledExactlyOnceWith({ sx: 20, sy: 30 });
+  });
+
+  it("leaves Escape to the open help overlay and cancels on the next press", () => {
+    overlayOpen = true;
+    press("Escape");
+    expect(placement.cancel).not.toHaveBeenCalled();
+    overlayOpen = false;
+    press("Escape");
+    expect(placement.cancel).toHaveBeenCalledOnce();
   });
 
   it("leaves Escape alone when no placement is active", () => {

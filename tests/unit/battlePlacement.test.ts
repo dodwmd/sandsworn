@@ -6,7 +6,7 @@ import { createBattleHost, type BattleHost } from "../../src/game/battleHost";
 import type { ClientMessage, HudRecord } from "../../src/game/protocol";
 import { createProjector } from "../../src/render/scenePicking";
 import { EntityKind } from "../../src/sim/defs";
-import { mouse, press, sizedElement } from "../ui/support/pointerFixture";
+import { mouse, press, sizedElement, typeKey } from "../ui/support/pointerFixture";
 import { putImageData, stubCanvasContext } from "./support/controlsHooks";
 import { defIndexOf } from "./support/defIndex";
 import { engineHarness } from "./support/engineHarness";
@@ -156,6 +156,40 @@ describe("placing a finished structure through the battle host", () => {
     mouse(canvas, "contextmenu", overCell(ON_SLAB), { button: 2 });
     step();
     expect(ghostCount("ghost-valid")).toBe(0);
+    expect(placeCommands()).toEqual([]);
+  });
+
+  it("lets Escape close the help overlay first and cancels placement on the next press", () => {
+    chooseReadyPower();
+    mouse(canvas, "mousemove", overCell(ON_SLAB));
+    typeKey("h");
+    typeKey("Escape", "Escape");
+    step();
+    expect(ghostCount("ghost-valid")).toBe(1);
+    typeKey("Escape", "Escape");
+    step();
+    expect(ghostCount("ghost-valid")).toBe(0);
+  });
+
+  it("drops the ghost and ignores clicks when an outcome ends the battle", () => {
+    onOutcome.mockImplementation(() => {
+      host.end();
+    });
+    chooseReadyPower();
+    mouse(canvas, "mousemove", overCell(ON_SLAB));
+    step();
+    const [scene] = harness.engine.scenes;
+    const click = overCell(ON_SLAB);
+    transport.deliver({
+      ...snapshotOfRows(2, []),
+      events: [{ type: "victory", player: 0 }],
+      hud: readyPower,
+    });
+    expect(onOutcome).toHaveBeenCalledWith("victory");
+    expect(scene.getMeshByName("ghost-valid")).toBeNull();
+    expect(root.querySelector(".ui-structures")).toBeNull();
+    mouse(canvas, "mousedown", click);
+    mouse(window, "mouseup", click);
     expect(placeCommands()).toEqual([]);
   });
 

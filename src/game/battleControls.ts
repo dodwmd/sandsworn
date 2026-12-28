@@ -67,6 +67,10 @@ function targetAt(deps: ControlsDeps, pixel: PixelPoint): ClickTarget | null {
   return (view && structureTargetAt(view, cell)) ?? groundTargetAt(deps.level, cell);
 }
 
+function helpIsOpen(root: HTMLElement): boolean {
+  return root.querySelector<HTMLElement>('[role="dialog"]')?.hidden === false;
+}
+
 function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispose: Dispose } {
   const ghost = createGhostLayer(deps.game.scene);
   const control = createPlacementControl({
@@ -113,6 +117,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       deps.commands.submit(commands);
     },
     placement: placement.control,
+    overlayOpen: () => helpIsOpen(deps.root),
   });
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   return {
