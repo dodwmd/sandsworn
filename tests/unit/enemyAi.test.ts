@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiMemory, AiPlan } from "../../src/ai/types";
 import type * as EnemyModule from "../../src/ai/enemy";
 import { EMPTY_AI_MEMORY } from "../../src/ai/types";
+import { Outcome } from "../../src/sim/battle";
 import { AI_THINK_INTERVAL_TICKS } from "../../src/sim/enemyAi";
 import { installGameSystems } from "../../src/sim/gameSystems";
 import { Sim } from "../../src/sim/tick";
@@ -65,6 +66,18 @@ describe("enemy AI cadence", () => {
     expect(planned[1].memory).toBe(planned[0].plan.memory);
   });
 
+  it.each([
+    ["a victory", Outcome.Victory],
+    ["a defeat", Outcome.Defeat],
+  ])("stops thinking once the battle ends in %s", (_name, outcome) => {
+    const sim = aiSim();
+    stepTo(sim, AI_THINK_INTERVAL_TICKS + 1);
+    const before = planned.length;
+    sim.world.battle.outcome = outcome;
+    stepTo(sim, 4 * AI_THINK_INTERVAL_TICKS + 1);
+    expect(planned).toHaveLength(before);
+  });
+
   it("does not think for a world without an AI seat", () => {
     const players = [
       { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
@@ -111,8 +124,8 @@ describe("enemy AI commands", () => {
 });
 
 describe("enemy AI installation", () => {
-  it("adds one system for the AI seat on top of the seven game systems", () => {
-    expect(aiSim().systems).toHaveLength(8);
+  it("adds one system for the AI seat on top of the nine game systems", () => {
+    expect(aiSim().systems).toHaveLength(10);
   });
 });
 
