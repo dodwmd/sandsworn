@@ -12,6 +12,7 @@ import {
   type CameraBounds,
   type CameraState,
 } from "./cameraMath";
+import { PAN_KEYS, ROTATE_KEYS } from "./cameraKeys";
 import {
   NO_PAN,
   createDragTracker,
@@ -51,22 +52,6 @@ export function createRtsCamera(scene: Scene, bounds: CameraBounds): RtsCamera {
   syncCamera(rts);
   return rts;
 }
-
-const PAN_KEYS = new Map<string, PanInput>([
-  ["KeyW", { right: 0, forward: 1 }],
-  ["ArrowUp", { right: 0, forward: 1 }],
-  ["KeyS", { right: 0, forward: -1 }],
-  ["ArrowDown", { right: 0, forward: -1 }],
-  ["KeyD", { right: 1, forward: 0 }],
-  ["ArrowRight", { right: 1, forward: 0 }],
-  ["KeyA", { right: -1, forward: 0 }],
-  ["ArrowLeft", { right: -1, forward: 0 }],
-]);
-
-const ROTATE_KEYS = new Map([
-  ["KeyQ", -1],
-  ["KeyE", 1],
-]);
 
 export function panDirection(held: ReadonlySet<string>): PanInput {
   let right = 0;

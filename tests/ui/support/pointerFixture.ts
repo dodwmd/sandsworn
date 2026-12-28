@@ -40,6 +40,22 @@ export function mouse(
   return event;
 }
 
+export function typeKey(
+  key: string,
+  code = "Unidentified",
+  options: KeyboardEventInit = {},
+): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", {
+    key,
+    code,
+    bubbles: true,
+    cancelable: true,
+    ...options,
+  });
+  window.dispatchEvent(event);
+  return event;
+}
+
 export function press(code: string, options: KeyboardEventInit = {}): KeyboardEvent {
   const event = new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true, ...options });
   window.dispatchEvent(event);

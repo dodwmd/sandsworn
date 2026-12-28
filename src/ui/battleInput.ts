@@ -1,4 +1,5 @@
 import { boxSelect, type ScreenPoint } from "../render/picking";
+import { STOP_KEY } from "./bindings";
 import { bindCanvasPointer, type PixelPoint } from "./canvasPointer";
 import {
   contextOrder,
@@ -27,8 +28,6 @@ export interface BattleInput {
   selection(): readonly number[];
   dispose: Dispose;
 }
-
-const STOP_KEY = "KeyX";
 
 export function bindBattleInput(ports: BattleInputPorts): BattleInput {
   let selected: number[] = [];
