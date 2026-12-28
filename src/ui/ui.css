@@ -316,3 +316,101 @@
   max-height: 100vh;
   overflow-y: auto;
 }
+
+.ui-hud {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.ui-hud-queue {
+  padding: 0;
+  list-style: none;
+}
+
+.ui-hud-entry {
+  align-items: center;
+  min-height: 2rem;
+}
+
+.ui-hud-entry-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-hud-cancel {
+  flex: none;
+  min-width: 2rem;
+  min-height: 2rem;
+}
+
+.ui-production {
+  flex: 1 1 auto;
+  gap: 0.2rem;
+  scrollbar-width: thin;
+}
+
+.ui-production[data-more-below],
+.ui-help-body[data-more-below] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+}
+
+.ui-production[data-more-above],
+.ui-help-body[data-more-above] {
+  mask-image: linear-gradient(to top, #000 calc(100% - 2rem), transparent);
+}
+
+.ui-production[data-more-above][data-more-below],
+.ui-help-body[data-more-above][data-more-below] {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 2rem,
+    #000 calc(100% - 2rem),
+    transparent
+  );
+}
+
+.ui-production-item {
+  padding: 0.25rem 0.5rem;
+}
+
+.ui-help {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ui-help-title {
+  flex: none;
+}
+
+.ui-help-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ui-help-close {
+  flex: none;
+  align-self: flex-end;
+}
+
+.ui-help[hidden] {
+  display: none;
+}
+
+.ui-factions {
+  flex-flow: row wrap;
+  align-items: stretch;
+  align-content: flex-start;
+  justify-content: center;
+}
+
+.ui-factions > .ui-title {
+  flex: 1 0 100%;
+  text-align: center;
+}
+
+.ui-factions > .ui-card {
+  flex: 0 1 28rem;
+}

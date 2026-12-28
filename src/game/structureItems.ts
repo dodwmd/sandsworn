@@ -51,6 +51,7 @@ function refusal(
 ): string | undefined {
   const missing = missingPrerequisites(context, structure, owned);
   if (missing.length > 0) return `Needs ${missing.join(" and ")}`;
+  if (queuedCopies(context, hud, structure).length > 0) return "Already queued";
   if (structureEntries(hud).length >= context.queueLimit) return "Queue full";
   if (hud.supplies - hud.committed < structure.cost) return "Not enough glint";
   return undefined;

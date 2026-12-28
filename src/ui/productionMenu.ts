@@ -1,5 +1,6 @@
 import { element, setHidden, setText, type Dispose } from "./dom";
 import { percentText } from "./percent";
+import { attachScrollCue } from "./scrollCue";
 import { syncKeyedRows, type RowSpec } from "./keyedRows";
 
 export interface ProductionItemView {
@@ -26,7 +27,7 @@ interface ItemRow {
 }
 
 function statusText(item: ProductionItemView): string {
-  if (item.ready === true) return "Ready";
+  if (item.ready === true) return "Ready: click to place";
   if (item.queued === 0) return "";
   return `x${String(item.queued)} ${percentText(item.progress ?? 0)}`;
 }
@@ -87,12 +88,15 @@ export function mountProductionMenu(
     nodeOf: (row) => row.button,
   };
   root.append(panel);
+  const cue = attachScrollCue(panel);
   return {
     update(items) {
       setHidden(panel, false);
       syncKeyedRows(panel, rows, items, spec);
+      cue.refresh();
     },
     dispose() {
+      cue.dispose();
       panel.remove();
     },
   };

@@ -84,6 +84,29 @@ describe("battle hud structure menu", () => {
     expect(placement.state.kind).toBe("idle");
   });
 
+  it("disables a structure that is still building so a second click cannot stack it", () => {
+    const { root, submit, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ queue: [queueEntry("power", 3, 0.4, false)] });
+    const power = structureButton(root, "Power Plant");
+    expect(power?.disabled).toBe(true);
+    expect(power?.textContent).toContain("Already queued");
+    power?.click();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("keeps a finished structure enabled and only places it", () => {
+    const { root, submit, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ queue: [queueEntry("power", 3, 1, true)] });
+    const power = structureButton(root, "Power Plant");
+    expect(power?.disabled).toBe(false);
+    expect(power?.textContent).toContain("Ready: click to place");
+    power?.click();
+    power?.click();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it("disables a structure whose prerequisite is missing and shows why", () => {
     const { root, submit, stop, deliver } = setup();
     stopAll = stop;

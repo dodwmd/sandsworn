@@ -41,6 +41,14 @@ describe("help overlay", () => {
     expect(dialog().querySelectorAll("dd")).toHaveLength(count);
   });
 
+  it("keeps the heading and Close outside the scrolling body", () => {
+    const body = found(".ui-help-body");
+    expect(body.querySelectorAll("section")).toHaveLength(CONTROL_GUIDE.length);
+    expect(body.contains(closeButton())).toBe(false);
+    expect(body.contains(found("h2"))).toBe(false);
+    expect(closeButton().parentElement).toBe(dialog());
+  });
+
   it("links the dialog, its heading and the toggle for assistive tech", () => {
     const heading = found("h2");
     expect(heading.id).not.toBe("");

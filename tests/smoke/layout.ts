@@ -22,17 +22,25 @@ const PROBE_LAYOUT = `(() => {
     const b = outer.getBoundingClientRect();
     return a.top >= b.top && a.bottom <= b.bottom && a.left >= b.left && a.right <= b.right;
   };
+  const overflowWithoutCue = menus.filter(
+    (panel) => panel.scrollHeight > panel.clientHeight + 1 && !panel.hasAttribute("data-more-below"),
+  ).length;
   const wasHidden = queue.hidden;
   queue.hidden = false;
   const cancels = [];
+  const labels = [];
   for (let n = 0; n < ${String(FULL_QUEUE)}; n++) {
     const row = document.createElement("li");
     row.className = "ui-hud-entry";
     const cancel = document.createElement("button");
     cancel.className = "ui-hud-cancel";
-    row.append(document.createTextNode("Probe"), cancel);
+    const label = document.createElement("span");
+    label.className = "ui-hud-entry-label";
+    label.textContent = "Glint Harvester 100%";
+    row.append(label, cancel);
     queue.append(row);
     cancels.push(cancel);
+    labels.push(label);
   }
   const canvas = document.querySelector("#game");
   const items = menus.flatMap((panel) => [...panel.querySelectorAll(".ui-production-item")]);
@@ -58,6 +66,23 @@ const PROBE_LAYOUT = `(() => {
       structures: { x: structuresBox.left + 3, y: structuresBox.top + structuresBox.height / 2 },
     };
   };
+  const queueRows = [...queue.children];
+  const hudScrolls = hud.scrollHeight > hud.clientHeight;
+  const rowsOutsideHud = queueRows.filter((row) => !inside(row, hud)).length;
+  const clippedLabels = labels.filter((node) => node.scrollWidth > node.clientWidth).length;
+  const smallCancels = cancels.filter((node) => {
+    const box = node.getBoundingClientRect();
+    return box.width < 1.75 * rem || box.height < 1.75 * rem;
+  }).length;
+  const help = document.querySelector(".ui-help");
+  const helpWasHidden = help ? help.hidden : true;
+  if (help) help.hidden = false;
+  const helpClose = help ? help.querySelector(".ui-help-close") : null;
+  const closeBox = helpClose ? helpClose.getBoundingClientRect() : null;
+  const helpCloseOutside =
+    !closeBox || closeBox.top < 0 || closeBox.bottom > innerHeight || closeBox.right > innerWidth;
+  const helpCloseCovered = helpClose ? !topmost(helpClose) : true;
+  if (help) help.hidden = helpWasHidden;
   const reaches = (point) => document.elementFromPoint(point.x, point.y) === canvas;
   const crowded = spots();
   const result = {
@@ -67,6 +92,13 @@ const PROBE_LAYOUT = `(() => {
     coveredCancels: cancels.filter((node) => !topmost(node)).length,
     coveredItems: items.filter((node) => !topmost(node)).length,
     items: items.length,
+    overflowWithoutCue,
+    hudScrolls,
+    rowsOutsideHud,
+    clippedLabels,
+    smallCancels,
+    helpCloseOutside,
+    helpCloseCovered,
     outsideColumn: [hud, ...menus].filter((node) => !inside(node, side)).length,
     columnTooLow: sideBox.bottom > innerHeight - 4 * rem,
     toggleCovered: !topmost(toggle),
@@ -98,6 +130,13 @@ interface Probe {
   coveredCancels: number;
   coveredItems: number;
   items: number;
+  overflowWithoutCue: number;
+  hudScrolls: boolean;
+  rowsOutsideHud: number;
+  clippedLabels: number;
+  smallCancels: number;
+  helpCloseOutside: boolean;
+  helpCloseCovered: boolean;
   itemsOutsideMenu: number;
   gapPoint: Point;
   belowPoint: Point;
@@ -115,6 +154,13 @@ interface Probe {
 function problemsOf(probe: Probe): string[] {
   const found: [boolean, string][] = [
     [probe.coveredCancels > 0, `${String(probe.coveredCancels)} cancel buttons are covered`],
+    [probe.overflowWithoutCue > 0, "a scrolling menu shows no more-below cue at rest"],
+    [probe.hudScrolls, "the crowded HUD queue scrolls instead of growing"],
+    [probe.rowsOutsideHud > 0, `${String(probe.rowsOutsideHud)} queue rows spill out of the HUD`],
+    [probe.clippedLabels > 0, `${String(probe.clippedLabels)} queue labels are clipped`],
+    [probe.smallCancels > 0, `${String(probe.smallCancels)} cancel buttons are too small to hit`],
+    [probe.helpCloseOutside, "the help Close button is outside the viewport"],
+    [probe.helpCloseCovered, "the help Close button is covered"],
     [probe.items === 0, "the production menu lists no units"],
     [probe.coveredItems > 0, `${String(probe.coveredItems)} production buttons are covered`],
     [
@@ -141,6 +187,12 @@ interface Point {
   x: number;
   y: number;
 }
+
+const NEXT_FRAMES = `new Promise((done) => {
+  requestAnimationFrame(() => {
+    requestAnimationFrame(done);
+  });
+})`;
 
 const VIEWPORTS = [
   { width: 1280, height: 720 },
@@ -209,6 +261,7 @@ async function resize(page: Cdp, width: number, height: number): Promise<void> {
     deviceScaleFactor: 1,
     mobile: false,
   });
+  await page.send("Runtime.evaluate", { expression: NEXT_FRAMES, awaitPromise: true });
 }
 
 export async function layoutProblems(page: Cdp): Promise<string[]> {
