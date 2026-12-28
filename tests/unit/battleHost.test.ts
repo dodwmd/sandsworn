@@ -173,6 +173,25 @@ describe("createBattleHost", () => {
     expect(harness.engine.scenes).toHaveLength(0);
   });
 
+  it("rejects a house the data does not know and closes the worker", () => {
+    const level = data.levels.get("level-01");
+    if (!level) throw new Error("level-01 missing from shipped data");
+    const fixedEnemy = { ...level, enemy: { ...level.enemy, faction: "tessarine" } };
+    const workers = transportFactory();
+    const host = createBattleHost({
+      engine: harness.engine,
+      canvas: document.createElement("canvas"),
+      root: document.createElement("div"),
+      data: { ...data, levels: new Map([["level-01", fixedEnemy]]) },
+      createTransport: () => workers.create(),
+      onError: vi.fn(),
+    });
+    expect(() => {
+      host.start("level-01", "no-such-house");
+    }).toThrow("unknown faction no-such-house");
+    expect(workers.created[0].closed).toBe(1);
+  });
+
   it("closes the worker when init cannot be sent", () => {
     const workers = transportFactory();
     const host = createBattleHost({

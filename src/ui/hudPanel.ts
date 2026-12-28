@@ -19,6 +19,7 @@ export interface HudView {
 
 export interface HudPanel {
   update(view: HudView): void;
+  notify(message: string): void;
   dispose: Dispose;
 }
 
@@ -29,16 +30,39 @@ function queueText(entry: HudQueueView): string {
   return `${entry.name} ${String(Math.floor(entry.progress * PERCENT))}%`;
 }
 
-const queueRows: RowSpec<number, HudQueueView, HTMLElement> = {
-  keyOf: (entry) => entry.id,
-  create: () => element("li", "ui-hud-entry"),
-  update: (row, entry) => {
-    setText(row, queueText(entry));
-  },
-  nodeOf: (row) => row,
-};
+interface QueueRow {
+  readonly item: HTMLLIElement;
+  readonly label: HTMLSpanElement;
+  readonly cancel: HTMLButtonElement;
+}
 
-export function mountHudPanel(root: HTMLElement): HudPanel {
+function createQueueRow(entry: HudQueueView, onCancel: (id: number) => void): QueueRow {
+  const item = element("li", "ui-hud-entry");
+  const label = element("span", "ui-hud-entry-label");
+  const cancel = element("button", "ui-hud-cancel", "x");
+  cancel.addEventListener("click", () => {
+    onCancel(entry.id);
+  });
+  item.append(label, cancel);
+  return { item, label, cancel };
+}
+
+function queueRows(onCancel: (id: number) => void): RowSpec<number, HudQueueView, QueueRow> {
+  return {
+    keyOf: (entry) => entry.id,
+    create: (entry) => createQueueRow(entry, onCancel),
+    update: (row, entry) => {
+      setText(row.label, queueText(entry));
+      const cancelLabel = `Cancel ${entry.name}`;
+      if (row.cancel.getAttribute("aria-label") !== cancelLabel) {
+        row.cancel.setAttribute("aria-label", cancelLabel);
+      }
+    },
+    nodeOf: (row) => row.item,
+  };
+}
+
+export function mountHudPanel(root: HTMLElement, onCancel: (id: number) => void): HudPanel {
   const panel = element("section", "ui-hud");
   panel.setAttribute("aria-label", "Battle status");
   panel.hidden = true;
@@ -46,8 +70,12 @@ export function mountHudPanel(root: HTMLElement): HudPanel {
   const available = element("p", "ui-hud-available");
   const power = element("p", "ui-power");
   const queue = element("ul", "ui-hud-queue");
-  const rows = new Map<number, HTMLElement>();
-  panel.append(glint, available, power, queue);
+  const notice = element("p", "ui-hud-notice");
+  notice.setAttribute("role", "status");
+  notice.hidden = true;
+  const rows = new Map<number, QueueRow>();
+  const spec = queueRows(onCancel);
+  panel.append(glint, available, power, queue, notice);
   root.append(panel);
   return {
     update(view) {
@@ -55,8 +83,12 @@ export function mountHudPanel(root: HTMLElement): HudPanel {
       setText(glint, `Glint ${String(view.supplies)}`);
       setText(available, `Available ${String(view.supplies - view.committed)}`);
       showPower(power, view);
-      syncKeyedRows(queue, rows, view.queue, queueRows);
+      syncKeyedRows(queue, rows, view.queue, spec);
       setHidden(queue, view.queue.length === 0);
+    },
+    notify(message) {
+      setText(notice, message);
+      setHidden(notice, message === "");
     },
     dispose() {
       panel.remove();

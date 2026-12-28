@@ -11,7 +11,12 @@ import { flierLookup } from "../../src/sim/fliers";
 import { footprintTable } from "../../src/sim/footprints";
 import { buildHud } from "../../src/worker/hudRecord";
 import { createSimFromLevel } from "../../src/worker/simFactory";
-import { requireLevel, spawnShipped, withoutWyrms } from "../unit/support/shippedData";
+import {
+  requireFaction,
+  requireLevel,
+  spawnShipped,
+  withoutWyrms,
+} from "../unit/support/shippedData";
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
@@ -43,8 +48,9 @@ function mineAndShow(): number[] {
         feed = listener;
         return () => undefined;
       },
+      onSnapshot: () => () => undefined,
     },
-    defs,
+    { defs, faction: requireFaction(data, "meridian"), queueLimit: 5, submit: () => undefined },
   );
   const shown: number[] = [];
   for (let tick = 0; tick < TICKS; tick++) {

@@ -1,5 +1,5 @@
 import type { GameData } from "../../../src/data/loader";
-import type { LevelDef, StormDef } from "../../../src/data/schema";
+import type { FactionDef, LevelDef, StormDef } from "../../../src/data/schema";
 import { EntityKind, type DefLookup } from "../../../src/sim/defs";
 import { fromInt } from "../../../src/sim/fixed";
 import type { Sim } from "../../../src/sim/tick";
@@ -9,6 +9,12 @@ export function requireLevel(data: GameData, id: string): LevelDef {
   const level = data.levels.get(id);
   if (!level) throw new Error(`${id} missing from shipped data`);
   return level;
+}
+
+export function requireFaction(data: GameData, id: string): FactionDef {
+  const faction = data.factions.get(id);
+  if (!faction) throw new Error(`${id} missing from shipped data`);
+  return faction;
 }
 
 export function withoutWyrms(level: LevelDef): LevelDef {

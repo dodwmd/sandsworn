@@ -161,3 +161,72 @@
 .ui-hud-queue[hidden] {
   display: none;
 }
+
+.ui-hud-entry {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ui-hud-cancel {
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 0.25rem;
+  color: #2b2116;
+  background: #e0b45c;
+  cursor: pointer;
+}
+
+.ui-hud-notice {
+  color: #ff6b5c;
+}
+
+.ui-hud-notice[hidden] {
+  display: none;
+}
+
+.ui-production {
+  box-sizing: border-box;
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 13rem;
+  padding: 0.5rem;
+  color: #f2e6cf;
+  background: rgb(43 33 22 / 90%);
+  border: 2px solid #e0b45c;
+  border-radius: 0.25rem;
+  font-family: system-ui, sans-serif;
+}
+
+.ui-production-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 0.25rem;
+  color: #2b2116;
+  background: #e0b45c;
+  cursor: pointer;
+}
+
+.ui-production-item:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ui-production-reason {
+  flex-basis: 100%;
+  font-size: 0.75rem;
+  text-align: left;
+}
+
+.ui-production-status[hidden],
+.ui-production-reason[hidden] {
+  display: none;
+}
