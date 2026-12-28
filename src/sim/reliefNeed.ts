@@ -1,7 +1,5 @@
 import { EntityKind } from "./defs";
 import { modifierOf, scaled } from "./production-math";
-import { STRUCTURE_QUEUE } from "./production-state";
-import { isLiveItem } from "./production-sweep";
 import type { ReliefPlan } from "./reliefPlan";
 import type { Player, World } from "./world";
 
@@ -37,11 +35,7 @@ function hasHarvester(world: World, plan: ReliefPlan, owned: readonly number[]):
 
 function hasHarvesterQueued(world: World, plan: ReliefPlan, player: Player): boolean {
   return world.production.items.some(
-    (item) =>
-      item.player === player.id &&
-      item.index === plan.harvester.index &&
-      item.producerId !== STRUCTURE_QUEUE &&
-      isLiveItem(world, item),
+    (item) => item.player === player.id && item.index === plan.harvester.index,
   );
 }
 

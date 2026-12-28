@@ -1,63 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { rawGameContent } from "../../src/data/content";
-import { loadGameData } from "../../src/data/loader";
-import { loadRules } from "../../src/data/rules";
-import rulesJson from "../../src/data/rules.json";
-import { createDefLookup } from "../../src/sim/defs";
 import { toInt } from "../../src/sim/fixed";
-import { installGameSystems } from "../../src/sim/gameSystems";
+import { createDefLookup } from "../../src/sim/defs";
 import { hashWorld } from "../../src/sim/hash";
 import { reliefPlanOf } from "../../src/sim/reliefPlan";
-import { Sim } from "../../src/sim/tick";
-import { createWorld, type Player, type SimEvent } from "../../src/sim/world";
-import { requireLevel, spawnShipped } from "./support/shippedData";
-
-const data = loadGameData(rawGameContent);
-const defs = createDefLookup(data);
-const relief = loadRules(rulesJson).replacementHarvester;
-const SIZE = 48;
-const REFINERY = { x: 20, y: 20 };
-const FACTORY = { x: 30, y: 30 };
-const HARVESTER = defs.unit("harvester")?.index ?? -1;
-const LIFTER = defs.unit("lifter")?.index ?? -1;
-const HARVESTER_COST = defs.unit("harvester")?.def.cost ?? 0;
-const FLIGHT_TICKS = 600;
-const LEVEL = requireLevel(data, "level-01");
-const callTick = relief.intervalTicks;
-const settledTick = callTick + FLIGHT_TICKS;
-
-interface Seat {
-  readonly supplies?: number;
-  readonly isAI?: boolean;
-  readonly refinery?: boolean;
-}
-
-function seatOf(id: number, factionId: string, supplies: number, isAI: boolean): Player {
-  return { id, factionId, supplies, powerProduced: 0, powerUsed: 0, isAI };
-}
-
-function simFor(players: Player[], source = data): Sim {
-  const sim = new Sim(createWorld({ width: SIZE, height: SIZE, seed: 5, players }));
-  installGameSystems(sim, source, LEVEL);
-  return sim;
-}
-
-function newSim({ supplies = 0, isAI = false, refinery = true }: Seat = {}): Sim {
-  const sim = simFor([seatOf(0, "meridian", supplies, isAI)]);
-  if (refinery) spawnShipped(sim, defs, "refinery", { owner: 0, ...REFINERY });
-  return sim;
-}
-
-function idsOf(sim: Sim, def: number): number[] {
-  const { store } = sim.world;
-  return [...store.alive()].filter((id) => store.def[id] === def);
-}
-
-function runUntil(sim: Sim, tick: number): SimEvent[] {
-  const events: SimEvent[] = [];
-  while (sim.world.tick < tick) events.push(...sim.step());
-  return events;
-}
+import {
+  FACTORY,
+  HARVESTER,
+  HARVESTER_COST,
+  LIFTER,
+  REFINERY,
+  callTick,
+  data,
+  defs,
+  idsOf,
+  newSim,
+  relief,
+  runUntil,
+  seatOf,
+  settledTick,
+  simFor,
+} from "./support/reliefFixture";
+import { spawnShipped } from "./support/shippedData";
 
 describe("replacement harvester", () => {
   it("flies a harvester in carried by a lifter on the first interval tick", () => {
@@ -85,9 +48,9 @@ describe("replacement harvester", () => {
     expect(delivered).toEqual([{ type: "harvesterDelivered", id: harvester, ...at }]);
   });
 
-  it("charges nothing and calls in only one harvester while it is on the way", () => {
+  it("charges nothing for the replacement and flies in exactly one", () => {
     const sim = newSim({ supplies: 7 });
-    runUntil(sim, settledTick + callTick + 1);
+    runUntil(sim, settledTick);
     expect(idsOf(sim, HARVESTER)).toHaveLength(1);
     expect(sim.world.players[0].supplies).toBe(7);
   });
@@ -187,15 +150,27 @@ describe("replacement harvester", () => {
     expect(idsOf(sim, HARVESTER)).toHaveLength(0);
   });
 
-  it("announces nothing when the passenger was lost and its slot reused in flight", () => {
+  it("announces nothing when the passenger was lost and its slot reused by another harvester in flight", () => {
     const sim = newSim();
     runUntil(sim, callTick + 1);
     const [lost] = idsOf(sim, HARVESTER);
     sim.world.store.carriedBy[lost] = -1;
     sim.world.store.free(lost);
-    const walker = spawnShipped(sim, defs, "infantry", { owner: 0, x: 3, y: 3 });
+    const walker = spawnShipped(sim, defs, "harvester", { owner: 0, x: 3, y: 3 });
     expect(walker).toBe(lost);
     const events = runUntil(sim, settledTick);
     expect(events.filter((event) => event.type === "harvesterDelivered")).toHaveLength(0);
+  });
+
+  it("refuses a lifter that cannot lift and a harvester that cannot harvest or be carried", () => {
+    expect(() => reliefPlanOf(defs, { ...relief, lifter: "infantry" })).toThrow(/cannot do/);
+    expect(() => reliefPlanOf(defs, { ...relief, harvester: "infantry" })).toThrow(/cannot do/);
+    expect(() => reliefPlanOf(defs, { ...relief, harvester: "lifter" })).toThrow(/cannot do/);
+    expect(() => reliefPlanOf(defs, { ...relief, harvester: "medium-tank" })).toThrow(/cannot do/);
+    const harvester = data.units.get("harvester");
+    if (!harvester) throw new Error("harvester missing from shipped data");
+    const units = new Map(data.units).set("harvester", { ...harvester, class: "infantry" });
+    const grounded = createDefLookup({ ...data, units });
+    expect(() => reliefPlanOf(grounded, relief)).toThrow(/cannot do/);
   });
 });

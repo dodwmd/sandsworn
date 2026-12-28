@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_MOVE_VIBRATION, MAX_STORM_TICKS } from "./limits";
+import { MAX_MOVE_VIBRATION, MAX_REPLACEMENT_INTERVAL_TICKS } from "./limits";
 import { parseOrThrow } from "./parseOrThrow";
 
 /*
@@ -11,7 +11,7 @@ import { parseOrThrow } from "./parseOrThrow";
  *   refinery, has none alive or queued and cannot buy one
  */
 const ReplacementHarvesterSchema = z.strictObject({
-  intervalTicks: z.number().int().min(1).max(MAX_STORM_TICKS),
+  intervalTicks: z.number().int().min(1).max(MAX_REPLACEMENT_INTERVAL_TICKS),
   harvester: z.string().min(1),
   lifter: z.string().min(1),
 });

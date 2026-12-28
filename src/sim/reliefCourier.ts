@@ -1,5 +1,5 @@
 import type { FactionDef } from "../data/schema";
-import { boardPassenger, CourierLeg, passengerOf } from "./courierDuty";
+import { boardPassenger, CourierLeg, hasLivePassenger, passengerOf } from "./courierDuty";
 import { EntityKind, type UnitEntry } from "./defs";
 import { fromInt, toInt } from "./fixed";
 import { cargoOf } from "./liftCargo";
@@ -45,7 +45,7 @@ function spawnUnitAt(world: World, seat: Seat, unit: UnitEntry, at: Point): numb
 
 export function callInHarvester(world: World, plan: ReliefPlan, request: ReliefRequest): void {
   const faction = plan.defs.faction(request.player.factionId);
-  if (!faction || !world.store.hasRoom()) return;
+  if (!faction || !world.store.hasRoom(2)) return;
   const seat = { id: request.player.id, faction };
   const refinery = tileOf(world, request.refinery);
   const edge = nearestEdge(world.grid, refinery);
@@ -59,11 +59,11 @@ export function callInHarvester(world: World, plan: ReliefPlan, request: ReliefR
   store.timer[lifterId] = CourierLeg.Inbound;
 }
 
-function announceDelivery(world: World, plan: ReliefPlan, courier: number): void {
+function announceDelivery(world: World, courier: number): void {
   const { store } = world;
-  const passenger = passengerOf(store, courier);
-  if (!store.isAlive(passenger) || store.def[passenger] !== plan.harvester.index) return;
-  world.events.push({ type: "harvesterDelivered", id: passenger, ...tileOf(world, passenger) });
+  if (!hasLivePassenger(store, courier)) return;
+  const { id } = passengerOf(store, courier);
+  world.events.push({ type: "harvesterDelivered", id, ...tileOf(world, id) });
 }
 
 function sendAway(world: World, courier: number): void {
@@ -74,14 +74,25 @@ function sendAway(world: World, courier: number): void {
   world.store.timer[courier] = CourierLeg.Leaving;
 }
 
-function advanceCourier(world: World, plan: ReliefPlan, courier: number): void {
-  const { store } = world;
-  const leg = store.timer[courier];
+function setDownHere(world: World, courier: number): void {
+  const here = tileOf(world, courier);
+  resetOrder(world, courier, Order.Drop);
+  world.store.destX[courier] = here.x;
+  world.store.destY[courier] = here.y;
+}
+
+function finishLeg(world: World, courier: number): void {
+  if (cargoOf(world, courier).length > 0) setDownHere(world, courier);
+  else despawnEntity(world, courier);
+}
+
+function advanceCourier(world: World, courier: number): void {
+  const leg = world.store.timer[courier];
   if (leg === CourierLeg.Inbound && cargoOf(world, courier).length === 0) {
-    announceDelivery(world, plan, courier);
+    announceDelivery(world, courier);
     sendAway(world, courier);
-  } else if (leg === CourierLeg.Leaving && store.order[courier] === Order.Idle) {
-    despawnEntity(world, courier);
+  } else if (leg === CourierLeg.Leaving && world.store.order[courier] === Order.Idle) {
+    finishLeg(world, courier);
   }
 }
 
@@ -89,7 +100,7 @@ export function advanceCouriers(world: World, plan: ReliefPlan): void {
   const { store } = world;
   for (const id of store.alive()) {
     if (store.def[id] === plan.lifter.index && store.timer[id] !== CourierLeg.None) {
-      advanceCourier(world, plan, id);
+      advanceCourier(world, id);
     }
   }
 }

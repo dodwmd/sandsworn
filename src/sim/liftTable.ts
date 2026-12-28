@@ -2,6 +2,10 @@ import { defsInIndexOrder, type OrderedDef } from "./defs";
 
 const CARRIABLE_CLASSES: ReadonlySet<string> = new Set(["vehicle", "harvester"]);
 
+export function isCarriableClass(unitClass: string): boolean {
+  return CARRIABLE_CLASSES.has(unitClass);
+}
+
 export interface LiftEntry {
   readonly capacity: number;
   readonly carriable: boolean;
@@ -23,7 +27,7 @@ function entryOf(entry: OrderedDef<unknown, LiftDefSource>): LiftEntry {
   if (entry.kind !== "unit") return { capacity: 0, carriable: false };
   return {
     capacity: entry.def.lift?.capacity ?? 0,
-    carriable: CARRIABLE_CLASSES.has(entry.def.class),
+    carriable: isCarriableClass(entry.def.class),
   };
 }
 

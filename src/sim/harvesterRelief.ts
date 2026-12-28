@@ -1,5 +1,6 @@
 import type { ReplacementHarvesterRules } from "../data/rules";
 import type { DefLookup } from "./defs";
+import { createCourierGuard } from "./courierGuard";
 import { advanceCouriers, callInHarvester } from "./reliefCourier";
 import { reliefRequests } from "./reliefNeed";
 import { reliefPlanOf } from "./reliefPlan";
@@ -11,6 +12,7 @@ export function installHarvesterRelief(
   rules: ReplacementHarvesterRules,
 ): void {
   const plan = reliefPlanOf(defs, rules);
+  sim.handlers.unshift(createCourierGuard(plan));
   sim.systems.push((world) => {
     advanceCouriers(world, plan);
     if (world.tick === 0 || world.tick % plan.intervalTicks !== 0) return;

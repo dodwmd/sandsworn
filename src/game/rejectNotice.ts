@@ -21,6 +21,7 @@ const REASON_TEXT: Readonly<Record<RejectReason, string>> = {
   unknownItem: "That queue item is gone",
   overCapacity: "Over capacity",
   notCarrying: "Not carrying anything",
+  courierDuty: "That lifter is on a delivery run",
   tooManyCommands: "Too many commands",
 };
 

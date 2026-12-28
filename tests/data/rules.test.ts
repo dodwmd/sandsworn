@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import rulesJson from "../../src/data/rules.json";
-import { MAX_MOVE_VIBRATION } from "../../src/data/limits";
+import { MAX_MOVE_VIBRATION, MAX_REPLACEMENT_INTERVAL_TICKS } from "../../src/data/limits";
 import { loadRules } from "../../src/data/rules";
 import { MAX_VIBRATION } from "../../src/sim/vibration";
 
@@ -40,6 +40,20 @@ describe("loadRules", () => {
       { ...valid, replacementHarvester: { ...replacementHarvester, intervalTicks: 1.5 } },
     ],
     [
+      "an empty replacement harvester",
+      { ...valid, replacementHarvester: { ...replacementHarvester, harvester: "" } },
+    ],
+    [
+      "a replacement interval above its limit",
+      {
+        ...valid,
+        replacementHarvester: {
+          ...replacementHarvester,
+          intervalTicks: MAX_REPLACEMENT_INTERVAL_TICKS + 1,
+        },
+      },
+    ],
+    [
       "an empty replacement lifter",
       { ...valid, replacementHarvester: { ...replacementHarvester, lifter: "" } },
     ],
@@ -68,5 +82,10 @@ describe("loadRules", () => {
       replacementHarvester,
     };
     expect(loadRules(edge)).toEqual(edge);
+  });
+
+  it("accepts a replacement interval at its limit", () => {
+    const edge = { ...replacementHarvester, intervalTicks: MAX_REPLACEMENT_INTERVAL_TICKS };
+    expect(loadRules({ ...valid, replacementHarvester: edge }).replacementHarvester).toEqual(edge);
   });
 });
