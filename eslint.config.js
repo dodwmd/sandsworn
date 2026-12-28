@@ -2,7 +2,7 @@ import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 import sonarjs from "eslint-plugin-sonarjs";
 import prettier from "eslint-config-prettier";
-import { purityConfigs } from "./eslint.purity.js";
+import { purityConfigs } from "./purity.config.js";
 
 export default tseslint.config(
   {
