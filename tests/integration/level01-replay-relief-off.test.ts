@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, it, vi } from "vitest";
 import { expectGolden } from "../golden/golden";
 import { probedHashes, runLevel } from "./support/level01ReplayScenario";
 
