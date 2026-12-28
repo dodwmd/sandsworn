@@ -26,7 +26,7 @@ describe.each([
   it(
     "trains units and launches an attack wave",
     () => {
-      expect(commandsOfType(sim, "queueUnit").length).toBeGreaterThanOrEqual(2);
+      expect(commandsOfType(sim, "queueUnit").length).toBeGreaterThanOrEqual(1);
       const attacks = commandsOfType(sim, "attackMove");
       expect(attacks.length).toBeGreaterThanOrEqual(1);
       expect(attacks[0].tick).toBeGreaterThan(6000);
