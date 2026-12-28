@@ -46,20 +46,17 @@ function run(sim: Sim, ticks: number): Sim {
 describe("level-01 economy through the shipped game factory", () => {
   const quiet = withoutWyrms(shipped);
 
-  it("leaves the starting harvesters idle in the world and puts the player's to work on the first tick", () => {
+  it("leaves the starting harvesters idle in the world and puts both seats' to work on the first tick", () => {
     const sim = newGame(quiet, 42);
     const own = harvestersOf(sim, PLAYER);
     const enemy = harvestersOf(sim, ENEMY);
     expect(own).toHaveLength(2);
-    expect(own.map((id) => sim.world.store.state[id])).toEqual([
-      HarvestState.Idle,
-      HarvestState.Idle,
-    ]);
-    expect(stepStates(sim, own)).not.toContain(HarvestState.Idle);
-    expect(enemy.map((id) => sim.world.store.state[id])).toEqual([
-      HarvestState.Idle,
-      HarvestState.Idle,
-    ]);
+    expect(enemy).toHaveLength(2);
+    const idle = [HarvestState.Idle, HarvestState.Idle];
+    expect(own.map((id) => sim.world.store.state[id])).toEqual(idle);
+    expect(enemy.map((id) => sim.world.store.state[id])).toEqual(idle);
+    const started = stepStates(sim, [...own, ...enemy]);
+    expect(started).not.toContain(HarvestState.Idle);
   });
 
   it("raises the player's supplies when harvesters deliver to the level's starting refinery", () => {
