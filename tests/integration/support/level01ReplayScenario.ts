@@ -12,7 +12,11 @@ const OPEN_GROUND = { x: 40, y: 40 };
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
 
-export function runLevel(seed: number, withWyrms = true): { hashes: string[]; hp: number } {
+export function runLevel(
+  seed: number,
+  withWyrms = true,
+  ticks = LEVEL_TICKS,
+): { hashes: string[]; hp: number } {
   const shipped = requireLevel(data, "level-01");
   const level = withWyrms ? shipped : withoutWyrms(shipped);
   const sim = createSimFromLevel(
@@ -21,7 +25,7 @@ export function runLevel(seed: number, withWyrms = true): { hashes: string[]; hp
   );
   const walker = spawnShipped(sim, defs, "infantry", { owner: 0, ...OPEN_GROUND });
   const hashes: string[] = [];
-  for (let tick = 0; tick < LEVEL_TICKS; tick++) {
+  for (let tick = 0; tick < ticks; tick++) {
     sim.step();
     if (PROBE_TICKS.includes(tick)) hashes.push(hashWorld(sim.world));
   }
