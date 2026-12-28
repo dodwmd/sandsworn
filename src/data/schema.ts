@@ -256,6 +256,5 @@ export type UnitDef = z.infer<typeof UnitDefSchema>;
 export type WeaponDef = z.infer<typeof WeaponDefSchema>;
 export type LevelDef = z.infer<typeof LevelDefSchema>;
 export type StartingUnit = z.infer<typeof StartingUnitSchema>;
-export type StartingUnitRole = (typeof STARTING_UNIT_ROLES)[number];
 export type StoryBeat = z.infer<typeof StoryBeatSchema>;
 export type StormDef = z.infer<typeof StormDefSchema>;
