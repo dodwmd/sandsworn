@@ -39,6 +39,20 @@ describe("buildAiSnapshot ownership", () => {
       { id: holding, defId: "infantry", x: 16, y: 11, activity: "busy" },
     ]);
   });
+
+  it("leaves out units a lifter carries, which the sim rejects as targets of orders", () => {
+    const world = aiWorld();
+    const free = spawn(world, "infantry", ENEMY_SEAT, { x: 12, y: 10 });
+    const carried = spawn(world, "infantry", ENEMY_SEAT, { x: 14, y: 10 });
+    world.store.carriedBy[carried] = ENEMY_YARD;
+    expect(snapshotOf(world).units.map((unit) => unit.id)).toEqual([free]);
+  });
+
+  it("never lists a wyrm among the units", () => {
+    const world = aiWorld();
+    spawn(world, "sandwyrm", NEUTRAL, { x: 12, y: 10 });
+    expect(snapshotOf(world).units).toEqual([]);
+  });
 });
 
 describe("buildAiSnapshot production", () => {
