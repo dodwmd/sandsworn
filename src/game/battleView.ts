@@ -3,6 +3,12 @@ import { createEntityLayer } from "../render/entityLayer";
 import { startRenderLoop } from "../render/loop";
 import { createGameScene } from "../render/scene";
 import type { Dispose } from "../ui/dom";
+import {
+  mountBattleControls,
+  type BattleControls,
+  type ControlsDeps,
+  type ControlsHooks,
+} from "./battleControls";
 import type { LevelTerrain } from "./levelTerrain";
 import type { ShapeResolver } from "./shapeResolver";
 import { createSnapshotFeed, type SnapshotSource } from "./snapshotFeed";
@@ -13,6 +19,16 @@ export interface BattleHooks {
   readonly onFrameError: (error: unknown) => void;
   readonly snapshots: SnapshotSource;
   readonly shapeOf: ShapeResolver;
+  readonly controls: ControlsHooks;
+}
+
+function mountOrRelease(deps: ControlsDeps, release: Dispose): BattleControls {
+  try {
+    return mountBattleControls(deps);
+  } catch (error) {
+    release();
+    throw error;
+  }
 }
 
 export function startBattleView(
@@ -24,16 +40,33 @@ export function startBattleView(
   const game = createGameScene({ engine, canvas, ...level });
   const layer = createEntityLayer(game.scene);
   const feed = createSnapshotFeed(hooks.snapshots, layer, secondsNow, hooks.shapeOf);
+  const controls = mountOrRelease(
+    {
+      ...hooks.controls,
+      engine,
+      canvas,
+      game,
+      level,
+      shapeOf: hooks.shapeOf,
+      latest: () => feed.latest(),
+    },
+    () => {
+      feed.dispose();
+      game.dispose();
+    },
+  );
   let stopLoop: Dispose;
   try {
     stopLoop = startRenderLoop(engine, game.scene, {
       onFrame: (seconds) => {
         game.step(seconds);
         feed.step();
+        controls.step();
       },
       onError: hooks.onFrameError,
     });
   } catch (error) {
+    controls.dispose();
     feed.dispose();
     game.dispose();
     throw error;
@@ -43,6 +76,7 @@ export function startBattleView(
     if (stopped) return;
     stopped = true;
     stopLoop();
+    controls.dispose();
     feed.dispose();
     game.dispose();
   };

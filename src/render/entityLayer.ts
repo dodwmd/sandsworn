@@ -9,7 +9,7 @@ import {
   type EntityBatch,
 } from "./entityBatch";
 import { bakeWalkCycle, bakeWalkNormals, frameAt, WALK_FRAME_COUNT } from "./infantry";
-import type { EntityShape } from "./entityShape";
+import { shapeCentre, type EntityShape } from "./entityShape";
 
 /** Parallel columns, all the same length; `id` only defines the count and is not drawn. */
 export interface RenderEntities {
@@ -87,14 +87,6 @@ function createWalkAnimator(): (batch: EntityBatch, tick: number) => void {
   };
 }
 
-function halfWidth(shape: EntityShape): number {
-  return shape.footprint ? shape.footprint.w / 2 : 0;
-}
-
-function halfDepth(shape: EntityShape): number {
-  return shape.footprint ? shape.footprint.h / 2 : 0;
-}
-
 export function createEntityLayer(scene: Scene): EntityLayer {
   const batches = new Map<string, EntityBatch>();
   const animate = createWalkAnimator();
@@ -113,12 +105,8 @@ export function createEntityLayer(scene: Scene): EntityLayer {
       const group = groupOf[i];
       const slot = group.cursor++;
       const shape = entities.shape[i];
-      placeInstance(
-        group.batch,
-        slot,
-        entities.x[i] + halfWidth(shape),
-        entities.y[i] + halfDepth(shape),
-      );
+      const centre = shapeCentre(shape, entities.x[i], entities.y[i]);
+      placeInstance(group.batch, slot, centre.x, centre.y);
       tintInstance(group.batch, slot, entities.owner[i]);
     }
   }
