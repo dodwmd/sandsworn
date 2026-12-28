@@ -1,23 +1,34 @@
+import type { SnapshotMessage } from "../../src/game/protocol.ts";
 import type { Cdp } from "./cdp.ts";
 
 const SETTLE_MS = 500;
-const INJECT_DEFEAT = `(() => {
-  const worker = window.__simWorkers?.[0];
-  if (!worker) return false;
-  const snapshot = {
+function defeatSnapshot(): SnapshotMessage {
+  return {
     type: "snapshot",
     tick: 2147483647,
     entities: {
-      id: new Uint32Array(0), x: new Float32Array(0), y: new Float32Array(0),
-      hp: new Int32Array(0), owner: new Uint8Array(0), def: new Uint16Array(0), kind: new Uint8Array(0),
+      id: new Uint32Array(0),
+      x: new Float32Array(0),
+      y: new Float32Array(0),
+      hp: new Int32Array(0),
+      owner: new Uint8Array(0),
+      def: new Uint16Array(0),
+      kind: new Uint8Array(0),
     },
     events: [{ type: "defeat", player: 0 }],
     vis: new Uint8Array(0),
     hud: { supplies: 0, committed: 0, powerProduced: 0, powerUsed: 0, queue: [] },
   };
+}
+
+function deliver(scope: { __simWorkers?: EventTarget[] }, snapshot: SnapshotMessage): boolean {
+  const worker = scope.__simWorkers?.[0];
+  if (!worker) return false;
   worker.dispatchEvent(new MessageEvent("message", { data: snapshot }));
   return true;
-})()`;
+}
+
+const INJECT_DEFEAT = `(${deliver.toString()})(window, (${defeatSnapshot.toString()})())`;
 const READ_SCREEN = `(() => {
   const last = [...document.querySelectorAll("#ui button")].at(-1);
   last?.scrollIntoView();
