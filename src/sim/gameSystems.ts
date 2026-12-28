@@ -1,7 +1,11 @@
 import type { GameData } from "../data/loader";
 import type { LevelDef } from "../data/schema";
+import { loadDamageMultipliers } from "../data/damageMultipliers";
+import damageMultipliersJson from "../data/damageMultipliers.json";
 import { loadRules } from "../data/rules";
 import rulesJson from "../data/rules.json";
+import { installCombat } from "./combat";
+import { combatTable } from "./combatTable";
 import { createDefLookup } from "./defs";
 import { installFog } from "./fogSystem";
 import { footprintTable } from "./footprints";
@@ -16,6 +20,7 @@ import { installStorm } from "./stormSystem";
 import { stormScheduleOf } from "./stormSchedule";
 import type { Sim } from "./tick";
 import { defSpeedTable } from "./unitSpeeds";
+import { installVictory } from "./victory";
 import { installVibration } from "./vibrationEmitter";
 import { installWyrms } from "./wyrm";
 import { warningRangeOf, wyrmTable } from "./wyrmParams";
@@ -32,6 +37,8 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
   const table = wyrmTable(data);
   installVibration(sim, table, rules.moveVibration);
   installWyrms(sim, table, warningRangeOf(level.wyrms.params));
+  installCombat(sim, combatTable(data, loadDamageMultipliers(damageMultipliersJson)));
+  installVictory(sim);
   installProduction(sim, defs, rules);
   installStorm(
     sim,
