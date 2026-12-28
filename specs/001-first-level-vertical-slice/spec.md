@@ -166,7 +166,9 @@ Unexplored areas are hidden, and explored areas outside unit vision are dimmed (
 
 1. **Given** a new battle, **When** it starts, **Then** only tiles near the player's units and structures are visible.
 2. **Given** a unit that explored a region and left, **When** the player looks there, **Then** terrain is shown dimmed and enemy units there are not shown.
-3. **Given** a sandwyrm outside the sight of every unit and structure the player owns, **When** the player's view is built, **Then** the wyrm is absent from it, and it appears only while inside that sight. Fliers see further than any other unit the player can build.
+3. **Given** a sandwyrm outside the sight of every unit and structure the player owns, **When** the player's view is built, **Then** the wyrm is absent from it, and it appears only while inside that sight.
+4. **Given** the player's units, **When** their sight ranges are compared, **Then** a flier sees further, in whole tiles, than any other unit the player can build.
+5. **Given** an enemy unit the player cannot see, **When** it is destroyed or devoured, **Then** the player is not told; and **Given** a sandwyrm that threatens a player's asset while outside that player's sight, **When** the warning is raised, **Then** the player is told which asset is threatened but not where the sandwyrm is, until it is inside that sight.
 
 ---
 
@@ -217,6 +219,7 @@ Unexplored areas are hidden, and explored areas outside unit vision are dimmed (
 - **FR-029**: The game MUST include unit types: rifle infantry, scout buggy, medium tank and artillery vehicle, with rock-paper-scissors strengths defined in data, for the Meridian Combine; the Tessarine Clans have their own distinct roster.
 - **FR-030**: Rendering MUST keep 60 frames per second with 300 units on screen on a mid-range laptop.
 - **FR-024**: The game MUST produce the same battle outcome for the same random seed and the same sequence of player commands.
+- **FR-031**: Events sent to a player MUST be limited to those about the player's own assets or about something the player can currently see (the rule per event type is in `contracts/sim-api.md`), and a sandwyrm warning MUST NOT carry the sandwyrm's position while it is outside the player's sight.
 
 ### Key Entities
 

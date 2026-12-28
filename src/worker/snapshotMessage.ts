@@ -1,7 +1,8 @@
 import type { SnapshotMessage } from "../game/protocol";
 import { buildHud } from "./hudRecord";
+import { eventsForPlayer } from "../sim/eventRelevance";
 import { ONE } from "../sim/fixed";
-import type { Sim } from "../sim/tick";
+import type { PlayerView, Sim } from "../sim/tick";
 import type { SimEvent } from "../sim/world";
 
 export interface OutgoingSnapshot {
@@ -29,6 +30,20 @@ function gather<T extends Record<number, number>>(
   return target;
 }
 
+function eventsFor(
+  events: readonly SimEvent[],
+  view: PlayerView | undefined,
+  player: number,
+): SimEvent[] {
+  if (!view) return [...events];
+  const entityIds = new Set(view.entityIds);
+  return eventsForPlayer(events, {
+    player,
+    tileVisible: view.tileVisible,
+    entityVisible: (id) => entityIds.has(id),
+  });
+}
+
 export function buildSnapshot(
   sim: Sim,
   events: readonly SimEvent[],
@@ -54,7 +69,7 @@ export function buildSnapshot(
       type: "snapshot",
       tick: snap.tick,
       entities,
-      events: [...events],
+      events: eventsFor(events, view, player),
       vis,
       hud: buildHud(sim.world, player),
     },

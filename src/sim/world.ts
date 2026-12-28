@@ -2,6 +2,7 @@ import { createBattleState, noteStructureOwner, type BattleState } from "./battl
 import type { RejectReason } from "./commands";
 import { EntityKind } from "./defs";
 import { EntityStore } from "./entities";
+import { toInt } from "./fixed";
 import { PathStore } from "./pathStore";
 import { createProductionState, type ProductionState } from "./production-state";
 import { Rng } from "./rng";
@@ -11,13 +12,15 @@ import { Vibration } from "./vibration";
 export const ENTITY_CAPACITY = 4096;
 export const MAX_SUPPLIES = 0x7fffffff;
 
+export type Site = Readonly<Record<"owner" | "x" | "y", number>>;
+
 export type SimEvent =
-  | { type: "wyrmWarning"; x: number; y: number }
-  | { type: "unitDevoured"; id: number }
-  | { type: "unitDied"; id: number }
+  | { type: "wyrmWarning"; assetId: number; owner: number; x?: number; y?: number }
+  | ({ type: "unitDevoured"; id: number } & Site)
+  | ({ type: "unitDied"; id: number } & Site)
   | { type: "unitLifted"; id: number; lifterId: number }
   | { type: "unitDropped"; id: number; x: number; y: number }
-  | { type: "structureDestroyed"; id: number }
+  | ({ type: "structureDestroyed"; id: number } & Site)
   | { type: "buildComplete"; id: number }
   | { type: "victory"; player: number }
   | { type: "defeat"; player: number }
@@ -100,11 +103,17 @@ export function spawnEntity(world: World, spawn: EntitySpawn): number {
   return id;
 }
 
+export function siteOf(world: World, id: number): Site {
+  const { store } = world;
+  return { owner: store.owner[id], x: toInt(store.x[id]), y: toInt(store.y[id]) };
+}
+
 function destroyCargoOf(world: World, lifter: number): void {
   for (const id of [...world.store.alive()]) {
     if (world.store.carriedBy[id] !== lifter) continue;
+    const site = siteOf(world, id);
     despawnEntity(world, id);
-    world.events.push({ type: "unitDied", id });
+    world.events.push({ type: "unitDied", id, ...site });
   }
 }
 

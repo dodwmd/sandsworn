@@ -20,8 +20,10 @@ function huntingRig(): Rig {
 describe("wyrm warning", () => {
   it("warns once with the wyrm tile when it hunts within range of a player unit", () => {
     const { sim } = huntingRig();
-    spawnPrey(sim, 3, 8);
-    expect(warnings(sim.step())).toEqual([{ type: "wyrmWarning", x: 3, y: 6 }]);
+    const prey = spawnPrey(sim, 3, 8);
+    expect(warnings(sim.step())).toEqual([
+      expect.objectContaining({ type: "wyrmWarning", owner: 0, assetId: prey, x: 3, y: 6 }),
+    ]);
     expect(warnings(sim.step())).toEqual([]);
   });
 

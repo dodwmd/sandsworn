@@ -7,7 +7,7 @@ import { Order } from "./orderState";
 import { SpatialHash } from "./spatial";
 import { candidatesInReach, indexTarget } from "./targetSearch";
 import type { Sim } from "./tick";
-import { despawnEntity, type World } from "./world";
+import { despawnEntity, siteOf, type World } from "./world";
 import { EntityKind } from "./defs";
 
 const CELL_SIZE = 4;
@@ -118,7 +118,7 @@ class CombatPass {
   private destroy(id: number): void {
     const type =
       this.world.store.kind[id] === EntityKind.structure ? "structureDestroyed" : "unitDied";
-    this.world.events.push({ type, id });
+    this.world.events.push({ type, id, ...siteOf(this.world, id) });
     despawnEntity(this.world, id);
   }
 

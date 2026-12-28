@@ -159,7 +159,9 @@ describe("combat kills", () => {
     rig.sim.world.store.hp[enemy] = 7;
     const events = rig.run(1);
     expect(rig.sim.world.store.isAlive(enemy)).toBe(false);
-    expect(eventsOf(events, "unitDied")).toEqual([{ type: "unitDied", id: enemy }]);
+    expect(eventsOf(events, "unitDied")).toEqual([
+      expect.objectContaining({ type: "unitDied", id: enemy, owner: 1, x: 6, y: 6 }),
+    ]);
   });
 
   it("keeps a unit alive on one hit point", () => {
@@ -180,7 +182,7 @@ describe("combat kills", () => {
     rig.sim.world.store.hp[yard] = 1;
     const events = rig.run(1);
     expect(eventsOf(events, "structureDestroyed")).toEqual([
-      { type: "structureDestroyed", id: yard },
+      expect.objectContaining({ type: "structureDestroyed", id: yard, owner: 1 }),
     ]);
     expect(eventsOf(events, "unitDied")).toEqual([]);
   });
@@ -193,8 +195,8 @@ describe("combat kills", () => {
     rig.sim.world.store.hp[second] = 7;
     const events = rig.run(1);
     expect(eventsOf(events, "unitDied")).toEqual([
-      { type: "unitDied", id: first },
-      { type: "unitDied", id: second },
+      expect.objectContaining({ type: "unitDied", id: first, owner: 0 }),
+      expect.objectContaining({ type: "unitDied", id: second, owner: 1 }),
     ]);
   });
 
@@ -213,7 +215,9 @@ describe("combat kills", () => {
     rig.spawn("artillery", 0, 3, 3);
     const enemy = rig.spawn("infantry", 1, 14, 5);
     const events = rig.run(1);
-    expect(eventsOf(events, "unitDied")).toEqual([{ type: "unitDied", id: enemy }]);
+    expect(eventsOf(events, "unitDied")).toEqual([
+      expect.objectContaining({ type: "unitDied", id: enemy, owner: 1 }),
+    ]);
   });
 });
 
