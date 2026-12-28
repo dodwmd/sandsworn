@@ -4,6 +4,7 @@ import { EntityKind } from "./defs";
 import { placementFor, productionOf } from "./enemyAiProduction";
 import type { AiView } from "./enemyAiView";
 import { toInt } from "./fixed";
+import { HarvestState } from "./harvestState";
 import { NOT_CARRIED } from "./liftCargo";
 import { Order } from "./orderState";
 import { playerOf } from "./production-context";
@@ -25,14 +26,19 @@ function structuresOf(
   });
 }
 
+function activityOf(world: World, id: number): OwnedUnit["activity"] {
+  const { store } = world;
+  if (store.state[id] !== HarvestState.Idle) return "harvesting";
+  return store.order[id] === Order.Idle ? "idle" : "busy";
+}
+
 function unitsOf({ world, defs }: AiView, player: number): OwnedUnit[] {
   const { store } = world;
   return [...store.alive()].flatMap((id) => {
     const def = defs.unitAt(store.def[id]);
     const own = store.kind[id] === EntityKind.unit && store.owner[id] === player;
     if (!own || !def || store.carriedBy[id] !== NOT_CARRIED) return [];
-    const activity = store.order[id] === Order.Idle ? "idle" : "busy";
-    return [{ id, defId: def.id, ...tileOf(world, id), activity }];
+    return [{ id, defId: def.id, ...tileOf(world, id), activity: activityOf(world, id) }];
   });
 }
 

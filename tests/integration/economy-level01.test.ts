@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import { createDefLookup } from "../../src/sim/defs";
-import { installEconomy } from "../../src/sim/economy";
-import { economyTables } from "../../src/sim/economyTables";
-import { flierLookup } from "../../src/sim/fliers";
-import { footprintTable } from "../../src/sim/footprints";
 import { hashWorld } from "../../src/sim/hash";
 import { HarvestState } from "../../src/sim/harvestState";
 import type { Sim } from "../../src/sim/tick";
@@ -15,7 +11,10 @@ import { requireLevel, spawnShipped, withoutWyrms } from "../unit/support/shippe
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
-const level = withoutWyrms(requireLevel(data, "level-01"));
+const level = {
+  ...withoutWyrms(requireLevel(data, "level-01")),
+  startingUnits: { player: [], enemy: [] },
+};
 const [{ x: FIELD_X, y: FIELD_Y }] = level.glintFields;
 const CAPACITY = data.units.get("harvester")?.harvest?.capacity ?? 0;
 const CREDITS_PER_UNIT = data.structures.get("refinery")?.refine?.creditsPerUnit ?? 0;
@@ -43,10 +42,6 @@ function scene(harvesters: number): Scene {
     { type: "init", level: level.id, factions: ["meridian", "tessarine"], seed: 42 },
     level,
   );
-  installEconomy(sim, economyTables(data, defs), {
-    footprints: footprintTable(data, defs),
-    isFlier: flierLookup(defs),
-  });
   spawnShipped(sim, defs, "refinery", { owner: 0, x: REFINERY.x, y: REFINERY.y });
   const ids = SPAWNS.slice(0, harvesters).map((at) =>
     spawnShipped(sim, defs, "harvester", { owner: 0, ...at }),
