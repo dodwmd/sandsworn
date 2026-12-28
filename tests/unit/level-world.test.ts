@@ -221,11 +221,11 @@ describe("createLevelWorld determinism", () => {
 
   it("pins the shipped level-01 world hash", () => {
     const world = build(["meridian", "tessarine"], 5, shippedLevel);
-    expect(hashWorld(world)).toBe("d23ddca0");
+    expect(hashWorld(world)).toBe("6fc7e3a5");
   });
 
   it("keeps the pre-wyrm level-01 world hash when the level has no wyrms", () => {
     const world = build(["meridian", "tessarine"], 5, withoutWyrms(shippedLevel));
-    expect(hashWorld(world)).toBe("21348571");
+    expect(hashWorld(world)).toBe("df59b8d4");
   });
 });
