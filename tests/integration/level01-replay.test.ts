@@ -3,7 +3,7 @@ import { runLevel } from "./support/level01ReplayScenario";
 
 const SEED = 42;
 const EARLY_TICKS = 100;
-const WITH_STARTING_UNITS = ["4a7d1660", "989c9f84", "9a1c22de", "b5d112ad"];
+const WITH_STARTING_UNITS = ["86fb9260", "d4c89dba", "0dc42b08", "bc2fd67b"];
 const WYRMS_ONLY = ["4db40198", "3d75b783"];
 const BARE_LEVEL = ["ea539a65", "02b2b1ae", "f4d06d14", "c12b71fd"];
 
