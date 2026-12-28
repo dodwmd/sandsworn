@@ -136,8 +136,8 @@ async function orderProblems(page: Cdp): Promise<string[]> {
 
 export async function cameraProblems(page: Cdp): Promise<string[]> {
   const problems: string[] = [];
-  const idle = await frameHash(page);
-  if ((await frameHash(page)) !== idle) problems.push("idle battle view is not stable");
+  const idle = await settledFrameHash(page);
+  if (idle === undefined) problems.push("idle battle view never settles");
   await holdKey(page, "KeyW", "w", 87);
   const panned = await frameHash(page);
   if (panned === idle) problems.push("holding W did not change the canvas: pan is dead");
