@@ -17,7 +17,7 @@ const PLAYER = 0;
 const ENEMY = 1;
 const DELIVERY_TICKS = 700;
 const TICKS = 300;
-const REFINERY_AT = { x: 22, y: 76 };
+const SPAWNED_REFINERY_AT = { x: 22, y: 76 };
 const HARVESTER = defs.unit("harvester")?.index ?? -1;
 
 function newGame(level: LevelDef, seed: number): Sim {
@@ -25,7 +25,7 @@ function newGame(level: LevelDef, seed: number): Sim {
     { type: "init", level: level.id, factions: ["meridian", "tessarine"], seed },
     level,
   );
-  spawnShipped(sim, defs, "refinery", { owner: PLAYER, ...REFINERY_AT });
+  spawnShipped(sim, defs, "refinery", { owner: PLAYER, ...SPAWNED_REFINERY_AT });
   return sim;
 }
 
@@ -65,7 +65,7 @@ describe("level-01 economy through the shipped game factory", () => {
     ]);
   });
 
-  it("raises the player's supplies as the harvesters deliver glint", () => {
+  it("raises the player's supplies when harvesters deliver to a refinery spawned straight into the world", () => {
     const sim = newGame(quiet, 42);
     const before = buildHud(sim.world, PLAYER).supplies;
     run(sim, DELIVERY_TICKS);
@@ -93,6 +93,7 @@ describe("level-01 economy with its wyrms", () => {
   it("leaves no surviving player harvester resting while the wyrms hunt", () => {
     const sim = run(newGame(shipped, 42), TICKS);
     const survivors = harvestersOf(sim, PLAYER);
+    expect(survivors.length).toBeGreaterThan(0);
     const states = survivors.map((id) => sim.world.store.state[id]);
     expect(states).not.toContain(HarvestState.Idle);
   });

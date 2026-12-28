@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Cdp } from "./cdp.ts";
+import { pauseSim } from "./workerProbe.ts";
 
 const HOLD_MS = 800;
 const SETTLE_MS = 300;
@@ -136,8 +137,9 @@ async function orderProblems(page: Cdp): Promise<string[]> {
 
 export async function cameraProblems(page: Cdp): Promise<string[]> {
   const problems: string[] = [];
-  const idle = await settledFrameHash(page);
-  if (idle === undefined) problems.push("idle battle view never settles");
+  await pauseSim(page);
+  const idle = await frameHash(page);
+  if ((await frameHash(page)) !== idle) problems.push("idle battle view is not stable");
   await holdKey(page, "KeyW", "w", 87);
   const panned = await frameHash(page);
   if (panned === idle) problems.push("holding W did not change the canvas: pan is dead");

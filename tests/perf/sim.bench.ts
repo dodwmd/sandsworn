@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { Sim } from "../../src/sim/tick";
 import { buildColumn } from "../unit/support/column";
+import { buildIdleHarvesters } from "./economyScenario";
 import { buildFullContact, buildSkirmish } from "./combatScenario";
 import { buildScenario, queryNeighbours, routeAll, vibrateAll } from "./scenario";
 import { formatTiming, measure } from "./timing";
@@ -12,6 +13,9 @@ const TICK_BUDGET_MS = 25;
 const FULL_CONTACT_TICK_BUDGET_MS = 50;
 const FULL_CONTACT_ARMY = 150;
 const FULL_CONTACT_LARGE_ARMY = 500;
+const IDLE_HARVESTERS = 200;
+const IDLE_HARVESTER_TICK_BUDGET_MS = 5;
+const IDLE_HARVESTER_TICKS = 100;
 
 function stepper(sim: Sim): () => void {
   return () => {
@@ -37,6 +41,11 @@ it("reports ms per operation for 300 units on a 96x96 grid", () => {
     COLUMN_TICKS,
     stepper(buildFullContact(FULL_CONTACT_LARGE_ARMY)),
   );
+  const idleHarvesters = measure(
+    "sim tick, 200 idle harvesters, no glint",
+    IDLE_HARVESTER_TICKS,
+    stepper(buildIdleHarvesters(IDLE_HARVESTERS)),
+  );
   const timings = [
     measure("spatial hash rebuild + radius query, 300 units", ITERATIONS, () => {
       queryNeighbours(scenario, QUERY_RADIUS_TILES);
@@ -51,11 +60,13 @@ it("reports ms per operation for 300 units on a 96x96 grid", () => {
     combat,
     contact,
     crowd,
+    idleHarvesters,
   ];
   process.stdout.write(`\n${timings.map(formatTiming).join("")}\n`);
   expect(column.meanMs).toBeLessThan(TICK_BUDGET_MS);
   expect(combat.meanMs).toBeLessThan(TICK_BUDGET_MS);
   expect(contact.meanMs).toBeLessThan(FULL_CONTACT_TICK_BUDGET_MS);
   expect(crowd.meanMs).toBeLessThan(FULL_CONTACT_TICK_BUDGET_MS);
+  expect(idleHarvesters.meanMs).toBeLessThan(IDLE_HARVESTER_TICK_BUDGET_MS);
   expect(timings.every(({ meanMs }) => Number.isFinite(meanMs))).toBe(true);
 });
