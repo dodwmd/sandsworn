@@ -39,13 +39,13 @@
 **Independent Test**: scripted sim scenario builds, harvests, trains, destroys enemy yard → victory; loses yard → defeat.
 
 - [x] T024 [P] [US1] Author `src/data/structures.json`, `src/data/units.json` (infantry, scout buggy, medium tank, artillery, harvester, lifter, sandwyrm) for both factions
-- [ ] T025 [P] [US1] Failing economy tests (mine, capacity, unload→credits, depletion, loaded loss) `tests/unit/economy.test.ts`
+- [x] T025 [P] [US1] Failing economy tests (mine, capacity, unload→credits, depletion, loaded loss) `tests/unit/economy.test.ts`
 - [x] T026 [P] [US1] Failing production+power tests (queue, progress, pause, low power slows, prerequisites, cancel) `tests/unit/production.test.ts`
 - [x] T027 [P] [US1] Failing combat tests (range, cooldown, damage types, rock-paper-scissors from data) `tests/unit/combat.test.ts`
 - [x] T028 [P] [US1] Failing movement/orders tests (move, attack, attack-move, stop, hold, avoidance) `tests/unit/orders.test.ts`
 - [x] T029 [P] [US1] Failing victory/defeat tests `tests/unit/victory.test.ts`
 - [x] T030 [US1] Implement `src/sim/orders.ts`, `avoidance.ts` (with `movement.ts`, `goals.ts`, `deadlock.ts`, `orderState.ts`, `pathStore.ts`, `unitSpeeds.ts`, `footprints.ts`)
-- [ ] T031 [US1] Implement `src/sim/economy.ts`
+- [x] T031 [US1] Implement `src/sim/economy.ts` (`installEconomy` in the game systems tracked in #164; faction `harvestRate` in #165; idle-harvester event in #157)
 - [x] T032 [US1] Implement `src/sim/production.ts`, `power.ts` (cite data-model.md `StructureDef.power`, `UnitDef.producedBy`)
 - [x] T033 [US1] Implement `src/sim/combat.ts` (with `combatTable.ts`, `combatReach.ts`, `footprintBox.ts`, `targetSearch.ts`, `battle.ts`; damage rounding in `damage.ts`, issue #24; attack pursuit tracked in #196)
 - [x] T034 [US1] Implement `src/sim/victory.ts` (issue #24)

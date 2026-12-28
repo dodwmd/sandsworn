@@ -221,16 +221,16 @@ describe("createLevelWorld determinism", () => {
 
   it("pins the shipped level-01 world hash", () => {
     const world = build(["meridian", "tessarine"], 5, shippedLevel);
-    expect(hashWorld(world)).toBe("733401a5");
+    expect(hashWorld(world)).toBe("498572a5");
   });
 
   it("keeps the wyrm-only level-01 world hash when the level declares no starting units", () => {
     const bare = { ...shippedLevel, startingUnits: { player: [], enemy: [] } };
-    expect(hashWorld(build(["meridian", "tessarine"], 5, bare))).toBe("6fc7e3a5");
+    expect(hashWorld(build(["meridian", "tessarine"], 5, bare))).toBe("a35c17e5");
   });
 
   it("keeps the pre-wyrm level-01 world hash without wyrms and starting units", () => {
     const bare = { ...withoutWyrms(shippedLevel), startingUnits: { player: [], enemy: [] } };
-    expect(hashWorld(build(["meridian", "tessarine"], 5, bare))).toBe("df59b8d4");
+    expect(hashWorld(build(["meridian", "tessarine"], 5, bare))).toBe("d62bfe54");
   });
 });

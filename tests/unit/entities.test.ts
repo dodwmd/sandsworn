@@ -40,6 +40,11 @@ describe("EntityStore", () => {
     "cargo",
     "state",
     "timer",
+    "retries",
+    "refineryGen",
+    "failedFirst",
+    "failedSecond",
+    "failedThird",
     "targetGen",
   ] as const;
   const dirtyFieldNames = [...resetFieldNames, "targetId"] as const;

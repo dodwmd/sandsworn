@@ -51,6 +51,7 @@
     "requires": ["power"],
     "function": "refinery",
     "produces": [],
+    "refine": { "unloadRate": 10, "creditsPerUnit": 2 },
     "mesh": "refinery"
   },
   {

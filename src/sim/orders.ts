@@ -25,6 +25,10 @@ export function issueMove(world: World, id: number, x: number, y: number): void 
   setDestination(world, id, x, y);
 }
 
+export function issueStop(world: World, id: number): void {
+  resetOrder(world, id, Order.Idle);
+}
+
 type MoveCommand = Extract<Command, { type: "move" | "attackMove" }>;
 
 function moveGroup(world: World, command: MoveCommand, order: number, ground: GroundView): void {

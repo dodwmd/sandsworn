@@ -17,6 +17,11 @@ export class EntityStore {
   readonly cargo: Int32Array;
   readonly state: Uint8Array;
   readonly timer: Int32Array;
+  readonly retries: Uint8Array;
+  readonly refineryGen: Uint16Array;
+  readonly failedFirst: Int32Array;
+  readonly failedSecond: Int32Array;
+  readonly failedThird: Int32Array;
   readonly stepping: Uint8Array;
   readonly blockedTicks: Uint16Array;
   readonly repaths: Uint8Array;
@@ -44,6 +49,11 @@ export class EntityStore {
     this.cargo = new Int32Array(capacity);
     this.state = new Uint8Array(capacity);
     this.timer = new Int32Array(capacity);
+    this.retries = new Uint8Array(capacity);
+    this.refineryGen = new Uint16Array(capacity);
+    this.failedFirst = new Int32Array(capacity);
+    this.failedSecond = new Int32Array(capacity);
+    this.failedThird = new Int32Array(capacity);
     this.stepping = new Uint8Array(capacity);
     this.blockedTicks = new Uint16Array(capacity);
     this.repaths = new Uint8Array(capacity);
@@ -63,6 +73,11 @@ export class EntityStore {
       this.cargo,
       this.state,
       this.timer,
+      this.retries,
+      this.refineryGen,
+      this.failedFirst,
+      this.failedSecond,
+      this.failedThird,
       this.stepping,
       this.blockedTicks,
       this.repaths,

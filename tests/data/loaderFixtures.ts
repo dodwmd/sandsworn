@@ -146,7 +146,10 @@ export function validData(): RawData {
     structures: [
       structure("yard", "yard", 100, { produces: ["harvester"] }),
       structure("power", "power", 200, { requires: ["yard"] }),
-      structure("refinery", "refinery", 300, { requires: ["power"] }),
+      structure("refinery", "refinery", 300, {
+        requires: ["power"],
+        refine: { unloadRate: 10, creditsPerUnit: 2 },
+      }),
       structure("barracks", "barracks", 400, { requires: ["yard"], produces: ["trooper"] }),
       structure("turret", "turret", 500, { requires: ["barracks"], weapon }),
     ],
