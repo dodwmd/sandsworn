@@ -36,11 +36,10 @@ function checkEntry(check: SeatCheck, entry: StartingUnit, index: number): void 
   }
 }
 
-function harvestersFor(check: SeatCheck, entries: StartingUnit[], house: FactionDef): number {
-  return entries.reduce((sum, entry) => {
-    const unit = resolveStartingUnit(check.data, house, entry);
-    return unit?.class === "harvester" ? sum + entry.count : sum;
-  }, 0);
+function hasHarvester(check: SeatCheck, entries: StartingUnit[], house: FactionDef): boolean {
+  return entries.some(
+    (entry) => resolveStartingUnit(check.data, house, entry)?.class === "harvester",
+  );
 }
 
 function checkTotals(check: SeatCheck, entries: StartingUnit[]): void {
@@ -50,7 +49,7 @@ function checkTotals(check: SeatCheck, entries: StartingUnit[]): void {
       `${check.path}: ${String(total)} units exceed the limit of ${String(MAX_STARTING_UNITS_PER_SIDE)}`,
     );
   }
-  if (check.houses.some((house) => harvestersFor(check, entries, house) < 1)) {
+  if (check.houses.some((house) => !hasHarvester(check, entries, house))) {
     check.report(`${check.path}: needs at least 1 harvester`);
   }
 }

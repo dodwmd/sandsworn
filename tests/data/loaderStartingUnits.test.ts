@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_STARTING_UNITS_PER_SIDE } from "../../src/data/limits";
-import { patch, type Raw } from "./loaderFixtures";
+import { patch, unit, type Raw } from "./loaderFixtures";
 import { problemsFor } from "./loaderHelpers";
 
 function withUnits(player: Raw[], enemy: Raw[] = player): string[] {
@@ -126,5 +126,21 @@ describe("starting unit cap of 24", () => {
         [harvester],
       ),
     ).toEqual(["levels[0].startingUnits.player: 25 units exceed the limit of 24"]);
+  });
+});
+
+describe("starting units checks with a house-only harvester", () => {
+  it("needs a harvester for every house that can take the seat", () => {
+    const problems = problemsFor((d) => {
+      d.units.push(unit("harvester-b", "harvester", 650, { harvest: { capacity: 700, rate: 3 } }));
+      patch(d.factions, 1, { units: ["harvester", "trooper", "harvester-b"] });
+      patch(d.levels, 0, {
+        startingUnits: { player: [{ unit: "harvester-b", count: 1 }], enemy: [harvester] },
+      });
+    });
+    expect(problems).toEqual([
+      "levels[0].startingUnits.player[0]: unit 'harvester-b' is not fielded by faction 'ash'",
+      "levels[0].startingUnits.player: needs at least 1 harvester",
+    ]);
   });
 });
