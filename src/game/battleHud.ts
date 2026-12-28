@@ -58,6 +58,8 @@ export function mountBattleHud(
   return () => {
     unsubscribe();
     unsubscribeSnapshot();
+    menu.dispose();
+    panel.dispose();
     column.remove();
   };
 }

@@ -8,14 +8,35 @@ function isPlainPress(event: KeyboardEvent): boolean {
   return !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey;
 }
 
-export function bindHotkeys(target: Window, bindings: ReadonlyMap<string, () => void>): Dispose {
+function typedKey(event: KeyboardEvent): string {
+  return event.key.length === 1 ? event.key.toUpperCase() : event.key;
+}
+
+function listenToKeys(target: Window, onKey: (event: KeyboardEvent) => void): Dispose {
   const lifetime = new AbortController();
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (!isPlainPress(event) || isTyping(event.target)) return;
-    bindings.get(event.code)?.();
-  };
-  target.addEventListener("keydown", onKeyDown, { signal: lifetime.signal });
+  target.addEventListener(
+    "keydown",
+    (event) => {
+      if (isPlainPress(event) && !isTyping(event.target)) onKey(event);
+    },
+    { signal: lifetime.signal },
+  );
   return () => {
     lifetime.abort();
   };
+}
+
+export function bindHotkeys(target: Window, bindings: ReadonlyMap<string, () => void>): Dispose {
+  return listenToKeys(target, (event) => {
+    bindings.get(event.code)?.();
+  });
+}
+
+export function bindTypedKeys(target: Window, bindings: ReadonlyMap<string, () => void>): Dispose {
+  return listenToKeys(target, (event) => {
+    const handler = bindings.get(typedKey(event));
+    if (!handler) return;
+    event.preventDefault();
+    handler();
+  });
 }
