@@ -18,6 +18,7 @@ const level = {
 const PLAYER = 0;
 const ENEMY = 1;
 const HOME = { x: 16, y: 78 };
+const DECOY = { x: 6, y: 76 };
 const ENEMY_HOME = { x: 80, y: 16 };
 
 function newSim(): Sim {
@@ -46,6 +47,17 @@ describe("auto-harvest of the human seat", () => {
     expect(sim.world.store.state[id]).toBe(HarvestState.Idle);
     stepUntilPoll(sim);
     expect(sim.world.store.state[id]).toBe(HarvestState.ToGlint);
+  });
+
+  it("searches for glint from the harvester's own tile", () => {
+    const sim = newSim();
+    sim.world.grid.glints.fill(0);
+    sim.world.grid.setGlint(HOME.x + 2, HOME.y, 100);
+    sim.world.grid.setGlint(DECOY.x, DECOY.y, 100);
+    const id = harvesterFor(sim, PLAYER);
+    stepUntilPoll(sim);
+    const { destX, destY } = sim.world.store;
+    expect([destX[id], destY[id]]).toEqual([HOME.x + 2, HOME.y]);
   });
 
   it("leaves the AI seat's harvesters to the AI", () => {
