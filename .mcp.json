@@ -16,7 +16,10 @@
       "type": "stdio",
       "command": "uvx",
       "args": ["mcp-for-blender@2.7.0"],
-      "env": {}
+      "env": {
+        "BLENDER_MCP_DISABLE_TELEMETRY": "true",
+        "BLENDERMCP_NO_UPDATE_CHECK": "1"
+      }
     }
   }
 }

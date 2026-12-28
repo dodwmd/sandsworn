@@ -22,9 +22,9 @@ For QA findings on an existing PR:
 
 Rules: keep functions small, classes single-purpose, and comments minimal. Code should explain itself through names. Do not add workarounds, and do not commit files unrelated to the change.
 
-PR body: fill every section of `.github/pull_request_template.md` and describe the current head only. Put each fix round in a PR comment headed `Round N`, not in the body, and correct the body when a round makes it wrong; builder rounds count from the first PR version (Round 1), so Round 2 fixes `QA round 1`.
+PR body: fill every section of `.github/pull_request_template.md` and describe the current head only. Put each fix round in a PR comment headed `Round N`, not in the body, and correct the body when a round makes it wrong; builder rounds count from the first PR version (Round 1), so Round 2 fixes `QA round 1`. Read the live PR title and body back against the final head.
 
 Tests:
-- Get a def index from the data through `createDefLookup` (`src/sim/defs.ts`) or the shared fixture helper from #235 once it exists, never a numeric literal or a local copy of the ordering.
+- Get a def index from the data through `createDefLookup` (`src/sim/defs.ts`), never a numeric literal or a local copy of the ordering.
 - Never raise a test timeout. If a test is slow under load, make it smaller.
 - When your change moves a golden hash, re-pin it in its own commit that says why it moved, after merging `origin/main`.

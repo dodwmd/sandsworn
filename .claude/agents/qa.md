@@ -17,7 +17,7 @@ VERDICT: APPROVE or CHANGES_REQUESTED
 FINDINGS:
 - [severity: blocker|major|minor] path:line - problem and the fix you expect
 
-REPEATS: list any block of code that the review history or commit log shows was already fixed once for a similar problem, and recommend a refactor of it.
+REPEATS: list any block of code that the review history or commit log shows was already fixed once for a similar problem, and recommend a refactor of it. Also name each finding family (same rule or root cause) flagged in an earlier `QA round` comment that you flag again, with how many rounds have now flagged it.
 
 5. Post the same text as a PR comment headed `QA round N on <head sha>`, then return it:
 
