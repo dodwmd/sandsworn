@@ -1,15 +1,9 @@
 import type { Report } from "./gameData";
-import { describePoint, isOutside, type Point } from "./mapPoints";
+import { describePoint, isOutside, tileAt, type Point, type TiledMap } from "./mapPoints";
 import type { LevelDef } from "./schema";
 
-interface TiledMap {
-  readonly width: number;
-  readonly height: number;
-  readonly tiles: readonly string[];
-}
-
 function isOnRock(map: TiledMap, { x, y }: Point): boolean {
-  return !isOutside({ x, y }, map) && map.tiles[y * map.width + x] === "rock";
+  return !isOutside({ x, y }, map) && tileAt(map, { x, y }) === "rock";
 }
 
 function firstRepeat(spawn: readonly Point[], index: number): number {
