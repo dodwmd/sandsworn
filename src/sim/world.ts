@@ -17,6 +17,7 @@ export type SimEvent =
   | { type: "unitDied"; id: number }
   | { type: "unitLifted"; id: number; lifterId: number }
   | { type: "unitDropped"; id: number; x: number; y: number }
+  | { type: "harvesterDelivered"; id: number; x: number; y: number }
   | { type: "structureDestroyed"; id: number }
   | { type: "buildComplete"; id: number }
   | { type: "victory"; player: number }
