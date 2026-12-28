@@ -122,3 +122,42 @@
   image-rendering: pixelated;
   cursor: crosshair;
 }
+
+.ui-hud {
+  box-sizing: border-box;
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 13rem;
+  padding: 0.75rem 1rem;
+  color: #f2e6cf;
+  background: rgb(43 33 22 / 90%);
+  border: 2px solid #e0b45c;
+  border-radius: 0.25rem;
+  font-family: system-ui, sans-serif;
+}
+
+.ui-hud p {
+  margin: 0 0 0.25rem;
+}
+
+.ui-hud-glint {
+  color: #e0b45c;
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
+.ui-hud-queue {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.ui-hud {
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+
+.ui-hud[hidden],
+.ui-hud-queue[hidden] {
+  display: none;
+}
