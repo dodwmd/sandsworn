@@ -11,6 +11,11 @@ import {
   type World,
 } from "../../src/sim/world";
 
+const ANY_UNIT_DEF = 3;
+const ANY_STRUCTURE_DEF = 4;
+const DEF_A = 1;
+const DEF_B = 2;
+
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 100, powerProduced: 10, powerUsed: 4, isAI: false },
   { id: 1, factionId: "b", supplies: 50, powerProduced: 0, powerUsed: 0, isAI: true },
@@ -18,8 +23,8 @@ const players: Player[] = [
 
 function makeWorld(): World {
   const world = createWorld({ width: 4, height: 3, seed: 9, players });
-  spawnEntity(world, { def: 3, kind: 1, owner: 0, x: 1, y: 2, hp: 90 });
-  spawnEntity(world, { def: 4, kind: 2, owner: 1, x: 3, y: 1, hp: 40 });
+  spawnEntity(world, { def: ANY_UNIT_DEF, kind: 1, owner: 0, x: 1, y: 2, hp: 90 });
+  spawnEntity(world, { def: ANY_STRUCTURE_DEF, kind: 2, owner: 1, x: 3, y: 1, hp: 40 });
   return world;
 }
 
@@ -249,11 +254,11 @@ describe("hashWorld", () => {
     const base = createWorld({ width: 4, height: 4, seed: 1, players });
     const swappedAxes = createWorld({ width: 4, height: 4, seed: 1, players });
     const swappedOrder = createWorld({ width: 4, height: 4, seed: 1, players });
-    spawnEntity(base, { def: 1, kind: 1, owner: 0, x: 1, y: 2, hp: 5 });
-    spawnEntity(swappedAxes, { def: 1, kind: 1, owner: 0, x: 2, y: 1, hp: 5 });
-    spawnEntity(base, { def: 2, kind: 1, owner: 0, x: 0, y: 0, hp: 5 });
-    spawnEntity(swappedOrder, { def: 2, kind: 1, owner: 0, x: 0, y: 0, hp: 5 });
-    spawnEntity(swappedOrder, { def: 1, kind: 1, owner: 0, x: 1, y: 2, hp: 5 });
+    spawnEntity(base, { def: DEF_A, kind: 1, owner: 0, x: 1, y: 2, hp: 5 });
+    spawnEntity(swappedAxes, { def: DEF_A, kind: 1, owner: 0, x: 2, y: 1, hp: 5 });
+    spawnEntity(base, { def: DEF_B, kind: 1, owner: 0, x: 0, y: 0, hp: 5 });
+    spawnEntity(swappedOrder, { def: DEF_B, kind: 1, owner: 0, x: 0, y: 0, hp: 5 });
+    spawnEntity(swappedOrder, { def: DEF_A, kind: 1, owner: 0, x: 1, y: 2, hp: 5 });
     expect(hashWorld(swappedAxes)).not.toBe(hashWorld(base));
     expect(hashWorld(swappedOrder)).not.toBe(hashWorld(base));
   });
@@ -288,7 +293,7 @@ describe("hashWorld", () => {
     const recycledTwice = makeWorld();
     despawnEntity(recycledOnce, 1);
     despawnEntity(recycledTwice, 1);
-    const reborn = spawnEntity(recycledTwice, { def: 1, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
+    const reborn = spawnEntity(recycledTwice, { def: DEF_A, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
     despawnEntity(recycledTwice, reborn);
     expect([...recycledOnce.store.alive()]).toEqual([...recycledTwice.store.alive()]);
     expect(recycledOnce.store.highWater).toBe(recycledTwice.store.highWater);

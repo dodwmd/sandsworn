@@ -6,6 +6,8 @@ import { installMovement } from "../../../src/sim/movement";
 import { Sim } from "../../../src/sim/tick";
 import { createWorld, spawnEntity, type Player } from "../../../src/sim/world";
 
+const MOVER_DEF = 3;
+
 export const TICKS = 40;
 const SIZE = 16;
 const SPEED = ONE / 2;
@@ -22,15 +24,21 @@ export const script: LoggedCommand[] = [
   { tick: 20, player: 0, command: { type: "stop", unitIds: [0] } },
 ];
 
+function speeds(): Int32Array {
+  const table = new Int32Array(MOVER_DEF + 1);
+  table[MOVER_DEF] = SPEED;
+  return table;
+}
+
 export function buildSim(seed: number): Sim {
   const world = createWorld({ width: SIZE, height: SIZE, seed, players });
   const spawn = (owner: number, x: number, y: number): number =>
-    spawnEntity(world, { def: 3, kind: 1, owner, x: fromInt(x), y: fromInt(y), hp: 90 });
+    spawnEntity(world, { def: MOVER_DEF, kind: 1, owner, x: fromInt(x), y: fromInt(y), hp: 90 });
   spawn(0, 1, 1);
   spawn(0, 2, 1);
   spawn(1, 14, 14);
   const sim = new Sim(world);
-  installMovement(sim, Int32Array.of(0, 0, 0, SPEED), [], NO_FLIERS);
+  installMovement(sim, speeds(), [], NO_FLIERS);
   return sim;
 }
 

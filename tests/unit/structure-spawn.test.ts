@@ -5,6 +5,8 @@ import { trySpawnStructure } from "../../src/sim/structureSpawn";
 import { createWorld, ENTITY_CAPACITY, spawnEntity, type World } from "../../src/sim/world";
 import { defs } from "./support/levelWorldFixture";
 
+const ANY_UNIT_DEF = 0;
+
 const OWNER = 1;
 const players = [
   { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
@@ -56,7 +58,7 @@ describe("trySpawnStructure", () => {
   it("reports a full entity store instead of throwing", () => {
     const world = slabbedWorld();
     for (let i = 0; i < ENTITY_CAPACITY; i++) {
-      spawnEntity(world, { def: 0, kind: EntityKind.unit, owner: 0, x: 0, y: 0, hp: 1 });
+      spawnEntity(world, { def: ANY_UNIT_DEF, kind: EntityKind.unit, owner: 0, x: 0, y: 0, hp: 1 });
     }
     expect(spawnAt(world, 4, 3)).toEqual({ ok: false, reason: "noRoom" });
   });

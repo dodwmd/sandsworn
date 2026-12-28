@@ -6,6 +6,7 @@ import { spawnEntity } from "../../src/sim/world";
 import {
   addStructure,
   DEFS,
+  GRUNT,
   entitiesOfDef,
   expectAccepted,
   itemsOf,
@@ -27,7 +28,7 @@ function fillFreeCells(sim: Sim): number[] {
   for (let y = 0; y < grid.height; y++) {
     for (let x = 0; x < grid.width; x++) {
       const unit = {
-        def: 0,
+        def: GRUNT,
         kind: EntityKind.unit,
         owner: 1,
         x: fromInt(x),

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LevelDef } from "../../src/data/schema";
 import type * as LoaderModule from "../../src/data/loader";
-import structures from "../../src/data/structures.json";
+import units from "../../src/data/units.json";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import { ONE } from "../../src/sim/fixed";
@@ -10,6 +10,7 @@ import { spawnEntity } from "../../src/sim/world";
 import { SimHost } from "../../src/worker/host";
 import type { Sim } from "../../src/sim/tick";
 import { warningsForAssetAt, withWarningRange } from "./support/warningScenario";
+import { defIndexOf } from "./support/defIndex";
 import { requireLevel, withoutWyrms } from "./support/shippedData";
 import { recordingPort } from "./support/workerFixtures";
 import { createSimFromInit, createSimFromLevel } from "../../src/worker/simFactory";
@@ -43,7 +44,7 @@ describe("createSimFromInit", () => {
       seed: 5,
     });
     const id = spawnEntity(sim.world, {
-      def: structures.length,
+      def: defIndexOf(loadGameData(rawGameContent), units[0].id),
       kind: 1,
       owner: 0,
       x: 0,
