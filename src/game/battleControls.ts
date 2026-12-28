@@ -5,7 +5,9 @@ import type { GameScene } from "../render/scene";
 import { bindBattleInput } from "../ui/battleInput";
 import type { PixelPoint } from "../ui/canvasPointer";
 import type { ClickTarget, UnitCommand } from "../ui/commands";
+import { CONTROL_GUIDE } from "../ui/controlGuide";
 import type { Dispose } from "../ui/dom";
+import { mountHelpOverlay } from "../ui/helpOverlay";
 import {
   groundTargetAt,
   selectedUnitById,
@@ -82,12 +84,14 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       deps.commands.submit(commands);
     },
   });
+  const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   return {
     step() {
       const snapshot = deps.latest();
       if (snapshot) minimap.update(snapshot);
     },
     dispose() {
+      stopHelp();
       input.dispose();
       minimap.dispose();
     },
