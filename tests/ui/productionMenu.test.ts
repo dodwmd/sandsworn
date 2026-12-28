@@ -35,6 +35,15 @@ describe("production menu", () => {
     expect(buttons().every((b) => !b.disabled)).toBe(true);
   });
 
+  it("flags more below when the listed rows overflow the panel", () => {
+    const panel = root.querySelector("section");
+    if (!panel) throw new Error("no panel");
+    Object.defineProperty(panel, "scrollHeight", { value: 400 });
+    Object.defineProperty(panel, "clientHeight", { value: 100 });
+    menu.update([item()]);
+    expect(panel.hasAttribute("data-more-below")).toBe(true);
+  });
+
   it("emits the unit id when an enabled button is clicked", () => {
     menu.update([item(), item({ id: "grunt", name: "Grunt" })]);
     buttons()[1].click();
