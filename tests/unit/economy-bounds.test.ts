@@ -14,7 +14,6 @@ import {
   scene,
   spawnAt,
   suppliesOf,
-  tablesFor,
 } from "./helpers/economyFixture";
 
 describe("supplies bounds", () => {

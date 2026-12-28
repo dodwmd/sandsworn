@@ -50,12 +50,12 @@ const unit = (id: string, patch: Partial<UnitDef>): UnitDef => ({
   ...patch,
 });
 
-export interface Harvest {
+interface Harvest {
   capacity: number;
   rate: number;
 }
 
-export function tablesFor(
+function tablesFor(
   harvest: Harvest = { capacity: CAPACITY, rate: RATE },
   harvesterSpeed = TILES_PER_TICK,
 ): DefTables {
@@ -104,7 +104,6 @@ export interface SimOptions {
   harvest?: Harvest;
   harvesterSpeed?: number;
   movement?: boolean;
-  lifter?: boolean;
   size?: number;
   height?: number;
 }
@@ -113,7 +112,6 @@ export function makeEconomySim({
   harvest,
   harvesterSpeed,
   movement = true,
-  lifter = false,
   size = 24,
   height = size,
 }: SimOptions = {}): Sim {
@@ -125,11 +123,15 @@ export function makeEconomySim({
   const isFlier = flierLookup(defs);
   const speeds = defSpeedTable(tables, defs);
   if (movement) installMovement(sim, speeds, footprints, isFlier);
-  if (lifter) {
-    installFlight(sim, speeds, isFlier);
-    installLifter(sim, liftTable(tables), speeds, { footprints, isFlier });
-  }
   installEconomy(sim, economyTables(tables, defs), { footprints, isFlier });
+  return sim;
+}
+
+export function withLifter(sim: Sim): Sim {
+  const speeds = defSpeedTable(TABLES, DEFS);
+  const ground = { footprints: footprintTable(TABLES, DEFS), isFlier: flierLookup(DEFS) };
+  installFlight(sim, speeds, ground.isFlier);
+  installLifter(sim, liftTable(TABLES), speeds, ground);
   return sim;
 }
 
