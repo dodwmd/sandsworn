@@ -1,6 +1,6 @@
 import type { Report } from "./gameData";
 import type { LevelDef } from "./schema";
-import { describePoint, isOutside, type Point } from "./mapPoints";
+import { describePoint, isOutside, tileAt, type Point } from "./mapPoints";
 import { checkGlintFields } from "./glintFieldChecks";
 import { checkWyrms } from "./wyrmChecks";
 
@@ -14,7 +14,7 @@ function checkPlayerStart(level: TiledLevel, where: string, report: Report): voi
   const start = level.playerStart;
   if (isOutside(start, level.map)) {
     report(`${where}: player start ${describePoint(start)} is outside the map`);
-  } else if (level.map.tiles[start.y * level.map.width + start.x] !== "rock") {
+  } else if (tileAt(level.map, start) !== "rock") {
     report(`${where}: player start ${describePoint(start)} is not rock`);
   }
 }
@@ -37,7 +37,7 @@ function slabLabel(slab: Slab): string {
 function firstNonRockTile(map: TiledLevel["map"], slab: Slab): Point | undefined {
   for (let y = slab.y; y < slab.y + slab.h; y++) {
     for (let x = slab.x; x < slab.x + slab.w; x++) {
-      if (map.tiles[y * map.width + x] !== "rock") return { x, y };
+      if (tileAt(map, { x, y }) !== "rock") return { x, y };
     }
   }
   return undefined;

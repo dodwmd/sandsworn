@@ -1,14 +1,8 @@
 import type { Report } from "./gameData";
-import { describePoint, isOutside } from "./mapPoints";
+import { describePoint, isOutside, tileAt, type TiledMap } from "./mapPoints";
 import type { LevelDef } from "./schema";
 
 type GlintField = LevelDef["glintFields"][number];
-
-interface TiledMap {
-  readonly width: number;
-  readonly height: number;
-  readonly tiles: readonly string[];
-}
 
 function countGlintTiles(map: TiledMap, field: GlintField): number {
   const lastY = Math.min(map.height - 1, field.y + field.radius);
@@ -16,7 +10,7 @@ function countGlintTiles(map: TiledMap, field: GlintField): number {
   let count = 0;
   for (let y = Math.max(0, field.y - field.radius); y <= lastY; y++) {
     for (let x = Math.max(0, field.x - field.radius); x <= lastX; x++) {
-      if (map.tiles[y * map.width + x] === "glint") count++;
+      if (tileAt(map, { x, y }) === "glint") count++;
     }
   }
   return count;
@@ -28,9 +22,11 @@ function problemsOf(map: TiledMap, field: GlintField): string[] {
   if (glintTiles === 0) {
     problems.push(`no glint tile within radius ${String(field.radius)} of ${describePoint(field)}`);
   } else if (field.amount < glintTiles) {
-    problems.push(`amount ${String(field.amount)} is below its ${String(glintTiles)} glint tiles`);
+    problems.push(
+      `amount ${String(field.amount)} is below its ${String(glintTiles)} glint tiles; each tile needs at least 1`,
+    );
   }
-  if (map.tiles[field.y * map.width + field.x] === "rock") {
+  if (tileAt(map, field) === "rock") {
     problems.push(`${describePoint(field)} is on rock`);
   }
   return problems;
