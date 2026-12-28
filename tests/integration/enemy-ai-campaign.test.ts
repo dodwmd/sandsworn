@@ -30,6 +30,10 @@ describe.each([
       const attacks = commandsOfType(sim, "attackMove");
       expect(attacks.length).toBeGreaterThanOrEqual(1);
       expect(attacks[0].tick).toBeGreaterThan(6000);
+      const [first] = attacks.map(({ command }) =>
+        command.type === "attackMove" ? command : null,
+      );
+      expect(first?.unitIds.length).toBeGreaterThanOrEqual(2);
     },
     TEST_TIMEOUT_MS,
   );
