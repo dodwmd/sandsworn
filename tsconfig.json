@@ -9,6 +9,8 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsc/tsbuildinfo",
     "allowImportingTsExtensions": true,
     "types": ["vite/client", "node"]
   },
