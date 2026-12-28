@@ -1,7 +1,7 @@
 import type { GameData, Report } from "./gameData";
 import { MAX_STARTING_UNITS_PER_SIDE } from "./limits";
 import { OPPOSITE_FACTION, type FactionDef, type LevelDef, type StartingUnit } from "./schema";
-import { resolveStartingUnit } from "./startingUnits";
+import { describeUnfielded, resolveStartingUnit } from "./startingUnits";
 
 type Seat = "player" | "enemy";
 
@@ -18,11 +18,6 @@ function housesFor(data: GameData, level: LevelDef, seat: Seat): FactionDef[] {
   return all.filter((house) => house.id === level.enemy.faction);
 }
 
-function describeMissing(entry: StartingUnit, house: FactionDef): string {
-  if ("role" in entry) return `faction '${house.id}' has no unit for role '${entry.role}'`;
-  return `unit '${entry.unit}' is not fielded by faction '${house.id}'`;
-}
-
 function checkEntry(check: SeatCheck, entry: StartingUnit, index: number): void {
   const label = `${check.path}[${String(index)}]`;
   if ("unit" in entry && !check.data.units.has(entry.unit)) {
@@ -31,7 +26,7 @@ function checkEntry(check: SeatCheck, entry: StartingUnit, index: number): void 
   }
   for (const house of check.houses) {
     if (!resolveStartingUnit(check.data, house, entry)) {
-      check.report(`${label}: ${describeMissing(entry, house)}`);
+      check.report(`${label}: ${describeUnfielded(house, entry)}`);
     }
   }
 }

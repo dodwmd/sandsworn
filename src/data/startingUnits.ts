@@ -8,6 +8,11 @@ export interface UnitLookup<T> {
   def(item: T): UnitDef;
 }
 
+export function describeUnfielded(faction: FactionDef, entry: StartingUnit): string {
+  const named = "role" in entry ? `role '${entry.role}'` : `unit '${entry.unit}'`;
+  return `faction '${faction.id}' cannot field starting ${named}`;
+}
+
 export function resolveStartingUnitWith<T>(
   lookup: UnitLookup<T>,
   faction: FactionDef,

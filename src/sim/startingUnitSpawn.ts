@@ -1,5 +1,5 @@
 import type { LevelDef, StartingUnit } from "../data/schema";
-import { resolveStartingUnitWith, type UnitLookup } from "../data/startingUnits";
+import { describeUnfielded, resolveStartingUnitWith, type UnitLookup } from "../data/startingUnits";
 import { EntityKind, type DefSource, type UnitEntry } from "./defs";
 import { fromInt } from "./fixed";
 import { findNearestFree } from "./nearestFree";
@@ -58,10 +58,7 @@ function spawnOne(spawner: Spawner, site: YardSite, unit: UnitEntry): void {
 function spawnEntries(spawner: Spawner, site: YardSite, entries: readonly StartingUnit[]): void {
   for (const entry of entries) {
     const unit = resolveStartingUnitWith(spawner.lookup, site.faction, entry);
-    if (!unit) {
-      const named = "role" in entry ? `role '${entry.role}'` : `unit '${entry.unit}'`;
-      throw new Error(`faction '${site.faction.id}' cannot field starting ${named}`);
-    }
+    if (!unit) throw new Error(describeUnfielded(site.faction, entry));
     for (let n = 0; n < entry.count; n++) spawnOne(spawner, site, unit);
   }
 }
