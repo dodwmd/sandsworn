@@ -2,6 +2,7 @@ import { MAX_HP } from "../data/limits";
 import { Outcome } from "./battle";
 import { centreOf, gapSquared } from "./combatReach";
 import { hitDamage, type CombatTable } from "./combatTable";
+import { isSameEntity, targetRefOf } from "./entityRef";
 import { Order } from "./orderState";
 import { SpatialHash } from "./spatial";
 import { candidatesInReach, indexTarget } from "./targetSearch";
@@ -58,7 +59,8 @@ class CombatPass {
     const { store } = this.world;
     if (store.order[id] === Order.Attack) {
       const ordered = store.targetId[id];
-      if (this.canHit(id, ordered)) return this.inReach(id, ordered) ? ordered : NO_TARGET;
+      if (isSameEntity(store, targetRefOf(store, id)) && this.canHit(id, ordered))
+        return this.inReach(id, ordered) ? ordered : NO_TARGET;
       this.dropOrder(id);
     }
     return acquiresOwnTargets(store.order[id]) ? this.acquire(id) : NO_TARGET;
@@ -123,7 +125,7 @@ class CombatPass {
   private releaseDeadTargets(): void {
     const { store } = this.world;
     for (const id of store.alive()) {
-      if (store.order[id] === Order.Attack && !store.isAlive(store.targetId[id]))
+      if (store.order[id] === Order.Attack && !isSameEntity(store, targetRefOf(store, id)))
         this.dropOrder(id);
     }
   }

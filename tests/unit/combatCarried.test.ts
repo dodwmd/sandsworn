@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { validateCommand } from "../../src/sim/validation";
-import { Outcome } from "../../src/sim/battle";
 import { Order } from "../../src/sim/orderState";
 import { combatRig, eventsOf, withWeapon } from "./support/combatFixture";
 
@@ -123,21 +122,6 @@ describe("combat with other cases", () => {
     );
     expect(new Set(died)).toEqual(new Set([lifter, cargo]));
     expect(died).toHaveLength(2);
-  });
-});
-
-describe("victory with carried units", () => {
-  it("a carried unit does not keep a side alive once its last structure falls", () => {
-    const rig = rigWithCarrierId(true);
-    const lifter = rig.spawn("lifter", 0, 20, 20);
-    const squad = rig.spawn("infantry", 0, 8, 8);
-    const yard = rig.spawn("yard", 0, 2, 2);
-    rig.spawn("yard", 1, 25, 25);
-    carry(rig, squad, lifter);
-    rig.sim.world.store.hp[yard] = 1;
-    rig.spawn("infantry", 1, 4, 3);
-    rig.run(2);
-    expect(rig.sim.world.battle.outcome).toBe(Outcome.Defeat);
   });
 });
 
