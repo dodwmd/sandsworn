@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { Sim } from "../../src/sim/tick";
 import { createWorld, spawnEntity, type Player } from "../../src/sim/world";
 
+const DEF_A = 11;
+const DEF_B = 12;
+const ANY_UNIT_DEF = 1;
+
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 100, powerProduced: 10, powerUsed: 4, isAI: false },
 ];
@@ -46,8 +50,8 @@ describe("Sim.step", () => {
 describe("Sim.snapshot", () => {
   it("exposes tick and entity arrays up to the high-water mark", () => {
     const sim = makeSim();
-    spawnEntity(sim.world, { def: 11, kind: 2, owner: 0, x: 31, y: 41, hp: 51 });
-    spawnEntity(sim.world, { def: 12, kind: 3, owner: 1, x: 32, y: 42, hp: 52 });
+    spawnEntity(sim.world, { def: DEF_A, kind: 2, owner: 0, x: 31, y: 41, hp: 51 });
+    spawnEntity(sim.world, { def: DEF_B, kind: 3, owner: 1, x: 32, y: 42, hp: 52 });
     sim.step();
     const snap = sim.snapshot();
     expect(snap.tick).toBe(1);
@@ -64,7 +68,14 @@ describe("Sim.snapshot", () => {
     "detaches %s from the live world",
     (field) => {
       const sim = makeSim();
-      const id = spawnEntity(sim.world, { def: 1, kind: 1, owner: 0, x: 10, y: 20, hp: 30 });
+      const id = spawnEntity(sim.world, {
+        def: ANY_UNIT_DEF,
+        kind: 1,
+        owner: 0,
+        x: 10,
+        y: 20,
+        hp: 30,
+      });
       const live = {
         alive: sim.world.store.aliveFlags,
         def: sim.world.store.def,
@@ -85,8 +96,8 @@ describe("Sim.snapshot", () => {
 
   it("marks freed entities not alive", () => {
     const sim = makeSim();
-    const id = spawnEntity(sim.world, { def: 1, kind: 1, owner: 0, x: 1, y: 1, hp: 1 });
-    spawnEntity(sim.world, { def: 1, kind: 1, owner: 0, x: 1, y: 1, hp: 1 });
+    const id = spawnEntity(sim.world, { def: ANY_UNIT_DEF, kind: 1, owner: 0, x: 1, y: 1, hp: 1 });
+    spawnEntity(sim.world, { def: ANY_UNIT_DEF, kind: 1, owner: 0, x: 1, y: 1, hp: 1 });
     sim.world.store.free(id);
     expect([...sim.snapshot().alive]).toEqual([0, 1]);
   });

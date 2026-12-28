@@ -7,6 +7,9 @@ import { EntityKind } from "../../src/sim/defs";
 import type { Footprint } from "../../src/sim/footprints";
 import { createWorld, spawnEntity, type World } from "../../src/sim/world";
 
+const ANY_DEF = 0;
+const DEF_WITHOUT_FOOTPRINT = 4;
+
 const NO_STRUCTURES: readonly Footprint[] = [];
 
 function makeWorld(): World {
@@ -14,14 +17,14 @@ function makeWorld(): World {
 }
 
 function spawnAt(world: World, x: number, y: number): number {
-  return spawnEntity(world, { def: 0, kind: 1, owner: 0, x, y, hp: 1 });
+  return spawnEntity(world, { def: ANY_DEF, kind: 1, owner: 0, x, y, hp: 1 });
 }
 
 describe("Occupancy", () => {
   it("claims every tile of a structure footprint for the structure and parks it", () => {
     const world = makeWorld();
     const yard = spawnEntity(world, {
-      def: 0,
+      def: ANY_DEF,
       kind: EntityKind.structure,
       owner: 0,
       x: fromInt(1),
@@ -43,7 +46,7 @@ describe("Occupancy", () => {
   it("clips a structure footprint at the map edge", () => {
     const world = makeWorld();
     spawnEntity(world, {
-      def: 0,
+      def: ANY_DEF,
       kind: EntityKind.structure,
       owner: 0,
       x: fromInt(5),
@@ -57,9 +60,16 @@ describe("Occupancy", () => {
 
   it("fails loudly when a structure's def has no footprint entry", () => {
     const world = makeWorld();
-    spawnEntity(world, { def: 4, kind: EntityKind.structure, owner: 0, x: 0, y: 0, hp: 1 });
+    spawnEntity(world, {
+      def: DEF_WITHOUT_FOOTPRINT,
+      kind: EntityKind.structure,
+      owner: 0,
+      x: 0,
+      y: 0,
+      hp: 1,
+    });
     expect(() => Occupancy.from(world, NO_STRUCTURES, NO_FLIERS)).toThrow(
-      "no footprint entry for def 4",
+      `no footprint entry for def ${String(DEF_WITHOUT_FOOTPRINT)}`,
     );
   });
 

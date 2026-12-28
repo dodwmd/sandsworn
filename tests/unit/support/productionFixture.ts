@@ -6,6 +6,7 @@ import type { Command } from "../../../src/sim/commands";
 import { createDefLookup, EntityKind, type DefLookup } from "../../../src/sim/defs";
 import { fromInt, toInt } from "../../../src/sim/fixed";
 import { installProduction } from "../../../src/sim/production";
+import { defIndexOf } from "./defIndex";
 import { Sim } from "../../../src/sim/tick";
 import { createWorld, spawnEntity, type Player, type SimEvent } from "../../../src/sim/world";
 
@@ -54,7 +55,7 @@ const unit = (id: string, patch: Partial<UnitDef>): UnitDef => ({
 
 const NEUTRAL = { buildSpeed: 1000, unitCost: 1000, unitHealth: 1000 };
 
-export const DEFS: DefLookup = createDefLookup({
+const TABLES = {
   factions: new Map([
     ["red", faction("red", NEUTRAL, ["blue-only"])],
     ["blue", faction("blue", { buildSpeed: 500, unitCost: 500, unitHealth: 250 }, ["blue-only"])],
@@ -84,7 +85,10 @@ export const DEFS: DefLookup = createDefLookup({
       unit("stray", { producedBy: ["plant"] }),
     ].map((def) => [def.id, def]),
   ),
-});
+};
+
+export const DEFS: DefLookup = createDefLookup(TABLES);
+export const GRUNT = defIndexOf(TABLES, "grunt");
 
 const players = (): Player[] => [
   { id: 0, factionId: "red", supplies: 1000, powerProduced: 0, powerUsed: 0, isAI: false },

@@ -6,24 +6,22 @@ import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
 import { loadGameData } from "../../src/data/loader";
 import { createDefLookup } from "../../src/sim/defs";
+import { defIndexOf } from "./support/defIndex";
 
-const lookup = createDefLookup(
-  loadGameData({ factions, structures, units, levels: [levels], story }),
-);
+const data = loadGameData({ factions, structures, units, levels: [levels], story });
+const lookup = createDefLookup(data);
 
 describe("def index convention on the shipped data", () => {
   it("numbers structures in structures.json order from zero", () => {
-    const refinery = structures.findIndex((def) => def.id === "refinery");
-    expect(refinery).toBeGreaterThanOrEqual(0);
-    expect(lookup.structure("refinery")?.index).toBe(refinery);
+    const refinery = defIndexOf(data, "refinery");
+    expect(lookup.structureAt(0)?.id).toBe(structures[0].id);
     expect(lookup.structureAt(refinery)?.id).toBe("refinery");
   });
 
   it("numbers units in units.json order after every structure", () => {
-    const harvester = units.findIndex((def) => def.id === "harvester");
-    expect(harvester).toBeGreaterThanOrEqual(0);
-    expect(lookup.unit("harvester")?.index).toBe(structures.length + harvester);
-    expect(lookup.unitAt(structures.length + harvester)?.id).toBe("harvester");
+    const harvester = defIndexOf(data, "harvester");
+    expect(lookup.unitAt(structures.length)?.id).toBe(units[0].id);
+    expect(lookup.unitAt(harvester)?.id).toBe("harvester");
   });
 
   it("resolves every index to exactly one kind of definition", () => {

@@ -1,13 +1,15 @@
 import { UnitDefSchema } from "../../../src/data/schema";
 import units from "../../../src/data/units.json";
-import { EntityKind, defsInIndexOrder } from "../../../src/sim/defs";
+import { EntityKind, type DefTables } from "../../../src/sim/defs";
 import { fromInt } from "../../../src/sim/fixed";
 import { Sim } from "../../../src/sim/tick";
 import type { Terrain } from "../../../src/sim/terrain";
 import type { Vibration } from "../../../src/sim/vibration";
 import { createWorld, spawnEntity, type Player } from "../../../src/sim/world";
 import { installWyrms } from "../../../src/sim/wyrm";
-import { wyrmTable, type WyrmSource } from "../../../src/sim/wyrmParams";
+import { wyrmTable } from "../../../src/sim/wyrmParams";
+import { structure, unit } from "./defBuilders";
+import { defIndexOf } from "./defIndex";
 
 export const SIZE = 12;
 
@@ -31,32 +33,25 @@ export const fixtureBehavior: WyrmBehavior = {
 
 export const WARNING_RANGE = fromInt(3);
 
-function sourceWith(behavior: WyrmBehavior): WyrmSource {
+function sourceWith(behavior: WyrmBehavior): DefTables {
   return {
-    structures: new Map([["hut", {}]]),
+    factions: new Map(),
+    structures: new Map([["hut", structure("hut", 1, 1, 2000)]]),
     units: new Map([
-      ["wyrm", { class: "worm", wyrm: behavior }],
-      ["prey", { class: "vehicle" }],
-      ["flyer", { class: "air" }],
+      ["wyrm", unit("wyrm", { class: "worm", wyrm: behavior })],
+      ["prey", unit("prey", { class: "vehicle" })],
+      ["flyer", unit("flyer", { class: "air" })],
     ]),
   };
 }
 
-export const source: WyrmSource = sourceWith(fixtureBehavior);
+export const source = sourceWith(fixtureBehavior);
 
-function indexOfDef(def: unknown): number {
-  const index = defsInIndexOrder(source.structures, source.units).findIndex(
-    (entry) => entry.def === def,
-  );
-  if (index < 0) throw new RangeError("def is not in the fixture source");
-  return index;
-}
-
-export const HUT = indexOfDef(source.structures.get("hut"));
-export const WYRM = indexOfDef(source.units.get("wyrm"));
-export const PREY = indexOfDef(source.units.get("prey"));
-export const FLYER = indexOfDef(source.units.get("flyer"));
-export const OUT_OF_TABLE_DEF = defsInIndexOrder(source.structures, source.units).length;
+export const HUT = defIndexOf(source, "hut");
+export const WYRM = defIndexOf(source, "wyrm");
+export const PREY = defIndexOf(source, "prey");
+export const FLYER = defIndexOf(source, "flyer");
+export const OUT_OF_TABLE_DEF = source.structures.size + source.units.size;
 
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },

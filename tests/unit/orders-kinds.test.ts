@@ -4,6 +4,8 @@ import { spawnEntity } from "../../src/sim/world";
 import { IMMOBILE_UNIT_DEF, makeSim, order, tile, unit } from "./support/orderFixture";
 import { rejections } from "./sim-fixture";
 
+const DEF_OUTSIDE_SPEED_TABLE = 99;
+
 const STRUCTURE = 2;
 const STRUCTURE_DEF = 0;
 
@@ -57,8 +59,8 @@ describe("orders and entity kinds", () => {
 
   it("fails loudly for a unit whose def has no entry in the speed table", () => {
     const sim = makeSim();
-    spawnEntity(sim.world, { def: 99, kind: 1, owner: 0, x: 0, y: 0, hp: 5 });
-    expect(() => sim.step()).toThrow(/def 99/);
+    spawnEntity(sim.world, { def: DEF_OUTSIDE_SPEED_TABLE, kind: 1, owner: 0, x: 0, y: 0, hp: 5 });
+    expect(() => sim.step()).toThrow(`def ${String(DEF_OUTSIDE_SPEED_TABLE)}`);
   });
 
   it("still accepts units", () => {

@@ -4,6 +4,9 @@ import type { InitMessage, ServerMessage, SnapshotMessage } from "../../../src/g
 import type { Schedule } from "../../../src/worker/attach";
 import type { HostPort } from "../../../src/worker/host";
 
+const ANY_UNIT_DEF = 3;
+const ANY_STRUCTURE_DEF = 4;
+
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 100, powerProduced: 0, powerUsed: 0, isAI: false },
   { id: 1, factionId: "b", supplies: 100, powerProduced: 0, powerUsed: 0, isAI: true },
@@ -18,8 +21,15 @@ export const initMessage: InitMessage = {
 
 export function makeTestSim(init: InitMessage): Sim {
   const sim = new Sim(createWorld({ width: 8, height: 8, seed: init.seed, players }));
-  spawnEntity(sim.world, { def: 3, kind: 1, owner: 0, x: 1 << 16, y: 3 << 16, hp: 90 });
-  spawnEntity(sim.world, { def: 4, kind: 2, owner: 1, x: 5 << 16, y: 2 << 16, hp: 40 });
+  spawnEntity(sim.world, { def: ANY_UNIT_DEF, kind: 1, owner: 0, x: 1 << 16, y: 3 << 16, hp: 90 });
+  spawnEntity(sim.world, {
+    def: ANY_STRUCTURE_DEF,
+    kind: 2,
+    owner: 1,
+    x: 5 << 16,
+    y: 2 << 16,
+    hp: 40,
+  });
   return sim;
 }
 

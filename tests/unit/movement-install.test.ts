@@ -5,6 +5,8 @@ import { Sim } from "../../src/sim/tick";
 import { createWorld, spawnEntity, type Player } from "../../src/sim/world";
 import { ONE } from "../../src/sim/fixed";
 
+const ANY_UNIT_DEF = 0;
+
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
 ];
@@ -23,7 +25,7 @@ describe("installMovement", () => {
 
   it("applies and logs a move command, then moves the unit", () => {
     const sim = installed();
-    const id = spawnEntity(sim.world, { def: 0, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
+    const id = spawnEntity(sim.world, { def: ANY_UNIT_DEF, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
     sim.submit({ type: "move", unitIds: [id], x: 3, y: 0 }, 0);
     const events = sim.step();
     expect(events).toEqual([]);

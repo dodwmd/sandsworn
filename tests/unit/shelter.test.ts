@@ -3,7 +3,7 @@ import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { fromInt } from "../../src/sim/fixed";
 import { createShelter } from "../../src/sim/shelter";
 import { createWorld, spawnEntity, type Player } from "../../src/sim/world";
-import { structure } from "./support/fogFixture";
+import { structure } from "./support/defBuilders";
 
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },

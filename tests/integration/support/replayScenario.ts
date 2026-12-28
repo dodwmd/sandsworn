@@ -6,6 +6,8 @@ import { installMovement } from "../../../src/sim/movement";
 import { Sim } from "../../../src/sim/tick";
 import { createWorld, spawnEntity, type Player } from "../../../src/sim/world";
 
+const ANY_UNIT_DEF = 3;
+
 export const TICKS = 40;
 const SIZE = 16;
 const SPEED = ONE / 2;
@@ -25,7 +27,7 @@ export const script: LoggedCommand[] = [
 export function buildSim(seed: number): Sim {
   const world = createWorld({ width: SIZE, height: SIZE, seed, players });
   const spawn = (owner: number, x: number, y: number): number =>
-    spawnEntity(world, { def: 3, kind: 1, owner, x: fromInt(x), y: fromInt(y), hp: 90 });
+    spawnEntity(world, { def: ANY_UNIT_DEF, kind: 1, owner, x: fromInt(x), y: fromInt(y), hp: 90 });
   spawn(0, 1, 1);
   spawn(0, 2, 1);
   spawn(1, 14, 14);
