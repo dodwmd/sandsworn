@@ -33,14 +33,14 @@ export function atTicks(ticks: readonly number[], hashes: readonly string[]): Ti
   if (ticks.length !== hashes.length) {
     throw new Error(`${ticks.length} ticks but ${hashes.length} hashes`);
   }
-  return Object.fromEntries(ticks.map((tick, index) => [String(tick), hashes[index] as string]));
+  return Object.fromEntries(ticks.map((tick, index) => [String(tick), hashes[index]]));
 }
 
 export function probeHashes(hashes: readonly string[], ticks: readonly number[]): TickHashes {
   return atTicks(
     ticks,
     ticks.map((tick) => {
-      const hash = hashes[tick];
+      const hash = hashes.at(tick);
       if (hash === undefined) throw new Error(`no hash recorded at tick ${tick}`);
       return hash;
     }),
