@@ -8,7 +8,7 @@ type GoldenFile = Record<string, TickHashes>;
 const DEFAULT_FILE = resolve(import.meta.dirname, "hashes.json");
 
 function goldenPath(): string {
-  return process.env["GOLDEN_FILE"] ?? DEFAULT_FILE;
+  return process.env.GOLDEN_FILE ?? DEFAULT_FILE;
 }
 
 function readGolden(): GoldenFile {
@@ -34,7 +34,7 @@ export function atTicks(ticks: readonly number[], hashes: readonly string[]): Ti
 }
 
 export function expectGolden(id: string, actual: TickHashes): void {
-  if (process.env["GOLDEN_UPDATE"] === "1") {
+  if (process.env.GOLDEN_UPDATE === "1") {
     record(id, actual);
     return;
   }

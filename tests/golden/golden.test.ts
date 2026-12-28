@@ -1,5 +1,13 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -12,13 +20,13 @@ let dir = "";
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "golden-"));
-  process.env["GOLDEN_FILE"] = join(dir, "hashes.json");
+  process.env.GOLDEN_FILE = join(dir, "hashes.json");
   writeFileSync(join(dir, "hashes.json"), JSON.stringify({ zeta: { "1": "11111111" } }));
 });
 
 afterEach(() => {
-  delete process.env["GOLDEN_FILE"];
-  delete process.env["GOLDEN_UPDATE"];
+  delete process.env.GOLDEN_FILE;
+  delete process.env.GOLDEN_UPDATE;
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -52,12 +60,12 @@ describe("expectGolden", () => {
   });
 
   it("records the scenario sorted by id when updating", () => {
-    process.env["GOLDEN_UPDATE"] = "1";
+    process.env.GOLDEN_UPDATE = "1";
     expectGolden("alpha", atTicks([0], ["aaaaaaaa"]));
     const written = readFileSync(join(dir, "hashes.json"), "utf8");
     const parsed = JSON.parse(written) as Record<string, unknown>;
     expect(Object.keys(parsed)).toEqual(["alpha", "zeta"]);
-    expect(parsed["alpha"]).toEqual({ "0": "aaaaaaaa" });
+    expect(parsed.alpha).toEqual({ "0": "aaaaaaaa" });
     expect(written.endsWith("}\n")).toBe(true);
   });
 });
@@ -65,11 +73,13 @@ describe("expectGolden", () => {
 describe("golden-update.sh", () => {
   it("refuses to run on a dirty tree", () => {
     mkdirSync(join(dir, "scripts"));
+    mkdirSync(join(dir, "bin"));
     copyFileSync(SCRIPT, join(dir, "scripts", "golden-update.sh"));
-    execFileSync("git", ["init", "-q"], { cwd: dir });
-    const result = spawnSync("bash", [join(dir, "scripts", "golden-update.sh")], {
-      cwd: dir,
+    writeFileSync(join(dir, "bin", "git"), "#!/bin/sh\necho ' M tests/golden/hashes.json'\n");
+    chmodSync(join(dir, "bin", "git"), 0o755);
+    const result = spawnSync("/bin/bash", [join(dir, "scripts", "golden-update.sh")], {
       encoding: "utf8",
+      env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH ?? ""}` },
     });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("working tree is dirty");
