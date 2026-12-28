@@ -13,6 +13,7 @@ import { installEnemyAi } from "./enemyAi";
 import { installFog } from "./fogSystem";
 import { footprintTable } from "./footprints";
 import { installAutoHarvest } from "./autoHarvest";
+import { installHarvesterRelief } from "./harvesterRelief";
 import { installLifter } from "./lifter";
 import { liftTable } from "./liftTable";
 import { installFlight } from "./flight";
@@ -48,6 +49,7 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
   installEconomy(sim, economy, ground);
   installAutoHarvest(sim, economy, ground);
   installProduction(sim, defs, rules);
+  installHarvesterRelief(sim, defs, rules.replacementHarvester);
   installStorm(
     sim,
     level.storms.map((storm) => stormScheduleOf(storm, sim.world.grid)),

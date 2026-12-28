@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { atTicks, expectGolden } from "../golden/golden";
-import { PROBE_TICKS, runLevel } from "./support/level01ReplayScenario";
+import { expectGolden } from "../golden/golden";
+import { probedHashes, runLevel } from "./support/level01ReplayScenario";
 
 const SEED = 42;
 const EARLY_TICKS = 100;
-
-function probed(hashes: readonly string[]): Record<string, string> {
-  return atTicks(PROBE_TICKS.slice(0, hashes.length), hashes);
-}
 
 describe("replay determinism of the shipped level-01 through createSimFromLevel", () => {
   const run = runLevel(SEED);
@@ -18,7 +14,7 @@ describe("replay determinism of the shipped level-01 through createSimFromLevel"
   });
 
   it("matches the pinned golden hashes with the starting units and wyrms", () => {
-    expectGolden("level01.shipped", probed(run.hashes));
+    expectGolden("level01.shipped", probedHashes(run.hashes));
   });
 
   it("keeps the wyrm-only early hashes when the level declares no starting units or structures", () => {
@@ -27,7 +23,7 @@ describe("replay determinism of the shipped level-01 through createSimFromLevel"
       startingStructures: false,
       ticks: EARLY_TICKS,
     });
-    expectGolden("control.level01.wyrms-only", probed(early.hashes));
+    expectGolden("control.level01.wyrms-only", probedHashes(early.hashes));
   });
 });
 
@@ -39,6 +35,6 @@ describe("level-01 without its wyrms, starting units and starting structures", (
   });
 
   it("keeps the bare golden hashes with the enemy AI running", () => {
-    expectGolden("control.level01.bare", probed(quiet.hashes));
+    expectGolden("control.level01.bare", probedHashes(quiet.hashes));
   });
 });

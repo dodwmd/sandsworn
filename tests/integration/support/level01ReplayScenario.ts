@@ -2,6 +2,7 @@ import type { LevelDef } from "../../../src/data/schema";
 import { rawGameContent } from "../../../src/data/content";
 import { loadGameData } from "../../../src/data/loader";
 import { createDefLookup } from "../../../src/sim/defs";
+import { atTicks, type TickHashes } from "../../golden/golden";
 import { hashWorld } from "../../../src/sim/hash";
 import { createSimFromLevel } from "../../../src/worker/simFactory";
 import {
@@ -11,7 +12,7 @@ import {
   withoutWyrms,
 } from "../../unit/support/shippedData";
 
-export const PROBE_TICKS: readonly number[] = [0, 99, 4399, 4699];
+const PROBE_TICKS: readonly number[] = [0, 99, 4399, 4699];
 const LEVEL_TICKS = 4700;
 const OPEN_GROUND = { x: 40, y: 40 };
 
@@ -52,4 +53,8 @@ export function runLevel(seed: number, variant: Variant = {}): { hashes: string[
     if (PROBE_TICKS.includes(tick)) hashes.push(hashWorld(sim.world));
   }
   return { hashes, hp: sim.world.store.hp[walker] };
+}
+
+export function probedHashes(hashes: readonly string[]): TickHashes {
+  return atTicks(PROBE_TICKS.slice(0, hashes.length), hashes);
 }

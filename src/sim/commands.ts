@@ -19,6 +19,7 @@ export type RejectReason =
   | "unknownItem"
   | "overCapacity"
   | "notCarrying"
+  | "courierDuty"
   | "tooManyCommands";
 
 export interface QueuedCommand {
