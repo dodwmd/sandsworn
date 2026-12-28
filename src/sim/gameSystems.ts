@@ -7,6 +7,7 @@ import rulesJson from "../data/rules.json";
 import { installCombat } from "./combat";
 import { combatTable } from "./combatTable";
 import { createDefLookup } from "./defs";
+import { installEnemyAi } from "./enemyAi";
 import { installFog } from "./fogSystem";
 import { footprintTable } from "./footprints";
 import { installLifter } from "./lifter";
@@ -45,5 +46,6 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
     level.storms.map((storm) => stormScheduleOf(storm, sim.world.grid)),
     defs,
   );
+  installEnemyAi(sim, defs, data, level);
   installFog(sim, defs, sightTable(data));
 }
