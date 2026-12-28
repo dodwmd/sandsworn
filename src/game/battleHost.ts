@@ -1,11 +1,15 @@
 import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 import { resolveEnemyFaction } from "../data/enemyPlan";
 import type { GameData } from "../data/loader";
+import { loadRules } from "../data/rules";
+import rulesJson from "../data/rules.json";
+import type { FactionDef } from "../data/schema";
 import type { Dispose } from "../ui/dom";
 import { createDefLookup } from "../sim/defs";
 import { mountBattleHud } from "./battleHud";
 import { startBattleView } from "./battleView";
 import { levelTerrain } from "./levelTerrain";
+import type { GameCommand } from "./protocol";
 import { createShapeResolver } from "./shapeResolver";
 import { SimClient } from "./simClient";
 import { createUnitDefLookup } from "./unitDefLookup";
@@ -27,6 +31,12 @@ export interface BattleEnvironment {
 
 const BATTLE_SEED = 1;
 
+function requireFaction(data: GameData, houseId: string): FactionDef {
+  const faction = data.factions.get(houseId);
+  if (!faction) throw new Error(`unknown faction ${houseId}`);
+  return faction;
+}
+
 function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispose {
   const level = env.data.levels.get(levelId);
   if (!level) throw new Error(`unknown level ${levelId}`);
@@ -46,7 +56,16 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
   };
   try {
     const { engine, canvas, onError } = env;
-    stopHud = mountBattleHud(env.root, client, createDefLookup(env.data));
+    const submit = (commands: readonly GameCommand[]): void => {
+      client.submit(commands);
+      client.flush();
+    };
+    stopHud = mountBattleHud(env.root, client, {
+      defs: createDefLookup(env.data),
+      faction: requireFaction(env.data, houseId),
+      queueLimit: loadRules(rulesJson).queueLimit,
+      submit,
+    });
     stopView = startBattleView(engine, canvas, levelTerrain(level), {
       focus: level.playerStart,
       onFrameError: onError,
@@ -55,12 +74,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
       controls: {
         root: env.root,
         unitDefOf: createUnitDefLookup(env.data),
-        commands: {
-          submit(commands) {
-            client.submit(commands);
-            client.flush();
-          },
-        },
+        commands: { submit },
       },
     });
     client.init({ level: levelId, factions: [houseId, enemy], seed: BATTLE_SEED });
