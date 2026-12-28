@@ -121,9 +121,10 @@ describe("the economy on the shipped level-01 geometry", () => {
     expect(mined).toBe(credited + carried);
   });
 
+  const first = run(2, 500);
+  const second = run(2, 500);
+
   it("gives the same world hash for the same inputs", () => {
-    const first = run(2, 500);
-    const second = run(2, 500);
     expect(hashWorld(second.setup.sim.world)).toBe(hashWorld(first.setup.sim.world));
   });
 });
