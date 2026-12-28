@@ -41,7 +41,7 @@ describe("production arithmetic headroom", () => {
 
 describe("glint field amount limit", () => {
   const field = { x: 3, y: 2, radius: 1 };
-  const parse = (amount: number) =>
+  const parse = (amount: number): ReturnType<typeof LevelDefSchema.safeParse> =>
     LevelDefSchema.safeParse({ ...level("l1", []), glintFields: [{ ...field, amount }] });
 
   it("accepts an amount at its ceiling and rejects one above", () => {
