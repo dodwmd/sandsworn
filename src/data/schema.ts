@@ -34,6 +34,7 @@ import {
   MAX_WEAPON_COOLDOWN,
   MAX_WEAPON_RANGE,
   MAX_HP,
+  MAX_STARTING_STRUCTURES_PER_SIDE,
   MAX_STARTING_UNITS_PER_ENTRY,
   MAX_WEAPON_DAMAGE,
   MAX_STORM_SPEED,
@@ -232,6 +233,17 @@ const StartingUnitsSchema = z.strictObject({
   enemy: z.array(StartingUnitSchema),
 });
 
+const StartingStructureSchema = z.strictObject({ structure: DefIdSchema, x: count, y: count });
+
+const startingStructureList = z
+  .array(StartingStructureSchema)
+  .max(MAX_STARTING_STRUCTURES_PER_SIDE);
+
+const StartingStructuresSchema = z.strictObject({
+  player: startingStructureList,
+  enemy: startingStructureList,
+});
+
 const GlintFieldSchema = z.strictObject({
   x: count,
   y: count,
@@ -268,6 +280,7 @@ export const LevelDefSchema = z.strictObject({
   startingSupplies: count,
   startingSlabs: z.array(SlabSchema),
   startingUnits: StartingUnitsSchema,
+  startingStructures: StartingStructuresSchema,
   storms: z.array(StormDefSchema),
   enemy: EnemyDefSchema,
   glintFields: z.array(GlintFieldSchema),
@@ -293,5 +306,6 @@ export type UnitDef = z.infer<typeof UnitDefSchema>;
 export type WeaponDef = z.infer<typeof WeaponDefSchema>;
 export type LevelDef = z.infer<typeof LevelDefSchema>;
 export type StartingUnit = z.infer<typeof StartingUnitSchema>;
+export type StartingStructure = z.infer<typeof StartingStructureSchema>;
 export type StoryBeat = z.infer<typeof StoryBeatSchema>;
 export type StormDef = z.infer<typeof StormDefSchema>;

@@ -3,8 +3,8 @@ import { runLevel } from "./support/level01ReplayScenario";
 
 const SEED = 42;
 const EARLY_TICKS = 100;
-const WITH_STARTING_UNITS = ["5060e11a", "764aced3", "d7ec0a04", "521b0fdf"];
-const WYRMS_ONLY = ["647287f2", "8f98d7aa"];
+const WITH_STARTING_UNITS = ["86fb9260", "d4c89dba", "0dc42b08", "bc2fd67b"];
+const WYRMS_ONLY = ["4db40198", "3d75b783"];
 const BARE_LEVEL = ["ea539a65", "02b2b1ae", "f4d06d14", "c12b71fd"];
 
 describe("replay determinism of the shipped level-01 through createSimFromLevel", () => {
@@ -19,14 +19,18 @@ describe("replay determinism of the shipped level-01 through createSimFromLevel"
     expect(run.hashes).toEqual(WITH_STARTING_UNITS);
   });
 
-  it("keeps the wyrm-only early hashes when the level declares no starting units", () => {
-    const early = runLevel(SEED, { startingUnits: false, ticks: EARLY_TICKS });
+  it("keeps the wyrm-only early hashes when the level declares no starting units or structures", () => {
+    const early = runLevel(SEED, {
+      startingUnits: false,
+      startingStructures: false,
+      ticks: EARLY_TICKS,
+    });
     expect(early.hashes).toEqual(WYRMS_ONLY);
   });
 });
 
-describe("level-01 without its wyrms and starting units", () => {
-  const quiet = runLevel(SEED, { wyrms: false, startingUnits: false });
+describe("level-01 without its wyrms, starting units and starting structures", () => {
+  const quiet = runLevel(SEED, { wyrms: false, startingUnits: false, startingStructures: false });
 
   it("hurts a unit left in the open by the first storm, 40 ticks at 1 damage", () => {
     expect(quiet.hp).toBe(80 - 40);

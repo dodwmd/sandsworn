@@ -28,6 +28,7 @@ export const asymmetricLevel: LevelDef = withoutWyrms({
     { x: 14, y: 8, w: 5, h: 5 },
   ],
   startingUnits: { player: [], enemy: [] },
+  startingStructures: { player: [], enemy: [] },
   enemy: { ...shippedLevel.enemy, faction: "opposite", start: { x: 15, y: 9 } },
 });
 

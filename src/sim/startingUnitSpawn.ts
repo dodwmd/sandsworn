@@ -1,4 +1,5 @@
 import type { LevelDef, StartingUnit } from "../data/schema";
+import { SEATS } from "../data/seatHouses";
 import { describeUnfielded, resolveStartingUnitWith, type UnitLookup } from "../data/startingUnits";
 import { EntityKind, type DefSource, type UnitEntry } from "./defs";
 import { fromInt } from "./fixed";
@@ -7,8 +8,6 @@ import { occupiedTiles } from "./occupancy";
 import { unitHp } from "./production-math";
 import { spawnEntity, type World } from "./world";
 import type { YardSite } from "./yardSite";
-
-const SEATS = ["player", "enemy"] as const;
 
 interface Spawner {
   readonly world: World;

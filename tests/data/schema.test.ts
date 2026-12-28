@@ -79,6 +79,7 @@ const level = {
     player: [{ role: "harvester", count: 1 }],
     enemy: [{ unit: "scout", count: 2 }],
   },
+  startingStructures: { player: [], enemy: [] },
   storms: [
     {
       warnTicks: 100,

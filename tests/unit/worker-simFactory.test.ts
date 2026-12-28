@@ -64,8 +64,8 @@ describe("createSimFromInit", () => {
       seed: 5,
     });
     const snap = sim.snapshot();
-    expect(Array.from(snap.alive)).toEqual(Array(16).fill(1));
-    const owners: number[] = [0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, -1, -1];
+    expect(Array.from(snap.alive)).toEqual(Array(20).fill(1));
+    const owners: number[] = [0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, -1, -1];
     expect(Array.from(snap.owner)).toEqual(owners);
     expect(Array.from(snap.x).slice(0, 2)).toEqual([14 * ONE, 82 * ONE]);
     expect(Array.from(snap.y).slice(0, 2)).toEqual([80 * ONE, 14 * ONE]);
@@ -84,6 +84,7 @@ describe("createSimFromInit", () => {
       startingSupplies: 0,
       startingSlabs: [],
       startingUnits: { player: [], enemy: [] },
+      startingStructures: { player: [], enemy: [] },
       map: { width: 2, height: 1, tiles: ["sand", "rock"] },
     } satisfies LevelDef;
     const sim = createSimFromLevel({ type: "init", level: "tiny", factions: [], seed: 1 }, level);
@@ -116,6 +117,7 @@ describe("createSimFromLevel warning range", () => {
       ...withWarningRange(withoutWyrms(shippedLevel()), thousandths),
       playerStart: { x: 0, y: 0 },
       startingSlabs: [{ x: 0, y: 0, w: 6, h: 6 }],
+      startingStructures: { player: [], enemy: [] },
       map: sand,
     });
 
