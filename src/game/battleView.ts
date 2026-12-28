@@ -11,6 +11,7 @@ import {
   type ControlsHooks,
 } from "./battleControls";
 import type { LevelTerrain } from "./levelTerrain";
+import { mountFogView } from "./fogView";
 import type { ShapeResolver } from "./shapeResolver";
 import { createSnapshotFeed, type SnapshotSource } from "./snapshotFeed";
 
@@ -43,6 +44,10 @@ export function startBattleView(
   centerCamera(game.rts, hooks.focus);
   const layer = createEntityLayer(game.scene);
   const feed = createSnapshotFeed(hooks.snapshots, layer, secondsNow, hooks.shapeOf);
+  const release = (): void => {
+    feed.dispose();
+    game.dispose();
+  };
   const controls = mountOrRelease(
     {
       ...hooks.controls,
@@ -53,25 +58,23 @@ export function startBattleView(
       shapeOf: hooks.shapeOf,
       latest: () => feed.latest(),
     },
-    () => {
-      feed.dispose();
-      game.dispose();
-    },
+    release,
   );
   let stopLoop: Dispose;
   try {
+    const fog = mountFogView(game.scene, level, () => feed.latest());
     stopLoop = startRenderLoop(engine, game.scene, {
       onFrame: (seconds) => {
         game.step(seconds);
         feed.step();
         controls.step();
+        fog.step();
       },
       onError: hooks.onFrameError,
     });
   } catch (error) {
     controls.dispose();
-    feed.dispose();
-    game.dispose();
+    release();
     throw error;
   }
   let stopped = false;
@@ -80,7 +83,6 @@ export function startBattleView(
     stopped = true;
     stopLoop();
     controls.dispose();
-    feed.dispose();
-    game.dispose();
+    release();
   };
 }
