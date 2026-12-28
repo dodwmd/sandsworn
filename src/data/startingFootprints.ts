@@ -1,4 +1,4 @@
-import { tileAt, type TiledMap } from "./mapPoints";
+import { isOutside, tileAt, type TiledMap } from "./mapPoints";
 
 export interface Rect {
   readonly x: number;
@@ -19,10 +19,6 @@ function tilesOf(rect: Rect): { x: number; y: number }[] {
   return tiles;
 }
 
-function isOutside(map: TiledMap, rect: Rect): boolean {
-  return rect.x + rect.w > map.width || rect.y + rect.h > map.height;
-}
-
 function isSlabbed(slabs: readonly Rect[], tile: { x: number; y: number }): boolean {
   return slabs.some((slab) => overlaps(slab, { ...tile, w: 1, h: 1 }));
 }
@@ -32,7 +28,8 @@ export function placementProblem(
   slabs: readonly Rect[],
   rect: Rect,
 ): string | undefined {
-  if (isOutside(map, rect)) return "is outside the map";
+  if (isOutside({ x: rect.x + rect.w - 1, y: rect.y + rect.h - 1 }, map))
+    return "is outside the map";
   const tiles = tilesOf(rect);
   if (tiles.some((tile) => tileAt(map, tile) !== "rock")) return "is not on rock";
   if (tiles.some((tile) => !isSlabbed(slabs, tile))) return "is not on a starting slab";

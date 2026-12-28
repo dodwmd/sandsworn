@@ -7,7 +7,7 @@ import { createSimFromLevel } from "../../../src/worker/simFactory";
 import {
   requireLevel,
   spawnShipped,
-  withoutStartingStructures,
+  beforeStartingBases,
   withoutWyrms,
 } from "../../unit/support/shippedData";
 
@@ -35,7 +35,7 @@ function variantLevel({
   const shipped = requireLevel(data, "level-01");
   const withWyrms = wyrms ? shipped : withoutWyrms(shipped);
   const withUnits = startingUnits ? withWyrms : { ...withWyrms, startingUnits: NO_STARTING_UNITS };
-  return startingStructures ? withUnits : withoutStartingStructures(withUnits);
+  return startingStructures ? withUnits : beforeStartingBases(withUnits);
 }
 
 export function runLevel(seed: number, variant: Variant = {}): { hashes: string[]; hp: number } {

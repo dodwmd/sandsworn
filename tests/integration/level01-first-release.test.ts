@@ -127,7 +127,7 @@ describe("a unit that keeps moving outruns a hunting sandwyrm", () => {
     };
   }
 
-  it.each(["infantry", "harvester", "medium-tank"])("%s", (unitId) => {
+  it.each(["meridian-rampart-guard", "infantry", "harvester", "medium-tank"])("%s", (unitId) => {
     const result = flee(unitId);
     expect(result.alive).toBe(true);
     expect(result.gap).toBeGreaterThan(DISTANCE);

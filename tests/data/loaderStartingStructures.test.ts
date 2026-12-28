@@ -110,6 +110,21 @@ describe("starting structures checks", () => {
     ]);
   });
 
+  it("rejects a footprint over the other seat's yard", () => {
+    expect(problemsFor(seats([at("power", 6, 4)]))).toEqual([
+      `${SEAT_PATH}.player[0]: 'power' at (6,4) overlaps the enemy yard`,
+    ]);
+    expect(problemsFor(seats([], [at("power", 0, 0)]))).toEqual([
+      `${SEAT_PATH}.enemy[0]: 'power' at (0,0) overlaps the player yard`,
+    ]);
+  });
+
+  it("rejects an enemy footprint over a player entry", () => {
+    expect(problemsFor(seats([power], [at("power", 3, 1)]))).toEqual([
+      `${SEAT_PATH}.enemy[0]: 'power' at (3,1) overlaps player[0]`,
+    ]);
+  });
+
   it("rejects a structure whose requirement the seat does not start with", () => {
     expect(problemsFor(seats([refinery]))).toEqual([
       `${SEAT_PATH}.player[0]: 'refinery' requires 'power', which the seat does not start with`,

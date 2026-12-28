@@ -110,16 +110,16 @@
   "startingSupplies": 2000,
   "startingSlabs": [
     {
-      "x": 11,
-      "y": 77,
-      "w": 6,
-      "h": 6
+      "x": 9,
+      "y": 75,
+      "w": 10,
+      "h": 10
     },
     {
-      "x": 79,
-      "y": 11,
-      "w": 6,
-      "h": 6
+      "x": 77,
+      "y": 9,
+      "w": 10,
+      "h": 10
     }
   ],
   "startingUnits": {
@@ -187,16 +187,7 @@
       "y": 14
     },
     "buildOrder": {
-      "meridian": [
-        "power",
-        "refinery",
-        "barracks",
-        "power",
-        "factory",
-        "emplacement",
-        "meridian-slab-works",
-        "meridian-bastion-battery"
-      ],
+      "meridian": ["power", "refinery", "barracks", "power", "factory", "emplacement"],
       "tessarine": [
         "power",
         "refinery",

@@ -19,6 +19,29 @@ export function withoutStartingStructures(level: LevelDef): LevelDef {
   return { ...level, startingStructures: { player: [], enemy: [] } };
 }
 
+const MERIDIAN_TAIL = ["meridian-slab-works", "meridian-bastion-battery"];
+const SLABS_BEFORE_STARTING_BASES = [
+  { x: 11, y: 77, w: 6, h: 6 },
+  { x: 79, y: 11, w: 6, h: 6 },
+];
+
+function withMeridianTail(enemy: LevelDef["enemy"]): LevelDef["enemy"] {
+  const order = enemy.buildOrder;
+  if (Array.isArray(order)) return enemy;
+  return {
+    ...enemy,
+    buildOrder: { ...order, meridian: [...order.meridian, ...MERIDIAN_TAIL] },
+  };
+}
+
+export function beforeStartingBases(level: LevelDef): LevelDef {
+  return {
+    ...withoutStartingStructures(level),
+    startingSlabs: SLABS_BEFORE_STARTING_BASES,
+    enemy: withMeridianTail(level.enemy),
+  };
+}
+
 export function withStorms(level: LevelDef, storms: StormDef[]): LevelDef {
   return { ...level, storms };
 }

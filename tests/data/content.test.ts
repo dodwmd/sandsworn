@@ -133,7 +133,7 @@ describe("structures.json and units.json through loadGameData", () => {
   });
 
   it.each([
-    ["meridian", "meridian-slab-works"],
+    ["meridian", "emplacement"],
     ["tessarine", "tessarine-caravan-post"],
   ])("lets the %s enemy build order be placed in sequence from a standing yard", (house, last) => {
     const built = new Set(["yard"]);

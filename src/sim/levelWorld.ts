@@ -6,7 +6,7 @@ import { seedGlintFields } from "./glintSeeding";
 import { layStartingSlabs } from "./startingSlabs";
 import { spawnStartingStructures } from "./startingStructureSpawn";
 import { spawnStartingUnits } from "./startingUnitSpawn";
-import { trySpawnStructure } from "./structureSpawn";
+import { spawnSeatStructure } from "./structureSpawn";
 import { spawnLevelWyrms } from "./wyrmSpawn";
 import { createWorld, type Player, type World } from "./world";
 import type { YardSite } from "./yardSite";
@@ -61,22 +61,13 @@ function yardOf(data: GameData, defs: DefLookup, factionId: string): YardEntry {
   return yard;
 }
 
-function spawnYard(world: World, defs: DefLookup, { seat, yard, at }: YardSite): void {
-  const spawn = { entry: yard, tile: at, owner: seat.id, hp: yard.def.hp };
-  const result = trySpawnStructure(world, defs, spawn);
-  if (!result.ok) {
-    const where = `${String(at.x)},${String(at.y)}`;
-    throw new Error(`yard of '${seat.factionId}' cannot be placed at ${where} (${result.reason})`);
-  }
-}
-
 function spawnStartingYards(world: World, source: DefSource, level: LevelDef): YardSite[] {
   const { data, defs } = source;
   const starts = [level.playerStart, level.enemy.start];
   return world.players.map((seat, index) => {
     const faction = factionOf(data, seat.factionId);
     const site = { seat, faction, yard: yardOf(data, defs, seat.factionId), at: starts[index] };
-    spawnYard(world, defs, site);
+    spawnSeatStructure(world, defs, seat, { entry: site.yard, tile: site.at });
     return site;
   });
 }

@@ -39,7 +39,7 @@ describe.each([
 
   it("places only on the enemy's own starting slab", () => {
     const placed = sim.generatedLog.filter((entry) => entry.command.type === "placeStructure");
-    expect(placed.length).toBeGreaterThanOrEqual(2);
+    expect(placed.length).toBeGreaterThanOrEqual(3);
     for (const { command } of placed) {
       if (command.type !== "placeStructure") continue;
       expect(inside(enemySlab, command.x, command.y)).toBe(true);

@@ -1,7 +1,7 @@
 import type { GameData, Report } from "./gameData";
 import type { TiledMap } from "./mapPoints";
 import type { FactionDef, LevelDef, StartingStructure, StructureDef } from "./schema";
-import { housesFor, type Seat } from "./seatHouses";
+import { housesFor, SEATS, type Seat } from "./seatHouses";
 import { overlaps, placementProblem, type Rect } from "./startingFootprints";
 
 interface Scope {
@@ -11,6 +11,12 @@ interface Scope {
   readonly seat: Seat;
   readonly path: string;
   readonly start: { readonly x: number; readonly y: number };
+  readonly rivals: readonly Obstacle[];
+}
+
+interface Obstacle {
+  readonly name: string;
+  readonly rect: Rect;
 }
 
 interface Placed {
@@ -61,14 +67,15 @@ function fieldingProblems(
 }
 
 function overlapTarget(
-  seat: Seat,
+  scope: Scope,
   placed: Placed,
   earlier: Placed[],
   yard: Rect,
 ): string | undefined {
   if (overlaps(placed.rect, yard)) return "the yard";
-  const other = earlier.find((each) => overlaps(placed.rect, each.rect));
-  return other && `${seat}[${String(other.index)}]`;
+  const own = earlier.find((each) => overlaps(placed.rect, each.rect));
+  if (own) return `${scope.seat}[${String(own.index)}]`;
+  return scope.rivals.find((rival) => overlaps(placed.rect, rival.rect))?.name;
 }
 
 function siteProblem(scope: Scope, placed: Placed[], yard: Rect): string[] {
@@ -76,7 +83,7 @@ function siteProblem(scope: Scope, placed: Placed[], yard: Rect): string[] {
     const where = `${scope.path}[${String(each.index)}]`;
     const bad = placementProblem(scope.map, scope.slabs, each.rect);
     if (bad !== undefined) return [`${where}: ${describeAt(each)} ${bad}`];
-    const target = overlapTarget(scope.seat, each, placed.slice(0, position), yard);
+    const target = overlapTarget(scope, each, placed.slice(0, position), yard);
     return target === undefined ? [] : [`${where}: ${describeAt(each)} overlaps ${target}`];
   });
 }
@@ -130,15 +137,35 @@ function checkSeat(scope: Scope, level: TiledLevel, report: Report): void {
   });
 }
 
+function startOf(level: LevelDef, seat: Seat): { x: number; y: number } {
+  return seat === "player" ? level.playerStart : level.enemy.start;
+}
+
+function yardObstacles(data: GameData, level: LevelDef, seat: Seat): Obstacle[] {
+  return housesFor(data, level, seat).flatMap((house) => {
+    const yard = yardOf(data, house);
+    if (!yard) return [];
+    return [{ name: `the ${seat} yard`, rect: { ...startOf(level, seat), ...yard.footprint } }];
+  });
+}
+
+function entryObstacles(data: GameData, level: LevelDef, seat: Seat): Obstacle[] {
+  return level.startingStructures[seat].flatMap(({ structure, x, y }, index) => {
+    const def = data.structures.get(structure);
+    return def ? [{ name: `${seat}[${String(index)}]`, rect: { x, y, ...def.footprint } }] : [];
+  });
+}
+
 function checkLevel(data: GameData, level: TiledLevel, index: number, report: Report): void {
   const base = { data, map: level.map, slabs: level.startingSlabs };
-  const seats = [
-    { seat: "player", start: level.playerStart },
-    { seat: "enemy", start: level.enemy.start },
-  ] as const;
-  for (const { seat, start } of seats) {
+  const rivals = {
+    player: yardObstacles(data, level, "enemy"),
+    enemy: [...yardObstacles(data, level, "player"), ...entryObstacles(data, level, "player")],
+  };
+  for (const seat of SEATS) {
     const path = `levels[${String(index)}].startingStructures.${seat}`;
-    checkSeat({ ...base, seat, start, path }, level, report);
+    const scope = { ...base, seat, start: startOf(level, seat), path, rivals: rivals[seat] };
+    checkSeat(scope, level, report);
   }
 }
 

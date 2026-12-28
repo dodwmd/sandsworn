@@ -1,7 +1,9 @@
 import type { GameData } from "./gameData";
 import { OPPOSITE_FACTION, type FactionDef, type LevelDef } from "./schema";
 
-export type Seat = "player" | "enemy";
+export const SEATS = ["player", "enemy"] as const;
+
+export type Seat = (typeof SEATS)[number];
 
 export function housesFor(data: GameData, level: LevelDef, seat: Seat): FactionDef[] {
   const all = [...data.factions.values()];
