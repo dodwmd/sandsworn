@@ -16,3 +16,7 @@ export function passengerOf(store: EntityStore, courier: number): EntityRef {
 export function hasLivePassenger(store: EntityStore, courier: number): boolean {
   return isSameEntity(store, passengerOf(store, courier));
 }
+
+export function isCourier(store: EntityStore, lifterDef: number, id: number): boolean {
+  return store.def[id] === lifterDef && store.timer[id] !== CourierLeg.None;
+}

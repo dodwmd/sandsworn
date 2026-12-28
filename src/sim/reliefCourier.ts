@@ -1,5 +1,11 @@
 import type { FactionDef } from "../data/schema";
-import { boardPassenger, CourierLeg, hasLivePassenger, passengerOf } from "./courierDuty";
+import {
+  boardPassenger,
+  CourierLeg,
+  hasLivePassenger,
+  isCourier,
+  passengerOf,
+} from "./courierDuty";
 import { EntityKind, type UnitEntry } from "./defs";
 import { fromInt, toInt } from "./fixed";
 import { cargoOf } from "./liftCargo";
@@ -44,9 +50,8 @@ function spawnUnitAt(world: World, seat: Seat, unit: UnitEntry, at: Point): numb
 }
 
 export function callInHarvester(world: World, plan: ReliefPlan, request: ReliefRequest): void {
-  const faction = plan.defs.faction(request.player.factionId);
-  if (!faction || !world.store.hasRoom(2)) return;
-  const seat = { id: request.player.id, faction };
+  if (!world.store.hasRoom(2)) return;
+  const seat = { id: request.player.id, faction: request.faction };
   const refinery = tileOf(world, request.refinery);
   const edge = nearestEdge(world.grid, refinery);
   const lifterId = spawnUnitAt(world, seat, plan.lifter, edge);
@@ -97,10 +102,7 @@ function advanceCourier(world: World, courier: number): void {
 }
 
 export function advanceCouriers(world: World, plan: ReliefPlan): void {
-  const { store } = world;
-  for (const id of store.alive()) {
-    if (store.def[id] === plan.lifter.index && store.timer[id] !== CourierLeg.None) {
-      advanceCourier(world, id);
-    }
+  for (const id of world.store.alive()) {
+    if (isCourier(world.store, plan.lifter.index, id)) advanceCourier(world, id);
   }
 }

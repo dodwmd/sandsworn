@@ -1,25 +1,20 @@
-import { fieldsOf, isKnownType } from "./command-schema";
-import { CourierLeg } from "./courierDuty";
+import { fieldsOf } from "./command-schema";
+import { isCourier } from "./courierDuty";
 import type { ReliefPlan } from "./reliefPlan";
 import type { CommandHandler } from "./tick";
-import type { World } from "./world";
-
-const UNIT_FIELDS: ReadonlySet<string> = new Set(["units", "own"]);
-
-function namedIds(command: object): number[] {
-  const record = command as Record<string, unknown>;
-  if (!isKnownType(record.type)) return [];
-  return fieldsOf(record.type)
-    .filter(([, kind]) => UNIT_FIELDS.has(kind))
-    .flatMap(([field]) => [record[field]].flat() as number[]);
-}
-
-function isCourier(world: World, plan: ReliefPlan, id: number): boolean {
-  const { store } = world;
-  return store.def[id] === plan.lifter.index && store.timer[id] !== CourierLeg.None;
-}
 
 export function createCourierGuard(plan: ReliefPlan): CommandHandler {
-  return (world, _player, command) =>
-    namedIds(command).some((id) => isCourier(world, plan, id)) ? "courierDuty" : null;
+  return (world, _player, command) => {
+    const named = command as unknown as Record<string, number | number[]>;
+    const courier = (id: number): boolean => isCourier(world.store, plan.lifter.index, id);
+    for (const [field, kind] of fieldsOf(command.type)) {
+      const value = named[field];
+      if (kind === "own" && courier(value as number)) return "courierDuty";
+      if (kind !== "units") continue;
+      const kept = (value as number[]).filter((id) => !courier(id));
+      if (kept.length === 0) return "courierDuty";
+      named[field] = kept;
+    }
+    return null;
+  };
 }

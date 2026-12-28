@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toInt } from "../../src/sim/fixed";
+import { Order } from "../../src/sim/orderState";
 import { CourierLeg } from "../../src/sim/courierDuty";
 import type { Sim } from "../../src/sim/tick";
 import type { SimEvent } from "../../src/sim/world";
@@ -48,7 +49,7 @@ function tileOf(sim: Sim, id: number): { x: number; y: number } {
 }
 
 describe("courier is owned by the sim", () => {
-  it("rejects every kind of order to the inbound courier and still delivers", () => {
+  it("rejects every order that names only the inbound courier and still delivers", () => {
     const sim = newSim();
     runUntil(sim, callTick + 1);
     const [courier] = idsOf(sim, LIFTER);
@@ -56,7 +57,10 @@ describe("courier is owned by the sim", () => {
     sim.submit({ type: "move", unitIds: [courier], x: 2, y: 2 }, 0);
     sim.submit({ type: "liftDrop", lifterId: courier, x: 2, y: 2 }, 0);
     sim.submit({ type: "stop", unitIds: [courier] }, 0);
-    expect(rejections(sim.step())).toEqual(["courierDuty", "courierDuty", "courierDuty"]);
+    sim.submit({ type: "attackMove", unitIds: [courier], x: 2, y: 2 }, 0);
+    sim.submit({ type: "holdPosition", unitIds: [courier] }, 0);
+    sim.submit({ type: "harvest", unitIds: [courier], x: 2, y: 2 }, 0);
+    expect(rejections(sim.step())).toEqual(Array<string>(6).fill("courierDuty"));
     runUntil(sim, settledTick);
     expect(sim.world.store.carriedBy[harvester]).toBe(-1);
   });
@@ -72,6 +76,46 @@ describe("courier is owned by the sim", () => {
     expect(sim.world.store.carriedBy[harvester]).toBe(-1);
   });
 
+  it("rejects a pickup that names the courier as its target", () => {
+    const sim = newSim();
+    runUntil(sim, callTick + 1);
+    const [courier] = idsOf(sim, LIFTER);
+    const other = spawnShipped(sim, defs, "lifter", { owner: 0, x: 3, y: 3 });
+    sim.submit({ type: "liftPickup", lifterId: other, targetId: courier }, 0);
+    expect(rejections(sim.step())).toEqual(["courierDuty"]);
+  });
+
+  it("orders the rest of a mixed group and leaves the courier alone", () => {
+    const sim = newSim();
+    runUntil(sim, callTick + 1);
+    const [courier] = idsOf(sim, LIFTER);
+    const tank = spawnShipped(sim, defs, "medium-tank", { owner: 0, x: 3, y: 3 });
+    const before = [sim.world.store.order[courier], sim.world.store.destX[courier]];
+    sim.submit({ type: "move", unitIds: [tank, courier], x: 9, y: 9 }, 0);
+    expect(rejections(sim.step())).toEqual([]);
+    expect(sim.world.store.order[tank]).toBe(Order.Move);
+    expect([sim.world.store.order[courier], sim.world.store.destX[courier]]).toEqual(before);
+    expect(sim.world.store.timer[courier]).toBe(CourierLeg.Inbound);
+  });
+
+  it("does not read a tile coordinate as a unit id", () => {
+    const sim = newSim();
+    runUntil(sim, callTick + 1);
+    const [courier] = idsOf(sim, LIFTER);
+    const tank = spawnShipped(sim, defs, "medium-tank", { owner: 0, x: 3, y: 3 });
+    sim.submit({ type: "move", unitIds: [tank], x: courier, y: courier }, 0);
+    expect(rejections(sim.step())).toEqual([]);
+  });
+
+  it("does not mistake a polling harvester for a courier", () => {
+    const sim = newSim();
+    const harvester = spawnShipped(sim, defs, "harvester", { owner: 0, x: 3, y: 3 });
+    sim.world.store.timer[harvester] = CourierLeg.Inbound;
+    sim.submit({ type: "move", unitIds: [harvester], x: 9, y: 9 }, 0);
+    expect(rejections(sim.step())).toEqual([]);
+    expect(sim.world.store.order[harvester]).toBe(Order.Move);
+  });
+
   it("still lets the player command an ordinary lifter", () => {
     const sim = newSim();
     const lifter = spawnShipped(sim, defs, "lifter", { owner: 0, x: 3, y: 3 });
@@ -85,7 +129,7 @@ describe("courier is owned by the sim", () => {
     const { courier } = deliver(sim);
     const stowaway = spawnShipped(sim, defs, "harvester", { owner: 0, x: 3, y: 3 });
     sim.world.store.carriedBy[stowaway] = courier;
-    sim.world.store.order[courier] = 0;
+    sim.world.store.order[courier] = Order.Idle;
     runUntil(sim, settledTick + 200);
     expect(sim.world.store.isAlive(stowaway)).toBe(true);
     expect(sim.world.store.carriedBy[stowaway]).toBe(-1);

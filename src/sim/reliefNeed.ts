@@ -1,3 +1,4 @@
+import type { FactionDef } from "../data/schema";
 import { EntityKind } from "./defs";
 import { modifierOf, scaled } from "./production-math";
 import type { ReliefPlan } from "./reliefPlan";
@@ -5,7 +6,14 @@ import type { Player, World } from "./world";
 
 export interface ReliefRequest {
   readonly player: Player;
+  readonly faction: FactionDef;
   readonly refinery: number;
+}
+
+interface Seat {
+  readonly player: Player;
+  readonly faction: FactionDef;
+  readonly owned: readonly number[];
 }
 
 function ownedBy(world: World, player: Player): number[] {
@@ -39,31 +47,24 @@ function hasHarvesterQueued(world: World, plan: ReliefPlan, player: Player): boo
   );
 }
 
-function canBuyHarvester(
-  world: World,
-  plan: ReliefPlan,
-  player: Player,
-  owned: readonly number[],
-): boolean {
-  const faction = plan.defs.faction(player.factionId);
-  if (!faction) return false;
-  const cost = scaled(plan.harvester.def.cost, modifierOf(faction, "unitCost"));
-  return player.supplies >= cost && owned.some((id) => isHarvesterFactory(world, plan, id));
-}
-
-function fieldsHarvester(plan: ReliefPlan, player: Player): boolean {
-  return plan.defs.faction(player.factionId)?.units.includes(plan.harvester.def.id) ?? false;
+function canBuyHarvester(world: World, plan: ReliefPlan, seat: Seat): boolean {
+  const cost = scaled(plan.harvester.def.cost, modifierOf(seat.faction, "unitCost"));
+  return (
+    seat.player.supplies >= cost && seat.owned.some((id) => isHarvesterFactory(world, plan, id))
+  );
 }
 
 function requestOf(world: World, plan: ReliefPlan, player: Player): ReliefRequest | null {
-  const owned = ownedBy(world, player);
-  const refinery = refineryOf(world, plan, owned);
-  if (refinery === undefined || !fieldsHarvester(plan, player)) return null;
+  const faction = plan.defs.faction(player.factionId);
+  if (!faction?.units.includes(plan.harvester.def.id)) return null;
+  const seat = { player, faction, owned: ownedBy(world, player) };
+  const refinery = refineryOf(world, plan, seat.owned);
+  if (refinery === undefined) return null;
   const covered =
-    hasHarvester(world, plan, owned) ||
+    hasHarvester(world, plan, seat.owned) ||
     hasHarvesterQueued(world, plan, player) ||
-    canBuyHarvester(world, plan, player, owned);
-  return covered ? null : { player, refinery };
+    canBuyHarvester(world, plan, seat);
+  return covered ? null : { player, faction, refinery };
 }
 
 export function reliefRequests(world: World, plan: ReliefPlan): ReliefRequest[] {
