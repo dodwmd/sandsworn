@@ -76,3 +76,21 @@ describe("a shooter whose attack target id was reused by an out-of-range entity"
     ]);
   });
 });
+
+describe("an attack order on a target whose slot was recycled before it spawned", () => {
+  it("keeps the order, because the stored generation is the target's own", () => {
+    const rig = combatRig();
+    const shooter = rig.spawn("infantry", 0, 4, 4);
+    const pad = rig.spawn("harvester", 0, 30, 30);
+    despawnEntity(rig.sim.world, pad);
+    const victim = rig.spawn("infantry", 1, 6, 4);
+    rig.sim.submit({ type: "attack", unitIds: [shooter], targetId: victim }, 0);
+    rig.run(1);
+    const { store } = rig.sim.world;
+    expect([store.gen[victim] > 0, store.order[shooter], store.targetId[shooter]]).toEqual([
+      true,
+      Order.Attack,
+      victim,
+    ]);
+  });
+});
