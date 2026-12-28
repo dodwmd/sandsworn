@@ -39,7 +39,7 @@ function stepUntilPoll(sim: Sim): void {
   sim.step();
 }
 
-describe("auto-harvest of the human seat", () => {
+describe("auto-harvest of every seat", () => {
   it("puts an idle harvester to work at the next poll, not before", () => {
     const sim = newSim();
     const id = harvesterFor(sim, PLAYER);
@@ -60,11 +60,11 @@ describe("auto-harvest of the human seat", () => {
     expect([destX[id], destY[id]]).toEqual([HOME.x + 2, HOME.y]);
   });
 
-  it("leaves the AI seat's harvesters to the AI", () => {
+  it("puts the AI seat's idle harvester to work by the same rule", () => {
     const sim = newSim();
     const id = harvesterFor(sim, ENEMY, ENEMY_HOME);
     stepUntilPoll(sim);
-    expect(sim.world.store.state[id]).toBe(HarvestState.Idle);
+    expect(sim.world.store.state[id]).toBe(HarvestState.ToGlint);
   });
 
   it("does not take over a harvester that has a move order", () => {

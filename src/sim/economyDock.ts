@@ -27,7 +27,7 @@ export function touchesFootprint(tile: Point, origin: Point, size: Footprint): b
   );
 }
 
-function surroundings(origin: Point, size: Footprint): Point[] {
+export function surroundings(origin: Point, size: Footprint): Point[] {
   const tiles: Point[] = [];
   for (let y = origin.y - REACH; y < origin.y + size.h + REACH; y++) {
     for (let x = origin.x - REACH; x < origin.x + size.w + REACH; x++) {
