@@ -9,7 +9,7 @@ function squaredDistance(a: Point, b: Point): number {
 
 export interface PlacementSpace {
   readonly open: ReadonlySet<number>;
-  readonly accepts?: (site: Point) => boolean;
+  readonly accepts: (site: Point) => boolean;
 }
 
 export function findPlacementSite(
@@ -26,7 +26,7 @@ export function findPlacementSite(
       const distance = squaredDistance({ x, y }, near);
       if (distance >= bestDistance || !open.has(grid.idx(x, y))) continue;
       const fits = canPlaceStructure(grid, { x, y, ...footprint }, (index) => !open.has(index)).ok;
-      if (fits && (accepts?.({ x, y }) ?? true)) {
+      if (fits && accepts({ x, y })) {
         best = { x, y };
         bestDistance = distance;
       }

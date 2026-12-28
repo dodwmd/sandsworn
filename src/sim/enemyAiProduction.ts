@@ -1,6 +1,5 @@
 import type { PendingItem, Point } from "../ai/types";
 import type { DefLookup } from "./defs";
-import { placementArea } from "./enemyAiArea";
 import { Clearance } from "./enemyAiClearance";
 import type { AiView } from "./enemyAiView";
 import { findPlacementSite } from "./enemyAiSites";
@@ -70,20 +69,19 @@ function footprintOf(view: AiView, defId: string): Footprint | undefined {
 
 export function placementFor(view: AiView, player: number, near: Point): Placement {
   const sites: Partial<Record<number, Point>> = {};
-  const open = placementArea(view, player);
   const clearance = new Clearance(view, player);
   for (const { item, defId } of queuedStructures(view.world, view.defs, player)) {
     const footprint = footprintOf(view, defId);
     const site =
       footprint &&
-      findPlacementSite(view.world, clearance.spaceFor(open, defId, footprint), footprint, near);
+      findPlacementSite(view.world, clearance.spaceFor(defId, footprint), footprint, near);
     if (!footprint || !site) continue;
     if (item.ready) sites[item.id] = site;
-    clearance.claim(open, defId, site, footprint);
+    clearance.claim(defId, site, footprint);
   }
   const unplaceable = view.candidates.filter((defId) => {
     const footprint = footprintOf(view, defId);
-    const space = footprint && clearance.spaceFor(open, defId, footprint);
+    const space = footprint && clearance.spaceFor(defId, footprint);
     return !footprint || !space || !findPlacementSite(view.world, space, footprint, near);
   });
   return { sites, unplaceable };

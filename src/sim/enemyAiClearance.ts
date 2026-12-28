@@ -1,7 +1,7 @@
 import type { Point } from "../ai/types";
 import { EntityKind } from "./defs";
 import { surroundings } from "./economyDock";
-import { neighbours, structureTiles } from "./enemyAiArea";
+import { neighbours, placementArea, structureTiles } from "./enemyAiArea";
 import type { PlacementSpace } from "./enemyAiSites";
 import type { AiView } from "./enemyAiView";
 import { toInt } from "./fixed";
@@ -19,9 +19,7 @@ function tilesAt(view: AiView, origin: Point, size: Footprint): number[] {
   const tiles: number[] = [];
   for (let dy = 0; dy < size.h; dy++) {
     for (let dx = 0; dx < size.w; dx++) {
-      if (grid.inBounds(origin.x + dx, origin.y + dy)) {
-        tiles.push(grid.idx(origin.x + dx, origin.y + dy));
-      }
+      tiles.push(grid.idx(origin.x + dx, origin.y + dy));
     }
   }
   return tiles;
@@ -72,22 +70,24 @@ function builtDocks(view: AiView, player: number): Dock[] {
 export class Clearance {
   private readonly blocked: Set<number>;
   private readonly docks: Dock[];
+  private readonly open: Set<number>;
 
   constructor(
     private readonly view: AiView,
     player: number,
   ) {
+    this.open = placementArea(view, player);
     this.blocked = new Set(structureTiles(view, () => true));
     this.docks = builtDocks(view, player).filter((dock) =>
       hasExit(view, dock, (index) => this.blocked.has(index)),
     );
   }
 
-  spaceFor(open: ReadonlySet<number>, defId: string, footprint: Footprint): PlacementSpace {
+  spaceFor(defId: string, footprint: Footprint): PlacementSpace {
     const asDock = (site: Point): Dock[] =>
       isRefinery(this.view, defId) ? [{ origin: site, size: footprint }] : [];
     return {
-      open,
+      open: this.open,
       accepts: (site) => {
         const covered = new Set(tilesAt(this.view, site, footprint));
         const isBlocked: IsBlocked = (index) => this.blocked.has(index) || covered.has(index);
@@ -98,9 +98,9 @@ export class Clearance {
     };
   }
 
-  claim(open: Set<number>, defId: string, site: Point, footprint: Footprint): void {
+  claim(defId: string, site: Point, footprint: Footprint): void {
     for (const index of tilesAt(this.view, site, footprint)) {
-      open.delete(index);
+      this.open.delete(index);
       this.blocked.add(index);
     }
     if (isRefinery(this.view, defId)) this.docks.push({ origin: site, size: footprint });

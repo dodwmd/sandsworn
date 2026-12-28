@@ -134,3 +134,49 @@ describe("placement keeps a path out of a refinery's dock ring", () => {
     expect(withCandidates(world, ["emplacement"]).unplaceableStructures).toEqual(["emplacement"]);
   });
 });
+
+describe("placement keeps a path out of a refinery on the edge of the map", () => {
+  const WIDTH = 24;
+  const HEIGHT = 16;
+  const SIZE = { w: 3, h: 2 };
+
+  function edgeWorld(origin: Tile): { world: World; free: Tile[] } {
+    const world = aiWorld();
+    spawn(world, "refinery", ENEMY_SEAT, origin);
+    const box = [];
+    for (let x = Math.max(0, origin.x - 2); x <= Math.min(WIDTH - 1, origin.x + SIZE.w + 1); x++) {
+      for (
+        let y = Math.max(0, origin.y - 2);
+        y <= Math.min(HEIGHT - 1, origin.y + SIZE.h + 1);
+        y++
+      ) {
+        box.push({ x, y });
+      }
+    }
+    const towardsRight = origin.x + SIZE.w + 1 < WIDTH;
+    const step = towardsRight ? 1 : -1;
+    const ringTile = { x: towardsRight ? origin.x + SIZE.w : origin.x - 1, y: origin.y };
+    const gate = { x: ringTile.x + step, y: ringTile.y };
+    const free = [ringTile, gate];
+    const footprint = REFINERY_TILES.map(({ x, y }) => ({
+      x: x - REFINERY_AT.x + origin.x,
+      y: y - REFINERY_AT.y + origin.y,
+    }));
+    keepSlab(world, box);
+    for (const wall of without(box, [...footprint, ...free])) {
+      spawn(world, "emplacement", ENEMY_SEAT, wall);
+    }
+    return { world, free };
+  }
+
+  it.each([
+    ["left", { x: 0, y: 12 }],
+    ["right", { x: 21, y: 12 }],
+    ["top", { x: 6, y: 0 }],
+    ["bottom", { x: 14, y: 14 }],
+  ])("does not close the last way out of a refinery on the %s edge", (_edge, origin) => {
+    const { world } = edgeWorld(origin);
+    emplacementItem(world);
+    expect(snapshotOf(world).placementSites).toEqual({});
+  });
+});
