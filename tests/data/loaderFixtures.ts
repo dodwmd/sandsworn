@@ -97,6 +97,10 @@ export function level(id: string, storyRefs: string[], extra: Raw = {}): Raw {
     playerStart: { x: 0, y: 0 },
     startingSupplies: 1500,
     startingSlabs: [{ x: 0, y: 0, w: 1, h: 1 }],
+    startingUnits: {
+      player: [{ role: "harvester", count: 1 }],
+      enemy: [{ role: "harvester", count: 1 }],
+    },
     storms: [],
     enemy: {
       faction: "ember",

@@ -18,6 +18,7 @@ import {
 import { expandIssues } from "./issues";
 import { checkFactionCapabilities } from "./factionChecks";
 import { checkLevelMaps } from "./levelChecks";
+import { checkStartingUnits } from "./startingUnitChecks";
 import { checkStoryCoverage, checkStoryDuplicates } from "./storyChecks";
 
 export type { GameData } from "./gameData";
@@ -95,6 +96,7 @@ export function loadGameData(raw: unknown): GameData {
     checkStoryRefs(refs, story);
     checkFactionCapabilities(data, factions, report);
     checkLevelMaps(levels, report);
+    checkStartingUnits(data, levels, report);
     checkStoryDuplicates(story, report);
     checkStoryCoverage(data, report);
   }
