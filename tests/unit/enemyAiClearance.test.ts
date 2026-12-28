@@ -1,0 +1,136 @@
+import { describe, expect, it } from "vitest";
+import { despawnEntity, type World } from "../../src/sim/world";
+import { ENEMY_SEAT, aiWorld } from "./support/enemyAiFixture";
+import {
+  YARD_TILES,
+  addItem,
+  keepSlab,
+  snapshotOf,
+  spawn,
+  structureIndex,
+  withCandidates,
+} from "./support/enemyAiSnapshotKit";
+
+interface Tile {
+  x: number;
+  y: number;
+}
+
+const REFINERY_AT = { x: 16, y: 7 };
+const REFINERY_TILES = [16, 17, 18].flatMap((x) => [7, 8].map((y) => ({ x, y })));
+const BOX = [14, 15, 16, 17, 18, 19, 20].flatMap((x) => [5, 6, 7, 8, 9, 10].map((y) => ({ x, y })));
+const FREE_RING_TILE = { x: 19, y: 7 };
+const GATE = { x: 20, y: 7 };
+const SIDE_TILE = { x: 19, y: 6 };
+const SIDE_GATE = { x: 20, y: 6 };
+const FAR_TILE = { x: 13, y: 10 };
+
+function same(a: Tile, b: Tile): boolean {
+  return a.x === b.x && a.y === b.y;
+}
+
+function without(tiles: readonly Tile[], removed: readonly Tile[]): Tile[] {
+  return tiles.filter((tile) => !removed.some((other) => same(tile, other)));
+}
+
+function emplacementItem(world: World): number {
+  return addItem(world, { index: structureIndex("emplacement"), ready: true, spent: 200 });
+}
+
+function refineryWalledInBut(
+  open: readonly Tile[],
+  extraSlab: readonly Tile[] = [],
+): { world: World; walls: Map<string, number> } {
+  const world = aiWorld();
+  spawn(world, "refinery", ENEMY_SEAT, REFINERY_AT);
+  keepSlab(world, [...BOX, ...YARD_TILES, ...extraSlab]);
+  const wallTiles = without(BOX, [...REFINERY_TILES, ...YARD_TILES, ...open]);
+  const walls = new Map(
+    wallTiles.map((tile) => [`${tile.x},${tile.y}`, spawn(world, "emplacement", ENEMY_SEAT, tile)]),
+  );
+  return { world, walls };
+}
+
+function removeWall(world: World, walls: Map<string, number>, tile: Tile): void {
+  const wall = walls.get(`${tile.x},${tile.y}`);
+  if (wall === undefined) throw new Error(`no wall at ${tile.x},${tile.y}`);
+  despawnEntity(world, wall);
+}
+
+describe("placement keeps a path out of a refinery's dock ring", () => {
+  it("does not build on the last free dock tile or on the gate beside it", () => {
+    const { world } = refineryWalledInBut([FREE_RING_TILE, GATE]);
+    emplacementItem(world);
+    expect(snapshotOf(world).placementSites).toEqual({});
+  });
+
+  it("builds on a dock tile while another way out remains", () => {
+    const { world, walls } = refineryWalledInBut([FREE_RING_TILE, GATE]);
+    removeWall(world, walls, SIDE_TILE);
+    removeWall(world, walls, SIDE_GATE);
+    const watch = emplacementItem(world);
+    expect(snapshotOf(world).placementSites).toEqual({ [watch]: FREE_RING_TILE });
+  });
+
+  it("does not keep a path for another seat's refinery", () => {
+    const { world } = refineryWalledInBut([FREE_RING_TILE, GATE]);
+    const { store } = world;
+    for (const id of store.alive()) {
+      if (store.def[id] === structureIndex("refinery")) store.owner[id] = 0;
+    }
+    emplacementItem(world);
+    expect(snapshotOf(world).placementSites).not.toEqual({});
+  });
+
+  it("keeps the path open for a refinery the seat has queued but not yet placed", () => {
+    const { world } = refineryWalledInBut([FREE_RING_TILE, GATE]);
+    const { store } = world;
+    for (const id of [...store.alive()]) {
+      if (store.def[id] === structureIndex("refinery")) despawnEntity(world, id);
+    }
+    const refinery = addItem(world, {
+      index: structureIndex("refinery"),
+      cost: 450,
+      spent: 450,
+      ready: true,
+    });
+    emplacementItem(world);
+    expect(snapshotOf(world).placementSites).toEqual({ [refinery]: REFINERY_AT });
+  });
+
+  it("counts another seat's structures as walls too", () => {
+    const { world, walls } = refineryWalledInBut([FREE_RING_TILE, GATE]);
+    for (const wall of walls.values()) world.store.owner[wall] = 0;
+    emplacementItem(world);
+    expect(snapshotOf(world).placementSites).toEqual({});
+  });
+
+  it("leaves a ring that is already shut in alone", () => {
+    const { world } = refineryWalledInBut([], [FAR_TILE]);
+    const watch = emplacementItem(world);
+    expect(snapshotOf(world).placementSites).toEqual({ [watch]: FAR_TILE });
+  });
+
+  it("does not place a refinery whose own ring would be shut in", () => {
+    const { world } = refineryWalledInBut([]);
+    for (const id of [...world.store.alive()]) {
+      if (world.store.def[id] === structureIndex("refinery")) despawnEntity(world, id);
+    }
+    addItem(world, { index: structureIndex("refinery"), cost: 450, spent: 450, ready: true });
+    expect(snapshotOf(world).placementSites).toEqual({});
+  });
+
+  it("counts a site already given to one structure when it checks the next", () => {
+    const { world, walls } = refineryWalledInBut([FREE_RING_TILE, GATE]);
+    removeWall(world, walls, SIDE_TILE);
+    removeWall(world, walls, SIDE_GATE);
+    const first = emplacementItem(world);
+    const second = emplacementItem(world);
+    expect(snapshotOf(world).placementSites).toEqual({ [first]: FREE_RING_TILE, [second]: GATE });
+  });
+
+  it("lists a structure as unplaceable when only the path out stops it", () => {
+    const { world } = refineryWalledInBut([FREE_RING_TILE, GATE]);
+    expect(withCandidates(world, ["emplacement"]).unplaceableStructures).toEqual(["emplacement"]);
+  });
+});

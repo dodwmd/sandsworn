@@ -4,10 +4,13 @@ import { entityFootprint, footprintTiles } from "./footprints";
 import { occupiedTiles } from "./occupancy";
 import type { AiView } from "./enemyAiView";
 
-function ownStructureTiles({ world, defs }: AiView, player: number): number[] {
+export function structureTiles(
+  { world, defs }: AiView,
+  isWanted: (owner: number) => boolean,
+): number[] {
   const { store, grid } = world;
   return [...store.alive()]
-    .filter((id) => store.kind[id] === EntityKind.structure && store.owner[id] === player)
+    .filter((id) => store.kind[id] === EntityKind.structure && isWanted(store.owner[id]))
     .flatMap((id) =>
       footprintTiles(grid, store, id, entityFootprint(defs, store, id)).map((tile) =>
         grid.idx(tile.x, tile.y),
@@ -15,7 +18,7 @@ function ownStructureTiles({ world, defs }: AiView, player: number): number[] {
     );
 }
 
-function neighbours(view: AiView, index: number): number[] {
+export function neighbours(view: AiView, index: number): number[] {
   const { grid } = view.world;
   const x = index % grid.width;
   const y = Math.floor(index / grid.width);
@@ -39,7 +42,7 @@ function isUsable(view: AiView, player: number, index: number): boolean {
  * its own structures through slab the seat has seen.
  */
 export function placementArea(view: AiView, player: number): Set<number> {
-  const reached = new Set(ownStructureTiles(view, player));
+  const reached = new Set(structureTiles(view, (owner) => owner === player));
   const frontier = [...reached];
   for (const index of frontier) {
     for (const next of neighbours(view, index)) {
