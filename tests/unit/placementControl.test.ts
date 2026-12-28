@@ -1,0 +1,201 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { rawGameContent } from "../../src/data/content";
+import { loadGameData } from "../../src/data/loader";
+import type { LevelTerrain } from "../../src/game/levelTerrain";
+import type { OccupancyView } from "../../src/game/placementArea";
+import { createPlacementControl, type PlacementControl } from "../../src/game/placementControl";
+import { createShapeResolver } from "../../src/game/shapeResolver";
+import { createUnitDefLookup } from "../../src/game/unitDefLookup";
+import type { GhostCell } from "../../src/render/ghost";
+import { createDefLookup, EntityKind } from "../../src/sim/defs";
+import { PlacementMode } from "../../src/ui/placement";
+import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
+
+const data = loadGameData(rawGameContent);
+const defs = createDefLookup(data);
+const SIZE = 10;
+const PIXELS_PER_CELL = 10;
+const POWER = defs.structure("power")?.index ?? -1;
+
+function levelWithSlab(): LevelTerrain {
+  const slab = new Uint8Array(SIZE * SIZE);
+  for (let y = 2; y < 6; y++) for (let x = 2; x < 6; x++) slab[y * SIZE + x] = 1;
+  return { width: SIZE, height: SIZE, terrain: new Uint8Array(SIZE * SIZE), slab };
+}
+
+let tick = 1;
+let rows: Row[] = [];
+let scroll = 0;
+
+const view = (): OccupancyView => ({
+  snapshot: snapshotOfRows(tick, rows),
+  shapeOf: createShapeResolver(data),
+  unitDefOf: createUnitDefLookup(data),
+});
+
+const cellAt = ({ sx, sy }: { sx: number; sy: number }): { x: number; y: number } | null =>
+  sx < 0 || sy < 0
+    ? null
+    : { x: Math.floor(sx / PIXELS_PER_CELL) + scroll, y: Math.floor(sy / PIXELS_PER_CELL) };
+
+let mode: PlacementMode;
+let control: PlacementControl;
+const show = vi.fn<(cells: readonly GhostCell[]) => void>();
+const hide = vi.fn();
+const submit = vi.fn();
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  tick = 1;
+  rows = [];
+  scroll = 0;
+  mode = new PlacementMode(0);
+  control = createPlacementControl({
+    mode,
+    level: levelWithSlab(),
+    ghost: { show, hide },
+    view,
+    cellAt,
+    submit,
+  });
+});
+
+const over = (x: number, y: number): { sx: number; sy: number } => ({
+  sx: x * PIXELS_PER_CELL + 1,
+  sy: y * PIXELS_PER_CELL + 1,
+});
+const hoverCell = (x: number, y: number): void => {
+  control.hover(over(x, y));
+};
+const lastShown = (): GhostCell[] => [...(show.mock.lastCall?.[0] ?? [])];
+const startPlacing = (): void => {
+  mode.enterStructure("power", { w: 2, h: 2 });
+};
+
+describe("placement control", () => {
+  it("is inactive until a structure is chosen", () => {
+    expect(control.active()).toBe(false);
+    startPlacing();
+    expect(control.active()).toBe(true);
+  });
+
+  it("draws a ghost from the hovered cell as its top-left corner", () => {
+    startPlacing();
+    hoverCell(3, 4);
+    control.step();
+    expect(lastShown().map((c) => [c.x, c.y, c.valid])).toEqual([
+      [3, 4, true],
+      [4, 4, true],
+      [3, 5, true],
+      [4, 5, true],
+    ]);
+  });
+
+  it("colours cells off the slab invalid", () => {
+    startPlacing();
+    hoverCell(5, 5);
+    control.step();
+    expect(lastShown().map((c) => c.valid)).toEqual([true, false, false, false]);
+  });
+
+  it("places at the cell that was clicked, not at the last hovered one", () => {
+    startPlacing();
+    hoverCell(3, 3);
+    control.confirm(over(4, 2));
+    expect(submit).toHaveBeenCalledExactlyOnceWith([
+      { type: "placeStructure", player: 0, structureId: "power", x: 4, y: 2 },
+    ]);
+    expect(control.active()).toBe(false);
+  });
+
+  it("places without any earlier hover", () => {
+    startPlacing();
+    control.confirm(over(3, 3));
+    expect(submit).toHaveBeenCalledOnce();
+  });
+
+  it("sends nothing and stays placing when the click is off the map", () => {
+    startPlacing();
+    hoverCell(3, 3);
+    control.confirm({ sx: -5, sy: 4 });
+    expect(submit).not.toHaveBeenCalled();
+    expect(control.active()).toBe(true);
+  });
+
+  it("sends nothing and stays placing when the clicked ghost is invalid", () => {
+    startPlacing();
+    control.confirm(over(5, 5));
+    expect(submit).not.toHaveBeenCalled();
+    expect(control.active()).toBe(true);
+  });
+
+  it("drops the ghost when the cursor leaves the map", () => {
+    startPlacing();
+    hoverCell(3, 3);
+    control.step();
+    control.hover({ sx: -5, sy: 4 });
+    control.step();
+    expect(hide).toHaveBeenCalledOnce();
+  });
+
+  it("cancels the mode and hides the ghost once", () => {
+    startPlacing();
+    hoverCell(3, 3);
+    control.step();
+    control.cancel();
+    control.step();
+    control.step();
+    expect(control.active()).toBe(false);
+    expect(hide).toHaveBeenCalledOnce();
+  });
+
+  it("follows the cursor when the camera moves under it without a mouse move", () => {
+    startPlacing();
+    hoverCell(3, 3);
+    control.step();
+    scroll = 1;
+    control.step();
+    expect(lastShown().map((c) => [c.x, c.y])[0]).toEqual([4, 3]);
+  });
+
+  it("recomputes valid and invalid when a new snapshot arrives", () => {
+    startPlacing();
+    hoverCell(3, 3);
+    control.step();
+    expect(lastShown().every((c) => c.valid)).toBe(true);
+    tick = 2;
+    rows = [{ id: 1, x: 3, y: 3, kind: EntityKind.structure, def: POWER }];
+    control.step();
+    expect(lastShown().every((c) => !c.valid)).toBe(true);
+  });
+
+  it("uploads the ghost only when it changed", () => {
+    startPlacing();
+    hoverCell(3, 3);
+    control.step();
+    control.step();
+    control.step();
+    expect(show).toHaveBeenCalledOnce();
+    hide.mockClear();
+    control.cancel();
+    control.step();
+    control.step();
+    expect(hide).toHaveBeenCalledOnce();
+  });
+
+  it("does nothing without a snapshot", () => {
+    const blind = createPlacementControl({
+      mode,
+      level: levelWithSlab(),
+      ghost: { show, hide },
+      view: () => undefined,
+      cellAt,
+      submit,
+    });
+    startPlacing();
+    blind.hover(over(3, 3));
+    blind.confirm(over(3, 3));
+    blind.step();
+    expect(submit).not.toHaveBeenCalled();
+  });
+});

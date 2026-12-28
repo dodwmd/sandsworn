@@ -54,6 +54,17 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
     ],
   },
   {
+    title: "Building",
+    rows: [
+      {
+        action: "Build a structure",
+        keys: "Click it in the Structures list, click again when ready",
+      },
+      { action: "Place the structure", keys: "Left click a green ghost on the slab" },
+      { action: "Cancel placing", keys: `Right click or ${keyLabel(DISMISS_KEY)}` },
+    ],
+  },
+  {
     title: "Camera",
     rows: [
       { action: "Pan forward", keys: panKeys("forward", 1) },

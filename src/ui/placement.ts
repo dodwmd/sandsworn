@@ -38,6 +38,7 @@ export class PlacementMode {
   private current: PlacementState = IDLE;
   private footprint: GhostFootprint = SLAB_FOOTPRINT;
   private hovered: Hover | undefined;
+  private placed: string | undefined;
 
   constructor(private readonly player: number) {}
 
@@ -47,6 +48,14 @@ export class PlacementMode {
 
   get ghost(): readonly GhostCell[] {
     return this.hovered?.cells ?? [];
+  }
+
+  get lastPlaced(): string | undefined {
+    return this.placed;
+  }
+
+  leave(): void {
+    this.hovered = undefined;
   }
 
   enterStructure(structureId: string, footprint: GhostFootprint): void {
@@ -71,6 +80,7 @@ export class PlacementMode {
   cancel(): void {
     this.current = IDLE;
     this.hovered = undefined;
+    this.placed = undefined;
   }
 
   private commitIfPlaceable(): PlacementCommand | undefined {
@@ -81,7 +91,10 @@ export class PlacementMode {
 
   private commit(state: ActiveState, hover: Hover): PlacementCommand {
     const command = this.buildCommand(state, hover);
-    if (state.kind === "placingStructure") this.cancel();
+    if (state.kind === "placingStructure") {
+      this.cancel();
+      this.placed = state.structureId;
+    }
     return command;
   }
 
@@ -108,6 +121,7 @@ export class PlacementMode {
   }
 
   private begin(state: PlacementState, footprint: GhostFootprint): void {
+    this.placed = undefined;
     this.current = state;
     this.footprint = footprint;
     this.hovered = undefined;
