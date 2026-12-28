@@ -89,8 +89,8 @@ export class EntityStore {
     return this.high;
   }
 
-  hasRoom(): boolean {
-    return this.freeIds.length > 0 || this.high < this.capacity;
+  hasRoom(count = 1): boolean {
+    return this.freeIds.length + (this.capacity - this.high) >= count;
   }
 
   alloc(): number {

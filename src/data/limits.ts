@@ -18,6 +18,7 @@ export const MIN_WYRM_ROAM_RADIUS = 1000;
 export const MAX_WYRM_ROAM_RADIUS = 100_000;
 export const MAX_WYRM_DEVOUR_COOLDOWN = 12_000;
 export const MAX_MOVE_VIBRATION = 255;
+export const MAX_REPLACEMENT_INTERVAL_TICKS = 72_000;
 export const MAX_STORM_TICKS = 1_000_000;
 export const MAX_STORM_SPEED = 10_000;
 export const MAX_STORM_WIDTH = 1000;
