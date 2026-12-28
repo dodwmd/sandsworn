@@ -53,9 +53,12 @@ describe("production menu", () => {
   it("shows the queued count and progress only while copies are queued", () => {
     menu.update([item({ queued: 3, progress: 0.4 })]);
     const [button] = buttons();
+    const status = button.querySelector<HTMLElement>(".ui-production-status");
     expect(button.textContent).toBe("Skiff (150)x3 40%");
+    expect(status?.hidden).toBe(false);
     menu.update([item()]);
     expect(button.textContent).toBe("Skiff (150)");
+    expect(status?.hidden).toBe(true);
   });
 
   it("reuses a row between updates and drops units that leave the list", () => {

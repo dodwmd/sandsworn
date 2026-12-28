@@ -74,6 +74,16 @@ describe("battle hud production", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
+  it("sends nothing when a click arrives for a unit no producer can build", () => {
+    const { root, submit, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    const tank = productionButton(root, "Medium Tank");
+    if (tank) tank.disabled = false;
+    tank?.click();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it("shows queue progress and a cancel button that cancels that item", () => {
     const { root, submit, stop, deliver } = setup();
     stopAll = stop;

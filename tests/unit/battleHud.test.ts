@@ -80,13 +80,15 @@ describe("battle hud", () => {
 
   it("unsubscribes from the hud feed on dispose", () => {
     const unsubscribe = vi.fn();
+    const unsubscribeSnapshot = vi.fn();
     const stop = mountBattleHud(
       document.createElement("div"),
-      { hud: undefined, onHud: () => unsubscribe, onSnapshot: noSnapshots },
+      { hud: undefined, onHud: () => unsubscribe, onSnapshot: () => unsubscribeSnapshot },
       context,
     );
     stop();
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(unsubscribeSnapshot).toHaveBeenCalledTimes(1);
   });
 
   it("shows the client's latest record at once and stays hidden when there is none", () => {
