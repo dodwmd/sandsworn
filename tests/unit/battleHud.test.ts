@@ -1,0 +1,80 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from "vitest";
+import { rawGameContent } from "../../src/data/content";
+import { loadGameData } from "../../src/data/loader";
+import { mountBattleHud } from "../../src/game/battleHud";
+import type { HudRecord } from "../../src/game/protocol";
+import { SimClient } from "../../src/game/simClient";
+import { createDefLookup } from "../../src/sim/defs";
+import { transportFactory } from "./support/fakeWorkerTransport";
+import { snapshotOfRows } from "./support/snapshotFixtures";
+
+const data = loadGameData(rawGameContent);
+const defs = createDefLookup(data);
+const unit = [...data.units.values()][0];
+const unitIndex = defs.unit(unit.id)?.index ?? -1;
+
+function record(overrides: Partial<HudRecord> = {}): HudRecord {
+  return {
+    supplies: 500,
+    committed: 100,
+    powerProduced: 10,
+    powerUsed: 4,
+    queue: [],
+    ...overrides,
+  };
+}
+
+function setup(): { root: HTMLElement; stop: () => void; send: (hud: HudRecord) => void } {
+  const transport = transportFactory().create();
+  const client = new SimClient(transport);
+  const root = document.createElement("div");
+  const stop = mountBattleHud(root, client, data);
+  const send = (hud: HudRecord): void => {
+    transport.deliver({ ...snapshotOfRows(1, []), hud });
+  };
+  return { root, stop, send };
+}
+
+let stopAll: (() => void) | undefined;
+afterEach(() => {
+  stopAll?.();
+  stopAll = undefined;
+});
+
+describe("battle hud", () => {
+  it("mounts a panel and shows each hud record delivered", () => {
+    const { root, stop, send } = setup();
+    stopAll = stop;
+    send(record());
+    expect(root.textContent).toContain("Glint 500");
+    send(record({ supplies: 575 }));
+    expect(root.textContent).toContain("Glint 575");
+  });
+
+  it("names queue entries from the def index", () => {
+    const { root, stop, send } = setup();
+    stopAll = stop;
+    send(
+      record({
+        queue: [{ id: 1, producer: 2, kind: "unit", def: unitIndex, progress: 0.5, ready: false }],
+      }),
+    );
+    expect(root.querySelector(".ui-hud-queue li")?.textContent).toBe(`${unit.name} 50%`);
+  });
+
+  it.each([-1, 9999])("labels def index %i that names no def as Unknown", (def) => {
+    const { root, stop, send } = setup();
+    stopAll = stop;
+    send(record({ queue: [{ id: 1, producer: 2, kind: "unit", def, progress: 0, ready: false }] }));
+    expect(root.querySelector(".ui-hud-queue li")?.textContent).toBe("Unknown 0%");
+  });
+
+  it("removes the panel and stops listening on dispose", () => {
+    const { root, stop, send } = setup();
+    stop();
+    expect(root.children).toHaveLength(0);
+    send(record());
+    expect(root.children).toHaveLength(0);
+  });
+});

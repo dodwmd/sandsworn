@@ -15,7 +15,10 @@ import { transportFactory } from "./support/fakeWorkerTransport";
 const data = loadGameData(rawGameContent);
 const harness = engineHarness();
 
-function hostWith(onError = vi.fn()): {
+function hostWith(
+  onError = vi.fn(),
+  root = document.createElement("div"),
+): {
   host: ReturnType<typeof createBattleHost>;
   workers: ReturnType<typeof transportFactory>;
   onError: typeof onError;
@@ -24,9 +27,9 @@ function hostWith(onError = vi.fn()): {
   const host = createBattleHost({
     engine: harness.engine,
     canvas: document.createElement("canvas"),
-    root: document.createElement("div"),
+    root,
     data,
-    createTransport: workers.create,
+    createTransport: () => workers.create(),
     onError,
   });
   return { host, workers, onError };
@@ -39,6 +42,32 @@ afterEach(() => {
 });
 
 describe("createBattleHost", () => {
+  it("mounts the hud in the ui root for the battle and removes it on end", () => {
+    const root = document.createElement("div");
+    const { host } = hostWith(vi.fn(), root);
+    host.start("level-01", "meridian");
+    expect(root.querySelectorAll(".ui-hud")).toHaveLength(1);
+    host.end();
+    expect(root.querySelectorAll(".ui-hud")).toHaveLength(0);
+  });
+
+  it("leaves no hud behind when the worker cannot be initialised", () => {
+    const root = document.createElement("div");
+    const { host, workers } = hostWith(vi.fn(), root);
+    const create = workers.create;
+    workers.create = () => {
+      const transport = create();
+      transport.postMessage = () => {
+        throw new Error("no worker");
+      };
+      return transport;
+    };
+    expect(() => {
+      host.start("level-01", "meridian");
+    }).toThrow("no worker");
+    expect(root.children).toHaveLength(0);
+  });
+
   it("replaces the running battle and its worker when another starts", () => {
     const { host, workers } = hostWith();
     host.start("level-01", "meridian");

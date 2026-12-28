@@ -2,6 +2,7 @@ import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 import { resolveEnemyFaction } from "../data/enemyPlan";
 import type { GameData } from "../data/loader";
 import type { Dispose } from "../ui/dom";
+import { mountBattleHud } from "./battleHud";
 import { startBattleView } from "./battleView";
 import { levelTerrain } from "./levelTerrain";
 import { createShapeResolver } from "./shapeResolver";
@@ -34,14 +35,17 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
   const stopErrors = client.onError((message) => {
     env.onError(new Error(message));
   });
+  let stopHud: Dispose | undefined;
   let stopView: Dispose | undefined;
   const stop = (): void => {
     stopView?.();
+    stopHud?.();
     stopErrors();
     transport.close();
   };
   try {
     const { engine, canvas, onError } = env;
+    stopHud = mountBattleHud(env.root, client, env.data);
     stopView = startBattleView(engine, canvas, levelTerrain(level), {
       focus: level.playerStart,
       onFrameError: onError,
