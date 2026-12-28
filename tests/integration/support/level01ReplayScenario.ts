@@ -11,7 +11,7 @@ import {
   withoutWyrms,
 } from "../../unit/support/shippedData";
 
-const PROBE_TICKS: readonly number[] = [0, 99, 4399, 4699];
+export const PROBE_TICKS: readonly number[] = [0, 99, 4399, 4699];
 const LEVEL_TICKS = 4700;
 const OPEN_GROUND = { x: 40, y: 40 };
 

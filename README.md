@@ -13,20 +13,23 @@ All names, art, audio and story text are original. The original-IP rule is in `.
 
 Run `make help` to list targets. Each target calls a script in `scripts/`.
 
-| Command         | Purpose                                               |
-| --------------- | ----------------------------------------------------- |
-| `make setup`    | Install dependencies                                  |
-| `make run`      | Start the Vite dev server                             |
-| `make test`     | Run unit, data, perf and UI tests                     |
-| `make bench`    | Time sim hot paths for 300 units (no assertions)      |
-| `make coverage` | Run tests with coverage thresholds                    |
-| `make build`    | Typecheck and produce a production build              |
-| `make preview`  | Serve the production build                            |
-| `make quality`  | Typecheck, lint, format, deps, dead code, dup         |
-| `make clean`    | Remove generated files (see `scripts/clean.sh`)       |
-| `make smoke`    | Build, then load the game in headless Chromium        |
-| `make overlap`  | List files changed by more than one open pull request |
-| `make ci`       | Everything CI runs                                    |
+| Command              | Purpose                                               |
+| -------------------- | ----------------------------------------------------- |
+| `make setup`         | Install dependencies                                  |
+| `make run`           | Start the Vite dev server                             |
+| `make test`          | Run unit, data, perf and UI tests                     |
+| `make bench`         | Time sim hot paths for 300 units (no assertions)      |
+| `make coverage`      | Run tests with coverage thresholds                    |
+| `make build`         | Typecheck and produce a production build              |
+| `make preview`       | Serve the production build                            |
+| `make quality`       | Typecheck, lint, format, deps, dead code, dup         |
+| `make clean`         | Remove generated files (see `scripts/clean.sh`)       |
+| `make smoke`         | Build, then load the game in headless Chromium        |
+| `make overlap`       | List files changed by more than one open pull request |
+| `make golden-update` | Re-pin world hashes in `tests/golden/hashes.json`     |
+| `make ci`            | Everything CI runs                                    |
+
+World-hash goldens live in `tests/golden/hashes.json`, shaped `{ "<scenario id>": { "<tick>": "<hash>" } }`. Tests read it through `expectGolden` in `tests/golden/golden.ts`; a mismatch names the scenario and shows both tick maps, and a scenario missing from the file fails instead of being written. After a sim change that intentionally moves hashes, run `make golden-update` on a clean tree: it re-runs the same tests in update mode and prints the diff of the one file. Entries named `control.*` pin a variant with a feature switched off; they should move only when a hashed column or system itself changed. Hash algorithm vectors (the zero-pad digest in `hash.test.ts`) stay inline.
 
 `make overlap` needs the GitHub CLI (`gh`). A renamed file is listed only under its new path. It exits non-zero when gh truncates the PR list or a PR's file list (gh returns at most 100 files per PR).
 
