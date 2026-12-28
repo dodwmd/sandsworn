@@ -7,7 +7,7 @@ import type { ClientMessage } from "../../src/game/protocol";
 import { ownerColor } from "../../src/render/meshes";
 import { createProjector } from "../../src/render/scenePicking";
 import { EntityKind } from "../../src/sim/defs";
-import { mouse, press, sizedElement } from "../ui/support/pointerFixture";
+import { mouse, press, sizedElement, typeKey } from "../ui/support/pointerFixture";
 import { putImageData, stubCanvasContext } from "./support/controlsHooks";
 import { defIndexOf } from "./support/defIndex";
 import { engineHarness } from "./support/engineHarness";
@@ -101,6 +101,17 @@ afterEach(() => {
 });
 
 describe("battle controls mounted by the host", () => {
+  it("mounts the help overlay, toggles it with H and releases it when the battle ends", () => {
+    const dialog = (): HTMLElement | null => root.querySelector('[role="dialog"]');
+    expect(dialog()?.hidden).toBe(true);
+    typeKey("h");
+    expect(dialog()?.hidden).toBe(false);
+    host.end();
+    expect(dialog()).toBeNull();
+    typeKey("h");
+    expect(root.querySelector(".ui-help-toggle")).toBeNull();
+  });
+
   it("click selects a unit and a right click on ground sends a move to the worker", () => {
     selectOwnTank();
     mouse(canvas, "contextmenu", pixelOf(44.5, 44.5), { button: 2 });

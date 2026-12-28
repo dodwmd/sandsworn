@@ -1,0 +1,76 @@
+import { PAN_KEYS, ROTATE_KEYS } from "../render/cameraKeys";
+import { DISMISS_KEY, HELP_KEYS, STOP_KEY } from "./bindings";
+
+interface GuideRow {
+  readonly action: string;
+  readonly keys: string;
+}
+
+export interface GuideSection {
+  readonly title: string;
+  readonly rows: readonly GuideRow[];
+}
+
+const SPECIAL_LABELS = new Map([
+  ["Escape", "Esc"],
+  ["ArrowUp", "Up arrow"],
+  ["ArrowDown", "Down arrow"],
+  ["ArrowLeft", "Left arrow"],
+  ["ArrowRight", "Right arrow"],
+]);
+
+export function keyLabel(code: string): string {
+  return SPECIAL_LABELS.get(code) ?? code.replace(/^Key/, "");
+}
+
+function joinKeys(codes: readonly string[]): string {
+  return codes.map(keyLabel).join(", ");
+}
+
+function panKeys(axis: "right" | "forward", sign: number): string {
+  const codes = [...PAN_KEYS].filter(([, step]) => step[axis] === sign).map(([code]) => code);
+  return joinKeys(codes);
+}
+
+function rotateKeys(): string {
+  const side = (sign: number, name: string): string[] =>
+    [...ROTATE_KEYS]
+      .filter(([, step]) => step === sign)
+      .map(([code]) => `${keyLabel(code)} (${name})`);
+  return [...side(-1, "left"), ...side(1, "right")].join(", ");
+}
+
+export const CONTROL_GUIDE: readonly GuideSection[] = [
+  {
+    title: "Units",
+    rows: [
+      { action: "Select", keys: "Left click a unit" },
+      { action: "Box select", keys: "Drag with the left button" },
+      { action: "Add to selection", keys: "Shift and click or drag" },
+      { action: "Toggle in selection", keys: "Ctrl and click" },
+      { action: "Move or attack", keys: "Right click ground or an enemy" },
+      { action: "Harvest glint", keys: "Right click glint ground with harvesters selected" },
+      { action: "Stop", keys: keyLabel(STOP_KEY) },
+    ],
+  },
+  {
+    title: "Camera",
+    rows: [
+      { action: "Pan forward", keys: panKeys("forward", 1) },
+      { action: "Pan back", keys: panKeys("forward", -1) },
+      { action: "Pan left", keys: panKeys("right", -1) },
+      { action: "Pan right", keys: panKeys("right", 1) },
+      { action: "Pan with the mouse", keys: "Screen edge, or middle button drag" },
+      { action: "Zoom", keys: "Mouse wheel" },
+      { action: "Rotate", keys: rotateKeys() },
+      { action: "Minimap", keys: "Left click to centre the view" },
+    ],
+  },
+  {
+    title: "Help",
+    rows: [
+      { action: "Show or hide this help", keys: joinKeys(HELP_KEYS) },
+      { action: "Close this help", keys: keyLabel(DISMISS_KEY) },
+    ],
+  },
+];
