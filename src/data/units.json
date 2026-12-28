@@ -105,7 +105,7 @@
     "hp": 250,
     "armour": "light",
     "speed": 200,
-    "sight": 8000,
+    "sight": 11000,
     "lift": {
       "capacity": 1
     },
