@@ -3,8 +3,14 @@ import { createEntityLayer } from "../render/entityLayer";
 import { startRenderLoop } from "../render/loop";
 import { createGameScene } from "../render/scene";
 import type { Dispose } from "../ui/dom";
+import {
+  mountBattleControls,
+  type BattleControls,
+  type ControlsDeps,
+  type ControlsHooks,
+} from "./battleControls";
 import type { LevelTerrain } from "./levelTerrain";
-import { mountFogViews, type FogViews } from "./fogViews";
+import { mountFogView } from "./fogView";
 import type { ShapeResolver } from "./shapeResolver";
 import { createSnapshotFeed, type SnapshotSource } from "./snapshotFeed";
 
@@ -14,6 +20,16 @@ export interface BattleHooks {
   readonly onFrameError: (error: unknown) => void;
   readonly snapshots: SnapshotSource;
   readonly shapeOf: ShapeResolver;
+  readonly controls: ControlsHooks;
+}
+
+function mountOrRelease(deps: ControlsDeps, release: Dispose): BattleControls {
+  try {
+    return mountBattleControls(deps);
+  } catch (error) {
+    release();
+    throw error;
+  }
 }
 
 export function startBattleView(
@@ -25,25 +41,36 @@ export function startBattleView(
   const game = createGameScene({ engine, canvas, ...level });
   const layer = createEntityLayer(game.scene);
   const feed = createSnapshotFeed(hooks.snapshots, layer, secondsNow, hooks.shapeOf);
-  let fogViews: FogViews | undefined;
   const release = (): void => {
-    fogViews?.dispose();
     feed.dispose();
     game.dispose();
   };
+  const controls = mountOrRelease(
+    {
+      ...hooks.controls,
+      engine,
+      canvas,
+      game,
+      level,
+      shapeOf: hooks.shapeOf,
+      latest: () => feed.latest(),
+    },
+    release,
+  );
   let stopLoop: Dispose;
   try {
-    const mounted = mountFogViews(game.scene, level, () => feed.latest());
-    fogViews = mounted;
+    const fog = mountFogView(game.scene, level, () => feed.latest());
     stopLoop = startRenderLoop(engine, game.scene, {
       onFrame: (seconds) => {
         game.step(seconds);
         feed.step();
-        mounted.step();
+        controls.step();
+        fog.step();
       },
       onError: hooks.onFrameError,
     });
   } catch (error) {
+    controls.dispose();
     release();
     throw error;
   }
@@ -52,6 +79,7 @@ export function startBattleView(
     if (stopped) return;
     stopped = true;
     stopLoop();
+    controls.dispose();
     release();
   };
 }

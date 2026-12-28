@@ -23,7 +23,7 @@
 - [x] T012 Implement `src/data/loader.ts`
 - [x] T013 [P] Grid on typed arrays (terrain Uint8, glint Int32, slab Uint8) tests+impl: update `tests/unit/terrain.test.ts`, `src/sim/terrain.ts`
 - [x] T014 [P] Failing entity-store tests (alloc/free/generation, flat typed arrays, iteration order) in `tests/unit/entities.test.ts`
-- [x] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState) (the level-to-entities adapter `src/sim/levelWorld.ts` is done, #137: one yard per seat, starting slabs, supplies; level-defined starting units and wyrm spawning are not, wyrms are #184)
+- [x] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState) (the level-to-entities adapter `src/sim/levelWorld.ts` is done, #137: one yard per seat, starting slabs, supplies; wyrms from `level.wyrms` are spawned by `src/sim/wyrmSpawn.ts`, #184; level-defined starting units are not)
 - [x] T016 [P] Failing spatial-hash tests (insert, radius query, determinism) in `tests/unit/spatial.test.ts`
 - [x] T017 Implement `src/sim/spatial.ts`
 - [x] T018 [P] Failing command queue tests in `tests/unit/commands.test.ts`
@@ -49,11 +49,11 @@
 - [x] T032 [US1] Implement `src/sim/production.ts`, `power.ts` (cite data-model.md `StructureDef.power`, `UnitDef.producedBy`)
 - [ ] T033 [US1] Implement `src/sim/combat.ts`
 - [ ] T034 [US1] Implement `src/sim/victory.ts`
-- [x] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start; storm schedule, wyrm `warningRange` 20 tiles and balance tests in issue #55; the wyrm data stays inert until wyrm spawning from `level.wyrms` lands, issue #184)
+- [x] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start; storm schedule, wyrm `warningRange` 20 tiles and balance tests in issue #55; the level wyrms are spawned at world creation, issue #184)
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
 - [x] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
 - [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
-- [x] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene, loop and frame clock mounted by #116 in `src/render/loop.ts` and `src/render/frameClock.ts`; snapshot to render rows adapter with wire owner 255 mapped to neutral via ownerFromWire in `src/game/snapshotRender.ts` by #142; snapshots fed from the SimClient through SnapshotBuffer and the adapter into the entity layer, moving flags derived from position change, by #156; fog overlay and minimap painted from the snapshot vis by #147; per-def meshes and footprint-sized structures from the snapshot def column through the optional `mesh` key on each def, resolved in `src/game/shapeResolver.ts`, by #171)
+- [x] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene, loop and frame clock mounted by #116 in `src/render/loop.ts` and `src/render/frameClock.ts`; snapshot to render rows adapter with wire owner 255 mapped to neutral via ownerFromWire in `src/game/snapshotRender.ts` by #142; snapshots fed from the SimClient through SnapshotBuffer and the adapter into the entity layer, moving flags derived from position change, by #156; fog overlay mesh painted from the snapshot vis by #147, the minimap reads the same vis in `src/game/battleMinimap.ts`; per-def meshes and footprint-sized structures from the snapshot def column through the optional `mesh` key on each def, resolved in `src/game/shapeResolver.ts`, by #171)
 - [x] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts`
 
 ## Phase 4: US2 Concrete placement (P1)
@@ -74,7 +74,7 @@
 
 - [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts` (north-up default orientation settled in #94)
 - [x] T050 [P] [US6] Picking `src/render/picking.ts`
-- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts and order translation in src/ui/commands.ts done; pointer, box, shift/ctrl, right-click orders, X stop and minimap click done in #117 against injected ports; mounting in the battle view, the minimap element, attack-move and hold keys with KeyA being camera pan, lifter drop and Meta toggle remain in #117)
+- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts and order translation in src/ui/commands.ts done; pointer, box, shift/ctrl, right-click orders, X stop and minimap click done in #117 against injected ports and mounted in the battle view with a minimap canvas in src/game/battleControls.ts; attack-move and hold keys with KeyA being camera pan, lifter drop and Meta toggle remain in #117)
 - [x] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
 - [x] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
 
@@ -106,7 +106,7 @@
 
 - [x] T066 [P] [US9] Failing fog tests (visible, explored dim, hidden, AI obeys) `tests/unit/fog.test.ts`, `tests/unit/fog-system.test.ts`
 - [x] T067 [US9] Implement `src/sim/fog.ts`
-- [x] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot (render/fog.ts, the sim fog system and the fog-filtered worker snapshot with its vis grid are done; the snapshot vis drives the fog overlay mesh `src/render/fogLayer.ts` and the minimap canvas `src/ui/minimapView.ts` on the main thread through `src/game/visPresenter.ts`, by #147)
+- [x] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot (render/fog.ts, the sim fog system and the fog-filtered worker snapshot with its vis grid are done; the snapshot vis drives the fog overlay mesh `src/render/fogLayer.ts` through `src/game/visPresenter.ts` by #147, and the battle minimap in `src/game/battleMinimap.ts` fogs itself from the same vis, neutral entities drawn when visible)
 
 ## Phase 12: Polish
 

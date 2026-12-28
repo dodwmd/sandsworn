@@ -4,7 +4,8 @@ import { loadGameData } from "../../src/data/loader";
 import { bootstrap, bootstrapDocument, type Bootstrap } from "../../src/game/bootstrap";
 import { rawGameContent } from "../../src/data/content";
 import { loadProgress } from "../../src/game/progress";
-import { engineHarness, stubCanvasContext, type EngineHarness } from "./support/engineHarness";
+import { stubCanvasContext } from "./support/controlsHooks";
+import { engineHarness, type EngineHarness } from "./support/engineHarness";
 import { transportFactory } from "./support/fakeWorkerTransport";
 
 let root: HTMLElement;
@@ -82,7 +83,6 @@ describe("bootstrap", () => {
     expect(harness.engine.scenes).toHaveLength(1);
     expect(harness.engine.scenes[0].getMeshByName("terrain")?.getTotalVertices()).toBe(96 * 96 * 4);
     expect(harness.runLoop).toHaveBeenCalledTimes(1);
-    expect(root.children).toHaveLength(0);
   });
 
   it("disposes the scene and loop on leaving the battle and rebuilds on retry", () => {

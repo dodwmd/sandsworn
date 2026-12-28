@@ -7,7 +7,8 @@ import { startBattleView } from "../../src/game/battleView";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import { createShapeResolver } from "../../src/game/shapeResolver";
 import { defsInIndexOrder, EntityKind } from "../../src/sim/defs";
-import { engineHarness, stubCanvasContext, type EngineHarness } from "./support/engineHarness";
+import { idleControls, stubCanvasContext } from "./support/controlsHooks";
+import { engineHarness, type EngineHarness } from "./support/engineHarness";
 import { translationOf } from "./support/entityLayerHarness";
 import { snapshotOfRows } from "./support/snapshotFixtures";
 
@@ -39,6 +40,7 @@ function startView(onFrameError: () => void): { harness: EngineHarness; deliver:
     onFrameError,
     snapshots,
     shapeOf: createShapeResolver(data),
+    controls: idleControls(),
   });
   return {
     harness,
@@ -48,9 +50,7 @@ function startView(onFrameError: () => void): { harness: EngineHarness; deliver:
   };
 }
 
-beforeEach(() => {
-  stubCanvasContext();
-});
+beforeEach(stubCanvasContext);
 
 afterEach(() => {
   for (const { engine } of harnesses.splice(0)) engine.dispose();

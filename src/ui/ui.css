@@ -112,12 +112,13 @@
   display: none;
 }
 
-canvas.minimap {
-  position: fixed;
-  right: 0.75rem;
-  bottom: 0.75rem;
+.ui-minimap {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
   width: 12rem;
+  height: 12rem;
+  border: 2px solid #e0b45c;
   image-rendering: pixelated;
-  border: 2px solid #f2e6cf;
-  pointer-events: none;
+  cursor: crosshair;
 }

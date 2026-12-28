@@ -7,7 +7,8 @@ import { rawGameContent } from "../../src/data/content";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { translationOf } from "./support/entityLayerHarness";
 import { snapshotOfRows } from "./support/snapshotFixtures";
-import { engineHarness, stubCanvasContext } from "./support/engineHarness";
+import { stubCanvasContext } from "./support/controlsHooks";
+import { engineHarness } from "./support/engineHarness";
 import { transportFactory } from "./support/fakeWorkerTransport";
 
 const data = loadGameData(rawGameContent);
@@ -22,6 +23,7 @@ function hostWith(onError = vi.fn()): {
   const host = createBattleHost({
     engine: harness.engine,
     canvas: document.createElement("canvas"),
+    root: document.createElement("div"),
     data,
     createTransport: workers.create,
     onError,
@@ -29,9 +31,7 @@ function hostWith(onError = vi.fn()): {
   return { host, workers, onError };
 }
 
-beforeEach(() => {
-  stubCanvasContext();
-});
+beforeEach(stubCanvasContext);
 
 afterEach(() => {
   harness.engine.dispose();
@@ -139,6 +139,7 @@ describe("createBattleHost", () => {
     const host = createBattleHost({
       engine: harness.engine,
       canvas: document.createElement("canvas"),
+      root: document.createElement("div"),
       data,
       createTransport: () => {
         const transport = workers.create();

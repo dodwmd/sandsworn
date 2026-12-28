@@ -13,6 +13,7 @@ import {
   shippedLevel,
   yardIdOf,
 } from "./support/levelWorldFixture";
+import { withoutWyrms } from "./support/shippedData";
 
 const HOUSES = ["tessarine", "meridian"];
 
@@ -220,6 +221,11 @@ describe("createLevelWorld determinism", () => {
 
   it("pins the shipped level-01 world hash", () => {
     const world = build(["meridian", "tessarine"], 5, shippedLevel);
+    expect(hashWorld(world)).toBe("53c47190");
+  });
+
+  it("keeps the pre-wyrm level-01 world hash when the level has no wyrms", () => {
+    const world = build(["meridian", "tessarine"], 5, withoutWyrms(shippedLevel));
     expect(hashWorld(world)).toBe("24a90651");
   });
 });
