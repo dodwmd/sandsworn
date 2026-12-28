@@ -5,6 +5,7 @@ import { spawnEntity } from "../../src/sim/world";
 import {
   addSlab,
   entitiesOfDef,
+  GRUNT,
   itemsOf,
   queueStructure,
   queueUnit,
@@ -18,7 +19,7 @@ describe("a full entity store", () => {
   function fillStore(sim: Sim): void {
     const { store } = sim.world;
     while (store.hasRoom()) {
-      spawnEntity(sim.world, { def: 0, kind: EntityKind.unit, owner: 1, x: 0, y: 0, hp: 1 });
+      spawnEntity(sim.world, { def: GRUNT, kind: EntityKind.unit, owner: 1, x: 0, y: 0, hp: 1 });
     }
   }
 

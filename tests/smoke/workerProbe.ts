@@ -26,16 +26,20 @@ interface Recording {
 interface WrapScope {
   Worker: new (...args: never[]) => EventTarget;
   __workerProbe?: Recording;
+  __simWorkers?: { postMessage(message: unknown): void }[];
 }
 
 export function wrapWorker(scope: WrapScope, clock: { now(): number }): void {
   const probe: Recording = { workers: 0, snapshots: [] };
   scope.__workerProbe = probe;
+  const workers: { postMessage(message: unknown): void }[] = [];
+  scope.__simWorkers = workers;
   const Original = scope.Worker;
   scope.Worker = class extends Original {
     constructor(...args: never[]) {
       super(...args);
       probe.workers += 1;
+      workers.push(this as unknown as { postMessage(message: unknown): void });
       this.addEventListener("message", (event) => {
         const data = (
           event as MessageEvent<{
@@ -119,4 +123,10 @@ export function workerProblems(report: WorkerReport | undefined): string[] {
   return [rateProblem(report), tickProblem(report), entityProblem(report)].filter(
     (p) => p !== undefined,
   );
+}
+
+const PAUSE_SCRIPT = `(window.__simWorkers ?? []).forEach((w) => w.postMessage({ type: "control", action: "pause" }))`;
+
+export async function pauseSim(page: Cdp): Promise<void> {
+  await page.send("Runtime.evaluate", { expression: PAUSE_SCRIPT });
 }

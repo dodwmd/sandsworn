@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "../../src/data/loader";
-import { createDefLookup, defsInIndexOrder, EntityKind } from "../../src/sim/defs";
+import { EntityKind } from "../../src/sim/defs";
 import { createBattleHost } from "../../src/game/battleHost";
 import { rawGameContent } from "../../src/data/content";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { defIndexOf } from "./support/defIndex";
 import { translationOf } from "./support/entityLayerHarness";
 import { EMPTY_HUD, snapshotOfRows } from "./support/snapshotFixtures";
 import { stubCanvasContext } from "./support/controlsHooks";
@@ -78,7 +79,7 @@ describe("createBattleHost", () => {
       y: 4,
       owner: 0,
       kind: EntityKind.structure,
-      def: createDefLookup(data).structure("barracks")?.index ?? -1,
+      def: defIndexOf(data, "barracks"),
     };
     const [transport] = workers.created;
     transport.deliver({
@@ -166,9 +167,7 @@ describe("createBattleHost", () => {
   it("draws a delivered yard def at its real footprint through the host", () => {
     const { host, workers } = hostWith();
     host.start("level-01", "meridian");
-    const yard = defsInIndexOrder(data.structures, data.units).findIndex(
-      (entry) => entry.def.id === "yard",
-    );
+    const yard = defIndexOf(data, "yard");
     workers.created[0].deliver(
       snapshotOfRows(1, [{ id: 1, x: 14, y: 80, def: yard, kind: EntityKind.structure }]),
     );

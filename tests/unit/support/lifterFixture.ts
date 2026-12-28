@@ -1,7 +1,7 @@
-import { EntityKind, defsInIndexOrder } from "../../../src/sim/defs";
+import { EntityKind, createDefLookup } from "../../../src/sim/defs";
 import { ONE, fromInt } from "../../../src/sim/fixed";
 import { installLifter } from "../../../src/sim/lifter";
-import { liftTable, type LiftSource } from "../../../src/sim/liftTable";
+import { liftTable } from "../../../src/sim/liftTable";
 import { flierLookup } from "../../../src/sim/fliers";
 import { installFlight } from "../../../src/sim/flight";
 import { installMovement } from "../../../src/sim/movement";
@@ -10,7 +10,9 @@ import { Sim } from "../../../src/sim/tick";
 import { installVibration } from "../../../src/sim/vibrationEmitter";
 import { createWorld, spawnEntity, type Player, type SimEvent } from "../../../src/sim/world";
 import { installWyrms } from "../../../src/sim/wyrm";
-import { wyrmTable, type WyrmSource } from "../../../src/sim/wyrmParams";
+import { wyrmTable } from "../../../src/sim/wyrmParams";
+import { structure, unit } from "./defBuilders";
+import { defIndexOf } from "./defIndex";
 import { fixtureBehavior } from "./wyrmFixture";
 
 const WIDTH = 16;
@@ -18,46 +20,36 @@ const HEIGHT = 12;
 export const LIFTER_SPEED = ONE + ONE / 2;
 const MOVE_VIBRATION = 40;
 
-const source: LiftSource & WyrmSource = {
+const tables = {
+  factions: new Map(),
   structures: new Map([
-    ["hut", {}],
-    ["fort", {}],
+    ["hut", structure("hut")],
+    ["fort", structure("fort")],
   ]),
   units: new Map([
-    ["lifter", { class: "air", lift: { capacity: 1 } }],
-    ["hauler", { class: "air", lift: { capacity: 2 } }],
-    ["tank", { class: "vehicle" }],
-    ["harvester", { class: "harvester" }],
-    ["grunt", { class: "infantry" }],
-    ["wyrm", { class: "worm", wyrm: fixtureBehavior }],
-    ["scout", { class: "air" }],
+    ["lifter", unit("lifter", { class: "air", lift: { capacity: 1 } })],
+    ["hauler", unit("hauler", { class: "air", lift: { capacity: 2 } })],
+    ["tank", unit("tank", { class: "vehicle" })],
+    ["harvester", unit("harvester", { class: "harvester" })],
+    ["grunt", unit("grunt", { class: "infantry" })],
+    ["wyrm", unit("wyrm", { class: "worm", wyrm: fixtureBehavior })],
+    ["scout", unit("scout", { class: "air" })],
   ]),
 };
 
-const order = defsInIndexOrder(source.structures, source.units);
-
-function defIndex(id: string): number {
-  const def = source.units.get(id);
-  const index = order.findIndex((entry) => entry.kind === "unit" && entry.def === def);
-  if (index < 0) throw new RangeError(`fixture has no unit ${id}`);
-  return index;
-}
-
-function structureIndex(id: string): number {
-  const def = source.structures.get(id);
-  return order.findIndex((entry) => entry.kind === "structure" && entry.def === def);
-}
+const fixtureDefs = createDefLookup(tables);
+const defCount = tables.structures.size + tables.units.size;
 
 export const DEFS = {
-  hut: structureIndex("hut"),
-  fort: structureIndex("fort"),
-  lifter: defIndex("lifter"),
-  hauler: defIndex("hauler"),
-  tank: defIndex("tank"),
-  harvester: defIndex("harvester"),
-  grunt: defIndex("grunt"),
-  wyrm: defIndex("wyrm"),
-  scout: defIndex("scout"),
+  hut: defIndexOf(tables, "hut"),
+  fort: defIndexOf(tables, "fort"),
+  lifter: defIndexOf(tables, "lifter"),
+  hauler: defIndexOf(tables, "hauler"),
+  tank: defIndexOf(tables, "tank"),
+  harvester: defIndexOf(tables, "harvester"),
+  grunt: defIndexOf(tables, "grunt"),
+  wyrm: defIndexOf(tables, "wyrm"),
+  scout: defIndexOf(tables, "scout"),
 } as const;
 
 const players: Player[] = [
@@ -65,15 +57,8 @@ const players: Player[] = [
   { id: 1, factionId: "b", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
 ];
 
-const fixtureDefs = {
-  unitAt: (index: number): { readonly class: string } | undefined => {
-    const entry = order[index];
-    return entry.kind === "unit" ? entry.def : undefined;
-  },
-};
-
 function speeds(): Int32Array {
-  const table = new Int32Array(order.length);
+  const table = new Int32Array(defCount);
   table[DEFS.lifter] = LIFTER_SPEED;
   table[DEFS.hauler] = LIFTER_SPEED;
   table[DEFS.scout] = LIFTER_SPEED;
@@ -94,11 +79,11 @@ export function liftRig(tiles?: readonly Terrain[], seed = 5): Sim {
     { w: 1, h: 1 },
     { w: 2, h: 2 },
   ];
-  const wyrms = wyrmTable(source);
+  const wyrms = wyrmTable(tables);
   const isFlier = flierLookup(fixtureDefs);
   installMovement(sim, speeds(), footprints, isFlier);
   installFlight(sim, speeds(), isFlier);
-  installLifter(sim, liftTable(source), speeds(), { footprints, isFlier });
+  installLifter(sim, liftTable(tables), speeds(), { footprints, isFlier });
   installVibration(sim, wyrms, MOVE_VIBRATION);
   installWyrms(sim, wyrms, fromInt(3));
   return sim;
@@ -113,11 +98,11 @@ function spawnOwned(sim: Sim, def: number, at: { x: number; y: number }, owner: 
 
 export function vibrationRig(): Sim {
   const sim = new Sim(createWorld({ width: WIDTH, height: HEIGHT, seed: 5, players }));
-  installVibration(sim, wyrmTable(source), MOVE_VIBRATION);
+  installVibration(sim, wyrmTable(tables), MOVE_VIBRATION);
   return sim;
 }
 
-export const LIFT_TABLE = liftTable(source);
+export const LIFT_TABLE = liftTable(tables);
 
 export function spawn(sim: Sim, def: number, x: number, y: number): number {
   return spawnOwned(sim, def, { x, y }, 0);

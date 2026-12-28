@@ -2,6 +2,8 @@ import { expect } from "vitest";
 import { Sim } from "../../src/sim/tick";
 import { createWorld, spawnEntity, type Player } from "../../src/sim/world";
 
+const ANY_UNIT_DEF = 3;
+
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 100, powerProduced: 10, powerUsed: 4, isAI: false },
   { id: 1, factionId: "b", supplies: 50, powerProduced: 0, powerUsed: 0, isAI: true },
@@ -13,7 +15,7 @@ export function makeSim(
 ): { sim: Sim; mine: number; mine2: number; theirs: number } {
   const sim = new Sim(createWorld({ width, height, seed: 7, players }));
   const spawn = (owner: number, x: number): number =>
-    spawnEntity(sim.world, { def: 3, kind: 1, owner, x, y: 5, hp: 90 });
+    spawnEntity(sim.world, { def: ANY_UNIT_DEF, kind: 1, owner, x, y: 5, hp: 90 });
   return { sim, mine: spawn(0, 11), mine2: spawn(0, 12), theirs: spawn(1, 13) };
 }
 

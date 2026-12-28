@@ -3,6 +3,8 @@ import { Outcome, createBattleState, noteStructureOwner } from "../../src/sim/ba
 import { EntityKind } from "../../src/sim/defs";
 import { createWorld, spawnEntity, type Player, type World } from "../../src/sim/world";
 
+const ANY_DEF = 0;
+
 const PLAYERS: Player[] = [0, 1, 2].map((id) => ({
   id,
   factionId: "f",
@@ -13,7 +15,7 @@ const PLAYERS: Player[] = [0, 1, 2].map((id) => ({
 }));
 
 function spawn(world: World, kind: number, owner: number): void {
-  spawnEntity(world, { def: 0, kind, owner, x: 0, y: 0, hp: 1 });
+  spawnEntity(world, { def: ANY_DEF, kind, owner, x: 0, y: 0, hp: 1 });
 }
 
 function newWorld(): World {

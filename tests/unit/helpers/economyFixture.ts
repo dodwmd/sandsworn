@@ -1,4 +1,6 @@
 import type { StructureDef, UnitDef } from "../../../src/data/schema";
+import { structure as buildStructure, unit as buildUnit } from "../support/defBuilders";
+import { defIndexOf } from "../support/defIndex";
 import type { Command } from "../../../src/sim/commands";
 import { createDefLookup, EntityKind, type DefLookup, type DefTables } from "../../../src/sim/defs";
 import { installEconomy } from "../../../src/sim/economy";
@@ -20,35 +22,18 @@ export const UNLOAD_RATE = 4;
 export const CREDITS_PER_UNIT = 3;
 const TILES_PER_TICK = 1000;
 
-const structure = (id: string, patch: Partial<StructureDef>): StructureDef => ({
-  id,
-  name: id,
-  footprint: { w: 2, h: 2 },
-  cost: 0,
-  buildTime: 1,
-  hp: 100,
-  armour: "light",
-  sight: 1000,
-  power: 0,
-  requires: [],
-  function: "special",
-  produces: [],
-  ...patch,
-});
+const structure = (id: string, patch: Partial<StructureDef>): StructureDef =>
+  buildStructure(id, { cost: 0, buildTime: 1, hp: 100, sight: 1000, ...patch });
 
-const unit = (id: string, patch: Partial<UnitDef>): UnitDef => ({
-  id,
-  name: id,
-  class: "vehicle",
-  cost: 0,
-  buildTime: 1,
-  hp: 100,
-  armour: "light",
-  speed: TILES_PER_TICK,
-  sight: 1000,
-  producedBy: [],
-  ...patch,
-});
+const unit = (id: string, patch: Partial<UnitDef>): UnitDef =>
+  buildUnit(id, {
+    class: "vehicle",
+    cost: 0,
+    buildTime: 1,
+    hp: 100,
+    speed: TILES_PER_TICK,
+    ...patch,
+  });
 
 interface Harvest {
   capacity: number;
@@ -82,16 +67,11 @@ function tablesFor(
 export const TABLES = tablesFor();
 const DEFS: DefLookup = createDefLookup(TABLES);
 
-function indexOf(entry: { index: number } | undefined): number {
-  if (!entry) throw new Error("fixture def missing");
-  return entry.index;
-}
-
-export const REFINERY_DEF = indexOf(DEFS.structure("refinery"));
-export const TURRET_DEF = indexOf(DEFS.structure("turret"));
-export const HARVESTER_DEF = indexOf(DEFS.unit("harvester"));
-export const TANK_DEF = indexOf(DEFS.unit("tank"));
-export const LIFTER_DEF = indexOf(DEFS.unit("lifter"));
+export const REFINERY_DEF = defIndexOf(TABLES, "refinery");
+export const TURRET_DEF = defIndexOf(TABLES, "turret");
+export const HARVESTER_DEF = defIndexOf(TABLES, "harvester");
+export const TANK_DEF = defIndexOf(TABLES, "tank");
+export const LIFTER_DEF = defIndexOf(TABLES, "lifter");
 const STRUCTURE_COUNT = TABLES.structures.size;
 export const DEF_COUNT = STRUCTURE_COUNT + TABLES.units.size;
 

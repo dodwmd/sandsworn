@@ -7,7 +7,9 @@ import { MAX_BUILD_TIME, MAX_COST, MAX_PRODUCTION_MODIFIER } from "../../src/dat
 import { modifierOf, owedAt, scaled, totalProgress } from "../../src/sim/production-math";
 import type { QueueItem } from "../../src/sim/production-state";
 import { spawnEntity } from "../../src/sim/world";
-import { addStructure, DEFS, makeProduction } from "./support/productionFixture";
+import { addStructure, DEFS, GRUNT, makeProduction } from "./support/productionFixture";
+
+const UNDEFINED_STRUCTURE_DEF = 999;
 
 const item = (cost: number, total: number): QueueItem => ({
   id: 0,
@@ -56,7 +58,7 @@ describe("occupiedTiles", () => {
     const sim = makeProduction();
     addStructure(sim, "plant", 0, [2, 3]);
     spawnEntity(sim.world, {
-      def: 0,
+      def: GRUNT,
       kind: EntityKind.unit,
       owner: 0,
       x: fromInt(9),
@@ -75,7 +77,7 @@ describe("occupiedTiles", () => {
   it("covers the tile a unit is stepping into as well as its own", () => {
     const sim = makeProduction();
     const walker = spawnEntity(sim.world, {
-      def: 0,
+      def: GRUNT,
       kind: EntityKind.unit,
       owner: 0,
       x: fromInt(9),
@@ -96,7 +98,7 @@ describe("occupiedTiles", () => {
   it("fails loudly on a structure entity with an unknown definition", () => {
     const sim = makeProduction();
     spawnEntity(sim.world, {
-      def: 999,
+      def: UNDEFINED_STRUCTURE_DEF,
       kind: EntityKind.structure,
       owner: 0,
       x: fromInt(1),
