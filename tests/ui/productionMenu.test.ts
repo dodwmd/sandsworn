@@ -61,6 +61,29 @@ describe("production menu", () => {
     expect(status?.hidden).toBe(true);
   });
 
+  it("rounds progress down so an unfinished item never reads 100%", () => {
+    menu.update([item({ queued: 1, progress: 0.996 })]);
+    expect(root.querySelector(".ui-production-status")?.textContent).toBe("x1 99%");
+  });
+
+  it("names each button for assistive tech with separators", () => {
+    menu.update([
+      item({ queued: 3, progress: 0.4 }),
+      item({ id: "g", name: "Grunt", cost: 90, reason: "Needs Barracks" }),
+    ]);
+    expect(buttons().map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Skiff, 150 glint, 3 queued, 40%",
+      "Grunt, 90 glint, Needs Barracks",
+    ]);
+  });
+
+  it("stays hidden until the first update", () => {
+    const section = root.querySelector<HTMLElement>(".ui-production");
+    expect(section?.hidden).toBe(true);
+    menu.update([item()]);
+    expect(section?.hidden).toBe(false);
+  });
+
   it("reuses a row between updates and drops units that leave the list", () => {
     menu.update([item(), item({ id: "grunt", name: "Grunt" })]);
     const first = buttons()[0];

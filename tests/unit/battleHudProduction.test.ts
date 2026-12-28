@@ -104,6 +104,22 @@ describe("battle hud production", () => {
     expect(root.querySelector<HTMLElement>(".ui-hud-notice")?.textContent).toBe("Queue is full");
   });
 
+  it("lays the status panel and the production menu out in one shared column", () => {
+    const { root, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    const column = root.querySelector(".ui-side");
+    expect(column?.querySelector(".ui-hud")).not.toBeNull();
+    expect(column?.querySelector(".ui-production")).not.toBeNull();
+  });
+
+  it("builds the menu from the snapshot's own hud record", () => {
+    const { root, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ hud: { ...EMPTY_HUD, supplies: 50 } });
+    expect(productionButton(root, "Rifle Squad")?.textContent).toContain("Not enough glint");
+  });
+
   it("removes the production menu and stops listening on dispose", () => {
     const { root, stop, deliver } = setup();
     deliver();

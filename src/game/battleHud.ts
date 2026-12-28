@@ -1,5 +1,5 @@
 import { LOCAL_PLAYER } from "../shared/localPlayer";
-import type { Dispose } from "../ui/dom";
+import { element, type Dispose } from "../ui/dom";
 import { mountHudPanel, type HudView } from "../ui/hudPanel";
 import { mountProductionMenu } from "../ui/productionMenu";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
@@ -34,23 +34,23 @@ export function mountBattleHud(
   context: BattleHudContext,
 ): Dispose {
   let latest: SnapshotMessage | undefined;
-  let latestHud: HudRecord | undefined;
   const notice = createRejectNotice(LOCAL_PLAYER);
-  const panel = mountHudPanel(root, (itemId) => {
+  const column = element("div", "ui-side");
+  root.append(column);
+  const panel = mountHudPanel(column, (itemId) => {
     context.submit([{ type: "cancelQueue", player: LOCAL_PLAYER, itemId }]);
   });
-  const menu = mountProductionMenu(root, (unitId) => {
-    const producerId = latest && latestHud && producerFor(context, latestHud, latest, unitId);
+  const menu = mountProductionMenu(column, (unitId) => {
+    const producerId = latest && producerFor(context, latest.hud, latest, unitId);
     if (producerId === undefined) return;
     context.submit([{ type: "queueUnit", player: LOCAL_PLAYER, producerId, unitId }]);
   });
   const show = (hud: HudRecord): void => {
-    latestHud = hud;
     panel.update(toView(hud, context));
-    if (latest) menu.update(productionItems(context, hud, latest));
   };
   const unsubscribeSnapshot = source.onSnapshot((snapshot) => {
     latest = snapshot;
+    menu.update(productionItems(context, snapshot.hud, snapshot));
     panel.notify(notice.observe(snapshot));
   });
   if (source.hud) show(source.hud);
@@ -58,7 +58,6 @@ export function mountBattleHud(
   return () => {
     unsubscribe();
     unsubscribeSnapshot();
-    menu.dispose();
-    panel.dispose();
+    column.remove();
   };
 }

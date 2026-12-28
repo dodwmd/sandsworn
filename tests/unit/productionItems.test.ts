@@ -8,6 +8,7 @@ import {
 } from "../../src/game/productionItems";
 import type { HudQueueEntry, HudRecord, SnapshotMessage } from "../../src/game/protocol";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
+import { requireFaction } from "./support/shippedData";
 import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
 
 const data = loadGameData(rawGameContent);
@@ -17,9 +18,7 @@ const BARRACKS = 10;
 const OTHER_BARRACKS = 11;
 
 function contextFor(factionId: string): ProductionContext {
-  const faction = data.factions.get(factionId);
-  if (!faction) throw new Error(`${factionId} missing from shipped data`);
-  return { defs, faction, queueLimit: QUEUE_LIMIT };
+  return { defs, faction: requireFaction(data, factionId), queueLimit: QUEUE_LIMIT };
 }
 
 function structureRow(id: string, rowId: number, owner = 0): Row {

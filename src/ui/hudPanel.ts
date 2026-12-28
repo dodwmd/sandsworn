@@ -1,5 +1,6 @@
 import { element, setHidden, setText, type Dispose } from "./dom";
 import { syncKeyedRows, type RowSpec } from "./keyedRows";
+import { percentText } from "./percent";
 import { showPower } from "./powerReadout";
 
 export interface HudQueueView {
@@ -23,11 +24,9 @@ export interface HudPanel {
   dispose: Dispose;
 }
 
-const PERCENT = 100;
-
 function queueText(entry: HudQueueView): string {
   if (entry.ready) return `${entry.name} ready`;
-  return `${entry.name} ${String(Math.floor(entry.progress * PERCENT))}%`;
+  return `${entry.name} ${percentText(entry.progress)}`;
 }
 
 interface QueueRow {
