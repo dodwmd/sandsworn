@@ -60,7 +60,7 @@
 
 - [x] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, structure cost, occupied) `tests/unit/placement.test.ts` (structure cost only; slab cost moved to T042)
 - [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; `startingSlabs` schema, loader rock check and level-01 slabs done in #92; slab cost still pending: it needs a data field and a `placeSlab` handler)
-- [x] T043 [P] [US2] Placement ghost `src/render/ghost.ts`; mode wiring `src/ui/placement.ts`
+- [x] T043 [P] [US2] Placement ghost `src/render/ghost.ts`; mode wiring `src/ui/placement.ts` (mounted in the battle by #229: Structures list from `src/game/structureItems.ts`, ghost mesh `src/render/ghostLayer.ts`, validity from the sim's `canPlaceStructure` through `src/game/placementArea.ts`, click flow in `src/game/placementControl.ts`; slab placement as a build item waits on T042: no slab cost or `placeSlab` handler exists)
 
 ## Phase 5: US3 Sandwyrms and lifters (P1)
 
@@ -107,6 +107,7 @@
 - [x] T066 [P] [US9] Failing fog tests (visible, explored dim, hidden, AI obeys) `tests/unit/fog.test.ts`, `tests/unit/fog-system.test.ts`
 - [x] T067 [US9] Implement `src/sim/fog.ts`
 - [x] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot (render/fog.ts, the sim fog system and the fog-filtered worker snapshot with its vis grid are done; the snapshot vis drives the fog overlay mesh `src/render/fogLayer.ts` through `src/game/visPresenter.ts` by #147, and the battle minimap in `src/game/battleMinimap.ts` fogs itself from the same vis, neutral entities drawn when visible)
+- [x] T075 [P] [US9] Wyrms hidden unless in the player's sight, fliers see furthest: `tests/unit/fogSnapshotWyrm.test.ts`, `tests/unit/sightData.test.ts`, lifter sight 11000 in `src/data/units.json` (#216)
 
 ## Phase 12: Polish
 

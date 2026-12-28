@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRejectNotice, NOTICE_TICKS } from "../../src/game/rejectNotice";
+import { createRejectNotice, NOTICE_TICKS, wasRejected } from "../../src/game/rejectNotice";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import { snapshotOfRows } from "./support/snapshotFixtures";
 
@@ -43,5 +43,20 @@ describe("reject notice", () => {
     const notice = createRejectNotice(PLAYER);
     const events = [...rejected("queueFull"), ...rejected("notProducer")];
     expect(notice.observe(snapshotAt(1, events))).toBe("That structure cannot build this");
+  });
+});
+
+describe("wasRejected", () => {
+  it("matches the local player's rejection of that reason only", () => {
+    const snapshot = snapshotAt(1, rejected("invalidTile"));
+    expect(wasRejected(snapshot, PLAYER, "invalidTile")).toBe(true);
+    expect(wasRejected(snapshot, PLAYER, "notReady")).toBe(false);
+    expect(wasRejected(snapshot, 1, "invalidTile")).toBe(false);
+    expect(wasRejected(snapshotAt(2), PLAYER, "invalidTile")).toBe(false);
+  });
+
+  it("ignores other events", () => {
+    const snapshot = snapshotAt(1, [{ type: "unitDied", reason: "invalidTile", player: PLAYER }]);
+    expect(wasRejected(snapshot, PLAYER, "invalidTile")).toBe(false);
   });
 });

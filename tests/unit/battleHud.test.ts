@@ -5,6 +5,7 @@ import { loadGameData } from "../../src/data/loader";
 import { mountBattleHud } from "../../src/game/battleHud";
 import type { HudRecord } from "../../src/game/protocol";
 import { SimClient } from "../../src/game/simClient";
+import { PlacementMode } from "../../src/ui/placement";
 import { createDefLookup } from "../../src/sim/defs";
 import { requireFaction } from "./support/shippedData";
 import { transportFactory } from "./support/fakeWorkerTransport";
@@ -19,6 +20,7 @@ const context = {
   faction: requireFaction(data, "meridian"),
   queueLimit: 5,
   submit: vi.fn(),
+  placement: new PlacementMode(0),
 };
 const noSnapshots = (): (() => void) => () => undefined;
 

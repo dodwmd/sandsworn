@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 
-TARGETS := setup run preview build smoke test bench coverage typecheck lint format format-check deps dead dup quality ci clean overlap
+TARGETS := setup run preview build smoke test bench coverage typecheck lint format format-check deps dead dup quality ci clean overlap package
 
 .PHONY: help $(TARGETS)
 

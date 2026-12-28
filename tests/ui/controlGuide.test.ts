@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PAN_KEYS, ROTATE_KEYS } from "../../src/render/cameraKeys";
-import { HELP_KEYS, STOP_KEY } from "../../src/ui/bindings";
+import { DISMISS_KEY, HELP_KEYS, STOP_KEY } from "../../src/ui/bindings";
 import { contextOrder, type ClickTarget, type SelectedUnit } from "../../src/ui/commands";
 import { CONTROL_GUIDE, keyLabel } from "../../src/ui/controlGuide";
 
@@ -60,6 +60,13 @@ describe("control guide", () => {
     expect(keysOf("Pan left")).toBe("A, Left arrow");
     expect(keysOf("Pan right")).toBe("D, Right arrow");
     expect(keysOf("Rotate")).toBe("Q (left), E (right)");
+  });
+
+  it("documents placing a structure with the keys and buttons the placement input really uses", () => {
+    expect(keysOf("Build a structure")).toContain("Structures");
+    expect(keysOf("Place the structure")).toContain("Left click");
+    expect(keysOf("Cancel placing")).toBe(`Right click or ${keyLabel(DISMISS_KEY)}`);
+    expect(DISMISS_KEY).toBe("Escape");
   });
 
   it("covers selecting, ordering, camera and the minimap", () => {
