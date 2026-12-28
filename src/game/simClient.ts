@@ -1,6 +1,7 @@
 import type {
   ClientMessage,
   GameCommand,
+  HudRecord,
   InitMessage,
   ServerMessage,
   SnapshotMessage,
@@ -13,6 +14,7 @@ export interface Transport {
 
 export type Unsubscribe = () => void;
 export type SnapshotListener = (snapshot: SnapshotMessage) => void;
+export type HudListener = (hud: HudRecord) => void;
 export type ErrorListener = (message: string) => void;
 
 function subscribe<T>(listeners: T[], listener: T): Unsubscribe {
@@ -27,6 +29,8 @@ export class SimClient {
   private pending: GameCommand[] = [];
   private readonly listeners: SnapshotListener[] = [];
   private readonly errorListeners: ErrorListener[] = [];
+  private readonly hudListeners: HudListener[] = [];
+  private latestHud: HudRecord | undefined;
 
   constructor(private readonly transport: Transport) {
     transport.onmessage = (event) => {
@@ -35,8 +39,14 @@ export class SimClient {
         for (const listener of [...this.errorListeners]) listener(data.message);
         return;
       }
+      this.latestHud = data.hud;
       for (const listener of [...this.listeners]) listener(data);
+      for (const listener of [...this.hudListeners]) listener(data.hud);
     };
+  }
+
+  get hud(): HudRecord | undefined {
+    return this.latestHud;
   }
 
   init(options: Omit<InitMessage, "type">): void {
@@ -67,6 +77,10 @@ export class SimClient {
 
   onSnapshot(listener: SnapshotListener): Unsubscribe {
     return subscribe(this.listeners, listener);
+  }
+
+  onHud(listener: HudListener): Unsubscribe {
+    return subscribe(this.hudListeners, listener);
   }
 
   onError(listener: ErrorListener): Unsubscribe {
