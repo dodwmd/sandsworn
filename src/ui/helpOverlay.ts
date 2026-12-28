@@ -1,7 +1,7 @@
 import { DISMISS_KEY, HELP_KEYS } from "./bindings";
 import type { GuideSection } from "./controlGuide";
 import { button, element, type Dispose } from "./dom";
-import { bindHotkeys } from "./hotkeys";
+import { bindTypedKeys } from "./hotkeys";
 
 const TITLE = "How to play";
 const DIALOG_ID = "ui-help-dialog";
@@ -64,7 +64,7 @@ function buildNodes(
 function setOpen(nodes: OverlayNodes, open: boolean): void {
   nodes.dialog.hidden = !open;
   nodes.toggle.setAttribute("aria-expanded", String(open));
-  (open ? nodes.close : nodes.toggle).focus();
+  (open ? nodes.close : nodes.toggle).focus({ preventScroll: true });
 }
 
 function isOpen(nodes: OverlayNodes): boolean {
@@ -89,7 +89,7 @@ export function mountHelpOverlay(root: HTMLElement, guide: readonly GuideSection
   };
   const nodes: OverlayNodes = buildNodes(guide, { toggle: flip, close }, lifetime.signal);
   root.append(nodes.toggle, nodes.dialog);
-  const stopKeys = bindHotkeys(window, keyBindings(nodes, flip));
+  const stopKeys = bindTypedKeys(window, keyBindings(nodes, flip));
   return () => {
     stopKeys();
     lifetime.abort();

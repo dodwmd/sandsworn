@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PAN_KEYS, ROTATE_KEYS } from "../../src/render/cameraKeys";
 import { HELP_KEYS, STOP_KEY } from "../../src/ui/bindings";
+import { contextOrder, type ClickTarget, type SelectedUnit } from "../../src/ui/commands";
 import { CONTROL_GUIDE, keyLabel } from "../../src/ui/controlGuide";
 
 const rows = CONTROL_GUIDE.flatMap((section) => section.rows);
@@ -10,33 +11,54 @@ function keysOf(action: string): string {
   return rows.find((row) => row.action === action)?.keys ?? "";
 }
 
+function keyList(action: string): string[] {
+  return keysOf(action)
+    .split(", ")
+    .map((part) => part.replace(/ \(.*\)$/, ""));
+}
+
+const PAN_ROWS: readonly [string, "right" | "forward", number][] = [
+  ["Pan forward", "forward", 1],
+  ["Pan back", "forward", -1],
+  ["Pan left", "right", -1],
+  ["Pan right", "right", 1],
+];
+
 describe("keyLabel", () => {
-  it("strips the code prefixes", () => {
+  it("labels codes and typed keys", () => {
     expect(keyLabel("KeyW")).toBe("W");
     expect(keyLabel("ArrowLeft")).toBe("Left arrow");
-    expect(keyLabel("Slash")).toBe("?");
+    expect(keyLabel("?")).toBe("?");
     expect(keyLabel("Escape")).toBe("Esc");
   });
 });
 
 describe("control guide", () => {
-  it("lists every camera pan and rotate key the camera binds", () => {
-    for (const code of [...PAN_KEYS.keys(), ...ROTATE_KEYS.keys()]) {
-      expect(guideText).toContain(keyLabel(code));
+  it.each(PAN_ROWS)("%s lists exactly the camera keys that pan that way", (action, axis, sign) => {
+    const bound = [...PAN_KEYS].filter(([, step]) => step[axis] === sign).map(([code]) => code);
+    expect(bound.length).toBeGreaterThan(0);
+    expect(keyList(action)).toEqual(bound.map(keyLabel));
+  });
+
+  it("lists the rotate keys on the Rotate row", () => {
+    for (const [code, sign] of ROTATE_KEYS) {
+      const side = sign < 0 ? "left" : "right";
+      expect(keysOf("Rotate")).toContain(`${keyLabel(code)} (${side})`);
     }
   });
 
-  it("lists the stop and help keys from the binding table", () => {
+  it("lists the stop key on the Stop row and the help keys on the help row", () => {
     expect(keysOf("Stop")).toBe(keyLabel(STOP_KEY));
-    for (const code of HELP_KEYS) {
-      expect(keysOf("Show or hide this help")).toContain(keyLabel(code));
-    }
+    expect(keyList("Show or hide this help")).toEqual(HELP_KEYS.map(keyLabel));
   });
 
   it("pins the current bindings so a change must be reviewed here", () => {
     expect(STOP_KEY).toBe("KeyX");
-    expect([...HELP_KEYS]).toEqual(["KeyH", "Slash"]);
+    expect([...HELP_KEYS]).toEqual(["H", "?"]);
     expect(keysOf("Pan forward")).toBe("W, Up arrow");
+    expect(keysOf("Pan back")).toBe("S, Down arrow");
+    expect(keysOf("Pan left")).toBe("A, Left arrow");
+    expect(keysOf("Pan right")).toBe("D, Right arrow");
     expect(keysOf("Rotate")).toBe("Q (left), E (right)");
   });
 
@@ -44,5 +66,12 @@ describe("control guide", () => {
     for (const word of ["Select", "Box select", "Move or attack", "Zoom", "Minimap"]) {
       expect(guideText).toContain(word);
     }
+  });
+
+  it("documents right click harvesting that the order code really issues", () => {
+    expect(keysOf("Harvest glint")).toContain("Right click");
+    const harvester: SelectedUnit = { id: 7, owner: 0, armed: false, lifts: false, harvests: true };
+    const glint: ClickTarget = { kind: "glint", x: 3, y: 3 };
+    expect(contextOrder([harvester], glint, 0)).toMatchObject({ type: "harvest" });
   });
 });

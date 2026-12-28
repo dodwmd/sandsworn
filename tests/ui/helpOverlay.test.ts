@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONTROL_GUIDE } from "../../src/ui/controlGuide";
 import { mountHelpOverlay } from "../../src/ui/helpOverlay";
-import { press } from "./support/pointerFixture";
+import { typeKey } from "./support/pointerFixture";
 
 let root: HTMLElement;
 let dispose: () => void;
@@ -41,20 +41,38 @@ describe("help overlay", () => {
     expect(dialog().querySelectorAll("dd")).toHaveLength(count);
   });
 
-  it.each(["KeyH", "Slash"])("%s opens and closes it", (code) => {
-    press(code);
+  it("links the dialog, its heading and the toggle for assistive tech", () => {
+    const heading = found("h2");
+    expect(heading.id).not.toBe("");
+    expect(dialog().getAttribute("aria-labelledby")).toBe(heading.id);
+    expect(dialog().id).not.toBe("");
+    expect(toggle().getAttribute("aria-controls")).toBe(dialog().id);
+  });
+
+  it.each([
+    ["h", "KeyH", {}],
+    ["H", "KeyH", { shiftKey: true }],
+    ["?", "Minus", { shiftKey: true }],
+  ])("typing %s (code %s) opens and closes it", (key, code, options) => {
+    typeKey(key, code, options);
     expect(dialog().hidden).toBe(false);
     expect(toggle().getAttribute("aria-expanded")).toBe("true");
-    press(code);
+    typeKey(key, code, options);
     expect(dialog().hidden).toBe(true);
   });
 
+  it("focuses Close without scrolling the dialog", () => {
+    const focus = vi.spyOn(closeButton(), "focus");
+    toggle().click();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
   it("Escape closes it and does nothing while closed", () => {
-    press("Escape");
+    typeKey("Escape");
     expect(dialog().hidden).toBe(true);
     expect(document.activeElement).not.toBe(toggle());
-    press("KeyH");
-    press("Escape");
+    typeKey("h");
+    typeKey("Escape");
     expect(dialog().hidden).toBe(true);
     expect(document.activeElement).toBe(toggle());
   });
@@ -73,7 +91,7 @@ describe("help overlay", () => {
     const detachedToggle = toggle();
     dispose();
     expect(root.children).toHaveLength(0);
-    press("KeyH");
+    typeKey("h");
     expect(detachedDialog.hidden).toBe(true);
     detachedToggle.click();
     expect(detachedDialog.hidden).toBe(true);

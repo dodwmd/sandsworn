@@ -12,7 +12,6 @@ export interface GuideSection {
 }
 
 const SPECIAL_LABELS = new Map([
-  ["Slash", "?"],
   ["Escape", "Esc"],
   ["ArrowUp", "Up arrow"],
   ["ArrowDown", "Down arrow"],
@@ -50,6 +49,7 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
       { action: "Add to selection", keys: "Shift and click or drag" },
       { action: "Toggle in selection", keys: "Ctrl and click" },
       { action: "Move or attack", keys: "Right click ground or an enemy" },
+      { action: "Harvest glint", keys: "Right click glint ground with harvesters selected" },
       { action: "Stop", keys: keyLabel(STOP_KEY) },
     ],
   },
