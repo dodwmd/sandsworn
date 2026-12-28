@@ -45,7 +45,10 @@ function present(root: HTMLElement, data: GameData, dispatch: Dispatch, state: A
       const beat = findBeat(data, debriefKind(state.outcome), state.levelId, state.houseId);
       return showDebrief(root, beat, state.outcome, {
         onContinue: () => {
-          dispatch({ type: state.outcome === "victory" ? "continue" : "quit" });
+          dispatch({ type: "continue" });
+        },
+        onQuit: () => {
+          dispatch({ type: "quit" });
         },
         onRetry: () => {
           dispatch({ type: "retry" });
