@@ -5,15 +5,16 @@ import type { CommandHandler } from "./tick";
 
 export function createCourierGuard(plan: ReliefPlan): CommandHandler {
   return (world, _player, command) => {
-    const named = command as unknown as Record<string, number | number[]>;
-    const courier = (id: number): boolean => isCourier(world.store, plan.lifter.index, id);
-    for (const [field, kind] of fieldsOf(command.type)) {
-      const value = named[field];
-      if (kind === "own" && courier(value as number)) return "courierDuty";
-      if (kind !== "units") continue;
-      const kept = (value as number[]).filter((id) => !courier(id));
+    const kinds = new Map(fieldsOf(command.type));
+    const courier = (id: unknown): boolean =>
+      typeof id === "number" && isCourier(world.store, plan.lifter.index, id);
+    for (const [field, value] of Object.entries<unknown>(command)) {
+      const kind = kinds.get(field);
+      if (kind === "own" && courier(value)) return "courierDuty";
+      if (kind !== "units" || !Array.isArray(value)) continue;
+      const kept: unknown[] = value.filter((id) => !courier(id));
       if (kept.length === 0) return "courierDuty";
-      named[field] = kept;
+      Reflect.set(command, field, kept);
     }
     return null;
   };

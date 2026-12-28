@@ -22,6 +22,7 @@ import {
 import { spawnShipped } from "./support/shippedData";
 
 const OFF_DIAGONAL_REFINERY = { x: 30, y: 10 };
+const EASTERN_REFINERY = { x: 40, y: 20 };
 const SOUTHERN_REFINERY = { x: 10, y: 40 };
 const TESSARINE_PRICE = (HARVESTER_COST * 800) / 1000;
 
@@ -153,6 +154,13 @@ describe("courier flight", () => {
       sim.step();
     }
     expect(last.y).toBeLessThanOrEqual(1);
+  });
+
+  it("starts at the east edge when the refinery is nearest to it", () => {
+    const sim = newSim({ refineryAt: EASTERN_REFINERY });
+    runUntil(sim, callTick + 1);
+    const [courier] = idsOf(sim, LIFTER);
+    expect(tileOf(sim, courier)).toEqual({ x: SIZE - 1, y: EASTERN_REFINERY.y });
   });
 
   it("flies off to the south edge when the refinery is nearest to it", () => {
