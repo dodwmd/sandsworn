@@ -2,6 +2,7 @@ import type { GameData } from "../data/loader";
 import { resolveEnemyFaction } from "../data/enemyPlan";
 import type { FactionDef, LevelDef } from "../data/schema";
 import { createDefLookup, type DefLookup, type DefSource } from "./defs";
+import { seedGlintFields } from "./glintSeeding";
 import { layStartingSlabs } from "./startingSlabs";
 import { spawnStartingUnits } from "./startingUnitSpawn";
 import { trySpawnStructure } from "./structureSpawn";
@@ -91,6 +92,7 @@ export function createLevelWorld(data: GameData, level: LevelDef, init: LevelIni
     tiles: map.tiles,
   });
   layStartingSlabs(world.grid, level.startingSlabs);
+  seedGlintFields(world.grid, level.glintFields);
   const source = { data, defs: createDefLookup(data) };
   spawnStartingUnits(world, source, level, spawnStartingYards(world, source, level));
   spawnLevelWyrms(world, level.wyrms, source);

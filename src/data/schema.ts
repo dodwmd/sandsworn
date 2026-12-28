@@ -26,6 +26,7 @@ import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
 import {
   MAX_BUILD_TIME,
   MAX_COST,
+  MAX_GLINT_FIELD_AMOUNT,
   MAX_FOOTPRINT_SIDE,
   MAX_MAP_SIDE,
   MAX_WEAPON_COOLDOWN,
@@ -209,7 +210,12 @@ const StartingUnitsSchema = z.strictObject({
   enemy: z.array(StartingUnitSchema),
 });
 
-const GlintFieldSchema = z.strictObject({ x: count, y: count, radius: positive, amount: positive });
+const GlintFieldSchema = z.strictObject({
+  x: count,
+  y: count,
+  radius: positive,
+  amount: positive.max(MAX_GLINT_FIELD_AMOUNT),
+});
 
 const WyrmsDefSchema = z.strictObject({
   count,
