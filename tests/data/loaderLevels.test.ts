@@ -15,7 +15,7 @@ describe("levels", () => {
       problemsFor((d) => {
         patch(d.levels, 0, { glintFields: [] });
       }),
-    ).toEqual(["levels[0] 'dunes': no glint field has a glint tile within its radius"]);
+    ).toEqual(["levels[0] 'dunes': the level has no glint field"]);
   });
 
   it("rejects glint fields with no glint tile in range", () => {
@@ -25,7 +25,54 @@ describe("levels", () => {
         height: 3,
         tiles: tiles.map((t) => (t === "glint" ? "sand" : t)),
       });
-    }, "no glint field has a glint tile within its radius");
+    }, "levels[0].glintFields[0]: no glint tile within radius 1 of (3,2)");
+  });
+
+  describe("per-field glint checks", () => {
+    const fieldsAt = (fields: object[]) => (d: RawData) => {
+      patch(d.levels, 0, { glintFields: fields });
+    };
+
+    it("rejects a second field that has no glint tile, naming its index", () => {
+      expect(
+        problemsFor(
+          fieldsAt([
+            { x: 3, y: 2, radius: 1, amount: 4000 },
+            { x: 0, y: 0, radius: 1, amount: 1 },
+          ]),
+        ),
+      ).toEqual([
+        "levels[0].glintFields[1]: no glint tile within radius 1 of (0,0)",
+        "levels[0].glintFields[1]: (0,0) is on rock",
+      ]);
+    });
+
+    it("rejects a field centre on rock even with glint in range", () => {
+      expect(
+        problemsFor((d) => {
+          patchLevelMap(d, {
+            width: 4,
+            height: 3,
+            tiles: tiles.map((t, i) => (i === 11 ? "rock" : t)),
+          });
+          patch(d.levels, 0, { playerStart: { x: 0, y: 0 } });
+        }),
+      ).toEqual(["levels[0].glintFields[0]: (3,2) is on rock"]);
+    });
+
+    it("accepts a field centre on sand with glint in range", () => {
+      expect(problemsFor(fieldsAt([{ x: 2, y: 1, radius: 1, amount: 3 }]))).toEqual([]);
+    });
+
+    it("rejects an amount below the glint tile count of the field", () => {
+      expect(problemsFor(fieldsAt([{ x: 3, y: 2, radius: 1, amount: 2 }]))).toEqual([
+        "levels[0].glintFields[0]: amount 2 is below its 3 glint tiles",
+      ]);
+    });
+
+    it("accepts an amount equal to the glint tile count", () => {
+      expect(problemsFor(fieldsAt([{ x: 3, y: 2, radius: 1, amount: 3 }]))).toEqual([]);
+    });
   });
 
   describe("glint radius", () => {
@@ -56,7 +103,7 @@ describe("levels", () => {
       [0, 2],
       [2, 0],
     ])("rejects a glint tile radius+1 away from (%i,%i)", (x, y) => {
-      expect(() => loadGameData(withField(x, y))).toThrow("no glint field has a glint tile");
+      expect(() => loadGameData(withField(x, y))).toThrow("no glint tile within radius 1");
     });
   });
 
@@ -83,7 +130,7 @@ describe("levels", () => {
     });
 
     it("does not find it from a field one tile too far", () => {
-      expect(() => loadGameData(wide(2, 1))).toThrow("no glint field has a glint tile");
+      expect(() => loadGameData(wide(2, 1))).toThrow("no glint tile within radius 1");
     });
   });
 
@@ -111,7 +158,10 @@ describe("levels", () => {
       height: 3,
       tiles: tiles.map((t, i) => (i === 11 ? "rock" : t)),
     });
-    patch(data.levels, 0, { playerStart: { x: 3, y: 2 } });
+    patch(data.levels, 0, {
+      playerStart: { x: 3, y: 2 },
+      glintFields: [{ x: 2, y: 1, radius: 1, amount: 4000 }],
+    });
     expect(() => loadGameData(data)).not.toThrow();
   });
 
@@ -124,7 +174,7 @@ describe("levels", () => {
       "glintFields[1]",
       {
         glintFields: [
-          { x: 3, y: 2, radius: 1, amount: 1 },
+          { x: 3, y: 2, radius: 1, amount: 4000 },
           { x: 99, y: 99, radius: 1, amount: 1 },
         ],
       },

@@ -1,23 +1,13 @@
 import type { Report } from "./gameData";
 import type { LevelDef } from "./schema";
 import { describePoint, isOutside, type Point } from "./mapPoints";
+import { checkGlintFields } from "./glintFieldChecks";
 import { checkWyrms } from "./wyrmChecks";
 
 type TiledLevel = LevelDef & { map: { tiles: string[]; width: number; height: number } };
 interface Slab extends Point {
   w: number;
   h: number;
-}
-
-function fieldHasGlint(map: TiledLevel["map"], field: Point & { radius: number }): boolean {
-  const lastY = Math.min(map.height - 1, field.y + field.radius);
-  const lastX = Math.min(map.width - 1, field.x + field.radius);
-  for (let ty = Math.max(0, field.y - field.radius); ty <= lastY; ty++) {
-    for (let tx = Math.max(0, field.x - field.radius); tx <= lastX; tx++) {
-      if (map.tiles[ty * map.width + tx] === "glint") return true;
-    }
-  }
-  return false;
 }
 
 function checkPlayerStart(level: TiledLevel, where: string, report: Report): void {
@@ -72,9 +62,8 @@ function checkTiledLevel(level: TiledLevel, path: string, report: Report): void 
   level.startingSlabs.forEach((slab, i) => {
     checkSlab(level.map, slab, `${path}.startingSlabs[${String(i)}]`, report);
   });
-  if (!level.glintFields.some((field) => fieldHasGlint(level.map, field))) {
-    report(`${where}: no glint field has a glint tile within its radius`);
-  }
+  checkGlintFields(level.glintFields, level.map, path, report);
+  if (level.glintFields.length === 0) report(`${where}: the level has no glint field`);
 }
 
 export function checkLevelMaps(levels: LevelDef[], report: Report): void {
