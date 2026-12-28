@@ -18,7 +18,7 @@ describe("createSimFromInit enemy AI", () => {
       {
         tick: 1,
         player: 1,
-        command: { type: "queueStructure", player: 1, structureId: "power" },
+        command: { type: "queueStructure", player: 1, structureId: "barracks" },
       },
     ]);
   });

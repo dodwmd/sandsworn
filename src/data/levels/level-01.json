@@ -132,6 +132,16 @@
       { "role": "trooper", "count": 4 }
     ]
   },
+  "startingStructures": {
+    "player": [
+      { "structure": "power", "x": 11, "y": 77 },
+      { "structure": "refinery", "x": 11, "y": 80 }
+    ],
+    "enemy": [
+      { "structure": "power", "x": 79, "y": 11 },
+      { "structure": "refinery", "x": 79, "y": 14 }
+    ]
+  },
   "storms": [
     {
       "warnTicks": 600,

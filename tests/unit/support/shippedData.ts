@@ -15,6 +15,10 @@ export function withoutWyrms(level: LevelDef): LevelDef {
   return { ...level, wyrms: { ...level.wyrms, count: 0, spawn: [] } };
 }
 
+export function withoutStartingStructures(level: LevelDef): LevelDef {
+  return { ...level, startingStructures: { player: [], enemy: [] } };
+}
+
 export function withStorms(level: LevelDef, storms: StormDef[]): LevelDef {
   return { ...level, storms };
 }

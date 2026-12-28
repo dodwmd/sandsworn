@@ -39,17 +39,26 @@ describe.each([
 
   it("places only on the enemy's own starting slab", () => {
     const placed = sim.generatedLog.filter((entry) => entry.command.type === "placeStructure");
-    expect(placed.length).toBeGreaterThanOrEqual(3);
+    expect(placed.length).toBeGreaterThanOrEqual(2);
     for (const { command } of placed) {
       if (command.type !== "placeStructure") continue;
       expect(inside(enemySlab, command.x, command.y)).toBe(true);
     }
   });
 
+  it("builds on from its starting power plant and refinery instead of repeating them", () => {
+    const placed = sim.generatedLog.flatMap(({ command }) =>
+      command.type === "placeStructure" ? [command.structureId] : [],
+    );
+    expect(placed[0]).toBe("barracks");
+    expect(placed).not.toContain("refinery");
+  });
+
   it("builds nothing on the human's slab", () => {
     expect(structuresOwnedBy(sim, ENEMY).every(({ x, y }) => inside(enemySlab, x, y))).toBe(true);
     expect(structuresOwnedBy(sim, HUMAN)).toEqual([
       { x: level.playerStart.x, y: level.playerStart.y },
+      ...level.startingStructures.player.map(({ x, y }) => ({ x, y })),
     ]);
     expect(inside(humanSlab, level.playerStart.x, level.playerStart.y)).toBe(true);
   });

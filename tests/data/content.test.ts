@@ -185,8 +185,8 @@ describe("structures.json and units.json through loadGameData", () => {
     expect(sandwyrm.weapon).toBeUndefined();
     expect(sandwyrm.speed).toBe(0);
     expect(sandwyrm.wyrm).toEqual({
-      roamSpeed: 400,
-      huntSpeed: 900,
+      roamSpeed: 15,
+      huntSpeed: 30,
       huntRange: 20000,
       devourRange: 1500,
       roamRadius: 8000,

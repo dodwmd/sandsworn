@@ -87,8 +87,8 @@ describe("wyrmTable", () => {
     const index = defIndexOf(shippedData, "sandwyrm");
     expect(table.flatMap((entry, at) => (entry.params === null ? [] : [at]))).toEqual([index]);
     expect(table[index].params).toEqual({
-      roamSpeed: Math.floor((400 * ONE) / 1000),
-      huntSpeed: Math.floor((900 * ONE) / 1000),
+      roamSpeed: Math.floor((15 * ONE) / 1000),
+      huntSpeed: Math.floor((30 * ONE) / 1000),
       huntRange: 20,
       devourRange: Math.floor((1500 * ONE) / 1000),
       roamRadius: 8,

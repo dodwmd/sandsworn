@@ -159,8 +159,8 @@ describe("wyrm after a hunt ends mid-roam", () => {
   });
 });
 
-describe("wyrm with the shipped uneven speeds", () => {
-  const shipped = shippedBehavior();
+describe("wyrm with speeds that do not divide a tile", () => {
+  const shipped = { ...shippedBehavior(), roamSpeed: 400, huntSpeed: 900 };
 
   it("lands exactly on a hunted tile and stays there", () => {
     const { sim, vibration } = rig(1, undefined, shipped);

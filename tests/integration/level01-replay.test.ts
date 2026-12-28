@@ -19,14 +19,18 @@ describe("replay determinism of the shipped level-01 through createSimFromLevel"
     expect(run.hashes).toEqual(WITH_STARTING_UNITS);
   });
 
-  it("keeps the wyrm-only early hashes when the level declares no starting units", () => {
-    const early = runLevel(SEED, { startingUnits: false, ticks: EARLY_TICKS });
+  it("keeps the wyrm-only early hashes when the level declares no starting units or structures", () => {
+    const early = runLevel(SEED, {
+      startingUnits: false,
+      startingStructures: false,
+      ticks: EARLY_TICKS,
+    });
     expect(early.hashes).toEqual(WYRMS_ONLY);
   });
 });
 
-describe("level-01 without its wyrms and starting units", () => {
-  const quiet = runLevel(SEED, { wyrms: false, startingUnits: false });
+describe("level-01 without its wyrms, starting units and starting structures", () => {
+  const quiet = runLevel(SEED, { wyrms: false, startingUnits: false, startingStructures: false });
 
   it("hurts a unit left in the open by the first storm, 40 ticks at 1 damage", () => {
     expect(quiet.hp).toBe(80 - 40);

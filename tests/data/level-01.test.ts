@@ -228,6 +228,22 @@ describe("level-01 starting slabs", () => {
   });
 });
 
+describe("level-01 starting structures", () => {
+  const ids = (seat: "player" | "enemy"): string[] =>
+    level.startingStructures[seat].map((entry) => entry.structure);
+
+  it("gives each seat a power plant and a refinery", () => {
+    expect(ids("player")).toEqual(["power", "refinery"]);
+    expect(ids("enemy")).toEqual(["power", "refinery"]);
+  });
+
+  it("lays each seat out the same way around its yard", () => {
+    const offsets = (seat: "player" | "enemy", yard: Point): Point[] =>
+      level.startingStructures[seat].map(({ x, y }) => ({ x: x - yard.x, y: y - yard.y }));
+    expect(offsets("enemy", level.enemy.start)).toEqual(offsets("player", level.playerStart));
+  });
+});
+
 describe("level-01 enemy", () => {
   const houses = factions.map((f) => f.id);
 
