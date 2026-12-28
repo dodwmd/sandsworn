@@ -6,6 +6,7 @@ import { startBattleView } from "./battleView";
 import { levelTerrain } from "./levelTerrain";
 import { createShapeResolver } from "./shapeResolver";
 import { SimClient } from "./simClient";
+import { createUnitDefLookup } from "./unitDefLookup";
 import type { WorkerTransport } from "./workerTransport";
 
 export interface BattleHost {
@@ -16,6 +17,7 @@ export interface BattleHost {
 export interface BattleEnvironment {
   readonly engine: AbstractEngine;
   readonly canvas: HTMLCanvasElement;
+  readonly root: HTMLElement;
   readonly data: GameData;
   readonly createTransport: () => WorkerTransport;
   readonly onError: (error: unknown) => void;
@@ -44,6 +46,16 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
       onFrameError: onError,
       snapshots: client,
       shapeOf: createShapeResolver(env.data),
+      controls: {
+        root: env.root,
+        unitDefOf: createUnitDefLookup(env.data),
+        commands: {
+          submit(commands) {
+            client.submit(commands);
+            client.flush();
+          },
+        },
+      },
     });
     client.init({ level: levelId, factions: [houseId, enemy], seed: BATTLE_SEED });
   } catch (error) {
