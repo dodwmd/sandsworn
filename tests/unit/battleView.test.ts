@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startBattleView } from "../../src/game/battleView";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type { SnapshotMessage } from "../../src/game/protocol";
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { idleControls, stubCanvasContext } from "./support/controlsHooks";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
@@ -259,5 +260,39 @@ describe("startBattleView", () => {
       startBattleView(harness.engine, document.createElement("canvas"), terrain, hooks),
     ).toThrow("loop failed");
     expect(listeners.size).toBe(0);
+  });
+});
+
+describe("startBattleView fog layer", () => {
+  function fogAlphas(update: { mock: { calls: unknown[][] } }): number[] {
+    const uploaded = update.mock.calls.at(-1)?.[0] as Uint8ClampedArray;
+    return Array.from(uploaded).filter((_, i) => i % 4 === 3);
+  }
+
+  it("covers the whole non-square map and feeds the snapshot vis to its texture", () => {
+    const update = vi.spyOn(RawTexture.prototype, "update");
+    const { harness } = start();
+    const box = harness.engine.scenes[0].getMeshByName("fog")?.getBoundingInfo().boundingBox;
+    expect([box?.maximum.x, box?.maximum.z]).toEqual([WIDTH, HEIGHT]);
+    const vis = new Uint8Array(WIDTH * HEIGHT);
+    vis[WIDTH - 1] = 2;
+    for (const listener of listeners) listener({ ...snapshotOfRows(1, []), vis });
+    harness.frame();
+    const alphas = fogAlphas(update);
+    expect(alphas).toHaveLength(WIDTH * HEIGHT);
+    expect(alphas.indexOf(0)).toBe(WIDTH - 1);
+  });
+
+  it("releases the scene and the feed when the fog layer cannot be built", () => {
+    vi.spyOn(RawTexture, "CreateRGBATexture").mockImplementation(() => {
+      throw new Error("no texture");
+    });
+    const harness = engineHarness();
+    harnesses.push(harness);
+    expect(() =>
+      startBattleView(harness.engine, document.createElement("canvas"), terrain, hooks),
+    ).toThrow("no texture");
+    expect(listeners.size).toBe(0);
+    expect(harness.engine.scenes).toHaveLength(0);
   });
 });

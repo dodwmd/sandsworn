@@ -53,7 +53,7 @@
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
 - [x] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
 - [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
-- [x] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene, loop and frame clock mounted by #116 in `src/render/loop.ts` and `src/render/frameClock.ts`; snapshot to render rows adapter with wire owner 255 mapped to neutral via ownerFromWire in `src/game/snapshotRender.ts` by #142; snapshots fed from the SimClient through SnapshotBuffer and the adapter into the entity layer, moving flags derived from position change, by #156; fog and minimap from the snapshot vis tracked in #147; per-def meshes and footprint-sized structures from the snapshot def column through the optional `mesh` key on each def, resolved in `src/game/shapeResolver.ts`, by #171)
+- [x] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene, loop and frame clock mounted by #116 in `src/render/loop.ts` and `src/render/frameClock.ts`; snapshot to render rows adapter with wire owner 255 mapped to neutral via ownerFromWire in `src/game/snapshotRender.ts` by #142; snapshots fed from the SimClient through SnapshotBuffer and the adapter into the entity layer, moving flags derived from position change, by #156; fog overlay mesh painted from the snapshot vis by #147, the minimap reads the same vis in `src/game/battleMinimap.ts`; per-def meshes and footprint-sized structures from the snapshot def column through the optional `mesh` key on each def, resolved in `src/game/shapeResolver.ts`, by #171)
 - [x] T040 [US1] HUD: credits, power, sidebar build buttons, queue progress `src/ui/sidebar.ts`; result screen with restart `src/ui/result.ts` (the data feed is the snapshot `hud` record, #226; mounting the HUD is #227)
 
 ## Phase 4: US2 Concrete placement (P1)
@@ -106,7 +106,7 @@
 
 - [x] T066 [P] [US9] Failing fog tests (visible, explored dim, hidden, AI obeys) `tests/unit/fog.test.ts`, `tests/unit/fog-system.test.ts`
 - [x] T067 [US9] Implement `src/sim/fog.ts`
-- [ ] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot (render/fog.ts, the sim fog system and the fog-filtered worker snapshot with its vis grid are done; feeding vis to the overlay and minimap on the main thread pending #147)
+- [x] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot (render/fog.ts, the sim fog system and the fog-filtered worker snapshot with its vis grid are done; the snapshot vis drives the fog overlay mesh `src/render/fogLayer.ts` through `src/game/visPresenter.ts` by #147, and the battle minimap in `src/game/battleMinimap.ts` fogs itself from the same vis, neutral entities drawn when visible)
 
 ## Phase 12: Polish
 
