@@ -45,6 +45,7 @@ export class Sim {
   readonly handlers: CommandHandler[] = [];
   private readonly queue = new CommandQueue();
   private readonly applied: LoggedCommand[] = [];
+  private readonly appliedGenerated: LoggedCommand[] = [];
   private fogLayer: FogLayer | undefined;
 
   constructor(readonly world: World) {}
@@ -55,6 +56,10 @@ export class Sim {
 
   get log(): LoggedCommand[] {
     return structuredClone(this.applied);
+  }
+
+  get generatedLog(): LoggedCommand[] {
+    return structuredClone(this.appliedGenerated);
   }
 
   attachFog(layer: FogLayer): void {
@@ -73,11 +78,11 @@ export class Sim {
   }
 
   submit(command: unknown, player: number): void {
-    try {
-      this.queue.push({ player, command: sanitizeCommand(command) });
-    } catch {
-      this.queue.push({ player, command: null, rejection: "malformedCommand" });
-    }
+    this.enqueue(command, player, false);
+  }
+
+  submitGenerated(command: unknown, player: number): void {
+    this.enqueue(command, player, true);
   }
 
   step(): SimEvent[] {
@@ -103,11 +108,20 @@ export class Sim {
     };
   }
 
+  private enqueue(command: unknown, player: number, generated: boolean): void {
+    const origin = generated ? { generated: true as const } : {};
+    try {
+      this.queue.push({ player, command: sanitizeCommand(command), ...origin });
+    } catch {
+      this.queue.push({ player, command: null, rejection: "malformedCommand", ...origin });
+    }
+  }
+
   private applyQueuedCommands(): void {
     for (const queued of this.queue.drain()) this.applyOne(queued);
   }
 
-  private applyOne({ player, command, rejection }: QueuedCommand): void {
+  private applyOne({ player, command, rejection, generated }: QueuedCommand): void {
     const verdict = rejection
       ? { reason: rejection }
       : validateCommand(this.world, command, player);
@@ -117,7 +131,10 @@ export class Sim {
     }
     const reason = this.handle(verdict.command, player);
     if (reason) this.reject(reason, player);
-    else this.applied.push({ tick: this.world.tick, player, command: verdict.command });
+    else {
+      const log = generated ? this.appliedGenerated : this.applied;
+      log.push({ tick: this.world.tick, player, command: verdict.command });
+    }
   }
 
   private reject(reason: RejectReason, player: number): void {

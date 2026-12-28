@@ -3,9 +3,9 @@ import { runLevel } from "./support/level01ReplayScenario";
 
 const SEED = 42;
 const EARLY_TICKS = 100;
-const WITH_STARTING_UNITS = ["83ba25df", "f9368471", "8518d23d", "1df99842"];
-const WYRMS_ONLY = ["3118e727", "61b1a271", "7f693485", "1e064492"];
-const BARE_LEVEL = ["7f827f1c", "5fe81c19", "1b953bca", "df75acd3"];
+const WITH_STARTING_UNITS = ["83ba25df", "a8538feb", "cd26c85a", "cefe3f41"];
+const WYRMS_ONLY = ["3118e727", "3df46f83", "c0d5d02b", "1234cfb4"];
+const BARE_LEVEL = ["7f827f1c", "9183e3bb", "98c05049", "8ff9739c"];
 
 describe("replay determinism of the shipped level-01 through createSimFromLevel", () => {
   const run = runLevel(SEED);
@@ -32,7 +32,7 @@ describe("level-01 without its wyrms and starting units", () => {
     expect(quiet.hp).toBe(80 - 40);
   });
 
-  it("keeps the bare golden hashes, so wyrms and starting units alone moved the goldens", () => {
+  it("keeps the bare golden hashes with the enemy AI running", () => {
     expect(quiet.hashes).toEqual(BARE_LEVEL);
   });
 });

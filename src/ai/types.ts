@@ -60,6 +60,8 @@ export interface AiPlan {
  * - every readyStructures entry is also listed in pendingStructures by defId
  *   with remaining 0 (fully paid, waiting for placement);
  * - placementSites is keyed by ready structure id;
+ * - unplaceableStructures lists structure def ids that have no free site now, after the
+ *   sites that queued and ready structures will take are set aside;
  * - points are whole tile numbers inside the map;
  * - glintSites are already filtered by fog of war;
  * - attackMove and harvest make a unit leave the idle activity;
@@ -75,6 +77,7 @@ export interface AiSnapshot {
   readyStructures: ReadyStructure[];
   pendingUnits: PendingItem[];
   placementSites: Partial<Record<number, Point>>;
+  unplaceableStructures: string[];
   glintSites: Point[];
   visibleEnemyStructures: VisibleEnemyStructure[];
 }
