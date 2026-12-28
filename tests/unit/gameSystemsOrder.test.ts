@@ -30,13 +30,14 @@ vi.mock("../../src/sim/vibrationEmitter", (load) => recording(load, "installVibr
 vi.mock("../../src/sim/wyrm", (load) => recording(load, "installWyrms"));
 vi.mock("../../src/sim/combat", (load) => recording(load, "installCombat"));
 vi.mock("../../src/sim/victory", (load) => recording(load, "installVictory"));
+vi.mock("../../src/sim/economy", (load) => recording(load, "installEconomy"));
 vi.mock("../../src/sim/production", (load) => recording(load, "installProduction"));
 vi.mock("../../src/sim/stormSystem", (load) => recording(load, "installStorm"));
 vi.mock("../../src/sim/enemyAi", (load) => recording(load, "installEnemyAi"));
 vi.mock("../../src/sim/fogSystem", (load) => recording(load, "installFog"));
 
 describe("installGameSystems order", () => {
-  it("installs movement, flight, lifter, vibration, wyrms, combat, victory, production, storm, the enemy AI, then the fog layer", () => {
+  it("installs movement, flight, lifter, vibration, wyrms, combat, victory, economy, production, storm, the enemy AI, then the fog layer", () => {
     const data = loadGameData(rawGameContent);
     const players = [
       { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
@@ -51,6 +52,7 @@ describe("installGameSystems order", () => {
       "installWyrms",
       "installCombat",
       "installVictory",
+      "installEconomy",
       "installProduction",
       "installStorm",
       "installEnemyAi",

@@ -280,7 +280,7 @@ class Economy {
   }
 }
 
-function startHarvest(
+export function startHarvest(
   world: World,
   tables: EconomyTables,
   ground: GroundView,

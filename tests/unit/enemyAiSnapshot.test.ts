@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildAiSnapshot } from "../../src/sim/enemyAiSnapshot";
 import { Fog } from "../../src/sim/fog";
+import { HarvestState } from "../../src/sim/harvestState";
 import { Order } from "../../src/sim/orderState";
 import { aiWorld, ENEMY_SEAT } from "./support/enemyAiFixture";
 import {
@@ -37,6 +38,17 @@ describe("buildAiSnapshot ownership", () => {
       { id: idle, defId: "infantry", x: 12, y: 10, activity: "idle" },
       { id: moving, defId: "scout-buggy", x: 14, y: 11, activity: "busy" },
       { id: holding, defId: "infantry", x: 16, y: 11, activity: "busy" },
+    ]);
+  });
+
+  it("reports a harvester in any harvest state but Idle as harvesting, whatever its order", () => {
+    const world = aiWorld();
+    const working = spawn(world, "harvester", ENEMY_SEAT, { x: 12, y: 10 });
+    const resting = spawn(world, "harvester", ENEMY_SEAT, { x: 14, y: 10 });
+    world.store.state[working] = HarvestState.Mining;
+    expect(snapshotOf(world).units.map(({ id, activity }) => [id, activity])).toEqual([
+      [working, "harvesting"],
+      [resting, "idle"],
     ]);
   });
 
