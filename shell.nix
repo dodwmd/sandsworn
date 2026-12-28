@@ -31,6 +31,9 @@ pkgs.mkShell {
 
     # Browser for playtesting
     chromium
+
+    # Release packaging (make package)
+    zip
   ];
 
   shellHook = ''

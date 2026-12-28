@@ -13,25 +13,51 @@ All names, art, audio and story text are original. The original-IP rule is in `.
 
 Run `make help` to list targets. Each target calls a script in `scripts/`.
 
-| Command              | Purpose                                               |
-| -------------------- | ----------------------------------------------------- |
-| `make setup`         | Install dependencies                                  |
-| `make run`           | Start the Vite dev server                             |
-| `make test`          | Run unit, data, perf and UI tests                     |
-| `make bench`         | Time sim hot paths for 300 units (no assertions)      |
-| `make coverage`      | Run tests with coverage thresholds                    |
-| `make build`         | Typecheck and produce a production build              |
-| `make preview`       | Serve the production build                            |
-| `make quality`       | Typecheck, lint, format, deps, dead code, dup         |
-| `make clean`         | Remove generated files (see `scripts/clean.sh`)       |
-| `make smoke`         | Build, then load the game in headless Chromium        |
-| `make overlap`       | List files changed by more than one open pull request |
-| `make golden-update` | Re-pin world hashes in `tests/golden/hashes.json`     |
-| `make ci`            | Everything CI runs                                    |
+| Command              | Purpose                                                   |
+| -------------------- | --------------------------------------------------------- |
+| `make setup`         | Install dependencies                                      |
+| `make run`           | Start the Vite dev server                                 |
+| `make test`          | Run unit, data, perf and UI tests                         |
+| `make bench`         | Time sim hot paths for 300 units (no assertions)          |
+| `make coverage`      | Run tests with coverage thresholds                        |
+| `make build`         | Typecheck and produce a production build                  |
+| `make preview`       | Serve the production build                                |
+| `make quality`       | Typecheck, lint, format, deps, dead code, dup             |
+| `make clean`         | Remove generated files (see `scripts/clean.sh`)           |
+| `make package`       | Build and zip `dist` as `release/sandsworn-<version>.zip` |
+| `make smoke`         | Build, then load the game in headless Chromium            |
+| `make overlap`       | List files changed by more than one open pull request     |
+| `make golden-update` | Re-pin world hashes in `tests/golden/hashes.json`         |
+| `make ci`            | Everything CI runs                                        |
 
-World-hash goldens live in `tests/golden/hashes.json`, shaped `{ "<scenario id>": { "<tick>": "<hash>" } }`. Tests read it through `expectGolden` in `tests/golden/golden.ts`; a mismatch names the scenario and shows both tick maps, and a scenario missing from the file fails instead of being written. After a sim change that intentionally moves hashes, run `make golden-update` on a clean tree: it empties the file, re-runs the same tests in update mode, then lists the scenario ids that changed, were added or were removed (flagging any `control.*` id) and prints the diff of the one file. Update mode refuses to run when `CI` is set. If a non-golden assertion fails during the run, the file is left modified: `git checkout tests/golden/hashes.json`. Entries named `control.*` pin a variant with a feature switched off; they should move only when a hashed column or system itself changed. Hash algorithm vectors (the zero-pad digest in `hash.test.ts`) stay inline.
+World-hash goldens live in `tests/golden/hashes.json`, shaped `{ "<scenario id>": { "<tick>": "<hash>" } }`. Tests read it through `expectGolden` in `tests/golden/golden.ts`; a mismatch names the scenario and shows both tick maps, and a scenario missing from the file fails instead of being written. After a sim change that intentionally moves hashes, run `make golden-update` on a clean tree: it empties the file, re-runs the same tests in update mode, then lists the scenario ids that changed, were added or were removed (flagging any `control.*` id) and prints the diff of the one file. It refuses to run when `CI` is set, and if the run fails or is interrupted it restores the file with `git checkout`. Entries named `control.*` pin a variant with a feature switched off; they should move only when a hashed column or system itself changed. Hash algorithm vectors (the zero-pad digest in `hash.test.ts`) stay inline.
 
 `make overlap` needs the GitHub CLI (`gh`). A renamed file is listed only under its new path. It exits non-zero when gh truncates the PR list or a PR's file list (gh returns at most 100 files per PR).
+
+## How to play
+
+Run it from source:
+
+1. `make setup` once, then `make run`. The game opens at http://127.0.0.1:5173/ (the Vite default).
+2. To reach it from another machine, set `HOST` and `PORT` for the production preview: `HOST=0.0.0.0 PORT=8080 make build preview`. `make preview` serves the built game and reads the same two variables; the default is 127.0.0.1:4173.
+3. On NixOS the firewall blocks inbound connections by default. When another machine cannot connect, open the port for the session (for example `sudo iptables -I nixos-fw -p tcp --dport 8080 -j ACCEPT`) or add it to `networking.firewall.allowedTCPPorts`.
+
+Play the published build, with nothing to install:
+
+- Release zip: each tagged release on the GitHub Releases page carries `sandsworn-<version>.zip`. Unzip it and serve the folder with any static file server, for example `python3 -m http.server --directory sandsworn-<version> 8080`. Opening `index.html` straight from disk does not work, because browsers refuse to start the simulation worker from a `file://` address.
+- GitHub Pages: the build of the last release tag, or of the last manual deploy from `main`, is published at `https://<owner>.github.io/sandsworn/`, where `<owner>` is the account or organisation that owns the repository. The page exists only after Pages has been enabled for the repository and a release has been published. All asset paths in the build are relative, so it works from that sub-path as well as from a server root.
+
+In the battle, press `H` for the controls overlay.
+
+## Releasing
+
+Pushing a tag such as `v0.1.0` runs `.github/workflows/release.yml`: it checks that the tagged commit is on `main`, calls the CI workflow, builds with `make package`, attaches `sandsworn-<version>.zip` to a GitHub Release with generated notes, and deploys the same `dist` to GitHub Pages. The tag must equal `v` plus the `version` in `package.json`; otherwise packaging fails. Run the workflow by hand (`workflow_dispatch`) from `main` to redeploy Pages from the current head without creating a release; from any other branch every job is skipped. The zip is reproducible: the same `dist` always yields the same bytes. Third-party actions are referenced by major version tag, as in `ci.yml`.
+
+One-time repository setup, done by the owner in the GitHub settings:
+
+1. Settings, Pages, Build and deployment, Source: "GitHub Actions". This also creates the `github-pages` environment.
+2. Settings, Environments, `github-pages`, "Deployment branches and tags": choose "Selected branches and tags", then "Add deployment branch or tag rule" twice: type Branch with name pattern `main`, and type Tag with name pattern `v*`. Without the tag rule the Pages job is rejected after the Release has already been published.
+3. Settings, Rules, Rulesets, New ruleset, New tag ruleset. Name it, set Enforcement status to "Active" (a new ruleset starts as "Disabled"), add the target pattern `v*`, enable "Restrict creations" (plus "Restrict deletions" and "Restrict updates"), and add the "Repository admin" role to the bypass list, so only admins can create a release tag. Confirm with the read-only `gh api repos/<owner>/<repo>/rulesets`, which must list the ruleset with `"enforcement": "active"`.
 
 ## Project layout
 
