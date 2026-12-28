@@ -30,11 +30,31 @@ function mismatchMessage(id: string): string {
 }
 
 export function atTicks(ticks: readonly number[], hashes: readonly string[]): TickHashes {
-  return Object.fromEntries(ticks.map((tick, index) => [String(tick), hashes[index] ?? ""]));
+  if (ticks.length !== hashes.length) {
+    throw new Error(`${ticks.length} ticks but ${hashes.length} hashes`);
+  }
+  return Object.fromEntries(ticks.map((tick, index) => [String(tick), hashes[index] as string]));
+}
+
+export function probeHashes(hashes: readonly string[], ticks: readonly number[]): TickHashes {
+  return atTicks(
+    ticks,
+    ticks.map((tick) => {
+      const hash = hashes[tick];
+      if (hash === undefined) throw new Error(`no hash recorded at tick ${tick}`);
+      return hash;
+    }),
+  );
+}
+
+function recordMode(): boolean {
+  if (process.env.GOLDEN_UPDATE !== "1") return false;
+  if (process.env.CI) throw new Error("GOLDEN_UPDATE is not allowed when CI is set");
+  return true;
 }
 
 export function expectGolden(id: string, actual: TickHashes): void {
-  if (process.env.GOLDEN_UPDATE === "1") {
+  if (recordMode()) {
     record(id, actual);
     return;
   }

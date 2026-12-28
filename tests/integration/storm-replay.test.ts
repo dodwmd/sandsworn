@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atTicks, expectGolden } from "../golden/golden";
+import { expectGolden, probeHashes } from "../golden/golden";
 import { runStorm, STORM_DAMAGE } from "./support/stormReplayScenario";
 
 const SEED = 42;
@@ -26,12 +26,6 @@ describe("replay determinism with a storm through installGameSystems", () => {
 
   it("matches the pinned golden hashes", () => {
     const { hashes } = runStorm(SEED);
-    expectGolden(
-      "storm.replay",
-      atTicks(
-        probe(),
-        probe().map((tick) => hashes[tick] ?? ""),
-      ),
-    );
+    expectGolden("storm.replay", probeHashes(hashes, probe()));
   });
 });

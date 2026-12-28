@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atTicks, expectGolden } from "../golden/golden";
+import { expectGolden, probeHashes } from "../golden/golden";
 import { Outcome } from "../../src/sim/battle";
 import { BATTLE_TICKS, runBattle } from "./support/battleReplayScenario";
 
@@ -30,12 +30,6 @@ describe("battle replay through installGameSystems", () => {
 
   it("matches the pinned golden hashes", () => {
     const { hashes } = runBattle(SEED);
-    expectGolden(
-      "battle.replay",
-      atTicks(
-        PROBES,
-        PROBES.map((tick) => hashes[tick] ?? ""),
-      ),
-    );
+    expectGolden("battle.replay", probeHashes(hashes, PROBES));
   });
 });

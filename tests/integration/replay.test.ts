@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atTicks, expectGolden } from "../golden/golden";
+import { expectGolden, probeHashes } from "../golden/golden";
 import { fromInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
 import { buildSim, run, script, TICKS } from "./support/replayScenario";
@@ -56,12 +56,6 @@ describe("replay determinism", () => {
   it("matches the pinned golden hashes", () => {
     const hashes = run(buildSim(42), script);
     const probes = [0, 9, 19, TICKS - 1];
-    expectGolden(
-      "replay.scripted",
-      atTicks(
-        probes,
-        probes.map((tick) => hashes[tick] ?? ""),
-      ),
-    );
+    expectGolden("replay.scripted", probeHashes(hashes, probes));
   });
 });
