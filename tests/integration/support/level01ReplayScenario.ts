@@ -17,11 +17,12 @@ const NO_STARTING_UNITS = { player: [], enemy: [] };
 interface Variant {
   readonly wyrms?: boolean;
   readonly startingUnits?: boolean;
+  readonly ticks?: number;
 }
 
 export function runLevel(
   seed: number,
-  { wyrms = true, startingUnits = true }: Variant = {},
+  { wyrms = true, startingUnits = true, ticks = LEVEL_TICKS }: Variant = {},
 ): { hashes: string[]; hp: number } {
   const shipped = requireLevel(data, "level-01");
   const withWyrms = wyrms ? shipped : withoutWyrms(shipped);
@@ -32,7 +33,7 @@ export function runLevel(
   );
   const walker = spawnShipped(sim, defs, "infantry", { owner: 0, ...OPEN_GROUND });
   const hashes: string[] = [];
-  for (let tick = 0; tick < LEVEL_TICKS; tick++) {
+  for (let tick = 0; tick < ticks; tick++) {
     sim.step();
     if (PROBE_TICKS.includes(tick)) hashes.push(hashWorld(sim.world));
   }

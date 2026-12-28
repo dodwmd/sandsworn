@@ -59,6 +59,7 @@ function run(deps: BootstrapDeps, data: GameData, engine: AbstractEngine): Boots
   const host = createBattleHost({
     engine,
     canvas,
+    root,
     data,
     createTransport,
     onError: (error) => {

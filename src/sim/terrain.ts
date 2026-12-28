@@ -1,6 +1,7 @@
 export type Terrain = "sand" | "rock" | "glint";
 const NAMES: Terrain[] = ["sand", "rock", "glint"];
 const CODE: Record<Terrain, number> = { sand: 0, rock: 1, glint: 2 };
+export const GLINT_CODE = CODE.glint;
 
 export class Grid {
   readonly terrains: Uint8Array;
