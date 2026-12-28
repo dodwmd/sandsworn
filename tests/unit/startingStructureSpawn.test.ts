@@ -104,4 +104,12 @@ describe("starting structure spawn", () => {
     };
     expect(() => build(off)).toThrow("power of 'tessarine' cannot be placed at 10,0 (noSlab)");
   });
+
+  it("rejects a structure id the data does not define", () => {
+    const ghost: LevelDef = {
+      ...asymmetricLevel,
+      startingStructures: { player: [{ structure: "ghost", x: 6, y: 5 }], enemy: [] },
+    };
+    expect(() => build(ghost)).toThrow("unknown starting structure 'ghost'");
+  });
 });
