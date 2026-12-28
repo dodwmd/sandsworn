@@ -2,7 +2,7 @@ import { EntityKind, type DefLookup } from "./defs";
 import { fromInt } from "./fixed";
 import { occupiedTiles } from "./occupancy";
 import { canPlaceStructure, type StructureResult } from "./placement";
-import { spawnEntity, type World } from "./world";
+import { spawnEntity, type Player, type World } from "./world";
 
 type StructureEntry = NonNullable<ReturnType<DefLookup["structure"]>>;
 
@@ -38,4 +38,20 @@ export function trySpawnStructure(
     hp,
   });
   return { ok: true };
+}
+
+export function spawnSeatStructure(
+  world: World,
+  defs: DefLookup,
+  seat: Player,
+  { entry, tile }: Pick<StructureSpawn, "entry" | "tile">,
+): void {
+  const spawn = { entry, tile, owner: seat.id, hp: entry.def.hp };
+  const result = trySpawnStructure(world, defs, spawn);
+  if (!result.ok) {
+    const where = `${String(tile.x)},${String(tile.y)}`;
+    throw new Error(
+      `${entry.def.id} of '${seat.factionId}' cannot be placed at ${where} (${result.reason})`,
+    );
+  }
 }

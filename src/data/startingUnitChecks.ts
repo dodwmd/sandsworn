@@ -1,21 +1,14 @@
 import type { GameData, Report } from "./gameData";
 import { MAX_STARTING_UNITS_PER_SIDE } from "./limits";
-import { OPPOSITE_FACTION, type FactionDef, type LevelDef, type StartingUnit } from "./schema";
+import type { FactionDef, LevelDef, StartingUnit } from "./schema";
+import { housesFor, type Seat } from "./seatHouses";
 import { describeUnfielded, resolveStartingUnit } from "./startingUnits";
-
-type Seat = "player" | "enemy";
 
 interface SeatCheck {
   readonly data: GameData;
   readonly path: string;
   readonly houses: FactionDef[];
   readonly report: Report;
-}
-
-function housesFor(data: GameData, level: LevelDef, seat: Seat): FactionDef[] {
-  const all = [...data.factions.values()];
-  if (seat === "player" || level.enemy.faction === OPPOSITE_FACTION) return all;
-  return all.filter((house) => house.id === level.enemy.faction);
 }
 
 function checkEntry(check: SeatCheck, entry: StartingUnit, index: number): void {

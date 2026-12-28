@@ -19,6 +19,7 @@ interface TiledMap {
 }
 
 const BASE_PATCH_SIZE = 6;
+const START_SLAB_SIDE = 10;
 const MIN_START_DISTANCE = 60;
 const NEAR_FIELD_DISTANCE = 20;
 const MIN_NEARBY_FIELDS = 2;
@@ -203,7 +204,7 @@ describe("level-01 glint", () => {
 });
 
 describe("level-01 starting slabs", () => {
-  it("covers a 6x6 patch of rock around each start", () => {
+  it("covers a 10x10 patch of rock around each start", () => {
     for (const start of [level.playerStart, level.enemy.start]) {
       const covering = level.startingSlabs.find(
         (slab) =>
@@ -213,7 +214,7 @@ describe("level-01 starting slabs", () => {
           start.y < slab.y + slab.h,
       );
       expect(covering, `slab for start ${label(start)}`).toBeDefined();
-      expect([covering?.w, covering?.h]).toEqual([BASE_PATCH_SIZE, BASE_PATCH_SIZE]);
+      expect([covering?.w, covering?.h]).toEqual([START_SLAB_SIDE, START_SLAB_SIDE]);
     }
   });
 
@@ -225,6 +226,22 @@ describe("level-01 starting slabs", () => {
         }
       }
     }
+  });
+});
+
+describe("level-01 starting structures", () => {
+  const ids = (seat: "player" | "enemy"): string[] =>
+    level.startingStructures[seat].map((entry) => entry.structure);
+
+  it("gives each seat a power plant and a refinery", () => {
+    expect(ids("player")).toEqual(["power", "refinery"]);
+    expect(ids("enemy")).toEqual(["power", "refinery"]);
+  });
+
+  it("lays each seat out the same way around its yard", () => {
+    const offsets = (seat: "player" | "enemy", yard: Point): Point[] =>
+      level.startingStructures[seat].map(({ x, y }) => ({ x: x - yard.x, y: y - yard.y }));
+    expect(offsets("enemy", level.enemy.start)).toEqual(offsets("player", level.playerStart));
   });
 });
 

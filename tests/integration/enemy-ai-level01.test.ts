@@ -46,10 +46,19 @@ describe.each([
     }
   });
 
+  it("builds on from its starting power plant and refinery instead of repeating them", () => {
+    const placed = sim.generatedLog.flatMap(({ command }) =>
+      command.type === "placeStructure" ? [command.structureId] : [],
+    );
+    expect(placed[0]).toBe("barracks");
+    expect(placed).not.toContain("refinery");
+  });
+
   it("builds nothing on the human's slab", () => {
     expect(structuresOwnedBy(sim, ENEMY).every(({ x, y }) => inside(enemySlab, x, y))).toBe(true);
     expect(structuresOwnedBy(sim, HUMAN)).toEqual([
       { x: level.playerStart.x, y: level.playerStart.y },
+      ...level.startingStructures.player.map(({ x, y }) => ({ x, y })),
     ]);
     expect(inside(humanSlab, level.playerStart.x, level.playerStart.y)).toBe(true);
   });
