@@ -23,7 +23,7 @@
 - [x] T012 Implement `src/data/loader.ts`
 - [x] T013 [P] Grid on typed arrays (terrain Uint8, glint Int32, slab Uint8) tests+impl: update `tests/unit/terrain.test.ts`, `src/sim/terrain.ts`
 - [x] T014 [P] Failing entity-store tests (alloc/free/generation, flat typed arrays, iteration order) in `tests/unit/entities.test.ts`
-- [x] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState) (the level-to-entities adapter `src/sim/levelWorld.ts` is done, #137: one yard per seat, starting slabs, supplies; level-defined starting units and wyrm spawning are not, wyrms are #184)
+- [x] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState) (the level-to-entities adapter `src/sim/levelWorld.ts` is done, #137: one yard per seat, starting slabs, supplies; wyrms from `level.wyrms` are spawned by `src/sim/wyrmSpawn.ts`, #184; level-defined starting units are not)
 - [x] T016 [P] Failing spatial-hash tests (insert, radius query, determinism) in `tests/unit/spatial.test.ts`
 - [x] T017 Implement `src/sim/spatial.ts`
 - [x] T018 [P] Failing command queue tests in `tests/unit/commands.test.ts`
@@ -49,7 +49,7 @@
 - [x] T032 [US1] Implement `src/sim/production.ts`, `power.ts` (cite data-model.md `StructureDef.power`, `UnitDef.producedBy`)
 - [ ] T033 [US1] Implement `src/sim/combat.ts`
 - [ ] T034 [US1] Implement `src/sim/victory.ts`
-- [x] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start; storm schedule, wyrm `warningRange` 20 tiles and balance tests in issue #55; the wyrm data stays inert until wyrm spawning from `level.wyrms` lands, issue #184)
+- [x] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start; storm schedule, wyrm `warningRange` 20 tiles and balance tests in issue #55; the level wyrms are spawned at world creation, issue #184)
 - [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
 - [x] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
 - [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
@@ -66,8 +66,8 @@
 
 - [x] T044 [P] [US3] Failing vibration tests `tests/unit/vibration.test.ts`
 - [x] T045 [P] [US3] Failing wyrm tests (roam, hunt, sand-only, devour, safe on rock/slab, warning, determinism) `tests/unit/wyrm.test.ts` (done in #70; wyrmWarning and the devour cooldown in #166)
-- [ ] T046 [P] [US3] Failing lifter tests `tests/unit/lifter.test.ts`
-- [ ] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts` (vibration.ts, wyrm.ts and the wyrmWarning and movement vibration emission done, #70 and #166; harvesting and weapon vibration join with the economy and combat systems; lifter.ts pending)
+- [x] T046 [P] [US3] Failing lifter tests `tests/unit/lifter.test.ts` (done, #71)
+- [x] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts` (vibration.ts, wyrm.ts and the wyrmWarning and movement vibration emission done, #70 and #166; harvesting and weapon vibration join with the economy and combat systems; lifter.ts done, #71)
 - [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts` (wyrm warning model in src/ui/alerts.ts and lifter commands in src/ui/commands.ts done; src/render/wyrm.ts pending)
 
 ## Phase 6: US6 RTS controls (P1)

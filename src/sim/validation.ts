@@ -2,6 +2,7 @@ import { fieldsOf, isKnownType, type Command, type FieldKind } from "./command-s
 import type { RejectReason } from "./commands";
 import { EntityKind } from "./defs";
 import { isDefId } from "../shared/def-id";
+import { NOT_CARRIED } from "./liftCargo";
 import type { World } from "./world";
 
 type Check = RejectReason | null;
@@ -20,7 +21,8 @@ function checkOwned(world: World, id: unknown, issuer: number): Check {
 function checkUnit(world: World, id: unknown, issuer: number): Check {
   const problem = checkOwned(world, id, issuer);
   if (problem) return problem;
-  return isIndex(id) && world.store.kind[id] === EntityKind.unit ? null : "unknownUnit";
+  if (!isIndex(id) || world.store.kind[id] !== EntityKind.unit) return "unknownUnit";
+  return world.store.carriedBy[id] === NOT_CARRIED ? null : "invalidTarget";
 }
 
 function checkUnits(world: World, ids: unknown, issuer: number): Check {

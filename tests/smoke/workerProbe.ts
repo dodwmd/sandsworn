@@ -1,9 +1,15 @@
 import { TICKS_PER_SECOND } from "../../src/shared/tickRate.ts";
 import type { Cdp } from "./cdp.ts";
 
+interface Arrival {
+  readonly at: number;
+  readonly tick: number;
+  readonly entities: number;
+}
+
 export interface WorkerReport {
   readonly workers: number;
-  readonly snapshots: readonly { readonly at: number; readonly tick: number }[];
+  readonly snapshots: readonly Arrival[];
   readonly now: number;
 }
 
@@ -14,7 +20,7 @@ const MAX_SNAPSHOTS = Math.ceil(1.25 * EXPECTED_SNAPSHOTS);
 
 interface Recording {
   workers: number;
-  snapshots: { at: number; tick: number }[];
+  snapshots: Arrival[];
 }
 
 interface WrapScope {
@@ -31,8 +37,20 @@ export function wrapWorker(scope: WrapScope, clock: { now(): number }): void {
       super(...args);
       probe.workers += 1;
       this.addEventListener("message", (event) => {
-        const data = (event as MessageEvent<{ type?: string; tick: number } | null>).data;
-        if (data?.type === "snapshot") probe.snapshots.push({ at: clock.now(), tick: data.tick });
+        const data = (
+          event as MessageEvent<{
+            type?: string;
+            tick: number;
+            entities: { id: ArrayLike<number> };
+          } | null>
+        ).data;
+        if (data?.type === "snapshot") {
+          probe.snapshots.push({
+            at: clock.now(),
+            tick: data.tick,
+            entities: data.entities.id.length,
+          });
+        }
       });
     }
   };
@@ -89,8 +107,16 @@ function tickProblem(report: WorkerReport): string | undefined {
   return undefined;
 }
 
+function entityProblem(report: WorkerReport): string | undefined {
+  const latest = report.snapshots.at(-1);
+  if (!latest || latest.entities > 0) return undefined;
+  return "worker snapshots: the latest snapshot carried no entities to render";
+}
+
 export function workerProblems(report: WorkerReport | undefined): string[] {
   if (!report) return ["worker probe was not installed"];
-  if (report.workers === 0) return [];
-  return [rateProblem(report), tickProblem(report)].filter((p) => p !== undefined);
+  if (report.workers === 0) return ["the page never created a worker"];
+  return [rateProblem(report), tickProblem(report), entityProblem(report)].filter(
+    (p) => p !== undefined,
+  );
 }

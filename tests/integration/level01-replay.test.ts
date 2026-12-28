@@ -10,11 +10,19 @@ describe("replay determinism of the shipped level-01 through createSimFromLevel"
     expect(runLevel(SEED).hashes).toEqual(run.hashes);
   }, 60_000);
 
+  it("matches the pinned golden hashes with the level's wyrms", () => {
+    expect(run.hashes).toEqual(["6f71bbe7", "6915b351", "68c615a5", "0aac9e22"]);
+  });
+});
+
+describe("level-01 without its wyrms", () => {
+  const quiet = runLevel(SEED, false);
+
   it("hurts a unit left in the open by the first storm, 40 ticks at 1 damage", () => {
-    expect(run.hp).toBe(80 - 40);
+    expect(quiet.hp).toBe(80 - 40);
   });
 
   it("matches the pinned golden hashes", () => {
-    expect(run.hashes).toEqual(["62509038", "19844187", "ebcef6d5", "13266908"]);
+    expect(quiet.hashes).toEqual(["QUIET0", "QUIET1", "QUIET2", "QUIET3"]);
   });
 });
