@@ -8,7 +8,7 @@ import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { defIndexOf } from "./support/defIndex";
 import { translationOf } from "./support/entityLayerHarness";
-import { snapshotOfRows } from "./support/snapshotFixtures";
+import { EMPTY_HUD, snapshotOfRows } from "./support/snapshotFixtures";
 import { stubCanvasContext } from "./support/controlsHooks";
 import { engineHarness } from "./support/engineHarness";
 import { transportFactory } from "./support/fakeWorkerTransport";
@@ -67,6 +67,34 @@ describe("createBattleHost", () => {
       host.start("level-01", "meridian");
     }).toThrow("no worker");
     expect(root.children).toHaveLength(0);
+  });
+
+  it("lets the player queue a unit from a producer the sim reports, sending it to the worker", () => {
+    const root = document.createElement("div");
+    const { host, workers } = hostWith(vi.fn(), root);
+    host.start("level-01", "meridian");
+    const barracks = {
+      id: 5,
+      x: 4,
+      y: 4,
+      owner: 0,
+      kind: EntityKind.structure,
+      def: defIndexOf(data, "barracks"),
+    };
+    const [transport] = workers.created;
+    transport.deliver({
+      ...snapshotOfRows(1, [barracks]),
+      hud: { ...EMPTY_HUD, supplies: 1000 },
+    });
+    const button = [...root.querySelectorAll("button")].find((b) =>
+      b.textContent.startsWith("Rifle Squad"),
+    );
+    expect(button?.disabled).toBe(false);
+    button?.click();
+    expect(transport.posted.at(-1)).toEqual({
+      type: "commands",
+      cmds: [{ type: "queueUnit", player: 0, producerId: 5, unitId: "infantry" }],
+    });
   });
 
   it("replaces the running battle and its worker when another starts", () => {
@@ -170,6 +198,25 @@ describe("createBattleHost", () => {
     }).toThrow("loop failed");
     expect(workers.created[0].closed).toBe(1);
     expect(harness.engine.scenes).toHaveLength(0);
+  });
+
+  it("rejects a house the data does not know and closes the worker", () => {
+    const level = data.levels.get("level-01");
+    if (!level) throw new Error("level-01 missing from shipped data");
+    const fixedEnemy = { ...level, enemy: { ...level.enemy, faction: "tessarine" } };
+    const workers = transportFactory();
+    const host = createBattleHost({
+      engine: harness.engine,
+      canvas: document.createElement("canvas"),
+      root: document.createElement("div"),
+      data: { ...data, levels: new Map([["level-01", fixedEnemy]]) },
+      createTransport: () => workers.create(),
+      onError: vi.fn(),
+    });
+    expect(() => {
+      host.start("level-01", "no-such-house");
+    }).toThrow("unknown faction no-such-house");
+    expect(workers.created[0].closed).toBe(1);
   });
 
   it("closes the worker when init cannot be sent", () => {

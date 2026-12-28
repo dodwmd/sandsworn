@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   mountHudPanel,
   type HudPanel,
@@ -9,6 +9,7 @@ import {
 
 let root: HTMLElement;
 let panel: HudPanel;
+const onCancel = vi.fn();
 
 function view(overrides: Partial<HudView> = {}): HudView {
   return {
@@ -24,9 +25,10 @@ function view(overrides: Partial<HudView> = {}): HudView {
 const text = (selector: string): string => root.querySelector(selector)?.textContent ?? "";
 
 beforeEach(() => {
+  onCancel.mockReset();
   root = document.createElement("div");
   document.body.append(root);
-  panel = mountHudPanel(root);
+  panel = mountHudPanel(root, onCancel);
 });
 
 afterEach(() => {
@@ -70,7 +72,9 @@ describe("hud panel", () => {
         ],
       }),
     );
-    const rows = [...root.querySelectorAll(".ui-hud-queue li")].map((row) => row.textContent);
+    const rows = [...root.querySelectorAll(".ui-hud-queue li")].map(
+      (row) => row.firstChild?.textContent,
+    );
     expect(rows).toEqual(["Skiff 25%", "Foundry ready"]);
   });
 
@@ -80,7 +84,7 @@ describe("hud panel", () => {
     const row = root.querySelector(".ui-hud-queue li");
     panel.update(view({ queue: [{ ...entry, progress: 0.5 }] }));
     expect(root.querySelector(".ui-hud-queue li")).toBe(row);
-    expect(row?.textContent).toBe("Skiff 50%");
+    expect(row?.firstChild?.textContent).toBe("Skiff 50%");
     panel.update(view());
     expect(root.querySelectorAll(".ui-hud-queue li")).toHaveLength(0);
   });
@@ -93,7 +97,7 @@ describe("hud panel", () => {
 
   it("rounds progress down so an unfinished item never reads 100%", () => {
     panel.update(view({ queue: [{ id: 1, name: "Skiff", progress: 0.996, ready: false }] }));
-    expect(text(".ui-hud-queue li")).toBe("Skiff 99%");
+    expect(text(".ui-hud-entry-label")).toBe("Skiff 99%");
   });
 
   it("writes nothing to the DOM when a record repeats", () => {
@@ -130,8 +134,8 @@ describe("hud panel", () => {
     });
     panel.update(view({ queue: [entry(1, "A"), entry(3, "C")] }));
     panel.update(view({ queue: [entry(1, "A"), entry(2, "B"), entry(3, "C")] }));
-    const names = (): (string | null)[] =>
-      [...root.querySelectorAll(".ui-hud-queue li")].map((row) => row.textContent);
+    const names = (): (string | null | undefined)[] =>
+      [...root.querySelectorAll(".ui-hud-queue li")].map((row) => row.firstChild?.textContent);
     expect(names()).toEqual(["A 10%", "B 10%", "C 10%"]);
     panel.update(view({ queue: [entry(3, "C"), entry(1, "A"), entry(2, "B")] }));
     expect(names()).toEqual(["C 10%", "A 10%", "B 10%"]);
@@ -142,6 +146,26 @@ describe("hud panel", () => {
     panel.update(view());
     expect(root.querySelector<HTMLElement>(".ui-hud")?.hidden).toBe(false);
     expect(root.querySelector<HTMLElement>(".ui-hud-queue")?.hidden).toBe(true);
+  });
+
+  it("emits the entry id when its cancel button is clicked", () => {
+    const entry = (id: number): HudQueueView => ({ id, name: "Skiff", progress: 0, ready: false });
+    panel.update(view({ queue: [entry(4), entry(9)] }));
+    const cancels = root.querySelectorAll<HTMLButtonElement>(".ui-hud-queue button");
+    expect(cancels[1].getAttribute("aria-label")).toBe("Cancel Skiff");
+    cancels[1].click();
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith(9);
+  });
+
+  it("shows a notice, hides it when cleared, and writes nothing when it repeats", () => {
+    panel.update(view());
+    const notice = root.querySelector<HTMLElement>(".ui-hud-notice");
+    expect(notice?.hidden).toBe(true);
+    panel.notify("Queue is full");
+    expect(notice?.textContent).toBe("Queue is full");
+    expect(notice?.hidden).toBe(false);
+    panel.notify("");
+    expect(notice?.hidden).toBe(true);
   });
 
   it("leaves no DOM after dispose", () => {
