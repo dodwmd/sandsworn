@@ -19,12 +19,12 @@ function newSim(): Sim {
   return sim;
 }
 
-function place(sim: Sim, id: string, owner: number, x: number, y: number): number {
-  return spawnShipped(sim, defs, id, { owner, x, y });
+function place(sim: Sim, id: string, owner: number, at: { x: number; y: number }): number {
+  return spawnShipped(sim, defs, id, { owner, ...at });
 }
 
-function unloadingHarvester(sim: Sim, refinery: number, x: number, y: number): number {
-  const harvester = place(sim, "harvester", 0, x, y);
+function unloadingHarvester(sim: Sim, refinery: number, at: { x: number; y: number }): number {
+  const harvester = place(sim, "harvester", 0, at);
   const { store } = sim.world;
   store.state[harvester] = HarvestState.Unloading;
   store.cargo[harvester] = LOAD;
@@ -36,17 +36,17 @@ function unloadingHarvester(sim: Sim, refinery: number, x: number, y: number): n
 describe("the economy in the canonical system order", () => {
   it("pays income that production can spend on the same tick (economy before production)", () => {
     const sim = newSim();
-    place(sim, "yard", 0, 1, 1);
-    place(sim, "power", 0, 5, 1);
-    const barracks = place(sim, "barracks", 0, 8, 1);
-    const refinery = place(sim, "refinery", 0, 10, 10);
+    place(sim, "yard", 0, { x: 1, y: 1 });
+    place(sim, "power", 0, { x: 5, y: 1 });
+    const barracks = place(sim, "barracks", 0, { x: 8, y: 1 });
+    const refinery = place(sim, "refinery", 0, { x: 10, y: 10 });
     sim.submit({ type: "queueUnit", player: 0, producerId: barracks, unitId: "infantry" }, 0);
     sim.step();
     const [item] = sim.world.production.items;
     sim.world.players[0].supplies = 0;
     item.progress = item.total - item.buildSpeed;
     item.spent = item.cost - SHORTFALL;
-    unloadingHarvester(sim, refinery, 13, 10);
+    unloadingHarvester(sim, refinery, { x: 13, y: 10 });
     sim.step();
     expect(item.progress).toBe(item.total);
     expect(sim.world.players[0].supplies).toBe(LOAD * CREDITS_PER_UNIT - SHORTFALL);
@@ -54,9 +54,9 @@ describe("the economy in the canonical system order", () => {
 
   it("does not unload a harvester a wyrm devoured this tick (economy after wyrms)", () => {
     const sim = newSim();
-    const refinery = place(sim, "refinery", 0, 11, 12);
-    const harvester = unloadingHarvester(sim, refinery, 10, 11);
-    const wyrm = place(sim, "sandwyrm", 0, 10, 10);
+    const refinery = place(sim, "refinery", 0, { x: 11, y: 12 });
+    const harvester = unloadingHarvester(sim, refinery, { x: 10, y: 11 });
+    const wyrm = place(sim, "sandwyrm", 0, { x: 10, y: 10 });
     sim.world.store.owner[wyrm] = -1;
     sim.world.players[0].supplies = 0;
     const events = sim.step();
