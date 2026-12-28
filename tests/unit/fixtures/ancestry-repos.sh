@@ -11,23 +11,26 @@ commit() {
   echo "$2" > "$1/$2"
   git -C "$1" add "$2"
   git -C "$1" commit -q -m "$2"
-  git -C "$1" rev-parse HEAD
 }
 
 git init -q -b main "$origin"
-commit "$origin" base > /dev/null
+commit "$origin" base
 git clone -q "$origin" "$work"
 
 case "$scenario" in
   on-main) sha="$(git -C "$work" rev-parse HEAD)" ;;
   behind)
     sha="$(git -C "$work" rev-parse HEAD)"
-    commit "$origin" later > /dev/null
+    commit "$origin" later
     ;;
-  fresh) sha="$(commit "$origin" fresh)" ;;
+  fresh)
+    commit "$origin" fresh
+    sha="$(git -C "$origin" rev-parse HEAD)"
+    ;;
   off-main)
     git -C "$work" checkout -q -b side
-    sha="$(commit "$work" side)"
+    commit "$work" side
+    sha="$(git -C "$work" rev-parse HEAD)"
     ;;
   *)
     echo "unknown scenario: $scenario" >&2

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,6 +52,25 @@ describe("scripts/require-main-ancestry.sh", () => {
 
   it("fails the fixture for an unknown scenario", () => {
     const result = spawnSync(FIXTURE, [join(dir, "bogus"), "bogus"], { encoding: "utf8" });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("unknown scenario");
+  });
+
+  it("fails the fixture when the scenario's commit fails", () => {
+    const hooks = join(dir, "hooks");
+    mkdirSync(hooks);
+    writeFileSync(
+      join(hooks, "pre-commit"),
+      "#!/bin/sh\ngit diff --cached --name-only | grep -qx fresh && exit 1\nexit 0\n",
+      { mode: 0o755 },
+    );
+    const env = {
+      ...process.env,
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "core.hooksPath",
+      GIT_CONFIG_VALUE_0: hooks,
+    };
+    const result = spawnSync(FIXTURE, [join(dir, "broken"), "fresh"], { env, encoding: "utf8" });
     expect(result.status).not.toBe(0);
   });
 });
