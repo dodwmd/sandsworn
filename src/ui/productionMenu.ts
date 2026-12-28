@@ -8,6 +8,8 @@ export interface ProductionItemView {
   readonly cost: number;
   readonly queued: number;
   readonly progress?: number;
+  readonly ready?: boolean;
+  readonly power?: number;
   readonly reason?: string;
 }
 
@@ -24,6 +26,7 @@ interface ItemRow {
 }
 
 function statusText(item: ProductionItemView): string {
+  if (item.ready === true) return "Ready";
   if (item.queued === 0) return "";
   return `x${String(item.queued)} ${percentText(item.progress ?? 0)}`;
 }
@@ -31,8 +34,14 @@ function statusText(item: ProductionItemView): string {
 function accessibleName(item: ProductionItemView): string {
   const parts = [item.name, `${String(item.cost)} glint`];
   if (item.queued > 0) parts.push(`${String(item.queued)} queued`, percentText(item.progress ?? 0));
+  if (item.ready === true) parts.push("ready to place");
   if (item.reason !== undefined) parts.push(item.reason);
   return parts.join(", ");
+}
+
+function powerText(power: number | undefined): string {
+  if (power === undefined) return "";
+  return `Power ${power > 0 ? "+" : ""}${String(power)}`;
 }
 
 function createRow(id: string, onQueue: (unitId: string) => void): ItemRow {
@@ -55,16 +64,20 @@ function updateRow(row: ItemRow, item: ProductionItemView): void {
   setText(row.label, `${item.name} (${String(item.cost)})`);
   setText(row.status, statusText(item));
   setText(row.reason, item.reason ?? "");
-  setHidden(row.status, item.queued === 0);
+  if (row.button.title !== powerText(item.power)) row.button.title = powerText(item.power);
+  setHidden(row.status, statusText(item) === "");
   setHidden(row.reason, !unavailable);
 }
 
 export function mountProductionMenu(
   root: HTMLElement,
-  onQueue: (unitId: string) => void,
+  onQueue: (itemId: string) => void,
+  label = "Unit production",
+  variant?: string,
 ): ProductionMenu {
   const panel = element("section", "ui-production");
-  panel.setAttribute("aria-label", "Unit production");
+  if (variant !== undefined) panel.classList.add(variant);
+  panel.setAttribute("aria-label", label);
   panel.hidden = true;
   const rows = new Map<string, ItemRow>();
   const spec: RowSpec<string, ProductionItemView, ItemRow> = {

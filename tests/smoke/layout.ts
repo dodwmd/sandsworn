@@ -4,10 +4,13 @@ const FULL_QUEUE = 6;
 const PROBE_LAYOUT = `(() => {
   const queue = document.querySelector(".ui-hud-queue");
   const hud = document.querySelector(".ui-hud");
-  const menu = document.querySelector(".ui-production");
+  const menus = [...document.querySelectorAll(".ui-production")];
+  const menu = menus[0];
+  const lastMenu = menus[menus.length - 1];
+  const structures = document.querySelector(".ui-structures");
   const side = document.querySelector(".ui-side");
   const toggle = document.querySelector(".ui-help-toggle");
-  if (!queue || !hud || !menu || !side || !toggle) return { missing: true };
+  if (!queue || !hud || !menu || !structures || !side || !toggle) return { missing: true };
   const topmost = (node) => {
     node.scrollIntoView({ block: "nearest" });
     const box = node.getBoundingClientRect();
@@ -32,22 +35,27 @@ const PROBE_LAYOUT = `(() => {
     cancels.push(cancel);
   }
   const canvas = document.querySelector("#game");
-  const items = [...menu.querySelectorAll(".ui-production-item")];
+  const items = menus.flatMap((panel) => [...panel.querySelectorAll(".ui-production-item")]);
   const sideBox = side.getBoundingClientRect();
   const toggleBox = toggle.getBoundingClientRect();
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const itemsOutsideMenu = items.filter((node) => {
     node.scrollIntoView({ block: "nearest" });
-    return !inside(node, menu);
+    return !menus.some((panel) => inside(node, panel));
   }).length;
-  menu.scrollTop = 0;
+  menus.forEach((panel) => {
+    panel.scrollTop = 0;
+  });
   const spots = () => {
     const hudBox = hud.getBoundingClientRect();
     const menuBox = menu.getBoundingClientRect();
+    const lastBox = lastMenu.getBoundingClientRect();
+    const structuresBox = structures.getBoundingClientRect();
     const columnX = sideBox.left + sideBox.width / 2;
     return {
       gap: { x: columnX, y: (hudBox.bottom + menuBox.top) / 2 },
-      below: { x: columnX, y: menuBox.bottom + rem / 4 },
+      below: { x: columnX, y: lastBox.bottom + rem / 4 },
+      structures: { x: structuresBox.left + 3, y: structuresBox.top + structuresBox.height / 2 },
     };
   };
   const reaches = (point) => document.elementFromPoint(point.x, point.y) === canvas;
@@ -59,7 +67,7 @@ const PROBE_LAYOUT = `(() => {
     coveredCancels: cancels.filter((node) => !topmost(node)).length,
     coveredItems: items.filter((node) => !topmost(node)).length,
     items: items.length,
-    outsideColumn: [hud, menu].filter((node) => !inside(node, side)).length,
+    outsideColumn: [hud, ...menus].filter((node) => !inside(node, side)).length,
     columnTooLow: sideBox.bottom > innerHeight - 4 * rem,
     toggleCovered: !topmost(toggle),
     toggleInColumn:
@@ -71,12 +79,15 @@ const PROBE_LAYOUT = `(() => {
   for (const cancel of cancels) cancel.parentElement.remove();
   queue.hidden = wasHidden;
   hud.scrollTop = 0;
-  menu.scrollTop = 0;
+  menus.forEach((panel) => {
+    panel.scrollTop = 0;
+  });
   const resting = spots();
   return {
     ...result,
     gapPoint: resting.gap,
     belowPoint: resting.below,
+    structuresPoint: resting.structures,
     gapHitsCanvas: reaches(resting.gap),
     belowHitsCanvas: reaches(resting.below),
   };
@@ -90,6 +101,7 @@ interface Probe {
   itemsOutsideMenu: number;
   gapPoint: Point;
   belowPoint: Point;
+  structuresPoint: Point;
   crowdedGapHitsCanvas: boolean;
   crowdedBelowHitsCanvas: boolean;
   gapHitsCanvas: boolean;
@@ -115,9 +127,9 @@ function problemsOf(probe: Probe): string[] {
     ],
     [
       !probe.belowHitsCanvas || !probe.crowdedBelowHitsCanvas,
-      "the space below the production menu does not reach the battlefield",
+      "the space below the last menu does not reach the battlefield",
     ],
-    [probe.outsideColumn > 0, "the HUD or the production menu spills out of the right column"],
+    [probe.outsideColumn > 0, "the HUD or a menu spills out of the right column"],
     [probe.columnTooLow, "the right column reaches the help toggle corner"],
     [probe.toggleCovered, "the help toggle is not topmost"],
     [probe.toggleInColumn, "the help toggle intersects the right column"],
@@ -141,7 +153,8 @@ const VIEWPORTS = [
 const RECORD_PRESS_TARGET = `(() => {
   window.__pressTarget = null;
   document.addEventListener("pointerdown", (event) => {
-    window.__pressTarget = event.target instanceof Element ? event.target.id : null;
+    const target = event.target instanceof Element ? event.target : null;
+    window.__pressTarget = target && target.closest(".ui-structures") ? "ui-structures" : target && target.id;
   }, { capture: true, once: true });
 })()`;
 
@@ -166,12 +179,15 @@ async function pressTarget(page: Cdp, point: Point): Promise<unknown> {
 async function pressProblems(page: Cdp, probe: Probe): Promise<string[]> {
   const spots: [string, Point][] = [
     ["gap between the HUD and the menu", probe.gapPoint],
-    ["space below the production menu", probe.belowPoint],
+    ["space below the last menu", probe.belowPoint],
   ];
   const problems: string[] = [];
   for (const [name, point] of spots) {
     if ((await pressTarget(page, point)) !== "game")
       problems.push(`a mouse press on the ${name} does not reach the battlefield`);
+  }
+  if ((await pressTarget(page, probe.structuresPoint)) !== "ui-structures") {
+    problems.push("a mouse press on the Structures panel falls through to the battlefield");
   }
   return problems;
 }

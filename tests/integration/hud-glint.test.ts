@@ -5,6 +5,7 @@ import { loadGameData } from "../../src/data/loader";
 import { mountBattleHud } from "../../src/game/battleHud";
 import type { HudRecord } from "../../src/game/protocol";
 import { createDefLookup } from "../../src/sim/defs";
+import { PlacementMode } from "../../src/ui/placement";
 import { installEconomy } from "../../src/sim/economy";
 import { economyTables } from "../../src/sim/economyTables";
 import { flierLookup } from "../../src/sim/fliers";
@@ -50,7 +51,13 @@ function mineAndShow(): number[] {
       },
       onSnapshot: () => () => undefined,
     },
-    { defs, faction: requireFaction(data, "meridian"), queueLimit: 5, submit: () => undefined },
+    {
+      defs,
+      faction: requireFaction(data, "meridian"),
+      queueLimit: 5,
+      submit: () => undefined,
+      placement: new PlacementMode(0),
+    },
   );
   const shown: number[] = [];
   for (let tick = 0; tick < TICKS; tick++) {
