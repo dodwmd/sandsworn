@@ -1,5 +1,7 @@
 import { writeFileSync } from "node:fs";
 import type { Cdp } from "./cdp.ts";
+import { evaluate, sendControl, sleep } from "./page.ts";
+import { readWorkerReport } from "./workerProbe.ts";
 
 export const POC_GLINT_GAIN = 100;
 export const MIN_COLOURS = 8;
@@ -7,6 +9,8 @@ const DEADLINE_MS = 90000;
 const SIM_SPEED = 4;
 const NORMAL_SPEED = 1;
 const POLL_MS = 250;
+const STALL_MS = 2000;
+const WORKER_STOPPED = "the sim worker stopped sending snapshots, so no harvester could deliver";
 
 const READ_GLINT = `document.querySelector("#ui .ui-hud-glint")?.textContent ?? null`;
 
@@ -14,11 +18,6 @@ export interface EconomyOptions {
   readonly screenshotPath?: string;
   readonly deadlineMs?: number;
 }
-
-const sleep = (ms: number): Promise<void> =>
-  new Promise((done) => {
-    setTimeout(done, ms);
-  });
 
 export function parseGlint(text: unknown): number | undefined {
   if (typeof text !== "string") return undefined;
@@ -29,13 +28,12 @@ export function parseGlint(text: unknown): number | undefined {
 export function gainProblem(
   start: number | undefined,
   latest: number | undefined,
-  deadlineMs: number,
+  elapsedMs: number,
 ): string[] {
   if (start === undefined || latest === undefined) return ["the HUD showed no readable glint"];
-  const gain = latest - start;
-  if (gain >= POC_GLINT_GAIN) return [];
+  if (latest - start >= POC_GLINT_GAIN) return [];
   return [
-    `no harvester delivered: glint went from ${String(start)} to ${String(latest)} in ${String(deadlineMs)} ms, expected a rise of at least ${String(POC_GLINT_GAIN)}`,
+    `no harvester delivered: glint went from ${String(start)} to ${String(latest)} in ${String(Math.round(elapsedMs))} ms, expected a rise of at least ${String(POC_GLINT_GAIN)}`,
   ];
 }
 
@@ -47,42 +45,28 @@ export function canvasProblem(colours: number | undefined): string[] {
   ];
 }
 
-async function evaluate(page: Cdp, expression: string, awaitPromise = false): Promise<unknown> {
-  const reply = await page.send("Runtime.evaluate", {
-    expression,
-    returnByValue: true,
-    awaitPromise,
-  });
-  return (reply.result as { value?: unknown } | undefined)?.value;
-}
-
-function setSpeed(
-  scope: { __simWorkers?: { postMessage(m: unknown): void }[] },
-  value: number,
-): void {
-  for (const worker of scope.__simWorkers ?? []) {
-    worker.postMessage({ type: "control", action: "speed", value });
-  }
-}
-
-const speedScript = (value: number): string => `(${setSpeed.toString()})(window, ${String(value)})`;
-
 async function readGlint(page: Cdp): Promise<number | undefined> {
   return parseGlint(await evaluate(page, READ_GLINT));
+}
+
+interface Wait {
+  readonly latest: number | undefined;
+  readonly elapsedMs: number;
 }
 
 async function waitForGain(
   page: Cdp,
   start: number | undefined,
   deadlineMs: number,
-): Promise<number | undefined> {
+): Promise<Wait> {
+  const began = performance.now();
   let latest = start;
-  for (let waited = 0; waited < deadlineMs; waited += POLL_MS) {
+  while (start !== undefined && performance.now() - began < deadlineMs) {
     latest = await readGlint(page);
-    if (start !== undefined && latest !== undefined && latest - start >= POC_GLINT_GAIN) break;
+    if (latest !== undefined && latest - start >= POC_GLINT_GAIN) break;
     await sleep(POLL_MS);
   }
-  return latest;
+  return { latest, elapsedMs: performance.now() - began };
 }
 
 async function countColours(
@@ -94,12 +78,11 @@ async function countColours(
   const box = canvas.getBoundingClientRect();
   const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
   const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-  const width = Math.floor(box.width / 2);
-  const surface = new OffscreenCanvas(width, box.height);
+  const surface = new OffscreenCanvas(box.width, box.height);
   const context = surface.getContext("2d");
   if (!context) return undefined;
-  context.drawImage(bitmap, box.left, box.top, width, box.height, 0, 0, width, box.height);
-  const pixels = context.getImageData(0, 0, width, box.height).data;
+  context.drawImage(bitmap, box.left, box.top, box.width, box.height, 0, 0, box.width, box.height);
+  const pixels = context.getImageData(0, 0, box.width, box.height).data;
   const seen = new Set<number>();
   for (let at = 0; at < pixels.length; at += 4) {
     seen.add(((pixels[at] >> 4) << 8) | ((pixels[at + 1] >> 4) << 4) | (pixels[at + 2] >> 4));
@@ -107,27 +90,47 @@ async function countColours(
   return seen.size;
 }
 
-async function captureBattle(page: Cdp, path: string | undefined): Promise<string> {
-  const shot = String((await page.send("Page.captureScreenshot", { format: "png" })).data);
-  if (path) writeFileSync(path, Buffer.from(shot, "base64"));
-  return shot;
+async function capture(page: Cdp): Promise<string> {
+  return String((await page.send("Page.captureScreenshot", { format: "png" })).data);
 }
 
-async function canvasColours(page: Cdp, png: string): Promise<number | undefined> {
+const setUiVisibility = (page: Cdp, value: "hidden" | ""): Promise<unknown> =>
+  evaluate(page, `document.getElementById("ui").style.visibility = ${JSON.stringify(value)}`);
+
+async function canvasColours(page: Cdp): Promise<number | undefined> {
+  await setUiVisibility(page, "hidden");
+  const png = await capture(page);
+  await setUiVisibility(page, "");
   const call = `(${countColours.toString()})(window, ${JSON.stringify(png)})`;
   const value = await evaluate(page, call, true);
   return typeof value === "number" ? value : undefined;
 }
 
+async function workerStopped(page: Cdp): Promise<boolean> {
+  const report = await readWorkerReport(page);
+  const last = report?.snapshots.at(-1);
+  return report !== undefined && last !== undefined && last.at < report.now - STALL_MS;
+}
+
+async function deliveryProblems(
+  page: Cdp,
+  wait: Wait,
+  start: number | undefined,
+): Promise<string[]> {
+  const problems = gainProblem(start, wait.latest, wait.elapsedMs);
+  if (problems.length > 0 && (await workerStopped(page))) return [WORKER_STOPPED];
+  return problems;
+}
+
 export async function economyProblems(page: Cdp, options: EconomyOptions = {}): Promise<string[]> {
-  const deadlineMs = options.deadlineMs ?? DEADLINE_MS;
   const start = await readGlint(page);
-  await evaluate(page, speedScript(SIM_SPEED));
-  const latest = await waitForGain(page, start, deadlineMs);
-  await evaluate(page, speedScript(NORMAL_SPEED));
-  const png = await captureBattle(page, options.screenshotPath);
+  await sendControl(page, { type: "control", action: "speed", value: SIM_SPEED });
+  const wait = await waitForGain(page, start, options.deadlineMs ?? DEADLINE_MS);
+  await sendControl(page, { type: "control", action: "speed", value: NORMAL_SPEED });
+  const shot = await capture(page);
+  if (options.screenshotPath) writeFileSync(options.screenshotPath, Buffer.from(shot, "base64"));
   return [
-    ...gainProblem(start, latest, deadlineMs),
-    ...canvasProblem(await canvasColours(page, png)),
+    ...(await deliveryProblems(page, wait, start)),
+    ...canvasProblem(await canvasColours(page)),
   ];
 }

@@ -131,11 +131,11 @@ async function inspect(holder: PageHolder, url: string): Promise<string[]> {
   if (screen) problems.push(screen);
   else {
     problems.push(...workerProblems(await readWorkerReport(page)));
+    problems.push(...(await hudProblems(page)));
     problems.push(
       ...(await economyProblems(page, { screenshotPath: process.env.SMOKE_ECONOMY_SCREENSHOT })),
     );
     problems.push(...(await cameraProblems(page)));
-    problems.push(...(await hudProblems(page)));
     problems.push(...(await layoutProblems(page)));
     problems.push(...(await helpProblems(page)));
     problems.push(...(await outcomeProblems(page)));
