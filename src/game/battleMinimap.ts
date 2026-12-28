@@ -1,4 +1,4 @@
-import { FACTION_PALETTE } from "../render/meshes";
+import { FACTION_PALETTE, NEUTRAL_COLOR } from "../render/meshes";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import { element, type Dispose } from "../ui/dom";
 import { renderMinimap, type Point } from "../ui/minimap";
@@ -13,10 +13,16 @@ export interface BattleMinimap {
 }
 
 const BYTE_MAX = 255;
-const OWNER_COLORS = FACTION_PALETTE.map(
-  ([r, g, b]) =>
-    [Math.round(r * BYTE_MAX), Math.round(g * BYTE_MAX), Math.round(b * BYTE_MAX)] as const,
-);
+const toByteColor = ([r, g, b]: readonly [number, number, number]): readonly [
+  number,
+  number,
+  number,
+] => [Math.round(r * BYTE_MAX), Math.round(g * BYTE_MAX), Math.round(b * BYTE_MAX)];
+const OWNER_COLORS = [...FACTION_PALETTE, NEUTRAL_COLOR].map(toByteColor);
+const NEUTRAL_SLOT = OWNER_COLORS.length - 1;
+
+const neutralToSlot = (owner: number): number =>
+  owner < 0 ? NEUTRAL_SLOT : owner % FACTION_PALETTE.length;
 
 function minimapEntities(
   snapshot: SnapshotMessage,
@@ -25,7 +31,7 @@ function minimapEntities(
   return Array.from(id, (_, row) => ({
     cellX: Math.floor(x[row]),
     cellY: Math.floor(y[row]),
-    owner: ownerFromWire(owner[row]),
+    owner: neutralToSlot(ownerFromWire(owner[row])),
   }));
 }
 

@@ -5,6 +5,7 @@ import { createRenderScene } from "../../src/render/renderScene";
 import { createRtsCamera, dragPan, stepCamera, type RtsCamera } from "../../src/render/camera";
 import { edgePanInput } from "../../src/render/cameraMath";
 import { cellAtScreen, createProjector } from "../../src/render/scenePicking";
+import { fogOrientation } from "./support/fogOrientation";
 import { worldToMinimap } from "../../src/ui/minimap";
 import { stormAlert } from "../../src/ui/alerts";
 import { schedule } from "./support/alertFixtures";
@@ -81,6 +82,18 @@ describe("north is the top of the screen", () => {
     const v = view();
     const point = screenOf(v, 40.5, 10.5);
     expect(cellAtScreen(v.scene, point, MAP)).toEqual({ x: 40, y: 10 });
+  });
+});
+
+describe("fog overlay orientation", () => {
+  it("the north-west texel sits on the north-west corner and rows run north to south", () => {
+    const { corners, invertY } = fogOrientation(view().scene);
+    expect(invertY).toBe(false);
+    const northWest = corners.find((c) => c.cell.x === 0 && c.cell.y === 0);
+    const southWest = corners.find((c) => c.cell.x === 0 && c.cell.y === 2);
+    expect(northWest?.uploadedAlpha).toBe(northWest?.expectedAlpha);
+    expect(southWest?.uploadedAlpha).toBe(southWest?.expectedAlpha);
+    expect(northWest?.expectedAlpha).not.toBe(southWest?.expectedAlpha);
   });
 });
 
