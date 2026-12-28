@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import { mountBattleHud } from "../../src/game/battleHud";
@@ -68,6 +68,13 @@ describe("battle hud", () => {
     stopAll = stop;
     send(record({ queue: [{ id: 1, producer: 2, kind: "unit", def, progress: 0, ready: false }] }));
     expect(root.querySelector(".ui-hud-queue li")?.textContent).toBe("Unknown 0%");
+  });
+
+  it("unsubscribes from the hud feed on dispose", () => {
+    const unsubscribe = vi.fn();
+    const stop = mountBattleHud(document.createElement("div"), { onHud: () => unsubscribe }, data);
+    stop();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
   it("removes the panel and stops listening on dispose", () => {

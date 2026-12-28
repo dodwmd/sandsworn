@@ -51,6 +51,11 @@ describe("hud panel", () => {
     expect(root.querySelector(".ui-power")?.classList.contains("ui-low-power")).toBe(false);
   });
 
+  it("is not low when power used equals power produced", () => {
+    panel.update(view({ powerUsed: 100, powerProduced: 100 }));
+    expect(text(".ui-power")).toBe("Power 100 / 100");
+  });
+
   it("lists the queue with progress and ready state", () => {
     panel.update(
       view({
