@@ -1,18 +1,25 @@
 import type { GameData } from "./gameData";
-import type { FactionDef, StartingUnit, StartingUnitRole, UnitDef } from "./schema";
+import type { FactionDef, StartingUnit, UnitDef } from "./schema";
 
 const ROLE_CLASS = { harvester: "harvester", trooper: "infantry" } as const;
 
-function unitsOf(data: GameData, faction: FactionDef): UnitDef[] {
-  return faction.units.flatMap((id) => data.units.get(id) ?? []);
+export interface UnitLookup<T> {
+  get(id: string): T | undefined;
+  def(item: T): UnitDef;
 }
 
-function unitForRole(
-  data: GameData,
+export function resolveStartingUnitWith<T>(
+  lookup: UnitLookup<T>,
   faction: FactionDef,
-  role: StartingUnitRole,
-): UnitDef | undefined {
-  return unitsOf(data, faction).find((unit) => unit.class === ROLE_CLASS[role]);
+  entry: StartingUnit,
+): T | undefined {
+  const fielded = faction.units
+    .map((id) => lookup.get(id))
+    .filter((item): item is T => item !== undefined);
+  if ("role" in entry) {
+    return fielded.find((item) => lookup.def(item).class === ROLE_CLASS[entry.role]);
+  }
+  return fielded.find((item) => lookup.def(item).id === entry.unit);
 }
 
 export function resolveStartingUnit(
@@ -20,6 +27,6 @@ export function resolveStartingUnit(
   faction: FactionDef,
   entry: StartingUnit,
 ): UnitDef | undefined {
-  if ("role" in entry) return unitForRole(data, faction, entry.role);
-  return unitsOf(data, faction).find((unit) => unit.id === entry.unit);
+  const lookup = { get: (id: string) => data.units.get(id), def: (unit: UnitDef) => unit };
+  return resolveStartingUnitWith(lookup, faction, entry);
 }

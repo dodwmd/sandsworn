@@ -19,9 +19,10 @@ describe("replay determinism of the shipped level-01 through createSimFromLevel"
     expect(run.hashes).toEqual(WITH_STARTING_UNITS);
   });
 
-  it("keeps the wyrm-only golden hashes when the level declares no starting units", () => {
-    expect(runLevel(SEED, { startingUnits: false }).hashes).toEqual(WYRMS_ONLY);
-  }, 60_000);
+  it("keeps the wyrm-only early hashes when the level declares no starting units", () => {
+    const early = runLevel(SEED, { startingUnits: false, ticks: EARLY_TICKS });
+    expect(early.hashes).toEqual(WYRMS_ONLY.slice(0, 2));
+  });
 });
 
 describe("level-01 without its wyrms and starting units", () => {

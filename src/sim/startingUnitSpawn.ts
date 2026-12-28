@@ -1,18 +1,18 @@
 import type { LevelDef, StartingUnit } from "../data/schema";
-import { resolveStartingUnit } from "../data/startingUnits";
-import { EntityKind, type UnitEntry } from "./defs";
+import { resolveStartingUnitWith, type UnitLookup } from "../data/startingUnits";
+import { EntityKind, type DefSource, type UnitEntry } from "./defs";
 import { fromInt } from "./fixed";
 import { findNearestFree } from "./nearestFree";
 import { occupiedTiles } from "./occupancy";
 import { unitHp } from "./production-math";
 import { spawnEntity, type World } from "./world";
-import type { DefSource } from "./wyrmSpawn";
 import type { YardSite } from "./yardSite";
 
 const SEATS = ["player", "enemy"] as const;
 
-interface Spawner extends DefSource {
+interface Spawner {
   readonly world: World;
+  readonly lookup: UnitLookup<UnitEntry>;
   readonly occupied: Set<number>;
 }
 
@@ -57,8 +57,7 @@ function spawnOne(spawner: Spawner, site: YardSite, unit: UnitEntry): void {
 
 function spawnEntries(spawner: Spawner, site: YardSite, entries: readonly StartingUnit[]): void {
   for (const entry of entries) {
-    const resolved = resolveStartingUnit(spawner.data, site.faction, entry);
-    const unit = resolved && spawner.defs.unit(resolved.id);
+    const unit = resolveStartingUnitWith(spawner.lookup, site.faction, entry);
     if (!unit) {
       const named = "role" in entry ? `role '${entry.role}'` : `unit '${entry.unit}'`;
       throw new Error(`faction '${site.faction.id}' cannot field starting ${named}`);
@@ -73,7 +72,11 @@ export function spawnStartingUnits(
   level: LevelDef,
   sites: readonly YardSite[],
 ): void {
-  const spawner = { ...source, world, occupied: occupiedTiles(world, source.defs) };
+  const lookup = {
+    get: (id: string) => source.defs.unit(id),
+    def: (entry: UnitEntry) => entry.def,
+  };
+  const spawner = { lookup, world, occupied: occupiedTiles(world, source.defs) };
   sites.forEach((site, index) => {
     spawnEntries(spawner, site, level.startingUnits[SEATS[index]]);
   });

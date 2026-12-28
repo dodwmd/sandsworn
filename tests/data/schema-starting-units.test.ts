@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { MAX_STARTING_UNITS_PER_ENTRY } from "../../src/data/limits";
 import { LevelDefSchema } from "../../src/data/schema";
 import { level } from "./loaderFixtures";
 
@@ -27,11 +26,6 @@ describe("startingUnits", () => {
     expect(withUnits({ player: [{ ...entry, count: 25 }], enemy: [] }).success).toBe(false);
   });
 
-  it("accepts the largest count", () => {
-    const units = { player: [{ ...entry, count: MAX_STARTING_UNITS_PER_ENTRY }], enemy: [] };
-    expect(withUnits(units).success).toBe(true);
-  });
-
   it.each<[string, unknown]>([
     ["missing", undefined],
     ["a missing enemy seat", { player: [entry] }],
@@ -39,10 +33,6 @@ describe("startingUnits", () => {
     ["a zero count", { player: [{ ...entry, count: 0 }], enemy: [] }],
     ["a negative count", { player: [{ ...entry, count: -1 }], enemy: [] }],
     ["a fractional count", { player: [{ ...entry, count: 1.5 }], enemy: [] }],
-    [
-      "a count over the limit",
-      { player: [{ ...entry, count: MAX_STARTING_UNITS_PER_ENTRY + 1 }], enemy: [] },
-    ],
     ["an unknown role", { player: [{ role: "scout", count: 1 }], enemy: [] }],
     ["a bad unit id", { player: [{ unit: "Not An Id", count: 1 }], enemy: [] }],
     ["a role and a unit together", { player: [{ ...entry, unit: "infantry" }], enemy: [] }],

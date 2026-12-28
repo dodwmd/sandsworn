@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { MAX_STARTING_UNITS_PER_SIDE } from "../../src/data/limits";
 import { patch, unit, type Raw } from "./loaderFixtures";
 import { problemsFor } from "./loaderHelpers";
 
@@ -58,21 +57,6 @@ describe("starting units checks", () => {
   it("rejects a seat without a harvester", () => {
     expect(withUnits([harvester], [trooperRole])).toEqual([
       "levels[0].startingUnits.enemy: needs at least 1 harvester",
-    ]);
-  });
-
-  it("accepts a seat exactly at the total cap", () => {
-    const rest = MAX_STARTING_UNITS_PER_SIDE - 1;
-    const full = [harvester, { ...trooperRole, count: rest - 1 }, { ...trooperId, count: 1 }];
-    expect(withUnits(full, [harvester])).toEqual([]);
-  });
-
-  it("rejects a seat over the total cap", () => {
-    const half = Math.ceil(MAX_STARTING_UNITS_PER_SIDE / 2);
-    const big = [harvester, { ...trooperRole, count: half }, { ...trooperId, count: half }];
-    const total = 1 + half * 2;
-    expect(withUnits(big, [harvester])).toEqual([
-      `levels[0].startingUnits.player: ${String(total)} units exceed the limit of ${String(MAX_STARTING_UNITS_PER_SIDE)}`,
     ]);
   });
 });

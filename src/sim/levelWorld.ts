@@ -1,11 +1,11 @@
 import type { GameData } from "../data/loader";
 import { resolveEnemyFaction } from "../data/enemyPlan";
 import type { FactionDef, LevelDef } from "../data/schema";
-import { createDefLookup, type DefLookup } from "./defs";
+import { createDefLookup, type DefLookup, type DefSource } from "./defs";
 import { canPlaceSlab } from "./placement";
 import { spawnStartingUnits } from "./startingUnitSpawn";
 import { trySpawnStructure } from "./structureSpawn";
-import { spawnLevelWyrms, type DefSource } from "./wyrmSpawn";
+import { spawnLevelWyrms } from "./wyrmSpawn";
 import { createWorld, type Player, type World } from "./world";
 import type { YardSite } from "./yardSite";
 

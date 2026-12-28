@@ -4,7 +4,7 @@ Manual and Playwright MCP steps for the control scheme (spec US6, quickstart sce
 
 ## Preamble
 
-`src/main.ts` mounts the screens, engine, scene and render loop through `src/game/bootstrap.ts`. Camera input is attached by `createGameScene` in `src/render/scene.ts` via `bindCameraInput`. Level-01 starts each side with 2 harvesters and 4 troopers beside the yard (issue #224), so units can be selected and ordered in `make run`; no production UI is mounted yet. The smoke checks that the box, a right click that may carry a real order, X and the minimap click raise no error. Selection, orders, stop and minimap click are mounted by `mountBattleControls` in `src/game/battleControls.ts`, started from `startBattleView`; orders reach the worker through `SimClient.submit` and `flush`.
+`src/main.ts` mounts the screens, engine, scene and render loop through `src/game/bootstrap.ts`. Camera input is attached by `createGameScene` in `src/render/scene.ts` via `bindCameraInput`. Level-01 starts each side with 2 harvesters and 4 troopers beside the yard (issue #224), so units can be selected and ordered in `make run`; no production UI is mounted yet. The smoke checks that the box, a right click, X and the minimap click raise no error. Selection, orders, stop and minimap click are mounted by `mountBattleControls` in `src/game/battleControls.ts`, started from `startBattleView`; orders reach the worker through `SimClient.submit` and `flush`.
 
 1. Run `make run`. The dev server listens on `http://127.0.0.1:5173/` (override with `HOST` and `PORT`).
 2. Open that URL, choose a house, and start the battle from the briefing.

@@ -1,6 +1,6 @@
 import type { GameData } from "../data/loader";
 import type { LevelDef } from "../data/schema";
-import { EntityKind, type DefLookup, type UnitEntry } from "./defs";
+import { EntityKind, type DefLookup, type DefSource, type UnitEntry } from "./defs";
 import { fromInt } from "./fixed";
 import { Rng } from "./rng";
 import { spawnEntity, type World } from "./world";
@@ -8,11 +8,6 @@ import { spawnEntity, type World } from "./world";
 type Wyrms = LevelDef["wyrms"];
 
 type Point = Wyrms["spawn"][number];
-
-export interface DefSource {
-  readonly data: GameData;
-  readonly defs: DefLookup;
-}
 
 const WYRM_OWNER = -1;
 
