@@ -78,7 +78,7 @@ describe("starting units checks", () => {
 });
 
 describe("starting units checks per seat house", () => {
-  const withEnemyFaction = (faction: string, houses: Raw[] = []) =>
+  const withEnemyFaction = (faction: string, houses: Raw[] = []): string[] =>
     problemsFor((d) => {
       houses.forEach((change, index) => {
         patch(d.factions, index, change);

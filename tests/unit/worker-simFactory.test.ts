@@ -64,14 +64,8 @@ describe("createSimFromInit", () => {
     });
     const snap = sim.snapshot();
     expect(Array.from(snap.alive)).toEqual(Array(16).fill(1));
-    expect(Array.from(snap.owner)).toEqual([
-      0,
-      1,
-      ...Array(6).fill(0),
-      ...Array(6).fill(1),
-      -1,
-      -1,
-    ]);
+    const owners: number[] = [0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, -1, -1];
+    expect(Array.from(snap.owner)).toEqual(owners);
     expect(Array.from(snap.x).slice(0, 2)).toEqual([14 * ONE, 82 * ONE]);
     expect(Array.from(snap.y).slice(0, 2)).toEqual([80 * ONE, 14 * ONE]);
   });
