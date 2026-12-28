@@ -1,0 +1,69 @@
+import type { AiSnapshot, OwnedStructure, OwnedUnit, Point } from "../ai/types";
+import { HIDDEN } from "../shared/fogState";
+import { EntityKind } from "./defs";
+import { placementFor, productionOf } from "./enemyAiProduction";
+import type { AiView } from "./enemyAiView";
+import { toInt } from "./fixed";
+import { NOT_CARRIED } from "./liftCargo";
+import { Order } from "./orderState";
+import { playerOf } from "./production-context";
+import type { World } from "./world";
+
+function tileOf(world: World, id: number): Point {
+  return { x: toInt(world.store.x[id]), y: toInt(world.store.y[id]) };
+}
+
+function structuresOf(
+  { world, defs }: AiView,
+  isWanted: (owner: number) => boolean,
+): OwnedStructure[] {
+  const { store } = world;
+  return [...store.alive()].flatMap((id) => {
+    const def = defs.structureAt(store.def[id]);
+    const wanted = store.kind[id] === EntityKind.structure && isWanted(store.owner[id]);
+    return wanted && def ? [{ id, defId: def.id, ...tileOf(world, id) }] : [];
+  });
+}
+
+function unitsOf({ world, defs }: AiView, player: number): OwnedUnit[] {
+  const { store } = world;
+  return [...store.alive()].flatMap((id) => {
+    const def = defs.unitAt(store.def[id]);
+    const own = store.kind[id] === EntityKind.unit && store.owner[id] === player;
+    if (!own || !def || store.carriedBy[id] !== NOT_CARRIED) return [];
+    const activity = store.order[id] === Order.Idle ? "idle" : "busy";
+    return [{ id, defId: def.id, ...tileOf(world, id), activity }];
+  });
+}
+
+function glintSitesOf({ fog, glintFields }: AiView, player: number): Point[] {
+  return glintFields.filter((site) => fog?.stateAt(player, site.x, site.y) !== HIDDEN);
+}
+
+function enemyStructuresOf(view: AiView, player: number): AiSnapshot["visibleEnemyStructures"] {
+  const { fog } = view;
+  return structuresOf(view, (owner) => owner >= 0 && owner !== player).filter(
+    (site) => fog?.isVisible(player, site.x, site.y) ?? true,
+  );
+}
+
+export function buildAiSnapshot(view: AiView, player: number): AiSnapshot {
+  const { world, defs } = view;
+  const structures = structuresOf(view, (owner) => owner === player);
+  const production = productionOf(world, defs, player);
+  const near = structures.at(0) ?? { x: 0, y: 0 };
+  const placement = placementFor(view, player, near);
+  const seat = playerOf(world, player);
+  if (!seat) throw new RangeError(`unknown player ${String(player)}`);
+  return {
+    player,
+    supplies: seat.supplies,
+    structures,
+    units: unitsOf(view, player),
+    ...production,
+    placementSites: placement.sites,
+    unplaceableStructures: placement.unplaceable,
+    glintSites: glintSitesOf(view, player),
+    visibleEnemyStructures: enemyStructuresOf(view, player),
+  };
+}
