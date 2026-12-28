@@ -38,24 +38,11 @@ function totalGlint(sim: Sim): number {
   return sim.world.grid.glints.reduce((sum, amount) => sum + amount, 0);
 }
 
-// createLevelWorld does not apply glintFields amounts yet (#254), and installGameSystems does not install the economy yet (#164)
-function seedField(sim: Sim): void {
-  const [field] = level.glintFields;
-  const side = 2 * field.radius + 1;
-  const perTile = Math.floor(field.amount / (side * side));
-  for (let dy = -field.radius; dy <= field.radius; dy++) {
-    for (let dx = -field.radius; dx <= field.radius; dx++) {
-      sim.world.grid.setGlint(field.x + dx, field.y + dy, perTile);
-    }
-  }
-}
-
 function scene(harvesters: number): Scene {
   const sim = createSimFromLevel(
     { type: "init", level: level.id, factions: ["meridian", "tessarine"], seed: 42 },
     level,
   );
-  seedField(sim);
   installEconomy(sim, economyTables(data, defs), {
     footprints: footprintTable(data, defs),
     isFlier: flierLookup(defs),

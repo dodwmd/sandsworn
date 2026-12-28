@@ -3,9 +3,9 @@ import { runLevel } from "./support/level01ReplayScenario";
 
 const SEED = 42;
 const EARLY_TICKS = 100;
-const WITH_STARTING_UNITS = ["0b5a39cf", "d66ab64b", "08f4850a", "65e99ea1"];
-const WYRMS_ONLY = ["b64af957", "1a61eb63", "c0d5d02b", "1234cfb4"];
-const BARE_LEVEL = ["867cf39c", "65dd13db", "8a9b25b9", "bd2e34fc"];
+const WITH_STARTING_UNITS = ["a5311c2a", "19e741b2", "ddef6883", "9698b4ac"];
+const WYRMS_ONLY = ["647287f2", "8f98d7aa"];
+const BARE_LEVEL = ["ea539a65", "02b2b1ae", "f4d06d14", "c12b71fd"];
 
 describe("replay determinism of the shipped level-01 through createSimFromLevel", () => {
   const run = runLevel(SEED);
@@ -21,7 +21,7 @@ describe("replay determinism of the shipped level-01 through createSimFromLevel"
 
   it("keeps the wyrm-only early hashes when the level declares no starting units", () => {
     const early = runLevel(SEED, { startingUnits: false, ticks: EARLY_TICKS });
-    expect(early.hashes).toEqual(WYRMS_ONLY.slice(0, 2));
+    expect(early.hashes).toEqual(WYRMS_ONLY);
   });
 });
 
