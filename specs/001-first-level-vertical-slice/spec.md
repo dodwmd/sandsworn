@@ -166,6 +166,7 @@ Unexplored areas are hidden, and explored areas outside unit vision are dimmed (
 
 1. **Given** a new battle, **When** it starts, **Then** only tiles near the player's units and structures are visible.
 2. **Given** a unit that explored a region and left, **When** the player looks there, **Then** terrain is shown dimmed and enemy units there are not shown.
+3. **Given** a sandwyrm outside the sight of every unit and structure the player owns, **When** the player's view is built, **Then** the wyrm is absent from it, and it appears only while inside that sight. Fliers see further than any other unit the player can build.
 
 ---
 
