@@ -35,7 +35,7 @@ function expectBeatRendered(): void {
 }
 
 function debriefActions(): DebriefActions {
-  return { onContinue: vi.fn(), onRetry: vi.fn() };
+  return { onContinue: vi.fn(), onRetry: vi.fn(), onQuit: vi.fn() };
 }
 
 function buttonLabels(): string[] {
@@ -81,49 +81,53 @@ describe("briefing and debrief", () => {
     expect(onContinue).toHaveBeenCalledOnce();
   });
 
-  it("win debrief shows the outcome and only Continue", () => {
+  it("win debrief shows the outcome with Continue and Play again", () => {
     const actions = debriefActions();
     showDebrief(root, beat, "victory", actions);
     expect(root.querySelector(".ui-outcome")?.textContent).toBe("Victory");
     expectBeatRendered();
-    expect(buttonLabels()).toEqual(["Continue"]);
+    expect(buttonLabels()).toEqual(["Continue", "Play again"]);
     clickButton();
     expect(actions.onContinue).toHaveBeenCalledOnce();
     expect(actions.onRetry).not.toHaveBeenCalled();
+    clickButton(1);
+    expect(actions.onRetry).toHaveBeenCalledOnce();
+    expect(actions.onQuit).not.toHaveBeenCalled();
   });
 
-  it("lose debrief offers Continue and Retry", () => {
+  it("lose debrief offers Retry and Quit to title", () => {
     showDebrief(root, beat, "defeat", debriefActions());
     expect(root.querySelector(".ui-outcome")?.textContent).toBe("Defeat");
     expectBeatRendered();
-    expect(buttonLabels()).toEqual(["Continue", "Retry"]);
+    expect(buttonLabels()).toEqual(["Retry", "Quit to title"]);
   });
 
   it("each lose button fires only its own callback once", () => {
     const actions = debriefActions();
     showDebrief(root, beat, "defeat", actions);
     clickButton(1);
-    expect(actions.onRetry).toHaveBeenCalledOnce();
-    expect(actions.onContinue).not.toHaveBeenCalled();
+    expect(actions.onQuit).toHaveBeenCalledOnce();
+    expect(actions.onRetry).not.toHaveBeenCalled();
     clickButton(0);
-    expect(actions.onContinue).toHaveBeenCalledOnce();
     expect(actions.onRetry).toHaveBeenCalledOnce();
+    expect(actions.onQuit).toHaveBeenCalledOnce();
+    expect(actions.onContinue).not.toHaveBeenCalled();
   });
 
-  it("debrief focuses Continue on mount", () => {
+  it("debrief focuses its first button on mount", () => {
     showDebrief(root, beat, "defeat", debriefActions());
     expect(document.activeElement).toBe(root.querySelector("button"));
-    expect(document.activeElement?.textContent).toBe("Continue");
+    expect(document.activeElement?.textContent).toBe("Retry");
   });
 
   it("dismissed debrief no longer fires callbacks", () => {
     const actions = debriefActions();
     const dispose = showDebrief(root, beat, "defeat", actions);
-    const [continueButton, retryButton] = root.querySelectorAll("button");
+    const [retryButton, quitButton] = root.querySelectorAll("button");
     dispose();
-    continueButton.click();
     retryButton.click();
-    expect(actions.onContinue).not.toHaveBeenCalled();
+    quitButton.click();
+    expect(actions.onQuit).not.toHaveBeenCalled();
     expect(actions.onRetry).not.toHaveBeenCalled();
   });
 

@@ -31,7 +31,10 @@ export function showBriefing(root: HTMLElement, beat: StoryBeat, onContinue: () 
 export interface DebriefActions {
   onContinue: () => void;
   onRetry: () => void;
+  onQuit: () => void;
 }
+
+const RETRY_LABELS: Record<Outcome, string> = { victory: "Play again", defeat: "Retry" };
 
 export function showDebrief(
   root: HTMLElement,
@@ -41,11 +44,13 @@ export function showDebrief(
 ): Dispose {
   const listeners = new AbortController();
   const screen = beatScreen(beat, OUTCOME_LABELS[outcome]);
-  const continueButton = button("Continue", actions.onContinue, listeners.signal);
-  screen.append(continueButton);
-  if (outcome === "defeat") screen.append(button("Retry", actions.onRetry, listeners.signal));
+  const choices =
+    outcome === "victory" ? [button("Continue", actions.onContinue, listeners.signal)] : [];
+  choices.push(button(RETRY_LABELS[outcome], actions.onRetry, listeners.signal));
+  if (outcome === "defeat") choices.push(button("Quit to title", actions.onQuit, listeners.signal));
+  screen.append(...choices);
   const dismiss = mount(root, screen);
-  continueButton.focus();
+  choices[0].focus();
   return () => {
     listeners.abort();
     dismiss();

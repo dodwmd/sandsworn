@@ -19,6 +19,7 @@ const harness = engineHarness();
 function hostWith(
   onError = vi.fn(),
   root = document.createElement("div"),
+  onOutcome = vi.fn(),
 ): {
   host: ReturnType<typeof createBattleHost>;
   workers: ReturnType<typeof transportFactory>;
@@ -32,6 +33,7 @@ function hostWith(
     data,
     createTransport: () => workers.create(),
     onError,
+    onOutcome,
   });
   return { host, workers, onError };
 }
@@ -114,6 +116,30 @@ describe("createBattleHost", () => {
     expect(harness.engine.scenes).toHaveLength(0);
     expect(harness.stopLoop).toHaveBeenCalledTimes(1);
     expect(workers.created[0].closed).toBe(1);
+  });
+
+  it("reports the local player's victory once and ignores the other side", () => {
+    const onOutcome = vi.fn();
+    const { host, workers } = hostWith(vi.fn(), document.createElement("div"), onOutcome);
+    host.start("level-01", "meridian");
+    const base = snapshotOfRows(1, []);
+    workers.created[0].deliver({ ...base, events: [{ type: "defeat", player: 1 }] });
+    expect(onOutcome).not.toHaveBeenCalled();
+    workers.created[0].deliver({ ...base, tick: 2, events: [{ type: "victory", player: 0 }] });
+    workers.created[0].deliver({ ...base, tick: 3, events: [{ type: "victory", player: 0 }] });
+    expect(onOutcome).toHaveBeenCalledExactlyOnceWith("victory");
+  });
+
+  it("stops watching for an outcome once the battle ends", () => {
+    const onOutcome = vi.fn();
+    const { host, workers } = hostWith(vi.fn(), document.createElement("div"), onOutcome);
+    host.start("level-01", "meridian");
+    host.end();
+    workers.created[0].deliver({
+      ...snapshotOfRows(1, []),
+      events: [{ type: "defeat", player: 0 }],
+    });
+    expect(onOutcome).not.toHaveBeenCalled();
   });
 
   it("opens the camera on the level's player start", () => {
@@ -212,6 +238,7 @@ describe("createBattleHost", () => {
       data: { ...data, levels: new Map([["level-01", fixedEnemy]]) },
       createTransport: () => workers.create(),
       onError: vi.fn(),
+      onOutcome: vi.fn(),
     });
     expect(() => {
       host.start("level-01", "no-such-house");
@@ -234,6 +261,7 @@ describe("createBattleHost", () => {
         return transport;
       },
       onError: vi.fn(),
+      onOutcome: vi.fn(),
     });
     expect(() => {
       host.start("level-01", "meridian");
