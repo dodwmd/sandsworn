@@ -42,7 +42,8 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
   };
   try {
     const { engine, canvas, onError } = env;
-    stopView = startBattleView(engine, canvas, levelTerrain(level.map), {
+    stopView = startBattleView(engine, canvas, levelTerrain(level), {
+      focus: level.playerStart,
       onFrameError: onError,
       snapshots: client,
       shapeOf: createShapeResolver(env.data),
