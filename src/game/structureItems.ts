@@ -1,4 +1,4 @@
-import type { FactionDef, StructureDef } from "../data/schema";
+import type { StructureDef } from "../data/schema";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import { EntityKind } from "../sim/defs";
 import type { ProductionItemView } from "../ui/productionMenu";

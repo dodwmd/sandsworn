@@ -48,7 +48,8 @@ export function createPlacementControl(deps: PlacementControlDeps): PlacementCon
     const { pointer } = watch;
     const cell = pointer && deps.cellAt(pointer);
     const tick = deps.view()?.snapshot.tick;
-    const key = `${cell ? `${String(cell.x)},${String(cell.y)}` : "off"}@${String(tick)}`;
+    const where = cell ? `${String(cell.x)},${String(cell.y)}` : "off";
+    const key = `${where}@${String(tick)}`;
     if (!pointer || key === watch.key) return;
     watch.key = key;
     const area = areaNow();
