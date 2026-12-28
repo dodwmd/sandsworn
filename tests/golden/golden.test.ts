@@ -128,9 +128,10 @@ describe("golden-update.sh", () => {
       "git",
       `case "$1" in status) echo '${status}';; show) cat '${dir}/old.json';; *) echo "git $*";; esac`,
     );
+    writeFileSync(join(dir, "tests", "golden", "hashes.json"), JSON.stringify(OLD));
     stub(
       "pnpm",
-      `echo "$GOLDEN_UPDATE $*" >> '${dir}/pnpm.log'; cp '${dir}/new.json' tests/golden/hashes.json`,
+      `cp tests/golden/hashes.json '${dir}/entry.json'; echo "$GOLDEN_UPDATE $*" >> '${dir}/pnpm.log'; cp '${dir}/new.json' tests/golden/hashes.json`,
     );
     return script;
   }
@@ -159,6 +160,7 @@ describe("golden-update.sh", () => {
     expect(readFileSync(join(dir, "pnpm.log"), "utf8")).toBe(
       "1 exec vitest run --no-file-parallelism tests/pinned.test.ts\n",
     );
+    expect(readFileSync(join(dir, "entry.json"), "utf8").trim()).toBe("{}");
     expect(result.stdout).toContain("changed alpha");
     expect(result.stdout).toContain("added fresh");
     expect(result.stdout).toContain("removed gone");
