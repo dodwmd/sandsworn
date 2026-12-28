@@ -4,6 +4,7 @@ import { loadGameData } from "../../src/data/loader";
 import { defsInIndexOrder, EntityKind } from "../../src/sim/defs";
 import { createBattleHost } from "../../src/game/battleHost";
 import { rawGameContent } from "../../src/data/content";
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { translationOf } from "./support/entityLayerHarness";
 import { snapshotOfRows } from "./support/snapshotFixtures";
@@ -55,6 +56,15 @@ describe("createBattleHost", () => {
     expect(harness.engine.scenes).toHaveLength(0);
     expect(harness.stopLoop).toHaveBeenCalledTimes(1);
     expect(workers.created[0].closed).toBe(1);
+  });
+
+  it("opens the camera on the level's player start", () => {
+    const { host } = hostWith();
+    host.start("level-01", "meridian");
+    const camera = harness.engine.scenes[0].activeCamera;
+    const start = data.levels.get("level-01")?.playerStart;
+    if (!(camera instanceof ArcRotateCamera) || !start) throw new Error("no camera or start");
+    expect([camera.target.x, camera.target.z]).toEqual([start.x + 0.5, start.y + 0.5]);
   });
 
   it("rejects an unknown level without a scene or a worker", () => {

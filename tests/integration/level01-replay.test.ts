@@ -3,9 +3,9 @@ import { runLevel } from "./support/level01ReplayScenario";
 
 const SEED = 42;
 const EARLY_TICKS = 100;
-const WITH_STARTING_UNITS = ["fb8cb01f", "e1623551", "3db498dd", "d26b70d2"];
-const WYRMS_ONLY = ["6f71bbe7", "6915b351", "68c615a5", "0aac9e22"];
-const BARE_LEVEL = ["c85d78cc", "24af4579", "680f32da", "80e2fd53"];
+const WITH_STARTING_UNITS = ["83ba25df", "f9368471", "8518d23d", "1df99842"];
+const WYRMS_ONLY = ["3118e727", "61b1a271", "7f693485", "1e064492"];
+const BARE_LEVEL = ["7f827f1c", "5fe81c19", "1b953bca", "df75acd3"];
 
 describe("replay determinism of the shipped level-01 through createSimFromLevel", () => {
   const run = runLevel(SEED);

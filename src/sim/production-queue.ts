@@ -5,7 +5,7 @@ import type { ProductionContext } from "./production-context";
 import { credit, modifierOf, scaled, totalProgress, unitHp } from "./production-math";
 import { isLiveItem } from "./production-sweep";
 import { STRUCTURE_QUEUE, type QueueItem } from "./production-state";
-import type { Player } from "./world";
+import type { Player, World } from "./world";
 
 type Verdict = RejectReason | null;
 
@@ -48,10 +48,10 @@ function enqueue(ctx: ProductionContext, item: Omit<QueueItem, "id">): void {
   production.items.push({ ...item, id: production.nextItemId++ });
 }
 
-function committedSupplies(ctx: ProductionContext, player: number): number {
+export function committedSupplies(world: World, player: number): number {
   let owed = 0;
-  for (const item of ctx.world.production.items) {
-    if (item.player === player && isLiveItem(ctx.world, item)) owed += item.cost - item.spent;
+  for (const item of world.production.items) {
+    if (item.player === player && isLiveItem(world, item)) owed += item.cost - item.spent;
   }
   return owed;
 }
@@ -63,7 +63,7 @@ function admission(
   cost: number,
 ): Verdict {
   if (queueLength(ctx, producerId, player.id) >= ctx.rules.queueLimit) return "queueFull";
-  const available = player.supplies - committedSupplies(ctx, player.id);
+  const available = player.supplies - committedSupplies(ctx.world, player.id);
   return available < cost ? "notEnoughSupplies" : null;
 }
 
