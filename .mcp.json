@@ -3,20 +3,23 @@
     "context7": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@upstash/context7-mcp"],
+      "args": ["-y", "@upstash/context7-mcp@4.9.20"],
       "env": {}
     },
     "playwright": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest"],
+      "args": ["-y", "@playwright/mcp@0.0.88"],
       "env": {}
     },
     "blender": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["blender-mcp"],
-      "env": {}
+      "args": ["mcp-for-blender@2.7.0"],
+      "env": {
+        "BLENDER_MCP_DISABLE_TELEMETRY": "true",
+        "BLENDERMCP_NO_UPDATE_CHECK": "1"
+      }
     }
   }
 }
