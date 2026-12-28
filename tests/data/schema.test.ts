@@ -75,6 +75,10 @@ const level = {
   playerStart: { x: 0, y: 0 },
   startingSupplies: 500,
   startingSlabs: [{ x: 1, y: 0, w: 1, h: 1 }],
+  startingUnits: {
+    player: [{ role: "harvester", count: 1 }],
+    enemy: [{ unit: "scout", count: 2 }],
+  },
   storms: [
     {
       warnTicks: 100,

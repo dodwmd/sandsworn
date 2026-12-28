@@ -22,6 +22,18 @@ async function frameHash(page: Cdp): Promise<string> {
   return createHash("sha256").update(String(shot.data)).digest("hex");
 }
 
+const SETTLE_TRIES = 20;
+
+async function settledFrameHash(page: Cdp): Promise<string | undefined> {
+  let previous = await frameHash(page);
+  for (let tries = 0; tries < SETTLE_TRIES; tries++) {
+    const current = await frameHash(page);
+    if (current === previous) return current;
+    previous = current;
+  }
+  return undefined;
+}
+
 async function holdKey(page: Cdp, code: string, key: string, keyCode: number): Promise<void> {
   const base = { code, key, windowsVirtualKeyCode: keyCode };
   await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...base });
@@ -65,7 +77,9 @@ async function mouseButton(page: Cdp, type: string, at: Point): Promise<void> {
   });
 }
 
-async function minimapProblems(page: Cdp, before: string): Promise<string[]> {
+async function minimapProblems(page: Cdp): Promise<string[]> {
+  const before = await settledFrameHash(page);
+  if (before === undefined) return ["the view never settled before the minimap click"];
   const at = await minimapPoint(page);
   if (!at) return ["the battle view mounted no minimap"];
   await mouseButton(page, "mousePressed", at);
@@ -108,7 +122,7 @@ async function rightClick(page: Cdp, at: Point): Promise<void> {
   await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...base, buttons: 0 });
 }
 
-async function idleOrderProblems(page: Cdp): Promise<string[]> {
+async function orderProblems(page: Cdp): Promise<string[]> {
   await rightClick(page, ORDER_AT);
   await holdKey(page, "KeyX", "x", 88);
   await sleep(SETTLE_MS);
@@ -131,7 +145,7 @@ export async function cameraProblems(page: Cdp): Promise<string[]> {
   const zoomed = await frameHash(page);
   if (zoomed === panned) problems.push("mouse wheel did not change the canvas");
   problems.push(...(await selectionBoxProblems(page)));
-  problems.push(...(await idleOrderProblems(page)));
-  problems.push(...(await minimapProblems(page, await frameHash(page))));
+  problems.push(...(await orderProblems(page)));
+  problems.push(...(await minimapProblems(page)));
   return problems;
 }
