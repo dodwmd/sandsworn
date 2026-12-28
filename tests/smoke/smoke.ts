@@ -153,10 +153,12 @@ const note = (line: string): void => {
 };
 
 async function run(): Promise<string[]> {
-  const site = await serve(resolve(import.meta.dirname, "../../dist"));
+  const root = process.env.SMOKE_SITE_DIR ?? resolve(import.meta.dirname, "../../dist");
+  const site = await serve(root);
   sites.push(site);
+  const url = `${site.url}${process.env.SMOKE_SITE_PATH ?? ""}`;
   try {
-    return await runCapturingFailure((holder) => inspect(holder, site.url), {
+    return await runCapturingFailure((holder) => inspect(holder, url), {
       path: process.env.SMOKE_SCREENSHOT,
       log: note,
       interrupted: () => interruptedWith !== undefined,
