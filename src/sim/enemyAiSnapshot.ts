@@ -4,6 +4,7 @@ import { EntityKind } from "./defs";
 import { placementFor, productionOf } from "./enemyAiProduction";
 import type { AiView } from "./enemyAiView";
 import { toInt } from "./fixed";
+import { NOT_CARRIED } from "./liftCargo";
 import { Order } from "./orderState";
 import { playerOf } from "./production-context";
 import type { World } from "./world";
@@ -28,7 +29,8 @@ function unitsOf({ world, defs }: AiView, player: number): OwnedUnit[] {
   const { store } = world;
   return [...store.alive()].flatMap((id) => {
     const def = defs.unitAt(store.def[id]);
-    if (store.kind[id] !== EntityKind.unit || store.owner[id] !== player || !def) return [];
+    const own = store.kind[id] === EntityKind.unit && store.owner[id] === player;
+    if (!own || !def || store.carriedBy[id] !== NOT_CARRIED) return [];
     const activity = store.order[id] === Order.Idle ? "idle" : "busy";
     return [{ id, defId: def.id, ...tileOf(world, id), activity }];
   });
