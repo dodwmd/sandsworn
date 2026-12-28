@@ -14,8 +14,9 @@ vi.mock("../../src/data/rules.json", () => ({
 }));
 
 describe("level-01 bare run with the replacement call never due", () => {
+  const run = runLevel(SEED, { wyrms: false, startingUnits: false });
+
   it("keeps the hashes pinned before the replacement harvester existed", () => {
-    const run = runLevel(SEED, { wyrms: false, startingUnits: false });
     expect(run.hashes).toEqual(BARE_LEVEL_BEFORE_RELIEF);
   });
 });

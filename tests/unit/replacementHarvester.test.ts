@@ -7,8 +7,9 @@ import { createDefLookup } from "../../src/sim/defs";
 import { toInt } from "../../src/sim/fixed";
 import { installGameSystems } from "../../src/sim/gameSystems";
 import { hashWorld } from "../../src/sim/hash";
+import { reliefPlanOf } from "../../src/sim/reliefPlan";
 import { Sim } from "../../src/sim/tick";
-import { createWorld, type SimEvent } from "../../src/sim/world";
+import { createWorld, type Player, type SimEvent } from "../../src/sim/world";
 import { requireLevel, spawnShipped } from "./support/shippedData";
 
 const data = loadGameData(rawGameContent);
@@ -31,12 +32,18 @@ interface Seat {
   readonly refinery?: boolean;
 }
 
-function newSim({ supplies = 0, isAI = false, refinery = true }: Seat = {}): Sim {
-  const players = [
-    { id: 0, factionId: "meridian", supplies, powerProduced: 0, powerUsed: 0, isAI },
-  ];
+function seatOf(id: number, factionId: string, supplies: number, isAI: boolean): Player {
+  return { id, factionId, supplies, powerProduced: 0, powerUsed: 0, isAI };
+}
+
+function simFor(players: Player[], source = data): Sim {
   const sim = new Sim(createWorld({ width: SIZE, height: SIZE, seed: 5, players }));
-  installGameSystems(sim, data, LEVEL);
+  installGameSystems(sim, source, LEVEL);
+  return sim;
+}
+
+function newSim({ supplies = 0, isAI = false, refinery = true }: Seat = {}): Sim {
+  const sim = simFor([seatOf(0, "meridian", supplies, isAI)]);
   if (refinery) spawnShipped(sim, defs, "refinery", { owner: 0, ...REFINERY });
   return sim;
 }
@@ -143,5 +150,52 @@ describe("replacement harvester", () => {
     runUntil(first, settledTick);
     runUntil(second, settledTick);
     expect(hashWorld(first.world)).toBe(hashWorld(second.world));
+  });
+
+  it("refuses rules that name a unit the data does not define", () => {
+    expect(() => reliefPlanOf(defs, { ...relief, harvester: "no-such-unit" })).toThrow(
+      /no-such-unit/,
+    );
+    expect(() => reliefPlanOf(defs, { ...relief, lifter: "no-such-unit" })).toThrow(/no-such-unit/);
+  });
+
+  it("ignores a harvester another seat has queued", () => {
+    const sim = simFor([
+      seatOf(0, "meridian", 0, false),
+      seatOf(1, "tessarine", HARVESTER_COST * 3, true),
+    ]);
+    spawnShipped(sim, defs, "refinery", { owner: 0, ...REFINERY });
+    const factory = spawnShipped(sim, defs, "factory", { owner: 1, ...FACTORY });
+    sim.submit({ type: "queueUnit", player: 1, producerId: factory, unitId: "harvester" }, 1);
+    sim.step();
+    sim.world.players[1].supplies = 0;
+    expect(sim.world.production.items).toHaveLength(1);
+    runUntil(sim, settledTick);
+    const { store } = sim.world;
+    const own = idsOf(sim, HARVESTER).filter((id) => store.owner[id] === 0);
+    expect(own).toHaveLength(1);
+  });
+
+  it("calls in nothing for a faction that cannot field a harvester", () => {
+    const meridian = data.factions.get("meridian");
+    if (!meridian) throw new Error("meridian missing from shipped data");
+    const units = meridian.units.filter((unit) => unit !== "harvester");
+    const factions = new Map(data.factions).set("meridian", { ...meridian, units });
+    const sim = simFor([seatOf(0, "meridian", 0, false)], { ...data, factions });
+    spawnShipped(sim, defs, "refinery", { owner: 0, ...REFINERY });
+    runUntil(sim, settledTick);
+    expect(idsOf(sim, HARVESTER)).toHaveLength(0);
+  });
+
+  it("announces nothing when the passenger was lost and its slot reused in flight", () => {
+    const sim = newSim();
+    runUntil(sim, callTick + 1);
+    const [lost] = idsOf(sim, HARVESTER);
+    sim.world.store.carriedBy[lost] = -1;
+    sim.world.store.free(lost);
+    const walker = spawnShipped(sim, defs, "infantry", { owner: 0, x: 3, y: 3 });
+    expect(walker).toBe(lost);
+    const events = runUntil(sim, settledTick);
+    expect(events.filter((event) => event.type === "harvesterDelivered")).toHaveLength(0);
   });
 });

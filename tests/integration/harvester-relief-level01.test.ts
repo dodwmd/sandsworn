@@ -20,12 +20,13 @@ const REFINERY_AT = { x: 22, y: 76 };
 const HARVESTER = defs.unit("harvester")?.index ?? -1;
 const CALL_TICK = loadRules(rulesJson).replacementHarvester.intervalTicks;
 const EARNING_TICKS = 6500;
-const DELIVERED_TICKS = CALL_TICK + 700;
+const DELIVERED_TICKS = CALL_TICK + 300;
 
 interface Run {
   readonly sim: Sim;
   readonly events: SimEvent[];
   readonly harvestersBeforeCall: number;
+  readonly hashAtDelivered: string;
 }
 
 function harvestersOf(sim: Sim): number {
@@ -43,11 +44,13 @@ function play(from: typeof level, ticks: number): Run {
   spawnShipped(sim, defs, "refinery", { owner: PLAYER, ...REFINERY_AT });
   const events: SimEvent[] = [];
   let harvestersBeforeCall = -1;
+  let hashAtDelivered = "";
   while (sim.world.tick < ticks) {
     if (sim.world.tick === CALL_TICK) harvestersBeforeCall = harvestersOf(sim);
     events.push(...sim.step());
+    if (sim.world.tick === DELIVERED_TICKS) hashAtDelivered = hashWorld(sim.world);
   }
-  return { sim, events, harvestersBeforeCall };
+  return { sim, events, harvestersBeforeCall, hashAtDelivered };
 }
 
 function delivered(events: readonly SimEvent[]): SimEvent[] {
@@ -67,10 +70,9 @@ describe("replacement harvester on level-01 with its wyrms", () => {
   });
 
   it("replays to the same hash", () => {
-    const first = play(level, DELIVERED_TICKS);
-    const second = play(level, DELIVERED_TICKS);
-    expect(hashWorld(second.sim.world)).toBe(hashWorld(first.sim.world));
-    expect(delivered(first.events)).toHaveLength(1);
+    const again = play(level, DELIVERED_TICKS);
+    expect(again.hashAtDelivered).toBe(hunted.hashAtDelivered);
+    expect(delivered(again.events)).toHaveLength(1);
   });
 
   it("flies nothing in when the wyrms leave the starting harvesters alone", () => {

@@ -62,8 +62,7 @@ export function callInHarvester(world: World, plan: ReliefPlan, request: ReliefR
 function announceDelivery(world: World, plan: ReliefPlan, courier: number): void {
   const { store } = world;
   const passenger = passengerOf(store, courier);
-  const delivered = store.isAlive(passenger) && store.def[passenger] === plan.harvester.index;
-  if (!delivered || store.owner[passenger] !== store.owner[courier]) return;
+  if (!store.isAlive(passenger) || store.def[passenger] !== plan.harvester.index) return;
   world.events.push({ type: "harvesterDelivered", id: passenger, ...tileOf(world, passenger) });
 }
 
