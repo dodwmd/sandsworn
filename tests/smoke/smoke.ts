@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { closeAll, launch } from "./browser.ts";
 import { connect, type Cdp } from "./cdp.ts";
 import { runCapturingFailure, saveScreenshot, type PageHolder } from "./failureShot.ts";
+import { hudProblems } from "./hud.ts";
 import { cameraProblems } from "./input.ts";
 import { serve } from "./staticServer.ts";
 import { navigateWithProbe, readWorkerReport, workerProblems } from "./workerProbe.ts";
@@ -127,6 +128,7 @@ async function inspect(holder: PageHolder, url: string): Promise<string[]> {
   else {
     problems.push(...workerProblems(await readWorkerReport(page)));
     problems.push(...(await cameraProblems(page)));
+    problems.push(...(await hudProblems(page)));
   }
   const shotPath = process.env.SMOKE_SCREENSHOT;
   if (shotPath) await saveScreenshot(page, shotPath);
@@ -162,6 +164,6 @@ if (interruptedWith === undefined) {
     process.exit(1);
   }
   process.stdout.write(
-    "smoke passed: title -> house -> briefing -> battle rendered, pan key, wheel zoom, drag box and minimap click moved the view, and a right click and X raised no error screen\n",
+    "smoke passed: title -> house -> briefing -> battle rendered, pan key, wheel zoom, drag box and minimap click moved the view, the HUD panel read its starting glint, and a right click and X raised no error screen\n",
   );
 }
