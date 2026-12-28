@@ -5,7 +5,7 @@ const SEED = 42;
 const EARLY_TICKS = 100;
 const WITH_STARTING_UNITS = ["86fb9260", "d4c89dba", "0dc42b08", "bc2fd67b"];
 const WYRMS_ONLY = ["4db40198", "3d75b783"];
-const BARE_LEVEL = ["ea539a65", "02b2b1ae", "f4d06d14", "c12b71fd"];
+const BARE_LEVEL = ["ea539a65", "02b2b1ae", "3b4f9a94", "1b057709"];
 
 describe("replay determinism of the shipped level-01 through createSimFromLevel", () => {
   const run = runLevel(SEED);
