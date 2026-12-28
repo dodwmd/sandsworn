@@ -38,12 +38,13 @@ function mineAndShow(): number[] {
   const stop = mountBattleHud(
     root,
     {
+      hud: undefined,
       onHud(listener) {
         feed = listener;
         return () => undefined;
       },
     },
-    data,
+    defs,
   );
   const shown: number[] = [];
   for (let tick = 0; tick < TICKS; tick++) {

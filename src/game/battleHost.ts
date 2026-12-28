@@ -2,6 +2,7 @@ import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 import { resolveEnemyFaction } from "../data/enemyPlan";
 import type { GameData } from "../data/loader";
 import type { Dispose } from "../ui/dom";
+import { createDefLookup } from "../sim/defs";
 import { mountBattleHud } from "./battleHud";
 import { startBattleView } from "./battleView";
 import { levelTerrain } from "./levelTerrain";
@@ -45,7 +46,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
   };
   try {
     const { engine, canvas, onError } = env;
-    stopHud = mountBattleHud(env.root, client, env.data);
+    stopHud = mountBattleHud(env.root, client, createDefLookup(env.data));
     stopView = startBattleView(engine, canvas, levelTerrain(level), {
       focus: level.playerStart,
       onFrameError: onError,

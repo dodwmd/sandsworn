@@ -151,3 +151,13 @@
   margin: 0.5rem 0 0;
   padding-left: 1.25rem;
 }
+
+.ui-hud {
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+
+.ui-hud[hidden],
+.ui-hud-queue[hidden] {
+  display: none;
+}

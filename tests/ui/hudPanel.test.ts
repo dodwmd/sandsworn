@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mountHudPanel, type HudPanel, type HudView } from "../../src/ui/hudPanel";
+import {
+  mountHudPanel,
+  type HudPanel,
+  type HudQueueView,
+  type HudView,
+} from "../../src/ui/hudPanel";
 
 let root: HTMLElement;
 let panel: HudPanel;
@@ -84,6 +89,59 @@ describe("hud panel", () => {
     panel.update(view({ queue: [{ id: 1, name: "<b>x</b>", progress: 0, ready: false }] }));
     expect(root.querySelector("section")?.getAttribute("aria-label")).toBe("Battle status");
     expect(root.querySelectorAll("b")).toHaveLength(0);
+  });
+
+  it("rounds progress down so an unfinished item never reads 100%", () => {
+    panel.update(view({ queue: [{ id: 1, name: "Skiff", progress: 0.996, ready: false }] }));
+    expect(text(".ui-hud-queue li")).toBe("Skiff 99%");
+  });
+
+  it("writes nothing to the DOM when a record repeats", () => {
+    const queue = [{ id: 1, name: "Skiff", progress: 0.5, ready: false }];
+    panel.update(view({ queue }));
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver((batch) => changes.push(...batch));
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    });
+    panel.update(view({ queue }));
+    changes.push(...observer.takeRecords());
+    expect(changes).toHaveLength(0);
+  });
+
+  it("gives a removed and re-added entry a new row", () => {
+    const entry = { id: 1, name: "Skiff", progress: 0.1, ready: false };
+    panel.update(view({ queue: [entry] }));
+    const first = root.querySelector(".ui-hud-queue li");
+    panel.update(view());
+    panel.update(view({ queue: [entry] }));
+    expect(root.querySelector(".ui-hud-queue li")).not.toBe(first);
+  });
+
+  it("inserts and reorders rows mid-list", () => {
+    const entry = (id: number, name: string): HudQueueView => ({
+      id,
+      name,
+      progress: 0.1,
+      ready: false,
+    });
+    panel.update(view({ queue: [entry(1, "A"), entry(3, "C")] }));
+    panel.update(view({ queue: [entry(1, "A"), entry(2, "B"), entry(3, "C")] }));
+    const names = (): (string | null)[] =>
+      [...root.querySelectorAll(".ui-hud-queue li")].map((row) => row.textContent);
+    expect(names()).toEqual(["A 10%", "B 10%", "C 10%"]);
+    panel.update(view({ queue: [entry(3, "C"), entry(1, "A"), entry(2, "B")] }));
+    expect(names()).toEqual(["C 10%", "A 10%", "B 10%"]);
+  });
+
+  it("stays hidden until the first record and hides an empty queue", () => {
+    expect(root.querySelector<HTMLElement>(".ui-hud")?.hidden).toBe(true);
+    panel.update(view());
+    expect(root.querySelector<HTMLElement>(".ui-hud")?.hidden).toBe(false);
+    expect(root.querySelector<HTMLElement>(".ui-hud-queue")?.hidden).toBe(true);
   });
 
   it("leaves no DOM after dispose", () => {

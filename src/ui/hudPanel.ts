@@ -1,4 +1,6 @@
-import { element, type Dispose } from "./dom";
+import { element, setHidden, setText, type Dispose } from "./dom";
+import { syncKeyedRows, type RowSpec } from "./keyedRows";
+import { showPower } from "./powerReadout";
 
 export interface HudQueueView {
   readonly id: number;
@@ -22,38 +24,24 @@ export interface HudPanel {
 
 const PERCENT = 100;
 
-function setText(node: HTMLElement, text: string): void {
-  if (node.textContent !== text) node.textContent = text;
-}
-
 function queueText(entry: HudQueueView): string {
   if (entry.ready) return `${entry.name} ready`;
   return `${entry.name} ${String(Math.floor(entry.progress * PERCENT))}%`;
 }
 
-function powerText(view: HudView, low: boolean): string {
-  const text = `Power ${String(view.powerUsed)} / ${String(view.powerProduced)}`;
-  return low ? `${text} (low)` : text;
-}
-
-function syncQueue(list: HTMLElement, rows: Map<number, HTMLElement>, queue: HudQueueView[]): void {
-  const live = new Set(queue.map((entry) => entry.id));
-  for (const [id, row] of rows) {
-    if (live.has(id)) continue;
-    row.remove();
-    rows.delete(id);
-  }
-  queue.forEach((entry, index) => {
-    const row = rows.get(entry.id) ?? element("li", "ui-hud-entry");
-    rows.set(entry.id, row);
+const queueRows: RowSpec<number, HudQueueView, HTMLElement> = {
+  keyOf: (entry) => entry.id,
+  create: () => element("li", "ui-hud-entry"),
+  update: (row, entry) => {
     setText(row, queueText(entry));
-    if (list.children[index] !== row) list.insertBefore(row, list.children[index] ?? null);
-  });
-}
+  },
+  nodeOf: (row) => row,
+};
 
 export function mountHudPanel(root: HTMLElement): HudPanel {
   const panel = element("section", "ui-hud");
   panel.setAttribute("aria-label", "Battle status");
+  panel.hidden = true;
   const glint = element("p", "ui-hud-glint");
   const available = element("p", "ui-hud-available");
   const power = element("p", "ui-power");
@@ -63,12 +51,12 @@ export function mountHudPanel(root: HTMLElement): HudPanel {
   root.append(panel);
   return {
     update(view) {
+      setHidden(panel, false);
       setText(glint, `Glint ${String(view.supplies)}`);
       setText(available, `Available ${String(view.supplies - view.committed)}`);
-      const low = view.powerUsed > view.powerProduced;
-      setText(power, powerText(view, low));
-      power.classList.toggle("ui-low-power", low);
-      syncQueue(queue, rows, [...view.queue]);
+      showPower(power, view);
+      syncKeyedRows(queue, rows, view.queue, queueRows);
+      setHidden(queue, view.queue.length === 0);
     },
     dispose() {
       panel.remove();

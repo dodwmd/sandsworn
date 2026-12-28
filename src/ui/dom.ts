@@ -29,3 +29,11 @@ export function mount(root: HTMLElement, screen: HTMLElement): Dispose {
     screen.remove();
   };
 }
+
+export function setText(node: HTMLElement, text: string): void {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+export function setHidden(node: HTMLElement, hidden: boolean): void {
+  if (node.hidden !== hidden) node.hidden = hidden;
+}

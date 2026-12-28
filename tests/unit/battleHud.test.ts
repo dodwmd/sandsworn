@@ -29,7 +29,7 @@ function setup(): { root: HTMLElement; stop: () => void; send: (hud: HudRecord) 
   const transport = transportFactory().create();
   const client = new SimClient(transport);
   const root = document.createElement("div");
-  const stop = mountBattleHud(root, client, data);
+  const stop = mountBattleHud(root, client, defs);
   const send = (hud: HudRecord): void => {
     transport.deliver({ ...snapshotOfRows(1, []), hud });
   };
@@ -72,9 +72,24 @@ describe("battle hud", () => {
 
   it("unsubscribes from the hud feed on dispose", () => {
     const unsubscribe = vi.fn();
-    const stop = mountBattleHud(document.createElement("div"), { onHud: () => unsubscribe }, data);
+    const stop = mountBattleHud(
+      document.createElement("div"),
+      { hud: undefined, onHud: () => unsubscribe },
+      defs,
+    );
     stop();
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the client's latest record at once and stays hidden when there is none", () => {
+    const empty = document.createElement("div");
+    const none = mountBattleHud(empty, { hud: undefined, onHud: () => () => undefined }, defs);
+    expect(empty.querySelector<HTMLElement>(".ui-hud")?.hidden).toBe(true);
+    none();
+    const seeded = document.createElement("div");
+    const stop = mountBattleHud(seeded, { hud: record(), onHud: () => () => undefined }, defs);
+    expect(seeded.textContent).toContain("Glint 500");
+    stop();
   });
 
   it("removes the panel and stops listening on dispose", () => {

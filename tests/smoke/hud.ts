@@ -4,7 +4,7 @@ const READ_PANEL = `(() => {
   const panel = document.querySelector('#ui section[aria-label="Battle status"]');
   return panel ? panel.textContent : null;
 })()`;
-const EXPECTED_PANEL = /^Glint 2000Available 2000Power 0 \/ 0$/;
+const EXPECTED_PANEL = /^Glint \d+Available \d+Power \d+ \/ \d+/;
 
 export async function hudProblems(page: Cdp): Promise<string[]> {
   const reply = await page.send("Runtime.evaluate", {

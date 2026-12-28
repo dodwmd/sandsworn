@@ -1,4 +1,6 @@
 import { element, type Dispose } from "./dom";
+import { syncKeyedRows, type RowSpec } from "./keyedRows";
+import { showPower } from "./powerReadout";
 
 export interface SidebarItem {
   id: string;
@@ -52,9 +54,13 @@ function updateRow(row: ItemRow, item: SidebarItem): void {
   row.bar.value = clamp01(item.progress ?? 0);
 }
 
-function powerText(model: SidebarModel, low: boolean): string {
-  const text = `Power ${String(model.powerUsed)} / ${String(model.powerProduced)}`;
-  return low ? `${text} (low)` : text;
+function rowSpec(fire: BuildHandler): RowSpec<string, SidebarItem, ItemRow> {
+  return {
+    keyOf: (item) => item.id,
+    create: (item) => createRow(item.id, fire),
+    update: updateRow,
+    nodeOf: (row) => row.button,
+  };
 }
 
 export function createSidebar(root: HTMLElement): Sidebar {
@@ -70,29 +76,13 @@ export function createSidebar(root: HTMLElement): Sidebar {
   panel.append(supplies, power, list);
   root.append(panel);
 
-  function syncRows(items: SidebarItem[]): void {
-    const ids = new Set(items.map((item) => item.id));
-    for (const [id, row] of rows) {
-      if (ids.has(id)) continue;
-      row.button.remove();
-      rows.delete(id);
-    }
-    items.forEach((item, index) => {
-      const row = rows.get(item.id) ?? createRow(item.id, fire);
-      rows.set(item.id, row);
-      updateRow(row, item);
-      if (list.children[index] !== row.button)
-        list.insertBefore(row.button, list.children[index] ?? null);
-    });
-  }
+  const spec = rowSpec(fire);
 
   return {
     update(model) {
       supplies.textContent = `Supplies ${String(model.supplies)}`;
-      const low = model.powerUsed > model.powerProduced;
-      power.textContent = powerText(model, low);
-      power.className = low ? "ui-power ui-low-power" : "ui-power";
-      syncRows(model.items);
+      showPower(power, model);
+      syncKeyedRows(list, rows, model.items, spec);
     },
     onBuild(callback) {
       handler = callback;
