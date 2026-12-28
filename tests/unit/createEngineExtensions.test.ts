@@ -9,6 +9,8 @@ const REQUIRED_BY_RENDERING = [
   "setAlphaMode",
   "createDynamicVertexBuffer",
   "updateDynamicVertexBuffer",
+  "createRawTexture",
+  "updateRawTexture",
 ] as const;
 
 describe("createEngine extensions", () => {
