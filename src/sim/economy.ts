@@ -44,17 +44,9 @@ class Economy {
   }
 
   begin(id: number, spec: HarvesterSpec, from: Point): void {
-    if (this.isFinishingUnload(id)) return;
+    if (this.world.store.state[id] === HarvestState.Unloading) return;
     if (this.world.store.cargo[id] >= spec.capacity) this.headHome(id);
     else this.seekGlint(id, from);
-  }
-
-  private isFinishingUnload(id: number): boolean {
-    const { store } = this.world;
-    const refinery = this.linkedRefinery(id);
-    return (
-      store.state[id] === HarvestState.Unloading && refinery !== null && this.isDocked(id, refinery)
-    );
   }
 
   private markLifted(id: number): void {

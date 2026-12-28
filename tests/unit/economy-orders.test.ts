@@ -147,3 +147,17 @@ describe("a harvest command to a harvester that is unloading", () => {
     expect(cargoOf(sim, harvester)).toBe(0);
   });
 });
+
+describe("a harvest command to an unloading harvester that is no longer at its dock", () => {
+  it("sends it home instead of leaving it in the unloading state", () => {
+    const { sim, harvester, refinery } = scene();
+    const { store } = sim.world;
+    store.cargo[harvester] = CAPACITY;
+    store.state[harvester] = HarvestState.Unloading;
+    store.targetId[harvester] = refinery;
+    store.refineryGen[harvester] = store.gen[refinery];
+    order(sim, [harvester]);
+    sim.step();
+    expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
+  });
+});
