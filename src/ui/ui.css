@@ -308,3 +308,8 @@
 .ui-help[hidden] {
   display: none;
 }
+
+.ui-beat {
+  max-height: 100vh;
+  overflow-y: auto;
+}
