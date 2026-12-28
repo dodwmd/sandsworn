@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
@@ -7,6 +7,7 @@ import { startBattleView } from "../../src/game/battleView";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import { createShapeResolver } from "../../src/game/shapeResolver";
 import { defsInIndexOrder, EntityKind } from "../../src/sim/defs";
+import { idleControls, stubCanvasContext } from "./support/controlsHooks";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
 import { translationOf } from "./support/entityLayerHarness";
 import { snapshotOfRows } from "./support/snapshotFixtures";
@@ -39,6 +40,7 @@ function startView(onFrameError: () => void): { harness: EngineHarness; deliver:
     onFrameError,
     snapshots,
     shapeOf: createShapeResolver(data),
+    controls: idleControls(),
   });
   return {
     harness,
@@ -47,6 +49,8 @@ function startView(onFrameError: () => void): { harness: EngineHarness; deliver:
     },
   };
 }
+
+beforeEach(stubCanvasContext);
 
 afterEach(() => {
   for (const { engine } of harnesses.splice(0)) engine.dispose();
