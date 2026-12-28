@@ -127,11 +127,14 @@
   position: absolute;
   top: 1rem;
   right: 1rem;
-  bottom: 4.5rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   width: 13rem;
+  max-height: calc(100vh - 5.5rem);
+}
+
+#ui > .ui-side {
   pointer-events: none;
 }
 
