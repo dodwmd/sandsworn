@@ -8,25 +8,22 @@ import { HarvestState } from "../../src/sim/harvestState";
 import type { Sim } from "../../src/sim/tick";
 import { buildHud } from "../../src/worker/hudRecord";
 import { createSimFromLevel } from "../../src/worker/simFactory";
-import { requireLevel, spawnShipped, withoutWyrms } from "../unit/support/shippedData";
+import { requireLevel, withoutStartingStructures, withoutWyrms } from "../unit/support/shippedData";
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
 const shipped = requireLevel(data, "level-01");
 const PLAYER = 0;
 const ENEMY = 1;
-const DELIVERY_TICKS = 700;
+const DELIVERY_TICKS = 1000;
 const TICKS = 300;
-const SPAWNED_REFINERY_AT = { x: 22, y: 76 };
 const HARVESTER = defs.unit("harvester")?.index ?? -1;
 
 function newGame(level: LevelDef, seed: number): Sim {
-  const sim = createSimFromLevel(
+  return createSimFromLevel(
     { type: "init", level: level.id, factions: ["meridian", "tessarine"], seed },
     level,
   );
-  spawnShipped(sim, defs, "refinery", { owner: PLAYER, ...SPAWNED_REFINERY_AT });
-  return sim;
 }
 
 function harvestersOf(sim: Sim, owner: number): number[] {
@@ -65,7 +62,7 @@ describe("level-01 economy through the shipped game factory", () => {
     ]);
   });
 
-  it("raises the player's supplies when harvesters deliver to a refinery spawned straight into the world", () => {
+  it("raises the player's supplies when harvesters deliver to the level's starting refinery", () => {
     const sim = newGame(quiet, 42);
     const before = buildHud(sim.world, PLAYER).supplies;
     run(sim, DELIVERY_TICKS);
@@ -79,10 +76,8 @@ describe("level-01 economy through the shipped game factory", () => {
   });
 
   it("does not pay a player whose refinery is missing", () => {
-    const sim = createSimFromLevel(
-      { type: "init", level: quiet.id, factions: ["meridian", "tessarine"], seed: 42 },
-      quiet,
-    );
+    const bare = withoutStartingStructures(quiet);
+    const sim = newGame(bare, 42);
     const before = buildHud(sim.world, PLAYER).supplies;
     run(sim, DELIVERY_TICKS);
     expect(buildHud(sim.world, PLAYER).supplies).toBe(before);

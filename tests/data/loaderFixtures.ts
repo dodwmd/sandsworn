@@ -101,6 +101,7 @@ export function level(id: string, storyRefs: string[], extra: Raw = {}): Raw {
       player: [{ role: "harvester", count: 1 }],
       enemy: [{ role: "harvester", count: 1 }],
     },
+    startingStructures: { player: [], enemy: [] },
     storms: [],
     enemy: {
       faction: "ember",
