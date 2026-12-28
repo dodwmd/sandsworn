@@ -1,22 +1,13 @@
-import { ESLint, type Linter } from "eslint";
+import { Linter } from "eslint";
+import tseslint from "typescript-eslint";
+import { purityConfigs } from "../../../eslint.purity.js";
 
-const untypedParser = {
-  languageOptions: { parserOptions: { projectService: false, project: null } },
-};
+const linter = new Linter({ configType: "flat" });
 
-const eslint = new ESLint({
-  overrideConfig: untypedParser,
-  ruleFilter: ({ ruleId }) => ruleId.startsWith("no-restricted"),
-});
+const config: Linter.Config[] = [
+  { files: ["**/*.ts"], languageOptions: { parser: tseslint.parser as Linter.Parser } },
+  ...(purityConfigs as Linter.Config[]),
+];
 
-export const lintPurity = async (
-  snippet: string,
-  filePath: string,
-): Promise<Linter.LintMessage[]> => {
-  const results = await eslint.lintText(snippet, { filePath });
-  return results.flatMap((result) => result.messages);
-};
-
-export const warmUpPurityLint = async (): Promise<void> => {
-  await lintPurity("export {};\n", "src/shared/warmUp.ts");
-};
+export const lintPurity = (snippet: string, filePath: string): Linter.LintMessage[] =>
+  linter.verify(snippet, config, { filename: filePath });
