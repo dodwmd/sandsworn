@@ -56,6 +56,13 @@ describe("expectGolden", () => {
     }).toThrow(/'9': 'cccccccc'.*'9': 'bbbbbbbb'/);
   });
 
+  it("fails when the actual run has a tick the pin lacks", () => {
+    pin();
+    expect(() => {
+      expectGolden("scenario", atTicks([0, 9, 19], ["aaaaaaaa", "bbbbbbbb", "cccccccc"]));
+    }).toThrow(/differs/);
+  });
+
   it("fails a scenario missing from the file instead of writing it", () => {
     expect(() => {
       expectGolden("scenario", atTicks([0], ["aaaaaaaa"]));
@@ -114,7 +121,7 @@ describe("golden-update.sh", () => {
     fresh: { "0": "f" },
   };
 
-  function stubRepo(status: string): string {
+  function stubRepo(status: string, pnpmFails = false): string {
     const script = join(dir, "scripts", "golden-update.sh");
     mkdirSync(join(dir, "scripts"));
     mkdirSync(join(dir, "bin"));
@@ -126,12 +133,13 @@ describe("golden-update.sh", () => {
     writeFileSync(join(dir, "new.json"), JSON.stringify(NEW));
     stub(
       "git",
-      `case "$1" in status) echo '${status}';; show) cat '${dir}/old.json';; *) echo "git $*";; esac`,
+      `echo "$*" >> '${dir}/git.log'; case "$1" in status) echo '${status}';; show) cat '${dir}/old.json';; *) echo "git $*";; esac`,
     );
     writeFileSync(join(dir, "tests", "golden", "hashes.json"), JSON.stringify(OLD));
+    const finish = pnpmFails ? "exit 1" : `cp '${dir}/new.json' tests/golden/hashes.json`;
     stub(
       "pnpm",
-      `cp tests/golden/hashes.json '${dir}/entry.json'; echo "$GOLDEN_UPDATE $*" >> '${dir}/pnpm.log'; cp '${dir}/new.json' tests/golden/hashes.json`,
+      `cp tests/golden/hashes.json '${dir}/entry.json'; echo "$GOLDEN_UPDATE $*" >> '${dir}/pnpm.log'; ${finish}`,
     );
     return script;
   }
@@ -166,5 +174,31 @@ describe("golden-update.sh", () => {
     expect(result.stdout).toContain("removed gone");
     expect(result.stderr).toContain("CONTROL pins moved");
     expect(result.stderr).toContain("changed control.beta");
+    const gitCalls = readFileSync(join(dir, "git.log"), "utf8");
+    expect(gitCalls).toContain("--no-pager diff --stat -- tests/golden/hashes.json");
+    expect(gitCalls).toContain("--no-pager diff -U0 -- tests/golden/hashes.json");
+  });
+
+  it("restores the file and exits 1 when the update run fails", () => {
+    const result = run(stubRepo("", true));
+    expect(result.status).toBe(1);
+    expect(result.stdout).not.toContain("scenarios moved");
+    expect(result.stderr).toContain("restored tests/golden/hashes.json");
+    expect(readFileSync(join(dir, "git.log"), "utf8")).toContain(
+      "checkout -- tests/golden/hashes.json",
+    );
+  });
+
+  it("refuses before touching the file when CI is set", () => {
+    const script = stubRepo("");
+    const result = spawnSync(script, {
+      encoding: "utf8",
+      env: { ...process.env, CI: "true", PATH: `${join(dir, "bin")}:${process.env.PATH ?? ""}` },
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("CI is set");
+    expect(readFileSync(join(dir, "tests", "golden", "hashes.json"), "utf8")).toBe(
+      JSON.stringify(OLD),
+    );
   });
 });
