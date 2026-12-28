@@ -7,7 +7,3 @@ export const HarvestState = {
   Waiting: 5,
   WaitingForCell: 6,
 } as const;
-
-export function isWaiting(state: number): boolean {
-  return state === HarvestState.Waiting || state === HarvestState.WaitingForCell;
-}

@@ -55,29 +55,4 @@ describe("PathStore", () => {
     store.assign(1, [{ x: 6, y: 6 }]);
     expect(store.next(1)).toEqual({ x: 6, y: 6 });
   });
-
-  it("puts a step in front of the rest of the path", () => {
-    const store = new PathStore(4, 10);
-    store.assign(1, [
-      { x: 1, y: 0 },
-      { x: 2, y: 0 },
-      { x: 3, y: 0 },
-    ]);
-    store.advance(1);
-    store.prepend(1, { x: 0, y: 0 });
-    expect(store.next(1)).toEqual({ x: 0, y: 0 });
-    store.advance(1);
-    expect(store.next(1)).toEqual({ x: 2, y: 0 });
-    store.advance(1);
-    expect(store.next(1)).toEqual({ x: 3, y: 0 });
-    store.advance(1);
-    expect(store.exhausted(1)).toBe(true);
-  });
-
-  it("refuses to put a step in front of an entity without a path", () => {
-    const store = new PathStore(4, 10);
-    expect(() => {
-      store.prepend(1, { x: 0, y: 0 });
-    }).toThrow(/no path/);
-  });
 });

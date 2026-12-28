@@ -24,7 +24,6 @@ export class EntityStore {
   readonly failedThird: Int32Array;
   readonly stepping: Uint8Array;
   readonly blockedTicks: Uint16Array;
-  readonly waitedTicks: Int32Array;
   readonly repaths: Uint8Array;
   readonly carriedBy: Int32Array;
   readonly targetGen: Uint16Array;
@@ -57,7 +56,6 @@ export class EntityStore {
     this.failedThird = new Int32Array(capacity);
     this.stepping = new Uint8Array(capacity);
     this.blockedTicks = new Uint16Array(capacity);
-    this.waitedTicks = new Int32Array(capacity);
     this.repaths = new Uint8Array(capacity);
     this.carriedBy = new Int32Array(capacity).fill(-1);
     this.targetGen = new Uint16Array(capacity);
@@ -82,7 +80,6 @@ export class EntityStore {
       this.failedThird,
       this.stepping,
       this.blockedTicks,
-      this.waitedTicks,
       this.repaths,
       this.targetGen,
     ];

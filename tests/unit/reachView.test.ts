@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { HarvestState } from "../../src/sim/harvestState";
 import { createDefLookup } from "../../src/sim/defs";
 import { footprintTable } from "../../src/sim/footprints";
 import { ReachView } from "../../src/sim/reachView";
@@ -172,36 +171,6 @@ describe("ReachView with the mover's blockers", () => {
       spawnAt(sim, TANK_DEF, 0, tile);
     const id = spawnAt(sim, HARVESTER_DEF, 0, [0, 5]);
     expect(reach(sim, id, [19, 4], "now")).toBe(false);
-  });
-
-  it.each([
-    [HarvestState.Waiting, true],
-    [HarvestState.WaitingForCell, true],
-    [HarvestState.ToGlint, false],
-  ])("with a harvester in state %i in the only gap, the target is reachable: %s", (state, open) => {
-    const sim = makeEconomySim({ movement: false });
-    const id = spawnAt(sim, HARVESTER_DEF, 0, [2, 6]);
-    for (const tile of [
-      [9, 9],
-      [11, 9],
-      [9, 10],
-      [11, 10],
-      [9, 11],
-      [10, 11],
-      [11, 11],
-    ] as const)
-      spawnAt(sim, TANK_DEF, 0, tile);
-    const gate = spawnAt(sim, HARVESTER_DEF, 0, [10, 9]);
-    sim.world.store.state[gate] = state;
-    expect(reach(sim, id, [10, 10], "now")).toBe(open);
-  });
-
-  it("does not let a structure with a waiting state value open its own tiles", () => {
-    const sim = makeEconomySim({ movement: false });
-    const id = spawnAt(sim, HARVESTER_DEF, 0, [2, 6]);
-    const turret = spawnAt(sim, TURRET_DEF, 0, [9, 9]);
-    sim.world.store.state[turret] = HarvestState.Waiting;
-    expect(reach(sim, id, [9, 9], "now")).toBe(false);
   });
 
   it("lets a flier stand over a tile without blocking it", () => {

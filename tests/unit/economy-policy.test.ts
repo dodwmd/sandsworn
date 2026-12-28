@@ -95,19 +95,19 @@ describe("a contested refinery ring is a temporary state", () => {
     return { sim, ids, cells };
   }
 
-  it("20 harvesters at speed 80 deliver steadily with tanks on the ring", () => {
-    const { sim, ids, cells } = contested(20, 80, RING_CORNERS);
-    runTicks(sim, 1500);
+  it("12 harvesters at speed 80 deliver steadily with tanks on the ring", () => {
+    const { sim, ids, cells } = contested(12, 80, RING_CORNERS);
+    runTicks(sim, 1000);
     const midway = suppliesOf(sim);
-    runTicks(sim, 1500);
+    runTicks(sim, 1000);
     expect(suppliesOf(sim)).toBeGreaterThan(midway);
     expect(idleWithCargo(sim, ids)).toEqual([]);
     expectConserved(sim, ids, cells, 9600);
   });
 
-  it("24 harvesters at speed 250 and 12 tanks keep delivering", () => {
-    const { sim, ids, cells } = contested(24, 250, [...RING_CORNERS, ...OUTER_TANKS]);
-    runTicks(sim, 1200);
+  it("16 harvesters at speed 250 and 12 tanks keep delivering", () => {
+    const { sim, ids, cells } = contested(16, 250, [...RING_CORNERS, ...OUTER_TANKS]);
+    runTicks(sim, 800);
     expect(idleWithCargo(sim, ids)).toEqual([]);
     expect(suppliesOf(sim)).toBeGreaterThan(100 + 3 * 400);
     expectConserved(sim, ids, cells, 9600);

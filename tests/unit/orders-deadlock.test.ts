@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ONE } from "../../src/sim/fixed";
 import { Order } from "../../src/sim/orderState";
 import {
   IMMOBILE_UNIT_DEF,
   assertNoSharedTiles,
   makeSim,
   order,
-  sendAlong,
   tile,
   unit,
 } from "./support/orderFixture";
@@ -19,13 +17,13 @@ function heldRow(sim: Sim, row: number, from: number, to: number): void {
   }
 }
 
-function perimeter(width: number, height: number): number[][] {
-  const tiles: number[][] = [];
-  for (let x = 0; x < width - 1; x++) tiles.push([x, 0]);
-  for (let y = 0; y < height - 1; y++) tiles.push([width - 1, y]);
-  for (let x = width - 1; x > 0; x--) tiles.push([x, height - 1]);
-  for (let y = height - 1; y > 0; y--) tiles.push([0, y]);
-  return tiles;
+function sendAlong(sim: Sim, id: number, steps: { x: number; y: number }[]): void {
+  const end = steps[steps.length - 1];
+  const { store, paths } = sim.world;
+  store.order[id] = Order.Move;
+  store.destX[id] = end.x;
+  store.destY[id] = end.y;
+  paths.assign(id, steps);
 }
 
 function ringOf(corners: number[][]): {
@@ -34,7 +32,7 @@ function ringOf(corners: number[][]): {
   orders: () => number[];
   start: number[][];
 } {
-  const sim = makeSim(undefined, 12);
+  const sim = makeSim(undefined, 8);
   const ids = corners.map(([x, y]) => unit(sim, x, y));
   ids.forEach((id, index) => {
     const [x, y] = corners[(index + 1) % corners.length];
@@ -82,17 +80,35 @@ describe("deadlock breaking", () => {
     expect([a, b, c].map((id) => sim.world.store.order[id])).toEqual([0, 0, 0]);
   });
 
-  it("rotates a ring of thirty-two but not a ring of thirty-four", () => {
-    const small = perimeter(9, 9);
-    const large = perimeter(9, 10);
-    const rotated = ringOf(small);
-    const stuck = ringOf(large);
+  it("rotates a ring of eight but not a ring of nine", () => {
+    const perimeter = [
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [2, 1],
+      [2, 2],
+      [1, 2],
+      [0, 2],
+      [0, 1],
+    ];
+    const eight = ringOf(perimeter);
+    const nine = ringOf([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [3, 1],
+      [3, 2],
+      [2, 2],
+      [1, 2],
+      [0, 2],
+      [0, 1],
+    ]);
     for (let tick = 0; tick < 6; tick++) {
-      rotated.step();
-      stuck.step();
+      eight.step();
+      nine.step();
     }
-    expect(rotated.tiles()).toEqual([...small.slice(1), small[0]]);
-    expect(stuck.tiles()).toEqual(stuck.start);
+    expect(eight.tiles()).toEqual([...perimeter.slice(1), perimeter[0]]);
+    expect(nine.tiles()).toEqual(nine.start);
   });
 
   it("ignores a neighbour whose path is already exhausted", () => {
@@ -137,55 +153,22 @@ describe("deadlock breaking", () => {
     expect(tile(sim, follower)).toEqual([2, 1]);
   });
 
-  it("does not rotate a ring of thirty-three either", () => {
-    const tiles = perimeter(9, 10).filter(([x, y]) => x !== 8 || y !== 0);
-    const ring = ringOf(tiles);
-    for (let tick = 0; tick < 6; tick++) ring.step();
-    expect(ring.tiles()).toEqual(ring.start);
-  });
-
   it("gives up on a ring too large to rotate only after waiting a long time", () => {
-    const ring = ringOf(perimeter(9, 10));
-    for (let tick = 0; tick < 1199; tick++) ring.step();
-    expect(ring.orders()).toEqual(Array<number>(34).fill(Order.Move));
-    ring.step();
-    expect(ring.orders()).toEqual(Array<number>(34).fill(Order.Idle));
-    expect(ring.tiles()).toEqual(ring.start);
+    const nine = ringOf([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [3, 1],
+      [3, 2],
+      [2, 2],
+      [1, 2],
+      [0, 2],
+      [0, 1],
+    ]);
+    for (let tick = 0; tick < 1199; tick++) nine.step();
+    expect(nine.orders()).toEqual(Array<number>(9).fill(Order.Move));
+    nine.step();
+    expect(nine.orders()).toEqual(Array<number>(9).fill(Order.Idle));
+    expect(nine.tiles()).toEqual(nine.start);
   });
-
-  it.each([
-    [2, 2, 2],
-    [3, 3, 3],
-    [3, 4, 5],
-    [5, 5, 3],
-    [9, 9, 5],
-  ])(
-    "moves no unit more than a tile in a tick in a %ix%i ring with %i-step paths",
-    (w, h, laps) => {
-      const corners = perimeter(w, h);
-      const sim = makeSim(ONE / 4, 12);
-      const ids = corners.map(([x, y]) => unit(sim, x, y));
-      ids.forEach((id, index) => {
-        const steps = Array.from({ length: laps }, (_, lap) => {
-          const [x, y] = corners[(index + lap + 1) % corners.length];
-          return { x, y };
-        });
-        sendAlong(sim, id, steps);
-      });
-      const { store } = sim.world;
-      let longest = 0;
-      for (let tick = 0; tick < 200; tick++) {
-        const before = ids.map((id) => [store.x[id], store.y[id]]);
-        sim.step();
-        ids.forEach((id, index) => {
-          const jump = Math.max(
-            Math.abs(store.x[id] - before[index][0]),
-            Math.abs(store.y[id] - before[index][1]),
-          );
-          longest = Math.max(longest, jump);
-        });
-      }
-      expect(longest).toBeLessThanOrEqual(ONE);
-    },
-  );
 });

@@ -1,4 +1,3 @@
-import { HarvestState } from "../../../src/sim/harvestState";
 import type { Sim } from "../../../src/sim/tick";
 import {
   HARVESTER_DEF,
@@ -57,34 +56,4 @@ export function windowGains(sim: Sim, windows: number): number[] {
     gains.push(sim.world.players[0].supplies - before);
   }
   return gains;
-}
-
-export function gapQueue(count: number, speed: number): { sim: Sim; ids: number[] } {
-  const sim = makeEconomySim({ harvesterSpeed: speed, size: 40 });
-  spawnAt(sim, REFINERY_DEF, 0, [18, 18]);
-  for (const [x, y] of FIELD) sim.world.grid.setGlint(x, y, 100000);
-  for (const wall of wallsWithGap([14], 19)) spawnAt(sim, TURRET_DEF, 0, wall);
-  const ids = Array.from({ length: count }, (_, i) =>
-    spawnAt(sim, HARVESTER_DEF, 0, [17 + (i % 11) * 2, 26 + Math.floor(i / 11) * 2]),
-  );
-  sim.submit(harvestCommand(ids, 10, 18), 0);
-  return { sim, ids };
-}
-
-export function longestWithoutUnloading(sim: Sim, ids: readonly number[], ticks: number): number {
-  const { store } = sim.world;
-  const last = ids.map(() => 0);
-  const cargo = ids.map((id) => store.cargo[id]);
-  let longest = 0;
-  for (let tick = 1; tick <= ticks; tick++) {
-    sim.step();
-    ids.forEach((id, index) => {
-      if (store.cargo[id] < cargo[index] && store.state[id] === HarvestState.Unloading) {
-        longest = Math.max(longest, tick - last[index]);
-        last[index] = tick;
-      }
-      cargo[index] = store.cargo[id];
-    });
-  }
-  return Math.max(longest, ...last.map((tick) => ticks - tick));
 }

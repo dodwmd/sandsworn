@@ -15,7 +15,7 @@ const defs = createDefLookup(data);
 const SIZE = 32;
 const ROCK = { x: 3, y: 9 };
 const RESCUE_TICKS = 40;
-const RESCUE_HASH = "02c3e3cf";
+const RESCUE_HASH = "402643bf";
 
 function newSim(): Sim {
   const tiles = Array.from({ length: SIZE * SIZE }, (): Terrain => "sand");

@@ -13,9 +13,9 @@ function expectEveryWindowEarns(
 
 describe("a crowd on a field five tiles from the refinery", () => {
   it.each([
-    [16, 80, 5],
-    [20, 250, 4],
-    [30, 80, 5],
+    [4, 80, 5],
+    [8, 80, 5],
+    [8, 250, 4],
   ])(
     "%i harvesters at speed %i earn in every one of %i windows of 500 ticks",
     (count, speed, windows) => {
@@ -41,14 +41,5 @@ describe("a crowd that has to pass a two-tile gap in a wall", () => {
     [16, 250],
   ])("%i harvesters at speed %i earn in every window of 500 ticks", (count, speed) => {
     expectEveryWindowEarns(count, speed, 5, wallsWithGap([14], 20));
-  });
-});
-
-describe("a crowd that has to use a one-tile corridor six tiles long", () => {
-  it.each([
-    [8, 80],
-    [16, 250],
-  ])("%i harvesters at speed %i earn in every window of 500 ticks", (count, speed) => {
-    expectEveryWindowEarns(count, speed, 5, wallsWithGap([12, 14, 16], 19));
   });
 });

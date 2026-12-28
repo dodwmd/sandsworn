@@ -19,15 +19,6 @@ export class PathStore {
     this.cursor[id] = 0;
   }
 
-  prepend(id: number, step: Point): void {
-    const path = this.tiles.get(id);
-    if (!path) throw new Error(`entity ${String(id)} has no path`);
-    const rest = path.subarray(this.cursor[id]);
-    const head = Int32Array.of(step.y * this.width + step.x);
-    this.tiles.set(id, Int32Array.from([...head, ...rest]));
-    this.cursor[id] = 0;
-  }
-
   has(id: number): boolean {
     return this.tiles.has(id);
   }
