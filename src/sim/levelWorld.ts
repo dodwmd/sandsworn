@@ -4,8 +4,9 @@ import type { FactionDef, LevelDef } from "../data/schema";
 import { createDefLookup, type DefLookup, type DefSource } from "./defs";
 import { seedGlintFields } from "./glintSeeding";
 import { layStartingSlabs } from "./startingSlabs";
+import { spawnStartingStructures } from "./startingStructureSpawn";
 import { spawnStartingUnits } from "./startingUnitSpawn";
-import { trySpawnStructure } from "./structureSpawn";
+import { spawnSeatStructure } from "./structureSpawn";
 import { spawnLevelWyrms } from "./wyrmSpawn";
 import { createWorld, type Player, type World } from "./world";
 import type { YardSite } from "./yardSite";
@@ -60,22 +61,13 @@ function yardOf(data: GameData, defs: DefLookup, factionId: string): YardEntry {
   return yard;
 }
 
-function spawnYard(world: World, defs: DefLookup, { seat, yard, at }: YardSite): void {
-  const spawn = { entry: yard, tile: at, owner: seat.id, hp: yard.def.hp };
-  const result = trySpawnStructure(world, defs, spawn);
-  if (!result.ok) {
-    const where = `${String(at.x)},${String(at.y)}`;
-    throw new Error(`yard of '${seat.factionId}' cannot be placed at ${where} (${result.reason})`);
-  }
-}
-
 function spawnStartingYards(world: World, source: DefSource, level: LevelDef): YardSite[] {
   const { data, defs } = source;
   const starts = [level.playerStart, level.enemy.start];
   return world.players.map((seat, index) => {
     const faction = factionOf(data, seat.factionId);
     const site = { seat, faction, yard: yardOf(data, defs, seat.factionId), at: starts[index] };
-    spawnYard(world, defs, site);
+    spawnSeatStructure(world, defs, seat, { entry: site.yard, tile: site.at });
     return site;
   });
 }
@@ -94,7 +86,9 @@ export function createLevelWorld(data: GameData, level: LevelDef, init: LevelIni
   layStartingSlabs(world.grid, level.startingSlabs);
   seedGlintFields(world.grid, level.glintFields);
   const source = { data, defs: createDefLookup(data) };
-  spawnStartingUnits(world, source, level, spawnStartingYards(world, source, level));
+  const sites = spawnStartingYards(world, source, level);
+  spawnStartingStructures(world, source.defs, level, sites);
+  spawnStartingUnits(world, source, level, sites);
   spawnLevelWyrms(world, level.wyrms, source);
   return world;
 }

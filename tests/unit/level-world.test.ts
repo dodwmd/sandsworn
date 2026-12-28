@@ -13,9 +13,10 @@ import {
   shippedLevel,
   yardIdOf,
 } from "./support/levelWorldFixture";
-import { withoutWyrms } from "./support/shippedData";
+import { beforeStartingBases, withoutWyrms } from "./support/shippedData";
 
 const HOUSES = ["tessarine", "meridian"];
+const NOBODY = { player: [], enemy: [] };
 
 function build(factions: readonly string[] = HOUSES, seed = 9, level = asymmetricLevel): World {
   return createLevelWorld(data, level, { seed, factions });
@@ -221,16 +222,19 @@ describe("createLevelWorld determinism", () => {
 
   it("pins the shipped level-01 world hash", () => {
     const world = build(["meridian", "tessarine"], 5, shippedLevel);
-    expect(hashWorld(world)).toBe("498572a5");
+    expect(hashWorld(world)).toBe("ead89551");
   });
 
-  it("keeps the wyrm-only level-01 world hash when the level declares no starting units", () => {
-    const bare = { ...shippedLevel, startingUnits: { player: [], enemy: [] } };
+  it("keeps the wyrm-only level-01 world hash when the level declares no starting units or structures", () => {
+    const bare = beforeStartingBases({ ...shippedLevel, startingUnits: NOBODY });
     expect(hashWorld(build(["meridian", "tessarine"], 5, bare))).toBe("a35c17e5");
   });
 
   it("keeps the pre-wyrm level-01 world hash without wyrms and starting units", () => {
-    const bare = { ...withoutWyrms(shippedLevel), startingUnits: { player: [], enemy: [] } };
+    const bare = beforeStartingBases({
+      ...withoutWyrms(shippedLevel),
+      startingUnits: NOBODY,
+    });
     expect(hashWorld(build(["meridian", "tessarine"], 5, bare))).toBe("d62bfe54");
   });
 });

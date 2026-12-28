@@ -133,7 +133,7 @@ describe("structures.json and units.json through loadGameData", () => {
   });
 
   it.each([
-    ["meridian", "meridian-slab-works"],
+    ["meridian", "emplacement"],
     ["tessarine", "tessarine-caravan-post"],
   ])("lets the %s enemy build order be placed in sequence from a standing yard", (house, last) => {
     const built = new Set(["yard"]);
@@ -185,8 +185,8 @@ describe("structures.json and units.json through loadGameData", () => {
     expect(sandwyrm.weapon).toBeUndefined();
     expect(sandwyrm.speed).toBe(0);
     expect(sandwyrm.wyrm).toEqual({
-      roamSpeed: 400,
-      huntSpeed: 900,
+      roamSpeed: 15,
+      huntSpeed: 30,
       huntRange: 20000,
       devourRange: 1500,
       roamRadius: 8000,

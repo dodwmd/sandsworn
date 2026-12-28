@@ -9,7 +9,7 @@ import { toInt } from "../../src/sim/fixed";
 import type { Sim } from "../../src/sim/tick";
 import { SimHost } from "../../src/worker/host";
 import { createSimFromInit, createSimFromLevel } from "../../src/worker/simFactory";
-import { requireLevel, spawnShipped } from "./support/shippedData";
+import { requireLevel, spawnShipped, withoutStartingStructures } from "./support/shippedData";
 import { recordingPort } from "./support/workerFixtures";
 
 const data = loadGameData(rawGameContent);
@@ -49,9 +49,9 @@ function hostedGame(): { host: SimHost; sim: Sim; barracks: number; scout: numbe
 }
 
 function progressAfter(withPower: boolean): number {
-  const sim = createSimFromInit(INIT);
+  const shipped = requireLevel(data, INIT.level);
+  const sim = createSimFromLevel(INIT, withPower ? shipped : withoutStartingStructures(shipped));
   spawn(sim, "yard", 0, [1, 1]);
-  if (withPower) spawn(sim, "power", 0, [5, 1]);
   const barracks = spawn(sim, "barracks", 0, [8, 1]);
   sim.submit({ type: "queueUnit", player: 0, producerId: barracks, unitId: "infantry" }, 0);
   for (let tick = 0; tick < PROGRESS_TICKS; tick++) sim.step();

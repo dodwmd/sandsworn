@@ -41,7 +41,7 @@ export function buildGameSim(seed: number): Sim {
   spawnShipped(sim, defs, "infantry", { owner: 0, x: 3, y: 3 });
   spawnShipped(sim, defs, "infantry", { owner: 0, x: 4, y: 3 });
   spawnShipped(sim, defs, "power", { owner: 0, x: 2, y: 8 });
-  spawnShipped(sim, defs, "sandwyrm", { owner: WILD, x: 24, y: 14 });
+  spawnShipped(sim, defs, "sandwyrm", { owner: WILD, x: 8, y: 5 });
   return sim;
 }
 
