@@ -116,9 +116,20 @@ class CombatPass {
   }
 
   private destroy(id: number): void {
-    const type =
-      this.world.store.kind[id] === EntityKind.structure ? "structureDestroyed" : "unitDied";
-    this.world.events.push({ type, id, ...siteOf(this.world, id) });
+    const { store, events } = this.world;
+    const site = siteOf(this.world, id);
+    if (store.kind[id] === EntityKind.structure) {
+      const { width, height } = this.table;
+      events.push({
+        type: "structureDestroyed",
+        id,
+        w: width[store.def[id]],
+        h: height[store.def[id]],
+        ...site,
+      });
+    } else {
+      events.push({ type: "unitDied", id, ...site });
+    }
     despawnEntity(this.world, id);
   }
 

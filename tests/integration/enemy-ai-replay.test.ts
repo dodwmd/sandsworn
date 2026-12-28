@@ -25,7 +25,9 @@ describe("enemy AI through createSimFromLevel", () => {
       place(201, "power", 13, 5),
       queue(221, "refinery"),
     ]);
-    expect(run.events).toEqual([{ tick: 191, event: { type: "buildComplete", id: 0 } }]);
+    expect(run.events).toEqual([
+      { tick: 191, event: { type: "structureReady", itemId: 0, player: 1 } },
+    ]);
     expect(run.structuresOf(ENEMY)).toEqual([
       { defId: "yard", x: 13, y: 7 },
       { defId: "power", x: 13, y: 5 },
@@ -39,7 +41,9 @@ describe("enemy AI through createSimFromLevel", () => {
       place(221, "power", 13, 5),
       queue(241, "refinery"),
     ]);
-    expect(run.events).toEqual([{ tick: 211, event: { type: "buildComplete", id: 0 } }]);
+    expect(run.events).toEqual([
+      { tick: 211, event: { type: "structureReady", itemId: 0, player: 1 } },
+    ]);
   });
 
   it("the human seat is untouched and nothing the AI sent was rejected", () => {

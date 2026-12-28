@@ -1,6 +1,6 @@
 import type { SnapshotMessage } from "../game/protocol";
 import { buildHud } from "./hudRecord";
-import { eventsForPlayer } from "../sim/eventRelevance";
+import { eventsForPlayer, type PlayerEvent } from "../sim/eventRelevance";
 import { ONE } from "../sim/fixed";
 import type { PlayerView, Sim } from "../sim/tick";
 import type { SimEvent } from "../sim/world";
@@ -33,14 +33,14 @@ function gather<T extends Record<number, number>>(
 function eventsFor(
   events: readonly SimEvent[],
   view: PlayerView | undefined,
+  visibleIds: ReadonlySet<number> | undefined,
   player: number,
-): SimEvent[] {
-  if (!view) return [...events];
-  const entityIds = new Set(view.entityIds);
+): PlayerEvent[] {
+  if (!view || !visibleIds) return [...events];
   return eventsForPlayer(events, {
     player,
     tileVisible: view.tileVisible,
-    entityVisible: (id) => entityIds.has(id),
+    entityVisible: (id) => visibleIds.has(id),
   });
 }
 
@@ -51,7 +51,8 @@ export function buildSnapshot(
 ): OutgoingSnapshot {
   const snap = sim.snapshot();
   const view = sim.view(player);
-  const rows = livingRows(snap.alive, view && new Set(view.entityIds));
+  const visibleIds = view && new Set(view.entityIds);
+  const rows = livingRows(snap.alive, visibleIds);
   const count = rows.length;
   const entities = {
     id: Uint32Array.from(rows),
@@ -69,7 +70,7 @@ export function buildSnapshot(
       type: "snapshot",
       tick: snap.tick,
       entities,
-      events: eventsFor(events, view, player),
+      events: eventsFor(events, view, visibleIds, player),
       vis,
       hud: buildHud(sim.world, player),
     },

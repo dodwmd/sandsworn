@@ -108,7 +108,7 @@
 - [x] T067 [US9] Implement `src/sim/fog.ts`
 - [x] T068 [P] [US9] Fog overlay `src/render/fog.ts`; hide enemies in fog in snapshot (render/fog.ts, the sim fog system and the fog-filtered worker snapshot with its vis grid are done; the snapshot vis drives the fog overlay mesh `src/render/fogLayer.ts` through `src/game/visPresenter.ts` by #147, and the battle minimap in `src/game/battleMinimap.ts` fogs itself from the same vis, neutral entities drawn when visible)
 - [x] T075 [P] [US9] Wyrms hidden unless in the player's sight, fliers see furthest: `tests/unit/fogSnapshotWyrm.test.ts`, `tests/unit/sightData.test.ts`, lifter sight 11000 in `src/data/units.json` (#216)
-- [x] T076 [P] [US9] Per-player snapshot events and wyrm warning without the hidden wyrm's tile: `src/sim/eventRelevance.ts`, `tests/unit/eventRelevance.test.ts`, `tests/unit/snapshotEvents.test.ts`; sight test compares whole tiles (#289)
+- [x] T076 [P] [US9] Per-player snapshot events and wyrm warning without the hidden wyrm's tile: `src/sim/eventRelevance.ts`, `tests/unit/eventRelevance.test.ts`, `tests/unit/snapshotEvents.test.ts`, `tests/unit/snapshotEventsLive.test.ts`; sight test compares whole tiles (#289)
 
 ## Phase 12: Polish
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { hashWorld } from "../../src/sim/hash";
 import type { Sim } from "../../src/sim/tick";
 import { siteOf, type SimEvent } from "../../src/sim/world";
 import { buildSnapshot } from "../../src/worker/snapshotMessage";
@@ -63,12 +62,5 @@ describe("snapshot events", () => {
     const s = scene();
     const warning = warningOf(s, s.seenEnemy);
     expect(delivered(s, [warning], 0)).toEqual([warning]);
-  });
-
-  it("leaves the world hash unchanged", () => {
-    const s = scene();
-    const before = hashWorld(s.sim.world);
-    delivered(s, [devoured(s, s.hiddenEnemy)], 0);
-    expect(hashWorld(s.sim.world)).toBe(before);
   });
 });

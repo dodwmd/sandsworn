@@ -93,7 +93,7 @@ describe("events", () => {
     const events: SimEvent[] = [
       { type: "wyrmWarning", assetId: 2, owner: 0, x: 3, y: 4 },
       { type: "unitDevoured", id: 7, owner: 1, x: 5, y: 6 },
-      { type: "structureDestroyed", id: 8, owner: 1, x: 7, y: 8 },
+      { type: "structureDestroyed", id: 8, owner: 1, x: 7, y: 8, w: 2, h: 2 },
       { type: "buildComplete", id: 9 },
       { type: "victory", player: 0 },
       { type: "defeat", player: 1 },

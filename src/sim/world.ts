@@ -15,13 +15,14 @@ export const MAX_SUPPLIES = 0x7fffffff;
 export type Site = Readonly<Record<"owner" | "x" | "y", number>>;
 
 export type SimEvent =
-  | { type: "wyrmWarning"; assetId: number; owner: number; x?: number; y?: number }
+  | { type: "wyrmWarning"; assetId: number; owner: number; x: number; y: number }
   | ({ type: "unitDevoured"; id: number } & Site)
   | ({ type: "unitDied"; id: number } & Site)
   | { type: "unitLifted"; id: number; lifterId: number }
   | { type: "unitDropped"; id: number; x: number; y: number }
-  | ({ type: "structureDestroyed"; id: number } & Site)
+  | ({ type: "structureDestroyed"; id: number; w: number; h: number } & Site)
   | { type: "buildComplete"; id: number }
+  | { type: "structureReady"; itemId: number; player: number }
   | { type: "victory"; player: number }
   | { type: "defeat"; player: number }
   | { type: "commandRejected"; reason: RejectReason; player: number };

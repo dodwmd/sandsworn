@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventsForPlayer, type EventLens } from "../../src/sim/eventRelevance";
+import { eventsForPlayer, type EventLens, type PlayerEvent } from "../../src/sim/eventRelevance";
 import type { SimEvent } from "../../src/sim/world";
 
 const ME = 0;
@@ -15,11 +15,11 @@ function lens(visibleIds: readonly number[] = []): EventLens {
   };
 }
 
-function relevant(event: SimEvent, view: EventLens = lens()): SimEvent[] {
+function relevant(event: SimEvent, view: EventLens = lens()): PlayerEvent[] {
   return eventsForPlayer([event], view);
 }
 
-describe.each(["unitDied", "unitDevoured", "structureDestroyed"] as const)("%s", (type) => {
+describe.each(["unitDied", "unitDevoured"] as const)("%s", (type) => {
   it("reaches the owner wherever it happened", () => {
     const event = { type, id: 1, owner: ME, ...HIDDEN };
     expect(relevant(event)).toEqual([event]);
@@ -32,6 +32,32 @@ describe.each(["unitDied", "unitDevoured", "structureDestroyed"] as const)("%s",
 
   it("is withheld from a player who owns nothing there and sees nothing", () => {
     expect(relevant({ type, id: 1, owner: THEM, ...HIDDEN })).toEqual([]);
+  });
+});
+
+describe("structureDestroyed", () => {
+  const base = { type: "structureDestroyed", id: 1, w: 3, h: 2 } as const;
+
+  it("reaches the owner wherever it happened", () => {
+    const event = { ...base, owner: ME, ...HIDDEN };
+    expect(relevant(event)).toEqual([event]);
+  });
+
+  it("reaches a player who sees any tile of the footprint, not only the anchor", () => {
+    const event = { ...base, owner: THEM, x: SEEN.x - 2, y: SEEN.y - 1 };
+    expect(relevant(event)).toEqual([event]);
+  });
+
+  it("is withheld when no footprint tile is visible", () => {
+    expect(relevant({ ...base, owner: THEM, x: SEEN.x + 1, y: SEEN.y })).toEqual([]);
+  });
+});
+
+describe("structureReady", () => {
+  it("reaches only the player whose queue finished it, whatever the item id", () => {
+    const mine: SimEvent = { type: "structureReady", itemId: 0, player: ME };
+    const theirs: SimEvent = { type: "structureReady", itemId: 1, player: THEM };
+    expect(eventsForPlayer([mine, theirs], lens([0, 1]))).toEqual([mine]);
   });
 });
 

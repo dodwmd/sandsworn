@@ -39,13 +39,15 @@ Snapshots are transferred each tick; the renderer interpolates the last two. Hea
 
 ### Snapshot events per player
 
-`Sim.step` returns every event; the worker snapshot delivers to player P only the events that pass `eventsForPlayer` (`src/sim/eventRelevance.ts`, one pure function, driven by `PlayerView`). It reads the fog of the finished tick and never writes the world, so the world hash is unaffected. With no fog layer nothing is filtered. `unitDied`, `unitDevoured` and `structureDestroyed` carry the `owner` and tile `x`,`y` the entity had when it died, because the entity is already freed by the time the snapshot is built. The sim emits `wyrmWarning{assetId, owner, x, y}` for the first asset (lowest id) of a human owner within warning range; `x`,`y` are the wyrm tile.
+`Sim.step` returns every event; the worker snapshot delivers to player P only the events that pass `eventsForPlayer` (`src/sim/eventRelevance.ts`, one pure function, driven by `PlayerView`). It reads the fog of the finished tick and never writes the world, so the world hash is unaffected. With no fog layer nothing is filtered. `unitDied`, `unitDevoured` and `structureDestroyed` carry the `owner` and tile `x`,`y` the entity had when it died, because the entity is already freed by the time the snapshot is built; `structureDestroyed` also carries its footprint `w`,`h`. A finished structure queue item is `structureReady{itemId, player}`: `itemId` is a production queue item id, never an entity id, so it is never matched against entities. `buildComplete{id}` is only for a produced unit and its `id` is an entity id. The sim emits `wyrmWarning{assetId, owner, x, y}` for the first asset (lowest id) of a human owner within warning range; `x`,`y` are the wyrm tile.
 
 | Event | Reaches player P when |
 | --- | --- |
-| `wyrmWarning` | P owns the threatened asset (`owner`); `x`,`y` stay only if that tile is visible to P, otherwise only `assetId` and `owner` are sent |
-| `unitDied`, `unitDevoured`, `structureDestroyed` | P is the `owner`, or the tile `x`,`y` is visible to P |
+| `wyrmWarning` | P owns the threatened asset (`owner`); `x`,`y` stay only if that tile is visible to P, otherwise only `assetId` and `owner` are sent (a proximity alert: the wyrm is within warning range of that asset, until radar #219 exists) |
+| `unitDied`, `unitDevoured` | P is the `owner`, or the tile `x`,`y` is visible to P |
+| `structureDestroyed` | P is the `owner`, or any tile of the footprint (`x`,`y`, `w`,`h`) is visible to P, as for the entity list |
 | `unitLifted`, `unitDropped`, `buildComplete` | the entity `id` is in P's visible entities (own entities always are) |
+| `structureReady` | `player` is P |
 | `commandRejected` | `player` is P |
 | `victory`, `defeat` | always (global; the client keeps only its own player's) |
 

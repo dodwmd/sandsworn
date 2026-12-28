@@ -11,12 +11,14 @@ import {
 const wyrmWarning: AudioEvent = { type: "wyrmWarning", x: 7, y: 11 };
 const structureDestroyed: AudioEvent = { type: "structureDestroyed", id: 31 };
 const buildComplete: AudioEvent = { type: "buildComplete", id: 53 };
+const structureReady: AudioEvent = { type: "structureReady", itemId: 2, player: 0 };
 
 describe("cuesForEvents mapping", () => {
   it.each([
     [wyrmWarning, "wyrm-warning"],
     [structureDestroyed, "explosion"],
     [buildComplete, "build-complete"],
+    [structureReady, "build-complete"],
   ])("maps %j to %s", (event, cue) => {
     expect(cuesForEvents([event], EMPTY_AUDIO_EVENT_STATE, 100).cues).toEqual([cue]);
   });
@@ -57,6 +59,7 @@ const CUE_FOR_SIM_EVENT = {
   wyrmWarning: "wyrm-warning",
   structureDestroyed: "explosion",
   buildComplete: "build-complete",
+  structureReady: "build-complete",
   unitDevoured: undefined,
   unitDied: undefined,
   unitLifted: undefined,
