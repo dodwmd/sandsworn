@@ -77,7 +77,7 @@ describe("golden-update.sh", () => {
     copyFileSync(SCRIPT, join(dir, "scripts", "golden-update.sh"));
     writeFileSync(join(dir, "bin", "git"), "#!/bin/sh\necho ' M tests/golden/hashes.json'\n");
     chmodSync(join(dir, "bin", "git"), 0o755);
-    const result = spawnSync("/bin/bash", [join(dir, "scripts", "golden-update.sh")], {
+    const result = spawnSync(join(dir, "scripts", "golden-update.sh"), {
       encoding: "utf8",
       env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH ?? ""}` },
     });
