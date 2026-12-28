@@ -72,6 +72,13 @@ describe("createLevelWorld glint seeding on a synthetic map", () => {
     expect(cells.map((i) => grid.glints[i])).toEqual([100, 0, 0]);
   });
 
+  it("does not wrap a field at the east edge onto the next row", () => {
+    const edge = [2 * SIDE + SIDE - 1, 3 * SIDE];
+    const field = { x: SIDE - 1, y: 2, radius: 1, amount: 100 };
+    const grid = gridOf(withGlintOn(edge, [field]));
+    expect(edge.map((i) => grid.glints[i])).toEqual([100, 0]);
+  });
+
   it("does not count a tile claimed by an earlier field twice", () => {
     const fields = [
       { x: 9, y: 2, radius: 1, amount: 90 },
