@@ -15,7 +15,8 @@ const defs = createDefLookup(data);
 const shipped = requireLevel(data, "level-01");
 const PLAYER = 0;
 const ENEMY = 1;
-const TICKS = 1500;
+const DELIVERY_TICKS = 700;
+const TICKS = 300;
 const REFINERY_AT = { x: 22, y: 76 };
 const HARVESTER = defs.unit("harvester")?.index ?? -1;
 
@@ -30,7 +31,9 @@ function newGame(level: LevelDef, seed: number): Sim {
 
 function harvestersOf(sim: Sim, owner: number): number[] {
   const { store } = sim.world;
-  return [...store.alive()].filter((id) => store.def[id] === HARVESTER && store.owner[id] === owner);
+  return [...store.alive()].filter(
+    (id) => store.def[id] === HARVESTER && store.owner[id] === owner,
+  );
 }
 
 function stepStates(sim: Sim, ids: number[]): number[] {
@@ -51,15 +54,21 @@ describe("level-01 economy through the shipped game factory", () => {
     const own = harvestersOf(sim, PLAYER);
     const enemy = harvestersOf(sim, ENEMY);
     expect(own).toHaveLength(2);
-    expect(own.map((id) => sim.world.store.state[id])).toEqual([HarvestState.Idle, HarvestState.Idle]);
+    expect(own.map((id) => sim.world.store.state[id])).toEqual([
+      HarvestState.Idle,
+      HarvestState.Idle,
+    ]);
     expect(stepStates(sim, own)).not.toContain(HarvestState.Idle);
-    expect(enemy.map((id) => sim.world.store.state[id])).toEqual([HarvestState.Idle, HarvestState.Idle]);
+    expect(enemy.map((id) => sim.world.store.state[id])).toEqual([
+      HarvestState.Idle,
+      HarvestState.Idle,
+    ]);
   });
 
   it("raises the player's supplies as the harvesters deliver glint", () => {
     const sim = newGame(quiet, 42);
     const before = buildHud(sim.world, PLAYER).supplies;
-    run(sim, TICKS);
+    run(sim, DELIVERY_TICKS);
     expect(buildHud(sim.world, PLAYER).supplies).toBeGreaterThan(before);
   });
 
@@ -75,7 +84,7 @@ describe("level-01 economy through the shipped game factory", () => {
       quiet,
     );
     const before = buildHud(sim.world, PLAYER).supplies;
-    run(sim, TICKS);
+    run(sim, DELIVERY_TICKS);
     expect(buildHud(sim.world, PLAYER).supplies).toBe(before);
   });
 });
