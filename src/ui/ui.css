@@ -111,3 +111,14 @@
 .ui-selection-box[hidden] {
   display: none;
 }
+
+.ui-minimap {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  width: 12rem;
+  height: 12rem;
+  border: 2px solid #e0b45c;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}

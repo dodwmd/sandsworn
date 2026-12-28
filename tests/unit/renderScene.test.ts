@@ -21,6 +21,14 @@ afterEach(() => {
   });
 });
 
+describe("render scene pointer events", () => {
+  it("lets pointer events fall through to mouse events for the pointer and camera controls", () => {
+    const scene = createRenderScene(makeEngine());
+    expect(scene.preventDefaultOnPointerDown).toBe(false);
+    expect(scene.preventDefaultOnPointerUp).toBe(false);
+  });
+});
+
 describe("render scene handedness", () => {
   it("is right-handed before any mesh exists", () => {
     expect(createRenderScene(makeEngine()).useRightHandedSystem).toBe(true);
