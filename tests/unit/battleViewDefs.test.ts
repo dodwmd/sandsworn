@@ -38,6 +38,7 @@ function startView(onFrameError: () => void): { harness: EngineHarness; deliver:
   };
   startBattleView(harness.engine, document.createElement("canvas"), terrain, {
     onFrameError,
+    focus: { x: 0, y: 0 },
     snapshots,
     shapeOf: createShapeResolver(data),
     controls: idleControls(),

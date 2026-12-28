@@ -26,11 +26,11 @@ describe("replay determinism with a storm through installGameSystems", () => {
   it("matches the pinned golden hashes", () => {
     const { hashes } = runStorm(SEED);
     expect(probe().map((tick) => hashes[tick])).toEqual([
-      "a0b4cc25",
-      "4652eefc",
-      "c9158509",
-      "0f0bee79",
-      "47d70f12",
+      "49e8ccb4",
+      "4108918d",
+      "45613e18",
+      "5eb56588",
+      "a14ede63",
     ]);
   });
 });

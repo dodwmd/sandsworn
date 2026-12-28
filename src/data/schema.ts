@@ -27,7 +27,12 @@ import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
 import {
   MAX_BUILD_TIME,
   MAX_COST,
+  MAX_FOOTPRINT_SIDE,
+  MAX_MAP_SIDE,
+  MAX_WEAPON_COOLDOWN,
+  MAX_WEAPON_RANGE,
   MAX_HP,
+  MAX_WEAPON_DAMAGE,
   MAX_STORM_SPEED,
   MAX_STORM_TICKS,
   MAX_STORM_WIDTH,
@@ -63,6 +68,7 @@ const point = z.strictObject({ x: count, y: count });
 const cost = count.max(MAX_COST);
 const buildTime = count.max(MAX_BUILD_TIME);
 const hitPoints = positive.max(MAX_HP);
+const mapSide = positive.max(MAX_MAP_SIDE);
 
 export const StructureFunctionSchema = z.enum([
   "yard",
@@ -88,10 +94,10 @@ const WeaponTargetListSchema = z
   });
 
 export const WeaponDefSchema = z.strictObject({
-  damage: positive,
+  damage: positive.max(MAX_WEAPON_DAMAGE),
   damageType: DamageTypeSchema,
-  range: positive,
-  cooldown: positive,
+  range: positive.max(MAX_WEAPON_RANGE),
+  cooldown: positive.max(MAX_WEAPON_COOLDOWN),
   targets: WeaponTargetListSchema,
 });
 
@@ -113,7 +119,10 @@ export const StructureDefSchema = z
   .strictObject({
     id: DefIdSchema,
     name: nonEmpty,
-    footprint: z.strictObject({ w: positive, h: positive }),
+    footprint: z.strictObject({
+      w: positive.max(MAX_FOOTPRINT_SIDE),
+      h: positive.max(MAX_FOOTPRINT_SIDE),
+    }),
     cost,
     buildTime,
     hp: hitPoints,
@@ -169,12 +178,12 @@ export const UnitDefSchema = UnitObjectSchema.refine(
 );
 
 const TiledMapSchema = z
-  .strictObject({ width: positive, height: positive, rows: z.array(z.string()) })
+  .strictObject({ width: mapSide, height: mapSide, rows: z.array(z.string()) })
   .transform(expandRows);
 
 const GeneratedMapSchema = z.strictObject({
-  width: positive,
-  height: positive,
+  width: mapSide,
+  height: mapSide,
   generator: nonEmpty,
   seed: signedInt,
 });

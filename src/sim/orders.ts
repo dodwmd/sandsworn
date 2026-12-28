@@ -1,3 +1,4 @@
+import { bindTarget } from "./entityRef";
 import type { Command } from "./commands";
 import type { GroundView } from "./fliers";
 import { assignDistinctGoals } from "./goals";
@@ -54,7 +55,7 @@ export function applyOrder(world: World, command: Command, ground: GroundView): 
       break;
     case "attack":
       setAll(world, command.unitIds, Order.Attack);
-      for (const id of command.unitIds) world.store.targetId[id] = command.targetId;
+      for (const id of command.unitIds) bindTarget(world.store, id, command.targetId);
       break;
     case "stop":
       setAll(world, command.unitIds, Order.Idle);

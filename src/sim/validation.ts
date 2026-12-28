@@ -36,7 +36,7 @@ function checkUnits(world: World, ids: unknown, issuer: number): Check {
 
 function checkEnemy(world: World, id: unknown, issuer: number): Check {
   const hostile = isIndex(id) && world.store.isAlive(id) && world.store.owner[id] !== issuer;
-  return hostile ? null : "invalidTarget";
+  return hostile && world.store.carriedBy[id] === NOT_CARRIED ? null : "invalidTarget";
 }
 
 function checkPlayer(world: World, player: unknown, issuer: number): Check {

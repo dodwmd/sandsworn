@@ -9,6 +9,7 @@ import { footprintTable } from "../../src/sim/footprints";
 import { hashWorld } from "../../src/sim/hash";
 import { HarvestState } from "../../src/sim/harvestState";
 import type { Sim } from "../../src/sim/tick";
+import { buildHud } from "../../src/worker/hudRecord";
 import { createSimFromLevel } from "../../src/worker/simFactory";
 import { requireLevel, spawnShipped, withoutWyrms } from "../unit/support/shippedData";
 
@@ -101,6 +102,9 @@ describe("the economy on the shipped level-01 geometry", () => {
   it("one harvester mines the field next to the yard, carries the load to the refinery and is paid", () => {
     expect(single.setup.sim.world.players[0].supplies).toBeGreaterThan(single.setup.startSupplies);
     expect(tripsOf(single.unloads)).toBeGreaterThanOrEqual(3);
+    const hud = buildHud(single.setup.sim.world, 0);
+    expect(hud.supplies).toBe(single.setup.sim.world.players[0].supplies);
+    expect(hud.supplies - hud.committed).toBeGreaterThan(single.setup.startSupplies);
   });
 
   it("four harvesters each unload repeatedly", () => {

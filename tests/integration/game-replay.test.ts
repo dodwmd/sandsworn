@@ -24,11 +24,11 @@ describe("replay determinism through installGameSystems", () => {
   it("matches the pinned golden hashes", () => {
     const { hashes } = runGame(buildGameSim(SEED), gameScript);
     expect(probe().map((tick) => hashes[tick])).toEqual([
-      "83512120",
-      "8ae69ade",
-      "1a0009f4",
-      "adbf3985",
-      "f1541e9c",
+      "860c6431",
+      "1f7c97af",
+      "17531385",
+      "28378614",
+      "e87c152d",
     ]);
   });
 });
