@@ -4,8 +4,8 @@ import type { InitMessage, ServerMessage, SnapshotMessage } from "../../../src/g
 import type { Schedule } from "../../../src/worker/attach";
 import type { HostPort } from "../../../src/worker/host";
 
-const ANY_UNIT_DEF = 3;
-const ANY_STRUCTURE_DEF = 4;
+export const ANY_UNIT_DEF = 3;
+export const ANY_STRUCTURE_DEF = 4;
 
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 100, powerProduced: 0, powerUsed: 0, isAI: false },

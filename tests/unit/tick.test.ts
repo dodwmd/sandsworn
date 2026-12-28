@@ -55,7 +55,7 @@ describe("Sim.snapshot", () => {
     sim.step();
     const snap = sim.snapshot();
     expect(snap.tick).toBe(1);
-    expect([...snap.def]).toEqual([11, 12]);
+    expect([...snap.def]).toEqual([DEF_A, DEF_B]);
     expect([...snap.kind]).toEqual([2, 3]);
     expect([...snap.owner]).toEqual([0, 1]);
     expect([...snap.x]).toEqual([31, 32]);

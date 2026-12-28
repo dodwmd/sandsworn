@@ -4,7 +4,7 @@ import { structure, unit } from "./support/defBuilders";
 import { defIndexOf } from "./support/defIndex";
 
 const tables = {
-  structures: new Map([["hut", structure("hut", 1, 1, 2000)]]),
+  structures: new Map([["hut", structure("hut")]]),
   units: new Map([
     ["grunt", unit("grunt")],
     ["scout", unit("scout")],

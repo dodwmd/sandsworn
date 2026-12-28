@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
+import { rawGameContent } from "../../src/data/content";
+import { loadGameData } from "../../src/data/loader";
 import { UnitDefSchema } from "../../src/data/schema";
-import { defsInIndexOrder } from "../../src/sim/defs";
 import { ONE, fromInt } from "../../src/sim/fixed";
+import { defIndexOf } from "./support/defIndex";
 import { NO_FLIERS } from "./support/noFliers";
 import { installMovement } from "../../src/sim/movement";
 import { Sim } from "../../src/sim/tick";
@@ -21,6 +23,8 @@ import {
   spawnPrey,
   spawnWyrm,
 } from "./support/wyrmFixture";
+
+const shippedData = loadGameData(rawGameContent);
 
 describe("wyrmTable", () => {
   it("indexes like the def lookup: structures, then units, null for non-wyrms", () => {
@@ -80,10 +84,7 @@ describe("wyrmTable", () => {
     const shippedStructures = new Map(structures.map((def) => [def.id, def]));
     const shippedUnits = new Map(units.map((def) => [def.id, UnitDefSchema.parse(def)]));
     const table = wyrmTable({ structures: shippedStructures, units: shippedUnits });
-    const sandwyrm = shippedUnits.get("sandwyrm");
-    const index = defsInIndexOrder(shippedStructures, shippedUnits).findIndex(
-      (entry) => entry.kind === "unit" && entry.def === sandwyrm,
-    );
+    const index = defIndexOf(shippedData, "sandwyrm");
     expect(table.flatMap((entry, at) => (entry.params === null ? [] : [at]))).toEqual([index]);
     expect(table[index].params).toEqual({
       roamSpeed: Math.floor((400 * ONE) / 1000),
@@ -101,11 +102,7 @@ describe("shipped prey eligibility", () => {
   const shippedStructures = new Map(structures.map((def) => [def.id, def]));
   const table = wyrmTable({ structures: shippedStructures, units: shippedUnits });
   const preyOf = (id: string): boolean => {
-    const def = shippedUnits.get(id);
-    const index = defsInIndexOrder(shippedStructures, shippedUnits).findIndex(
-      (entry) => entry.kind === "unit" && entry.def === def,
-    );
-    return table[index].prey;
+    return table[defIndexOf(shippedData, id)].prey;
   };
 
   it("makes the lifter an air def that is not prey, and the harvester prey", () => {

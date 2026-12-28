@@ -23,8 +23,8 @@ const MOVE_VIBRATION = 40;
 const tables = {
   factions: new Map(),
   structures: new Map([
-    ["hut", structure("hut", 1, 1, 2000)],
-    ["fort", structure("fort", 2, 2, 2000)],
+    ["hut", structure("hut")],
+    ["fort", structure("fort")],
   ]),
   units: new Map([
     ["lifter", unit("lifter", { class: "air", lift: { capacity: 1 } })],

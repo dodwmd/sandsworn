@@ -81,7 +81,7 @@ describe("spawn and despawn", () => {
       w.store.x[id],
       w.store.y[id],
       w.store.hp[id],
-    ]).toEqual([3, 2, 1, 5, 6, 90]);
+    ]).toEqual([ANY_STRUCTURE_DEF, 2, 1, 5, 6, 90]);
     despawnEntity(w, id);
     expect(w.store.isAlive(id)).toBe(false);
   });

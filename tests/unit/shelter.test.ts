@@ -3,7 +3,7 @@ import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { fromInt } from "../../src/sim/fixed";
 import { createShelter } from "../../src/sim/shelter";
 import { createWorld, spawnEntity, type Player } from "../../src/sim/world";
-import { structure } from "./support/defBuilders";
+import { sizedStructure } from "./support/defBuilders";
 
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
@@ -16,9 +16,9 @@ const SHELTER_RADIUS = 2;
 const defs = createDefLookup({
   factions: new Map(),
   structures: new Map([
-    ["one", structure("one", 1, 1, 2000)],
-    ["two", structure("two", 2, 2, 2000)],
-    ["three", structure("three", 3, 3, 2000)],
+    ["one", sizedStructure("one", 1, 1, 2000)],
+    ["two", sizedStructure("two", 2, 2, 2000)],
+    ["three", sizedStructure("three", 3, 3, 2000)],
   ]),
   units: new Map(),
 });

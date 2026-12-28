@@ -36,7 +36,7 @@ export const WARNING_RANGE = fromInt(3);
 function sourceWith(behavior: WyrmBehavior): DefTables {
   return {
     factions: new Map(),
-    structures: new Map([["hut", structure("hut", 1, 1, 2000)]]),
+    structures: new Map([["hut", structure("hut")]]),
     units: new Map([
       ["wyrm", unit("wyrm", { class: "worm", wyrm: behavior })],
       ["prey", unit("prey", { class: "vehicle" })],

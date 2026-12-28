@@ -5,7 +5,7 @@ import { SpatialHash } from "../../src/sim/spatial";
 import { Vibration } from "../../src/sim/vibration";
 import { createWorld, spawnEntity, type World } from "../../src/sim/world";
 
-const ANY_UNIT_DEF = 0;
+const ANY_DEF = 0;
 
 const DEFAULT_SIZE = 96;
 const DEFAULT_UNITS = 300;
@@ -56,7 +56,7 @@ function spawnSource(world: World, rng: Rng): Source {
   const start = openTile(world, rng);
   const goal = openTile(world, rng);
   const id = spawnEntity(world, {
-    def: ANY_UNIT_DEF,
+    def: ANY_DEF,
     kind: 0,
     owner: 0,
     x: fromInt(start.x),
