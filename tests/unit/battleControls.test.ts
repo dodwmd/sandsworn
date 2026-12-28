@@ -88,6 +88,7 @@ beforeEach(() => {
     data,
     createTransport: workers.create,
     onError: vi.fn(),
+    onOutcome: vi.fn(),
   });
   host.start("level-01", "meridian");
   transport = workers.created[0];

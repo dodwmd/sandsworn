@@ -4,11 +4,14 @@ import type { GameData } from "../data/loader";
 import { loadRules } from "../data/rules";
 import rulesJson from "../data/rules.json";
 import type { FactionDef } from "../data/schema";
+import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { Dispose } from "../ui/dom";
+import type { Outcome } from "../ui/outcome";
 import { createDefLookup } from "../sim/defs";
 import { mountBattleHud } from "./battleHud";
 import { startBattleView } from "./battleView";
 import { levelTerrain } from "./levelTerrain";
+import { createOutcomeWatch } from "./outcomeWatch";
 import type { GameCommand } from "./protocol";
 import { createShapeResolver } from "./shapeResolver";
 import { SimClient } from "./simClient";
@@ -27,6 +30,7 @@ export interface BattleEnvironment {
   readonly data: GameData;
   readonly createTransport: () => WorkerTransport;
   readonly onError: (error: unknown) => void;
+  readonly onOutcome: (outcome: Outcome) => void;
 }
 
 const BATTLE_SEED = 1;
@@ -48,7 +52,9 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
   });
   let stopHud: Dispose | undefined;
   let stopView: Dispose | undefined;
+  let stopOutcome: Dispose | undefined;
   const stop = (): void => {
+    stopOutcome?.();
     stopView?.();
     stopHud?.();
     stopErrors();
@@ -77,6 +83,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
         commands: { submit },
       },
     });
+    stopOutcome = client.onSnapshot(createOutcomeWatch(LOCAL_PLAYER, env.onOutcome));
     client.init({ level: levelId, factions: [houseId, enemy], seed: BATTLE_SEED });
   } catch (error) {
     stop();

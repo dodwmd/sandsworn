@@ -65,6 +65,9 @@ function run(deps: BootstrapDeps, data: GameData, engine: AbstractEngine): Boots
     onError: (error) => {
       fail(error);
     },
+    onOutcome: (outcome) => {
+      dispatch({ type: outcome });
+    },
   });
   const presenter = createPresenter(root, data, (event) => {
     dispatch(event);

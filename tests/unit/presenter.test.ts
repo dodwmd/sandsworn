@@ -72,13 +72,15 @@ describe("createPresenter", () => {
     expect(root.textContent).not.toContain(beatTitle("debrief-lose"));
     click("Continue");
     expect(dispatch).toHaveBeenCalledWith({ type: "continue" });
+    click("Play again");
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "retry" });
   });
 
-  it("offers retry after defeat and quits to the title on continue", () => {
+  it("offers retry after defeat and quits to the title", () => {
     presenter.show({ screen: "debrief", outcome: "defeat", levelId: LEVEL, houseId: HOUSE });
     click("Retry");
     expect(dispatch).toHaveBeenLastCalledWith({ type: "retry" });
-    click("Continue");
+    click("Quit to title");
     expect(dispatch).toHaveBeenLastCalledWith({ type: "quit" });
   });
 
