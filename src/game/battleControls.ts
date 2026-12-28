@@ -2,12 +2,14 @@ import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 import { centerCamera } from "../render/camera";
 import { cellAtScreen, createProjector } from "../render/scenePicking";
 import type { GameScene } from "../render/scene";
+import { createGhostLayer } from "../render/ghostLayer";
 import { bindBattleInput } from "../ui/battleInput";
 import type { PixelPoint } from "../ui/canvasPointer";
-import type { ClickTarget, UnitCommand } from "../ui/commands";
+import type { ClickTarget } from "../ui/commands";
 import { CONTROL_GUIDE } from "../ui/controlGuide";
 import type { Dispose } from "../ui/dom";
 import { mountHelpOverlay } from "../ui/helpOverlay";
+import type { PlacementMode } from "../ui/placement";
 import {
   groundTargetAt,
   selectedUnitById,
@@ -19,17 +21,19 @@ import {
 import { mountBattleMinimap } from "./battleMinimap";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { LevelTerrain } from "./levelTerrain";
-import type { SnapshotMessage } from "./protocol";
+import { createPlacementControl, type PlacementControl } from "./placementControl";
+import type { GameCommand, SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
 import type { UnitDefLookup } from "./unitDefLookup";
 
 interface CommandSink {
-  submit(commands: readonly UnitCommand[]): void;
+  submit(commands: readonly GameCommand[]): void;
 }
 
 export interface ControlsHooks {
   readonly root: HTMLElement;
   readonly commands: CommandSink;
+  readonly placement: PlacementMode;
   readonly unitDefOf: UnitDefLookup;
 }
 
@@ -63,10 +67,35 @@ function targetAt(deps: ControlsDeps, pixel: PixelPoint): ClickTarget | null {
   return (view && structureTargetAt(view, cell)) ?? groundTargetAt(deps.level, cell);
 }
 
+function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispose: Dispose } {
+  const ghost = createGhostLayer(deps.game.scene);
+  const control = createPlacementControl({
+    mode: deps.placement,
+    level: deps.level,
+    ghost,
+    view: () => {
+      const snapshot = deps.latest();
+      return snapshot && { snapshot, shapeOf: deps.shapeOf, unitDefOf: deps.unitDefOf };
+    },
+    cellAt: (pixel) => cellAtScreen(deps.game.scene, pixel, deps.level),
+    submit: (commands) => {
+      deps.commands.submit(commands);
+    },
+  });
+  return {
+    control,
+    dispose() {
+      deps.placement.cancel();
+      ghost.dispose();
+    },
+  };
+}
+
 export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const minimap = mountBattleMinimap(deps.root, deps.level, (cell) => {
     centerCamera(deps.game.rts, cell);
   });
+  const placement = mountPlacement(deps);
   const input = bindBattleInput({
     player: LOCAL_PLAYER,
     canvas: deps.canvas,
@@ -83,16 +112,19 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
     submit: (commands) => {
       deps.commands.submit(commands);
     },
+    placement: placement.control,
   });
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   return {
     step() {
       const snapshot = deps.latest();
       if (snapshot) minimap.update(snapshot);
+      placement.control.step();
     },
     dispose() {
       stopHelp();
       input.dispose();
+      placement.dispose();
       minimap.dispose();
     },
   };

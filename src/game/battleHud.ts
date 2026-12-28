@@ -1,15 +1,18 @@
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import { element, type Dispose } from "../ui/dom";
 import { mountHudPanel, type HudView } from "../ui/hudPanel";
+import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu } from "../ui/productionMenu";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
 import { createRejectNotice } from "./rejectNotice";
+import { readyStructure, structureFootprint, structureItems } from "./structureItems";
 import type { SimClient } from "./simClient";
 
 type HudSource = Pick<SimClient, "hud" | "onHud" | "onSnapshot">;
 
 export interface BattleHudContext extends ProductionContext {
+  readonly placement: PlacementMode;
   submit(commands: readonly GameCommand[]): void;
 }
 
@@ -26,6 +29,19 @@ function toView(hud: HudRecord, context: ProductionContext): HudView {
     ready: entry.ready,
   }));
   return { ...hud, queue };
+}
+
+function pickStructure(
+  context: BattleHudContext,
+  hud: HudRecord | undefined,
+  structureId: string,
+): void {
+  const footprint = structureFootprint(context, structureId);
+  if (hud && footprint && readyStructure(context, hud, structureId)) {
+    context.placement.enterStructure(structureId, footprint);
+    return;
+  }
+  context.submit([{ type: "queueStructure", player: LOCAL_PLAYER, structureId }]);
 }
 
 export function mountBattleHud(
@@ -45,12 +61,21 @@ export function mountBattleHud(
     if (producerId === undefined) return;
     context.submit([{ type: "queueUnit", player: LOCAL_PLAYER, producerId, unitId }]);
   });
+  const structures = mountProductionMenu(
+    column,
+    (structureId) => {
+      pickStructure(context, latest?.hud, structureId);
+    },
+    "Structures",
+    "ui-structures",
+  );
   const show = (hud: HudRecord): void => {
     panel.update(toView(hud, context));
   };
   const unsubscribeSnapshot = source.onSnapshot((snapshot) => {
     latest = snapshot;
     menu.update(productionItems(context, snapshot.hud, snapshot));
+    structures.update(structureItems(context, snapshot.hud, snapshot));
     panel.notify(notice.observe(snapshot));
   });
   if (source.hud) show(source.hud);
@@ -59,6 +84,7 @@ export function mountBattleHud(
     unsubscribe();
     unsubscribeSnapshot();
     menu.dispose();
+    structures.dispose();
     panel.dispose();
     column.remove();
   };

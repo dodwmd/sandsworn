@@ -1,0 +1,158 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bindBattleInput, type BattleInput } from "../../src/ui/battleInput";
+import { bindCanvasPointer } from "../../src/ui/canvasPointer";
+import { routePlacement, type PlacementPorts } from "../../src/ui/placementInput";
+import { createCanvas, mouse, press } from "./support/pointerFixture";
+
+const PLAYER = 0;
+
+describe("pointer hover", () => {
+  let canvas: HTMLCanvasElement;
+  let dispose: () => void;
+  const hover = vi.fn();
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    canvas = createCanvas();
+    dispose = bindCanvasPointer(canvas, {
+      preview: vi.fn(),
+      select: vi.fn(),
+      order: vi.fn(),
+      hover,
+    });
+  });
+
+  afterEach(() => {
+    dispose();
+    document.body.replaceChildren();
+  });
+
+  it("reports the pointer position in canvas pixels while it moves over the canvas", () => {
+    mouse(canvas, "mousemove", [40, 55]);
+    expect(hover).toHaveBeenCalledExactlyOnceWith({ sx: 40, sy: 55 });
+  });
+
+  it("stops reporting after dispose", () => {
+    dispose();
+    mouse(canvas, "mousemove", [40, 55]);
+    expect(hover).not.toHaveBeenCalled();
+  });
+});
+
+describe("routePlacement", () => {
+  const base = { preview: vi.fn(), select: vi.fn(), order: vi.fn(), hover: vi.fn() };
+  let busy = false;
+  const placement: PlacementPorts = {
+    active: () => busy,
+    hover: vi.fn(),
+    confirm: vi.fn(),
+    cancel: vi.fn(),
+  };
+  const rect = { x0: 1, y0: 2, x1: 3, y1: 4 };
+  const mods = { shift: false, ctrl: false };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    busy = false;
+  });
+
+  it("passes everything through while idle", () => {
+    const routed = routePlacement(base, placement);
+    routed.preview(rect);
+    routed.select(rect, mods);
+    routed.order({ sx: 5, sy: 6 });
+    routed.hover?.({ sx: 7, sy: 8 });
+    expect(base.preview).toHaveBeenCalledWith(rect);
+    expect(base.select).toHaveBeenCalledWith(rect, mods);
+    expect(base.order).toHaveBeenCalledWith({ sx: 5, sy: 6 });
+    expect(placement.confirm).not.toHaveBeenCalled();
+    expect(placement.cancel).not.toHaveBeenCalled();
+    expect(placement.hover).not.toHaveBeenCalled();
+  });
+
+  it("confirms on left click and cancels on right click while placing", () => {
+    busy = true;
+    const routed = routePlacement(base, placement);
+    routed.select(rect, mods);
+    routed.order({ sx: 5, sy: 6 });
+    expect(placement.confirm).toHaveBeenCalledOnce();
+    expect(placement.cancel).toHaveBeenCalledOnce();
+    expect(base.select).not.toHaveBeenCalled();
+    expect(base.order).not.toHaveBeenCalled();
+  });
+
+  it("moves the ghost instead of drawing a selection box while placing", () => {
+    busy = true;
+    const routed = routePlacement(base, placement);
+    routed.preview(rect);
+    routed.hover?.({ sx: 7, sy: 8 });
+    expect(base.preview).not.toHaveBeenCalled();
+    expect(placement.hover).toHaveBeenCalledExactlyOnceWith({ sx: 7, sy: 8 });
+  });
+});
+
+describe("battle input with placement", () => {
+  let canvas: HTMLCanvasElement;
+  let input: BattleInput;
+  let busy: boolean;
+  const submit = vi.fn();
+  const placement: PlacementPorts = {
+    active: () => busy,
+    hover: vi.fn(),
+    confirm: vi.fn(),
+    cancel: vi.fn(),
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    busy = true;
+    canvas = createCanvas();
+    const host = document.createElement("div");
+    document.body.append(host);
+    input = bindBattleInput({
+      player: PLAYER,
+      canvas,
+      host,
+      unitPoints: () => [{ id: 3, sx: 130, sy: 80, owner: PLAYER }],
+      lookup: () => undefined,
+      targetAt: () => ({ kind: "ground", x: 1, y: 1 }),
+      submit,
+      placement,
+    });
+  });
+
+  afterEach(() => {
+    input.dispose();
+    document.body.replaceChildren();
+  });
+
+  it("a left click on the canvas confirms the placement and keeps the selection", () => {
+    mouse(canvas, "mousedown", [130, 80]);
+    mouse(window, "mouseup", [130, 80]);
+    expect(placement.confirm).toHaveBeenCalledOnce();
+    expect(input.selection()).toEqual([]);
+  });
+
+  it("a right click cancels the placement and issues no order", () => {
+    mouse(canvas, "contextmenu", [50, 50], { button: 2 });
+    expect(placement.cancel).toHaveBeenCalledOnce();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("Escape cancels the placement", () => {
+    press("Escape");
+    expect(placement.cancel).toHaveBeenCalledOnce();
+  });
+
+  it("moving over the canvas hovers the ghost", () => {
+    mouse(canvas, "mousemove", [20, 30]);
+    expect(placement.hover).toHaveBeenCalledExactlyOnceWith({ sx: 20, sy: 30 });
+  });
+
+  it("leaves Escape alone when no placement is active", () => {
+    busy = false;
+    press("Escape");
+    expect(placement.cancel).not.toHaveBeenCalled();
+  });
+});

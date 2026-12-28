@@ -11,6 +11,7 @@ export interface PointerHandlers {
   preview(rect: ScreenRect | null): void;
   select(rect: ScreenRect, modifiers: PickModifiers): void;
   order(point: PixelPoint): void;
+  hover?(point: PixelPoint): void;
 }
 
 const PRIMARY_BUTTON = 0;
@@ -46,12 +47,16 @@ export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers
     cancel();
     handlers.select(rect, { shift: event.shiftKey, ctrl: event.ctrlKey });
   };
+  const onHover = (event: MouseEvent): void => {
+    handlers.hover?.(localPoint(canvas, event));
+  };
   const onContext = (event: MouseEvent): void => {
     event.preventDefault();
     handlers.order(localPoint(canvas, event));
   };
 
   canvas.addEventListener("mousedown", onDown, options);
+  canvas.addEventListener("mousemove", onHover, options);
   canvas.addEventListener("contextmenu", onContext, options);
   window.addEventListener("mousemove", onMove, options);
   window.addEventListener("mouseup", onUp, options);
