@@ -53,8 +53,8 @@ Pushing a tag such as `v0.1.0` runs `.github/workflows/release.yml`: it checks t
 One-time repository setup, done by the owner in the GitHub settings:
 
 1. Settings, Pages, Source: "GitHub Actions".
-2. Settings, Environments, `github-pages`, deployment branches and tags: allow `main` and add the tag rule `v*`. Without the tag rule the Pages job is rejected after the Release has already been published.
-3. Settings, Rules: add a tag ruleset for `v*` that only repository admins can create, so a stray tag cannot publish.
+2. Settings, Environments, `github-pages`, deployment branches and tags: choose "Selected branches and tags", then allow `main` and add the tag rule `v*`. Without the tag rule the Pages job is rejected after the Release has already been published.
+3. Settings, Rules, Rulesets: New tag ruleset, target `v*`, enable "Restrict creations" (plus "Restrict deletions" and "Restrict updates"), and put the "Repository admin" role in the bypass list, so only admins can create a release tag.
 
 ## Project layout
 
