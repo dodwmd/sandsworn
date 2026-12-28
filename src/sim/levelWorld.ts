@@ -1,24 +1,20 @@
 import type { GameData } from "../data/loader";
 import { resolveEnemyFaction } from "../data/enemyPlan";
 import type { FactionDef, LevelDef } from "../data/schema";
-import { createDefLookup, type DefLookup } from "./defs";
+import { createDefLookup, type DefLookup, type DefSource } from "./defs";
 import { layStartingSlabs } from "./startingSlabs";
+import { spawnStartingUnits } from "./startingUnitSpawn";
 import { trySpawnStructure } from "./structureSpawn";
-import { spawnLevelWyrms, type DefSource } from "./wyrmSpawn";
+import { spawnLevelWyrms } from "./wyrmSpawn";
 import { createWorld, type Player, type World } from "./world";
+import type { YardSite } from "./yardSite";
 
 export interface LevelInit {
   readonly seed: number;
   readonly factions: readonly string[];
 }
 
-type YardEntry = NonNullable<ReturnType<DefLookup["structure"]>>;
-
-interface YardSite {
-  readonly seat: Player;
-  readonly yard: YardEntry;
-  readonly at: LevelDef["playerStart"];
-}
+type YardEntry = YardSite["yard"];
 
 const STARTS = 2;
 
@@ -72,11 +68,14 @@ function spawnYard(world: World, defs: DefLookup, { seat, yard, at }: YardSite):
   }
 }
 
-function spawnStartingYards(world: World, source: DefSource, level: LevelDef): void {
+function spawnStartingYards(world: World, source: DefSource, level: LevelDef): YardSite[] {
   const { data, defs } = source;
   const starts = [level.playerStart, level.enemy.start];
-  world.players.forEach((seat, index) => {
-    spawnYard(world, defs, { seat, yard: yardOf(data, defs, seat.factionId), at: starts[index] });
+  return world.players.map((seat, index) => {
+    const faction = factionOf(data, seat.factionId);
+    const site = { seat, faction, yard: yardOf(data, defs, seat.factionId), at: starts[index] };
+    spawnYard(world, defs, site);
+    return site;
   });
 }
 
@@ -93,7 +92,7 @@ export function createLevelWorld(data: GameData, level: LevelDef, init: LevelIni
   });
   layStartingSlabs(world.grid, level.startingSlabs);
   const source = { data, defs: createDefLookup(data) };
-  spawnStartingYards(world, source, level);
+  spawnStartingUnits(world, source, level, spawnStartingYards(world, source, level));
   spawnLevelWyrms(world, level.wyrms, source);
   return world;
 }

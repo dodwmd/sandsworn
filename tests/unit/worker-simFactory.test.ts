@@ -55,7 +55,7 @@ describe("createSimFromInit", () => {
     expect(sim.world.store.x[id]).toBe(Math.floor((60 * ONE) / 1000));
   });
 
-  it("spawns both yards then the level's wyrms into the first snapshot", () => {
+  it("spawns both yards, then the starting units, then the level's wyrms", () => {
     const sim = createSimFromInit({
       type: "init",
       level: "level-01",
@@ -63,8 +63,9 @@ describe("createSimFromInit", () => {
       seed: 5,
     });
     const snap = sim.snapshot();
-    expect(Array.from(snap.alive)).toEqual([1, 1, 1, 1]);
-    expect(Array.from(snap.owner)).toEqual([0, 1, -1, -1]);
+    expect(Array.from(snap.alive)).toEqual(Array(16).fill(1));
+    const owners: number[] = [0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, -1, -1];
+    expect(Array.from(snap.owner)).toEqual(owners);
     expect(Array.from(snap.x).slice(0, 2)).toEqual([14 * ONE, 82 * ONE]);
     expect(Array.from(snap.y).slice(0, 2)).toEqual([80 * ONE, 14 * ONE]);
   });
@@ -81,6 +82,7 @@ describe("createSimFromInit", () => {
       id: "tiny",
       startingSupplies: 0,
       startingSlabs: [],
+      startingUnits: { player: [], enemy: [] },
       map: { width: 2, height: 1, tiles: ["sand", "rock"] },
     } satisfies LevelDef;
     const sim = createSimFromLevel({ type: "init", level: "tiny", factions: [], seed: 1 }, level);

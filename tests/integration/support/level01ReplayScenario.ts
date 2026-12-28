@@ -12,13 +12,21 @@ const OPEN_GROUND = { x: 40, y: 40 };
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
 
+const NO_STARTING_UNITS = { player: [], enemy: [] };
+
+interface Variant {
+  readonly wyrms?: boolean;
+  readonly startingUnits?: boolean;
+  readonly ticks?: number;
+}
+
 export function runLevel(
   seed: number,
-  withWyrms = true,
-  ticks = LEVEL_TICKS,
+  { wyrms = true, startingUnits = true, ticks = LEVEL_TICKS }: Variant = {},
 ): { hashes: string[]; hp: number } {
   const shipped = requireLevel(data, "level-01");
-  const level = withWyrms ? shipped : withoutWyrms(shipped);
+  const withWyrms = wyrms ? shipped : withoutWyrms(shipped);
+  const level = startingUnits ? withWyrms : { ...withWyrms, startingUnits: NO_STARTING_UNITS };
   const sim = createSimFromLevel(
     { type: "init", level: level.id, factions: ["meridian", "tessarine"], seed },
     level,
