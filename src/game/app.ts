@@ -89,11 +89,11 @@ function onWonDebrief(event: AppEvent, state: Screen<"debrief">, deps: AppDeps):
 }
 
 function onLostDebrief(event: AppEvent, state: Screen<"debrief">): Step {
-  if (event.type === "quit") return toTitle();
-  return event.type === "retry" ? toBattle(state.levelId, state.houseId) : go(state);
+  return event.type === "quit" ? toTitle() : go(state);
 }
 
 function onDebrief(event: AppEvent, state: Screen<"debrief">, deps: AppDeps): Step {
+  if (event.type === "retry") return toBattle(state.levelId, state.houseId);
   return state.outcome === "victory"
     ? onWonDebrief(event, state, deps)
     : onLostDebrief(event, state);

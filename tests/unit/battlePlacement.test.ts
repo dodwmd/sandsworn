@@ -20,6 +20,7 @@ const STRUCTURE_PRODUCER = 4294967295;
 const ON_SLAB = { x: 14, y: 78 };
 const OFF_SLAB = { x: 30, y: 78 };
 
+const onOutcome = vi.fn();
 const harness = engineHarness();
 let root: HTMLElement;
 let canvas: HTMLCanvasElement;
@@ -94,6 +95,7 @@ beforeEach(() => {
     data,
     createTransport: workers.create,
     onError: vi.fn(),
+    onOutcome,
   });
   host.start("level-01", "meridian");
   transport = workers.created[0];

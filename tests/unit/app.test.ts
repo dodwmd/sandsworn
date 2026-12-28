@@ -122,6 +122,16 @@ describe("app transitions", () => {
     expect(h.saved).toEqual([]);
   });
 
+  it("play again from won debrief restarts the same level and house", () => {
+    const h = harness();
+    const app = drive(h, ...toWon);
+    const startsBefore = h.battles.length;
+    app.dispatch({ type: "retry" });
+    expect(app.state()).toEqual({ screen: "battle", levelId: "dunes-7", houseId: "house-q" });
+    expect(h.battles).toHaveLength(startsBefore + 1);
+    expect(h.battles.at(-1)).toEqual(h.battles.at(-2));
+  });
+
   it("quit from lost debrief returns to title", () => {
     expect(drive(harness(), ...toLost, { type: "quit" }).state()).toEqual({ screen: "title" });
   });
@@ -189,7 +199,7 @@ const legal: Record<string, { events: AppEvent["type"][]; path: AppEvent[] }> = 
   houseSelect: { events: ["selectHouse"], path: [{ type: "start" }] },
   briefing: { events: ["begin"], path: toBriefing },
   battle: { events: ["victory", "defeat"], path: toBattle },
-  won: { events: ["continue"], path: toWon },
+  won: { events: ["continue", "retry"], path: toWon },
   lost: { events: ["retry", "quit"], path: toLost },
 };
 
