@@ -11,7 +11,12 @@ import { requireLevel, spawnShipped } from "./support/shippedData";
 const MOVE_VIBRATION = 9;
 
 vi.mock("../../src/data/rules.json", () => ({
-  default: { lowPowerBuildSpeed: 500, queueLimit: 5, moveVibration: 9 },
+  default: {
+    lowPowerBuildSpeed: 500,
+    queueLimit: 5,
+    moveVibration: 9,
+    replacementHarvester: { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" },
+  },
 }));
 
 describe("installGameSystems with other rules", () => {

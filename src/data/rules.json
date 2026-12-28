@@ -1,5 +1,6 @@
 {
   "lowPowerBuildSpeed": 500,
   "queueLimit": 5,
-  "moveVibration": 4
+  "moveVibration": 4,
+  "replacementHarvester": { "intervalTicks": 1200, "harvester": "harvester", "lifter": "lifter" }
 }

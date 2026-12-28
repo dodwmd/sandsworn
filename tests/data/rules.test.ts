@@ -4,7 +4,8 @@ import { MAX_MOVE_VIBRATION } from "../../src/data/limits";
 import { loadRules } from "../../src/data/rules";
 import { MAX_VIBRATION } from "../../src/sim/vibration";
 
-const valid = { lowPowerBuildSpeed: 500, queueLimit: 5, moveVibration: 4 };
+const replacementHarvester = { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" };
+const valid = { lowPowerBuildSpeed: 500, queueLimit: 5, moveVibration: 4, replacementHarvester };
 
 describe("loadRules", () => {
   it("loads the shipped rules as positive integers", () => {
@@ -24,8 +25,28 @@ describe("loadRules", () => {
     ["a zero factor", { ...valid, lowPowerBuildSpeed: 0 }],
     ["a factor above baseline", { ...valid, lowPowerBuildSpeed: 1001 }],
     ["a zero queue limit", { ...valid, queueLimit: 0 }],
-    ["a missing field", { queueLimit: 5, moveVibration: 4 }],
-    ["a missing moveVibration", { lowPowerBuildSpeed: 500, queueLimit: 5 }],
+    ["a missing field", { queueLimit: 5, moveVibration: 4, replacementHarvester }],
+    ["a missing moveVibration", { lowPowerBuildSpeed: 500, queueLimit: 5, replacementHarvester }],
+    [
+      "a missing replacementHarvester",
+      { lowPowerBuildSpeed: 500, queueLimit: 5, moveVibration: 4 },
+    ],
+    [
+      "a zero replacement interval",
+      { ...valid, replacementHarvester: { ...replacementHarvester, intervalTicks: 0 } },
+    ],
+    [
+      "a fractional replacement interval",
+      { ...valid, replacementHarvester: { ...replacementHarvester, intervalTicks: 1.5 } },
+    ],
+    [
+      "an empty replacement lifter",
+      { ...valid, replacementHarvester: { ...replacementHarvester, lifter: "" } },
+    ],
+    [
+      "an unknown replacement field",
+      { ...valid, replacementHarvester: { ...replacementHarvester, extra: 1 } },
+    ],
     ["a zero moveVibration", { ...valid, moveVibration: 0 }],
     ["a fractional moveVibration", { ...valid, moveVibration: 1.5 }],
     ["a moveVibration above the vibration ceiling", { ...valid, moveVibration: 256 }],
@@ -40,7 +61,12 @@ describe("loadRules", () => {
   });
 
   it("accepts the baseline factor", () => {
-    const edge = { lowPowerBuildSpeed: 1000, queueLimit: 1, moveVibration: 255 };
+    const edge = {
+      lowPowerBuildSpeed: 1000,
+      queueLimit: 1,
+      moveVibration: 255,
+      replacementHarvester,
+    };
     expect(loadRules(edge)).toEqual(edge);
   });
 });
