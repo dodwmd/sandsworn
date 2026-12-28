@@ -13,6 +13,7 @@ pkgs.mkShell {
     # Spec Kit CLI (specify) and Python tooling
     uv
     git
+    jq               # used by tests/unit/overlap-script.test.ts
 
     # 3D modelling & animation (open source)
     blender          # models, rigging, animation, glTF export
