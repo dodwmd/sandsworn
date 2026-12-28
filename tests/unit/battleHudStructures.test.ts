@@ -1,0 +1,174 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { rawGameContent } from "../../src/data/content";
+import { loadGameData } from "../../src/data/loader";
+import { mountBattleHud } from "../../src/game/battleHud";
+import type { HudQueueEntry, HudRecord, SnapshotMessage } from "../../src/game/protocol";
+import { SimClient } from "../../src/game/simClient";
+import { createDefLookup, EntityKind } from "../../src/sim/defs";
+import { PlacementMode } from "../../src/ui/placement";
+import { transportFactory } from "./support/fakeWorkerTransport";
+import { requireFaction } from "./support/shippedData";
+import { EMPTY_HUD, snapshotOfRows } from "./support/snapshotFixtures";
+
+const data = loadGameData(rawGameContent);
+const defs = createDefLookup(data);
+const faction = requireFaction(data, "meridian");
+const STRUCTURE_PRODUCER = 4294967295;
+const yard = {
+  id: 10,
+  x: 4,
+  y: 4,
+  owner: 0,
+  kind: EntityKind.structure,
+  def: defs.structure("yard")?.index ?? -1,
+};
+
+function queueEntry(id: string, itemId: number, progress: number, ready: boolean): HudQueueEntry {
+  const def = defs.structure(id)?.index ?? -1;
+  return { id: itemId, producer: STRUCTURE_PRODUCER, kind: "structure", def, progress, ready };
+}
+
+function setup(): {
+  root: HTMLElement;
+  submit: ReturnType<typeof vi.fn>;
+  placement: PlacementMode;
+  stop: () => void;
+  deliver: (hud?: Partial<HudRecord>, overrides?: Partial<SnapshotMessage>) => void;
+} {
+  const transport = transportFactory().create();
+  const client = new SimClient(transport);
+  const root = document.createElement("div");
+  const submit = vi.fn();
+  const placement = new PlacementMode(0);
+  const stop = mountBattleHud(root, client, { defs, faction, queueLimit: 5, submit, placement });
+  const deliver = (
+    hud: Partial<HudRecord> = {},
+    overrides: Partial<SnapshotMessage> = {},
+  ): void => {
+    const record: HudRecord = { ...EMPTY_HUD, supplies: 1000, ...hud };
+    transport.deliver({ ...snapshotOfRows(1, [yard]), hud: record, ...overrides });
+  };
+  return { root, submit, placement, stop, deliver };
+}
+
+let stopAll: (() => void) | undefined;
+afterEach(() => {
+  stopAll?.();
+  stopAll = undefined;
+});
+
+const structureButton = (root: HTMLElement, name: string): HTMLButtonElement | undefined =>
+  [...root.querySelectorAll<HTMLButtonElement>(".ui-structures button")].find((b) =>
+    b.textContent.startsWith(name),
+  );
+
+describe("battle hud structure menu", () => {
+  it("mounts a structures panel beside the unit panel in the shared column", () => {
+    const { root, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    const column = root.querySelector(".ui-side");
+    expect(column?.querySelector(".ui-structures")?.getAttribute("aria-label")).toBe("Structures");
+    expect(column?.querySelector(".ui-production")).not.toBeNull();
+  });
+
+  it("queues a structure with the exact command when its button is clicked", () => {
+    const { root, submit, placement, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    structureButton(root, "Power Plant")?.click();
+    expect(submit).toHaveBeenCalledExactlyOnceWith([
+      { type: "queueStructure", player: 0, structureId: "power" },
+    ]);
+    expect(placement.state.kind).toBe("idle");
+  });
+
+  it("disables a structure whose prerequisite is missing and shows why", () => {
+    const { root, submit, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    const refinery = structureButton(root, "Refinery");
+    expect(refinery?.disabled).toBe(true);
+    expect(refinery?.textContent).toContain("Needs Power Plant");
+    refinery?.click();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("disables a structure the glint cannot cover", () => {
+    const { root, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ supplies: 100 });
+    expect(structureButton(root, "Power Plant")?.textContent).toContain("Not enough glint");
+  });
+
+  it("enters placement with the structure's footprint when a finished one is clicked", () => {
+    const { root, submit, placement, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ queue: [queueEntry("power", 3, 1, true)] });
+    structureButton(root, "Power Plant")?.click();
+    expect(submit).not.toHaveBeenCalled();
+    expect(placement.state).toEqual({ kind: "placingStructure", structureId: "power" });
+    placement.hover(2, 2, { width: 9, height: 9, isValid: () => true });
+    expect(placement.ghost).toHaveLength(4);
+  });
+
+  it("leaves placement when the finished structure disappears from the queue", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ queue: [queueEntry("power", 3, 1, true)] });
+    structureButton(root, "Power Plant")?.click();
+    expect(placement.state.kind).toBe("placingStructure");
+    deliver({ queue: [] });
+    expect(placement.state.kind).toBe("idle");
+  });
+
+  it("keeps placing while the finished structure is still queued", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ queue: [queueEntry("power", 3, 1, true)] });
+    structureButton(root, "Power Plant")?.click();
+    deliver({ queue: [queueEntry("power", 3, 1, true)] });
+    expect(placement.state.kind).toBe("placingStructure");
+  });
+
+  it("re-enters placement when the sim rejects the tile and the item stays ready", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    const queue = [queueEntry("power", 3, 1, true)];
+    deliver({ queue });
+    structureButton(root, "Power Plant")?.click();
+    placement.hover(2, 2, { width: 9, height: 9, isValid: () => true });
+    placement.confirm({ width: 9, height: 9, isValid: () => true });
+    expect(placement.state.kind).toBe("idle");
+    deliver({ queue }, { events: [{ type: "commandRejected", reason: "invalidTile", player: 0 }] });
+    expect(root.querySelector<HTMLElement>(".ui-hud-notice")?.textContent).toBe("Invalid tile");
+    expect(structureButton(root, "Power Plant")?.textContent).toContain("Ready");
+    expect(placement.state).toEqual({ kind: "placingStructure", structureId: "power" });
+  });
+
+  it("does not re-enter placement after the player cancelled", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    const queue = [queueEntry("power", 3, 1, true)];
+    deliver({ queue });
+    structureButton(root, "Power Plant")?.click();
+    placement.cancel();
+    deliver({ queue }, { events: [{ type: "commandRejected", reason: "invalidTile", player: 0 }] });
+    expect(placement.state.kind).toBe("idle");
+  });
+
+  it("shows a rejected placement through the shared notice", () => {
+    const { root, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({}, { events: [{ type: "commandRejected", reason: "invalidTile", player: 0 }] });
+    expect(root.querySelector<HTMLElement>(".ui-hud-notice")?.textContent).toBe("Invalid tile");
+  });
+
+  it("removes the structures panel on dispose", () => {
+    const { root, stop, deliver } = setup();
+    deliver();
+    stop();
+    expect(root.children).toHaveLength(0);
+  });
+});
