@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { LevelDef } from "../../src/data/schema";
 import { createLevelWorld } from "../../src/sim/levelWorld";
 import type { Grid } from "../../src/sim/terrain";
-import { asymmetricLevel, data, shippedLevel } from "./support/levelWorldFixture";
+import { asymmetricLevel, asymmetricMap, data, shippedLevel } from "./support/levelWorldFixture";
 import { withoutWyrms } from "./support/shippedData";
 
 const HOUSES = ["tessarine", "meridian"];
-const SIDE = 24;
+const SIDE = asymmetricMap.width;
 
 type Field = LevelDef["glintFields"][number];
 
@@ -79,12 +79,28 @@ describe("createLevelWorld glint seeding on a synthetic map", () => {
     expect(edge.map((i) => grid.glints[i])).toEqual([100, 0]);
   });
 
-  it("does not count a tile claimed by an earlier field twice", () => {
+  it("gives a tile claimed by an earlier field to that field only", () => {
     const fields = [
-      { x: 9, y: 2, radius: 1, amount: 90 },
+      { x: 9, y: 2, radius: 0, amount: 90 },
       { x: 10, y: 2, radius: 1, amount: 60 },
     ];
     const grid = gridOf(withGlintOn(cells, fields));
-    expect(fieldTotal(grid, fields[0])).toBe(90);
+    expect(cells.map((i) => grid.glints[i])).toEqual([90, 30, 30]);
+  });
+
+  it("turns a tile an amount too small to reach into sand", () => {
+    const field = { x: 9, y: 2, radius: 1, amount: 2 };
+    const grid = gridOf(withGlintOn(cells, [field]));
+    expect(cells.map((i) => grid.glints[i])).toEqual([1, 1, 0]);
+    expect(grid.terrain(9, 3)).toBe("sand");
+  });
+
+  it("does not let a later field reclaim a tile an earlier field left empty", () => {
+    const fields = [
+      { x: 9, y: 2, radius: 1, amount: 2 },
+      { x: 9, y: 2, radius: 1, amount: 60 },
+    ];
+    const grid = gridOf(withGlintOn(cells, fields));
+    expect(cells.map((i) => grid.glints[i])).toEqual([1, 1, 0]);
   });
 });

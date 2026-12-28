@@ -23,3 +23,4 @@ export const MAX_STORM_SPEED = 10_000;
 export const MAX_STORM_WIDTH = 1000;
 export const MAX_STARTING_UNITS_PER_ENTRY = 24;
 export const MAX_STARTING_UNITS_PER_SIDE = 24;
+export const MAX_GLINT_FIELD_AMOUNT = 1_000_000;
