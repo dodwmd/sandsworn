@@ -1,9 +1,5 @@
+import type { Size } from "../shared/size";
 import type { SnapshotMessage } from "./protocol";
-
-interface MapSize {
-  readonly width: number;
-  readonly height: number;
-}
 
 export interface VisSink {
   update(vis: Uint8Array): void;
@@ -15,7 +11,7 @@ export interface VisPresenter {
 
 export function createVisPresenter(
   latest: () => SnapshotMessage | undefined,
-  map: MapSize,
+  map: Size,
   sink: VisSink,
 ): VisPresenter {
   const cells = map.width * map.height;

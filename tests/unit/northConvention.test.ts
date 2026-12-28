@@ -5,8 +5,7 @@ import { createRenderScene } from "../../src/render/renderScene";
 import { createRtsCamera, dragPan, stepCamera, type RtsCamera } from "../../src/render/camera";
 import { edgePanInput } from "../../src/render/cameraMath";
 import { cellAtScreen, createProjector } from "../../src/render/scenePicking";
-import { createFogLayer } from "../../src/render/fogLayer";
-import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
+import { fogOrientation } from "./support/fogOrientation";
 import { worldToMinimap } from "../../src/ui/minimap";
 import { stormAlert } from "../../src/ui/alerts";
 import { schedule } from "./support/alertFixtures";
@@ -87,16 +86,14 @@ describe("north is the top of the screen", () => {
 });
 
 describe("fog overlay orientation", () => {
-  it("texture row 0 lies on the north edge and column 0 on the west edge", () => {
-    const v = view();
-    createFogLayer(v.scene, MAP);
-    const mesh = v.scene.getMeshByName("fog");
-    const positions = Array.from(mesh?.getVerticesData(VertexBuffer.PositionKind) ?? []);
-    const uvs = Array.from(mesh?.getVerticesData(VertexBuffer.UVKind) ?? []);
-    for (let i = 0; i < uvs.length / 2; i++) {
-      expect(positions[i * 3] / MAP.width).toBe(uvs[i * 2]);
-      expect(positions[i * 3 + 2] / MAP.height).toBe(uvs[i * 2 + 1]);
-    }
+  it("the north-west texel sits on the north-west corner and rows run north to south", () => {
+    const { corners, invertY } = fogOrientation(view().scene);
+    expect(invertY).toBe(false);
+    const northWest = corners.find((c) => c.cell.x === 0 && c.cell.y === 0);
+    const southWest = corners.find((c) => c.cell.x === 0 && c.cell.y === 2);
+    expect(northWest?.uploadedAlpha).toBe(northWest?.expectedAlpha);
+    expect(southWest?.uploadedAlpha).toBe(southWest?.expectedAlpha);
+    expect(northWest?.expectedAlpha).not.toBe(southWest?.expectedAlpha);
   });
 });
 

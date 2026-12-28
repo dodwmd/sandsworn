@@ -1,4 +1,5 @@
-import { minimapToWorld, type Point, type Size } from "./minimap";
+import type { Size } from "../shared/size";
+import { minimapToWorld, type Point } from "./minimap";
 import type { Dispose } from "./dom";
 
 export interface MinimapGeometry {

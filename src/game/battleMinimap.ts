@@ -21,7 +21,8 @@ const toByteColor = ([r, g, b]: readonly [number, number, number]): readonly [
 const OWNER_COLORS = [...FACTION_PALETTE, NEUTRAL_COLOR].map(toByteColor);
 const NEUTRAL_SLOT = OWNER_COLORS.length - 1;
 
-const neutralToSlot = (owner: number): number => (owner < 0 ? NEUTRAL_SLOT : owner);
+const neutralToSlot = (owner: number): number =>
+  owner < 0 ? NEUTRAL_SLOT : owner % FACTION_PALETTE.length;
 
 function minimapEntities(
   snapshot: SnapshotMessage,

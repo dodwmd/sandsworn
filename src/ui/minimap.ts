@@ -1,9 +1,5 @@
 import { HIDDEN, VISIBLE } from "../shared/fogState";
-
-export interface Size {
-  readonly width: number;
-  readonly height: number;
-}
+import type { Size } from "../shared/size";
 
 export interface Point {
   readonly x: number;

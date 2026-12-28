@@ -1,12 +1,12 @@
 import { Effect } from "@babylonjs/core/Materials/effect";
 import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
-import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFogLayer } from "../../src/render/fogLayer";
+import { fogOrientation, ORIENTATION_MAP } from "./support/fogOrientation";
 import { EXPLORED_ALPHA, HIDDEN_ALPHA, VISIBLE_ALPHA } from "../../src/render/fog";
 import { EXPLORED, HIDDEN, VISIBLE } from "../../src/shared/fogState";
 
@@ -68,8 +68,8 @@ describe("fog layer", () => {
     expect(scene.getMeshByName("fog")).toBeNull();
   });
 
-  describe("visual properties", () => {
-    const SIZE = { width: 6, height: 4 };
+  describe("orientation and visuals on a non-square map", () => {
+    const SIZE = ORIENTATION_MAP;
 
     function fogMesh(): {
       mesh: NonNullable<ReturnType<Scene["getMeshByName"]>>;
@@ -82,36 +82,41 @@ describe("fog layer", () => {
       return { mesh, material: mesh.material };
     }
 
-    function corners(): { position: number[]; uv: number[] }[] {
-      const { mesh } = fogMesh();
-      const positions = Array.from(mesh.getVerticesData(VertexBuffer.PositionKind) ?? []);
-      const uvs = Array.from(mesh.getVerticesData(VertexBuffer.UVKind) ?? []);
-      return [0, 1, 2, 3].map((i) => ({
-        position: positions.slice(i * 3, i * 3 + 3),
-        uv: uvs.slice(i * 2, i * 2 + 2),
-      }));
-    }
+    it("puts every corner texel on its own map corner, rows running north to south", () => {
+      const orientation = fogOrientation(newScene());
+      expect(orientation.invertY).toBe(false);
+      expect(orientation.uploadedLength).toBe(SIZE.width * SIZE.height * 4);
+      orientation.corners.forEach((corner) => {
+        expect(corner.uploadedAlpha).toBe(corner.expectedAlpha);
+      });
+      expect(new Set(orientation.corners.map((c) => c.expectedAlpha)).size).toBe(3);
+    });
 
-    it("maps world (0,0) to uv (0,0) and world (w,h) to uv (1,1) at ground level", () => {
-      const found = corners();
-      const at = (x: number, z: number): number[] | undefined =>
-        found.find((c) => c.position[0] === x && c.position[2] === z)?.uv;
-      expect(at(0, 0)).toEqual([0, 0]);
-      expect(at(SIZE.width, 0)).toEqual([1, 0]);
-      expect(at(0, SIZE.height)).toEqual([0, 1]);
-      expect(at(SIZE.width, SIZE.height)).toEqual([1, 1]);
-      expect(found.every((c) => c.position[1] === 0)).toBe(true);
+    it("spans exactly the map at ground level", () => {
+      const box = fogMesh().mesh.getBoundingInfo().boundingBox;
+      expect([box.minimum.x, box.minimum.y, box.minimum.z]).toEqual([0, 0, 0]);
+      expect([box.maximum.x, box.maximum.y, box.maximum.z]).toEqual([SIZE.width, 0, SIZE.height]);
     });
 
     it("wins the depth test against the terrain it lies on", () => {
       expect(fogMesh().material.zOffset).toBeLessThan(0);
     });
 
-    it("has one texel per map cell, nearest sampled, with alpha", () => {
+    it("has one texel per map cell, nearest sampled, no mipmaps, with alpha", () => {
       const [texture] = fogMesh().material.getActiveTextures();
       expect(texture.getSize()).toEqual({ width: SIZE.width, height: SIZE.height });
       expect(texture.samplingMode).toBe(Texture.NEAREST_SAMPLINGMODE);
+      expect(texture.noMipmap).toBe(true);
       expect(texture.hasAlpha).toBe(true);
+    });
+
+    it("starts fully hidden before the first snapshot", () => {
+      const create = vi.spyOn(RawTexture, "CreateRGBATexture");
+      createFogLayer(newScene(), SIZE);
+      const initial = create.mock.calls[0]?.[0] as Uint8ClampedArray;
+      expect(Array.from(initial).filter((_, i) => i % 4 === 3)).toEqual(
+        new Array<number>(SIZE.width * SIZE.height).fill(HIDDEN_ALPHA),
+      );
     });
 
     it("blends, draws both faces and has the fog texture bound", () => {

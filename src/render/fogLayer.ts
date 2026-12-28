@@ -5,24 +5,33 @@ import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
+import { HIDDEN } from "../shared/fogState";
+import type { Size } from "../shared/size";
 import { fogOverlay } from "./fog";
 
 export interface FogLayer {
   update(vis: Uint8Array): void;
 }
 
-interface MapSize {
-  readonly width: number;
-  readonly height: number;
-}
-
+const GROUND_Y = 0;
 const DEPTH_BIAS = -1;
-const CHANNELS = 4;
 
-function overlayGeometry({ width, height }: MapSize): VertexData {
-  const lift = 0;
+function overlayGeometry({ width, height }: Size): VertexData {
   const data = new VertexData();
-  data.positions = [0, lift, 0, width, lift, 0, 0, lift, height, width, lift, height];
+  data.positions = [
+    0,
+    GROUND_Y,
+    0,
+    width,
+    GROUND_Y,
+    0,
+    0,
+    GROUND_Y,
+    height,
+    width,
+    GROUND_Y,
+    height,
+  ];
   data.uvs = [0, 0, 1, 0, 0, 1, 1, 1];
   data.indices = [0, 2, 1, 1, 2, 3];
   data.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
@@ -60,9 +69,9 @@ function applyOverlayMaterial(mesh: Mesh, texture: RawTexture): void {
   mesh.material = material;
 }
 
-export function createFogLayer(scene: Scene, size: MapSize): FogLayer {
+export function createFogLayer(scene: Scene, size: Size): FogLayer {
   const { width, height } = size;
-  const pixels = new Uint8ClampedArray(width * height * CHANNELS);
+  const pixels = fogOverlay(new Uint8Array(width * height).fill(HIDDEN), width, height);
   const texture = RawTexture.CreateRGBATexture(
     pixels,
     width,

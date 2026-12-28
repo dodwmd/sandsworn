@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountBattleMinimap, type BattleMinimap } from "../../src/game/battleMinimap";
-import { ownerColor } from "../../src/render/meshes";
+import { FACTION_PALETTE, ownerColor } from "../../src/render/meshes";
 import { VISIBLE } from "../../src/shared/fogState";
 import { createImageData, putImageData, stubCanvasContext } from "./support/controlsHooks";
 import { snapshotOfRows } from "./support/snapshotFixtures";
@@ -68,6 +68,14 @@ describe("neutral entities on the minimap", () => {
   it("draws a visible wyrm in the neutral colour", () => {
     minimap.update({ ...snapshotOfRows(1, wyrm), vis: visibleAt(WYRM_CELL) });
     expect(lastPixel(WYRM_CELL)).toEqual(tint(-1));
+  });
+
+  it("tints a seat beyond the palette like the 3D view, never as neutral", () => {
+    const seat = FACTION_PALETTE.length;
+    const row = [{ id: 4, x: WYRM_CELL.x + 0.5, y: WYRM_CELL.y + 0.5, owner: seat }];
+    minimap.update({ ...snapshotOfRows(1, row), vis: visibleAt(WYRM_CELL) });
+    expect(lastPixel(WYRM_CELL)).toEqual(tint(seat));
+    expect(lastPixel(WYRM_CELL)).not.toEqual(tint(-1));
   });
 
   it("keeps a wyrm in fog hidden", () => {
