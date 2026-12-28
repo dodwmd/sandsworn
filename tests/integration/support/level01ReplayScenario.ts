@@ -3,7 +3,7 @@ import { loadGameData } from "../../../src/data/loader";
 import { createDefLookup } from "../../../src/sim/defs";
 import { hashWorld } from "../../../src/sim/hash";
 import { createSimFromLevel } from "../../../src/worker/simFactory";
-import { requireLevel, spawnShipped } from "../../unit/support/shippedData";
+import { requireLevel, spawnShipped, withoutWyrms } from "../../unit/support/shippedData";
 
 const PROBE_TICKS: readonly number[] = [0, 99, 4399, 4699];
 const LEVEL_TICKS = 4700;
@@ -12,8 +12,9 @@ const OPEN_GROUND = { x: 40, y: 40 };
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
 
-export function runLevel(seed: number): { hashes: string[]; hp: number } {
-  const level = requireLevel(data, "level-01");
+export function runLevel(seed: number, withWyrms = true): { hashes: string[]; hp: number } {
+  const shipped = requireLevel(data, "level-01");
+  const level = withWyrms ? shipped : withoutWyrms(shipped);
   const sim = createSimFromLevel(
     { type: "init", level: level.id, factions: ["meridian", "tessarine"], seed },
     level,
