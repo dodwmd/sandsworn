@@ -58,12 +58,15 @@ function progressAfter(withPower: boolean): number {
   return sim.world.production.items[0].progress;
 }
 
-function producedInfantry(sim: Sim, existing: ReadonlySet<number>): number | undefined {
+function ownInfantry(sim: Sim): number[] {
   const index = defs.unit("infantry")?.index;
-  return [...sim.world.store.alive()].find(
-    (id) =>
-      !existing.has(id) && sim.world.store.def[id] === index && sim.world.store.owner[id] === 0,
+  return [...sim.world.store.alive()].filter(
+    (id) => sim.world.store.def[id] === index && sim.world.store.owner[id] === 0,
   );
+}
+
+function producedInfantry(sim: Sim, existing: ReadonlySet<number>): number | undefined {
+  return ownInfantry(sim).find((id) => !existing.has(id));
 }
 
 function atGoal(sim: Sim, id: number): boolean {
@@ -74,7 +77,7 @@ describe("a sim built by the worker factory", () => {
   it("consumes supplies, produces a unit, and moves it to its goal", () => {
     const { host, sim, barracks } = hostedGame();
     const before = sim.world.players[0].supplies;
-    const existing = new Set(sim.world.store.alive());
+    const existing = new Set(ownInfantry(sim));
     host.handle({
       type: "commands",
       cmds: [{ type: "queueUnit", player: 0, producerId: barracks, unitId: "infantry" }],
@@ -119,10 +122,10 @@ describe("a sim built by the worker factory", () => {
     expect(sim.view(1)).toBeDefined();
   });
 
-  it("also installs all nine systems and the enemy AI through createSimFromLevel, once", () => {
+  it("also installs all eleven systems and the enemy AI through createSimFromLevel, once", () => {
     const sim = createSimFromLevel(INIT, requireLevel(data, INIT.level));
-    expect(sim.systems).toHaveLength(10);
-    expect(sim.handlers).toHaveLength(3);
+    expect(sim.systems).toHaveLength(12);
+    expect(sim.handlers).toHaveLength(4);
     expect(sim.view(0)).toBeDefined();
   });
 

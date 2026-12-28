@@ -280,6 +280,24 @@ class Economy {
   }
 }
 
+export interface HarvestStart {
+  readonly id: number;
+  readonly origin: Point;
+}
+
+export function beginHarvests(
+  world: World,
+  tables: EconomyTables,
+  ground: GroundView,
+  starts: readonly HarvestStart[],
+): void {
+  const economy = new Economy(world, tables, ground);
+  for (const { id, origin } of starts) {
+    const spec = harvesterSpecAt(tables, world.store.def[id]);
+    if (spec) economy.begin(id, spec, origin);
+  }
+}
+
 function startHarvest(
   world: World,
   tables: EconomyTables,
@@ -288,11 +306,13 @@ function startHarvest(
 ): RejectReason | null {
   const specs = command.unitIds.map((id) => harvesterSpecAt(tables, world.store.def[id]));
   if (specs.includes(null)) return "unknownUnit";
-  const economy = new Economy(world, tables, ground);
-  command.unitIds.forEach((id, index) => {
-    const spec = specs[index];
-    if (spec) economy.begin(id, spec, command);
-  });
+  const origin = { x: command.x, y: command.y };
+  beginHarvests(
+    world,
+    tables,
+    ground,
+    command.unitIds.map((id) => ({ id, origin })),
+  );
   return null;
 }
 

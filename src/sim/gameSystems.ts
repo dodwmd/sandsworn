@@ -7,9 +7,12 @@ import rulesJson from "../data/rules.json";
 import { installCombat } from "./combat";
 import { combatTable } from "./combatTable";
 import { createDefLookup } from "./defs";
+import { installEconomy } from "./economy";
+import { economyTables } from "./economyTables";
 import { installEnemyAi } from "./enemyAi";
 import { installFog } from "./fogSystem";
 import { footprintTable } from "./footprints";
+import { installAutoHarvest } from "./autoHarvest";
 import { installLifter } from "./lifter";
 import { liftTable } from "./liftTable";
 import { installFlight } from "./flight";
@@ -40,6 +43,10 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
   installWyrms(sim, table, warningRangeOf(level.wyrms.params));
   installCombat(sim, combatTable(data, loadDamageMultipliers(damageMultipliersJson)));
   installVictory(sim);
+  const ground = { footprints, isFlier };
+  const economy = economyTables(data, defs);
+  installEconomy(sim, economy, ground);
+  installAutoHarvest(sim, economy, ground);
   installProduction(sim, defs, rules);
   installStorm(
     sim,
