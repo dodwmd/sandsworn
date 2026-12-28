@@ -36,12 +36,30 @@ interface EntityColumns {
   readonly kind: Uint8Array;
 }
 
+export interface HudQueueEntry {
+  readonly id: number;
+  readonly producer: number;
+  readonly kind: "unit" | "structure";
+  readonly def: number;
+  readonly progress: number;
+  readonly ready: boolean;
+}
+
+export interface HudRecord {
+  readonly supplies: number;
+  readonly committed: number;
+  readonly powerProduced: number;
+  readonly powerUsed: number;
+  readonly queue: readonly HudQueueEntry[];
+}
+
 export interface SnapshotMessage {
   readonly type: "snapshot";
   readonly tick: number;
   readonly entities: EntityColumns;
   readonly events: readonly GameEvent[];
   readonly vis: Uint8Array;
+  readonly hud: HudRecord;
 }
 
 interface ErrorMessage {

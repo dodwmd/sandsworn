@@ -24,7 +24,7 @@ function asymmetricVis({ width, height }: Size): Uint8Array {
   return vis;
 }
 
-export interface CornerTexel {
+interface CornerTexel {
   readonly cell: { x: number; y: number };
   readonly expectedAlpha: number;
   readonly uploadedAlpha: number;

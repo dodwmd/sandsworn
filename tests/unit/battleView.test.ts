@@ -32,7 +32,14 @@ const snapshots = {
     };
   },
 };
-const hooks = { onFrameError, snapshots, shapeOf: shapeByWireKind, controls: idleControls() };
+const focus = { x: 4, y: 1 };
+const hooks = {
+  onFrameError,
+  focus,
+  snapshots,
+  shapeOf: shapeByWireKind,
+  controls: idleControls(),
+};
 
 function deliver(tick: number, rows: readonly Row[]): void {
   for (const listener of listeners) listener(snapshotOfRows(tick, rows));
@@ -110,6 +117,14 @@ describe("startBattleView", () => {
     const mesh = harness.engine.scenes[0].getMeshByName("terrain");
     expect(mesh?.getTotalVertices()).toBe(WIDTH * HEIGHT * 4);
     expect(harness.runLoop).toHaveBeenCalledTimes(1);
+  });
+
+  it("centres the camera on the focus cell at start", () => {
+    const { harness } = start();
+    const camera = harness.engine.scenes[0].activeCamera;
+    if (!(camera instanceof ArcRotateCamera)) throw new Error("no arc camera");
+    expect(camera.target.x).toBeCloseTo(focus.x + 0.5, 5);
+    expect(camera.target.z).toBeCloseTo(focus.y + 0.5, 5);
   });
 
   it("moves the camera when a pan key is held and a frame renders", () => {
