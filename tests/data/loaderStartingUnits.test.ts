@@ -38,7 +38,7 @@ describe("starting units checks", () => {
       });
     });
     expect(problems).toEqual([
-      "levels[0].startingUnits.player[1]: unit 'trooper' is not fielded by faction 'ash'",
+      "levels[0].startingUnits.player[1]: faction 'ash' cannot field starting unit 'trooper'",
     ]);
   });
 
@@ -50,7 +50,7 @@ describe("starting units checks", () => {
       });
     });
     expect(problems).toEqual([
-      "levels[0].startingUnits.player[1]: faction 'ember' has no unit for role 'trooper'",
+      "levels[0].startingUnits.player[1]: faction 'ember' cannot field starting role 'trooper'",
     ]);
   });
 
@@ -75,14 +75,14 @@ describe("starting units checks per seat house", () => {
 
   it("checks the enemy seat against every house when the level says opposite", () => {
     expect(withEnemyFaction("opposite", [{}, { units: ["harvester"] }])).toEqual([
-      "levels[0].startingUnits.enemy[1]: faction 'ember' has no unit for role 'trooper'",
+      "levels[0].startingUnits.enemy[1]: faction 'ember' cannot field starting role 'trooper'",
     ]);
   });
 
   it("checks the enemy seat against the named house only", () => {
     expect(withEnemyFaction("ember", [{ units: ["harvester"] }, {}])).toEqual([]);
     expect(withEnemyFaction("ember", [{}, { units: ["harvester"] }])).toEqual([
-      "levels[0].startingUnits.enemy[1]: faction 'ember' has no unit for role 'trooper'",
+      "levels[0].startingUnits.enemy[1]: faction 'ember' cannot field starting role 'trooper'",
     ]);
   });
 
@@ -123,7 +123,7 @@ describe("starting units checks with a house-only harvester", () => {
       });
     });
     expect(problems).toEqual([
-      "levels[0].startingUnits.player[0]: unit 'harvester-b' is not fielded by faction 'ash'",
+      "levels[0].startingUnits.player[0]: faction 'ash' cannot field starting unit 'harvester-b'",
       "levels[0].startingUnits.player: needs at least 1 harvester",
     ]);
   });

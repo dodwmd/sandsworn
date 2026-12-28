@@ -123,6 +123,34 @@ describe("starting unit spawn", () => {
     ]);
   });
 
+  it("spawns the enemy seat's own list, not the player's", () => {
+    const level = {
+      ...armed,
+      startingUnits: {
+        player: [{ role: "harvester", count: 1 }],
+        enemy: [
+          { role: "harvester", count: 2 },
+          { role: "trooper", count: 1 },
+        ],
+      },
+    } satisfies LevelDef;
+    const world = build(level);
+    const idsOf = (owner: number): (string | undefined)[] =>
+      unitsOf(world, owner).map((id) => defs.unitAt(world.store.def[id])?.id);
+    expect(idsOf(0)).toEqual(["harvester"]);
+    expect(idsOf(1)).toEqual(["harvester", "harvester", "infantry"]);
+  });
+
+  it("throws when an explicit unit is not fielded by the house", () => {
+    const level = {
+      ...armed,
+      startingUnits: { player: [{ unit: "meridian-bulwark-tank", count: 1 }], enemy: [] },
+    };
+    expect(() => build(level)).toThrow(
+      "faction 'tessarine' cannot field starting unit 'meridian-bulwark-tank'",
+    );
+  });
+
   it("throws when the house has no unit for a role", () => {
     const meridian = data.factions.get("meridian");
     if (!meridian) throw new Error("meridian missing");
