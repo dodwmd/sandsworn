@@ -54,3 +54,25 @@ describe("an attack order on a target that is still the same entity", () => {
     ]);
   });
 });
+
+describe("a shooter whose attack target id was reused by an out-of-range entity", () => {
+  it("drops the stale order and fires at a hostile in range in the same tick", () => {
+    const rig = combatRig();
+    const shooter = rig.spawn("infantry", 0, 4, 4);
+    const pad = rig.spawn("harvester", 0, 30, 30);
+    despawnEntity(rig.sim.world, pad);
+    const victim = rig.spawn("infantry", 1, 20, 20);
+    expect(rig.sim.world.store.gen[victim]).toBeGreaterThan(0);
+    rig.sim.submit({ type: "attack", unitIds: [shooter], targetId: victim }, 0);
+    rig.run(1);
+    despawnEntity(rig.sim.world, victim);
+    const newcomer = rig.spawn("infantry", 1, 25, 25);
+    const bystander = rig.spawn("infantry", 1, 6, 4);
+    rig.run(1);
+    expect([newcomer, rig.hp(bystander) < 80, rig.sim.world.store.order[shooter]]).toEqual([
+      victim,
+      true,
+      Order.Idle,
+    ]);
+  });
+});
