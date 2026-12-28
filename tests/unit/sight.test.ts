@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
 import { sightTable } from "../../src/sim/sight";
-import { defs, FORT, HALL, HUT, SCOUT, tables } from "./support/fogFixture";
+import { defs, tables } from "./support/fogFixture";
 
 const maps = (sights: Record<string, number>): Parameters<typeof sightTable>[0] => ({
   structures: new Map([["s", { sight: sights.s }]]),
@@ -21,7 +21,6 @@ describe("sightTable", () => {
     expect(table[defs.structure("fort")?.index ?? -1]).toBe(2);
     expect(table[defs.unit("scout")?.index ?? -1]).toBe(3);
     expect(table[defs.structure("hall")?.index ?? -1]).toBe(2);
-    expect([HUT, FORT, HALL, SCOUT]).toEqual([0, 1, 2, 3]);
     expect(table).toHaveLength(4);
   });
 

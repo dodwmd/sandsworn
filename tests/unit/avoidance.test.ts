@@ -7,21 +7,28 @@ import { EntityKind } from "../../src/sim/defs";
 import type { Footprint } from "../../src/sim/footprints";
 import { createWorld, spawnEntity, type World } from "../../src/sim/world";
 
+const WALKER_DEF = 1;
+const STRUCTURE_DEF = 2;
+const DEF_WITHOUT_FOOTPRINT = 4;
+
 const NO_STRUCTURES: readonly Footprint[] = [];
+
+const footprintsOf = (footprint: Footprint): Footprint[] =>
+  Array.from({ length: STRUCTURE_DEF + 1 }, () => footprint);
 
 function makeWorld(): World {
   return createWorld({ width: 6, height: 6, seed: 1, players: [] });
 }
 
 function spawnAt(world: World, x: number, y: number): number {
-  return spawnEntity(world, { def: 0, kind: 1, owner: 0, x, y, hp: 1 });
+  return spawnEntity(world, { def: WALKER_DEF, kind: 1, owner: 0, x, y, hp: 1 });
 }
 
 describe("Occupancy", () => {
   it("claims every tile of a structure footprint for the structure and parks it", () => {
     const world = makeWorld();
     const yard = spawnEntity(world, {
-      def: 0,
+      def: STRUCTURE_DEF,
       kind: EntityKind.structure,
       owner: 0,
       x: fromInt(1),
@@ -29,7 +36,7 @@ describe("Occupancy", () => {
       hp: 1,
     });
     const walker = spawnAt(world, fromInt(5), fromInt(5));
-    const occupancy = Occupancy.from(world, [{ w: 3, h: 2 }], NO_FLIERS);
+    const occupancy = Occupancy.from(world, footprintsOf({ w: 3, h: 2 }), NO_FLIERS);
     for (let y = 0; y < 6; y++) {
       for (let x = 0; x < 6; x++) {
         const inside = x >= 1 && x <= 3 && y >= 2 && y <= 3;
@@ -43,7 +50,7 @@ describe("Occupancy", () => {
   it("clips a structure footprint at the map edge", () => {
     const world = makeWorld();
     spawnEntity(world, {
-      def: 0,
+      def: STRUCTURE_DEF,
       kind: EntityKind.structure,
       owner: 0,
       x: fromInt(5),
@@ -51,15 +58,22 @@ describe("Occupancy", () => {
       hp: 1,
     });
     const walker = spawnAt(world, fromInt(0), fromInt(0));
-    const occupancy = Occupancy.from(world, [{ w: 3, h: 3 }], NO_FLIERS);
+    const occupancy = Occupancy.from(world, footprintsOf({ w: 3, h: 3 }), NO_FLIERS);
     expect(occupancy.isFreeFor(walker, 5, 5)).toBe(false);
   });
 
   it("fails loudly when a structure's def has no footprint entry", () => {
     const world = makeWorld();
-    spawnEntity(world, { def: 4, kind: EntityKind.structure, owner: 0, x: 0, y: 0, hp: 1 });
+    spawnEntity(world, {
+      def: DEF_WITHOUT_FOOTPRINT,
+      kind: EntityKind.structure,
+      owner: 0,
+      x: 0,
+      y: 0,
+      hp: 1,
+    });
     expect(() => Occupancy.from(world, NO_STRUCTURES, NO_FLIERS)).toThrow(
-      "no footprint entry for def 4",
+      `no footprint entry for def ${String(DEF_WITHOUT_FOOTPRINT)}`,
     );
   });
 

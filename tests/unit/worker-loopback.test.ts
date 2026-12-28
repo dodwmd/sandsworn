@@ -7,6 +7,9 @@ import type { Sim } from "../../src/sim/tick";
 import { SimHost, type HostPort } from "../../src/worker/host";
 import { makeTestSim } from "./support/workerFixtures";
 
+const ANY_UNIT_DEF = 1;
+const ANY_REUSED_DEF = 9;
+
 const NEUTRAL = -1;
 
 interface Loopback {
@@ -113,7 +116,7 @@ describe("host to client loopback with structured clone transfer", () => {
 
   it("carries neutral owners as 255 and the client maps them back to -1", () => {
     const { host, sim, received } = loopback();
-    spawnEntity(sim().world, { def: 1, kind: 1, owner: NEUTRAL, x: 0, y: 0, hp: 1 });
+    spawnEntity(sim().world, { def: ANY_UNIT_DEF, kind: 1, owner: NEUTRAL, x: 0, y: 0, hp: 1 });
     host.tick();
     const { owner } = received[0].entities;
     expect(Array.from(owner)).toEqual([0, 1, 255]);
@@ -126,7 +129,7 @@ describe("host to client loopback with structured clone transfer", () => {
     host.tick();
     despawnEntity(sim().world, 0);
     const reused = spawnEntity(sim().world, {
-      def: 9,
+      def: ANY_REUSED_DEF,
       kind: 1,
       owner: 1,
       x: 5 << 16,

@@ -6,7 +6,8 @@ import { loadGameData } from "../../src/data/loader";
 import { startBattleView } from "../../src/game/battleView";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import { createShapeResolver } from "../../src/game/shapeResolver";
-import { defsInIndexOrder, EntityKind } from "../../src/sim/defs";
+import { EntityKind } from "../../src/sim/defs";
+import { defIndexOf } from "./support/defIndex";
 import { idleControls, stubCanvasContext } from "./support/controlsHooks";
 import { engineHarness, type EngineHarness } from "./support/engineHarness";
 import { translationOf } from "./support/entityLayerHarness";
@@ -15,8 +16,6 @@ import { snapshotOfRows } from "./support/snapshotFixtures";
 type Listener = (snapshot: SnapshotMessage) => void;
 
 const data = loadGameData(rawGameContent);
-const ordered = defsInIndexOrder(data.structures, data.units);
-const indexOf = (id: string): number => ordered.findIndex((entry) => entry.def.id === id);
 const harnesses: EngineHarness[] = [];
 const terrain = { width: 20, height: 20, terrain: new Uint8Array(400), slab: new Uint8Array(400) };
 
@@ -62,9 +61,9 @@ describe("battle view per-def meshes", () => {
     const { harness, deliver } = startView(vi.fn());
     deliver(
       snapshotOfRows(1, [
-        { id: 1, x: 2, y: 3, def: indexOf("medium-tank"), kind: EntityKind.unit },
-        { id: 2, x: 6, y: 4, def: indexOf("factory"), kind: EntityKind.structure },
-        { id: 3, x: 10, y: 9, def: indexOf("refinery"), kind: EntityKind.structure },
+        { id: 1, x: 2, y: 3, def: defIndexOf(data, "medium-tank"), kind: EntityKind.unit },
+        { id: 2, x: 6, y: 4, def: defIndexOf(data, "factory"), kind: EntityKind.structure },
+        { id: 3, x: 10, y: 9, def: defIndexOf(data, "refinery"), kind: EntityKind.structure },
       ]),
     );
     harness.frame();
@@ -79,7 +78,11 @@ describe("battle view per-def meshes", () => {
   it("rejects a snapshot whose def index is outside the registry", () => {
     const onFrameError = vi.fn();
     const { harness, deliver } = startView(onFrameError);
-    deliver(snapshotOfRows(1, [{ id: 1, x: 0, y: 0, def: ordered.length, kind: EntityKind.unit }]));
+    deliver(
+      snapshotOfRows(1, [
+        { id: 1, x: 0, y: 0, def: data.structures.size + data.units.size, kind: EntityKind.unit },
+      ]),
+    );
     harness.frame();
     expect(onFrameError).toHaveBeenCalled();
   });

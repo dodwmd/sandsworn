@@ -13,17 +13,19 @@ const lookup = createDefLookup(
 
 describe("def index convention on the shipped data", () => {
   it("numbers structures in structures.json order from zero", () => {
-    const refinery = structures.findIndex((def) => def.id === "refinery");
-    expect(refinery).toBeGreaterThanOrEqual(0);
-    expect(lookup.structure("refinery")?.index).toBe(refinery);
-    expect(lookup.structureAt(refinery)?.id).toBe("refinery");
+    const indexes = structures.map((def) => lookup.structure(def.id)?.index);
+    expect(indexes).toEqual(structures.map((_, position) => position));
+    expect(structures.map((_, position) => lookup.structureAt(position)?.id)).toEqual(
+      structures.map((def) => def.id),
+    );
   });
 
   it("numbers units in units.json order after every structure", () => {
-    const harvester = units.findIndex((def) => def.id === "harvester");
-    expect(harvester).toBeGreaterThanOrEqual(0);
-    expect(lookup.unit("harvester")?.index).toBe(structures.length + harvester);
-    expect(lookup.unitAt(structures.length + harvester)?.id).toBe("harvester");
+    const indexes = units.map((def) => lookup.unit(def.id)?.index);
+    expect(indexes).toEqual(units.map((_, position) => structures.length + position));
+    expect(units.map((_, position) => lookup.unitAt(structures.length + position)?.id)).toEqual(
+      units.map((def) => def.id),
+    );
   });
 
   it("resolves every index to exactly one kind of definition", () => {

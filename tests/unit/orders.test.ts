@@ -12,6 +12,8 @@ import {
   unit,
 } from "./support/orderFixture";
 
+const DEF_OUTSIDE_SPEED_TABLE = 9;
+
 describe("move orders", () => {
   it("arrives in the expected tick count at one tile per tick", () => {
     const sim = makeSim();
@@ -93,8 +95,8 @@ describe("move orders", () => {
 
   it("fails loudly for a definition outside the speed table", () => {
     const sim = makeSim();
-    spawnEntity(sim.world, { def: 9, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
-    expect(() => sim.step()).toThrow(/def 9/);
+    spawnEntity(sim.world, { def: DEF_OUTSIDE_SPEED_TABLE, kind: 1, owner: 0, x: 0, y: 0, hp: 1 });
+    expect(() => sim.step()).toThrow(`def ${String(DEF_OUTSIDE_SPEED_TABLE)}`);
   });
 
   it("fails loudly for a definition exactly one past the speed table", () => {

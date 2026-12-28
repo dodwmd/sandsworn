@@ -5,6 +5,8 @@ import { validateCommand } from "../../src/sim/validation";
 import { spawnEntity } from "../../src/sim/world";
 import { makeSim, rejections } from "./sim-fixture";
 
+const ANY_UNIT_DEF = 3;
+
 describe("untrusted payloads", () => {
   it("validates an unknown type directly as unknownCommand", () => {
     const { sim } = makeSim();
@@ -254,7 +256,14 @@ describe("ownership from the other side", () => {
 
   it("rejects player 1 attacking its own units", () => {
     const { sim, theirs } = makeSim();
-    const second = spawnEntity(sim.world, { def: 3, kind: 1, owner: 1, x: 1, y: 1, hp: 9 });
+    const second = spawnEntity(sim.world, {
+      def: ANY_UNIT_DEF,
+      kind: 1,
+      owner: 1,
+      x: 1,
+      y: 1,
+      hp: 9,
+    });
     const own: Command = { type: "attack", unitIds: [theirs], targetId: second };
     expect(rejections(sim, own, 1)).toEqual(["invalidTarget"]);
   });

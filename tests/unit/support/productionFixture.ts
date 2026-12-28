@@ -1,11 +1,13 @@
 import { expect } from "vitest";
-import type { FactionDef, StructureDef, UnitDef } from "../../../src/data/schema";
+import type { FactionDef, UnitDef } from "../../../src/data/schema";
 import type { ProductionRules } from "../../../src/data/rules";
 import type { Footprint } from "../../../src/sim/placement";
 import type { Command } from "../../../src/sim/commands";
 import { createDefLookup, EntityKind, type DefLookup } from "../../../src/sim/defs";
 import { fromInt, toInt } from "../../../src/sim/fixed";
 import { installProduction } from "../../../src/sim/production";
+import { structure, unit as buildUnit } from "./defBuilders";
+import { defIndexOf } from "./defIndex";
 import { Sim } from "../../../src/sim/tick";
 import { createWorld, spawnEntity, type Player, type SimEvent } from "../../../src/sim/world";
 
@@ -22,39 +24,12 @@ const faction = (id: string, modifiers: Record<string, number>, extra: string[])
   modifiers,
 });
 
-const structure = (id: string, patch: Partial<StructureDef>): StructureDef => ({
-  id,
-  name: id,
-  footprint: { w: 2, h: 2 },
-  cost: 100,
-  buildTime: 10,
-  hp: 500,
-  armour: "light",
-  sight: 4000,
-  power: 0,
-  requires: [],
-  function: "special",
-  produces: [],
-  ...patch,
-});
-
-const unit = (id: string, patch: Partial<UnitDef>): UnitDef => ({
-  id,
-  name: id,
-  class: "infantry",
-  cost: 100,
-  buildTime: 10,
-  hp: 200,
-  armour: "light",
-  speed: 10,
-  sight: 1000,
-  producedBy: ["works"],
-  ...patch,
-});
+const unit = (id: string, patch: Partial<UnitDef>): UnitDef =>
+  buildUnit(id, { producedBy: ["works"], ...patch });
 
 const NEUTRAL = { buildSpeed: 1000, unitCost: 1000, unitHealth: 1000 };
 
-export const DEFS: DefLookup = createDefLookup({
+const TABLES = {
   factions: new Map([
     ["red", faction("red", NEUTRAL, ["blue-only"])],
     ["blue", faction("blue", { buildSpeed: 500, unitCost: 500, unitHealth: 250 }, ["blue-only"])],
@@ -84,7 +59,10 @@ export const DEFS: DefLookup = createDefLookup({
       unit("stray", { producedBy: ["plant"] }),
     ].map((def) => [def.id, def]),
   ),
-});
+};
+
+export const DEFS: DefLookup = createDefLookup(TABLES);
+export const GRUNT = defIndexOf(TABLES, "grunt");
 
 const players = (): Player[] => [
   { id: 0, factionId: "red", supplies: 1000, powerProduced: 0, powerUsed: 0, isAI: false },

@@ -1,85 +1,58 @@
-import type { StructureDef, UnitDef } from "../../../src/data/schema";
 import { createDefLookup, EntityKind, type DefLookup } from "../../../src/sim/defs";
 import { fromInt } from "../../../src/sim/fixed";
 import { installFog } from "../../../src/sim/fogSystem";
 import { sightTable } from "../../../src/sim/sight";
 import { Sim } from "../../../src/sim/tick";
 import { createWorld, spawnEntity, type Player } from "../../../src/sim/world";
+import { sizedStructure, unit } from "./defBuilders";
+import { defIndexOf } from "./defIndex";
 
 const players: Player[] = [
   { id: 0, factionId: "a", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
   { id: 1, factionId: "b", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
 ];
 
-export const structure = (id: string, w: number, h: number, sight: number): StructureDef => ({
-  id,
-  name: id,
-  footprint: { w, h },
-  cost: 100,
-  buildTime: 10,
-  hp: 500,
-  armour: "light",
-  sight,
-  power: 0,
-  requires: [],
-  function: "special",
-  produces: [],
-});
-
-const unit = (id: string, sight: number): UnitDef => ({
-  id,
-  name: id,
-  class: "infantry",
-  cost: 100,
-  buildTime: 10,
-  hp: 200,
-  armour: "light",
-  speed: 10,
-  sight,
-  producedBy: [],
-});
-
 export const tables = {
   factions: new Map(),
   structures: new Map([
-    ["hut", structure("hut", 1, 1, 2000)],
-    ["fort", structure("fort", 3, 3, 2000)],
-    ["hall", structure("hall", 5, 1, 2000)],
+    ["hut", sizedStructure("hut", 1, 1, 2000)],
+    ["fort", sizedStructure("fort", 3, 3, 2000)],
+    ["hall", sizedStructure("hall", 5, 1, 2000)],
   ]),
-  units: new Map([["scout", unit("scout", 3999)]]),
+  units: new Map([["scout", unit("scout", { sight: 3999 })]]),
 };
 
 const shapeTables = {
   factions: new Map(),
   structures: new Map([
-    ["fort", structure("fort", 3, 3, 2000)],
-    ["barn", structure("barn", 3, 2, 2000)],
-    ["tall", structure("tall", 2, 3, 2000)],
-    ["hall", structure("hall", 5, 1, 2000)],
-    ["post", structure("post", 1, 5, 2000)],
-    ["slab", structure("slab", 2, 2, 2000)],
-    ["pebble", structure("pebble", 1, 1, 500)],
+    ["fort", sizedStructure("fort", 3, 3, 2000)],
+    ["barn", sizedStructure("barn", 3, 2, 2000)],
+    ["tall", sizedStructure("tall", 2, 3, 2000)],
+    ["hall", sizedStructure("hall", 5, 1, 2000)],
+    ["post", sizedStructure("post", 1, 5, 2000)],
+    ["slab", sizedStructure("slab", 2, 2, 2000)],
+    ["pebble", sizedStructure("pebble", 1, 1, 500)],
   ]),
-  units: new Map([["scout", unit("scout", 3999)]]),
+  units: new Map([["scout", unit("scout", { sight: 3999 })]]),
 };
 
 export const SHAPES = {
-  fort: { def: 0, w: 3, h: 3 },
-  barn: { def: 1, w: 3, h: 2 },
-  tall: { def: 2, w: 2, h: 3 },
-  hall: { def: 3, w: 5, h: 1 },
-  post: { def: 4, w: 1, h: 5 },
-  slab: { def: 5, w: 2, h: 2 },
-} as const;
-export const PEBBLE = 6;
-export const SHAPE_SCOUT = 7;
+  fort: { def: defIndexOf(shapeTables, "fort"), w: 3, h: 3 },
+  barn: { def: defIndexOf(shapeTables, "barn"), w: 3, h: 2 },
+  tall: { def: defIndexOf(shapeTables, "tall"), w: 2, h: 3 },
+  hall: { def: defIndexOf(shapeTables, "hall"), w: 5, h: 1 },
+  post: { def: defIndexOf(shapeTables, "post"), w: 1, h: 5 },
+  slab: { def: defIndexOf(shapeTables, "slab"), w: 2, h: 2 },
+};
+export const PEBBLE = defIndexOf(shapeTables, "pebble");
+export const SHAPE_SCOUT = defIndexOf(shapeTables, "scout");
 export const SHAPE_RADIUS = 2;
 
 export const defs: DefLookup = createDefLookup(tables);
-export const HUT = 0;
-export const FORT = 1;
-export const HALL = 2;
-export const SCOUT = 3;
+export const HUT = defIndexOf(tables, "hut");
+export const FORT = defIndexOf(tables, "fort");
+export const HALL = defIndexOf(tables, "hall");
+export const SCOUT = defIndexOf(tables, "scout");
 
 type AddEntity = (owner: number, def: number, x: number, y: number) => number;
 
