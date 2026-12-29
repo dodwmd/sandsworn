@@ -84,3 +84,46 @@ export function groundTargetAt(level: LevelTerrain, cell: Cell): ClickTarget {
   const glint = level.terrain[cell.y * level.width + cell.x] === GLINT_CODE;
   return { kind: glint ? "glint" : "ground", x: cell.x, y: cell.y };
 }
+
+export interface Viewport {
+  readonly width: number;
+  readonly height: number;
+}
+
+export function ownUnitIds(view: PickingView, player: number): number[] {
+  const { id, owner } = view.snapshot.entities;
+  return rowsOfKind(view, EntityKind.unit)
+    .filter((row) => ownerFromWire(owner[row]) === player)
+    .map((row) => id[row]);
+}
+
+const onScreen = (point: ScreenPoint, viewport: Viewport): boolean =>
+  point.sx >= 0 && point.sy >= 0 && point.sx <= viewport.width && point.sy <= viewport.height;
+
+export function sameTypeOnScreen(
+  view: PickingView,
+  id: number,
+  viewport: Viewport,
+  player: number,
+): number[] {
+  const { entities } = view.snapshot;
+  const clicked = entities.id.indexOf(id);
+  if (clicked < 0 || ownerFromWire(entities.owner[clicked]) !== player) return [];
+  const sameDef = new Set(
+    rowsOfKind(view, EntityKind.unit)
+      .filter((row) => entities.def[row] === entities.def[clicked])
+      .map((row) => entities.id[row]),
+  );
+  return unitScreenPoints(view)
+    .filter((point) => point.owner === player && sameDef.has(point.id) && onScreen(point, viewport))
+    .map((point) => point.id);
+}
+
+export function unitCell(view: PickingView, id: number): Cell | undefined {
+  const row = view.snapshot.entities.id.indexOf(id);
+  if (row < 0) return undefined;
+  return {
+    x: Math.floor(view.snapshot.entities.x[row]),
+    y: Math.floor(view.snapshot.entities.y[row]),
+  };
+}

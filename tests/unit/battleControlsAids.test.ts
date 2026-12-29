@@ -1,0 +1,125 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rawGameContent } from "../../src/data/content";
+import { loadGameData } from "../../src/data/loader";
+import { createBattleHost, type BattleHost } from "../../src/game/battleHost";
+import type { ClientMessage } from "../../src/game/protocol";
+import { createProjector } from "../../src/render/scenePicking";
+import { EntityKind } from "../../src/sim/defs";
+import { LAST_BUILT_KEY } from "../../src/ui/bindings";
+import { press, sizedElement } from "../ui/support/pointerFixture";
+import { stubCanvasContext } from "./support/controlsHooks";
+import { defIndexOf } from "./support/defIndex";
+import { engineHarness } from "./support/engineHarness";
+import { transportFactory, type FakeWorkerTransport } from "./support/fakeWorkerTransport";
+import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
+
+const data = loadGameData(rawGameContent);
+const TANK = defIndexOf(data, "medium-tank");
+const HARVESTER = defIndexOf(data, "harvester");
+const CANVAS_LEFT = 10;
+const CANVAS_TOP = 20;
+const OWN = 0;
+const ENEMY = 1;
+
+const harness = engineHarness();
+let canvas: HTMLCanvasElement;
+let host: BattleHost;
+let transport: FakeWorkerTransport;
+
+const unit = (id: number, x: number, y: number, def = TANK): Row => ({
+  id,
+  x,
+  y,
+  owner: OWN,
+  def,
+  kind: EntityKind.unit,
+});
+
+const START = [unit(1, 48.5, 48.5), unit(2, 50.5, 48.5), unit(3, 48.5, 50.5, HARVESTER)];
+
+function deliver(tick: number, rows: Row[]): void {
+  transport.deliver(snapshotOfRows(tick, rows));
+  harness.frame();
+}
+
+function pixelOf(x: number, z: number): [number, number] {
+  const at = createProjector(harness.engine.scenes[0], harness.engine)({ x, z });
+  if (!at) throw new Error("off screen");
+  return [at.sx, at.sy];
+}
+
+function click(x: number, z: number, detail: number): void {
+  const [px, py] = pixelOf(x, z);
+  const at = (type: string): MouseEvent =>
+    new MouseEvent(type, {
+      bubbles: true,
+      clientX: px + CANVAS_LEFT,
+      clientY: py + CANVAS_TOP,
+      detail,
+    });
+  canvas.dispatchEvent(at("mousedown"));
+  window.dispatchEvent(at("mouseup"));
+}
+
+function stoppedUnits(): number[][] {
+  return transport.posted
+    .filter((message: ClientMessage) => message.type === "commands")
+    .flatMap((message) => message.cmds)
+    .filter((cmd) => cmd.type === "stop")
+    .map((cmd) => cmd.unitIds as number[]);
+}
+
+beforeEach(() => {
+  stubCanvasContext();
+  canvas = sizedElement(
+    "canvas",
+    harness.engine.getRenderWidth(),
+    harness.engine.getRenderHeight(),
+  );
+  const workers = transportFactory();
+  host = createBattleHost({
+    engine: harness.engine,
+    canvas,
+    root: document.body,
+    data,
+    createTransport: workers.create,
+    onError: vi.fn(),
+    onOutcome: vi.fn(),
+  });
+  host.start("level-01", "meridian");
+  transport = workers.created[0];
+  deliver(1, START);
+});
+
+afterEach(() => {
+  host.end();
+  document.body.replaceChildren();
+});
+
+describe("selection aids mounted by the host", () => {
+  it("double click selects every visible unit of the same type, not other types", () => {
+    deliver(2, [...START, unit(4, 52.5, 48.5), { ...unit(5, 52.5, 52.5), owner: ENEMY }]);
+    click(48.5, 48.5, 1);
+    click(48.5, 48.5, 2);
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([[1, 2, 4]]);
+  });
+
+  it("the last built key selects the newest own unit that appeared after the start", () => {
+    deliver(2, [...START, unit(7, 52.5, 48.5)]);
+    deliver(3, [...START, unit(7, 52.5, 48.5), unit(9, 54.5, 48.5)]);
+    press(LAST_BUILT_KEY);
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([[9]]);
+  });
+
+  it("control groups assign with Ctrl and recall with Shift", () => {
+    click(48.5, 48.5, 1);
+    press("Digit3", { ctrlKey: true });
+    click(48.5, 50.5, 1);
+    press("Digit3", { shiftKey: true });
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([[1]]);
+  });
+});

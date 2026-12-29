@@ -18,6 +18,9 @@ export function routePlacement(
     select(rect, modifiers) {
       if (!placement.active()) handlers.select(rect, modifiers);
     },
+    doubleClick(point, modifiers) {
+      if (!placement.active()) handlers.doubleClick?.(point, modifiers);
+    },
     release(point) {
       if (placement.active()) placement.confirm(point);
       handlers.release?.(point);

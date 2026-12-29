@@ -1,5 +1,5 @@
 import { PAN_KEYS, ROTATE_KEYS } from "../render/cameraKeys";
-import { DISMISS_KEY, HELP_KEYS, STOP_KEY } from "./bindings";
+import { DISMISS_KEY, HELP_KEYS, LAST_BUILT_KEY, STOP_KEY } from "./bindings";
 
 interface GuideRow {
   readonly action: string;
@@ -51,6 +51,11 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
       { action: "Move or attack", keys: "Right click ground or an enemy" },
       { action: "Harvest glint", keys: "Right click glint ground with harvesters selected" },
       { action: "Stop", keys: keyLabel(STOP_KEY) },
+      { action: "Select every visible unit of a type", keys: "Double click a unit" },
+      { action: "Select the newest unit", keys: keyLabel(LAST_BUILT_KEY) },
+      { action: "Assign a control group", keys: "Ctrl and 1 to 9" },
+      { action: "Recall a control group", keys: "Shift and 1 to 9" },
+      { action: "Centre on a control group", keys: "Shift and 1 to 9 twice" },
     ],
   },
   {
