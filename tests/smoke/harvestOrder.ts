@@ -3,6 +3,7 @@ import type { Cdp } from "./cdp.ts";
 import {
   commandAfter,
   recordWire,
+  sameIds,
   sentCommands,
   tilesOf,
   waitForWorkers,
@@ -22,9 +23,9 @@ function glintCells(): Set<number> {
   const { map } = JSON.parse(readFileSync(LEVEL, "utf8")) as { map: { rows: string[] } };
   const cells = new Set<number>();
   map.rows.forEach((row, y) => {
-    [...row].forEach((char, x) => {
-      if (char === GLINT_CHAR) cells.add((y << 16) | x);
-    });
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === GLINT_CHAR) cells.add((y << 16) | x);
+    }
   });
   return cells;
 }
@@ -57,7 +58,7 @@ function wireProblems(
   const problems: string[] = [];
   const ids = order.unitIds ?? [];
   const expected = selected.filter((id) => working.includes(id));
-  if (ids.length === 0 || ids.slice().sort().join() !== expected.slice().sort().join())
+  if (ids.length === 0 || !sameIds(ids, expected))
     problems.push("the harvest order did not name exactly the selected harvesters");
   if (!isGlint(cells, order.x ?? -1, order.y ?? -1))
     problems.push("the harvest order named a cell that is not glint");

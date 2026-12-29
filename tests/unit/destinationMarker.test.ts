@@ -96,7 +96,7 @@ describe("destination marker", () => {
     marker.step(MARKER_SECONDS / 2);
     const [matrix] = markerMesh(scene).thinInstanceGetWorldMatrices();
     expect(matrix.m[0]).toBeCloseTo((2 + 0.9) / 2, 5);
-    expect(tint.mock.lastCall?.[1]).toMatchObject({ a: expect.closeTo(0.5, 5) });
+    expect(tint.mock.lastCall?.[1].a).toBeCloseTo(0.5, 5);
   });
 
   it("uploads nothing once it has faded", () => {

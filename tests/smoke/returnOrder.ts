@@ -2,6 +2,7 @@ import type { Cdp } from "./cdp.ts";
 import {
   commandAfter,
   recordWire,
+  sameIds,
   sentCommands,
   waitForWorkers,
   workingIds,
@@ -20,9 +21,6 @@ function sweepPoints(): Point[] {
   }
   return points;
 }
-
-const sameIds = (a: number[], b: number[]): boolean =>
-  a.slice().sort().join() === b.slice().sort().join();
 
 export async function returnOrderProblems(page: Cdp): Promise<string[]> {
   await recordWire(page);

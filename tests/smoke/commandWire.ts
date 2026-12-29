@@ -50,7 +50,7 @@ export async function tilesOf(page: Cdp): Promise<Record<string, [number, number
   return ((await evaluate(page, `window.__tiles`)) ?? {}) as Record<string, [number, number]>;
 }
 
-export async function waitFor(check: () => Promise<boolean>, limitMs: number): Promise<boolean> {
+async function waitFor(check: () => Promise<boolean>, limitMs: number): Promise<boolean> {
   for (let waited = 0; waited < limitMs; waited += POLL_MS) {
     if (await check()) return true;
     await sleep(POLL_MS);
@@ -75,3 +75,8 @@ export async function commandAfter(
 export async function waitForWorkers(page: Cdp): Promise<boolean> {
   return waitFor(async () => (await workingIds(page)).length > 0, WORKING_WAIT_MS);
 }
+
+const byNumber = (a: number, b: number): number => a - b;
+
+export const sameIds = (a: readonly number[], b: readonly number[]): boolean =>
+  [...a].sort(byNumber).join() === [...b].sort(byNumber).join();
