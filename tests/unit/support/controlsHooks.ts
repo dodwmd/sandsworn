@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import type { ControlsHooks } from "../../../src/game/battleControls";
 import { PlacementMode } from "../../../src/ui/placement";
+import { selectionPorts } from "./selectionPorts";
 
 export const putImageData = vi.fn();
 export const createImageData = vi.fn((width: number, height: number) => ({
@@ -19,6 +20,7 @@ export function idleControls(): ControlsHooks {
     root: document.createElement("div"),
     commands: { submit: vi.fn() },
     placement: new PlacementMode(0),
-    unitDefOf: () => undefined,
+    ...selectionPorts(),
+    isRefinery: () => false,
   };
 }

@@ -30,6 +30,18 @@ function gather<T extends Record<number, number>>(
   return target;
 }
 
+function gatherOwn<T extends Record<number, number>>(
+  target: T,
+  source: ArrayLike<number>,
+  rows: readonly number[],
+  ownerAt: (row: number) => boolean,
+): T {
+  rows.forEach((row, index) => {
+    if (ownerAt(row)) target[index] = source[row];
+  });
+  return target;
+}
+
 function eventsFor(
   events: readonly SimEvent[],
   view: PlayerView | undefined,
@@ -50,6 +62,8 @@ export function buildSnapshot(
   player: number,
 ): OutgoingSnapshot {
   const snap = sim.snapshot();
+  const { store } = sim.world;
+  const isOwn = (row: number): boolean => snap.owner[row] === player;
   const view = sim.view(player);
   const visibleIds = view && new Set(view.entityIds);
   const rows = livingRows(snap.alive, visibleIds);
@@ -62,6 +76,9 @@ export function buildSnapshot(
     owner: gather(new Uint8Array(count), snap.owner, rows),
     def: gather(new Uint16Array(count), snap.def, rows),
     kind: gather(new Uint8Array(count), snap.kind, rows),
+    order: gatherOwn(new Uint8Array(count), store.order, rows, isOwn),
+    state: gatherOwn(new Uint8Array(count), store.state, rows, isOwn),
+    cargo: gatherOwn(new Int32Array(count), store.cargo, rows, isOwn),
   };
   const vis = view?.vis ?? new Uint8Array(0);
   const columns = [...Object.values(entities), vis];

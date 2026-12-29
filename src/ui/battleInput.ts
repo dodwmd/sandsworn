@@ -14,6 +14,7 @@ import { bindHotkeys } from "./hotkeys";
 import { routePlacement, type PlacementPorts } from "./placementInput";
 import { applyPick } from "./selection";
 import { createSelectionBox } from "./selectionBox";
+import { SelectionStore } from "./selectionStore";
 
 export interface BattleInputPorts {
   readonly player: number;
@@ -25,6 +26,8 @@ export interface BattleInputPorts {
   submit(commands: readonly UnitCommand[]): void;
   readonly placement?: PlacementPorts;
   readonly overlayOpen?: () => boolean;
+  readonly selection?: SelectionStore;
+  readonly onOrder?: (command: UnitCommand) => void;
 }
 
 export interface BattleInput {
@@ -38,15 +41,17 @@ function cancelPlacement({ placement, overlayOpen }: BattleInputPorts): void {
 }
 
 export function bindBattleInput(ports: BattleInputPorts): BattleInput {
-  let selected: number[] = [];
+  const store = ports.selection ?? new SelectionStore();
   const box = createSelectionBox(ports.host, ports.canvas);
   const liveSelection = (): SelectedUnit[] => {
-    const alive = resolveSelection(selected, (id) => ports.lookup(id));
-    selected = alive.map((unit) => unit.id);
+    const alive = resolveSelection(store.current, (id) => ports.lookup(id));
+    store.set(alive.map((unit) => unit.id));
     return alive;
   };
   const send = (command: UnitCommand | undefined): void => {
-    if (command) ports.submit([command]);
+    if (!command) return;
+    ports.submit([command]);
+    ports.onOrder?.(command);
   };
   const pointer: PointerHandlers = {
     preview: (rect) => {
@@ -55,7 +60,7 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
     },
     select: (rect, modifiers) => {
       const picked = boxSelect(ports.unitPoints(), rect, { owner: ports.player });
-      selected = applyPick(selected, picked, modifiers);
+      store.set(applyPick(store.current, picked, modifiers));
     },
     order: (point) => {
       const target = ports.targetAt(point);
@@ -84,7 +89,7 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
     ]),
   );
   return {
-    selection: () => selected,
+    selection: () => store.current,
     dispose() {
       stopPointer();
       stopHotkeys();

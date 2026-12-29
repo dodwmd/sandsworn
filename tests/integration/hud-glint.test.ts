@@ -6,6 +6,7 @@ import { mountBattleHud } from "../../src/game/battleHud";
 import type { HudRecord } from "../../src/game/protocol";
 import { createDefLookup } from "../../src/sim/defs";
 import { PlacementMode } from "../../src/ui/placement";
+import { selectionPorts } from "../unit/support/selectionPorts";
 import { installEconomy } from "../../src/sim/economy";
 import { economyTables } from "../../src/sim/economyTables";
 import { flierLookup } from "../../src/sim/fliers";
@@ -58,6 +59,7 @@ function mineAndShow(): number[] {
       slabCost: 20,
       submit: () => undefined,
       placement: new PlacementMode(0),
+      ...selectionPorts(),
     },
   );
   const shown: number[] = [];

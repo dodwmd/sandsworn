@@ -50,6 +50,10 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
       { action: "Toggle in selection", keys: "Ctrl and click" },
       { action: "Move or attack", keys: "Right click ground or an enemy" },
       { action: "Harvest glint", keys: "Right click glint ground with harvesters selected" },
+      {
+        action: "Unload harvesters",
+        keys: "Right click your refinery with harvesters selected (they unload at once, then return to glint)",
+      },
       { action: "Stop", keys: keyLabel(STOP_KEY) },
     ],
   },
