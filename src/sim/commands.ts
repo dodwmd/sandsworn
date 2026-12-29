@@ -7,6 +7,7 @@ export type RejectReason =
   | "wrongOwner"
   | "invalidTarget"
   | "invalidTile"
+  | "blocksRefineryDock"
   | "notRock"
   | "alreadySlab"
   | "notAdjacent"
