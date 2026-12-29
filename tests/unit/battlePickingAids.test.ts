@@ -106,17 +106,20 @@ describe("sameTypeOnScreen", () => {
     expect(pixelOf(AFTER).sy).toBeGreaterThan(near.sy);
   });
 
-  it.each([
-    ["left", BEFORE, "sx", (n: number) => ({ left: n + 1 }), (n: number) => ({ left: n })],
-    ["top", BEFORE, "sy", (n: number) => ({ top: n + 1 }), (n: number) => ({ top: n })],
-    ["right", AFTER, "sx", (n: number) => ({ right: n - 1 }), (n: number) => ({ right: n })],
-    ["bottom", AFTER, "sy", (n: number) => ({ bottom: n - 1 }), (n: number) => ({ bottom: n })],
-  ] as const)(
+  const EDGES = {
+    left: { far: BEFORE, axis: "sx", edge: (n: number) => ({ left: n }), step: 1 },
+    top: { far: BEFORE, axis: "sy", edge: (n: number) => ({ top: n }), step: 1 },
+    right: { far: AFTER, axis: "sx", edge: (n: number) => ({ right: n }), step: -1 },
+    bottom: { far: AFTER, axis: "sy", edge: (n: number) => ({ bottom: n }), step: -1 },
+  } as const;
+
+  it.each(Object.keys(EDGES) as (keyof typeof EDGES)[])(
     "keeps a unit exactly on the %s edge and drops one just outside",
-    (_edge, far, axis, outside, onEdge) => {
+    (name) => {
+      const { far, axis, edge, step } = EDGES[name];
       const at = pixelOf(far)[axis];
-      expect(sameTypeWith(far, outside(at))).toEqual([4]);
-      expect(sameTypeWith(far, onEdge(at))).toEqual([4, 5]);
+      expect(sameTypeWith(far, edge(at + step))).toEqual([4]);
+      expect(sameTypeWith(far, edge(at))).toEqual([4, 5]);
     },
   );
 
