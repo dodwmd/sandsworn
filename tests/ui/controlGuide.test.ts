@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { PAN_KEYS, ROTATE_KEYS } from "../../src/render/cameraKeys";
-import { DISMISS_KEY, HELP_KEYS, STOP_KEY } from "../../src/ui/bindings";
+import {
+  BUILD_MENU_KEY,
+  DISMISS_KEY,
+  HELP_KEYS,
+  PLACE_READY_KEY,
+  SLAB_KEY,
+  STOP_KEY,
+} from "../../src/ui/bindings";
 import { contextOrder, type ClickTarget, type SelectedUnit } from "../../src/ui/commands";
 import { CONTROL_GUIDE, keyLabel } from "../../src/ui/controlGuide";
 
@@ -73,6 +80,16 @@ describe("control guide", () => {
     expect(keysOf("Place the structure")).toContain("Left click");
     expect(keysOf("Cancel placing")).toBe(`Right click or ${keyLabel(DISMISS_KEY)}`);
     expect(DISMISS_KEY).toBe("Escape");
+  });
+
+  it("documents the build menu keys from the binding table", () => {
+    expect([BUILD_MENU_KEY, PLACE_READY_KEY, SLAB_KEY]).toEqual(["KeyB", "KeyR", "KeyC"]);
+    expect(keysOf("Focus the Structures list, again for the next item")).toBe(
+      keyLabel(BUILD_MENU_KEY),
+    );
+    expect(keysOf("Place the first ready structure")).toBe(keyLabel(PLACE_READY_KEY));
+    expect(keysOf("Place concrete")).toBe(keyLabel(SLAB_KEY));
+    expect(keysOf("Pick the focused item")).toBe("Enter or Space");
   });
 
   it("covers selecting, ordering, camera and the minimap", () => {

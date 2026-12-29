@@ -1,17 +1,24 @@
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import { element, type Dispose } from "../ui/dom";
-import { mountHudPanel, type HudView } from "../ui/hudPanel";
+import { mountHudPanel, type HudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
-import { mountProductionMenu } from "../ui/productionMenu";
+import { mountProductionMenu, type ProductionMenu } from "../ui/productionMenu";
 import { mountSelectionPanel, type SelectionPanelView } from "../ui/selectionPanel";
 import type { SelectionStore } from "../ui/selectionStore";
+import { bindBuildHotkeys } from "./buildHotkeys";
 import { createPendingStructures, type PendingStructures } from "./pendingStructures";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
+import { createReadyNotice } from "./readyNotice";
 import { createRejectNotice, wasRejected } from "./rejectNotice";
 import { selectionView } from "./selectionView";
 import { canAffordSlab, SLAB_ITEM_ID, slabItem } from "./slabItem";
-import { readyStructure, structureFootprint, structureItems } from "./structureItems";
+import {
+  firstReadyStructureId,
+  readyStructure,
+  structureFootprint,
+  structureItems,
+} from "./structureItems";
 import type { SimClient } from "./simClient";
 import type { UnitDefLookup } from "./unitDefLookup";
 
@@ -86,6 +93,67 @@ function keepPlacementHonest(context: BattleHudContext, snapshot: SnapshotMessag
   else reenterRefusedStructure(context, snapshot);
 }
 
+function placeFirstReady(
+  context: BattleHudContext,
+  pending: PendingStructures,
+  hud: HudRecord | undefined,
+): void {
+  const structureId = hud && firstReadyStructureId(context, hud);
+  if (structureId !== undefined) pickStructure(context, pending, hud, structureId);
+}
+
+function placeSlab(context: BattleHudContext, hud: HudRecord | undefined): void {
+  if (hud && canAffordSlab(context.slabCost, hud)) context.placement.enterSlab();
+}
+
+function createNotices(
+  context: BattleHudContext,
+): (snapshot: SnapshotMessage, to: HudPanel) => void {
+  const refusals = createRejectNotice(LOCAL_PLAYER);
+  const readiness = createReadyNotice(context.defs, LOCAL_PLAYER);
+  return (snapshot, to) => {
+    const refusal = refusals.observe(snapshot);
+    const ready = readiness.observe(snapshot);
+    if (refusal !== "") to.notify(refusal, "warning");
+    else to.notify(ready, "info");
+  };
+}
+
+function bindHudKeys(
+  context: BattleHudContext,
+  pending: PendingStructures,
+  structures: ProductionMenu,
+  hud: () => HudRecord | undefined,
+): Dispose {
+  return bindBuildHotkeys({
+    focusList: () => {
+      structures.focusNext();
+    },
+    placeReady: () => {
+      placeFirstReady(context, pending, hud());
+    },
+    placeSlab: () => {
+      placeSlab(context, hud());
+    },
+  });
+}
+
+function mountStructureMenu(
+  column: HTMLElement,
+  context: BattleHudContext,
+  pending: PendingStructures,
+  hud: () => HudRecord | undefined,
+): ProductionMenu {
+  return mountProductionMenu(
+    column,
+    (structureId, clickDetail) => {
+      if (clickDetail <= 1) pickStructure(context, pending, hud(), structureId);
+    },
+    "Structures",
+    "ui-structures",
+  );
+}
+
 function panelOf(context: BattleHudContext, snapshot: SnapshotMessage): SelectionPanelView {
   const { selection, unitDefOf, faction } = context;
   return selectionView(snapshot, selection.current, unitDefOf, faction).panel;
@@ -97,7 +165,7 @@ export function mountBattleHud(
   context: BattleHudContext,
 ): Dispose {
   let latest: SnapshotMessage | undefined;
-  const notice = createRejectNotice(LOCAL_PLAYER);
+  const observeNotices = createNotices(context);
   const pending = createPendingStructures(context);
   const column = element("div", "ui-side");
   root.append(column);
@@ -110,14 +178,7 @@ export function mountBattleHud(
     if (producerId === undefined) return;
     context.submit([{ type: "queueUnit", player: LOCAL_PLAYER, producerId, unitId }]);
   });
-  const structures = mountProductionMenu(
-    column,
-    (structureId, clickDetail) => {
-      if (clickDetail <= 1) pickStructure(context, pending, latest?.hud, structureId);
-    },
-    "Structures",
-    "ui-structures",
-  );
+  const structures = mountStructureMenu(column, context, pending, () => latest?.hud);
   const showSelection = (): void => {
     if (latest) selected.update(panelOf(context, latest));
   };
@@ -134,14 +195,16 @@ export function mountBattleHud(
       ...structureItems(context, snapshot.hud, snapshot),
       slabItem(context.slabCost, snapshot.hud),
     ]);
-    panel.notify(notice.observe(snapshot));
+    observeNotices(snapshot, panel);
     showSelection();
   });
+  const stopKeys = bindHudKeys(context, pending, structures, () => latest?.hud);
   if (source.hud) show(source.hud);
   const unsubscribe = source.onHud(show);
   return () => {
     unsubscribe();
     unsubscribeSnapshot();
+    stopKeys();
     stopSelection();
     selected.dispose();
     menu.dispose();

@@ -236,6 +236,10 @@
   color: #ff6b5c;
 }
 
+.ui-hud-notice[data-tone="info"] {
+  color: #7bd389;
+}
+
 .ui-hud-notice[hidden] {
   display: none;
 }
@@ -272,6 +276,29 @@
   color: #2b2116;
   background: #e0b45c;
   cursor: pointer;
+}
+
+.ui-production-item:focus-visible {
+  outline: 3px solid #f2e6cf;
+  outline-offset: 1px;
+}
+
+.ui-production-ready {
+  background: #7bd389;
+  animation: ui-ready-pulse 1s ease-in-out infinite;
+}
+
+@keyframes ui-ready-pulse {
+  50% {
+    box-shadow: 0 0 0.75rem 0.15rem #7bd389;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-production-ready {
+    animation: none;
+    box-shadow: 0 0 0.5rem 0.1rem #7bd389;
+  }
 }
 
 .ui-production-item:disabled {

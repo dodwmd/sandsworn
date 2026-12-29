@@ -42,6 +42,14 @@ export const CUE_DEFINITIONS = {
     durationSeconds: 0.6,
     gain: 0.5,
   },
+  "structure-ready": {
+    oscillator: "sine",
+    startHz: 660,
+    endHz: 990,
+    adsr: { attack: 0.01, decay: 0.06, sustain: 0.6, release: 0.15 },
+    durationSeconds: 0.4,
+    gain: 0.45,
+  },
   "unit-ready": {
     oscillator: "saw",
     startHz: 330,
