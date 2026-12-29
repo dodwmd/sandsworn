@@ -1,6 +1,7 @@
 import { planBuildOrder, planPlacements } from "./buildOrder";
 import { planHarvesterQueue, planHarvestOrders } from "./harvesting";
 import type { AiCommand, AiMemory, AiPlan, AiSnapshot, EnemyConfig } from "./types";
+import { planSurplusLaunch, planSurplusStocking } from "./surplus";
 import { planWaveLaunch, planWaveStocking } from "./waves";
 
 function firstNonEmpty(...plans: (() => AiCommand[])[]): AiCommand[] {
@@ -22,6 +23,7 @@ export function planEnemyCommands(
     () => planHarvesterQueue(snapshot, config),
     () => planBuildOrder(snapshot, config),
     () => planWaveStocking(snapshot, config, launch),
+    () => planSurplusStocking(snapshot, config, launch),
   );
   return {
     commands: [
@@ -29,6 +31,7 @@ export function planEnemyCommands(
       ...planHarvestOrders(snapshot, config),
       ...spending,
       ...launch.commands,
+      ...planSurplusLaunch(snapshot, config, tick, launch),
     ],
     memory: launch.state.memory,
   };

@@ -198,7 +198,7 @@ describe("loadGameData", () => {
 
     it("accepts a harvester only listed in its own producedBy", () => {
       const data = validData();
-      patch(data.structures, 0, { produces: [] });
+      patch(data.structures, 0, { produces: ["trooper"] });
       patch(data.units, 0, { producedBy: ["yard"] });
       expect(() => loadGameData(data)).not.toThrow();
     });

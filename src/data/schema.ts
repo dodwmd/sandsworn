@@ -8,6 +8,7 @@
  *                       max(|dx|, |dy|) <= radius from the field centre (not a circle)
  * - cooldown, buildTime, warnTicks, startTick, durationTicks, wave tick, waveGraceTicks:
  *                       simulation ticks, TICKS_PER_SECOND (src/shared/tickRate.ts) per second
+ * - enemy.surplus:      bankThreshold in supplies; maxSpareUnits in units (1 to MAX_SPARE_UNITS)
  * - harvest.rate:       resource units per tick; harvest.capacity, lift.capacity,
  *                       glintFields.amount: whole resource units / carried units
  * - harvest.capacity, harvest.rate, refine.unloadRate, refine.creditsPerUnit have the ceilings in limits.ts
@@ -29,6 +30,7 @@ import { STRUCTURE_MESH_KINDS, UNIT_MESH_KINDS } from "./meshKinds";
 import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
 import {
   MAX_BUILD_TIME,
+  MAX_SPARE_UNITS,
   MAX_COST,
   MAX_GLINT_FIELD_AMOUNT,
   MAX_FOOTPRINT_SIDE,
@@ -216,12 +218,19 @@ const MapDefSchema = z.union([TiledMapSchema, GeneratedMapSchema]);
 
 const idListPerFaction = z.union([idList, z.record(DefIdSchema, idList)]);
 
+const SurplusDefSchema = z.strictObject({
+  bankThreshold: count,
+  maxSpareUnits: positive.max(MAX_SPARE_UNITS),
+  units: idListPerFaction,
+});
+
 const EnemyDefSchema = z.strictObject({
   faction: DefIdSchema,
   start: point,
   buildOrder: idListPerFaction,
   waves: z.array(z.strictObject({ tick: count, units: idListPerFaction })),
   waveGraceTicks: count.optional(),
+  surplus: SurplusDefSchema.optional(),
 });
 
 const SlabSchema = z.strictObject({ x: count, y: count, w: positive, h: positive });

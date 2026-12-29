@@ -28,9 +28,13 @@ export function resolveEnemyFaction(
   return others[0];
 }
 
-function listFor(list: IdListPerFaction, faction: string, missing: string): string[] {
+export function idsFor(list: IdListPerFaction, faction: string): string[] | undefined {
   if (Array.isArray(list)) return list;
-  const found = Object.hasOwn(list, faction) ? list[faction] : undefined;
+  return Object.hasOwn(list, faction) ? list[faction] : undefined;
+}
+
+function listFor(list: IdListPerFaction, faction: string, missing: string): string[] {
+  const found = idsFor(list, faction);
   if (found === undefined) throw new Error(`${missing} for faction '${faction}'`);
   return found;
 }
@@ -44,4 +48,21 @@ export function enemyWaves(level: LevelDef, faction: string): PlannedWave[] {
     tick: wave.tick,
     units: listFor(wave.units, faction, "no units"),
   }));
+}
+
+export interface PlannedSurplus {
+  bankThreshold: number;
+  maxSpareUnits: number;
+  units: string[];
+}
+
+export function enemySurplus(level: LevelDef, faction: string): PlannedSurplus | undefined {
+  const surplus = level.enemy.surplus;
+  if (surplus === undefined) return undefined;
+  const { bankThreshold, maxSpareUnits } = surplus;
+  return {
+    bankThreshold,
+    maxSpareUnits,
+    units: listFor(surplus.units, faction, "no surplus units"),
+  };
 }

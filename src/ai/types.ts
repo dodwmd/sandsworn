@@ -39,6 +39,7 @@ export interface PendingItem {
   id?: number;
   defId: string;
   remaining: number;
+  producerId?: number;
 }
 
 export interface AiMemory {
@@ -87,12 +88,21 @@ export interface WaveConfig {
   units: string[];
 }
 
+export interface SurplusConfig {
+  bankThreshold: number;
+  maxSpareUnits: number;
+  units: string[];
+}
+
+export const NO_SURPLUS: SurplusConfig = { bankThreshold: 0, maxSpareUnits: 0, units: [] };
+
 export interface EnemyConfig {
   buildOrder: string[];
   waves: WaveConfig[];
   structures: Pick<StructureDef, "id" | "cost" | "requires" | "function" | "produces">[];
   units: Pick<UnitDef, "id" | "cost" | "class">[];
   attackTarget: Point;
+  surplus: SurplusConfig;
   /**
    * Non-negative safe integer set by `enemyConfigFromLevel`: ticks after a wave's
    * tick before a partial force may launch. Any other value falls back to

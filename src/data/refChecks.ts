@@ -88,7 +88,7 @@ function checkIdLists(refs: Refs, lists: IdLists, spec: IdListSpec): void {
 }
 
 function checkEnemyRefs(refs: Refs, level: LevelDef, path: string): void {
-  const { faction, buildOrder, waves } = level.enemy;
+  const { faction, buildOrder, waves, surplus } = level.enemy;
   const required = faction === OPPOSITE_FACTION ? refs.factionIds : [faction];
   if (faction !== OPPOSITE_FACTION) refs.faction(`${path}.enemy.faction`, [faction]);
   else if (refs.factionIds.length !== 2) {
@@ -103,6 +103,10 @@ function checkEnemyRefs(refs: Refs, level: LevelDef, path: string): void {
     const wavePath = `${path}.enemy.waves[${String(w)}].units`;
     checkIdLists(refs, wave.units, { path: wavePath, check: refs.unit, required });
   });
+  if (surplus !== undefined) {
+    const surplusPath = `${path}.enemy.surplus.units`;
+    checkIdLists(refs, surplus.units, { path: surplusPath, check: refs.unit, required });
+  }
 }
 
 export function checkLevelRefs(refs: Refs, levels: LevelDef[]): void {

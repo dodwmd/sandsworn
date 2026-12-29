@@ -145,7 +145,7 @@ export function validData(): RawData {
   return {
     factions: [faction("ash", "#aa0011"), faction("ember", "#22bb33")],
     structures: [
-      structure("yard", "yard", 100, { produces: ["harvester"] }),
+      structure("yard", "yard", 100, { produces: ["harvester", "trooper"] }),
       structure("power", "power", 200, { requires: ["yard"] }),
       structure("refinery", "refinery", 300, {
         requires: ["power"],
