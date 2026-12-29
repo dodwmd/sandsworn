@@ -15,6 +15,7 @@ export interface OrderKeyPorts {
   targetAt(point: PixelPoint): ClickTarget | null;
   send(command: UnitCommand | undefined): void;
   placementActive(): boolean;
+  overlayOpen(): boolean;
 }
 
 export interface OrderKeys {
@@ -74,28 +75,32 @@ function routeAttackMove(handlers: PointerHandlers, mode: AttackMoveMode): Point
 export function bindOrderKeys(ports: OrderKeyPorts): OrderKeys {
   const mode = createAttackMoveMode(ports);
   const send = (make: typeof holdOrder): void => {
+    mode.cancel();
     ports.send(make(ports.liveSelection(), ports.player));
+  };
+  const unlessOverlay = (action: () => void) => (): void => {
+    if (!ports.overlayOpen()) action();
   };
   const stopKeys = bindHotkeys(
     window,
     new Map([
       [
         ATTACK_MOVE_KEY,
-        () => {
+        unlessOverlay(() => {
           mode.arm();
-        },
+        }),
       ],
       [
         STOP_KEY,
-        () => {
+        unlessOverlay(() => {
           send(stopOrder);
-        },
+        }),
       ],
       [
         HOLD_KEY,
-        () => {
+        unlessOverlay(() => {
           send(holdOrder);
-        },
+        }),
       ],
       [
         DISMISS_KEY,

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScreenPoint } from "../../src/render/picking";
 import { bindBattleInput, type BattleInput } from "../../src/ui/battleInput";
-import { ATTACK_MOVE_KEY, DISMISS_KEY, HOLD_KEY } from "../../src/ui/bindings";
+import { ATTACK_MOVE_KEY, DISMISS_KEY, HOLD_KEY, STOP_KEY } from "../../src/ui/bindings";
 import type { ClickTarget, SelectedUnit } from "../../src/ui/commands";
 import type { PlacementPorts } from "../../src/ui/placementInput";
 import { createCanvas, mouse, press } from "./support/pointerFixture";
@@ -39,6 +39,7 @@ function targetAt({ sx, sy }: { sx: number; sy: number }): ClickTarget | null {
 let canvas: HTMLCanvasElement;
 let input: BattleInput;
 let placing = false;
+let overlay = false;
 const submit = vi.fn();
 const placement: PlacementPorts = {
   active: () => placing,
@@ -50,6 +51,7 @@ const placement: PlacementPorts = {
 beforeEach(() => {
   vi.resetAllMocks();
   placing = false;
+  overlay = false;
   canvas = createCanvas();
   const host = document.createElement("div");
   document.body.append(host);
@@ -62,6 +64,7 @@ beforeEach(() => {
     targetAt,
     submit,
     placement,
+    overlayOpen: () => overlay,
   });
 });
 
@@ -218,5 +221,52 @@ describe("attack-move key then click", () => {
     press(ATTACK_MOVE_KEY);
     click(-5, -5);
     expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe("order keys and the other order keys", () => {
+  it("disarms attack-move when stop is pressed", () => {
+    selectBoth();
+    press(ATTACK_MOVE_KEY);
+    press(STOP_KEY);
+    expect(canvas.style.cursor).toBe("");
+    click(500, 500);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit).toHaveBeenCalledWith([{ type: "stop", unitIds: [3, 7] }]);
+    expect(input.selection()).toEqual([]);
+  });
+
+  it("disarms attack-move when hold is pressed", () => {
+    selectBoth();
+    press(ATTACK_MOVE_KEY);
+    press(HOLD_KEY);
+    expect(canvas.style.cursor).toBe("");
+    click(500, 500);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(input.selection()).toEqual([]);
+  });
+});
+
+describe("while the help overlay is open", () => {
+  it("sends no hold or stop and does not arm attack-move", () => {
+    selectBoth();
+    overlay = true;
+    press(HOLD_KEY);
+    press(STOP_KEY);
+    press(ATTACK_MOVE_KEY);
+    expect(submit).not.toHaveBeenCalled();
+    expect(canvas.style.cursor).toBe("");
+    overlay = false;
+    click(500, 500);
+    expect(submit).not.toHaveBeenCalled();
+    expect(input.selection()).toEqual([]);
+  });
+
+  it("still lets the dismiss key disarm an armed attack-move", () => {
+    selectBoth();
+    press(ATTACK_MOVE_KEY);
+    overlay = true;
+    press(DISMISS_KEY);
+    expect(canvas.style.cursor).toBe("");
   });
 });

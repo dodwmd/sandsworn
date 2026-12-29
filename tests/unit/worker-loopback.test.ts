@@ -62,7 +62,7 @@ describe("host to client loopback with structured clone transfer", () => {
     for (let i = 0; i < 4; i++) host.tick();
     expect(received.map((s) => s.tick)).toEqual([1, 2, 3, 4]);
     for (const buffers of sentBuffers) {
-      expect(buffers).toHaveLength(13);
+      expect(buffers).toHaveLength(11);
       for (const buffer of buffers) expect(buffer.byteLength).toBe(0);
     }
     const { entities, vis } = received[0];

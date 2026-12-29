@@ -10,7 +10,7 @@ import {
 } from "./commands";
 import type { Dispose } from "./dom";
 import { bindHotkeys } from "./hotkeys";
-import { bindOrderKeys } from "./orderKeys";
+import { bindOrderKeys, type OrderKeyPorts } from "./orderKeys";
 import { routePlacement, type PlacementPorts } from "./placementInput";
 import { applyPick } from "./selection";
 import { createSelectionBox } from "./selectionBox";
@@ -40,6 +40,22 @@ function cancelPlacement({ placement, overlayOpen }: BattleInputPorts): void {
   if (placement?.active() === true) placement.cancel();
 }
 
+function orderKeyPorts(
+  ports: BattleInputPorts,
+  liveSelection: () => SelectedUnit[],
+  send: (command: UnitCommand | undefined) => void,
+): OrderKeyPorts {
+  return {
+    canvas: ports.canvas,
+    player: ports.player,
+    liveSelection,
+    targetAt: (point) => ports.targetAt(point),
+    send,
+    placementActive: () => ports.placement?.active() === true,
+    overlayOpen: () => ports.overlayOpen?.() === true,
+  };
+}
+
 export function bindBattleInput(ports: BattleInputPorts): BattleInput {
   const store = ports.selection ?? new SelectionStore();
   const box = createSelectionBox(ports.host, ports.canvas);
@@ -67,14 +83,7 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
       if (target) send(contextOrder(liveSelection(), target, ports.player));
     },
   };
-  const orderKeys = bindOrderKeys({
-    canvas: ports.canvas,
-    player: ports.player,
-    liveSelection,
-    targetAt: (point) => ports.targetAt(point),
-    send,
-    placementActive: () => ports.placement?.active() === true,
-  });
+  const orderKeys = bindOrderKeys(orderKeyPorts(ports, liveSelection, send));
   const stopPointer = bindCanvasPointer(
     ports.canvas,
     orderKeys.route(ports.placement ? routePlacement(pointer, ports.placement) : pointer),

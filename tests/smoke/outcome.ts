@@ -17,8 +17,6 @@ function defeatSnapshot(): SnapshotMessage {
       order: new Uint8Array(0),
       state: new Uint8Array(0),
       cargo: new Int32Array(0),
-      rallyX: new Int16Array(0),
-      rallyY: new Int16Array(0),
     },
     events: [{ type: "defeat", player: 0 }],
     vis: new Uint8Array(0),

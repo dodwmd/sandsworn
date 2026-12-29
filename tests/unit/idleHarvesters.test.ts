@@ -77,6 +77,33 @@ describe("which harvesters are idle", () => {
   });
 });
 
+describe("idle harvesters out of row order and in flight", () => {
+  const LIFTER = defIndexOf(data, "lifter");
+
+  it("lists ids ascending even when the rows are not", () => {
+    expect(idleHarvesterIds(snapshot([{ id: 10 }, { id: 2 }, { id: 6 }]), unitDefOf)).toEqual([
+      2, 6, 10,
+    ]);
+  });
+
+  it("skips a harvester an own lifter carries, but not one beside it", () => {
+    const base = snapshot([{ id: 2 }, { id: 4, def: LIFTER }, { id: 5 }]);
+    const entities = { ...base.entities, cargo: Int32Array.from([0, 5, 0]) };
+    expect(idleHarvesterIds({ ...base, entities }, unitDefOf)).toEqual([2]);
+  });
+
+  it("treats a lifter with nothing aboard as carrying nobody, harvester id zero included", () => {
+    const rows = [{ id: 0 }, { id: 1, def: LIFTER }];
+    expect(idleHarvesterIds(snapshot(rows), unitDefOf)).toEqual([0]);
+  });
+
+  it("does not mistake a harvester's glint cargo for a carried id", () => {
+    const base = snapshot([{ id: 2 }, { id: 3 }]);
+    const entities = { ...base.entities, cargo: Int32Array.from([3, 0]) };
+    expect(idleHarvesterIds({ ...base, entities }, unitDefOf)).toEqual([2, 3]);
+  });
+});
+
 describe("cycling through idle harvesters", () => {
   it("takes the first, then each next id, then wraps around", () => {
     const ids = [2, 5, 9];

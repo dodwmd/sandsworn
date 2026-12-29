@@ -1,13 +1,11 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { createDestinationMarker } from "../render/destinationMarker";
-import { createRallyLayer } from "../render/rallyLayer";
 import { createSelectionLayer, type RingPosition } from "../render/selectionLayer";
 import type { UnitCommand } from "../ui/commands";
 import type { Dispose } from "../ui/dom";
 import type { SelectionStore } from "../ui/selectionStore";
 import type { FrameView } from "./interp";
 import type { SnapshotMessage } from "./protocol";
-import { rallyCellsOf } from "./rally";
 import { livingOwnUnits } from "./selectionView";
 
 export interface SelectionFeedbackSource {
@@ -28,7 +26,6 @@ const NO_POSITIONS: ReadonlyMap<number, RingPosition> = new Map<number, RingPosi
 export function mountSelectionFeedback(source: SelectionFeedbackSource): SelectionFeedback {
   const rings = createSelectionLayer(source.scene);
   const marker = createDestinationMarker(source.scene);
-  const flags = createRallyLayer(source.scene);
   let pruned: SnapshotMessage | undefined;
   const dropTheDead = (snapshot: SnapshotMessage): void => {
     if (snapshot === pruned) return;
@@ -39,7 +36,6 @@ export function mountSelectionFeedback(source: SelectionFeedbackSource): Selecti
     step(deltaSeconds) {
       const snapshot = source.latest();
       if (snapshot) dropTheDead(snapshot);
-      flags.sync(snapshot ? rallyCellsOf(snapshot, source.selection.current) : []);
       rings.sync(source.selection.current, source.frame()?.positions ?? NO_POSITIONS);
       marker.step(deltaSeconds);
     },
@@ -49,7 +45,6 @@ export function mountSelectionFeedback(source: SelectionFeedbackSource): Selecti
     dispose() {
       rings.dispose();
       marker.dispose();
-      flags.dispose();
     },
   };
 }
