@@ -1,0 +1,72 @@
+{
+  "battle.replay": {
+    "0": "a3f1f248",
+    "30": "330ef3d5",
+    "60": "f4fc0323",
+    "100": "f1672691",
+    "150": "a0f9c154",
+    "200": "5037b702",
+    "300": "6f62fe85",
+    "499": "51933eee"
+  },
+  "combat.skirmish": {
+    "60": "f7be0731"
+  },
+  "control.level-world.pre-wyrm": {
+    "0": "d62bfe54"
+  },
+  "control.level-world.wyrms-only": {
+    "0": "a35c17e5"
+  },
+  "control.level01.bare": {
+    "0": "ea539a65",
+    "99": "02b2b1ae",
+    "4399": "62cdb6e0",
+    "4699": "515fa160"
+  },
+  "control.level01.bare-before-relief": {
+    "0": "ea539a65",
+    "99": "02b2b1ae",
+    "4399": "f4d06d14",
+    "4699": "c12b71fd"
+  },
+  "control.level01.wyrms-only": {
+    "0": "4db40198",
+    "99": "3d75b783"
+  },
+  "game.replay": {
+    "0": "c8e1df4c",
+    "9": "a1c6eb65",
+    "19": "75bf92cd",
+    "29": "6b42bfd2",
+    "59": "7eec052d"
+  },
+  "hash.make-world": {
+    "0": "fe739357"
+  },
+  "level-world.level-01": {
+    "0": "ead89551"
+  },
+  "level01.shipped": {
+    "0": "0fb3b920",
+    "99": "855738d5",
+    "4399": "fabca4a5",
+    "4699": "f2b9b765"
+  },
+  "lifter.rescue": {
+    "41": "74f4e54c"
+  },
+  "replay.scripted": {
+    "0": "a6ed7ced",
+    "9": "36635be5",
+    "19": "1bef2ce5",
+    "39": "b36fa62b"
+  },
+  "storm.replay": {
+    "0": "49e8ccb4",
+    "15": "4108918d",
+    "17": "45613e18",
+    "31": "5eb56588",
+    "59": "a14ede63"
+  }
+}

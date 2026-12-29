@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { atTicks, expectGolden } from "../golden/golden";
 import { EntityStore } from "../../src/sim/entities";
 import { hashWorld } from "../../src/sim/hash";
 import { Fnv1a } from "../../src/sim/fnv1a";
@@ -166,7 +167,7 @@ describe("hashWorld", () => {
   });
 
   it("matches the pinned algorithm output", () => {
-    expect(hashWorld(makeWorld())).toBe("fe739357");
+    expectGolden("hash.make-world", atTicks([0], [hashWorld(makeWorld())]));
   });
 
   it("zero-pads digests below 0x10000000 to eight characters", () => {
