@@ -18,7 +18,7 @@ const HARVEST_LABELS = new Map<number, string>([
   [HarvestState.LiftedToRefinery, "Returning to refinery"],
   [HarvestState.Unloading, "Unloading"],
   [HarvestState.Waiting, "Waiting for the refinery"],
-  [HarvestState.WaitingForCell, "Waiting for the refinery"],
+  [HarvestState.WaitingForCell, "Waiting for glint"],
 ]);
 
 export function orderLabel(order: number, harvestState: number, harvests: boolean): string {

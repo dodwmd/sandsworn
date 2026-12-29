@@ -2,7 +2,7 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createSelectionLayer } from "../../src/render/selectionLayer";
+import { createSelectionLayer, RING_SCALE } from "../../src/render/selectionLayer";
 
 const engines: NullEngine[] = [];
 
@@ -95,6 +95,14 @@ describe("selection layer", () => {
     const box = ringMesh(scene).getBoundingInfo().boundingBox;
     expect(box.minimum.y).toBeGreaterThan(0);
     expect(ringMesh(scene).isPickable).toBe(false);
+  });
+
+  it("scales each ring to the ring size", () => {
+    const scene = newScene();
+    const layer = createSelectionLayer(scene);
+    layer.sync([1], new Map([[1, at(5, 5)]]));
+    const [matrix] = ringMesh(scene).thinInstanceGetWorldMatrices();
+    expect([matrix.m[0], matrix.m[10]]).toEqual([Math.fround(RING_SCALE), Math.fround(RING_SCALE)]);
   });
 
   it("keeps the bounding box around the rings so they are not culled", () => {

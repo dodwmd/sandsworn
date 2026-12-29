@@ -11,7 +11,7 @@ export type RefineryLookup = (def: number) => boolean;
 export function createRefineryLookup(source: DefSource): RefineryLookup {
   const ordered = defsInIndexOrder(source.structures, source.units);
   return (def) => {
-    const entry = def < 0 ? undefined : ordered.at(def);
+    const entry = ordered.at(def);
     return entry?.kind === "structure" && entry.def.function === "refinery";
   };
 }

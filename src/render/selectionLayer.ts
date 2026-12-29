@@ -22,7 +22,7 @@ export interface SelectionLayer {
 }
 
 const RING_COLOUR = new Color4(0.48, 0.83, 0.54, 1);
-const RING_SCALE = 1.3;
+export const RING_SCALE = 1.3;
 
 export function createSelectionLayer(scene: Scene): SelectionLayer {
   const batch = createOverlayBatch(scene, "selection-rings", ringGeometry(), RING_COLOUR);

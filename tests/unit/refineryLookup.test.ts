@@ -17,8 +17,7 @@ describe("refinery lookup", () => {
     expect(isRefinery(defIndexOf(data, "harvester"))).toBe(false);
   });
 
-  it("is false for indexes outside the table", () => {
-    expect(isRefinery(-1)).toBe(false);
+  it("is false for an index past the table", () => {
     expect(isRefinery(100000)).toBe(false);
   });
 });

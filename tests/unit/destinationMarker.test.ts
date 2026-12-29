@@ -1,7 +1,7 @@
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createDestinationMarker,
   MARKER_SECONDS,
@@ -71,6 +71,17 @@ describe("destination marker", () => {
     expect(markerMesh(scene).isVisible).toBe(true);
     marker.step(MARKER_SECONDS);
     expect(markerMesh(scene).isVisible).toBe(false);
+  });
+
+  it("uploads nothing once it has faded", () => {
+    const scene = newScene();
+    const marker = createDestinationMarker(scene);
+    marker.flash(1, 1);
+    marker.step(MARKER_SECONDS * 2);
+    const upload = vi.spyOn(markerMesh(scene), "thinInstanceBufferUpdated");
+    marker.step(0.1);
+    marker.step(0.1);
+    expect(upload).not.toHaveBeenCalled();
   });
 
   it("restarts at the new cell when flashed again", () => {
