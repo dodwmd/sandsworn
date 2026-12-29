@@ -74,6 +74,18 @@ describe("surplus production", () => {
     ]);
   });
 
+  it("keeps a queued unit the next wave needs out of the spare count", () => {
+    const snap = snapshot({
+      structures: economy,
+      supplies: 2000,
+      units: [harvester],
+      pendingUnits: [pending("medium-tank"), pending("medium-tank"), pending("medium-tank")],
+    });
+    const memory = { launchedWaves: 1 };
+    const commands = plan(snap, spending, 0, memory).filter((c) => c.type === "queueUnit");
+    expect(commands).toEqual([train(BARRACKS, "infantry")]);
+  });
+
   it("does nothing when the level sets no surplus", () => {
     const snap = snapshot({
       structures: economy,
