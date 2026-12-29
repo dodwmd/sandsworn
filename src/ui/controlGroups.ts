@@ -1,4 +1,4 @@
-import type { UnitChanges } from "./unitChanges";
+import { stillThere, type UnitChanges } from "./unitChanges";
 
 const GROUP_SLOT_COUNT = 9;
 
@@ -13,9 +13,6 @@ const isSlot = (slot: number): boolean =>
 
 const sortedCopy = (ids: readonly number[]): number[] => [...ids].sort((a, b) => a - b);
 
-const idsIn = (ids: readonly number[], alive: ReadonlySet<number>): number[] =>
-  ids.filter((id) => alive.has(id));
-
 export function createControlGroups(): ControlGroups {
   const groups = new Map<number, readonly number[]>();
   return {
@@ -23,10 +20,8 @@ export function createControlGroups(): ControlGroups {
       if (isSlot(slot) && ids.length > 0) groups.set(slot, sortedCopy(ids));
     },
     recall: (slot) => groups.get(slot) ?? [],
-    prune({ present, died }) {
-      const alive = new Set(present);
-      for (const id of died) alive.delete(id);
-      for (const [slot, ids] of groups) groups.set(slot, idsIn(ids, alive));
+    prune(changes) {
+      for (const [slot, ids] of groups) groups.set(slot, stillThere(ids, changes));
     },
   };
 }

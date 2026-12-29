@@ -251,4 +251,76 @@ describe("selection aids mounted by the host", () => {
     expect(rings()).toBe(1);
     expect(panel()).toContain("Medium Tank");
   });
+
+  function selectBothTanks(): void {
+    click(48.5, 48.5, 1);
+    click(48.5, 48.5, 2);
+  }
+
+  it("a selection does not keep an own unit that reuses a dead member's id between two frames", () => {
+    selectBothTanks();
+    deliverWithoutFrame(2, [START[1], START[2]]);
+    deliverWithoutFrame(3, [unit(1, 48.5, 48.5), START[1], START[2]]);
+    harness.frame();
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([[2]]);
+  });
+
+  it("a selection does not keep a unit whose death and id reuse arrive in one snapshot", () => {
+    selectBothTanks();
+    deliverWithoutFrame(2, [...START], [{ type: "unitDied", id: 1, owner: 0, x: 48, y: 48 }]);
+    harness.frame();
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([[2]]);
+  });
+
+  it("a selection does not keep an id that an enemy unit now holds", () => {
+    selectBothTanks();
+    deliverWithoutFrame(2, [{ ...unit(1, 48.5, 48.5), owner: ENEMY }, START[1], START[2]]);
+    harness.frame();
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([[2]]);
+  });
+
+  it("a selected unit that stays alive keeps being selected across snapshots", () => {
+    selectBothTanks();
+    deliverWithoutFrame(2, [...START]);
+    deliverWithoutFrame(3, [...START, unit(4, 52.5, 48.5)]);
+    harness.frame();
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([[1, 2]]);
+  });
+
+  function coverLocalBox(box: { left: number; right: number; top: number; bottom: number }): void {
+    const covering = document.createElement("div");
+    covering.className = "ui-speed";
+    document.body.append(covering);
+    covering.getBoundingClientRect = () =>
+      ({
+        left: box.left + CANVAS_LEFT,
+        right: box.right + CANVAS_LEFT,
+        top: box.top + CANVAS_TOP,
+        bottom: box.bottom + CANVAS_TOP,
+      }) as DOMRect;
+  }
+
+  it("keeps a unit just beyond the right edge of a covering element", () => {
+    deliver(2, [...START, unit(4, 52.5, 48.5)]);
+    const [px, py] = pixelOf(52.5, 48.5);
+    coverLocalBox({ left: px - 3, right: px - 1, top: py - 8, bottom: py + 8 });
+    click(48.5, 48.5, 1);
+    click(48.5, 48.5, 2);
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([[1, 2, 4]]);
+  });
+
+  it("keeps a unit just beyond the bottom edge of a covering element", () => {
+    deliver(2, [...START, unit(4, 52.5, 48.5)]);
+    const [px, py] = pixelOf(52.5, 48.5);
+    coverLocalBox({ left: px - 8, right: px + 8, top: py - 3, bottom: py - 1 });
+    click(48.5, 48.5, 1);
+    click(48.5, 48.5, 2);
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([[1, 2, 4]]);
+  });
 });

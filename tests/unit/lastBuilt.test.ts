@@ -36,6 +36,19 @@ describe("last built unit", () => {
     expect(tracker.latest()).toBe(8);
   });
 
+  it("takes the highest id whatever order the ids arrive in", () => {
+    for (const order of [
+      [7, 8],
+      [8, 7],
+      [6, 9, 7],
+    ]) {
+      const tracker = createLastBuilt();
+      tracker.observe(seen(5));
+      tracker.observe(seen(5, ...order));
+      expect(tracker.latest()).toBe(Math.max(...order));
+    }
+  });
+
   it("forgets the unit as soon as a snapshot lacks it", () => {
     const tracker = createLastBuilt();
     tracker.observe(seen(5));

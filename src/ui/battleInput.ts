@@ -16,7 +16,7 @@ import { applyPick, type PickModifiers } from "./selection";
 import { bindSelectionAids, type BoundAids, type SelectionAids } from "./selectionAids";
 import { createSelectionBox } from "./selectionBox";
 import { SelectionStore } from "./selectionStore";
-import type { UnitChanges } from "./unitChanges";
+import { stillThere, type UnitChanges } from "./unitChanges";
 
 export interface BattleInputPorts {
   readonly player: number;
@@ -130,7 +130,10 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
   const stopAids = bindAids(ports, store);
   return {
     selection: () => store.current,
-    observe: (changes) => stopAids?.observe(changes),
+    observe: (changes) => {
+      store.set(stillThere(store.current, changes));
+      stopAids?.observe(changes);
+    },
     dispose() {
       stopAids?.dispose();
       stopPointer();

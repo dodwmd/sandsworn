@@ -49,6 +49,14 @@ describe("control groups", () => {
     expect(groups.recall(1)).toEqual([1, 2]);
   });
 
+  it("keeps the first and the last slot", () => {
+    const groups = createControlGroups();
+    groups.assign(1, [3]);
+    groups.assign(9, [4]);
+    expect(groups.recall(1)).toEqual([3]);
+    expect(groups.recall(9)).toEqual([4]);
+  });
+
   it("ignores slots outside 1 to 9", () => {
     const groups = createControlGroups();
     groups.assign(0, [1]);

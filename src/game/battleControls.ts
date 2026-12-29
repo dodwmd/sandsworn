@@ -135,7 +135,7 @@ function boundsOf(box: DOMRect, origin: DOMRect): ScreenBounds {
   };
 }
 
-function selectionAids(deps: ControlsDeps, lastBuilt: LastBuilt): SelectionAids {
+export function selectionAids(deps: ControlsDeps, lastBuilt: LastBuilt): SelectionAids {
   return {
     sameType(id) {
       const view = viewOf(deps);

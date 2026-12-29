@@ -290,4 +290,22 @@ describe("with a shared selection store", () => {
     press("Digit2", { shiftKey: true });
     expect(store.current).toEqual([12]);
   });
+
+  it("drops a selected unit whose id was reused by an own unit in the same snapshot", () => {
+    store.set([3, 7]);
+    input.observe({ present: [3, 7, 12], died: [3] });
+    expect(store.current).toEqual([7]);
+  });
+
+  it("drops a selected unit that is no longer present, and keeps the rest", () => {
+    store.set([3, 7]);
+    input.observe({ present: [7, 12], died: [] });
+    expect(store.current).toEqual([7]);
+  });
+
+  it("leaves the store alone when nobody selected died", () => {
+    store.set([3, 7]);
+    input.observe({ present: [3, 7, 12], died: [9] });
+    expect(store.current).toEqual([3, 7]);
+  });
 });
