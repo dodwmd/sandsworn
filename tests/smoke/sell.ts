@@ -83,8 +83,10 @@ async function pressSellButton(page: Cdp): Promise<void> {
 }
 
 async function pressDelete(page: Cdp): Promise<void> {
-  await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...DELETE_KEY });
-  await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...DELETE_KEY });
+  for (let presses = 0; presses < 2; presses++) {
+    await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...DELETE_KEY });
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...DELETE_KEY });
+  }
 }
 
 interface Sale {
