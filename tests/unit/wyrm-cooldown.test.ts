@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SimEvent } from "../../src/sim/world";
-import { fixtureBehavior, rig, spawnPrey, spawnWyrm, type Rig } from "./support/wyrmFixture";
+import { WYRM, fixtureBehavior, rig, spawnPrey, spawnWyrm, type Rig } from "./support/wyrmFixture";
 
 function devouredCount(events: readonly SimEvent[]): number {
   return events.filter((event) => event.type === "unitDevoured").length;
@@ -22,12 +22,12 @@ function devourTicks(result: Rig, ticks: number): number[] {
 }
 
 describe("wyrm devour cooldown", () => {
-  it("devours at most once per cooldown from a clustered group", () => {
-    expect(devourTicks(clusteredRig(10, 8), 40)).toEqual([0, 10, 20, 30]);
+  it("devours once from a clustered group, then submerges whatever the cooldown", () => {
+    expect(devourTicks(clusteredRig(10, 8), 40)).toEqual([0]);
   });
 
-  it("devours every tick when the cooldown is one tick", () => {
-    expect(devourTicks(clusteredRig(1, 5), 5)).toEqual([0, 1, 2, 3, 4]);
+  it("devours once from a clustered group even when the cooldown is one tick", () => {
+    expect(devourTicks(clusteredRig(1, 5), 5)).toEqual([0]);
   });
 
   it("does not spend the cooldown when nothing is devoured", () => {
@@ -53,12 +53,13 @@ describe("wyrm devour cooldown", () => {
     expect(devouredCount(sim.step())).toBe(0);
   });
 
-  it("keeps hunting while the cooldown runs", () => {
+  it("keeps hunting while the cooldown runs after it resurfaces", () => {
     const { sim, vibration } = clusteredRig(10, 3);
+    for (let tick = 0; tick <= fixtureBehavior.submergeTicks; tick++) sim.step();
+    const [wyrm] = [...sim.world.store.alive()].filter((id) => sim.world.store.def[id] === WYRM);
+    vibration.emit(8, 11, 100);
+    const before = sim.world.store.x[wyrm];
     sim.step();
-    vibration.emit(9, 5, 100);
-    const before = sim.world.store.x[0];
-    sim.step();
-    expect(sim.world.store.x[0]).toBeGreaterThan(before);
+    expect(sim.world.store.x[wyrm]).toBeLessThan(before);
   });
 });

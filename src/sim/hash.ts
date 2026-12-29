@@ -5,7 +5,7 @@ import type { PathStore } from "./pathStore";
 import type { ProductionState, QueueItem } from "./production-state";
 import type { Grid } from "./terrain";
 import type { Vibration } from "./vibration";
-import type { Player, World } from "./world";
+import type { Player, SubmergedWyrm, World } from "./world";
 
 type Column = ArrayLike<number>;
 
@@ -116,6 +116,16 @@ function mixBattle(hash: Fnv1a, battle: BattleState): void {
   mixColumn(hash, battle.seen, battle.seen.length);
 }
 
+function mixSubmerged(hash: Fnv1a, submerged: readonly SubmergedWyrm[]): void {
+  if (submerged.length === 0) return;
+  hash.int(submerged.length);
+  for (const wyrm of submerged) {
+    for (const value of [wyrm.def, wyrm.hp, wyrm.tileX, wyrm.tileY, wyrm.resurfaceTick]) {
+      hash.int(value);
+    }
+  }
+}
+
 export function hashWorld(world: World): string {
   const hash = new Fnv1a();
   hash.int(world.tick);
@@ -128,5 +138,6 @@ export function hashWorld(world: World): string {
   mixProduction(hash, world.production);
   mixVibration(hash, world.vibration);
   mixBattle(hash, world.battle);
+  mixSubmerged(hash, world.submerged);
   return hash.digest();
 }

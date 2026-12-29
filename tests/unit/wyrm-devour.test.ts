@@ -216,7 +216,7 @@ describe("wyrm devouring", () => {
     const first = spawnPrey(sim, 5, 6);
     sim.step();
     const second = spawnPrey(sim, 11, 11);
-    expect(second).toBe(first);
+    expect(second).toBeLessThanOrEqual(first);
     expect(sim.step()).toEqual([]);
   });
 

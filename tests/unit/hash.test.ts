@@ -48,6 +48,7 @@ const hashedWorldFields = [
   "production",
   "rngState",
   "store",
+  "submerged",
   "tick",
   "vibration",
 ];
@@ -138,6 +139,30 @@ describe("hashWorld production state", () => {
     second.production.rally.set(0, { x: 1, y: 1, gen: 0 });
     second.production.rally.set(1, { x: 3, y: 2, gen: 0 });
     expect(hashWorld(second)).toBe(hashWorld(first));
+  });
+});
+
+describe("hashWorld submerged wyrms", () => {
+  const wyrm = { def: 3, hp: 9, tileX: 4, tileY: 5, resurfaceTick: 60 };
+  const hashWith = (patch: Partial<typeof wyrm>): string => {
+    const world = makeWorld();
+    world.submerged.push({ ...wyrm, ...patch });
+    return hashWorld(world);
+  };
+
+  it("changes when a wyrm is submerged and when any of its fields change", () => {
+    const empty = hashWorld(makeWorld());
+    const base = hashWith({});
+    expect(base).not.toBe(empty);
+    for (const patch of [
+      { def: 4 },
+      { hp: 8 },
+      { tileX: 5 },
+      { tileY: 6 },
+      { resurfaceTick: 61 },
+    ]) {
+      expect(hashWith(patch)).not.toBe(base);
+    }
   });
 });
 

@@ -128,7 +128,9 @@
       "huntRange": 20000,
       "devourRange": 1500,
       "roamRadius": 8000,
-      "devourCooldown": 100
+      "devourCooldown": 100,
+      "submergeTicks": 600,
+      "respawnMinPlayerDistance": 24
     },
     "producedBy": [],
     "mesh": "wyrm"

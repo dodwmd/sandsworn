@@ -24,6 +24,14 @@ export type SimEvent =
   | { type: "defeat"; player: number }
   | { type: "commandRejected"; reason: RejectReason; player: number };
 
+export interface SubmergedWyrm {
+  readonly def: number;
+  readonly hp: number;
+  readonly tileX: number;
+  readonly tileY: number;
+  readonly resurfaceTick: number;
+}
+
 export interface Player {
   id: number;
   factionId: string;
@@ -61,6 +69,7 @@ export interface World {
   production: ProductionState;
   vibration: Vibration;
   battle: BattleState;
+  submerged: SubmergedWyrm[];
 }
 
 function applyTiles(grid: Grid, tiles: readonly Terrain[]): void {
@@ -86,6 +95,7 @@ export function createWorld(init: WorldInit): World {
     production: createProductionState(),
     vibration: new Vibration(init.width, init.height),
     battle: createBattleState(init.players.length),
+    submerged: [],
   };
 }
 
