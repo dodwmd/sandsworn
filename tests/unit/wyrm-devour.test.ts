@@ -5,6 +5,7 @@ import { despawnEntity, type SimEvent } from "../../src/sim/world";
 import { isTargetable } from "../../src/sim/wyrmPrey";
 import {
   FLYER,
+  fixtureBehavior,
   OUT_OF_TABLE_DEF,
   rig,
   spawnHut,
@@ -210,13 +211,15 @@ describe("wyrm devouring", () => {
     expect(devouredIds(sim.step())).toEqual([]);
   });
 
-  it("does not devour a unit that stands on a reused slot after the original died", () => {
-    const { sim } = rig();
-    spawnWyrm(sim, 5, 5);
+  it("does not devour a unit that stands on the slot of an unit devoured earlier", () => {
+    const { sim } = rig(1, undefined, { ...fixtureBehavior, roamRadius: 0 });
+    const eater = spawnWyrm(sim, 5, 5);
     const first = spawnPrey(sim, 5, 6);
-    sim.step();
-    const second = spawnPrey(sim, 11, 11);
-    expect(second).toBeLessThanOrEqual(first);
+    const watcher = spawnWyrm(sim, 0, 0);
+    expect(devouredIds(sim.step())).toEqual([first]);
+    expect(spawnPrey(sim, 11, 11)).toBe(eater);
+    expect(spawnPrey(sim, 11, 10)).toBe(first);
+    expect(sim.world.store.isAlive(watcher)).toBe(true);
     expect(sim.step()).toEqual([]);
   });
 

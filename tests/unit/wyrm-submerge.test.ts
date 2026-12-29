@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
-import type { SimEvent } from "../../src/sim/world";
+import { despawnEntity, type SimEvent } from "../../src/sim/world";
 import {
   WYRM,
   fixtureBehavior,
@@ -137,6 +137,29 @@ describe("a wyrm that devours submerges", () => {
     const { store } = result.sim.world;
     const [wyrm] = [...store.alive()].filter((id) => store.def[id] === WYRM);
     expect([store.owner[wyrm], store.hp[wyrm]]).toEqual([-1, 7]);
+  });
+
+  it("measures the far side from where it submerged, off the map diagonal", () => {
+    const result = rig(1, undefined, { ...fixtureBehavior, roamRadius: 0 });
+    spawnWyrm(result.sim, 3, 8);
+    spawnPrey(result.sim, 3, 9);
+    stepAfterDevour(result, SUBMERGE);
+    expect(wyrmTiles(result)).toEqual([[11, 0]]);
+  });
+
+  it("stays submerged while the entity store is full and resurfaces once there is room", () => {
+    const result = devourAt55();
+    result.sim.step();
+    const { store } = result.sim.world;
+    const huts: number[] = [];
+    while (store.hasRoom()) huts.push(spawnHut(result.sim, 0, 0));
+    for (let tick = 1; tick <= SUBMERGE + 3; tick++) result.sim.step();
+    expect(wyrmTiles(result)).toEqual([]);
+    expect(result.sim.world.submerged).toHaveLength(1);
+    despawnEntity(result.sim.world, huts[0]);
+    result.sim.step();
+    expect(wyrmTiles(result)).toEqual([[11, 11]]);
+    expect(result.sim.world.submerged).toEqual([]);
   });
 
   it("takes no roam step on the tick it submerges", () => {

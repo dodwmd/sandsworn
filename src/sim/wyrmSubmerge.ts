@@ -1,10 +1,8 @@
-import { EntityKind } from "./defs";
-import { fromInt, toInt } from "./fixed";
-import { despawnEntity, spawnEntity, type SubmergedWyrm, type World } from "./world";
+import { toInt } from "./fixed";
+import { despawnEntity, type SubmergedWyrm, type World } from "./world";
 import { requireWyrmParams, type WyrmParams, type WyrmTable } from "./wyrmParams";
 import { farthestRespawnTile } from "./wyrmRespawn";
-
-const WYRM_OWNER = -1;
+import { spawnWildWyrm } from "./wyrmSpawn";
 
 export function submergeWyrm(world: World, id: number, params: WyrmParams): void {
   const { store } = world;
@@ -24,19 +22,16 @@ function resurface(world: World, wyrm: SubmergedWyrm, params: WyrmParams): void 
     { x: wyrm.tileX, y: wyrm.tileY },
     params.respawnMinPlayerDistance,
   );
-  const id = spawnEntity(world, {
-    def: wyrm.def,
-    kind: EntityKind.unit,
-    owner: WYRM_OWNER,
-    x: fromInt(at.x),
-    y: fromInt(at.y),
-    hp: wyrm.hp,
-  });
+  const id = spawnWildWyrm(world, wyrm.def, at, wyrm.hp);
   world.store.cooldown[id] = params.devourCooldown;
 }
 
 export function resurfaceDueWyrms(world: World, table: WyrmTable): void {
-  const due = world.submerged.filter((wyrm) => wyrm.resurfaceTick <= world.tick);
-  world.submerged = world.submerged.filter((wyrm) => wyrm.resurfaceTick > world.tick);
-  for (const wyrm of due) resurface(world, wyrm, requireWyrmParams(table, wyrm.def));
+  const waiting: SubmergedWyrm[] = [];
+  for (const wyrm of world.submerged) {
+    if (wyrm.resurfaceTick <= world.tick && world.store.hasRoom()) {
+      resurface(world, wyrm, requireWyrmParams(table, wyrm.def));
+    } else waiting.push(wyrm);
+  }
+  world.submerged = waiting;
 }
