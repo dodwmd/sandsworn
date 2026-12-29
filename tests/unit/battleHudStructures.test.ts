@@ -93,6 +93,90 @@ describe("battle hud structure menu", () => {
     expect(placement.state.kind).toBe("idle");
   });
 
+  it("ignores the second click of a double click", () => {
+    const { root, submit, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    const power = structureButton(root, "Power Plant");
+    power?.dispatchEvent(new MouseEvent("click", { detail: 1, bubbles: true }));
+    power?.dispatchEvent(new MouseEvent("click", { detail: 2, bubbles: true }));
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("never queues from a click that is already the second of a double click", () => {
+    const { root, submit, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    structureButton(root, "Power Plant")?.dispatchEvent(
+      new MouseEvent("click", { detail: 2, bubbles: true }),
+    );
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("keeps blocking when another player's command was rejected", () => {
+    const { root, submit, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    structureButton(root, "Power Plant")?.click();
+    deliver({}, { events: [{ type: "commandRejected", reason: "queueFull", player: 1 }] });
+    structureButton(root, "Power Plant")?.click();
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("queues once for a rapid second click before any snapshot arrives", () => {
+    const { root, submit, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    structureButton(root, "Power Plant")?.click();
+    structureButton(root, "Power Plant")?.click();
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("still queues a second copy once the first shows in the queue", () => {
+    const { root, submit, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    structureButton(root, "Power Plant")?.click();
+    deliver({ queue: [queueEntry("power", 3, 0.2, false)] });
+    const power = structureButton(root, "Power Plant");
+    expect(power?.disabled).toBe(false);
+    expect(power?.textContent).toContain("x1");
+    power?.click();
+    expect(submit).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets the player click again after the sim rejected the first click", () => {
+    const { root, submit, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    structureButton(root, "Power Plant")?.click();
+    deliver({}, { events: [{ type: "commandRejected", reason: "queueFull", player: 0 }] });
+    structureButton(root, "Power Plant")?.click();
+    expect(submit).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps blocking until a snapshot changes the structure queue", () => {
+    const { root, submit, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    structureButton(root, "Power Plant")?.click();
+    deliver();
+    structureButton(root, "Power Plant")?.click();
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a finished structure enabled and only places it", () => {
+    const { root, submit, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ queue: [queueEntry("power", 3, 1, true)] });
+    const power = structureButton(root, "Power Plant");
+    expect(power?.disabled).toBe(false);
+    expect(power?.textContent).toContain("Ready: click to place");
+    power?.click();
+    power?.click();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it("disables a structure whose prerequisite is missing and shows why", () => {
     const { root, submit, stop, deliver } = setup();
     stopAll = stop;
@@ -153,6 +237,24 @@ describe("battle hud structure menu", () => {
     deliver({ queue }, { events: [{ type: "commandRejected", reason: "invalidTile", player: 0 }] });
     expect(root.querySelector<HTMLElement>(".ui-hud-notice")?.textContent).toBe("Invalid tile");
     expect(structureButton(root, "Power Plant")?.textContent).toContain("Ready");
+    expect(placement.state).toEqual({ kind: "placingStructure", structureId: "power" });
+  });
+
+  it("re-enters placement and explains a placement that would shut the refinery in", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    const queue = [queueEntry("power", 3, 1, true)];
+    deliver({ queue });
+    structureButton(root, "Power Plant")?.click();
+    placement.hover(2, 2, { width: 9, height: 9, isValid: () => true });
+    placement.confirm({ width: 9, height: 9, isValid: () => true });
+    const refused = {
+      events: [{ type: "commandRejected", reason: "blocksRefineryDock", player: 0 }],
+    };
+    deliver({ queue }, refused);
+    expect(root.querySelector<HTMLElement>(".ui-hud-notice")?.textContent).toBe(
+      "Leave the refinery a way out for harvesters",
+    );
     expect(placement.state).toEqual({ kind: "placingStructure", structureId: "power" });
   });
 

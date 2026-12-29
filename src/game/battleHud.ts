@@ -5,6 +5,7 @@ import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu } from "../ui/productionMenu";
 import { mountSelectionPanel } from "../ui/selectionPanel";
 import type { SelectionStore } from "../ui/selectionStore";
+import { createPendingStructures, type PendingStructures } from "./pendingStructures";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
 import { createRejectNotice, wasRejected } from "./rejectNotice";
@@ -41,6 +42,7 @@ function toView(hud: HudRecord, context: ProductionContext): HudView {
 
 function pickStructure(
   context: BattleHudContext,
+  pending: PendingStructures,
   hud: HudRecord | undefined,
   structureId: string,
 ): void {
@@ -53,7 +55,9 @@ function pickStructure(
     context.placement.enterStructure(structureId, footprint);
     return;
   }
-  context.submit([{ type: "queueStructure", player: LOCAL_PLAYER, structureId }]);
+  if (pending.claim(structureId, hud)) {
+    context.submit([{ type: "queueStructure", player: LOCAL_PLAYER, structureId }]);
+  }
 }
 
 function placementIsStale(context: BattleHudContext, snapshot: SnapshotMessage): boolean {
@@ -67,7 +71,9 @@ function placementIsStale(context: BattleHudContext, snapshot: SnapshotMessage):
 function reenterRefusedStructure(context: BattleHudContext, snapshot: SnapshotMessage): void {
   const { placement } = context;
   const { state, lastPlaced } = placement;
-  const refused = wasRejected(snapshot, LOCAL_PLAYER, "invalidTile");
+  const refused =
+    wasRejected(snapshot, LOCAL_PLAYER, "invalidTile") ||
+    wasRejected(snapshot, LOCAL_PLAYER, "blocksRefineryDock");
   if (!refused || state.kind !== "idle") return;
   const footprint = lastPlaced === undefined ? undefined : structureFootprint(context, lastPlaced);
   if (lastPlaced !== undefined && footprint && readyStructure(context, snapshot.hud, lastPlaced)) {
@@ -87,6 +93,7 @@ export function mountBattleHud(
 ): Dispose {
   let latest: SnapshotMessage | undefined;
   const notice = createRejectNotice(LOCAL_PLAYER);
+  const pending = createPendingStructures(context);
   const column = element("div", "ui-side");
   root.append(column);
   const selected = mountSelectionPanel(column);
@@ -100,8 +107,8 @@ export function mountBattleHud(
   });
   const structures = mountProductionMenu(
     column,
-    (structureId) => {
-      pickStructure(context, latest?.hud, structureId);
+    (structureId, clickDetail) => {
+      if (clickDetail <= 1) pickStructure(context, pending, latest?.hud, structureId);
     },
     "Structures",
     "ui-structures",
@@ -118,6 +125,7 @@ export function mountBattleHud(
   };
   const unsubscribeSnapshot = source.onSnapshot((snapshot) => {
     latest = snapshot;
+    pending.observe(snapshot);
     keepPlacementHonest(context, snapshot);
     menu.update(productionItems(context, snapshot.hud, snapshot));
     structures.update([

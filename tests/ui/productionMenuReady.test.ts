@@ -39,11 +39,11 @@ describe("structure flavour of the production menu", () => {
 
   it("shows a ready item as ready to place and keeps it enabled", () => {
     menu.update([item({ queued: 1, progress: 1, ready: true })]);
-    expect(button().textContent).toBe("Power Plant (150)Ready");
+    expect(button().textContent).toBe("Power Plant (150)Ready: click to place");
     expect(button().disabled).toBe(false);
     expect(button().getAttribute("aria-label")).toContain("ready to place");
     button().click();
-    expect(onPick).toHaveBeenCalledExactlyOnceWith("power");
+    expect(onPick).toHaveBeenCalledExactlyOnceWith("power", 0);
   });
 
   it("does not claim ready for an item still building", () => {

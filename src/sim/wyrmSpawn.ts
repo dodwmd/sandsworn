@@ -11,6 +11,17 @@ type Point = Wyrms["spawn"][number];
 
 const WYRM_OWNER = -1;
 
+export function spawnWildWyrm(world: World, def: number, at: Point, hp: number): number {
+  return spawnEntity(world, {
+    def,
+    kind: EntityKind.unit,
+    owner: WYRM_OWNER,
+    x: fromInt(at.x),
+    y: fromInt(at.y),
+    hp,
+  });
+}
+
 function pickSpawnPoints(world: World, { spawn, count }: Wyrms): Point[] {
   const rng = new Rng(world.rngState);
   const remaining = [...spawn];
@@ -41,13 +52,6 @@ export function spawnLevelWyrms(world: World, wyrms: Wyrms, source: DefSource): 
   checkCount(wyrms);
   const wyrm = wyrmEntryOf(source.data, source.defs);
   for (const at of pickSpawnPoints(world, wyrms)) {
-    spawnEntity(world, {
-      def: wyrm.index,
-      kind: EntityKind.unit,
-      owner: WYRM_OWNER,
-      x: fromInt(at.x),
-      y: fromInt(at.y),
-      hp: wyrm.def.hp,
-    });
+    spawnWildWyrm(world, wyrm.index, at, wyrm.def.hp);
   }
 }

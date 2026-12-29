@@ -1,5 +1,6 @@
 import { element, setHidden, setText, type Dispose } from "./dom";
 import { percentText } from "./percent";
+import { attachScrollCue } from "./scrollCue";
 import { syncKeyedRows, type RowSpec } from "./keyedRows";
 
 export interface ProductionItemView {
@@ -26,7 +27,7 @@ interface ItemRow {
 }
 
 function statusText(item: ProductionItemView): string {
-  if (item.ready === true) return "Ready";
+  if (item.ready === true) return "Ready: click to place";
   if (item.queued === 0) return "";
   return `x${String(item.queued)} ${percentText(item.progress ?? 0)}`;
 }
@@ -44,14 +45,14 @@ function powerText(power: number | undefined): string {
   return `Power ${power > 0 ? "+" : ""}${String(power)}`;
 }
 
-function createRow(id: string, onQueue: (unitId: string) => void): ItemRow {
+function createRow(id: string, onQueue: (itemId: string, clickDetail: number) => void): ItemRow {
   const button = element("button", "ui-production-item");
   const label = element("span", "ui-production-label");
   const status = element("span", "ui-production-status");
   const reason = element("span", "ui-production-reason");
   button.append(label, status, reason);
-  button.addEventListener("click", () => {
-    onQueue(id);
+  button.addEventListener("click", (event) => {
+    onQueue(id, event.detail);
   });
   return { button, label, status, reason };
 }
@@ -71,7 +72,7 @@ function updateRow(row: ItemRow, item: ProductionItemView): void {
 
 export function mountProductionMenu(
   root: HTMLElement,
-  onQueue: (itemId: string) => void,
+  onQueue: (itemId: string, clickDetail: number) => void,
   label = "Unit production",
   variant?: string,
 ): ProductionMenu {
@@ -87,12 +88,15 @@ export function mountProductionMenu(
     nodeOf: (row) => row.button,
   };
   root.append(panel);
+  const cue = attachScrollCue(panel);
   return {
     update(items) {
       setHidden(panel, false);
       syncKeyedRows(panel, rows, items, spec);
+      cue.refresh();
     },
     dispose() {
+      cue.dispose();
       panel.remove();
     },
   };
