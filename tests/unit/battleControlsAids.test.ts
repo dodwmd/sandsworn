@@ -143,6 +143,17 @@ describe("selection aids mounted by the host", () => {
     expect(stoppedUnits()).toEqual([[1, 2]]);
   });
 
+  it("a group does not take in a new own unit that reuses a dead member's id", () => {
+    click(48.5, 48.5, 1);
+    press("Digit3", { ctrlKey: true });
+    deliver(2, [START[1], START[2]]);
+    deliver(3, [unit(1, 48.5, 48.5), START[1], START[2]]);
+    click(50.5, 48.5, 1);
+    press("Digit3", { shiftKey: true });
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([[2]]);
+  });
+
   it("a group does not take back an id that an enemy unit now holds", () => {
     click(48.5, 48.5, 1);
     press("Digit3", { ctrlKey: true });
