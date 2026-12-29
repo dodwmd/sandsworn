@@ -3,7 +3,7 @@ import { EntityKind } from "./defs";
 import type { GroundView } from "./fliers";
 import type { Point } from "./pathfinding";
 import { labelRegions, regionsAround } from "./reachLabels";
-import { tileOf } from "./economySearch";
+import { tileOf } from "./entityTile";
 import type { World } from "./world";
 
 export type ReachMode = "now" | "structures";

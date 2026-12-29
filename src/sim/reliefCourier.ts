@@ -7,7 +7,8 @@ import {
   passengerOf,
 } from "./courierDuty";
 import { EntityKind, type UnitEntry } from "./defs";
-import { fromInt, toInt } from "./fixed";
+import { tileOf } from "./entityTile";
+import { fromInt } from "./fixed";
 import { cargoOf } from "./liftCargo";
 import { Order } from "./orderState";
 import { resetOrder } from "./orders";
@@ -27,10 +28,6 @@ function nearestEdge(grid: Grid, from: Point): Point {
   ];
   const distance = (edge: Point): number => Math.abs(edge.x - from.x) + Math.abs(edge.y - from.y);
   return edges.reduce((best, edge) => (distance(edge) < distance(best) ? edge : best), edges[0]);
-}
-
-function tileOf(world: World, id: number): Point {
-  return { x: toInt(world.store.x[id]), y: toInt(world.store.y[id]) };
 }
 
 interface Seat {

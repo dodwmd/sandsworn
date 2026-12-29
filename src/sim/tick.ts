@@ -38,6 +38,7 @@ export interface Snapshot {
 export interface PlayerView {
   readonly vis: Uint8Array<ArrayBuffer>;
   readonly entityIds: Int32Array;
+  readonly tileVisible: (x: number, y: number) => boolean;
 }
 
 export class Sim {
@@ -74,6 +75,7 @@ export class Sim {
     return {
       vis: fog.snapshotGrid(player),
       entityIds: visibleEntityIds(this.world, fog, player, footprintOf),
+      tileVisible: (x, y) => fog.isVisible(player, x, y),
     };
   }
 

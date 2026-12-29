@@ -55,7 +55,11 @@ function isConsumed(run: QueueRun, item: QueueItem, player: Player): boolean {
     if (!advance(run.ctx.rules, item, player)) return false;
     item.ready = true;
     if (item.producerId === STRUCTURE_QUEUE)
-      run.ctx.world.events.push({ type: "buildComplete", id: item.id });
+      run.ctx.world.events.push({
+        type: "structureReady",
+        itemId: item.id,
+        player: item.player,
+      });
   }
   return item.producerId !== STRUCTURE_QUEUE && trySpawn(run, item);
 }

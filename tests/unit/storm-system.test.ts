@@ -271,7 +271,7 @@ describe("storm deaths", () => {
     const r = rig([everywhere]);
     const id = r.unit(5, 5, 14);
     const events = r.run(12);
-    expect(events).toEqual([{ type: "unitDied", id }]);
+    expect(events).toEqual([{ type: "unitDied", id, owner: 0, x: 5, y: 5 }]);
     expect(r.sim.world.store.isAlive(id)).toBe(false);
   });
 
@@ -289,8 +289,8 @@ describe("storm deaths", () => {
     const second = r.unit(6, 5, 3);
     const events = r.run(11);
     expect(events).toEqual([
-      { type: "unitDied", id: first },
-      { type: "unitDied", id: second },
+      { type: "unitDied", id: first, owner: 0, x: 5, y: 5 },
+      { type: "unitDied", id: second, owner: 0, x: 6, y: 5 },
     ]);
   });
 
