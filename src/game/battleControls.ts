@@ -13,6 +13,7 @@ import type { PlacementMode } from "../ui/placement";
 import type { SelectionStore } from "../ui/selectionStore";
 import {
   groundTargetAt,
+  ownStructureIdAt,
   selectedUnitById,
   structureTargetAt,
   targetNear,
@@ -23,7 +24,9 @@ import { mountBattleMinimap } from "./battleMinimap";
 import type { FrameView } from "./interp";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { LevelTerrain } from "./levelTerrain";
+import { bindSellKeys } from "./sellControl";
 import { mountSelectionFeedback } from "./selectionFeedback";
+import { selectedStructureId } from "./structureSelection";
 import { createPlacementControl, type PlacementControl } from "./placementControl";
 import type { GameCommand, SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
@@ -71,6 +74,17 @@ function targetAt(deps: ControlsDeps, pixel: PixelPoint): ClickTarget | null {
   const cell = cellAtScreen(deps.game.scene, pixel, deps.level);
   if (!cell) return null;
   return (view && structureTargetAt(view, cell)) ?? groundTargetAt(deps.level, cell);
+}
+
+function ownStructureAt(deps: ControlsDeps, pixel: PixelPoint): number | undefined {
+  const view = viewOf(deps);
+  const cell = view ? cellAtScreen(deps.game.scene, pixel, deps.level) : null;
+  return view && cell ? ownStructureIdAt(view, cell, LOCAL_PLAYER) : undefined;
+}
+
+function isStructure(deps: ControlsDeps, id: number): boolean {
+  const snapshot = deps.latest();
+  return snapshot !== undefined && selectedStructureId(snapshot, [id]) !== undefined;
 }
 
 function helpIsOpen(root: HTMLElement): boolean {
@@ -129,7 +143,19 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
     onOrder: (command) => {
       feedback.ordered(command);
     },
+    ownStructureAt: (pixel) => ownStructureAt(deps, pixel),
+    isStructure: (id) => isStructure(deps, id),
   });
+  const stopSell = bindSellKeys(
+    {
+      selection: deps.selection,
+      latest: () => deps.latest(),
+      submit: (commands) => {
+        deps.commands.submit(commands);
+      },
+    },
+    () => helpIsOpen(deps.root),
+  );
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   return {
     step(deltaSeconds) {
@@ -140,6 +166,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
     },
     dispose() {
       stopHelp();
+      stopSell();
       input.dispose();
       feedback.dispose();
       placement.dispose();

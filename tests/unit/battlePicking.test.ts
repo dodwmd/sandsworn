@@ -5,6 +5,7 @@ import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import {
   groundTargetAt,
+  ownStructureIdAt,
   selectedUnitById,
   structureTargetAt,
   targetNear,
@@ -168,6 +169,22 @@ describe("structureTargetAt", () => {
     const shifted = { ...row, x: 20.6 };
     expect(structureTargetAt(view([shifted]), { x: 20, y: 15 })).toMatchObject({ id: 5 });
     expect(structureTargetAt(view([unit(4, OWN)]), { x: 20, y: 15 })).toBeUndefined();
+  });
+});
+
+describe("ownStructureIdAt", () => {
+  const own: Row = { id: 5, x: 20, y: 15, owner: OWN, def: FACTORY, kind: EntityKind.structure };
+
+  it("names the own structure covering the cell", () => {
+    expect(ownStructureIdAt(view([own]), { x: 21, y: 16 }, OWN)).toBe(5);
+  });
+
+  it("ignores an enemy structure, a unit and bare ground", () => {
+    expect(
+      ownStructureIdAt(view([{ ...own, owner: ENEMY }]), { x: 21, y: 16 }, OWN),
+    ).toBeUndefined();
+    expect(ownStructureIdAt(view([unit(4, OWN)]), { x: 20, y: 15 }, OWN)).toBeUndefined();
+    expect(ownStructureIdAt(view([own]), { x: 5, y: 5 }, OWN)).toBeUndefined();
   });
 });
 

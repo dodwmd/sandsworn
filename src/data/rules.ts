@@ -8,6 +8,7 @@ import { parseOrThrow } from "./parseOrThrow";
  * - queueLimit: most items a single production queue may hold
  * - moveVibration: vibration strength a moving ground unit on sand adds to its tile each tick
  * - slabCost: glint a player pays for each concrete slab tile placed in play
+ * - sellRefundPercent: share of a structure's cost credited when it is sold
  * - replacementHarvester: every intervalTicks a lifter flies the harvester unit to a seat that owns a
  *   refinery, has none alive or queued and cannot buy one
  */
@@ -22,12 +23,16 @@ const RulesSchema = z.strictObject({
   queueLimit: z.number().int().positive(),
   moveVibration: z.number().int().min(1).max(MAX_MOVE_VIBRATION),
   slabCost: z.number().int().positive().max(MAX_COST),
+  sellRefundPercent: z.number().int().min(0).max(100),
   replacementHarvester: ReplacementHarvesterSchema,
 });
 
 export type Rules = z.infer<typeof RulesSchema>;
 export type ReplacementHarvesterRules = Rules["replacementHarvester"];
-export type ProductionRules = Pick<Rules, "lowPowerBuildSpeed" | "queueLimit" | "slabCost">;
+export type ProductionRules = Pick<
+  Rules,
+  "lowPowerBuildSpeed" | "queueLimit" | "slabCost" | "sellRefundPercent"
+>;
 
 export function loadRules(raw: unknown): Rules {
   return parseOrThrow(RulesSchema, raw, "rules");

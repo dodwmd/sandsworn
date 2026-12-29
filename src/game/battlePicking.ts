@@ -83,6 +83,15 @@ export function structureTargetAt(view: PickingView, cell: Cell): ClickTarget | 
   };
 }
 
+export function ownStructureIdAt(
+  view: PickingView,
+  cell: Cell,
+  player: number,
+): number | undefined {
+  const target = structureTargetAt(view, cell);
+  return target?.kind === "entity" && target.owner === player ? target.id : undefined;
+}
+
 export function groundTargetAt(level: LevelTerrain, cell: Cell): ClickTarget {
   const glint = level.terrain[cell.y * level.width + cell.x] === GLINT_CODE;
   return { kind: glint ? "glint" : "ground", x: cell.x, y: cell.y };

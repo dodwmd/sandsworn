@@ -407,3 +407,9 @@
 .ui-factions > .ui-card {
   flex: 0 1 28rem;
 }
+
+.ui-structure .ui-button {
+  margin-top: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8125rem;
+}

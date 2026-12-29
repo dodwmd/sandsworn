@@ -15,6 +15,7 @@ import { routePlacement, type PlacementPorts } from "./placementInput";
 import { applyPick } from "./selection";
 import { createSelectionBox } from "./selectionBox";
 import { SelectionStore } from "./selectionStore";
+import { withStructureSelection } from "./structurePick";
 
 export interface BattleInputPorts {
   readonly player: number;
@@ -28,6 +29,8 @@ export interface BattleInputPorts {
   readonly overlayOpen?: () => boolean;
   readonly selection?: SelectionStore;
   readonly onOrder?: (command: UnitCommand) => void;
+  readonly ownStructureAt?: (point: PixelPoint) => number | undefined;
+  readonly isStructure?: (id: number) => boolean;
 }
 
 export interface BattleInput {
@@ -40,14 +43,32 @@ function cancelPlacement({ placement, overlayOpen }: BattleInputPorts): void {
   if (placement?.active() === true) placement.cancel();
 }
 
+function pruneToLiveUnits(store: SelectionStore, ports: BattleInputPorts): SelectedUnit[] {
+  const alive = resolveSelection(store.current, (id) => ports.lookup(id));
+  const holdsStructure = store.current.some((id) => ports.isStructure?.(id) === true);
+  if (alive.length > 0 || !holdsStructure) store.set(alive.map((unit) => unit.id));
+  return alive;
+}
+
+function withOwnStructures(
+  pointer: PointerHandlers,
+  store: SelectionStore,
+  ports: BattleInputPorts,
+): PointerHandlers {
+  const { ownStructureAt } = ports;
+  if (!ownStructureAt) return pointer;
+  const unitPoints = (): readonly ScreenPoint[] => ports.unitPoints();
+  return withStructureSelection(pointer, store, {
+    player: ports.player,
+    unitPoints,
+    ownStructureAt,
+  });
+}
+
 export function bindBattleInput(ports: BattleInputPorts): BattleInput {
   const store = ports.selection ?? new SelectionStore();
   const box = createSelectionBox(ports.host, ports.canvas);
-  const liveSelection = (): SelectedUnit[] => {
-    const alive = resolveSelection(store.current, (id) => ports.lookup(id));
-    store.set(alive.map((unit) => unit.id));
-    return alive;
-  };
+  const liveSelection = (): SelectedUnit[] => pruneToLiveUnits(store, ports);
   const send = (command: UnitCommand | undefined): void => {
     if (!command) return;
     ports.submit([command]);
@@ -67,9 +88,10 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
       if (target) send(contextOrder(liveSelection(), target, ports.player));
     },
   };
+  const picking = withOwnStructures(pointer, store, ports);
   const stopPointer = bindCanvasPointer(
     ports.canvas,
-    ports.placement ? routePlacement(pointer, ports.placement) : pointer,
+    ports.placement ? routePlacement(picking, ports.placement) : picking,
   );
   const stopHotkeys = bindHotkeys(
     window,

@@ -14,6 +14,7 @@ const valid = {
   queueLimit: 5,
   moveVibration: 4,
   slabCost: 20,
+  sellRefundPercent: 50,
   replacementHarvester,
 };
 
@@ -35,7 +36,20 @@ describe("loadRules", () => {
     ["a zero factor", { ...valid, lowPowerBuildSpeed: 0 }],
     ["a factor above baseline", { ...valid, lowPowerBuildSpeed: 1001 }],
     ["a zero queue limit", { ...valid, queueLimit: 0 }],
-    ["a missing field", { queueLimit: 5, moveVibration: 4, slabCost: 20, replacementHarvester }],
+    [
+      "a missing field",
+      {
+        queueLimit: 5,
+        moveVibration: 4,
+        slabCost: 20,
+        sellRefundPercent: 50,
+        replacementHarvester,
+      },
+    ],
+    ["a missing sellRefundPercent", { ...valid, sellRefundPercent: undefined }],
+    ["a negative sellRefundPercent", { ...valid, sellRefundPercent: -1 }],
+    ["a sellRefundPercent above 100", { ...valid, sellRefundPercent: 101 }],
+    ["a fractional sellRefundPercent", { ...valid, sellRefundPercent: 12.5 }],
     ["a missing moveVibration", { ...valid, moveVibration: undefined }],
     ["a missing slabCost", { ...valid, slabCost: undefined }],
     ["a zero slabCost", { ...valid, slabCost: 0 }],
@@ -43,7 +57,13 @@ describe("loadRules", () => {
     ["a slabCost above the cost limit", { ...valid, slabCost: MAX_COST + 1 }],
     [
       "a missing replacementHarvester",
-      { lowPowerBuildSpeed: 500, queueLimit: 5, moveVibration: 4, slabCost: 20 },
+      {
+        lowPowerBuildSpeed: 500,
+        queueLimit: 5,
+        moveVibration: 4,
+        slabCost: 20,
+        sellRefundPercent: 50,
+      },
     ],
     [
       "a zero replacement interval",
@@ -94,6 +114,7 @@ describe("loadRules", () => {
       queueLimit: 1,
       moveVibration: 255,
       slabCost: MAX_COST,
+      sellRefundPercent: 100,
       replacementHarvester,
     };
     expect(loadRules(edge)).toEqual(edge);

@@ -1,5 +1,5 @@
 import { PAN_KEYS, ROTATE_KEYS } from "../render/cameraKeys";
-import { DISMISS_KEY, HELP_KEYS, STOP_KEY } from "./bindings";
+import { DISMISS_KEY, HELP_KEYS, SELL_KEYS, STOP_KEY } from "./bindings";
 
 interface GuideRow {
   readonly action: string;
@@ -55,6 +55,16 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
         keys: "Right click your refinery with harvesters selected (they unload at once, then return to glint)",
       },
       { action: "Stop", keys: keyLabel(STOP_KEY) },
+    ],
+  },
+  {
+    title: "Structures",
+    rows: [
+      { action: "Select a structure", keys: "Left click one of your structures" },
+      {
+        action: "Sell the selected structure",
+        keys: `${joinKeys(SELL_KEYS)}, or the Sell button in the selection panel (it shows the refund, and selling is immediate)`,
+      },
     ],
   },
   {

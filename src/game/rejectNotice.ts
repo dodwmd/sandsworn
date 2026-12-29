@@ -28,6 +28,7 @@ const REASON_TEXT: Readonly<Record<RejectReason, string>> = {
   courierDuty: "That lifter is on a delivery run",
   notHarvester: "Only harvesters can unload",
   noRefinery: "You have no refinery",
+  lastStructure: "Keep at least one structure",
   tooManyCommands: "Too many commands",
 };
 

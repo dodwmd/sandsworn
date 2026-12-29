@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { EntityKind } from "../../src/sim/defs";
+import { fromInt } from "../../src/sim/fixed";
+import type { Sim } from "../../src/sim/tick";
+import { spawnEntity } from "../../src/sim/world";
+import {
+  addSlab,
+  addStructure,
+  DEFS,
+  entitiesOfDef,
+  makeProduction,
+  queueUnit,
+  RULES,
+  send,
+  stepAll,
+  supplies,
+  withWorks,
+} from "./support/productionFixture";
+
+const sell = (sim: Sim, structureId: number, player = 0): string[] =>
+  send(sim, { type: "sell", structureId }, player);
+
+const refundFor = (structureId: string): number =>
+  Math.floor(((DEFS.structure(structureId)?.def.cost ?? 0) * RULES.sellRefundPercent) / 100);
+
+function addGrunt(sim: Sim): number {
+  const entry = DEFS.unit("grunt");
+  if (!entry) throw new Error("grunt");
+  return spawnEntity(sim.world, {
+    def: entry.index,
+    kind: EntityKind.unit,
+    owner: 0,
+    x: fromInt(8),
+    y: fromInt(8),
+    hp: entry.def.hp,
+  });
+}
+
+describe("sell", () => {
+  it("removes the structure and credits the refund share of its cost", () => {
+    const { sim } = withWorks();
+    const [plant] = entitiesOfDef(sim, "plant");
+    const before = supplies(sim);
+    expect(sell(sim, plant)).toEqual([]);
+    expect(sim.world.store.isAlive(plant)).toBe(false);
+    expect(supplies(sim)).toBe(before + refundFor("plant"));
+    expect(refundFor("plant")).toBeGreaterThan(0);
+  });
+
+  it("leaves the slab under the structure in place", () => {
+    const sim = makeProduction();
+    addSlab(sim, { x: 6, y: 2, w: 2, h: 2 });
+    addStructure(sim, "yard", 0, [2, 2]);
+    const plant = addStructure(sim, "plant", 0, [6, 2]);
+    expect(sell(sim, plant)).toEqual([]);
+    expect(sim.world.grid.slab(6, 2)).toBe(true);
+    expect(sim.world.grid.slab(7, 3)).toBe(true);
+  });
+
+  it("refuses a structure owned by another player and keeps it", () => {
+    const sim = makeProduction();
+    addStructure(sim, "yard", 0, [2, 2]);
+    const theirs = addStructure(sim, "plant", 1, [10, 10]);
+    const before = supplies(sim);
+    expect(sell(sim, theirs)).toEqual(["wrongOwner"]);
+    expect(sim.world.store.isAlive(theirs)).toBe(true);
+    expect(supplies(sim)).toBe(before);
+  });
+
+  it("refuses a unit as an invalid target", () => {
+    const sim = makeProduction();
+    addStructure(sim, "yard", 0, [2, 2]);
+    const grunt = addGrunt(sim);
+    expect(sell(sim, grunt)).toEqual(["invalidTarget"]);
+    expect(sim.world.store.isAlive(grunt)).toBe(true);
+  });
+
+  it("refuses to sell the last structure", () => {
+    const sim = makeProduction();
+    const yard = addStructure(sim, "yard", 0, [2, 2]);
+    const before = supplies(sim);
+    expect(sell(sim, yard)).toEqual(["lastStructure"]);
+    expect(sim.world.store.isAlive(yard)).toBe(true);
+    expect(supplies(sim)).toBe(before);
+  });
+
+  it("counts only the seat's own structures when guarding the last one", () => {
+    const sim = makeProduction();
+    const yard = addStructure(sim, "yard", 0, [2, 2]);
+    addStructure(sim, "plant", 1, [10, 10]);
+    addGrunt(sim);
+    expect(sell(sim, yard)).toEqual(["lastStructure"]);
+  });
+
+  it("sells one of several structures even when it is the Construction Yard", () => {
+    const { sim } = withWorks();
+    const [yard] = entitiesOfDef(sim, "yard");
+    expect(sell(sim, yard)).toEqual([]);
+    expect(sim.world.store.isAlive(yard)).toBe(false);
+  });
+
+  it("drops the queue of a sold producer and refunds what it had spent", () => {
+    const { sim, works } = withWorks();
+    expect(queueUnit(sim, works, "hauler")).toEqual([]);
+    stepAll(sim, 3);
+    const { spent } = sim.world.production.items[0];
+    expect(spent).toBeGreaterThan(0);
+    const before = supplies(sim);
+    expect(sell(sim, works)).toEqual([]);
+    stepAll(sim, 1);
+    expect(sim.world.production.items).toEqual([]);
+    expect(supplies(sim)).toBe(before + refundFor("works") + spent);
+  });
+});

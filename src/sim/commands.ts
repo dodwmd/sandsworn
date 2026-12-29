@@ -26,6 +26,7 @@ export type RejectReason =
   | "courierDuty"
   | "notHarvester"
   | "noRefinery"
+  | "lastStructure"
   | "tooManyCommands";
 
 export interface QueuedCommand {
