@@ -4,6 +4,7 @@ import { loadGameData } from "../../src/data/loader";
 import { createDefLookup } from "../../src/sim/defs";
 import { hashWorld } from "../../src/sim/hash";
 import { HarvestState } from "../../src/sim/harvestState";
+import { Order } from "../../src/sim/orderState";
 import type { Sim } from "../../src/sim/tick";
 import { buildHud } from "../../src/worker/hudRecord";
 import { createSimFromLevel } from "../../src/worker/simFactory";
@@ -175,5 +176,57 @@ describe("returnCargo on the shipped level-01 geometry", () => {
     const { store } = sim.world;
     expect(ids.every((id) => store.cargo[id] > 0)).toBe(true);
     expect(hashWorld(run().sim.world)).toBe(hashWorld(sim.world));
+  });
+});
+
+describe("stop on a working harvester on the shipped level-01 geometry", () => {
+  function stoppedMiner(): { sim: Sim; id: number; held: number[] } {
+    const { sim, ids } = scene(1);
+    const [id] = ids;
+    const { x, y, cargo, state } = sim.world.store;
+    while (state[id] !== HarvestState.Mining || cargo[id] === 0) sim.step();
+    const carried = cargo[id];
+    sim.submit({ type: "stop", unitIds: [id] }, 0);
+    for (let tick = 0; tick < 20; tick++) sim.step();
+    return { sim, id, held: [x[id], y[id], carried] };
+  }
+
+  function loadedStoppedOnTheWayHome(): { sim: Sim; id: number } {
+    const { sim, ids } = scene(1);
+    const [id] = ids;
+    sim.world.store.cargo[id] = CAPACITY;
+    sim.submit({ type: "returnCargo", unitIds: [id] }, 0);
+    sim.step();
+    sim.submit({ type: "stop", unitIds: [id] }, 0);
+    sim.step();
+    return { sim, id };
+  }
+
+  const miner = stoppedMiner();
+  for (let tick = 0; tick < 1200; tick++) miner.sim.step();
+  const twin = stoppedMiner();
+  for (let tick = 0; tick < 300; tick++) twin.sim.step();
+  const earlier = stoppedMiner();
+  for (let tick = 0; tick < 300; tick++) earlier.sim.step();
+
+  it("keeps it where it stands, with its cargo, for 1200 ticks", () => {
+    const { x, y, cargo, order } = miner.sim.world.store;
+    expect([x[miner.id], y[miner.id], cargo[miner.id]]).toEqual(miner.held);
+    expect(order[miner.id]).toBe(Order.Hold);
+  });
+
+  it("is deterministic across two runs", () => {
+    expect(hashWorld(twin.sim.world)).toBe(hashWorld(earlier.sim.world));
+  });
+
+  it("stopped on the way home with a full load, returnCargo pays exactly that load", () => {
+    const { sim, id } = loadedStoppedOnTheWayHome();
+    const { cargo, state } = sim.world.store;
+    expect(state[id]).toBe(HarvestState.Idle);
+    expect(cargo[id]).toBe(CAPACITY);
+    const before = sim.world.players[0].supplies;
+    sim.submit({ type: "returnCargo", unitIds: [id] }, 0);
+    while (cargo[id] > 0) sim.step();
+    expect(sim.world.players[0].supplies - before).toBe(CAPACITY * CREDITS_PER_UNIT);
   });
 });
