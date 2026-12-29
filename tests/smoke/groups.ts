@@ -33,6 +33,7 @@ const RECORD_POSTS = `(() => {
       const data = event.data;
       if (data?.type !== "snapshot") return;
       const { id, def, owner } = data.entities;
+      window.__lastMessage = data;
       window.__latest = { id: Array.from(id), def: Array.from(def), owner: Array.from(owner) };
     });
   }
@@ -192,6 +193,27 @@ async function doubleClickProblems(page: Cdp): Promise<string[]> {
     : [];
 }
 
+const INJECT_DEATH = (id: number): string => `(() => {
+  const worker = window.__simWorkers[0];
+  const event = { type: "unitDied", id: ${String(id)}, owner: 0, x: 0, y: 0 };
+  const data = { ...window.__lastMessage, events: [event] };
+  worker.dispatchEvent(new MessageEvent("message", { data }));
+})()`;
+
+async function reusedIdProblems(page: Cdp): Promise<string[]> {
+  await boxSelect(page);
+  const before = await selectionNow(page);
+  if (!before || before.length < 2)
+    return ["box select found fewer than two units to check id reuse"];
+  await page.send("Runtime.evaluate", { expression: INJECT_DEATH(before[0]) });
+  await sleep(SETTLE_MS);
+  const after = await selectionNow(page);
+  const expected = before.slice(1).join();
+  return after?.join() === expected
+    ? []
+    : ["a unit that died and whose id was reused stayed selected"];
+}
+
 async function lastBuiltProblems(page: Cdp): Promise<string[]> {
   await click(page, EMPTY_SPOT);
   const before = (await stops(page)).length;
@@ -218,5 +240,6 @@ export async function groupsProblems(page: Cdp): Promise<string[]> {
     ...(await centreProblems(page)),
     ...(await doubleClickProblems(page)),
     ...(await lastBuiltProblems(page)),
+    ...(await reusedIdProblems(page)),
   ];
 }
