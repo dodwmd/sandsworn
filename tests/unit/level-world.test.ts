@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { atTicks, expectGolden } from "../golden/golden";
 import type { FactionDef, LevelDef } from "../../src/data/schema";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { fromInt } from "../../src/sim/fixed";
@@ -222,12 +223,15 @@ describe("createLevelWorld determinism", () => {
 
   it("pins the shipped level-01 world hash", () => {
     const world = build(["meridian", "tessarine"], 5, shippedLevel);
-    expect(hashWorld(world)).toBe("ead89551");
+    expectGolden("level-world.level-01", atTicks([0], [hashWorld(world)]));
   });
 
   it("keeps the wyrm-only level-01 world hash when the level declares no starting units or structures", () => {
     const bare = beforeStartingBases({ ...shippedLevel, startingUnits: NOBODY });
-    expect(hashWorld(build(["meridian", "tessarine"], 5, bare))).toBe("a35c17e5");
+    expectGolden(
+      "control.level-world.wyrms-only",
+      atTicks([0], [hashWorld(build(["meridian", "tessarine"], 5, bare))]),
+    );
   });
 
   it("keeps the pre-wyrm level-01 world hash without wyrms and starting units", () => {
@@ -235,6 +239,9 @@ describe("createLevelWorld determinism", () => {
       ...withoutWyrms(shippedLevel),
       startingUnits: NOBODY,
     });
-    expect(hashWorld(build(["meridian", "tessarine"], 5, bare))).toBe("d62bfe54");
+    expectGolden(
+      "control.level-world.pre-wyrm",
+      atTicks([0], [hashWorld(build(["meridian", "tessarine"], 5, bare))]),
+    );
   });
 });

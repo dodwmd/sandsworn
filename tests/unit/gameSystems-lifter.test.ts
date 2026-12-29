@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { atTicks, expectGolden } from "../golden/golden";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import { createDefLookup } from "../../src/sim/defs";
@@ -15,7 +16,6 @@ const defs = createDefLookup(data);
 const SIZE = 32;
 const ROCK = { x: 3, y: 9 };
 const RESCUE_TICKS = 40;
-const RESCUE_HASH = "74f4e54c";
 
 function newSim(): Sim {
   const tiles = Array.from({ length: SIZE * SIZE }, (): Terrain => "sand");
@@ -71,7 +71,7 @@ describe("lifter through installGameSystems", () => {
   });
 
   it("replays to the pinned hash", () => {
-    expect(hashWorld(rescueRun().sim.world)).toBe(RESCUE_HASH);
+    expectGolden("lifter.rescue", atTicks([RESCUE_TICKS + 1], [hashWorld(rescueRun().sim.world)]));
   });
 
   it("replays to the same hash twice", () => {
