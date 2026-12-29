@@ -61,7 +61,8 @@ describe("courier is owned by the sim", () => {
     sim.submit({ type: "attackMove", unitIds: [courier], x: 2, y: 2 }, 0);
     sim.submit({ type: "holdPosition", unitIds: [courier] }, 0);
     sim.submit({ type: "harvest", unitIds: [courier], x: 2, y: 2 }, 0);
-    expect(rejections(sim.step())).toEqual(Array<string>(6).fill("courierDuty"));
+    sim.submit({ type: "returnCargo", unitIds: [courier] }, 0);
+    expect(rejections(sim.step())).toEqual(Array<string>(7).fill("courierDuty"));
     runUntil(sim, settledTick);
     expect(sim.world.store.carriedBy[harvester]).toBe(-1);
   });

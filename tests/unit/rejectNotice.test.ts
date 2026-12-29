@@ -26,6 +26,14 @@ describe("reject notice", () => {
     expect(notice.observe(snapshotAt(2, rejected("notEnoughSupplies")))).toBe("Not enough glint");
   });
 
+  it("explains why an unload order was refused", () => {
+    const notice = createRejectNotice(PLAYER);
+    expect(notice.observe(snapshotAt(1, rejected("noRefinery")))).toBe("You have no refinery");
+    expect(notice.observe(snapshotAt(2, rejected("notHarvester")))).toBe(
+      "Only harvesters can unload",
+    );
+  });
+
   it("explains why a slab was refused", () => {
     const notice = createRejectNotice(PLAYER);
     expect(notice.observe(snapshotAt(1, rejected("notRock")))).toBe("Slabs need bare rock");
