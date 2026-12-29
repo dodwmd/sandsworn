@@ -105,6 +105,17 @@ function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispos
   };
 }
 
+function mountIdleHarvesterKey(deps: ControlsDeps): Dispose {
+  return bindIdleHarvesterKey({
+    selection: deps.selection,
+    unitDefOf: deps.unitDefOf,
+    latest: () => deps.latest(),
+    centre: (position) => {
+      centerCamera(deps.game.rts, { x: position.x - HALF_CELL, y: position.y - HALF_CELL });
+    },
+  });
+}
+
 export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const minimap = mountBattleMinimap(
     deps.root,
@@ -142,14 +153,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       feedback.ordered(command);
     },
   });
-  const stopIdleKey = bindIdleHarvesterKey({
-    selection: deps.selection,
-    unitDefOf: deps.unitDefOf,
-    latest: () => deps.latest(),
-    centre: (position) => {
-      centerCamera(deps.game.rts, { x: position.x - HALF_CELL, y: position.y - HALF_CELL });
-    },
-  });
+  const stopIdleKey = mountIdleHarvesterKey(deps);
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   return {
     step(deltaSeconds) {
