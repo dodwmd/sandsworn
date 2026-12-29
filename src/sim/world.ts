@@ -24,6 +24,7 @@ export type SimEvent =
   | ({ type: "structureDestroyed"; id: number; w: number; h: number } & Site)
   | { type: "buildComplete"; id: number }
   | { type: "structureReady"; itemId: number; player: number }
+  | { type: "slabPlaced"; player: number; x: number; y: number }
   | { type: "victory"; player: number }
   | { type: "defeat"; player: number }
   | { type: "commandRejected"; reason: RejectReason; player: number };

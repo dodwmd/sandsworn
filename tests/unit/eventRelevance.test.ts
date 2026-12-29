@@ -105,9 +105,10 @@ describe("commandRejected", () => {
   });
 });
 
-describe.each(["victory", "defeat"] as const)("%s", (type) => {
+describe.each(["victory", "defeat", "slabPlaced"] as const)("%s", (type) => {
   it("reaches every player", () => {
-    const event = { type, player: THEM };
+    const event =
+      type === "slabPlaced" ? { type, player: THEM, ...HIDDEN } : { type, player: THEM };
     expect(relevant(event)).toEqual([event]);
   });
 });

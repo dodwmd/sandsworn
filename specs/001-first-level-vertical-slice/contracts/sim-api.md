@@ -50,6 +50,7 @@ Snapshots are transferred each tick; the renderer interpolates the last two. Hea
 | `structureReady` | `player` is P |
 | `commandRejected` | `player` is P |
 | `victory`, `defeat` | always (global; the client keeps only its own player's) |
+| `slabPlaced` | always, for now: the AI lays no slabs yet (#250); a fog-aware rule is needed before it does |
 
 The enemy AI does not read events, so its view is unchanged.
 
@@ -66,3 +67,4 @@ The enemy AI does not read events, so its view is unchanged.
 - A system that throws inside a step posts `{type:'error'}`, drops the sim and stops stepping until a new `init`. Worker `onerror` and `onmessageerror` are mapped by `createWorkerTransport` into the same `{type:'error'}` message, so `SimClient.onError` is the single error path.
 - `init` builds its level and faction registry lazily from the shared game data (`loadGameData`); an invalid data set or an unknown level or faction answers an error message.
 - The main thread starts the worker with `createWorkerTransport()` from `src/game/workerTransport.ts` and passes it to `new SimClient(...)`.
+- The snapshot carries no slab layer. The client starts from the level's own slabs (`levelTerrain`) and applies each `slabPlaced{player,x,y}` event in `events` (`src/game/slabLedger.ts`), then redraws the terrain colours (`GameScene.setSlabs`, #247); every sim step produces one snapshot, so no event is skipped. The ghost for the slab row uses `canBuildSlab` from the sim, so the colouring and the `placeSlab` handler share one rule (#301).

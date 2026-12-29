@@ -60,6 +60,7 @@ const CUE_FOR_SIM_EVENT = {
   structureDestroyed: "explosion",
   buildComplete: "build-complete",
   structureReady: "build-complete",
+  slabPlaced: undefined,
   unitDevoured: undefined,
   unitDied: undefined,
   unitLifted: undefined,

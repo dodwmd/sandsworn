@@ -70,6 +70,7 @@ const RULES: Rules = {
   buildComplete: aboutVisibleEntity,
   harvesterDelivered: aboutVisibleEntity,
   structureReady: toOwnPlayer,
+  slabPlaced: everyone,
   victory: everyone,
   defeat: everyone,
   commandRejected: toOwnPlayer,

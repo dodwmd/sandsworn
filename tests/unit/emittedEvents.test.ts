@@ -16,8 +16,10 @@ import { combatRig, data, defs } from "./support/combatFixture";
 import { defs as fogDefs, SCOUT } from "./support/fogFixture";
 import { carryingScene, DEFS, liftRig, spawn, stepTimes } from "./support/lifterFixture";
 import {
+  addSlab,
   addStructure,
   itemsOf,
+  makeProduction,
   queueStructure,
   queueUnit,
   stepAll,
@@ -131,6 +133,16 @@ function structureReady(): SimEvent[] {
   return stepAll(sim, 9);
 }
 
+function slabLaid(): SimEvent[] {
+  const sim = makeProduction();
+  for (let y = 0; y < 12; y++) {
+    for (let x = 0; x < 12; x++) sim.world.grid.setTerrain(x, y, "rock");
+  }
+  addSlab(sim, { x: 4, y: 4, w: 3, h: 3 });
+  sim.submit({ type: "placeSlab", player: 0, x: 7, y: 5 }, 0);
+  return stepAll(sim, 1);
+}
+
 function replacementHarvesterDelivered(): SimEvent[] {
   return runUntil(reliefSim({ refineryAt: { x: 12, y: 30 } }), settledTick);
 }
@@ -202,6 +214,12 @@ const ROWS: Row[] = [
     emitted: structureReady,
     type: "structureReady",
     expected: [{ type: "structureReady", itemId: 0, player: 0 }],
+  },
+  {
+    name: "a laid slab",
+    emitted: slabLaid,
+    type: "slabPlaced",
+    expected: [{ type: "slabPlaced", player: 0, x: 7, y: 5 }],
   },
   {
     name: "a replacement harvester set down",

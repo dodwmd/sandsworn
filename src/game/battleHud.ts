@@ -6,6 +6,7 @@ import { mountProductionMenu } from "../ui/productionMenu";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
 import { createRejectNotice, wasRejected } from "./rejectNotice";
+import { canAffordSlab, SLAB_ITEM_ID, slabItem } from "./slabItem";
 import { readyStructure, structureFootprint, structureItems } from "./structureItems";
 import type { SimClient } from "./simClient";
 
@@ -13,6 +14,7 @@ type HudSource = Pick<SimClient, "hud" | "onHud" | "onSnapshot">;
 
 export interface BattleHudContext extends ProductionContext {
   readonly placement: PlacementMode;
+  readonly slabCost: number;
   submit(commands: readonly GameCommand[]): void;
 }
 
@@ -36,6 +38,10 @@ function pickStructure(
   hud: HudRecord | undefined,
   structureId: string,
 ): void {
+  if (structureId === SLAB_ITEM_ID) {
+    context.placement.enterSlab();
+    return;
+  }
   const footprint = structureFootprint(context, structureId);
   if (hud && footprint && readyStructure(context, hud, structureId)) {
     context.placement.enterStructure(structureId, footprint);
@@ -44,22 +50,28 @@ function pickStructure(
   context.submit([{ type: "queueStructure", player: LOCAL_PLAYER, structureId }]);
 }
 
-function keepPlacementHonest(context: BattleHudContext, snapshot: SnapshotMessage): void {
+function placementIsStale(context: BattleHudContext, snapshot: SnapshotMessage): boolean {
+  const { state } = context.placement;
+  if (state.kind === "placingSlab") return !canAffordSlab(context.slabCost, snapshot.hud);
+  return (
+    state.kind === "placingStructure" && !readyStructure(context, snapshot.hud, state.structureId)
+  );
+}
+
+function reenterRefusedStructure(context: BattleHudContext, snapshot: SnapshotMessage): void {
   const { placement } = context;
   const { state, lastPlaced } = placement;
-  if (
-    state.kind === "placingStructure" &&
-    !readyStructure(context, snapshot.hud, state.structureId)
-  ) {
-    placement.cancel();
-    return;
-  }
   const refused = wasRejected(snapshot, LOCAL_PLAYER, "invalidTile");
   if (!refused || state.kind !== "idle") return;
   const footprint = lastPlaced === undefined ? undefined : structureFootprint(context, lastPlaced);
   if (lastPlaced !== undefined && footprint && readyStructure(context, snapshot.hud, lastPlaced)) {
     placement.enterStructure(lastPlaced, footprint);
   }
+}
+
+function keepPlacementHonest(context: BattleHudContext, snapshot: SnapshotMessage): void {
+  if (placementIsStale(context, snapshot)) context.placement.cancel();
+  else reenterRefusedStructure(context, snapshot);
 }
 
 export function mountBattleHud(
@@ -94,7 +106,10 @@ export function mountBattleHud(
     latest = snapshot;
     keepPlacementHonest(context, snapshot);
     menu.update(productionItems(context, snapshot.hud, snapshot));
-    structures.update(structureItems(context, snapshot.hud, snapshot));
+    structures.update([
+      ...structureItems(context, snapshot.hud, snapshot),
+      slabItem(context.slabCost, snapshot.hud),
+    ]);
     panel.notify(notice.observe(snapshot));
   });
   if (source.hud) show(source.hud);
