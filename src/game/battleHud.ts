@@ -61,7 +61,9 @@ function placementIsStale(context: BattleHudContext, snapshot: SnapshotMessage):
 function reenterRefusedStructure(context: BattleHudContext, snapshot: SnapshotMessage): void {
   const { placement } = context;
   const { state, lastPlaced } = placement;
-  const refused = wasRejected(snapshot, LOCAL_PLAYER, "invalidTile");
+  const refused =
+    wasRejected(snapshot, LOCAL_PLAYER, "invalidTile") ||
+    wasRejected(snapshot, LOCAL_PLAYER, "blocksRefineryDock");
   if (!refused || state.kind !== "idle") return;
   const footprint = lastPlaced === undefined ? undefined : structureFootprint(context, lastPlaced);
   if (lastPlaced !== undefined && footprint && readyStructure(context, snapshot.hud, lastPlaced)) {

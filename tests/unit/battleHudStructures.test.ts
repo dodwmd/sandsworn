@@ -154,6 +154,24 @@ describe("battle hud structure menu", () => {
     expect(placement.state).toEqual({ kind: "placingStructure", structureId: "power" });
   });
 
+  it("re-enters placement and explains a placement that would shut the refinery in", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    const queue = [queueEntry("power", 3, 1, true)];
+    deliver({ queue });
+    structureButton(root, "Power Plant")?.click();
+    placement.hover(2, 2, { width: 9, height: 9, isValid: () => true });
+    placement.confirm({ width: 9, height: 9, isValid: () => true });
+    const refused = {
+      events: [{ type: "commandRejected", reason: "blocksRefineryDock", player: 0 }],
+    };
+    deliver({ queue }, refused);
+    expect(root.querySelector<HTMLElement>(".ui-hud-notice")?.textContent).toBe(
+      "Leave the refinery a way out for harvesters",
+    );
+    expect(placement.state).toEqual({ kind: "placingStructure", structureId: "power" });
+  });
+
   it("does not re-enter placement after the player cancelled", () => {
     const { root, placement, stop, deliver } = setup();
     stopAll = stop;
