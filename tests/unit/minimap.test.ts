@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  cameraViewportCorners,
   cellToPixel,
   minimapToWorld,
   pixelToCell,
@@ -71,29 +70,6 @@ describe("minimap transforms", () => {
   it("maps a click to the camera target cell", () => {
     expect(minimapToWorld({ x: 8, y: 4 }, wideMap, wideMinimap)).toEqual({ x: 4, y: 2 });
   });
-
-  it("returns the four viewport corners using the inclusive last cell", () => {
-    const corners = cameraViewportCorners(
-      { x: 1, y: 1, width: 4, height: 2 },
-      wideMap,
-      wideMinimap,
-    );
-    expect(corners).toEqual([
-      { x: 2, y: 2 },
-      { x: 8, y: 2 },
-      { x: 8, y: 4 },
-      { x: 2, y: 4 },
-    ]);
-  });
-
-  it("clamps viewport corners that extend past the map", () => {
-    const corners = cameraViewportCorners(
-      { x: 6, y: 3, width: 10, height: 10 },
-      wideMap,
-      wideMinimap,
-    );
-    expect(corners[2]).toEqual({ x: 15, y: 7 });
-  });
 });
 
 const map = { width: 4, height: 4 };
@@ -151,7 +127,9 @@ describe("renderMinimap", () => {
 
   it("draws owned dots in the owner colour even in explored cells", () => {
     const fog = new Uint8Array(16).fill(1);
-    const out = renderMinimap(baseInput({ fog, entities: [{ cellX: 2, cellY: 3, owner: 0 }] }));
+    const out = renderMinimap(
+      baseInput({ fog, entities: [{ cellX: 2, cellY: 3, owner: 0, spanW: 1, spanH: 1 }] }),
+    );
     expect(pixel(out, 2, 3)).toEqual([0, 255, 0, 255]);
   });
 
@@ -159,8 +137,8 @@ describe("renderMinimap", () => {
     const fog = new Uint8Array(16).fill(1);
     fog[5] = 2;
     const entities = [
-      { cellX: 1, cellY: 1, owner: 1 },
-      { cellX: 3, cellY: 3, owner: 1 },
+      { cellX: 1, cellY: 1, owner: 1, spanW: 1, spanH: 1 },
+      { cellX: 3, cellY: 3, owner: 1, spanW: 1, spanH: 1 },
     ];
     const out = renderMinimap(baseInput({ fog, entities }));
     expect(pixel(out, 1, 1)).toEqual([255, 0, 0, 255]);
@@ -169,20 +147,24 @@ describe("renderMinimap", () => {
 
   it("draws an owned dot in a hidden cell", () => {
     const fog = new Uint8Array(16);
-    const out = renderMinimap(baseInput({ fog, entities: [{ cellX: 0, cellY: 0, owner: 0 }] }));
+    const out = renderMinimap(
+      baseInput({ fog, entities: [{ cellX: 0, cellY: 0, owner: 0, spanW: 1, spanH: 1 }] }),
+    );
     expect(pixel(out, 0, 0)).toEqual([0, 255, 0, 255]);
   });
 
   it("does not draw an enemy in a hidden cell", () => {
     const fog = new Uint8Array(16);
-    const out = renderMinimap(baseInput({ fog, entities: [{ cellX: 0, cellY: 0, owner: 1 }] }));
+    const out = renderMinimap(
+      baseInput({ fog, entities: [{ cellX: 0, cellY: 0, owner: 1, spanW: 1, spanH: 1 }] }),
+    );
     expect(pixel(out, 0, 0)).toEqual([0, 0, 0, 255]);
   });
 
   it("ignores entities whose owner has no colour, including negative owners", () => {
     const entities = [
-      { cellX: 0, cellY: 0, owner: -1 },
-      { cellX: 1, cellY: 0, owner: 5 },
+      { cellX: 0, cellY: 0, owner: -1, spanW: 1, spanH: 1 },
+      { cellX: 1, cellY: 0, owner: 5, spanW: 1, spanH: 1 },
     ];
     const out = renderMinimap(baseInput({ entities }));
     expect(pixel(out, 0, 0)).toEqual([214, 183, 118, 255]);
@@ -231,7 +213,7 @@ describe("renderMinimap", () => {
         size: { width: 3, height: 5 },
         terrain: Uint8Array.from({ length: 14 }, (_, i) => i % 3),
         fog,
-        entities: [{ cellX: 6, cellY: 1, owner: 1 }],
+        entities: [{ cellX: 6, cellY: 1, owner: 1, spanW: 1, spanH: 1 }],
         viewerOwner: 0,
         ownerColors: colors,
       });
@@ -252,7 +234,7 @@ describe("renderMinimap", () => {
         size: { width: 3, height: 3 },
         terrain: Uint8Array.from({ length: 8 }, (_, i) => i % 3),
         fog,
-        entities: [{ cellX: 1, cellY: 3, owner: 1 }],
+        entities: [{ cellX: 1, cellY: 3, owner: 1, spanW: 1, spanH: 1 }],
         viewerOwner: 0,
         ownerColors: colors,
       });

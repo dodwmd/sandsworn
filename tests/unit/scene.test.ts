@@ -22,8 +22,8 @@ vi.mock("../../src/render/terrain", async (importOriginal) => {
   };
 });
 
-const WIDTH = 5;
-const HEIGHT = 3;
+const WIDTH = 64;
+const HEIGHT = 48;
 const TILES = WIDTH * HEIGHT;
 const FLOATS_PER_TILE_COLOR = 16;
 const engines: NullEngine[] = [];

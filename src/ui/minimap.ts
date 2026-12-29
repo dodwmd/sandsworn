@@ -1,12 +1,11 @@
 import { HIDDEN, VISIBLE } from "../shared/fogState";
 import type { Size } from "../shared/size";
+import { drawOutline } from "./minimapOutline";
 
 export interface Point {
   readonly x: number;
   readonly y: number;
 }
-
-export interface Rect extends Point, Size {}
 
 type Rgb = readonly [number, number, number];
 
@@ -14,6 +13,8 @@ interface MinimapEntity {
   readonly cellX: number;
   readonly cellY: number;
   readonly owner: number;
+  readonly spanW: number;
+  readonly spanH: number;
 }
 
 export interface MinimapInput {
@@ -24,6 +25,7 @@ export interface MinimapInput {
   readonly entities: readonly MinimapEntity[];
   readonly viewerOwner: number;
   readonly ownerColors: readonly Rgb[];
+  readonly viewport?: readonly Point[];
 }
 
 const TERRAIN_COLORS: readonly Rgb[] = [
@@ -59,21 +61,6 @@ export function minimapToWorld(pixel: Point, map: Size, minimap: Size): Point {
     x: pixelToCell(pixel.x, minimap.width, map.width),
     y: pixelToCell(pixel.y, minimap.height, map.height),
   };
-}
-
-export function cameraViewportCorners(view: Rect, map: Size, minimap: Size): readonly Point[] {
-  const topLeft = worldToMinimap(view, map, minimap);
-  const bottomRight = worldToMinimap(
-    { x: view.x + view.width - 1, y: view.y + view.height - 1 },
-    map,
-    minimap,
-  );
-  return [
-    topLeft,
-    { x: bottomRight.x, y: topLeft.y },
-    bottomRight,
-    { x: topLeft.x, y: bottomRight.y },
-  ];
 }
 
 const cellIndex = (cell: Point, map: Size): number =>
@@ -126,18 +113,38 @@ function drawTerrain(input: MinimapInput, out: Uint8ClampedArray): void {
   }
 }
 
+function putMarker(
+  input: MinimapInput,
+  out: Uint8ClampedArray,
+  entity: MinimapEntity,
+  color: Rgb,
+): void {
+  const { spanW, spanH } = entity;
+  const { x: left, y: top } = worldToMinimap(entityCell(entity), input.map, input.size);
+  const { width, height } = input.size;
+  for (let y = Math.max(top, 0); y < Math.min(top + spanH, height); y++) {
+    for (let x = Math.max(left, 0); x < Math.min(left + spanW, width); x++) {
+      putPixel(out, (y * width + x) * 4, color, 0);
+    }
+  }
+}
+
 function drawEntities(input: MinimapInput, out: Uint8ClampedArray): void {
   for (const entity of input.entities) {
     const color = ownerColor(input.ownerColors, entity.owner);
     if (color === undefined || !isDrawn(input, entity)) continue;
-    const px = worldToMinimap(entityCell(entity), input.map, input.size);
-    putPixel(out, (px.y * input.size.width + px.x) * 4, color, 0);
+    putMarker(input, out, entity, color);
   }
+}
+
+function viewportPixels(input: MinimapInput): readonly Point[] {
+  return (input.viewport ?? []).map((corner) => worldToMinimap(corner, input.map, input.size));
 }
 
 export function renderMinimap(input: MinimapInput): Uint8ClampedArray {
   const out = new Uint8ClampedArray(input.size.width * input.size.height * 4);
   drawTerrain(input, out);
   drawEntities(input, out);
+  drawOutline(out, input.size, viewportPixels(input));
   return out;
 }

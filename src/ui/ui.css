@@ -423,3 +423,23 @@
 .ui-factions > .ui-card {
   flex: 0 1 28rem;
 }
+
+.ui-speed {
+  position: absolute;
+  left: 1rem;
+  bottom: 13.5rem;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.ui-speed-button {
+  padding: 0.25rem 0.75rem;
+  color: #e0b45c;
+  background: #2b2116;
+  border: 1px solid #e0b45c;
+}
+
+.ui-speed-button[aria-pressed="true"] {
+  color: #2b2116;
+  background: #e0b45c;
+}
