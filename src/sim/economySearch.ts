@@ -1,5 +1,5 @@
 import { refinerySpecAt, type EconomyTables, type RefinerySpec } from "./economyTables";
-import { toInt } from "./fixed";
+import { tileOf } from "./entityTile";
 import type { Point } from "./pathfinding";
 import type { World } from "./world";
 
@@ -12,10 +12,6 @@ export interface RefineryTarget {
 
 export function squaredDistance(a: Point, b: Point): number {
   return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
-}
-
-export function tileOf(world: World, id: number): Point {
-  return { x: toInt(world.store.x[id]), y: toInt(world.store.y[id]) };
 }
 
 export function refineryAt(world: World, tables: EconomyTables, id: number): RefineryTarget | null {

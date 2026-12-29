@@ -1,6 +1,6 @@
 import { EntityKind } from "./defs";
 import { toInt } from "./fixed";
-import { despawnEntity, type World } from "./world";
+import { despawnEntity, siteOf, type World } from "./world";
 import { isPreyDef, type WyrmTable } from "./wyrmParams";
 
 export function isTargetable(world: World, id: number): boolean {
@@ -41,7 +41,7 @@ export function devourNearest(
 ): boolean {
   const prey = nearestPrey(world, table, wyrm, range);
   if (prey < 0) return false;
-  world.events.push({ type: "unitDevoured", id: prey });
+  world.events.push({ type: "unitDevoured", id: prey, ...siteOf(world, prey) });
   despawnEntity(world, prey);
   return true;
 }

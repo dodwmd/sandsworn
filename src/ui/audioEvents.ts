@@ -28,6 +28,7 @@ const CUE_FOR_EVENT: Readonly<Record<string, CueId>> = {
   wyrmWarning: "wyrm-warning",
   structureDestroyed: "explosion",
   buildComplete: "build-complete",
+  structureReady: "build-complete",
 };
 
 function cueForEvent(event: AudioEvent): CueId | undefined {

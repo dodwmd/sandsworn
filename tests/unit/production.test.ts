@@ -146,7 +146,7 @@ describe("structure build progress and cost", () => {
     const events = stepAll(sim, 1);
     expect(itemsOf(sim)[0]).toMatchObject({ ready: true, spent: 100 });
     expect(supplies(sim)).toBe(900);
-    expect(events.filter((e) => e.type === "buildComplete")).toHaveLength(1);
+    expect(events.filter((e) => e.type === "structureReady")).toHaveLength(1);
     stepAll(sim, 5);
     expect(supplies(sim)).toBe(900);
   });

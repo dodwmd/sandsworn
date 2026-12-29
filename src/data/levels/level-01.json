@@ -187,7 +187,17 @@
       "y": 14
     },
     "buildOrder": {
-      "meridian": ["power", "refinery", "barracks", "power", "factory", "emplacement"],
+      "meridian": [
+        "power",
+        "refinery",
+        "barracks",
+        "power",
+        "factory",
+        "emplacement",
+        "meridian-slab-works",
+        "barracks",
+        "factory"
+      ],
       "tessarine": [
         "power",
         "refinery",
@@ -195,10 +205,32 @@
         "factory",
         "tessarine-dust-sail",
         "emplacement",
-        "tessarine-caravan-post"
+        "tessarine-caravan-post",
+        "barracks",
+        "factory"
       ]
     },
     "waveGraceTicks": 900,
+    "surplus": {
+      "bankThreshold": 1500,
+      "maxSpareUnits": 10,
+      "units": {
+        "meridian": [
+          "infantry",
+          "medium-tank",
+          "scout-buggy",
+          "artillery",
+          "meridian-bulwark-tank"
+        ],
+        "tessarine": [
+          "infantry",
+          "medium-tank",
+          "scout-buggy",
+          "artillery",
+          "tessarine-ridge-skiff"
+        ]
+      }
+    },
     "waves": [
       {
         "tick": 6000,
