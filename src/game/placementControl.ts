@@ -4,7 +4,7 @@ import type { PixelPoint } from "../ui/canvasPointer";
 import type { PlacementMode } from "../ui/placement";
 import type { PlacementPorts } from "../ui/placementInput";
 import type { LevelTerrain } from "./levelTerrain";
-import { placementAreaOf, type OccupancyView } from "./placementArea";
+import { placementAreaOf, slabAreaOf, type OccupancyView } from "./placementArea";
 import type { GameCommand } from "./protocol";
 
 interface GhostSink {
@@ -35,6 +35,7 @@ export function createPlacementControl(deps: PlacementControlDeps): PlacementCon
   const { mode, level, ghost } = deps;
   const watch: Watch = { pointer: undefined, key: "", shown: undefined };
   const areaNow = (): PlacementArea | undefined => {
+    if (mode.state.kind === "placingSlab") return slabAreaOf(level);
     const view = deps.view();
     return view && placementAreaOf(level, view);
   };

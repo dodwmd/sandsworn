@@ -57,6 +57,7 @@ const CUE_FOR_SIM_EVENT = {
   wyrmWarning: "wyrm-warning",
   structureDestroyed: "explosion",
   buildComplete: "build-complete",
+  slabPlaced: undefined,
   unitDevoured: undefined,
   unitDied: undefined,
   unitLifted: undefined,

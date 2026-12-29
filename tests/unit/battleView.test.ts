@@ -241,13 +241,31 @@ describe("startBattleView", () => {
     expect(harness.engine.scenes[0].getMeshByName("entity-infantry")).toBeNull();
   });
 
-  it("subscribes once and unsubscribes on stop", () => {
+  it("subscribes the feed and the slab view once and unsubscribes both on stop", () => {
     const { stop } = start();
-    expect(listeners.size).toBe(1);
+    expect(listeners.size).toBe(2);
     stop();
     stop();
     expect(listeners.size).toBe(0);
-    expect(unsubscribed).toHaveBeenCalledTimes(1);
+    expect(unsubscribed).toHaveBeenCalledTimes(2);
+  });
+
+  it("redraws the terrain colours when a slab is placed during play", () => {
+    const harness = engineHarness();
+    harnesses.push(harness);
+    const own = { ...terrain, slab: new Uint8Array(WIDTH * HEIGHT) };
+    document.body.append(document.createElement("canvas"));
+    startBattleView(harness.engine, document.createElement("canvas"), own, hooks);
+    const mesh = harness.engine.scenes[0].getMeshByName("terrain");
+    const before = [...(mesh?.getVerticesData("color") ?? [])];
+    for (const listener of listeners) {
+      listener({
+        ...snapshotOfRows(1, []),
+        events: [{ type: "slabPlaced", player: 0, x: 1, y: 1 }],
+      });
+    }
+    expect([...(mesh?.getVerticesData("color") ?? [])]).not.toEqual(before);
+    expect(own.slab[1 * WIDTH + 1]).toBe(1);
   });
 
   it("unsubscribes when the render loop cannot start", () => {

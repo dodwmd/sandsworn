@@ -68,10 +68,12 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
       client.flush();
     };
     const placement = new PlacementMode(LOCAL_PLAYER);
+    const rules = loadRules(rulesJson);
     stopHud = mountBattleHud(env.root, client, {
       defs: createDefLookup(env.data),
       faction: requireFaction(env.data, houseId),
-      queueLimit: loadRules(rulesJson).queueLimit,
+      queueLimit: rules.queueLimit,
+      slabCost: rules.slabCost,
       submit,
       placement,
     });

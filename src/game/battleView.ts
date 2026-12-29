@@ -12,6 +12,7 @@ import {
 } from "./battleControls";
 import type { LevelTerrain } from "./levelTerrain";
 import { mountFogView } from "./fogView";
+import { mountSlabView } from "./slabLedger";
 import type { ShapeResolver } from "./shapeResolver";
 import { createSnapshotFeed, type SnapshotSource } from "./snapshotFeed";
 
@@ -44,7 +45,9 @@ export function startBattleView(
   centerCamera(game.rts, hooks.focus);
   const layer = createEntityLayer(game.scene);
   const feed = createSnapshotFeed(hooks.snapshots, layer, secondsNow, hooks.shapeOf);
+  const stopSlabs = mountSlabView(hooks.snapshots, level, game);
   const release = (): void => {
+    stopSlabs();
     feed.dispose();
     game.dispose();
   };

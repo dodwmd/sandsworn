@@ -20,6 +20,7 @@ export type SimEvent =
   | { type: "harvesterDelivered"; id: number; x: number; y: number }
   | { type: "structureDestroyed"; id: number }
   | { type: "buildComplete"; id: number }
+  | { type: "slabPlaced"; player: number; x: number; y: number }
   | { type: "victory"; player: number }
   | { type: "defeat"; player: number }
   | { type: "commandRejected"; reason: RejectReason; player: number };
