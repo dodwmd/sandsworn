@@ -55,16 +55,26 @@ function leaveOnlyTheWestGap(sim: Sim): void {
   }
 }
 
+const ENEMY_RING = { left: 16, top: 75, right: 20, bottom: 78 };
+const ENEMY_REFINERY = { x: 17, y: 76, w: 3, h: 2 };
+const ENEMY_RING_CORNER = { x: 16, y: 75 };
+
+const inside = (
+  x: number,
+  y: number,
+  box: { x: number; y: number; w: number; h: number },
+): boolean => x >= box.x && x < box.x + box.w && y >= box.y && y < box.y + box.h;
+
 function sealEnemyRefineryExceptCorner(sim: Sim): void {
   for (let y = 70; y <= 74; y++) {
     for (let x = 12; x <= 22; x++) sim.world.grid.setSlab(x, y, true);
   }
-  spawnShipped(sim, defs, "refinery", { owner: ENEMY, x: 17, y: 76 });
-  for (let y = 75; y <= 78; y++) {
-    for (let x = 16; x <= 20; x++) {
-      const inside = x >= 17 && x <= 19 && y >= 76 && y <= 77;
-      const corner = x === 16 && y === 75;
-      if (!inside && !corner) spawnShipped(sim, defs, "emplacement", { owner: ENEMY, x, y });
+  spawnShipped(sim, defs, "refinery", { owner: ENEMY, ...ENEMY_REFINERY });
+  for (let y = ENEMY_RING.top; y <= ENEMY_RING.bottom; y++) {
+    for (let x = ENEMY_RING.left; x <= ENEMY_RING.right; x++) {
+      const spared =
+        inside(x, y, ENEMY_REFINERY) || (x === ENEMY_RING_CORNER.x && y === ENEMY_RING_CORNER.y);
+      if (!spared) spawnShipped(sim, defs, "emplacement", { owner: ENEMY, x, y });
     }
   }
 }

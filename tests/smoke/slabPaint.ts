@@ -16,14 +16,14 @@ interface Shape {
   readonly minTiles: number;
 }
 
-const SMOOTH: Shape = { steps: 12, stepPx: 6, minTiles: 3 };
-const ONE_FAST_MOVE: Shape = { steps: 1, stepPx: 130, minTiles: 4 };
+const SMOOTH: Shape = { steps: 20, stepPx: 6, minTiles: 3 };
+const ONE_FAST_MOVE: Shape = { steps: 1, stepPx: 200, minTiles: 4 };
 const MOVE_SETTLE_MS = 40;
 const ARRIVAL_MS = 400;
 const DIRECTIONS: readonly Point[] = [
+  { x: 0, y: 1 },
   { x: 1, y: 0 },
   { x: -1, y: 0 },
-  { x: 0, y: 1 },
   { x: 0, y: -1 },
 ];
 const REASON_HOVER = { x: [140, 260, 380, 500], y: [110, 220, 330, 440] };
@@ -99,6 +99,13 @@ async function hoverReason(page: Cdp): Promise<string | undefined> {
   return undefined;
 }
 
+async function fastMoveProblems(page: Cdp): Promise<string[]> {
+  const jump = await paintOneStroke(page, ONE_FAST_MOVE);
+  if (!jump) return ["press and one fast move did not lay several tiles"];
+  if (isConnectedPath(jump.laid)) return [];
+  return ["one fast move did not lay a connected line of tiles from the pressed one"];
+}
+
 const SCROLL_STRUCTURES_TO_TOP = `(() => {
   const panel = document.querySelector('#ui section[aria-label="Structures"]');
   if (panel) panel.scrollTop = 0;
@@ -112,11 +119,7 @@ export async function slabPaintProblems(page: Cdp): Promise<string[]> {
   else if (stroke.readout === null || !/slab tiles?: \d+ glint/.test(stroke.readout)) {
     problems.push(`no cost readout while painting (saw ${String(stroke.readout)})`);
   }
-  const jump = await paintOneStroke(page, ONE_FAST_MOVE);
-  if (!jump) problems.push("press and one fast move did not fill the tiles from the pressed one");
-  else if (!isConnectedPath(jump.laid)) {
-    problems.push("the tiles laid by one fast move were not one connected path from the press");
-  }
+  problems.push(...(await fastMoveProblems(page)));
   if ((await hoverReason(page)) === undefined) {
     problems.push("hovering an unbuildable slab tile showed no reason beside the cursor");
   }

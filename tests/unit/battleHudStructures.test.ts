@@ -1,66 +1,15 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { rawGameContent } from "../../src/data/content";
-import { loadGameData } from "../../src/data/loader";
-import { mountBattleHud } from "../../src/game/battleHud";
-import type { HudQueueEntry, HudRecord, SnapshotMessage } from "../../src/game/protocol";
-import { SimClient } from "../../src/game/simClient";
-import { createDefLookup, EntityKind } from "../../src/sim/defs";
-import { PlacementMode } from "../../src/ui/placement";
-import { selectionPorts } from "./support/selectionPorts";
-import { transportFactory } from "./support/fakeWorkerTransport";
-import { requireFaction } from "./support/shippedData";
-import { EMPTY_HUD, snapshotOfRows } from "./support/snapshotFixtures";
+import { afterEach, describe, expect, it } from "vitest";
+import type { HudQueueEntry } from "../../src/game/protocol";
 import { tileArea } from "./support/tileArea";
+import { defs, setup } from "./support/hudStructuresRig";
 
 const open = tileArea(9, 9, () => true);
-const data = loadGameData(rawGameContent);
-const defs = createDefLookup(data);
-const faction = requireFaction(data, "meridian");
 const STRUCTURE_PRODUCER = 4294967295;
-const yard = {
-  id: 10,
-  x: 4,
-  y: 4,
-  owner: 0,
-  kind: EntityKind.structure,
-  def: defs.structure("yard")?.index ?? -1,
-};
 
 function queueEntry(id: string, itemId: number, progress: number, ready: boolean): HudQueueEntry {
   const def = defs.structure(id)?.index ?? -1;
   return { id: itemId, producer: STRUCTURE_PRODUCER, kind: "structure", def, progress, ready };
-}
-
-function setup(): {
-  root: HTMLElement;
-  submit: ReturnType<typeof vi.fn>;
-  placement: PlacementMode;
-  stop: () => void;
-  deliver: (hud?: Partial<HudRecord>, overrides?: Partial<SnapshotMessage>) => void;
-} {
-  const transport = transportFactory().create();
-  const client = new SimClient(transport);
-  const root = document.createElement("div");
-  const submit = vi.fn();
-  const placement = new PlacementMode(0);
-  const stop = mountBattleHud(root, client, {
-    defs,
-    faction,
-    queueLimit: 5,
-    slabCost: 20,
-    submit,
-    placement,
-    ...selectionPorts(),
-  });
-  const deliver = (
-    hud: Partial<HudRecord> = {},
-    overrides: Partial<SnapshotMessage> = {},
-  ): void => {
-    const record: HudRecord = { ...EMPTY_HUD, supplies: 1000, ...hud };
-    transport.deliver({ ...snapshotOfRows(1, [yard]), hud: record, ...overrides });
-  };
-  return { root, submit, placement, stop, deliver };
 }
 
 let stopAll: (() => void) | undefined;

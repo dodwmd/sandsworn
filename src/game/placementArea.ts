@@ -3,7 +3,7 @@ import { EntityKind, type DefLookup } from "../sim/defs";
 import { isFlierClass } from "../sim/fliers";
 import type { Footprint } from "../sim/placement";
 import { judgePlacement, type PlacementBoard } from "../sim/placementJudge";
-import { Grid } from "../sim/terrain";
+import type { Grid } from "../sim/terrain";
 import { levelGrid } from "./levelGrid";
 import type { LevelTerrain } from "./levelTerrain";
 import { ownerFromWire, type SnapshotMessage } from "./protocol";

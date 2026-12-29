@@ -1,8 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
-import { createPlacementPresenter } from "../../src/game/placementPresenter";
+import { describe, expect, it, vi, type Mock } from "vitest";
+import {
+  createPlacementPresenter,
+  type PlacementPresenter,
+} from "../../src/game/placementPresenter";
 import { PlacementMode } from "../../src/ui/placement";
 
-function rig(text: () => string | undefined) {
+function rig(text: () => string | undefined): {
+  presenter: PlacementPresenter;
+  label: { show: Mock; hide: Mock };
+} {
   const mode = new PlacementMode(0);
   const ghost = { show: vi.fn(), hide: vi.fn() };
   const label = { show: vi.fn(), hide: vi.fn() };
