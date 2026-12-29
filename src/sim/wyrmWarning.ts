@@ -10,16 +10,18 @@ export function humanOwners(world: World): ReadonlySet<number> {
   return new Set(world.players.filter((player) => !player.isAI).map((player) => player.id));
 }
 
-function hasAssetWithin(
+const NO_ASSET = -1;
+
+function firstAssetWithin(
   world: World,
   wyrm: number,
   range: number,
   owners: ReadonlySet<number>,
-): boolean {
+): number {
   for (const id of world.store.alive()) {
-    if (owners.has(world.store.owner[id]) && chebyshev(world, wyrm, id) <= range) return true;
+    if (owners.has(world.store.owner[id]) && chebyshev(world, wyrm, id) <= range) return id;
   }
-  return false;
+  return NO_ASSET;
 }
 
 export function warnOfHunt(
@@ -29,10 +31,17 @@ export function warnOfHunt(
   owners: ReadonlySet<number>,
 ): void {
   const { store, events } = world;
-  const threatening =
-    store.state[wyrm] === WyrmState.Hunt && hasAssetWithin(world, wyrm, range, owners);
+  const assetId =
+    store.state[wyrm] === WyrmState.Hunt ? firstAssetWithin(world, wyrm, range, owners) : NO_ASSET;
+  const threatening = assetId !== NO_ASSET;
   if (threatening && store.timer[wyrm] === SILENT) {
-    events.push({ type: "wyrmWarning", x: toInt(store.x[wyrm]), y: toInt(store.y[wyrm]) });
+    events.push({
+      type: "wyrmWarning",
+      assetId,
+      owner: store.owner[assetId],
+      x: toInt(store.x[wyrm]),
+      y: toInt(store.y[wyrm]),
+    });
   }
   store.timer[wyrm] = threatening ? WARNED : SILENT;
 }

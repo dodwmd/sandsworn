@@ -241,7 +241,7 @@ describe("carrier death", () => {
     const { sim, lifter, tank } = carryingScene();
     despawnEntity(sim.world, lifter);
     expect(sim.world.store.isAlive(tank)).toBe(false);
-    expect(sim.step()).toContainEqual({ type: "unitDied", id: tank });
+    expect(sim.step()).toContainEqual({ type: "unitDied", id: tank, owner: 0, x: 8, y: 5 });
   });
 
   it("leaves the cargo of another lifter alone", () => {

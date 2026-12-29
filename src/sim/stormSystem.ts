@@ -4,7 +4,7 @@ import { toInt } from "./fixed";
 import { createShelter } from "./shelter";
 import { exposure, stormPhase, type Shelter, type StormCell, type StormSchedule } from "./storm";
 import type { Sim } from "./tick";
-import { despawnEntity, type World } from "./world";
+import { despawnEntity, siteOf, type World } from "./world";
 
 const NEUTRAL_OWNER = -1;
 
@@ -42,8 +42,9 @@ function hurt(world: World, id: number, damage: number): void {
   const { store } = world;
   store.hp[id] -= damage;
   if (store.hp[id] > 0) return;
+  const site = siteOf(world, id);
   despawnEntity(world, id);
-  world.events.push({ type: "unitDied", id });
+  world.events.push({ type: "unitDied", id, ...site });
 }
 
 function createStormSystem(

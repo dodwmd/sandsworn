@@ -31,3 +31,4 @@ export const MAX_UNLOAD_RATE = 1_000_000;
 export const MAX_CREDITS_PER_UNIT = 10_000;
 export const MAX_HARVEST_CAPACITY = 1_000_000;
 export const MAX_HARVEST_RATE = 1_000_000;
+export const MAX_SPARE_UNITS = 64;
