@@ -186,6 +186,10 @@ describe("selection aids mounted by the host", () => {
     expect(camera.target.x).toBeLessThan(50.5);
   });
 
+  it("treats the side panel, the minimap and the help toggle as covering the canvas", () => {
+    expect(HUD_COVER_SELECTORS).toEqual([".ui-side", ".ui-minimap", ".ui-help-toggle"]);
+  });
+
   it.each(HUD_COVER_SELECTORS)("leaves out units under %s", (selector) => {
     deliver(2, [...START, unit(4, 52.5, 48.5)]);
     const [px, py] = pixelOf(52.5, 48.5);
