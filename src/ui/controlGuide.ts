@@ -1,5 +1,12 @@
 import { PAN_KEYS, ROTATE_KEYS } from "../render/cameraKeys";
-import { DISMISS_KEY, HELP_KEYS, STOP_KEY } from "./bindings";
+import {
+  DISMISS_KEY,
+  FAST_SPEED_KEY,
+  HELP_KEYS,
+  NORMAL_SPEED_KEY,
+  PAUSE_KEY,
+  STOP_KEY,
+} from "./bindings";
 
 interface GuideRow {
   readonly action: string;
@@ -20,7 +27,7 @@ const SPECIAL_LABELS = new Map([
 ]);
 
 export function keyLabel(code: string): string {
-  return SPECIAL_LABELS.get(code) ?? code.replace(/^Key/, "");
+  return SPECIAL_LABELS.get(code) ?? code.replace(/^(Key|Digit)/, "");
 }
 
 function joinKeys(codes: readonly string[]): string {
@@ -75,6 +82,13 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
       { action: "Zoom", keys: "Mouse wheel" },
       { action: "Rotate", keys: rotateKeys() },
       { action: "Minimap", keys: "Left click to centre the view" },
+    ],
+  },
+  {
+    title: "Game speed",
+    rows: [
+      { action: "Pause or resume", keys: keyLabel(PAUSE_KEY) },
+      { action: "Normal or double speed", keys: joinKeys([NORMAL_SPEED_KEY, FAST_SPEED_KEY]) },
     ],
   },
   {
