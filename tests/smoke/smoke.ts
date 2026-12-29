@@ -146,9 +146,9 @@ async function inspect(holder: PageHolder, url: string): Promise<string[]> {
     );
     problems.push(...(await placementProblems(page)));
     problems.push(...(await selectionProblems(page)));
+    problems.push(...(await slabProblems(page)));
     problems.push(...(await orderKeyProblems(page)));
     problems.push(...(await rallyProblemsOf(page)));
-    problems.push(...(await slabProblems(page)));
     problems.push(...(await cameraProblems(page)));
     problems.push(...(await layoutProblems(page)));
     problems.push(...(await helpProblems(page)));

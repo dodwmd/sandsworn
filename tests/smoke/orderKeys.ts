@@ -1,12 +1,14 @@
 import { writeFileSync } from "node:fs";
 import type { Cdp } from "./cdp.ts";
-import { commandAfter, recordWire, sameIds, sentCommands, type Command } from "./commandWire.ts";
-import { evaluate, sleep } from "./page.ts";
+import { commandAfter, recordWire, sentCommands, type Command } from "./commandWire.ts";
+import { evaluate, sendControl, sleep } from "./page.ts";
 import { click, drag, type Point } from "./screenScan.ts";
+import { pauseSim } from "./workerProbe.ts";
 
 const FROM = { x: 0.03, y: 0.08 };
 const TO = { x: 0.78, y: 0.72 };
 const EMPTY_GROUND = { x: 0.78, y: 0.75 };
+const ATTACK_TARGET = { x: 0.5, y: 0.62 };
 const WIRE_WAIT_MS = 3000;
 const SETTLE_MS = 400;
 const READ_PANEL = `(() => {
@@ -63,15 +65,18 @@ async function holdProblems(page: Cdp): Promise<{ problems: string[]; held: numb
 function attackMoveWire(order: Command | undefined, held: number[]): string[] {
   if (!order) return ["F then a left click sent no attackMove"];
   const cellOk = Number.isInteger(order.x) && Number.isInteger(order.y);
-  const same = sameIds(order.unitIds ?? [], held);
-  return cellOk && same ? [] : ["the attackMove did not name the selected units and a map cell"];
+  const ids = order.unitIds ?? [];
+  const same = ids.length > 0 && ids.every((id) => held.includes(id));
+  return cellOk && same
+    ? []
+    : ["the attackMove did not name only own units from the selection and a map cell"];
 }
 
 async function attackMoveProblems(page: Cdp, held: number[]): Promise<string[]> {
   const seen = (await sentCommands(page)).length;
   await press(page, KEYS.attackMove);
   const armedCursor = await evaluate(page, 'document.querySelector("canvas")?.style.cursor');
-  await clickGround(page);
+  await click(page, await viewportPoint(page, ATTACK_TARGET), "left");
   const problems = attackMoveWire(await commandAfter(page, seen, "attackMove", WIRE_WAIT_MS), held);
   if (armedCursor !== "crosshair") problems.push("F did not show the attack-move crosshair");
   const after = (await sentCommands(page)).length;
@@ -96,11 +101,13 @@ async function idleKeyProblems(page: Cdp): Promise<string[]> {
 }
 
 export async function orderKeyProblems(page: Cdp): Promise<string[]> {
+  await sendControl(page, { type: "control", action: "resume" });
   await recordWire(page);
   await selectEveryone(page);
   const hold = await holdProblems(page);
   const idle = await idleKeyProblems(page);
   await selectEveryone(page);
   const attack = await attackMoveProblems(page, hold.held);
+  await pauseSim(page);
   return [...hold.problems, ...idle, ...attack];
 }
