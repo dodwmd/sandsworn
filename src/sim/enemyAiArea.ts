@@ -1,34 +1,7 @@
 import { HIDDEN } from "../shared/fogState";
-import { EntityKind } from "./defs";
-import { entityFootprint, footprintTiles } from "./footprints";
+import { neighbours, structureTiles } from "./structureGrid";
 import { occupiedTiles } from "./occupancy";
 import type { AiView } from "./enemyAiView";
-
-export function structureTiles(
-  { world, defs }: AiView,
-  isWanted: (owner: number) => boolean,
-): number[] {
-  const { store, grid } = world;
-  return [...store.alive()]
-    .filter((id) => store.kind[id] === EntityKind.structure && isWanted(store.owner[id]))
-    .flatMap((id) =>
-      footprintTiles(grid, store, id, entityFootprint(defs, store, id)).map((tile) =>
-        grid.idx(tile.x, tile.y),
-      ),
-    );
-}
-
-export function neighbours(view: AiView, index: number): number[] {
-  const { grid } = view.world;
-  const x = index % grid.width;
-  const y = Math.floor(index / grid.width);
-  return [
-    [x - 1, y],
-    [x + 1, y],
-    [x, y - 1],
-    [x, y + 1],
-  ].flatMap(([nx, ny]) => (grid.inBounds(nx, ny) ? [grid.idx(nx, ny)] : []));
-}
 
 function isUsable(view: AiView, player: number, index: number): boolean {
   const { grid } = view.world;

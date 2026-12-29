@@ -1,29 +1,9 @@
 import type { RejectReason } from "./commands";
-import { Clearance } from "./enemyAiClearance";
-import type { AiView } from "./enemyAiView";
+import { DockRing } from "./dockRing";
 import type { ProductionContext } from "./production-context";
 import { STRUCTURE_QUEUE } from "./production-state";
 import { trySpawnStructure } from "./structureSpawn";
 import type { Player } from "./world";
-
-type StructureEntry = NonNullable<ReturnType<ProductionContext["defs"]["structure"]>>;
-
-function keepsRefineryDocksOpen(
-  ctx: ProductionContext,
-  player: Player,
-  entry: StructureEntry,
-  tile: { x: number; y: number },
-): boolean {
-  const view: AiView = {
-    world: ctx.world,
-    defs: ctx.defs,
-    fog: undefined,
-    glintFields: [],
-    candidates: [],
-  };
-  const space = new Clearance(view, player.id).spaceFor(entry.def.id, entry.def.footprint);
-  return space.accepts(tile);
-}
 
 export function placeStructure(
   ctx: ProductionContext,
@@ -42,7 +22,9 @@ export function placeStructure(
       item.ready,
   );
   if (position < 0) return "notReady";
-  if (!keepsRefineryDocksOpen(ctx, player, entry, tile)) return "invalidTile";
+  if (!new DockRing(ctx, player.id).keepsDocksOpen(structureId, tile, entry.def.footprint)) {
+    return "blocksRefineryDock";
+  }
   const spawn = { entry, tile, owner: player.id, hp: items[position].hp };
   if (!trySpawnStructure(ctx.world, ctx.defs, spawn).ok) return "invalidTile";
   items.splice(position, 1);

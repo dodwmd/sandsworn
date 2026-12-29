@@ -42,6 +42,22 @@ function leaveOnlyTheWestGap(sim: Sim): void {
   }
 }
 
+function fillTiles(sim: Sim, tiles: readonly { x: number; y: number }[]): void {
+  for (const { x, y } of tiles) spawnShipped(sim, defs, "emplacement", { owner: PLAYER, x, y });
+}
+
+function ringAround(origin: { x: number; y: number }, size: { w: number; h: number }) {
+  const tiles: { x: number; y: number }[] = [];
+  for (let y = origin.y - 1; y < origin.y + size.h + 1; y++) {
+    for (let x = origin.x - 1; x < origin.x + size.w + 1; x++) {
+      const inside =
+        x >= origin.x && x < origin.x + size.w && y >= origin.y && y < origin.y + size.h;
+      if (!inside) tiles.push({ x, y });
+    }
+  }
+  return tiles;
+}
+
 function isPlantReady(sim: Sim): boolean {
   const plant = defs.structure("power")?.index;
   return sim.world.production.items.some((item) => item.index === plant && item.ready);
@@ -62,12 +78,35 @@ describe("a player's structure may not seal its own refinery", () => {
   it("rejects a structure that closes the last way out of the dock ring", () => {
     const sim = newGame();
     leaveOnlyTheWestGap(sim);
-    expect(rejections(placePlant(sim, SEAL_AT))).toEqual(["invalidTile"]);
+    expect(rejections(placePlant(sim, SEAL_AT))).toEqual(["blocksRefineryDock"]);
   });
 
   it("accepts the same structure on open ground away from the dock ring", () => {
     const sim = newGame();
     leaveOnlyTheWestGap(sim);
+    expect(rejections(placePlant(sim, OPEN_GROUND_AT))).toEqual([]);
+  });
+
+  it("names the reason when the structure is not ready yet, not the dock ring", () => {
+    const sim = newGame();
+    leaveOnlyTheWestGap(sim);
+    sim.submit(
+      { type: "placeStructure", player: PLAYER, structureId: "power", ...SEAL_AT },
+      PLAYER,
+    );
+    expect(rejections(sim.step())).toEqual(["notReady"]);
+  });
+
+  it("accepts a structure that is not a refinery in a pocket with no way out", () => {
+    const sim = newGame();
+    const pocket = { x: 16, y: 76 };
+    fillTiles(sim, ringAround(pocket, { w: 2, h: 2 }));
+    expect(rejections(placePlant(sim, pocket))).toEqual([]);
+  });
+
+  it("does not stop the player building once the refinery ring is already shut", () => {
+    const sim = newGame();
+    fillTiles(sim, ringAround({ x: 11, y: 80 }, { w: 3, h: 2 }));
     expect(rejections(placePlant(sim, OPEN_GROUND_AT))).toEqual([]);
   });
 

@@ -9,6 +9,7 @@ const REASON_TEXT: Readonly<Record<RejectReason, string>> = {
   wrongOwner: "That is not yours",
   invalidTarget: "Invalid target",
   invalidTile: "Invalid tile",
+  blocksRefineryDock: "Leave the refinery a way out for harvesters",
   unknownCommand: "Unknown command",
   malformedCommand: "Malformed command",
   unknownDefinition: "Unknown item",

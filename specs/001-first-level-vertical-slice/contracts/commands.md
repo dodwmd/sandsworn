@@ -23,7 +23,7 @@ Invalid commands, including unknown types and malformed payloads, are rejected w
 `invalidTarget`, `invalidTile`, `unknownCommand`, `malformedCommand`, and from the production
 systems `unknownDefinition`, `notAllowed` (not on the faction roster, or `factionOnly` of another
 house), `requirementsUnmet`, `notEnoughSupplies` (supplies minus what already queued items of the player still owe are below the full cost when queueing),
-`queueFull`, `notProducer`, `notReady` and `unknownItem`, and from the lifter system `overCapacity` and `notCarrying`, and from the replacement-harvester courier guard `courierDuty` (any command naming a lifter that is flying a replacement harvester in or out). `tooManyCommands` is reported by the
+`queueFull`, `notProducer`, `notReady` and `unknownItem`, and `blocksRefineryDock` (a `placeStructure` that would leave a refinery's dock ring without a free way out; a ring already shut in is exempt), and from the lifter system `overCapacity` and `notCarrying`, and from the replacement-harvester courier guard `courierDuty` (any command naming a lifter that is flying a replacement harvester in or out). `tooManyCommands` is reported by the
 sim itself: at most 1024 commands wait for the next tick; later ones are dropped and each
 player that overflowed gets one `commandRejected{reason:'tooManyCommands'}` after the kept commands
 on the next step.
