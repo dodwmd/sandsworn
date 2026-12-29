@@ -11,6 +11,8 @@ export interface WyrmParams {
   readonly devourRange: number;
   readonly roamRadius: number;
   readonly devourCooldown: number;
+  readonly submergeTicks: number;
+  readonly respawnMinPlayerDistance: number;
 }
 
 interface WyrmEntry {
@@ -29,6 +31,8 @@ interface WyrmDefSource {
     readonly devourRange: number;
     readonly roamRadius: number;
     readonly devourCooldown: number;
+    readonly submergeTicks: number;
+    readonly respawnMinPlayerDistance: number;
   };
 }
 
@@ -50,6 +54,8 @@ function paramsOf(wyrm: NonNullable<WyrmDefSource["wyrm"]>): WyrmParams {
     devourRange: toFixed(wyrm.devourRange),
     roamRadius: toTiles(wyrm.roamRadius),
     devourCooldown: wyrm.devourCooldown,
+    submergeTicks: wyrm.submergeTicks,
+    respawnMinPlayerDistance: wyrm.respawnMinPlayerDistance,
   };
 }
 
@@ -78,6 +84,12 @@ function entryAt(table: WyrmTable, def: number): WyrmEntry {
 
 export function wyrmParamsOf(table: WyrmTable, def: number): WyrmParams | null {
   return entryAt(table, def).params;
+}
+
+export function requireWyrmParams(table: WyrmTable, def: number): WyrmParams {
+  const params = wyrmParamsOf(table, def);
+  if (params === null) throw new RangeError(`def ${String(def)} is not a wyrm`);
+  return params;
 }
 
 export function isPreyDef(table: WyrmTable, def: number): boolean {

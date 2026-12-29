@@ -17,7 +17,9 @@
  * - damage multipliers: integer per-mille per damage type and armour class (damageMultipliers.json)
  * - modifiers:          integer per-mille (1100 = 110%, 1000 = 100%)
  * - wyrm.* (unit def):  ranges and radius in thousandths of a tile, speeds in thousandths of a tile per tick,
- *                       devourCooldown in ticks between two devours by one wyrm
+ *                       devourCooldown in ticks a wyrm waits after resurfacing before it devours again,
+ *                       submergeTicks in ticks a wyrm stays submerged after a devour,
+ *                       respawnMinPlayerDistance in whole tiles (Chebyshev) from every player structure
  * - wyrms.params:       warningRange (required) in thousandths of a tile, 1000 to 100000
  * - cost, hp, damage, power: whole numbers
  */
@@ -43,6 +45,7 @@ import {
   MAX_WARNING_RANGE,
   MAX_WYRM_DEVOUR_COOLDOWN,
   MAX_WYRM_DEVOUR_RANGE,
+  MAX_WYRM_SUBMERGE_TICKS,
   MAX_WYRM_HUNT_RANGE,
   MAX_WYRM_ROAM_RADIUS,
   MAX_WYRM_SPEED,
@@ -163,6 +166,8 @@ const WyrmBehaviorSchema = z.strictObject({
   devourRange: count.max(MAX_WYRM_DEVOUR_RANGE),
   roamRadius: signedInt.min(MIN_WYRM_ROAM_RADIUS).max(MAX_WYRM_ROAM_RADIUS),
   devourCooldown: positive.max(MAX_WYRM_DEVOUR_COOLDOWN),
+  submergeTicks: positive.max(MAX_WYRM_SUBMERGE_TICKS),
+  respawnMinPlayerDistance: count.max(MAX_MAP_SIDE),
 });
 
 const UnitObjectSchema = z.strictObject({

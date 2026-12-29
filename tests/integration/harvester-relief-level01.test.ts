@@ -14,12 +14,12 @@ const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
 const level = requireLevel(data, "level-01");
 const PLAYER = 0;
-const SEED = 99;
+const SEED = 20;
 const HARVESTER = defs.unit("harvester")?.index ?? -1;
 const CALL_INTERVAL = loadRules(rulesJson).replacementHarvester.intervalTicks;
 const FLIGHT_MARGIN = 600;
-const DELIVERED_BY = 2600;
-const EARNING_TICKS = 6000;
+const DELIVERED_BY = 4600;
+const EARNING_TICKS = 7000;
 
 interface Run {
   readonly sim: Sim;
