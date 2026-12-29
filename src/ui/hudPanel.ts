@@ -2,6 +2,7 @@ import { element, setHidden, setText, type Dispose } from "./dom";
 import { syncKeyedRows, type RowSpec } from "./keyedRows";
 import { percentText } from "./percent";
 import { showPower } from "./powerReadout";
+import { attachScrollCue } from "./scrollCue";
 
 export interface HudQueueView {
   readonly id: number;
@@ -76,6 +77,7 @@ export function mountHudPanel(root: HTMLElement, onCancel: (id: number) => void)
   const spec = queueRows(onCancel);
   panel.append(glint, available, power, queue, notice);
   root.append(panel);
+  const cue = attachScrollCue(queue);
   return {
     update(view) {
       setHidden(panel, false);
@@ -84,12 +86,14 @@ export function mountHudPanel(root: HTMLElement, onCancel: (id: number) => void)
       showPower(power, view);
       syncKeyedRows(queue, rows, view.queue, spec);
       setHidden(queue, view.queue.length === 0);
+      cue.refresh();
     },
     notify(message) {
       setText(notice, message);
       setHidden(notice, message === "");
     },
     dispose() {
+      cue.dispose();
       panel.remove();
     },
   };

@@ -3,6 +3,7 @@ import { element, type Dispose } from "../ui/dom";
 import { mountHudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu } from "../ui/productionMenu";
+import { createPendingStructures, type PendingStructures } from "./pendingStructures";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
 import { createRejectNotice, wasRejected } from "./rejectNotice";
@@ -35,6 +36,7 @@ function toView(hud: HudRecord, context: ProductionContext): HudView {
 
 function pickStructure(
   context: BattleHudContext,
+  pending: PendingStructures,
   hud: HudRecord | undefined,
   structureId: string,
 ): void {
@@ -47,7 +49,9 @@ function pickStructure(
     context.placement.enterStructure(structureId, footprint);
     return;
   }
-  context.submit([{ type: "queueStructure", player: LOCAL_PLAYER, structureId }]);
+  if (pending.claim(structureId, hud)) {
+    context.submit([{ type: "queueStructure", player: LOCAL_PLAYER, structureId }]);
+  }
 }
 
 function placementIsStale(context: BattleHudContext, snapshot: SnapshotMessage): boolean {
@@ -83,6 +87,7 @@ export function mountBattleHud(
 ): Dispose {
   let latest: SnapshotMessage | undefined;
   const notice = createRejectNotice(LOCAL_PLAYER);
+  const pending = createPendingStructures(context);
   const column = element("div", "ui-side");
   root.append(column);
   const panel = mountHudPanel(column, (itemId) => {
@@ -95,8 +100,8 @@ export function mountBattleHud(
   });
   const structures = mountProductionMenu(
     column,
-    (structureId) => {
-      pickStructure(context, latest?.hud, structureId);
+    (structureId, clickDetail) => {
+      if (clickDetail <= 1) pickStructure(context, pending, latest?.hud, structureId);
     },
     "Structures",
     "ui-structures",
@@ -106,6 +111,7 @@ export function mountBattleHud(
   };
   const unsubscribeSnapshot = source.onSnapshot((snapshot) => {
     latest = snapshot;
+    pending.observe(snapshot);
     keepPlacementHonest(context, snapshot);
     menu.update(productionItems(context, snapshot.hud, snapshot));
     structures.update([

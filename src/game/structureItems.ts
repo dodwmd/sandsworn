@@ -108,3 +108,12 @@ export function structureFootprint(
 ): StructureDef["footprint"] | undefined {
   return context.defs.structure(structureId)?.def.footprint;
 }
+
+export function queuedStructureCount(
+  context: ProductionContext,
+  hud: HudRecord,
+  structureId: string,
+): number {
+  const structure = context.defs.structure(structureId)?.def;
+  return structure === undefined ? 0 : queuedCopies(context, hud, structure).length;
+}
