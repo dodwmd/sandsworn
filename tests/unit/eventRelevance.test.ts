@@ -78,11 +78,14 @@ describe("wyrmWarning", () => {
   });
 });
 
-describe.each(["unitLifted", "unitDropped", "buildComplete"] as const)("%s", (type) => {
+const ENTITY_EVENTS = ["unitLifted", "unitDropped", "buildComplete", "harvesterDelivered"] as const;
+
+describe.each(ENTITY_EVENTS)("%s", (type) => {
   const event = {
     unitLifted: { type, id: 5, lifterId: 6 },
     unitDropped: { type, id: 5, x: 1, y: 1 },
     buildComplete: { type, id: 5 },
+    harvesterDelivered: { type, id: 5, x: 1, y: 1 },
   }[type] as SimEvent;
 
   it("reaches a player who sees the entity", () => {

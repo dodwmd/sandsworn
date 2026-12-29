@@ -160,7 +160,28 @@ describe("combat kills", () => {
     const events = rig.run(1);
     expect(rig.sim.world.store.isAlive(enemy)).toBe(false);
     expect(eventsOf(events, "unitDied")).toEqual([
-      expect.objectContaining({ type: "unitDied", id: enemy, owner: 1, x: 6, y: 6 }),
+      { type: "unitDied", id: enemy, owner: 1, x: 6, y: 6 },
+    ]);
+  });
+
+  it("reports the tile a unit died on, where x and y differ", () => {
+    const rig = combatRig();
+    rig.spawn("infantry", 0, 4, 5);
+    const enemy = rig.spawn("infantry", 1, 6, 5);
+    rig.sim.world.store.hp[enemy] = 7;
+    expect(eventsOf(rig.run(1), "unitDied")).toEqual([
+      { type: "unitDied", id: enemy, owner: 1, x: 6, y: 5 },
+    ]);
+  });
+
+  it("reports the owner, anchor tile and footprint of a destroyed structure", () => {
+    const rig = combatRig();
+    rig.spawn("infantry", 0, 6, 11);
+    const refinery = rig.spawn("refinery", 1, 10, 11);
+    rig.spawn("barracks", 1, 20, 20);
+    rig.sim.world.store.hp[refinery] = 1;
+    expect(eventsOf(rig.run(1), "structureDestroyed")).toEqual([
+      { type: "structureDestroyed", id: refinery, owner: 1, x: 10, y: 11, w: 3, h: 2 },
     ]);
   });
 
@@ -182,7 +203,7 @@ describe("combat kills", () => {
     rig.sim.world.store.hp[yard] = 1;
     const events = rig.run(1);
     expect(eventsOf(events, "structureDestroyed")).toEqual([
-      expect.objectContaining({ type: "structureDestroyed", id: yard, owner: 1 }),
+      { type: "structureDestroyed", id: yard, owner: 1, x: 10, y: 10, w: 3, h: 3 },
     ]);
     expect(eventsOf(events, "unitDied")).toEqual([]);
   });
@@ -195,8 +216,8 @@ describe("combat kills", () => {
     rig.sim.world.store.hp[second] = 7;
     const events = rig.run(1);
     expect(eventsOf(events, "unitDied")).toEqual([
-      expect.objectContaining({ type: "unitDied", id: first, owner: 0 }),
-      expect.objectContaining({ type: "unitDied", id: second, owner: 1 }),
+      { type: "unitDied", id: first, owner: 0, x: 4, y: 6 },
+      { type: "unitDied", id: second, owner: 1, x: 6, y: 6 },
     ]);
   });
 
@@ -216,7 +237,7 @@ describe("combat kills", () => {
     const enemy = rig.spawn("infantry", 1, 14, 5);
     const events = rig.run(1);
     expect(eventsOf(events, "unitDied")).toEqual([
-      expect.objectContaining({ type: "unitDied", id: enemy, owner: 1 }),
+      { type: "unitDied", id: enemy, owner: 1, x: 14, y: 5 },
     ]);
   });
 });

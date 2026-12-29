@@ -46,7 +46,7 @@ Snapshots are transferred each tick; the renderer interpolates the last two. Hea
 | `wyrmWarning` | P owns the threatened asset (`owner`); `x`,`y` stay only if that tile is visible to P, otherwise only `assetId` and `owner` are sent (a proximity alert: the wyrm is within warning range of that asset, until radar #219 exists) |
 | `unitDied`, `unitDevoured` | P is the `owner`, or the tile `x`,`y` is visible to P |
 | `structureDestroyed` | P is the `owner`, or any tile of the footprint (`x`,`y`, `w`,`h`) is visible to P, as for the entity list |
-| `unitLifted`, `unitDropped`, `buildComplete` | the entity `id` is in P's visible entities (own entities always are) |
+| `unitLifted`, `unitDropped`, `buildComplete`, `harvesterDelivered` | the entity `id` is in P's visible entities (own entities always are) |
 | `structureReady` | `player` is P |
 | `commandRejected` | `player` is P |
 | `victory`, `defeat` | always (global; the client keeps only its own player's) |

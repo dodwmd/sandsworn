@@ -1,6 +1,7 @@
 import type { Command, RejectReason } from "./commands";
 import { dockChoice, touchesFootprint, type DockContext } from "./economyDock";
-import { REACH, nearestRefinery, refineryAt, tileOf, type RefineryTarget } from "./economySearch";
+import { tileOf } from "./entityTile";
+import { REACH, nearestRefinery, refineryAt, type RefineryTarget } from "./economySearch";
 import { harvesterSpecAt, type EconomyTables, type HarvesterSpec } from "./economyTables";
 import type { GroundView } from "./fliers";
 import { footprintAt } from "./footprints";

@@ -22,9 +22,26 @@ describe("wyrm warning", () => {
     const { sim } = huntingRig();
     const prey = spawnPrey(sim, 3, 8);
     expect(warnings(sim.step())).toEqual([
-      expect.objectContaining({ type: "wyrmWarning", owner: 0, assetId: prey, x: 3, y: 6 }),
+      { type: "wyrmWarning", owner: 0, assetId: prey, x: 3, y: 6 },
     ]);
     expect(warnings(sim.step())).toEqual([]);
+  });
+
+  it("names the seat that owns the threatened asset, whichever seat it is", () => {
+    const { sim } = huntingRig();
+    sim.world.players.push({
+      id: 1,
+      factionId: "b",
+      supplies: 0,
+      powerProduced: 0,
+      powerUsed: 0,
+      isAI: false,
+    });
+    const prey = spawnPrey(sim, 3, 8);
+    sim.world.store.owner[prey] = 1;
+    expect(warnings(sim.step())).toEqual([
+      { type: "wyrmWarning", owner: 1, assetId: prey, x: 3, y: 6 },
+    ]);
   });
 
   it("counts a player structure as an asset", () => {

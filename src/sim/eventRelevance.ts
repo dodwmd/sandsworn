@@ -1,3 +1,4 @@
+import { anyTileIn } from "./footprintTiles";
 import type { SimEvent } from "./world";
 
 export interface EventLens {
@@ -29,22 +30,10 @@ function toOwnPlayer(
 }
 
 function aboutVisibleEntity(
-  event: EventOf<"unitLifted" | "unitDropped" | "buildComplete">,
+  event: EventOf<"unitLifted" | "unitDropped" | "buildComplete" | "harvesterDelivered">,
   lens: EventLens,
 ): SimEvent | undefined {
   return lens.entityVisible(event.id) ? event : undefined;
-}
-
-function anyTileSeen(
-  lens: EventLens,
-  { x, y, w, h }: { x: number; y: number; w: number; h: number },
-): boolean {
-  for (let dy = 0; dy < h; dy++) {
-    for (let dx = 0; dx < w; dx++) {
-      if (lens.tileVisible(x + dx, y + dy)) return true;
-    }
-  }
-  return false;
 }
 
 function unitDeathSeen(
@@ -59,7 +48,7 @@ function structureDeathSeen(
   event: EventOf<"structureDestroyed">,
   lens: EventLens,
 ): SimEvent | undefined {
-  return event.owner === lens.player || anyTileSeen(lens, event) ? event : undefined;
+  return event.owner === lens.player || anyTileIn(event, lens.tileVisible) ? event : undefined;
 }
 
 function warningWithoutHiddenWyrm(
@@ -79,6 +68,7 @@ const RULES: Rules = {
   unitLifted: aboutVisibleEntity,
   unitDropped: aboutVisibleEntity,
   buildComplete: aboutVisibleEntity,
+  harvesterDelivered: aboutVisibleEntity,
   structureReady: toOwnPlayer,
   victory: everyone,
   defeat: everyone,

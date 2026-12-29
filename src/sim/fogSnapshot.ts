@@ -1,4 +1,5 @@
 import { toInt } from "./fixed";
+import { anyTileIn } from "./footprintTiles";
 import type { Fog } from "./fog";
 import type { Footprint } from "./footprints";
 import type { World } from "./world";
@@ -11,12 +12,7 @@ interface Anchor {
 export type FootprintOf = (id: number) => Footprint;
 
 function anyTileVisible(fog: Fog, player: number, anchor: Anchor, size: Footprint): boolean {
-  for (let dy = 0; dy < size.h; dy++) {
-    for (let dx = 0; dx < size.w; dx++) {
-      if (fog.isVisible(player, anchor.x + dx, anchor.y + dy)) return true;
-    }
-  }
-  return false;
+  return anyTileIn({ ...anchor, ...size }, (x, y) => fog.isVisible(player, x, y));
 }
 
 export function visibleEntityIds(

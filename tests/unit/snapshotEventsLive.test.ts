@@ -78,17 +78,19 @@ describe("snapshot events from a real game", () => {
     }
   });
 
-  it("sends a produced unit's ready event to its owner", () => {
-    const raw = rawOf(run, "buildComplete").filter((event) => "id" in event);
-    expect(raw.length).toBeGreaterThan(0);
-    const delivered = deliveredTo(run, 0, "buildComplete");
-    const ownerOf = (event: SimEvent, entry: Tick): number | undefined =>
-      "id" in event ? entry.unitOwners.get(event.id) : undefined;
-    const own = run.flatMap((entry) =>
-      entry.raw.filter((event) => event.type === "buildComplete" && ownerOf(event, entry) === 0),
-    );
-    expect(own.length).toBeGreaterThan(0);
-    expect(delivered).toEqual(expect.arrayContaining(own));
+  it("sends a produced unit's ready event to the players who own or see the unit", () => {
+    expect(rawOf(run, "buildComplete").length).toBeGreaterThan(0);
+    for (const player of PLAYERS) {
+      const expected = run.flatMap((entry) =>
+        entry.raw.filter(
+          (event) =>
+            event.type === "buildComplete" &&
+            (entry.unitOwners.get(event.id) === player ||
+              entry.received[player].entities.id.includes(event.id)),
+        ),
+      );
+      expect(deliveredTo(run, player, "buildComplete")).toEqual(expected);
+    }
   });
 
   it("builds the same world with and without snapshots", () => {
@@ -143,5 +145,63 @@ describe("deaths and warnings from a real game", () => {
     expect(deliveredTo(run, 0, "wyrmWarning")).toEqual([
       { type: "wyrmWarning", assetId: asset, owner: 0 },
     ]);
+  });
+});
+
+const SIGHT_INFANTRY = 5;
+const WATCH_POST = { x: 65, y: 8 };
+
+function trooper(sim: Sim, at: { owner: number; x: number; y: number }, hp: number): number {
+  const id = spawnShipped(sim, defs, "infantry", at);
+  sim.world.store.hp[id] = hp;
+  return id;
+}
+
+describe("kills and structures seen from a real game", () => {
+  it("delivers a plain kill to both seats with the tile it happened on", () => {
+    const sim = newGame();
+    trooper(sim, { owner: 0, ...WATCH_POST }, 80);
+    const victim = trooper(sim, { owner: 1, x: WATCH_POST.x + 2, y: WATCH_POST.y - 1 }, 1);
+    const run = play(sim, 3, true);
+    const killed = {
+      type: "unitDied",
+      id: victim,
+      owner: 1,
+      x: WATCH_POST.x + 2,
+      y: WATCH_POST.y - 1,
+    };
+    for (const player of PLAYERS) expect(deliveredTo(run, player, "unitDied")).toEqual([killed]);
+  });
+
+  it("tells the seeing player of a structure death seen only through a non-anchor tile", () => {
+    const sim = newGame();
+    trooper(sim, { owner: 0, ...WATCH_POST }, 80);
+    const anchor = { x: WATCH_POST.x - SIGHT_INFANTRY - 1, y: WATCH_POST.y };
+    const refinery = spawnShipped(sim, defs, "refinery", { owner: 1, ...anchor });
+    sim.world.store.hp[refinery] = 1;
+    const run = play(sim, 3, true);
+    const destroyed = { type: "structureDestroyed", id: refinery, owner: 1, ...anchor, w: 3, h: 2 };
+    const seen = (dx: number): boolean =>
+      isVisibleTo(run[0].received[0], sim.world.grid.width, anchor.x + dx, anchor.y);
+    expect([seen(0), seen(1), seen(2)]).toEqual([false, true, true]);
+    expect(rawOf(run, "structureDestroyed")).toEqual([destroyed]);
+    expect(deliveredTo(run, 0, "structureDestroyed")).toEqual([destroyed]);
+  });
+
+  it("delivers a lift and a drop to the owner only while the pair is out of the enemy's sight", () => {
+    const sim = newGame();
+    const lifter = spawnShipped(sim, defs, "lifter", { owner: 0, ...FAR_SAND });
+    const tank = spawnShipped(sim, defs, "medium-tank", { owner: 0, ...FAR_SAND });
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    const lifted = play(sim, 20, true);
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: FAR_SAND.x + 3, y: FAR_SAND.y + 2 }, 0);
+    const dropped = play(sim, 40, true);
+    const run = [...lifted, ...dropped];
+    expect(rawOf(run, "unitLifted")).toHaveLength(1);
+    expect(rawOf(run, "unitDropped")).toHaveLength(1);
+    for (const type of ["unitLifted", "unitDropped"] as const) {
+      expect(deliveredTo(run, 0, type)).toEqual(rawOf(run, type));
+      expect(deliveredTo(run, 1, type)).toEqual([]);
+    }
   });
 });

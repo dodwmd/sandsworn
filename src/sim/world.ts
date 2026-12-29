@@ -2,7 +2,7 @@ import { createBattleState, noteStructureOwner, type BattleState } from "./battl
 import type { RejectReason } from "./commands";
 import { EntityKind } from "./defs";
 import { EntityStore } from "./entities";
-import { toInt } from "./fixed";
+import { tileOf } from "./entityTile";
 import { PathStore } from "./pathStore";
 import { createProductionState, type ProductionState } from "./production-state";
 import { Rng } from "./rng";
@@ -20,6 +20,7 @@ export type SimEvent =
   | ({ type: "unitDied"; id: number } & Site)
   | { type: "unitLifted"; id: number; lifterId: number }
   | { type: "unitDropped"; id: number; x: number; y: number }
+  | { type: "harvesterDelivered"; id: number; x: number; y: number }
   | ({ type: "structureDestroyed"; id: number; w: number; h: number } & Site)
   | { type: "buildComplete"; id: number }
   | { type: "structureReady"; itemId: number; player: number }
@@ -106,7 +107,7 @@ export function spawnEntity(world: World, spawn: EntitySpawn): number {
 
 export function siteOf(world: World, id: number): Site {
   const { store } = world;
-  return { owner: store.owner[id], x: toInt(store.x[id]), y: toInt(store.y[id]) };
+  return { owner: store.owner[id], ...tileOf(world, id) };
 }
 
 function destroyCargoOf(world: World, lifter: number): void {

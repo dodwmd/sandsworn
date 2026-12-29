@@ -145,4 +145,13 @@ describe("EntityStore", () => {
     s.free(a);
     expect(s.carriedBy[a]).toBe(-1);
   });
+
+  it("counts free and never-used slots when asked for room for several", () => {
+    const s = new EntityStore(3);
+    expect([s.hasRoom(), s.hasRoom(3), s.hasRoom(4)]).toEqual([true, true, false]);
+    const [first] = [s.alloc(), s.alloc()];
+    expect([s.hasRoom(1), s.hasRoom(2)]).toEqual([true, false]);
+    s.free(first);
+    expect([s.hasRoom(2), s.hasRoom(3)]).toEqual([true, false]);
+  });
 });
