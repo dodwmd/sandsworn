@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { expectGolden, probeHashes } from "../golden/golden";
 import { WyrmState } from "../../src/sim/wyrmMove";
 import { buildGameSim, GAME_TICKS, gameScript, runGame } from "./support/gameReplayScenario";
 
@@ -23,12 +24,6 @@ describe("replay determinism through installGameSystems", () => {
 
   it("matches the pinned golden hashes", () => {
     const { hashes } = runGame(buildGameSim(SEED), gameScript);
-    expect(probe().map((tick) => hashes[tick])).toEqual([
-      "c8e1df4c",
-      "a1c6eb65",
-      "75bf92cd",
-      "6b42bfd2",
-      "7eec052d",
-    ]);
+    expectGolden("game.replay", probeHashes(hashes, probe()));
   });
 });
