@@ -60,11 +60,11 @@ function ringAround(
   return tiles;
 }
 
-function placePlant(sim: Sim, at: { x: number; y: number }): SimEvent[] {
-  sim.submit({ type: "queueStructure", player: PLAYER, structureId: "power" }, PLAYER);
+function placeStructureAt(sim: Sim, id: string, at: { x: number; y: number }): SimEvent[] {
+  sim.submit({ type: "queueStructure", player: PLAYER, structureId: id }, PLAYER);
   sim.step();
   for (const item of sim.world.production.items) item.ready = true;
-  sim.submit({ type: "placeStructure", player: PLAYER, structureId: "power", ...at }, PLAYER);
+  sim.submit({ type: "placeStructure", player: PLAYER, structureId: id, ...at }, PLAYER);
   return sim.step();
 }
 
@@ -76,13 +76,13 @@ describe("a player's structure may not seal its own refinery", () => {
   it("rejects a structure that closes the last way out of the dock ring", () => {
     const sim = newGame();
     leaveOnlyTheWestGap(sim);
-    expect(rejections(placePlant(sim, SEAL_AT))).toEqual(["blocksRefineryDock"]);
+    expect(rejections(placeStructureAt(sim, "power", SEAL_AT))).toEqual(["blocksRefineryDock"]);
   });
 
   it("accepts the same structure on open ground away from the dock ring", () => {
     const sim = newGame();
     leaveOnlyTheWestGap(sim);
-    expect(rejections(placePlant(sim, OPEN_GROUND_AT))).toEqual([]);
+    expect(rejections(placeStructureAt(sim, "power", OPEN_GROUND_AT))).toEqual([]);
   });
 
   it("names the reason when the structure is not ready yet, not the dock ring", () => {
@@ -99,20 +99,40 @@ describe("a player's structure may not seal its own refinery", () => {
     const sim = newGame();
     const pocket = { x: 16, y: 76 };
     fillTiles(sim, ringAround(pocket, { w: 2, h: 2 }));
-    expect(rejections(placePlant(sim, pocket))).toEqual([]);
+    expect(rejections(placeStructureAt(sim, "power", pocket))).toEqual([]);
+  });
+
+  it("refuses a new refinery boxed in by its own ring", () => {
+    const sim = newGame();
+    const site = { x: 15, y: 76 };
+    fillTiles(sim, ringAround(site, { w: 3, h: 2 }));
+    expect(rejections(placeStructureAt(sim, "refinery", site))).toEqual(["blocksRefineryDock"]);
+  });
+
+  it("reports an overlapping or off-map site as an invalid tile, not a blocked dock", () => {
+    const crowded = newGame();
+    leaveOnlyTheWestGap(crowded);
+    fillTiles(crowded, [{ x: GAP_COLUMN, y: 81 }]);
+    const onRing = rejections(placeStructureAt(crowded, "power", { x: 10, y: 79 }));
+    const sim = newGame();
+    const pastEdge = { x: sim.world.grid.width - 1, y: 80 };
+    expect([onRing, rejections(placeStructureAt(sim, "power", pastEdge))]).toEqual([
+      ["invalidTile"],
+      ["invalidTile"],
+    ]);
   });
 
   it("does not stop the player building once the refinery ring is already shut", () => {
     const sim = newGame();
     fillTiles(sim, ringAround({ x: 11, y: 80 }, { w: 3, h: 2 }));
-    expect(rejections(placePlant(sim, OPEN_GROUND_AT))).toEqual([]);
+    expect(rejections(placeStructureAt(sim, "power", OPEN_GROUND_AT))).toEqual([]);
   });
 
   it("keeps the harvesters delivering after the player builds around the refinery", () => {
     const sim = newGame();
     for (let tick = 0; tick < LEAVE_FIELD_TICKS; tick++) sim.step();
     leaveOnlyTheWestGap(sim);
-    placePlant(sim, SEAL_AT);
+    placeStructureAt(sim, "power", SEAL_AT);
     const before = buildHud(sim.world, PLAYER).supplies;
     for (let tick = 0; tick < WATCH_TICKS; tick++) sim.step();
     expect(buildHud(sim.world, PLAYER).supplies).toBeGreaterThan(before);

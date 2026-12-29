@@ -1,8 +1,8 @@
-import type { Point } from "../ai/types";
 import { EntityKind } from "./defs";
 import { surroundings } from "./economyDock";
 import { toInt } from "./fixed";
 import { entityFootprint, type Footprint } from "./footprints";
+import type { Point } from "./pathfinding";
 import { neighbours, structureTiles, type Scene } from "./structureGrid";
 
 interface Dock {
@@ -25,11 +25,9 @@ export function tilesAt(scene: Scene, origin: Point, size: Footprint): number[] 
 
 function ringOf(scene: Scene, { origin, size }: Dock): number[] {
   const { grid } = scene.world;
-  const own = new Set(tilesAt(scene, origin, size));
   return surroundings(origin, size)
     .filter(({ x, y }) => grid.inBounds(x, y))
-    .map(({ x, y }) => grid.idx(x, y))
-    .filter((index) => !own.has(index));
+    .map(({ x, y }) => grid.idx(x, y));
 }
 
 function hasExit(scene: Scene, dock: Dock, isBlocked: IsBlocked): boolean {
