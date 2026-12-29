@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "../../src/data/loader";
+import { frameOnCell } from "../../src/render/cameraMath";
 import { EntityKind } from "../../src/sim/defs";
 import { createBattleHost } from "../../src/game/battleHost";
 import { rawGameContent } from "../../src/data/content";
@@ -52,6 +53,23 @@ describe("createBattleHost", () => {
     expect(root.querySelectorAll(".ui-hud")).toHaveLength(1);
     host.end();
     expect(root.querySelectorAll(".ui-hud")).toHaveLength(0);
+  });
+
+  it("mounts a speed control that pauses and speeds up the sim worker, and removes it on end", () => {
+    const root = document.createElement("div");
+    const { host, workers } = hostWith(vi.fn(), root);
+    host.start("level-01", "meridian");
+    const [transport] = workers.created;
+    const speed = (label: string): HTMLButtonElement | undefined =>
+      [...root.querySelectorAll<HTMLButtonElement>(".ui-speed button")].find(
+        (b) => b.textContent === label,
+      );
+    speed("Pause")?.click();
+    expect(transport.posted.at(-1)).toEqual({ type: "control", action: "pause" });
+    speed("2x")?.click();
+    expect(transport.posted.at(-1)).toEqual({ type: "control", action: "speed", value: 2 });
+    host.end();
+    expect(root.querySelectorAll(".ui-speed")).toHaveLength(0);
   });
 
   it("leaves no hud behind when the worker cannot be initialised", () => {
@@ -148,7 +166,10 @@ describe("createBattleHost", () => {
     const camera = harness.engine.scenes[0].activeCamera;
     const start = data.levels.get("level-01")?.playerStart;
     if (!(camera instanceof ArcRotateCamera) || !start) throw new Error("no camera or start");
-    expect([camera.target.x, camera.target.z]).toEqual([start.x + 0.5, start.y + 0.5]);
+    const level = data.levels.get("level-01");
+    if (!level || !("width" in level.map)) throw new Error("no level map");
+    const framed = frameOnCell({ width: level.map.width, height: level.map.height }, start);
+    expect([camera.target.x, camera.target.z]).toEqual([framed.targetX, framed.targetZ]);
   });
 
   it("rejects an unknown level without a scene or a worker", () => {

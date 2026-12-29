@@ -7,7 +7,9 @@ import {
   applyZoom,
   centerOnCell,
   panByOffset,
+  frameOnCell,
   createCameraState,
+  TILT,
   type PanInput,
   type CameraBounds,
   type CameraState,
@@ -22,7 +24,6 @@ import {
   registerListeners,
 } from "./cameraTrackers";
 
-const TILT = Math.PI / 3;
 const ROTATE_SPEED = Math.PI / 2;
 const WHEEL_ZOOM_STEP = 0.02;
 const DRAG_WORLD_PER_PIXEL_PER_ZOOM = 0.008;
@@ -45,8 +46,12 @@ function syncCamera(rts: RtsCamera): void {
   camera.radius = state.zoom;
 }
 
-export function createRtsCamera(scene: Scene, bounds: CameraBounds): RtsCamera {
-  const state = createCameraState(bounds);
+export function createRtsCamera(
+  scene: Scene,
+  bounds: CameraBounds,
+  focus?: { readonly x: number; readonly y: number },
+): RtsCamera {
+  const state = focus ? frameOnCell(bounds, focus) : createCameraState(bounds);
   const camera = new ArcRotateCamera("rts", 0, TILT, state.zoom, Vector3.Zero(), scene);
   const rts: RtsCamera = { camera, bounds, state };
   syncCamera(rts);
@@ -89,6 +94,14 @@ export function stepCamera(
   syncCamera(rts);
 }
 
+export function frameCamera(
+  rts: RtsCamera,
+  cell: { readonly x: number; readonly y: number },
+): void {
+  rts.state = frameOnCell(rts.bounds, cell);
+  syncCamera(rts);
+}
+
 export function centerCamera(
   rts: RtsCamera,
   cell: { readonly x: number; readonly y: number },
@@ -98,7 +111,7 @@ export function centerCamera(
 }
 
 export function zoomByWheel(rts: RtsCamera, pixels: number): void {
-  rts.state = applyZoom(rts.state, pixels * WHEEL_ZOOM_STEP);
+  rts.state = applyZoom(rts.state, rts.bounds, pixels * WHEEL_ZOOM_STEP);
   syncCamera(rts);
 }
 

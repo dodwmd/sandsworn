@@ -4,8 +4,8 @@ import { MAX_FRAME_SECONDS } from "../../src/render/frameClock";
 import { bindResize, startRenderLoop } from "../../src/render/loop";
 import { createGameScene, type GameScene } from "../../src/render/scene";
 
-const WIDTH = 5;
-const HEIGHT = 3;
+const WIDTH = 64;
+const HEIGHT = 48;
 const engines: NullEngine[] = [];
 
 function fakeClock(times: number[]): () => number {
