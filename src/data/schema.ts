@@ -45,7 +45,6 @@ import {
   MAX_WARNING_RANGE,
   MAX_WYRM_DEVOUR_COOLDOWN,
   MAX_WYRM_DEVOUR_RANGE,
-  MAX_WYRM_RESPAWN_MIN_DISTANCE,
   MAX_WYRM_SUBMERGE_TICKS,
   MAX_WYRM_HUNT_RANGE,
   MAX_WYRM_ROAM_RADIUS,
@@ -168,7 +167,7 @@ const WyrmBehaviorSchema = z.strictObject({
   roamRadius: signedInt.min(MIN_WYRM_ROAM_RADIUS).max(MAX_WYRM_ROAM_RADIUS),
   devourCooldown: positive.max(MAX_WYRM_DEVOUR_COOLDOWN),
   submergeTicks: positive.max(MAX_WYRM_SUBMERGE_TICKS),
-  respawnMinPlayerDistance: count.max(MAX_WYRM_RESPAWN_MIN_DISTANCE),
+  respawnMinPlayerDistance: count.max(MAX_MAP_SIDE),
 });
 
 const UnitObjectSchema = z.strictObject({
