@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { eventsForPlayer, type EventLens, type PlayerEvent } from "../../src/sim/eventRelevance";
 import type { SimEvent } from "../../src/sim/world";
 
-const ME = 0;
-const THEM = 1;
+const ME = 1;
+const THEM = 0;
 const SEEN = { x: 4, y: 7 };
 const HIDDEN = { x: 30, y: 12 };
 

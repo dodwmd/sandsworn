@@ -64,4 +64,41 @@ describe("snapshot events", () => {
     const warning = warningOf(s, s.seenEnemy);
     expect(delivered(s, [warning], 0)).toEqual([warning]);
   });
+
+  it("judges tiles from the viewing seat: each seat sees a tile the other cannot", () => {
+    const s = scene();
+    const nearMine = { type: "unitDied", id: 90, owner: NEUTRAL, x: ORIGIN - 3, y: ROW } as const;
+    const nearEnemy = {
+      type: "unitDied",
+      id: 91,
+      owner: NEUTRAL,
+      x: ORIGIN + FAR,
+      y: ROW,
+    } as const;
+    const events = [nearMine, nearEnemy];
+    expect(delivered(s, events, 0)).toEqual([nearMine]);
+    expect(delivered(s, events, 1)).toEqual([nearEnemy]);
+  });
+
+  it("warns the viewing seat about its own asset, with the tile only where that seat sees it", () => {
+    const s = scene();
+    const { x, y } = siteOf(s.sim.world, s.hiddenEnemy);
+    const seenByEnemy: SimEvent = { type: "wyrmWarning", assetId: s.hiddenEnemy, owner: 1, x, y };
+    const { x: wx, y: wy } = siteOf(s.sim.world, s.wyrm);
+    const hiddenFromEnemy: SimEvent = { ...seenByEnemy, x: wx, y: wy };
+    expect(delivered(s, [seenByEnemy], 1)).toEqual([seenByEnemy]);
+    expect(delivered(s, [hiddenFromEnemy], 1)).toEqual([
+      { type: "wyrmWarning", assetId: s.hiddenEnemy, owner: 1 },
+    ]);
+    expect(delivered(s, [seenByEnemy, hiddenFromEnemy], 0)).toEqual([]);
+  });
+
+  it("delivers a structure's death to its owning seat wherever it stood, whichever seat that is", () => {
+    const s = scene();
+    const lost = { type: "structureDestroyed", id: 92, w: 2, h: 2, x: 50, y: 50 } as const;
+    expect(delivered(s, [{ ...lost, owner: 0 }], 0)).toEqual([{ ...lost, owner: 0 }]);
+    expect(delivered(s, [{ ...lost, owner: 1 }], 1)).toEqual([{ ...lost, owner: 1 }]);
+    expect(delivered(s, [{ ...lost, owner: 1 }], 0)).toEqual([]);
+    expect(delivered(s, [{ ...lost, owner: 0 }], 1)).toEqual([]);
+  });
 });
