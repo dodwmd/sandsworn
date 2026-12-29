@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
@@ -6,6 +7,7 @@ import { createBattleHost, type BattleHost } from "../../src/game/battleHost";
 import type { ClientMessage } from "../../src/game/protocol";
 import { createProjector } from "../../src/render/scenePicking";
 import { EntityKind } from "../../src/sim/defs";
+import { HUD_COVER_SELECTORS } from "../../src/game/hudCover";
 import { LAST_BUILT_KEY } from "../../src/ui/bindings";
 import { press, sizedElement } from "../ui/support/pointerFixture";
 import { stubCanvasContext } from "./support/controlsHooks";
@@ -41,6 +43,10 @@ const START = [unit(1, 48.5, 48.5), unit(2, 50.5, 48.5), unit(3, 48.5, 50.5, HAR
 function deliver(tick: number, rows: Row[]): void {
   transport.deliver(snapshotOfRows(tick, rows));
   harness.frame();
+}
+
+function deliverWithoutFrame(tick: number, rows: Row[], events: object[] = []): void {
+  transport.deliver({ ...snapshotOfRows(tick, rows), events: events as never });
 }
 
 function pixelOf(x: number, z: number): [number, number] {
@@ -123,12 +129,70 @@ describe("selection aids mounted by the host", () => {
     expect(stoppedUnits()).toEqual([[1]]);
   });
 
-  it("leaves out units that are under the side panel", () => {
+  function assignUnitOne(): void {
+    click(48.5, 48.5, 1);
+    press("Digit3", { ctrlKey: true });
+  }
+
+  function recallAndStop(): void {
+    harness.frame();
+    click(50.5, 48.5, 1);
+    press("Digit3", { shiftKey: true });
+    press("KeyX");
+  }
+
+  it("a group does not take in an own unit that reuses a dead member's id between two frames", () => {
+    assignUnitOne();
+    deliverWithoutFrame(2, [START[1], START[2]]);
+    deliverWithoutFrame(3, [unit(1, 48.5, 48.5), START[1], START[2]]);
+    recallAndStop();
+    expect(stoppedUnits()).toEqual([[2]]);
+  });
+
+  it("a group does not take in a unit whose death and id reuse arrive in one snapshot", () => {
+    assignUnitOne();
+    deliverWithoutFrame(2, [...START], [{ type: "unitDied", id: 1, owner: 0, x: 48, y: 48 }]);
+    recallAndStop();
+    expect(stoppedUnits()).toEqual([[2]]);
+  });
+
+  it("a group does not take back an id that an enemy unit now holds", () => {
+    assignUnitOne();
+    deliverWithoutFrame(2, [{ ...unit(1, 48.5, 48.5), owner: ENEMY }, START[1], START[2]]);
+    recallAndStop();
+    expect(stoppedUnits()).toEqual([[2]]);
+  });
+
+  it("the last built key does not select a new unit that reused a dead newest unit's id", () => {
+    deliverWithoutFrame(2, [...START, unit(7, 52.5, 48.5)]);
+    deliverWithoutFrame(3, [...START]);
+    deliverWithoutFrame(4, [...START, { ...unit(7, 52.5, 48.5), owner: ENEMY }]);
+    harness.frame();
+    press(LAST_BUILT_KEY);
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([]);
+  });
+
+  it("tapping a group twice centres the camera between its units", () => {
+    const camera = harness.engine.scenes[0].activeCamera as unknown as { target: { x: number } };
+    click(48.5, 48.5, 1);
+    click(48.5, 48.5, 2);
+    press("Digit3", { ctrlKey: true });
+    camera.target.x = 10;
+    press("Digit3", { shiftKey: true });
+    press("Digit3", { shiftKey: true });
+    harness.frame();
+    expect(camera.target.x).toBeGreaterThan(49);
+    expect(camera.target.x).toBeLessThan(50.5);
+  });
+
+  it.each(HUD_COVER_SELECTORS)("leaves out units under %s", (selector) => {
     deliver(2, [...START, unit(4, 52.5, 48.5)]);
     const [px, py] = pixelOf(52.5, 48.5);
-    const panel = document.body.querySelector(".ui-side");
-    if (!panel) throw new Error("no side panel mounted");
-    panel.getBoundingClientRect = () =>
+    const covering = document.createElement("div");
+    covering.className = selector.slice(1);
+    document.body.append(covering);
+    covering.getBoundingClientRect = () =>
       ({
         left: px + CANVAS_LEFT - 8,
         right: px + CANVAS_LEFT + 8,
@@ -143,38 +207,39 @@ describe("selection aids mounted by the host", () => {
     expect(stoppedUnits()).toEqual([[1, 2]]);
   });
 
-  it("a group does not take in a new own unit that reuses a dead member's id", () => {
-    click(48.5, 48.5, 1);
-    press("Digit3", { ctrlKey: true });
-    deliver(2, [START[1], START[2]]);
-    deliver(3, [unit(1, 48.5, 48.5), START[1], START[2]]);
-    click(50.5, 48.5, 1);
-    press("Digit3", { shiftKey: true });
-    press("KeyX");
-    expect(stoppedUnits()).toEqual([[2]]);
-  });
-
-  it("a group does not take back an id that an enemy unit now holds", () => {
-    click(48.5, 48.5, 1);
-    press("Digit3", { ctrlKey: true });
-    deliver(2, [START[1], START[2]]);
-    deliver(3, [{ ...unit(1, 48.5, 48.5), owner: ENEMY }, START[1], START[2]]);
-    click(50.5, 48.5, 1);
-    press("Digit3", { shiftKey: true });
-    press("KeyX");
-    expect(stoppedUnits()).toEqual([[2]]);
-  });
-
-  it("tapping a group twice centres the camera between its units", () => {
-    const camera = harness.engine.scenes[0].activeCamera as unknown as { target: { x: number } };
+  it("leaves out units past the right and bottom edges of the canvas", () => {
+    deliver(2, [...START, unit(4, 52.5, 48.5), unit(5, 48.5, 52.5)]);
+    const right = pixelOf(52.5, 48.5)[0] - 1;
+    const bottom = pixelOf(48.5, 52.5)[1] - 1;
+    canvas.getBoundingClientRect = () =>
+      ({ left: CANVAS_LEFT, top: CANVAS_TOP, width: right, height: bottom }) as DOMRect;
     click(48.5, 48.5, 1);
     click(48.5, 48.5, 2);
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([[1, 2]]);
+  });
+
+  it("recall, double click and the last built key draw rings and fill the selection panel", () => {
+    const rings = (): number =>
+      (harness.engine.scenes[0].getMeshByName("selection-rings") as Mesh | null)
+        ?.thinInstanceCount ?? 0;
+    const panel = (): string => document.body.querySelector(".ui-selection")?.textContent ?? "";
+    deliver(2, [...START, unit(7, 52.5, 48.5)]);
+    click(48.5, 48.5, 1);
+    click(48.5, 48.5, 2);
+    harness.frame();
+    expect(rings()).toBe(3);
+    expect(panel()).toBe("3 units selected");
     press("Digit3", { ctrlKey: true });
-    camera.target.x = 10;
-    press("Digit3", { shiftKey: true });
+    click(44.5, 44.5, 1);
+    harness.frame();
+    expect(rings()).toBe(0);
     press("Digit3", { shiftKey: true });
     harness.frame();
-    expect(camera.target.x).toBeGreaterThan(49);
-    expect(camera.target.x).toBeLessThan(50.5);
+    expect(rings()).toBe(3);
+    press(LAST_BUILT_KEY);
+    harness.frame();
+    expect(rings()).toBe(1);
+    expect(panel()).toContain("Medium Tank");
   });
 });

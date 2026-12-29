@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScreenPoint } from "../../src/render/picking";
 import type { ClickTarget, SelectedUnit } from "../../src/ui/commands";
+import { SelectionStore } from "../../src/ui/selectionStore";
 import { bindBattleInput, type BattleInput } from "../../src/ui/battleInput";
 import { LAST_BUILT_KEY } from "../../src/ui/bindings";
 import { createCanvas, press } from "./support/pointerFixture";
@@ -36,7 +37,15 @@ const sameType = vi.fn();
 function targetAt({ sx, sy }: { sx: number; sy: number }): ClickTarget | null {
   const hit = points.find((p) => Math.hypot(p.sx - sx, p.sy - sy) <= 5);
   if (!hit) return { kind: "ground", x: Math.floor(sx / 10), y: Math.floor(sy / 10) };
-  return { kind: "entity", x: 0, y: 0, id: hit.id, owner: hit.owner, unitClass: "infantry" };
+  return {
+    kind: "entity",
+    x: 0,
+    y: 0,
+    id: hit.id,
+    owner: hit.owner,
+    unitClass: "infantry",
+    refinery: false,
+  };
 }
 
 beforeEach(() => {
@@ -163,17 +172,17 @@ describe("ids the sim reuses", () => {
 
   it("does not recall a new own unit that took a dead member's id", () => {
     assignThree();
-    input.observe([7, 12]);
-    input.observe([3, 7, 12]);
+    input.observe({ present: [7, 12], died: [] });
+    input.observe({ present: [3, 7, 12], died: [] });
     press("Digit1", { shiftKey: true });
     expect(input.selection()).toEqual([12]);
   });
 
   it("does not recall an enemy unit that took a dead member's id", () => {
     assignThree();
-    input.observe([7, 12]);
+    input.observe({ present: [7, 12], died: [] });
     alive.set(3, unit(3, ENEMY));
-    input.observe([7, 12]);
+    input.observe({ present: [7, 12], died: [] });
     press("Digit1", { shiftKey: true });
     expect(input.selection()).toEqual([12]);
   });
@@ -195,9 +204,16 @@ describe("ids the sim reuses", () => {
     expect(focus).not.toHaveBeenCalled();
   });
 
+  it("does not recall a member whose death and id reuse arrive in one snapshot", () => {
+    assignThree();
+    input.observe({ present: [3, 7, 12], died: [3] });
+    press("Digit1", { shiftKey: true });
+    expect(input.selection()).toEqual([12]);
+  });
+
   it("keeps members that are still present", () => {
     assignThree();
-    input.observe([3, 7, 12]);
+    input.observe({ present: [3, 7, 12], died: [] });
     press("Digit1", { shiftKey: true });
     expect(input.selection()).toEqual([3]);
   });
@@ -225,5 +241,53 @@ describe("disposing", () => {
     press(LAST_BUILT_KEY);
     expect(focus).not.toHaveBeenCalled();
     expect(input.selection()).toEqual([12]);
+  });
+});
+
+describe("with a shared selection store", () => {
+  let store: SelectionStore;
+
+  beforeEach(() => {
+    input.dispose();
+    store = new SelectionStore();
+    input = bindBattleInput({
+      player: PLAYER,
+      canvas,
+      host: document.createElement("div"),
+      unitPoints: () => points,
+      lookup: (id) => alive.get(id),
+      targetAt,
+      submit,
+      selection: store,
+      aids: { sameType, lastBuilt: () => lastBuilt, focus },
+    });
+  });
+
+  it("writes a recalled group into the store", () => {
+    click(130, 80);
+    press("Digit2", { ctrlKey: true });
+    click(300, 40);
+    press("Digit2", { shiftKey: true });
+    expect(store.current).toEqual([3]);
+  });
+
+  it("writes a double click selection into the store", () => {
+    click(130, 80);
+    click(130, 80, 2);
+    expect(store.current).toEqual(SIMILAR);
+  });
+
+  it("writes the last built unit into the store", () => {
+    lastBuilt = 12;
+    press(LAST_BUILT_KEY);
+    expect(store.current).toEqual([12]);
+  });
+
+  it("assigns what the store holds", () => {
+    store.set([12]);
+    press("Digit2", { ctrlKey: true });
+    store.set([]);
+    press("Digit2", { shiftKey: true });
+    expect(store.current).toEqual([12]);
   });
 });

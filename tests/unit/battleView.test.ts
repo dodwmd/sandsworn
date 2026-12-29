@@ -241,13 +241,13 @@ describe("startBattleView", () => {
     expect(harness.engine.scenes[0].getMeshByName("entity-infantry")).toBeNull();
   });
 
-  it("subscribes the feed and the slab view once and unsubscribes both on stop", () => {
+  it("subscribes the feed, the slab view and the unit watch once and unsubscribes all on stop", () => {
     const { stop } = start();
-    expect(listeners.size).toBe(2);
+    expect(listeners.size).toBe(3);
     stop();
     stop();
     expect(listeners.size).toBe(0);
-    expect(unsubscribed).toHaveBeenCalledTimes(2);
+    expect(unsubscribed).toHaveBeenCalledTimes(3);
   });
 
   it("redraws the terrain colours when a slab is placed during play", () => {

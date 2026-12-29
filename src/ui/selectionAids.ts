@@ -3,6 +3,7 @@ import { createControlGroups } from "./controlGroups";
 import type { Dispose } from "./dom";
 import { bindGroupKeys } from "./groupKeys";
 import { bindHotkeys } from "./hotkeys";
+import type { UnitChanges } from "./unitChanges";
 
 export interface SelectionAids {
   sameType(id: number): readonly number[];
@@ -17,7 +18,7 @@ export interface SelectionAccess {
 }
 
 export interface BoundAids {
-  retain(ownUnitIds: readonly number[]): void;
+  observe(changes: UnitChanges): void;
   dispose: Dispose;
 }
 
@@ -47,8 +48,8 @@ export function bindSelectionAids(
   };
   const stopKeys = bindHotkeys(target, new Map([[LAST_BUILT_KEY, lastBuilt]]));
   return {
-    retain: (ids) => {
-      groups.retain(ids);
+    observe: (changes) => {
+      groups.prune(changes);
     },
     dispose() {
       stopGroups();

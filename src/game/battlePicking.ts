@@ -15,6 +15,7 @@ export interface PickingView {
   readonly project: GroundProjector;
   readonly shapeOf: ShapeResolver;
   readonly unitDefOf: UnitDefLookup;
+  readonly isRefinery: (def: number) => boolean;
 }
 
 const CLICK_TOLERANCE_PX = 12;
@@ -53,6 +54,7 @@ export function targetNear(view: PickingView, pixel: PixelPoint): ClickTarget | 
     id,
     owner: ownerFromWire(entities.owner[row]),
     unitClass: view.unitDefOf(entities.def[row], entities.kind[row])?.class,
+    refinery: false,
     x: Math.floor(entities.x[row]),
     y: Math.floor(entities.y[row]),
   };
@@ -69,12 +71,13 @@ function covers(view: PickingView, row: number, cell: Cell): boolean {
 export function structureTargetAt(view: PickingView, cell: Cell): ClickTarget | undefined {
   const row = rowsOfKind(view, EntityKind.structure).find((r) => covers(view, r, cell));
   if (row === undefined) return undefined;
-  const { id, owner } = view.snapshot.entities;
+  const { id, owner, def } = view.snapshot.entities;
   return {
     kind: "entity",
     id: id[row],
     owner: ownerFromWire(owner[row]),
     unitClass: undefined,
+    refinery: view.isRefinery(def[row]),
     x: cell.x,
     y: cell.y,
   };
@@ -93,14 +96,7 @@ export interface ScreenBounds {
 }
 
 export interface Viewport extends ScreenBounds {
-  readonly covered?: ScreenBounds;
-}
-
-export function ownUnitIds(view: PickingView, player: number): number[] {
-  const { id, owner } = view.snapshot.entities;
-  return rowsOfKind(view, EntityKind.unit)
-    .filter((row) => ownerFromWire(owner[row]) === player)
-    .map((row) => id[row]);
+  readonly covered?: readonly ScreenBounds[];
 }
 
 const within = (point: ScreenPoint, bounds: ScreenBounds): boolean =>
@@ -110,7 +106,7 @@ const within = (point: ScreenPoint, bounds: ScreenBounds): boolean =>
   point.sy <= bounds.bottom;
 
 const onScreen = (point: ScreenPoint, viewport: Viewport): boolean =>
-  within(point, viewport) && !(viewport.covered && within(point, viewport.covered));
+  within(point, viewport) && !viewport.covered?.some((area) => within(point, area));
 
 export function sameTypeOnScreen(
   view: PickingView,

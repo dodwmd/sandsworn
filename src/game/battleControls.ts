@@ -11,10 +11,10 @@ import { CONTROL_GUIDE } from "../ui/controlGuide";
 import type { Dispose } from "../ui/dom";
 import { mountHelpOverlay } from "../ui/helpOverlay";
 import type { PlacementMode } from "../ui/placement";
+import type { SelectionStore } from "../ui/selectionStore";
 import {
   groundTargetAt,
   groupCentre,
-  ownUnitIds,
   sameTypeOnScreen,
   selectedUnitById,
   structureTargetAt,
@@ -25,12 +25,17 @@ import {
   type Viewport,
 } from "./battlePicking";
 import { mountBattleMinimap } from "./battleMinimap";
+import type { FrameView } from "./interp";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { LevelTerrain } from "./levelTerrain";
+import { HUD_COVER_SELECTORS } from "./hudCover";
 import { createLastBuilt, type LastBuilt } from "./lastBuilt";
+import { mountSelectionFeedback } from "./selectionFeedback";
 import { createPlacementControl, type PlacementControl } from "./placementControl";
 import type { GameCommand, SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
+import type { SnapshotSource } from "./snapshotFeed";
+import { unitChangesOf } from "./unitChanges";
 import type { UnitDefLookup } from "./unitDefLookup";
 
 interface CommandSink {
@@ -42,6 +47,8 @@ export interface ControlsHooks {
   readonly commands: CommandSink;
   readonly placement: PlacementMode;
   readonly unitDefOf: UnitDefLookup;
+  readonly selection: SelectionStore;
+  readonly isRefinery: (def: number) => boolean;
 }
 
 export interface ControlsDeps extends ControlsHooks {
@@ -50,19 +57,21 @@ export interface ControlsDeps extends ControlsHooks {
   readonly game: GameScene;
   readonly level: LevelTerrain;
   readonly shapeOf: ShapeResolver;
+  readonly snapshots: SnapshotSource;
   latest(): SnapshotMessage | undefined;
+  frame(): FrameView | undefined;
 }
 
 export interface BattleControls {
-  step(): void;
+  step(deltaSeconds: number): void;
   dispose: Dispose;
 }
 
 function viewOf(deps: ControlsDeps): PickingView | undefined {
   const snapshot = deps.latest();
   if (!snapshot) return undefined;
-  const { engine, game, shapeOf, unitDefOf } = deps;
-  return { snapshot, project: createProjector(game.scene, engine), shapeOf, unitDefOf };
+  const { engine, game, shapeOf, unitDefOf, isRefinery } = deps;
+  return { snapshot, project: createProjector(game.scene, engine), shapeOf, unitDefOf, isRefinery };
 }
 
 function targetAt(deps: ControlsDeps, pixel: PixelPoint): ClickTarget | null {
@@ -104,9 +113,16 @@ function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispos
 
 function visibleArea(deps: ControlsDeps): Viewport {
   const canvas = deps.canvas.getBoundingClientRect();
-  const panel = deps.root.querySelector(".ui-side")?.getBoundingClientRect();
-  const covered = panel && panel.width > 0 ? boundsOf(panel, canvas) : undefined;
-  return { left: 0, top: 0, right: canvas.width, bottom: canvas.height, covered };
+  const covering = HUD_COVER_SELECTORS.flatMap((selector) => [
+    ...deps.root.querySelectorAll(selector),
+  ]);
+  return {
+    left: 0,
+    top: 0,
+    right: canvas.width,
+    bottom: canvas.height,
+    covered: covering.map((element) => boundsOf(element.getBoundingClientRect(), canvas)),
+  };
 }
 
 function boundsOf(box: DOMRect, origin: DOMRect): ScreenBounds {
@@ -139,6 +155,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   });
   const placement = mountPlacement(deps);
   const lastBuilt = createLastBuilt();
+  const feedback = mountSelectionFeedback({ ...deps, scene: deps.game.scene });
   const input = bindBattleInput({
     player: LOCAL_PLAYER,
     canvas: deps.canvas,
@@ -158,23 +175,29 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
     placement: placement.control,
     overlayOpen: () => helpIsOpen(deps.root),
     aids: selectionAids(deps, lastBuilt),
+    selection: deps.selection,
+    onOrder: (command) => {
+      feedback.ordered(command);
+    },
   });
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
+  const stopWatch = deps.snapshots.onSnapshot((snapshot) => {
+    const changes = unitChangesOf(snapshot, LOCAL_PLAYER);
+    lastBuilt.observe(changes);
+    input.observe(changes);
+  });
   return {
-    step() {
+    step(deltaSeconds) {
       const snapshot = deps.latest();
       if (snapshot) minimap.update(snapshot);
-      const view = viewOf(deps);
-      const own = view ? ownUnitIds(view, LOCAL_PLAYER) : undefined;
-      if (own) {
-        lastBuilt.observe(own);
-        input.observe(own);
-      }
       placement.control.step();
+      feedback.step(deltaSeconds);
     },
     dispose() {
+      stopWatch();
       stopHelp();
       input.dispose();
+      feedback.dispose();
       placement.dispose();
       minimap.dispose();
     },

@@ -3,18 +3,24 @@ import { element, type Dispose } from "../ui/dom";
 import { mountHudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu } from "../ui/productionMenu";
+import { mountSelectionPanel, type SelectionPanelView } from "../ui/selectionPanel";
+import type { SelectionStore } from "../ui/selectionStore";
 import { createPendingStructures, type PendingStructures } from "./pendingStructures";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
 import { createRejectNotice, wasRejected } from "./rejectNotice";
+import { selectionView } from "./selectionView";
 import { canAffordSlab, SLAB_ITEM_ID, slabItem } from "./slabItem";
 import { readyStructure, structureFootprint, structureItems } from "./structureItems";
 import type { SimClient } from "./simClient";
+import type { UnitDefLookup } from "./unitDefLookup";
 
 type HudSource = Pick<SimClient, "hud" | "onHud" | "onSnapshot">;
 
 export interface BattleHudContext extends ProductionContext {
   readonly placement: PlacementMode;
+  readonly selection: SelectionStore;
+  readonly unitDefOf: UnitDefLookup;
   readonly slabCost: number;
   submit(commands: readonly GameCommand[]): void;
 }
@@ -80,6 +86,11 @@ function keepPlacementHonest(context: BattleHudContext, snapshot: SnapshotMessag
   else reenterRefusedStructure(context, snapshot);
 }
 
+function panelOf(context: BattleHudContext, snapshot: SnapshotMessage): SelectionPanelView {
+  const { selection, unitDefOf, faction } = context;
+  return selectionView(snapshot, selection.current, unitDefOf, faction).panel;
+}
+
 export function mountBattleHud(
   root: HTMLElement,
   source: HudSource,
@@ -90,6 +101,7 @@ export function mountBattleHud(
   const pending = createPendingStructures(context);
   const column = element("div", "ui-side");
   root.append(column);
+  const selected = mountSelectionPanel(column);
   const panel = mountHudPanel(column, (itemId) => {
     context.submit([{ type: "cancelQueue", player: LOCAL_PLAYER, itemId }]);
   });
@@ -106,6 +118,10 @@ export function mountBattleHud(
     "Structures",
     "ui-structures",
   );
+  const showSelection = (): void => {
+    if (latest) selected.update(panelOf(context, latest));
+  };
+  const stopSelection = context.selection.subscribe(showSelection);
   const show = (hud: HudRecord): void => {
     panel.update(toView(hud, context));
   };
@@ -119,12 +135,15 @@ export function mountBattleHud(
       slabItem(context.slabCost, snapshot.hud),
     ]);
     panel.notify(notice.observe(snapshot));
+    showSelection();
   });
   if (source.hud) show(source.hud);
   const unsubscribe = source.onHud(show);
   return () => {
     unsubscribe();
     unsubscribeSnapshot();
+    stopSelection();
+    selected.dispose();
     menu.dispose();
     structures.dispose();
     panel.dispose();

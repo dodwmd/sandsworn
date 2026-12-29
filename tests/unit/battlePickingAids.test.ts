@@ -5,7 +5,6 @@ import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import {
   groupCentre,
-  ownUnitIds,
   sameTypeOnScreen,
   type Viewport,
   unitScreenPoints,
@@ -45,6 +44,7 @@ beforeEach(() => {
     project,
     shapeOf: createShapeResolver(data),
     unitDefOf: createUnitDefLookup(data),
+    isRefinery: () => false,
   });
 });
 
@@ -58,18 +58,6 @@ const unit = (id: number, owner: number, def: number, at = { x: 20.5, y: 15.5 })
   owner,
   def,
   kind: EntityKind.unit,
-});
-
-describe("ownUnitIds", () => {
-  it("lists only the player's units, not structures or enemies", () => {
-    const rows: Row[] = [
-      unit(4, OWN, TANK),
-      unit(5, ENEMY, TANK),
-      { id: 6, x: 5, y: 5, owner: OWN, def: FACTORY, kind: EntityKind.structure },
-      unit(7, OWN, HARVESTER),
-    ];
-    expect(ownUnitIds(view(rows), OWN)).toEqual([4, 7]);
-  });
 });
 
 const WHOLE = { left: 0, top: 0, right: 800, bottom: 600 };
@@ -126,11 +114,11 @@ describe("sameTypeOnScreen", () => {
   it("drops units hidden under a covered part of the screen", () => {
     const { sx, sy } = pixelOf(AFTER);
     const panel = { left: sx - 5, top: sy - 5, right: sx + 5, bottom: sy + 5 };
-    expect(sameTypeWith(AFTER, { covered: panel })).toEqual([4]);
-    expect(sameTypeWith(AFTER, { covered: { ...panel, left: sx + 1 } })).toEqual([4, 5]);
-    expect(sameTypeWith(AFTER, { covered: { ...panel, right: sx - 1 } })).toEqual([4, 5]);
-    expect(sameTypeWith(AFTER, { covered: { ...panel, top: sy + 1 } })).toEqual([4, 5]);
-    expect(sameTypeWith(AFTER, { covered: { ...panel, bottom: sy - 1 } })).toEqual([4, 5]);
+    expect(sameTypeWith(AFTER, { covered: [panel] })).toEqual([4]);
+    expect(sameTypeWith(AFTER, { covered: [{ ...panel, left: sx + 1 }] })).toEqual([4, 5]);
+    expect(sameTypeWith(AFTER, { covered: [{ ...panel, right: sx - 1 }] })).toEqual([4, 5]);
+    expect(sameTypeWith(AFTER, { covered: [{ ...panel, top: sy + 1 }] })).toEqual([4, 5]);
+    expect(sameTypeWith(AFTER, { covered: [{ ...panel, bottom: sy - 1 }] })).toEqual([4, 5]);
   });
 
   it("returns nothing for an enemy or unknown unit", () => {
