@@ -31,6 +31,10 @@ const REASON_TEXT: Readonly<Record<RejectReason, string>> = {
   tooManyCommands: "Too many commands",
 };
 
+export function rejectText(reason: RejectReason): string {
+  return REASON_TEXT[reason];
+}
+
 export interface RejectNotice {
   observe(snapshot: SnapshotMessage): string;
 }

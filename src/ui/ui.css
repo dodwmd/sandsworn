@@ -112,6 +112,22 @@
   display: none;
 }
 
+.ui-placement-label {
+  position: absolute;
+  max-width: 260px;
+  padding: 2px 8px;
+  border: 1px solid #d94f4f;
+  border-radius: 3px;
+  background: rgb(30 12 12 / 90%);
+  color: #ffd9d9;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.ui-placement-label[hidden] {
+  display: none;
+}
+
 .ui-minimap {
   position: absolute;
   left: 1rem;

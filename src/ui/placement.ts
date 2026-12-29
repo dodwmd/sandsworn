@@ -1,4 +1,4 @@
-import { ghostCells, ghostIsValid } from "../render/ghost";
+import { ghostIsValid, ghostOf } from "../render/ghost";
 import type { GhostCell, GhostFootprint, PlacementArea } from "../render/ghost";
 
 export type PlacementCommand =
@@ -27,6 +27,7 @@ interface Hover {
   readonly x: number;
   readonly y: number;
   readonly cells: readonly GhostCell[];
+  readonly reason: string | undefined;
 }
 
 const SLAB_FOOTPRINT: GhostFootprint = { w: 1, h: 1 };
@@ -48,6 +49,10 @@ export class PlacementMode {
 
   get ghost(): readonly GhostCell[] {
     return this.hovered?.cells ?? [];
+  }
+
+  get reason(): string | undefined {
+    return this.hovered?.reason;
   }
 
   get lastPlaced(): string | undefined {
@@ -115,9 +120,9 @@ export class PlacementMode {
   private revalidate(x: number, y: number, area: PlacementArea): void {
     this.hovered = undefined;
     const started = this.current;
-    const cells = ghostCells(area, this.footprint, x, y);
+    const { cells, reason } = ghostOf(area, this.footprint, x, y);
     if (this.current !== started) return;
-    this.hovered = { x: normaliseZero(x), y: normaliseZero(y), cells };
+    this.hovered = { x: normaliseZero(x), y: normaliseZero(y), cells, reason };
   }
 
   private begin(state: PlacementState, footprint: GhostFootprint): void {

@@ -1,7 +1,8 @@
+import { tileArea } from "../../src/render/ghost";
 import { describe, expect, it } from "vitest";
 import { PlacementMode } from "../../src/ui/placement";
 
-const area = { width: 9, height: 9, isValid: () => true };
+const area = tileArea(9, 9, () => true);
 const footprint = { w: 2, h: 2 };
 
 describe("placement mode leave and last placed", () => {

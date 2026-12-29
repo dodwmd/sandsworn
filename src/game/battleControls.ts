@@ -10,6 +10,7 @@ import { CONTROL_GUIDE } from "../ui/controlGuide";
 import type { Dispose } from "../ui/dom";
 import { mountHelpOverlay } from "../ui/helpOverlay";
 import type { PlacementMode } from "../ui/placement";
+import { createPlacementLabel } from "../ui/placementLabel";
 import {
   groundTargetAt,
   selectedUnitById,
@@ -22,6 +23,7 @@ import { mountBattleMinimap } from "./battleMinimap";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { LevelTerrain } from "./levelTerrain";
 import { createPlacementControl, type PlacementControl } from "./placementControl";
+import type { DefLookup } from "../sim/defs";
 import type { GameCommand, SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
 import type { UnitDefLookup } from "./unitDefLookup";
@@ -35,6 +37,7 @@ export interface ControlsHooks {
   readonly commands: CommandSink;
   readonly placement: PlacementMode;
   readonly unitDefOf: UnitDefLookup;
+  readonly defs: DefLookup;
 }
 
 export interface ControlsDeps extends ControlsHooks {
@@ -73,13 +76,15 @@ function helpIsOpen(root: HTMLElement): boolean {
 
 function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispose: Dispose } {
   const ghost = createGhostLayer(deps.game.scene);
+  const label = createPlacementLabel(deps.root, deps.canvas);
   const control = createPlacementControl({
     mode: deps.placement,
     level: deps.level,
     ghost,
+    label,
     view: () => {
       const snapshot = deps.latest();
-      return snapshot && { snapshot, shapeOf: deps.shapeOf, unitDefOf: deps.unitDefOf };
+      return snapshot && { snapshot, defs: deps.defs, unitDefOf: deps.unitDefOf };
     },
     cellAt: (pixel) => cellAtScreen(deps.game.scene, pixel, deps.level),
     submit: (commands) => {
@@ -91,6 +96,7 @@ function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispos
     dispose() {
       deps.placement.cancel();
       ghost.dispose();
+      label.dispose();
     },
   };
 }

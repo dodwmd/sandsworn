@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { PlacementArea } from "../../src/render/ghost";
+import { tileArea, type PlacementArea } from "../../src/render/ghost";
 import { PlacementMode } from "../../src/ui/placement";
 import type { PlacementState } from "../../src/ui/placement";
 
-const open: PlacementArea = { width: 12, height: 9, isValid: () => true };
+const open: PlacementArea = tileArea(12, 9, () => true);
 
 function structureMode(): PlacementMode {
   const mode = new PlacementMode(3);
@@ -12,14 +12,11 @@ function structureMode(): PlacementMode {
 }
 
 describe("PlacementMode re-entrancy during validation", () => {
-  const reentrant = (onValidate: () => void): PlacementArea => ({
-    width: 12,
-    height: 9,
-    isValid: () => {
+  const reentrant = (onValidate: () => void): PlacementArea =>
+    tileArea(12, 9, () => {
       onValidate();
       return true;
-    },
-  });
+    });
 
   it("returns no command when validation cancels during confirm", () => {
     const mode = structureMode();

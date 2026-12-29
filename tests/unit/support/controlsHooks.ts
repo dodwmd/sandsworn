@@ -1,5 +1,8 @@
 import { vi } from "vitest";
 import type { ControlsHooks } from "../../../src/game/battleControls";
+import { rawGameContent } from "../../../src/data/content";
+import { loadGameData } from "../../../src/data/loader";
+import { createDefLookup } from "../../../src/sim/defs";
 import { PlacementMode } from "../../../src/ui/placement";
 
 export const putImageData = vi.fn();
@@ -20,5 +23,6 @@ export function idleControls(): ControlsHooks {
     commands: { submit: vi.fn() },
     placement: new PlacementMode(0),
     unitDefOf: () => undefined,
+    defs: createDefLookup(loadGameData(rawGameContent)),
   };
 }

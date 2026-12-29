@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { PlacementArea } from "../../src/render/ghost";
+import { tileArea, type PlacementArea } from "../../src/render/ghost";
 import { PlacementMode } from "../../src/ui/placement";
 
-const open: PlacementArea = { width: 12, height: 9, isValid: () => true };
-const closed: PlacementArea = { width: 12, height: 9, isValid: () => false };
-const blockedAt = (bx: number, by: number): PlacementArea => ({
-  width: 12,
-  height: 9,
-  isValid: (x, y) => x !== bx || y !== by,
-});
+const open: PlacementArea = tileArea(12, 9, () => true);
+const closed: PlacementArea = tileArea(12, 9, () => false);
+const blockedAt = (bx: number, by: number): PlacementArea =>
+  tileArea(12, 9, (x, y) => x !== bx || y !== by);
 
 function structureMode(): PlacementMode {
   const mode = new PlacementMode(3);
@@ -167,13 +164,9 @@ describe("PlacementMode hover failures", () => {
     const mode = new PlacementMode(3);
     mode.enterSlab();
     mode.hover(4, 4, open);
-    const throwing: PlacementArea = {
-      width: 12,
-      height: 9,
-      isValid: () => {
-        throw new Error("boom");
-      },
-    };
+    const throwing: PlacementArea = tileArea(12, 9, () => {
+      throw new Error("boom");
+    });
     expect(() => {
       mode.hover(5, 5, throwing);
     }).toThrow("boom");
@@ -183,13 +176,9 @@ describe("PlacementMode hover failures", () => {
 });
 
 describe("PlacementMode confirm revalidation failures", () => {
-  const throwing: PlacementArea = {
-    width: 12,
-    height: 9,
-    isValid: () => {
-      throw new Error("boom");
-    },
-  };
+  const throwing: PlacementArea = tileArea(12, 9, () => {
+    throw new Error("boom");
+  });
 
   it("clears the hover when the area throws at confirm", () => {
     const mode = new PlacementMode(3);
@@ -206,7 +195,7 @@ describe("PlacementMode confirm revalidation failures", () => {
     mode.enterSlab();
     mode.hover(10, 8, open);
     expect(mode.ghost.every((cell) => cell.valid)).toBe(true);
-    const small: PlacementArea = { width: 5, height: 5, isValid: () => true };
+    const small: PlacementArea = tileArea(5, 5, () => true);
     expect(mode.confirm(small)).toBeUndefined();
     expect(mode.ghost.length).toBeGreaterThan(0);
     expect(mode.ghost.every((cell) => !cell.valid)).toBe(true);

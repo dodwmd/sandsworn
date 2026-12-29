@@ -1,9 +1,11 @@
+import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { GhostCell, PlacementArea } from "../render/ghost";
 import type { Cell } from "../render/picking";
 import type { PixelPoint } from "../ui/canvasPointer";
 import type { PlacementMode } from "../ui/placement";
 import type { PlacementPorts } from "../ui/placementInput";
 import type { LevelTerrain } from "./levelTerrain";
+import { placementReasonText } from "./placementReason";
 import { placementAreaOf, slabAreaOf, type OccupancyView } from "./placementArea";
 import type { GameCommand } from "./protocol";
 
@@ -16,6 +18,7 @@ export interface PlacementControlDeps {
   readonly mode: PlacementMode;
   readonly level: LevelTerrain;
   readonly ghost: GhostSink;
+  readonly label: LabelSink;
   view(): OccupancyView | undefined;
   cellAt(point: PixelPoint): Cell | null;
   submit(commands: readonly GameCommand[]): void;
@@ -25,19 +28,27 @@ export interface PlacementControl extends PlacementPorts {
   step(): void;
 }
 
+interface LabelSink {
+  show(text: string, point: PixelPoint): void;
+  hide(): void;
+}
+
 interface Watch {
   pointer: PixelPoint | undefined;
   key: string;
   shown: readonly GhostCell[] | undefined;
+  labelled: string | undefined;
 }
 
 export function createPlacementControl(deps: PlacementControlDeps): PlacementControl {
-  const { mode, level, ghost } = deps;
-  const watch: Watch = { pointer: undefined, key: "", shown: undefined };
+  const { mode, level, ghost, label } = deps;
+  const watch: Watch = { pointer: undefined, key: "", shown: undefined, labelled: undefined };
   const areaNow = (): PlacementArea | undefined => {
-    if (mode.state.kind === "placingSlab") return slabAreaOf(level);
+    const { state } = mode;
+    if (state.kind === "placingSlab") return slabAreaOf(level);
     const view = deps.view();
-    return view && placementAreaOf(level, view);
+    if (state.kind === "idle" || !view) return undefined;
+    return placementAreaOf(level, view, LOCAL_PLAYER, state.structureId);
   };
   const aim = (point: PixelPoint, area: PlacementArea): Cell | null => {
     const cell = deps.cellAt(point);
@@ -63,6 +74,16 @@ export function createPlacementControl(deps: PlacementControlDeps): PlacementCon
     if (cells) ghost.show(cells);
     else ghost.hide();
   };
+  const explain = (): void => {
+    const { pointer } = watch;
+    const { reason } = mode;
+    const text = reason === undefined || !pointer ? "" : placementReasonText(reason);
+    const key = pointer ? `${text}@${String(pointer.sx)},${String(pointer.sy)}` : text;
+    if (key === watch.labelled) return;
+    watch.labelled = key;
+    if (text && pointer) label.show(text, pointer);
+    else label.hide();
+  };
   return {
     active: () => mode.state.kind !== "idle",
     hover(point) {
@@ -81,6 +102,7 @@ export function createPlacementControl(deps: PlacementControlDeps): PlacementCon
     step() {
       if (mode.state.kind !== "idle") refresh();
       present();
+      explain();
     },
   };
 }

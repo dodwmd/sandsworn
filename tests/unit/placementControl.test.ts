@@ -4,7 +4,6 @@ import { loadGameData } from "../../src/data/loader";
 import type { LevelTerrain } from "../../src/game/levelTerrain";
 import type { OccupancyView } from "../../src/game/placementArea";
 import { createPlacementControl, type PlacementControl } from "../../src/game/placementControl";
-import { createShapeResolver } from "../../src/game/shapeResolver";
 import { createUnitDefLookup } from "../../src/game/unitDefLookup";
 import type { GhostCell } from "../../src/render/ghost";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
@@ -30,7 +29,7 @@ let scroll = 0;
 
 const view = (): OccupancyView => ({
   snapshot: snapshotOfRows(tick, rows),
-  shapeOf: createShapeResolver(data),
+  defs,
   unitDefOf: createUnitDefLookup(data),
 });
 
@@ -44,6 +43,8 @@ let control: PlacementControl;
 const show = vi.fn<(cells: readonly GhostCell[]) => void>();
 const hide = vi.fn();
 const submit = vi.fn();
+const showLabel = vi.fn<(text: string, point: { sx: number; sy: number }) => void>();
+const hideLabel = vi.fn();
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -55,6 +56,7 @@ beforeEach(() => {
     mode,
     level: levelWithSlab(),
     ghost: { show, hide },
+    label: { show: showLabel, hide: hideLabel },
     view,
     cellAt,
     submit,
@@ -97,6 +99,33 @@ describe("placement control", () => {
     hoverCell(5, 5);
     control.step();
     expect(lastShown().map((c) => c.valid)).toEqual([true, false, false, false]);
+  });
+
+  it("says why next to the cursor when the footprint is refused", () => {
+    startPlacing();
+    hoverCell(5, 5);
+    control.step();
+    expect(showLabel).toHaveBeenLastCalledWith("Needs concrete", over(5, 5));
+  });
+
+  it("shows no reason over a valid footprint", () => {
+    startPlacing();
+    hoverCell(3, 3);
+    control.step();
+    expect(showLabel).not.toHaveBeenCalled();
+    expect(hideLabel).toHaveBeenCalled();
+  });
+
+  it("hides the reason when the cursor leaves the map", () => {
+    startPlacing();
+    hoverCell(5, 5);
+    control.step();
+    control.hover({ sx: -5, sy: 4 });
+    control.step();
+    expect(hideLabel).toHaveBeenCalled();
+    expect(hideLabel.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+      showLabel.mock.invocationCallOrder.at(-1) ?? 0,
+    );
   });
 
   it("places at the cell that was clicked, not at the last hovered one", () => {
@@ -189,6 +218,7 @@ describe("placement control", () => {
       mode,
       level: levelWithSlab(),
       ghost: { show, hide },
+      label: { show: showLabel, hide: hideLabel },
       view: () => undefined,
       cellAt,
       submit,

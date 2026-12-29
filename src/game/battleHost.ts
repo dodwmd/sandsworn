@@ -85,6 +85,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
       controls: {
         root: env.root,
         unitDefOf: createUnitDefLookup(env.data),
+        defs: createDefLookup(env.data),
         commands: { submit },
         placement,
       },

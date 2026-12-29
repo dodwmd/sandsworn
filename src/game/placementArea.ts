@@ -1,16 +1,16 @@
 import type { PlacementArea } from "../render/ghost";
-import { EntityKind } from "../sim/defs";
+import { EntityKind, type DefLookup } from "../sim/defs";
 import { isFlierClass } from "../sim/fliers";
-import { canBuildSlab, canPlaceStructure, type Footprint } from "../sim/placement";
+import { canBuildSlab, type Footprint } from "../sim/placement";
+import { judgePlacement, type PlacementBoard } from "../sim/placementJudge";
 import { Grid } from "../sim/terrain";
 import type { LevelTerrain } from "./levelTerrain";
-import type { SnapshotMessage } from "./protocol";
-import type { ShapeResolver } from "./shapeResolver";
+import { ownerFromWire, type SnapshotMessage } from "./protocol";
 import type { UnitDefLookup } from "./unitDefLookup";
 
 export interface OccupancyView {
   readonly snapshot: SnapshotMessage;
-  readonly shapeOf: ShapeResolver;
+  readonly defs: DefLookup;
   readonly unitDefOf: UnitDefLookup;
 }
 
@@ -53,7 +53,7 @@ function flierSpots(view: OccupancyView): Set<string> {
 
 function groundSize(view: OccupancyView, row: number, flying: Set<string>): Size | undefined {
   const { def, kind, x, y } = view.snapshot.entities;
-  if (kind[row] === EntityKind.structure) return view.shapeOf(def[row], kind[row]).footprint;
+  if (kind[row] === EntityKind.structure) return view.defs.structureAt(def[row])?.footprint;
   const unit = view.unitDefOf(def[row], kind[row]);
   if (!unit || isFlierClass(unit.class)) return undefined;
   const carried = flying.has(`${String(x[row])},${String(y[row])}`);
@@ -76,16 +76,54 @@ export function slabAreaOf(level: LevelTerrain): PlacementArea {
   return {
     width: level.width,
     height: level.height,
-    isValid: (x, y) => canBuildSlab(grid, x, y).ok,
+    judge(x, y) {
+      if (!grid.inBounds(x, y)) return { bad: [], reason: "outOfBounds" };
+      const verdict = canBuildSlab(grid, x, y);
+      return verdict.ok
+        ? { bad: [], reason: undefined }
+        : { bad: [grid.idx(x, y)], reason: verdict.reason };
+    },
   };
 }
 
-export function placementAreaOf(level: LevelTerrain, view: OccupancyView): PlacementArea {
+function boardStructures(view: OccupancyView): PlacementBoard["structures"] {
+  const { def, kind, owner, x, y } = view.snapshot.entities;
+  return Array.from(def, (_, row) => row).flatMap((row) => {
+    const structure =
+      kind[row] === EntityKind.structure ? view.defs.structureAt(def[row]) : undefined;
+    if (!structure) return [];
+    const origin = { x: Math.floor(x[row]), y: Math.floor(y[row]) };
+    return [
+      { defId: structure.id, owner: ownerFromWire(owner[row]), origin, size: structure.footprint },
+    ];
+  });
+}
+
+function placementBoardOf(level: LevelTerrain, view: OccupancyView): PlacementBoard {
   const grid = slabGrid(level);
-  const occupied = occupiedTiles(grid, view);
+  return {
+    grid,
+    structures: boardStructures(view),
+    occupied: occupiedTiles(grid, view),
+    isRefinery: (defId) => view.defs.structure(defId)?.def.function === "refinery",
+  };
+}
+
+export function placementAreaOf(
+  level: LevelTerrain,
+  view: OccupancyView,
+  owner: number,
+  structureId: string,
+): PlacementArea {
+  const board = placementBoardOf(level, view);
   return {
     width: level.width,
     height: level.height,
-    isValid: (x, y) => canPlaceStructure(grid, { x, y, ...ONE_TILE }, (i) => occupied.has(i)).ok,
+    judge(x, y, size) {
+      const verdict = judgePlacement(board, { defId: structureId, owner, origin: { x, y }, size });
+      return verdict.reason === null
+        ? { bad: [], reason: undefined }
+        : { bad: verdict.bad, reason: verdict.detail };
+    },
   };
 }

@@ -1,3 +1,4 @@
+import { tileArea } from "../../src/render/ghost";
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rawGameContent } from "../../src/data/content";
@@ -200,7 +201,11 @@ describe("battle hud structure menu", () => {
     structureButton(root, "Power Plant")?.click();
     expect(submit).not.toHaveBeenCalled();
     expect(placement.state).toEqual({ kind: "placingStructure", structureId: "power" });
-    placement.hover(2, 2, { width: 9, height: 9, isValid: () => true });
+    placement.hover(
+      2,
+      2,
+      tileArea(9, 9, () => true),
+    );
     expect(placement.ghost).toHaveLength(4);
   });
 
@@ -229,8 +234,12 @@ describe("battle hud structure menu", () => {
     const queue = [queueEntry("power", 3, 1, true)];
     deliver({ queue });
     structureButton(root, "Power Plant")?.click();
-    placement.hover(2, 2, { width: 9, height: 9, isValid: () => true });
-    placement.confirm({ width: 9, height: 9, isValid: () => true });
+    placement.hover(
+      2,
+      2,
+      tileArea(9, 9, () => true),
+    );
+    placement.confirm(tileArea(9, 9, () => true));
     expect(placement.state.kind).toBe("idle");
     deliver({ queue }, { events: [{ type: "commandRejected", reason: "invalidTile", player: 0 }] });
     expect(root.querySelector<HTMLElement>(".ui-hud-notice")?.textContent).toBe("Invalid tile");
@@ -244,8 +253,12 @@ describe("battle hud structure menu", () => {
     const queue = [queueEntry("power", 3, 1, true)];
     deliver({ queue });
     structureButton(root, "Power Plant")?.click();
-    placement.hover(2, 2, { width: 9, height: 9, isValid: () => true });
-    placement.confirm({ width: 9, height: 9, isValid: () => true });
+    placement.hover(
+      2,
+      2,
+      tileArea(9, 9, () => true),
+    );
+    placement.confirm(tileArea(9, 9, () => true));
     const refused = {
       events: [{ type: "commandRejected", reason: "blocksRefineryDock", player: 0 }],
     };
