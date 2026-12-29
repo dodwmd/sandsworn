@@ -124,6 +124,7 @@ class PlacementController implements PlacementControl {
     const area = this.areaNow();
     if (!area) return;
     this.aim(cell, area);
+    if (this.deps.mode.state.kind === "placingSlab" && this.paint.isLaid(cell.x, cell.y)) return;
     const command = this.deps.mode.confirm(area);
     if (!command) return;
     if (command.type === "placeSlab") {

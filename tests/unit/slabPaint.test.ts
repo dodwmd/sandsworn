@@ -24,7 +24,9 @@ describe("slab paint", () => {
     paint.lay(1, 0, 1);
     const area = paint.areaFor(snapshotAt(1, 100));
     expect(area.judge(2, 0, { w: 1, h: 1 }).reason).toBeUndefined();
-    expect(area.judge(1, 0, { w: 1, h: 1 }).reason).toBe("alreadySlab");
+    expect(area.judge(1, 0, { w: 1, h: 1 }).bad).toEqual([]);
+    expect(paint.isLaid(1, 0)).toBe(true);
+    expect(paint.isLaid(2, 0)).toBe(false);
   });
 
   it("charges tiles still in flight against the glint on hand", () => {

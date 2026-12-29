@@ -2,7 +2,7 @@ import type { Cdp } from "./cdp.ts";
 import { saveScreenshot } from "./failureShot.ts";
 import { evaluate, sleep } from "./page.ts";
 
-const SLAB_LABEL = "Concrete Slab";
+export const SLAB_LABEL = "Concrete Slab";
 const PLANT_LABEL = "Power Plant";
 const SETTLE_MS = 300;
 const POLL_MS = 250;
@@ -13,7 +13,7 @@ const SPIRAL_REACH = 5;
 const SPIRAL_STEP = 7;
 const BLOCK_SIDE = 2;
 
-interface Point {
+export interface Point {
   x: number;
   y: number;
 }
@@ -54,11 +54,16 @@ interface Button extends Point {
   text: string;
 }
 
-const mouse = async (page: Cdp, type: string, at: Point, extra: object = {}): Promise<void> => {
+export const mouse = async (
+  page: Cdp,
+  type: string,
+  at: Point,
+  extra: object = {},
+): Promise<void> => {
   await page.send("Input.dispatchMouseEvent", { type, ...at, ...extra });
 };
 
-async function leftClick(page: Cdp, at: Point): Promise<void> {
+export async function leftClick(page: Cdp, at: Point): Promise<void> {
   await mouse(page, "mouseMoved", at);
   await mouse(page, "mousePressed", at, { button: "left", clickCount: 1 });
   await mouse(page, "mouseReleased", at, { button: "left", clickCount: 1 });
@@ -69,7 +74,7 @@ async function readButton(page: Cdp, label: string): Promise<Button | undefined>
   return found === null || found === undefined ? undefined : (found as Button);
 }
 
-async function pressButton(page: Cdp, label: string): Promise<boolean> {
+export async function pressButton(page: Cdp, label: string): Promise<boolean> {
   const button = await readButton(page, label);
   if (!button || button.disabled) return false;
   await leftClick(page, button);
@@ -77,7 +82,7 @@ async function pressButton(page: Cdp, label: string): Promise<boolean> {
   return true;
 }
 
-async function placedSlabs(page: Cdp): Promise<Cell[]> {
+export async function placedSlabs(page: Cdp): Promise<Cell[]> {
   return ((await evaluate(page, "window.__slabEvents")) as Cell[] | undefined) ?? [];
 }
 
@@ -87,7 +92,7 @@ async function structureTiles(page: Cdp): Promise<Cell[]> {
 
 const same = (a: Cell, b: Cell): boolean => a.x === b.x && a.y === b.y;
 
-function sweepPoints(): Point[] {
+export function sweepPoints(): Point[] {
   const points: Point[] = [];
   for (let x = SWEEP.x[1]; x >= SWEEP.x[0]; x -= SWEEP.step) {
     for (let y = SWEEP.y[0]; y <= SWEEP.y[1]; y += SWEEP.step) points.push({ x, y });
@@ -148,7 +153,7 @@ async function waitForReady(page: Cdp): Promise<boolean> {
   return false;
 }
 
-async function escape(page: Cdp): Promise<void> {
+export async function escape(page: Cdp): Promise<void> {
   const key = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
   await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
   await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });

@@ -10,6 +10,7 @@ const PENDING_TICKS = TICKS_PER_SECOND;
 
 export interface SlabPaint {
   areaFor(snapshot: SnapshotMessage): PlacementArea;
+  isLaid(x: number, y: number): boolean;
   lay(x: number, y: number, tick: number): void;
   endStroke(): void;
   describe(reason: string | undefined): string;
@@ -47,6 +48,7 @@ export function createSlabPaint(level: LevelTerrain, slabCost: number): SlabPain
         height: level.height,
         judge(x, y) {
           if (!grid.inBounds(x, y)) return { bad: [], reason: "outOfBounds" };
+          if (pending.has(grid.idx(x, y))) return { bad: [], reason: undefined };
           const verdict = canBuildSlab(grid, x, y);
           if (!affordable) return { bad: [grid.idx(x, y)], reason: "notEnoughSupplies" };
           if (!verdict.ok) return { bad: [grid.idx(x, y)], reason: verdict.reason };
@@ -54,6 +56,7 @@ export function createSlabPaint(level: LevelTerrain, slabCost: number): SlabPain
         },
       };
     },
+    isLaid: (x, y) => pending.has(y * level.width + x),
     lay(x, y, tick) {
       pending.set(y * level.width + x, tick);
       stroke++;
