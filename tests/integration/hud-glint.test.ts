@@ -55,6 +55,7 @@ function mineAndShow(): number[] {
       defs,
       faction: requireFaction(data, "meridian"),
       queueLimit: 5,
+      slabCost: 20,
       submit: () => undefined,
       placement: new PlacementMode(0),
     },

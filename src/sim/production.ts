@@ -5,6 +5,7 @@ import { hasLowPower, updatePower } from "./power";
 import { playerOf, type ProductionContext } from "./production-context";
 import { owedAt, scaled } from "./production-math";
 import { placeStructure } from "./production-place";
+import { placeSlab } from "./production-slab";
 import { cancelQueue, queueStructure, queueUnit, setRally } from "./production-queue";
 import { spawnUnit } from "./production-spawn";
 import { sweepOrphans } from "./production-sweep";
@@ -92,6 +93,8 @@ function dispatch(ctx: ProductionContext, playerId: number, command: Command): R
       return forPlayer(ctx, playerId, (p) => cancelQueue(ctx, p, command.itemId));
     case "placeStructure":
       return forPlayer(ctx, playerId, (p) => placeStructure(ctx, p, command.structureId, command));
+    case "placeSlab":
+      return forPlayer(ctx, playerId, (p) => placeSlab(ctx, p, command));
     case "setRally":
       return setRally(ctx, command.producerId, command.x, command.y);
     default:

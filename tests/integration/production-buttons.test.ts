@@ -62,6 +62,7 @@ function mountOn(sim: Sim): { root: HTMLElement; feed: () => void } {
       defs,
       faction: requireFaction(data, "meridian"),
       queueLimit: 5,
+      slabCost: 20,
       placement: new PlacementMode(0),
       submit: (commands) => {
         for (const command of commands) sim.submit(command, 0);

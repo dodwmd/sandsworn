@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import rulesJson from "../../src/data/rules.json";
-import { MAX_MOVE_VIBRATION, MAX_REPLACEMENT_INTERVAL_TICKS } from "../../src/data/limits";
+import {
+  MAX_COST,
+  MAX_MOVE_VIBRATION,
+  MAX_REPLACEMENT_INTERVAL_TICKS,
+} from "../../src/data/limits";
 import { loadRules } from "../../src/data/rules";
 import { MAX_VIBRATION } from "../../src/sim/vibration";
 
 const replacementHarvester = { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" };
-const valid = { lowPowerBuildSpeed: 500, queueLimit: 5, moveVibration: 4, replacementHarvester };
+const valid = {
+  lowPowerBuildSpeed: 500,
+  queueLimit: 5,
+  moveVibration: 4,
+  slabCost: 20,
+  replacementHarvester,
+};
 
 describe("loadRules", () => {
   it("loads the shipped rules as positive integers", () => {
@@ -25,11 +35,15 @@ describe("loadRules", () => {
     ["a zero factor", { ...valid, lowPowerBuildSpeed: 0 }],
     ["a factor above baseline", { ...valid, lowPowerBuildSpeed: 1001 }],
     ["a zero queue limit", { ...valid, queueLimit: 0 }],
-    ["a missing field", { queueLimit: 5, moveVibration: 4, replacementHarvester }],
-    ["a missing moveVibration", { lowPowerBuildSpeed: 500, queueLimit: 5, replacementHarvester }],
+    ["a missing field", { queueLimit: 5, moveVibration: 4, slabCost: 20, replacementHarvester }],
+    ["a missing moveVibration", { ...valid, moveVibration: undefined }],
+    ["a missing slabCost", { ...valid, slabCost: undefined }],
+    ["a zero slabCost", { ...valid, slabCost: 0 }],
+    ["a fractional slabCost", { ...valid, slabCost: 1.5 }],
+    ["a slabCost above the cost limit", { ...valid, slabCost: MAX_COST + 1 }],
     [
       "a missing replacementHarvester",
-      { lowPowerBuildSpeed: 500, queueLimit: 5, moveVibration: 4 },
+      { lowPowerBuildSpeed: 500, queueLimit: 5, moveVibration: 4, slabCost: 20 },
     ],
     [
       "a zero replacement interval",
@@ -79,6 +93,7 @@ describe("loadRules", () => {
       lowPowerBuildSpeed: 1000,
       queueLimit: 1,
       moveVibration: 255,
+      slabCost: MAX_COST,
       replacementHarvester,
     };
     expect(loadRules(edge)).toEqual(edge);

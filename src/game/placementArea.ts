@@ -1,7 +1,7 @@
 import type { PlacementArea } from "../render/ghost";
 import { EntityKind } from "../sim/defs";
 import { isFlierClass } from "../sim/fliers";
-import { canPlaceStructure, type Footprint } from "../sim/placement";
+import { canBuildSlab, canPlaceStructure, type Footprint } from "../sim/placement";
 import { Grid } from "../sim/terrain";
 import type { LevelTerrain } from "./levelTerrain";
 import type { SnapshotMessage } from "./protocol";
@@ -21,6 +21,7 @@ interface Size {
 
 function slabGrid(level: LevelTerrain): Grid {
   const grid = new Grid(level.width, level.height);
+  grid.terrains.set(level.terrain);
   grid.slabs.set(level.slab);
   return grid;
 }
@@ -68,6 +69,15 @@ function occupiedTiles(grid: Grid, view: OccupancyView): Set<number> {
     if (size) claim(grid, tiles, { x: Math.floor(x[row]), y: Math.floor(y[row]), ...size });
   });
   return tiles;
+}
+
+export function slabAreaOf(level: LevelTerrain): PlacementArea {
+  const grid = slabGrid(level);
+  return {
+    width: level.width,
+    height: level.height,
+    isValid: (x, y) => canBuildSlab(grid, x, y).ok,
+  };
 }
 
 export function placementAreaOf(level: LevelTerrain, view: OccupancyView): PlacementArea {

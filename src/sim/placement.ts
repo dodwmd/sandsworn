@@ -1,10 +1,14 @@
 import type { Grid } from "./terrain";
 
 type SlabRejection = "outOfBounds" | "notRock" | "alreadySlab";
+type SlabBuildRejection = SlabRejection | "notAdjacent";
 type StructureRejection = "outOfBounds" | "noSlab" | "occupied";
 
 export type SlabResult =
   { readonly ok: true } | { readonly ok: false; readonly reason: SlabRejection };
+
+export type SlabBuildResult =
+  { readonly ok: true } | { readonly ok: false; readonly reason: SlabBuildRejection };
 
 export type StructureResult =
   | { readonly ok: true }
@@ -34,6 +38,23 @@ function slabRejection(grid: Grid, x: number, y: number): SlabRejection | undefi
 export function canPlaceSlab(grid: Grid, x: number, y: number): SlabResult {
   const reason = slabRejection(grid, x, y);
   return reason === undefined ? PLACEABLE_SLAB : { ok: false, reason };
+}
+
+const NEIGHBOURS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
+
+function touchesSlab(grid: Grid, x: number, y: number): boolean {
+  return NEIGHBOURS.some(([dx, dy]) => grid.inBounds(x + dx, y + dy) && grid.slab(x + dx, y + dy));
+}
+
+export function canBuildSlab(grid: Grid, x: number, y: number): SlabBuildResult {
+  const verdict = canPlaceSlab(grid, x, y);
+  if (!verdict.ok) return verdict;
+  return touchesSlab(grid, x, y) ? PLACEABLE_SLAB : { ok: false, reason: "notAdjacent" };
 }
 
 function footprintInBounds(grid: Grid, f: Footprint): boolean {
