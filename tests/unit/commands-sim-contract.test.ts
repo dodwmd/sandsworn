@@ -62,7 +62,15 @@ describe("UI commands are accepted by the real sim", () => {
       () =>
         contextOrder(
           group,
-          { kind: "entity", id: theirs, owner: 1, unitClass: "vehicle", x: 4, y: 4 },
+          {
+            kind: "entity",
+            id: theirs,
+            owner: 1,
+            unitClass: "vehicle",
+            refinery: false,
+            x: 4,
+            y: 4,
+          },
           ME,
         ),
     ],
@@ -74,7 +82,15 @@ describe("UI commands are accepted by the real sim", () => {
       () =>
         contextOrder(
           [lifter],
-          { kind: "entity", id: mine2, owner: ME, unitClass: "vehicle", x: 4, y: 4 },
+          {
+            kind: "entity",
+            id: mine2,
+            owner: ME,
+            unitClass: "vehicle",
+            refinery: false,
+            x: 4,
+            y: 4,
+          },
           ME,
         ),
     ],

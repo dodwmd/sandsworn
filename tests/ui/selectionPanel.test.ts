@@ -1,0 +1,72 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { mountSelectionPanel, panelLines, type SelectionPanel } from "../../src/ui/selectionPanel";
+
+let root: HTMLElement;
+let panel: SelectionPanel;
+
+beforeEach(() => {
+  root = document.createElement("div");
+  document.body.append(root);
+  panel = mountSelectionPanel(root);
+});
+
+afterEach(() => {
+  panel.dispose();
+  document.body.replaceChildren();
+});
+
+const section = (): HTMLElement | null => root.querySelector(".ui-selection");
+
+describe("selection panel text", () => {
+  it("is empty for no selection", () => {
+    expect(panelLines({ count: 0, unit: undefined })).toEqual([]);
+  });
+
+  it("gives a count for several units", () => {
+    expect(panelLines({ count: 3, unit: undefined })).toEqual(["3 units selected"]);
+  });
+
+  it("names a single unit with health and order", () => {
+    const unit = { name: "Medium Tank", hp: 55, maxHp: 200, cargo: undefined, order: "Moving" };
+    expect(panelLines({ count: 1, unit })).toEqual([
+      "Medium Tank",
+      "Health 55 / 200",
+      "Order: Moving",
+    ]);
+  });
+
+  it("lists cargo for a harvester", () => {
+    const unit = {
+      name: "Harvester",
+      hp: 10,
+      maxHp: 10,
+      cargo: { amount: 30, capacity: 100 },
+      order: "Idle",
+    };
+    expect(panelLines({ count: 1, unit })[2]).toBe("Cargo 30 / 100");
+  });
+});
+
+describe("selection panel", () => {
+  it("is hidden until something is selected", () => {
+    expect(section()?.hidden).toBe(true);
+  });
+
+  it("shows the lines and hides again when emptied", () => {
+    panel.update({ count: 4, unit: undefined });
+    expect(section()?.hidden).toBe(false);
+    expect(section()?.textContent).toBe("4 units selected");
+    panel.update({ count: 0, unit: undefined });
+    expect(section()?.hidden).toBe(true);
+  });
+
+  it("is a labelled region", () => {
+    expect(section()?.getAttribute("aria-label")).toBe("Selection");
+  });
+
+  it("removes itself on dispose", () => {
+    panel.dispose();
+    expect(section()).toBeNull();
+  });
+});

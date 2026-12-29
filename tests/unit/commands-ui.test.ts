@@ -31,7 +31,7 @@ const entity = (
   owner: number,
   unitClass?: UnitClass,
   cell: { x: number; y: number } = { x: 6, y: 7 },
-): ClickTarget => ({ kind: "entity", id, owner, unitClass, ...cell });
+): ClickTarget => ({ kind: "entity", id, owner, unitClass, refinery: false, ...cell });
 
 describe("contextOrder", () => {
   it("moves the selection to a ground cell, ids sorted", () => {
@@ -64,6 +64,34 @@ describe("contextOrder", () => {
       x: 7,
       y: 8,
     });
+  });
+
+  it("sends harvesters back to work from an own refinery and leaves other units moving", () => {
+    const refinery = { ...entity(9, ME), refinery: true } as ClickTarget;
+    const mixed = [unit(1), unit(2, "harvester")];
+    expect(contextOrder(mixed, refinery, ME)).toEqual({
+      type: "harvest",
+      unitIds: [2],
+      x: 6,
+      y: 7,
+    });
+    expect(contextOrder([unit(1)], refinery, ME)).toEqual({
+      type: "move",
+      unitIds: [1],
+      x: 6,
+      y: 7,
+    });
+  });
+
+  it("moves harvesters onto an own structure that is not a refinery", () => {
+    expect(contextOrder([unit(2, "harvester")], entity(9, ME), ME)).toMatchObject({
+      type: "move",
+    });
+  });
+
+  it("does not send harvesters to work from an enemy refinery", () => {
+    const enemy = { ...entity(9, 2), refinery: true } as ClickTarget;
+    expect(contextOrder([unit(2, "harvester")], enemy, ME)).toMatchObject({ type: "move" });
   });
 
   it("moves harvesters to a plain ground cell instead of harvesting", () => {

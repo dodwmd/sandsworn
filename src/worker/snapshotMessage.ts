@@ -35,6 +35,7 @@ export function buildSnapshot(
   player: number,
 ): OutgoingSnapshot {
   const snap = sim.snapshot();
+  const { store } = sim.world;
   const view = sim.view(player);
   const rows = livingRows(snap.alive, view && new Set(view.entityIds));
   const count = rows.length;
@@ -46,6 +47,9 @@ export function buildSnapshot(
     owner: gather(new Uint8Array(count), snap.owner, rows),
     def: gather(new Uint16Array(count), snap.def, rows),
     kind: gather(new Uint8Array(count), snap.kind, rows),
+    order: gather(new Uint8Array(count), store.order, rows),
+    state: gather(new Uint8Array(count), store.state, rows),
+    cargo: gather(new Int32Array(count), store.cargo, rows),
   };
   const vis = view?.vis ?? new Uint8Array(0);
   const columns = [...Object.values(entities), vis];

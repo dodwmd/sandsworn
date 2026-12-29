@@ -57,6 +57,7 @@ export function startBattleView(
       level,
       shapeOf: hooks.shapeOf,
       latest: () => feed.latest(),
+      frame: () => feed.frame(),
     },
     release,
   );
@@ -67,7 +68,7 @@ export function startBattleView(
       onFrame: (seconds) => {
         game.step(seconds);
         feed.step();
-        controls.step();
+        controls.step(seconds);
         fog.step();
       },
       onError: hooks.onFrameError,

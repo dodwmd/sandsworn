@@ -9,6 +9,7 @@ import { fromInt, toInt } from "../../src/sim/fixed";
 import { installGameSystems } from "../../src/sim/gameSystems";
 import { Sim } from "../../src/sim/tick";
 import { PlacementMode } from "../../src/ui/placement";
+import { selectionPorts } from "../unit/support/selectionPorts";
 import { createWorld, spawnEntity } from "../../src/sim/world";
 import { buildSnapshot } from "../../src/worker/snapshotMessage";
 import { requireFaction, requireLevel } from "../unit/support/shippedData";
@@ -63,6 +64,7 @@ function mountOn(sim: Sim): { root: HTMLElement; feed: () => void } {
       faction: requireFaction(data, "meridian"),
       queueLimit: 5,
       placement: new PlacementMode(0),
+      ...selectionPorts(),
       submit: (commands) => {
         for (const command of commands) sim.submit(command, 0);
       },

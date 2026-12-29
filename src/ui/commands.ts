@@ -16,6 +16,7 @@ type EntityTarget = Cell & {
   readonly id: number;
   readonly owner: number;
   readonly unitClass: UnitClass | undefined;
+  readonly refinery: boolean;
 };
 
 export type ClickTarget =
@@ -129,6 +130,14 @@ function pickupOrder(
     : undefined;
 }
 
+function returnOrder(
+  selection: readonly SelectedUnit[],
+  target: EntityTarget,
+  player: number,
+): UnitCommand | undefined {
+  return target.refinery ? harvestOrder(selection, target, player) : undefined;
+}
+
 function entityOrder(
   selection: readonly SelectedUnit[],
   target: EntityTarget,
@@ -136,7 +145,7 @@ function entityOrder(
 ): UnitCommand | undefined {
   const specific =
     target.owner === player
-      ? pickupOrder(selection, target, player)
+      ? (returnOrder(selection, target, player) ?? pickupOrder(selection, target, player))
       : attackOrder(selection, target.id, player);
   return specific ?? cellCommand("move", ownUnits(selection, player), target);
 }

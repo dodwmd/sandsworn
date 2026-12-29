@@ -15,6 +15,7 @@ export interface PickingView {
   readonly project: GroundProjector;
   readonly shapeOf: ShapeResolver;
   readonly unitDefOf: UnitDefLookup;
+  readonly isRefinery: (def: number) => boolean;
 }
 
 const CLICK_TOLERANCE_PX = 12;
@@ -53,6 +54,7 @@ export function targetNear(view: PickingView, pixel: PixelPoint): ClickTarget | 
     id,
     owner: ownerFromWire(entities.owner[row]),
     unitClass: view.unitDefOf(entities.def[row], entities.kind[row])?.class,
+    refinery: false,
     x: Math.floor(entities.x[row]),
     y: Math.floor(entities.y[row]),
   };
@@ -69,12 +71,13 @@ function covers(view: PickingView, row: number, cell: Cell): boolean {
 export function structureTargetAt(view: PickingView, cell: Cell): ClickTarget | undefined {
   const row = rowsOfKind(view, EntityKind.structure).find((r) => covers(view, r, cell));
   if (row === undefined) return undefined;
-  const { id, owner } = view.snapshot.entities;
+  const { id, owner, def } = view.snapshot.entities;
   return {
     kind: "entity",
     id: id[row],
     owner: ownerFromWire(owner[row]),
     unitClass: undefined,
+    refinery: view.isRefinery(def[row]),
     x: cell.x,
     y: cell.y,
   };

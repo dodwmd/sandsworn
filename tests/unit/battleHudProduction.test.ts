@@ -6,6 +6,7 @@ import { mountBattleHud } from "../../src/game/battleHud";
 import type { HudRecord, SnapshotMessage } from "../../src/game/protocol";
 import { SimClient } from "../../src/game/simClient";
 import { PlacementMode } from "../../src/ui/placement";
+import { selectionPorts } from "./support/selectionPorts";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { requireFaction } from "./support/shippedData";
 import { transportFactory } from "./support/fakeWorkerTransport";
@@ -40,6 +41,7 @@ function setup(): {
     queueLimit: 5,
     submit,
     placement: new PlacementMode(0),
+    ...selectionPorts(),
   });
   const deliver = (overrides: Partial<SnapshotMessage> = {}): void => {
     const hud: HudRecord = { ...EMPTY_HUD, supplies: 1000 };

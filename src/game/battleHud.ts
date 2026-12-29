@@ -3,16 +3,22 @@ import { element, type Dispose } from "../ui/dom";
 import { mountHudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu } from "../ui/productionMenu";
+import { mountSelectionPanel } from "../ui/selectionPanel";
+import type { SelectionStore } from "../ui/selectionStore";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
 import { createRejectNotice, wasRejected } from "./rejectNotice";
+import { selectionView } from "./selectionView";
 import { readyStructure, structureFootprint, structureItems } from "./structureItems";
 import type { SimClient } from "./simClient";
+import type { UnitDefLookup } from "./unitDefLookup";
 
 type HudSource = Pick<SimClient, "hud" | "onHud" | "onSnapshot">;
 
 export interface BattleHudContext extends ProductionContext {
   readonly placement: PlacementMode;
+  readonly selection: SelectionStore;
+  readonly unitDefOf: UnitDefLookup;
   submit(commands: readonly GameCommand[]): void;
 }
 
@@ -71,6 +77,7 @@ export function mountBattleHud(
   const notice = createRejectNotice(LOCAL_PLAYER);
   const column = element("div", "ui-side");
   root.append(column);
+  const selected = mountSelectionPanel(column);
   const panel = mountHudPanel(column, (itemId) => {
     context.submit([{ type: "cancelQueue", player: LOCAL_PLAYER, itemId }]);
   });
@@ -87,6 +94,11 @@ export function mountBattleHud(
     "Structures",
     "ui-structures",
   );
+  const showSelection = (): void => {
+    if (latest)
+      selected.update(selectionView(latest, context.selection.current, context.unitDefOf).panel);
+  };
+  const stopSelection = context.selection.subscribe(showSelection);
   const show = (hud: HudRecord): void => {
     panel.update(toView(hud, context));
   };
@@ -96,12 +108,15 @@ export function mountBattleHud(
     menu.update(productionItems(context, snapshot.hud, snapshot));
     structures.update(structureItems(context, snapshot.hud, snapshot));
     panel.notify(notice.observe(snapshot));
+    showSelection();
   });
   if (source.hud) show(source.hud);
   const unsubscribe = source.onHud(show);
   return () => {
     unsubscribe();
     unsubscribeSnapshot();
+    stopSelection();
+    selected.dispose();
     menu.dispose();
     structures.dispose();
     panel.dispose();

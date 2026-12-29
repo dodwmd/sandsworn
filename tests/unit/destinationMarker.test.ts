@@ -1,0 +1,92 @@
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Scene } from "@babylonjs/core/scene";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  createDestinationMarker,
+  MARKER_SECONDS,
+  markerLook,
+} from "../../src/render/destinationMarker";
+
+const engines: NullEngine[] = [];
+
+function newScene(): Scene {
+  const engine = new NullEngine();
+  engines.push(engine);
+  return new Scene(engine);
+}
+
+afterEach(() => {
+  engines.splice(0).forEach((engine) => {
+    engine.dispose();
+  });
+});
+
+function markerMesh(scene: Scene): Mesh {
+  const mesh = scene.getMeshByName("destination-marker") as Mesh | null;
+  if (!mesh) throw new Error("no marker mesh");
+  return mesh;
+}
+
+describe("marker look", () => {
+  it("starts opaque and small", () => {
+    const start = markerLook(0);
+    expect(start?.alpha).toBe(1);
+    expect(start?.scale).toBeGreaterThan(0);
+  });
+
+  it("fades and shrinks toward the end", () => {
+    const early = markerLook(MARKER_SECONDS * 0.2);
+    const late = markerLook(MARKER_SECONDS * 0.9);
+    expect(late?.alpha).toBeLessThan(early?.alpha ?? 0);
+    expect(late?.scale).toBeLessThan(early?.scale ?? 0);
+  });
+
+  it("is gone once its time is up", () => {
+    expect(markerLook(MARKER_SECONDS)).toBeUndefined();
+    expect(markerLook(MARKER_SECONDS + 1)).toBeUndefined();
+  });
+});
+
+describe("destination marker", () => {
+  it("is hidden until an order is flashed", () => {
+    const scene = newScene();
+    createDestinationMarker(scene);
+    expect(markerMesh(scene).isVisible).toBe(false);
+  });
+
+  it("appears at the centre of the ordered cell", () => {
+    const scene = newScene();
+    const marker = createDestinationMarker(scene);
+    marker.flash(12, 30);
+    const [matrix] = markerMesh(scene).thinInstanceGetWorldMatrices();
+    expect([markerMesh(scene).isVisible, matrix.m[12], matrix.m[14]]).toEqual([true, 12.5, 30.5]);
+  });
+
+  it("stays through its time and then hides", () => {
+    const scene = newScene();
+    const marker = createDestinationMarker(scene);
+    marker.flash(1, 1);
+    marker.step(MARKER_SECONDS / 2);
+    expect(markerMesh(scene).isVisible).toBe(true);
+    marker.step(MARKER_SECONDS);
+    expect(markerMesh(scene).isVisible).toBe(false);
+  });
+
+  it("restarts at the new cell when flashed again", () => {
+    const scene = newScene();
+    const marker = createDestinationMarker(scene);
+    marker.flash(1, 1);
+    marker.step(MARKER_SECONDS * 0.9);
+    marker.flash(5, 6);
+    marker.step(MARKER_SECONDS * 0.5);
+    const [matrix] = markerMesh(scene).thinInstanceGetWorldMatrices();
+    expect([markerMesh(scene).isVisible, matrix.m[12], matrix.m[14]]).toEqual([true, 5.5, 6.5]);
+  });
+
+  it("removes its mesh on dispose", () => {
+    const scene = newScene();
+    createDestinationMarker(scene).dispose();
+    expect(scene.getMeshByName("destination-marker")).toBeNull();
+  });
+});

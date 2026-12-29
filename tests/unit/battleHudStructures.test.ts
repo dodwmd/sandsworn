@@ -7,6 +7,7 @@ import type { HudQueueEntry, HudRecord, SnapshotMessage } from "../../src/game/p
 import { SimClient } from "../../src/game/simClient";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { PlacementMode } from "../../src/ui/placement";
+import { selectionPorts } from "./support/selectionPorts";
 import { transportFactory } from "./support/fakeWorkerTransport";
 import { requireFaction } from "./support/shippedData";
 import { EMPTY_HUD, snapshotOfRows } from "./support/snapshotFixtures";
@@ -41,7 +42,14 @@ function setup(): {
   const root = document.createElement("div");
   const submit = vi.fn();
   const placement = new PlacementMode(0);
-  const stop = mountBattleHud(root, client, { defs, faction, queueLimit: 5, submit, placement });
+  const stop = mountBattleHud(root, client, {
+    defs,
+    faction,
+    queueLimit: 5,
+    submit,
+    placement,
+    ...selectionPorts(),
+  });
   const deliver = (
     hud: Partial<HudRecord> = {},
     overrides: Partial<SnapshotMessage> = {},
