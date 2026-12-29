@@ -36,7 +36,7 @@
 - **Alternatives**: Flow fields (better for large groups; revisit if 100-unit target is missed).
 
 ## R5. Sandwyrm model
-- **Decision**: Wyrm entity roams sand tiles toward a target chosen as the strongest "vibration" source within range. Vibration is emitted by moving ground units on sand, harvesting, and firing weapons, decays over ticks. Wyrm states: roam, hunt, surface/attack (devours units on sand within radius), submerge/cooldown. A warning event fires when a wyrm hunts within warning range of player assets. Wyrms cannot enter rock/concrete tiles. Units on rock are never targets.
+- **Decision**: Wyrm entity roams sand tiles toward a target chosen as the strongest "vibration" source within range. Vibration is emitted by moving ground units on sand, harvesting, and firing weapons, decays over ticks. Wyrm states: idle, roam, hunt; a wyrm within devour range of a unit on sand devours it and then submerges (issue #300): it leaves the world for a data-driven delay and resurfaces on the far side of the map, so one wyrm cannot eat a whole economy. A warning event fires when a wyrm hunts within warning range of player assets. Wyrms cannot enter rock/concrete tiles. Units on rock are never targets.
 - **Rationale**: Gives spec FR-011..013, readable and fair, tunable via data.
 
 ## R6. Concrete and placement
