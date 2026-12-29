@@ -1,34 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
-import type { LevelTerrain } from "../../src/game/levelTerrain";
 import type { OccupancyView } from "../../src/game/placementArea";
 import { createPlacementControl, type PlacementControl } from "../../src/game/placementControl";
 import { createUnitDefLookup } from "../../src/game/unitDefLookup";
 import type { GhostCell } from "../../src/render/ghost";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { PlacementMode } from "../../src/ui/placement";
-import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
+import { levelWithSlab, over, PIXELS_PER_CELL } from "./support/placementRig";
+import { EMPTY_HUD, snapshotOfRows, type Row } from "./support/snapshotFixtures";
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
-const SIZE = 10;
-const PIXELS_PER_CELL = 10;
 const POWER = defs.structure("power")?.index ?? -1;
-
-function levelWithSlab(): LevelTerrain {
-  const slab = new Uint8Array(SIZE * SIZE);
-  for (let y = 2; y < 6; y++) for (let x = 2; x < 6; x++) slab[y * SIZE + x] = 1;
-  const terrain = new Uint8Array(SIZE * SIZE).fill(1);
-  return { width: SIZE, height: SIZE, terrain, slab };
-}
 
 let tick = 1;
 let rows: Row[] = [];
 let scroll = 0;
+let supplies = 1000;
+const SLAB_COST = 20;
 
 const view = (): OccupancyView => ({
-  snapshot: snapshotOfRows(tick, rows),
+  snapshot: { ...snapshotOfRows(tick, rows), hud: { ...EMPTY_HUD, supplies } },
   defs,
   unitDefOf: createUnitDefLookup(data),
 });
@@ -51,10 +44,12 @@ beforeEach(() => {
   tick = 1;
   rows = [];
   scroll = 0;
+  supplies = 1000;
   mode = new PlacementMode(0);
   control = createPlacementControl({
     mode,
     level: levelWithSlab(),
+    slabCost: SLAB_COST,
     ghost: { show, hide },
     label: { show: showLabel, hide: hideLabel },
     view,
@@ -63,10 +58,6 @@ beforeEach(() => {
   });
 });
 
-const over = (x: number, y: number): { sx: number; sy: number } => ({
-  sx: x * PIXELS_PER_CELL + 1,
-  sy: y * PIXELS_PER_CELL + 1,
-});
 const hoverCell = (x: number, y: number): void => {
   control.hover(over(x, y));
 };
@@ -217,6 +208,7 @@ describe("placement control", () => {
     const blind = createPlacementControl({
       mode,
       level: levelWithSlab(),
+      slabCost: SLAB_COST,
       ghost: { show, hide },
       label: { show: showLabel, hide: hideLabel },
       view: () => undefined,

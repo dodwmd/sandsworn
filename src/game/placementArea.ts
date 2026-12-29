@@ -1,7 +1,7 @@
 import type { PlacementArea } from "../render/ghost";
 import { EntityKind, type DefLookup } from "../sim/defs";
 import { isFlierClass } from "../sim/fliers";
-import { canBuildSlab, type Footprint } from "../sim/placement";
+import type { Footprint } from "../sim/placement";
 import { judgePlacement, type PlacementBoard } from "../sim/placementJudge";
 import { Grid } from "../sim/terrain";
 import type { LevelTerrain } from "./levelTerrain";
@@ -69,21 +69,6 @@ function occupiedTiles(grid: Grid, view: OccupancyView): Set<number> {
     if (size) claim(grid, tiles, { x: Math.floor(x[row]), y: Math.floor(y[row]), ...size });
   });
   return tiles;
-}
-
-export function slabAreaOf(level: LevelTerrain): PlacementArea {
-  const grid = slabGrid(level);
-  return {
-    width: level.width,
-    height: level.height,
-    judge(x, y) {
-      if (!grid.inBounds(x, y)) return { bad: [], reason: "outOfBounds" };
-      const verdict = canBuildSlab(grid, x, y);
-      return verdict.ok
-        ? { bad: [], reason: undefined }
-        : { bad: [grid.idx(x, y)], reason: verdict.reason };
-    },
-  };
 }
 
 function boardStructures(view: OccupancyView): PlacementBoard["structures"] {

@@ -3,6 +3,7 @@ import type { PixelPoint, PointerHandlers } from "./canvasPointer";
 export interface PlacementPorts {
   readonly active: () => boolean;
   readonly hover: (point: PixelPoint) => void;
+  readonly drag: (point: PixelPoint) => void;
   readonly confirm: (point: PixelPoint) => void;
   readonly cancel: () => void;
 }
@@ -25,6 +26,10 @@ export function routePlacement(
     order(point) {
       if (placement.active()) placement.cancel();
       else handlers.order(point);
+    },
+    drag(point) {
+      if (placement.active()) placement.drag(point);
+      handlers.drag?.(point);
     },
     hover(point) {
       if (placement.active()) placement.hover(point);

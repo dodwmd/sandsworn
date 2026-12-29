@@ -6,6 +6,7 @@ const DETAIL_TEXT: Readonly<Record<string, string>> = {
   blockedByUnit: "Blocked by a unit",
   blockedByStructure: "Blocked by a structure",
   sealsRefinery: rejectText("blocksRefineryDock"),
+  notEnoughSupplies: rejectText("notEnoughSupplies"),
   notRock: rejectText("notRock"),
   alreadySlab: rejectText("alreadySlab"),
   notAdjacent: rejectText("notAdjacent"),

@@ -24,5 +24,6 @@ export function idleControls(): ControlsHooks {
     placement: new PlacementMode(0),
     unitDefOf: () => undefined,
     defs: createDefLookup(loadGameData(rawGameContent)),
+    slabCost: 20,
   };
 }

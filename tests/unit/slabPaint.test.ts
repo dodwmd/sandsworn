@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import type { LevelTerrain } from "../../src/game/levelTerrain";
+import { createSlabPaint } from "../../src/game/slabPaint";
+import { TICKS_PER_SECOND } from "../../src/shared/tickRate";
+import { EMPTY_HUD, snapshotOfRows } from "./support/snapshotFixtures";
+
+const SIZE = 6;
+const COST = 20;
+
+function level(): LevelTerrain {
+  const slab = new Uint8Array(SIZE * SIZE);
+  slab[0] = 1;
+  return { width: SIZE, height: SIZE, terrain: new Uint8Array(SIZE * SIZE).fill(1), slab };
+}
+
+const snapshotAt = (tick: number, supplies: number): ReturnType<typeof snapshotOfRows> => ({
+  ...snapshotOfRows(tick, []),
+  hud: { ...EMPTY_HUD, supplies },
+});
+
+describe("slab paint", () => {
+  it("treats a tile laid this stroke as concrete for the next one", () => {
+    const paint = createSlabPaint(level(), COST);
+    paint.lay(1, 0, 1);
+    const area = paint.areaFor(snapshotAt(1, 100));
+    expect(area.judge(2, 0, { w: 1, h: 1 }).reason).toBeUndefined();
+    expect(area.judge(1, 0, { w: 1, h: 1 }).reason).toBe("alreadySlab");
+  });
+
+  it("charges tiles still in flight against the glint on hand", () => {
+    const paint = createSlabPaint(level(), COST);
+    paint.lay(1, 0, 1);
+    const area = paint.areaFor(snapshotAt(1, COST));
+    expect(area.judge(2, 0, { w: 1, h: 1 }).reason).toBe("notEnoughSupplies");
+  });
+
+  it("forgets a tile the sim never confirmed after a second", () => {
+    const paint = createSlabPaint(level(), COST);
+    paint.lay(1, 0, 1);
+    const area = paint.areaFor(snapshotAt(2 + TICKS_PER_SECOND, COST));
+    expect(area.judge(1, 0, { w: 1, h: 1 }).reason).toBeUndefined();
+  });
+
+  it("stops tracking a tile once the level shows it as concrete", () => {
+    const terrain = level();
+    const paint = createSlabPaint(terrain, COST);
+    paint.lay(1, 0, 1);
+    terrain.slab[1] = 1;
+    const area = paint.areaFor(snapshotAt(2, COST));
+    expect(area.judge(2, 0, { w: 1, h: 1 }).reason).toBeUndefined();
+  });
+
+  it("explains a refusal outside a stroke and prices a stroke inside it", () => {
+    const paint = createSlabPaint(level(), COST);
+    expect(paint.describe("notAdjacent")).toBe("Slabs must touch existing concrete");
+    expect(paint.describe(undefined)).toBe("Concrete slab: 20 glint");
+    paint.lay(1, 0, 1);
+    expect(paint.describe(undefined)).toBe("1 slab tile: 20 glint");
+    paint.endStroke();
+    expect(paint.describe(undefined)).toBe("Concrete slab: 20 glint");
+  });
+});

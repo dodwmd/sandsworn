@@ -61,6 +61,7 @@ describe("routePlacement", () => {
   let busy = false;
   const placement: PlacementPorts = {
     active: () => busy,
+    drag: vi.fn(),
     hover: vi.fn(),
     confirm: vi.fn(),
     cancel: vi.fn(),
@@ -109,6 +110,15 @@ describe("routePlacement", () => {
     expect(base.preview).not.toHaveBeenCalled();
     expect(placement.hover).toHaveBeenCalledExactlyOnceWith({ sx: 7, sy: 8 });
   });
+
+  it("paints along a drag while placing and ignores it otherwise", () => {
+    const routed = routePlacement(base, placement);
+    routed.drag?.({ sx: 1, sy: 1 });
+    expect(placement.drag).not.toHaveBeenCalled();
+    busy = true;
+    routed.drag?.({ sx: 2, sy: 2 });
+    expect(placement.drag).toHaveBeenCalledExactlyOnceWith({ sx: 2, sy: 2 });
+  });
 });
 
 describe("battle input with placement", () => {
@@ -119,6 +129,7 @@ describe("battle input with placement", () => {
   const submit = vi.fn();
   const placement: PlacementPorts = {
     active: () => busy,
+    drag: vi.fn(),
     hover: vi.fn(),
     confirm: vi.fn(),
     cancel: vi.fn(),

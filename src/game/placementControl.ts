@@ -1,22 +1,31 @@
-import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { GhostCell, PlacementArea } from "../render/ghost";
 import type { Cell } from "../render/picking";
+import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { PixelPoint } from "../ui/canvasPointer";
 import type { PlacementMode } from "../ui/placement";
 import type { PlacementPorts } from "../ui/placementInput";
+import { cellsAlong } from "./cellLine";
 import type { LevelTerrain } from "./levelTerrain";
+import { placementAreaOf, type OccupancyView } from "./placementArea";
+import { createPlacementPresenter, type PlacementPresenter } from "./placementPresenter";
 import { placementReasonText } from "./placementReason";
-import { placementAreaOf, slabAreaOf, type OccupancyView } from "./placementArea";
 import type { GameCommand } from "./protocol";
+import { createSlabPaint, type SlabPaint } from "./slabPaint";
 
 interface GhostSink {
   show(cells: readonly GhostCell[]): void;
   hide(): void;
 }
 
+interface LabelSink {
+  show(text: string, point: PixelPoint): void;
+  hide(): void;
+}
+
 export interface PlacementControlDeps {
   readonly mode: PlacementMode;
   readonly level: LevelTerrain;
+  readonly slabCost: number;
   readonly ghost: GhostSink;
   readonly label: LabelSink;
   view(): OccupancyView | undefined;
@@ -28,81 +37,109 @@ export interface PlacementControl extends PlacementPorts {
   step(): void;
 }
 
-interface LabelSink {
-  show(text: string, point: PixelPoint): void;
-  hide(): void;
-}
+class PlacementController implements PlacementControl {
+  private readonly paint: SlabPaint;
+  private readonly presenter: PlacementPresenter;
+  private pointer: PixelPoint | undefined;
+  private lastKey = "";
+  private strokeAt: Cell | undefined;
 
-interface Watch {
-  pointer: PixelPoint | undefined;
-  key: string;
-  shown: readonly GhostCell[] | undefined;
-  labelled: string | undefined;
+  constructor(private readonly deps: PlacementControlDeps) {
+    this.paint = createSlabPaint(deps.level, deps.slabCost);
+    this.presenter = createPlacementPresenter({
+      mode: deps.mode,
+      ghost: deps.ghost,
+      label: deps.label,
+      describe: () => this.describe(),
+    });
+  }
+
+  active = (): boolean => this.deps.mode.state.kind !== "idle";
+
+  hover(point: PixelPoint): void {
+    this.pointer = point;
+    this.refresh();
+  }
+
+  drag(point: PixelPoint): void {
+    const start = this.pointer && this.deps.cellAt(this.pointer);
+    this.pointer = point;
+    const cell = this.deps.mode.state.kind === "placingSlab" ? this.deps.cellAt(point) : null;
+    if (cell) this.paintTo(cell, start ?? undefined);
+  }
+
+  confirm(point: PixelPoint): void {
+    const cell = this.deps.cellAt(point);
+    if (cell) this.confirmCell(cell);
+    this.endStroke();
+  }
+
+  cancel(): void {
+    this.deps.mode.cancel();
+    this.endStroke();
+  }
+
+  step(): void {
+    if (this.active()) this.refresh();
+    this.presenter.present(this.pointer);
+  }
+
+  private endStroke(): void {
+    this.strokeAt = undefined;
+    this.paint.endStroke();
+  }
+
+  private areaNow(): PlacementArea | undefined {
+    const { state } = this.deps.mode;
+    const view = this.deps.view();
+    if (state.kind === "idle" || !view) return undefined;
+    if (state.kind === "placingSlab") return this.paint.areaFor(view.snapshot);
+    return placementAreaOf(this.deps.level, view, LOCAL_PLAYER, state.structureId);
+  }
+
+  private aim(cell: Cell | null, area: PlacementArea): void {
+    if (cell) this.deps.mode.hover(cell.x, cell.y, area);
+    else this.deps.mode.leave();
+  }
+
+  private refresh(): void {
+    const cell = this.pointer && this.deps.cellAt(this.pointer);
+    const tick = this.deps.view()?.snapshot.tick;
+    const where = cell ? `${String(cell.x)},${String(cell.y)}` : "off";
+    const key = `${where}@${String(tick)}`;
+    if (!this.pointer || key === this.lastKey) return;
+    this.lastKey = key;
+    const area = this.areaNow();
+    if (area) this.aim(cell ?? null, area);
+  }
+
+  private describe(): string | undefined {
+    const { mode } = this.deps;
+    if (mode.ghost.length === 0) return undefined;
+    if (mode.state.kind === "placingSlab") return this.paint.describe(mode.reason);
+    return mode.reason === undefined ? undefined : placementReasonText(mode.reason);
+  }
+
+  private confirmCell(cell: Cell): void {
+    const area = this.areaNow();
+    if (!area) return;
+    this.aim(cell, area);
+    const command = this.deps.mode.confirm(area);
+    if (!command) return;
+    if (command.type === "placeSlab") {
+      this.paint.lay(command.x, command.y, this.deps.view()?.snapshot.tick ?? 0);
+    }
+    this.deps.submit([command]);
+  }
+
+  private paintTo(cell: Cell, start: Cell | undefined): void {
+    const from = this.strokeAt ?? start ?? cell;
+    const path = this.strokeAt ? [] : [from];
+    this.strokeAt = cell;
+    for (const step of [...path, ...cellsAlong(from, cell)]) this.confirmCell(step);
+  }
 }
 
 export function createPlacementControl(deps: PlacementControlDeps): PlacementControl {
-  const { mode, level, ghost, label } = deps;
-  const watch: Watch = { pointer: undefined, key: "", shown: undefined, labelled: undefined };
-  const areaNow = (): PlacementArea | undefined => {
-    const { state } = mode;
-    if (state.kind === "placingSlab") return slabAreaOf(level);
-    const view = deps.view();
-    if (state.kind === "idle" || !view) return undefined;
-    return placementAreaOf(level, view, LOCAL_PLAYER, state.structureId);
-  };
-  const aim = (point: PixelPoint, area: PlacementArea): Cell | null => {
-    const cell = deps.cellAt(point);
-    if (cell) mode.hover(cell.x, cell.y, area);
-    else mode.leave();
-    return cell;
-  };
-  const refresh = (): void => {
-    const { pointer } = watch;
-    const cell = pointer && deps.cellAt(pointer);
-    const tick = deps.view()?.snapshot.tick;
-    const where = cell ? `${String(cell.x)},${String(cell.y)}` : "off";
-    const key = `${where}@${String(tick)}`;
-    if (!pointer || key === watch.key) return;
-    watch.key = key;
-    const area = areaNow();
-    if (area) aim(pointer, area);
-  };
-  const present = (): void => {
-    const cells = mode.ghost.length > 0 ? mode.ghost : undefined;
-    if (cells === watch.shown) return;
-    watch.shown = cells;
-    if (cells) ghost.show(cells);
-    else ghost.hide();
-  };
-  const explain = (): void => {
-    const { pointer } = watch;
-    const { reason } = mode;
-    const text = reason === undefined || !pointer ? "" : placementReasonText(reason);
-    const key = pointer ? `${text}@${String(pointer.sx)},${String(pointer.sy)}` : text;
-    if (key === watch.labelled) return;
-    watch.labelled = key;
-    if (text && pointer) label.show(text, pointer);
-    else label.hide();
-  };
-  return {
-    active: () => mode.state.kind !== "idle",
-    hover(point) {
-      watch.pointer = point;
-      refresh();
-    },
-    confirm(point) {
-      const area = areaNow();
-      if (!area || !aim(point, area)) return;
-      const command = mode.confirm(area);
-      if (command) deps.submit([command]);
-    },
-    cancel() {
-      mode.cancel();
-    },
-    step() {
-      if (mode.state.kind !== "idle") refresh();
-      present();
-      explain();
-    },
-  };
+  return new PlacementController(deps);
 }

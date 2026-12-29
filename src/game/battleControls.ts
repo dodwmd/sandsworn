@@ -38,6 +38,7 @@ export interface ControlsHooks {
   readonly placement: PlacementMode;
   readonly unitDefOf: UnitDefLookup;
   readonly defs: DefLookup;
+  readonly slabCost: number;
 }
 
 export interface ControlsDeps extends ControlsHooks {
@@ -80,6 +81,7 @@ function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispos
   const control = createPlacementControl({
     mode: deps.placement,
     level: deps.level,
+    slabCost: deps.slabCost,
     ghost,
     label,
     view: () => {

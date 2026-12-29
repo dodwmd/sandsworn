@@ -86,6 +86,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
         root: env.root,
         unitDefOf: createUnitDefLookup(env.data),
         defs: createDefLookup(env.data),
+        slabCost: rules.slabCost,
         commands: { submit },
         placement,
       },

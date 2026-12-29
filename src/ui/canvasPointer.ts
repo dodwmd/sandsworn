@@ -13,6 +13,7 @@ export interface PointerHandlers {
   order(point: PixelPoint): void;
   hover?(point: PixelPoint): void;
   release?(point: PixelPoint): void;
+  drag?(point: PixelPoint): void;
 }
 
 const PRIMARY_BUTTON = 0;
@@ -39,7 +40,9 @@ export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers
   };
   const onMove = (event: MouseEvent): void => {
     if (!origin) return;
-    const rect = rectBetween(origin, localPoint(canvas, event));
+    const at = localPoint(canvas, event);
+    const rect = rectBetween(origin, at);
+    handlers.drag?.(at);
     handlers.preview(isDragBox(rect) ? rect : null);
   };
   const onUp = (event: MouseEvent): void => {
