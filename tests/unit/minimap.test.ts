@@ -127,7 +127,9 @@ describe("renderMinimap", () => {
 
   it("draws owned dots in the owner colour even in explored cells", () => {
     const fog = new Uint8Array(16).fill(1);
-    const out = renderMinimap(baseInput({ fog, entities: [{ cellX: 2, cellY: 3, owner: 0 }] }));
+    const out = renderMinimap(
+      baseInput({ fog, entities: [{ cellX: 2, cellY: 3, owner: 0, spanW: 1, spanH: 1 }] }),
+    );
     expect(pixel(out, 2, 3)).toEqual([0, 255, 0, 255]);
   });
 
@@ -135,8 +137,8 @@ describe("renderMinimap", () => {
     const fog = new Uint8Array(16).fill(1);
     fog[5] = 2;
     const entities = [
-      { cellX: 1, cellY: 1, owner: 1 },
-      { cellX: 3, cellY: 3, owner: 1 },
+      { cellX: 1, cellY: 1, owner: 1, spanW: 1, spanH: 1 },
+      { cellX: 3, cellY: 3, owner: 1, spanW: 1, spanH: 1 },
     ];
     const out = renderMinimap(baseInput({ fog, entities }));
     expect(pixel(out, 1, 1)).toEqual([255, 0, 0, 255]);
@@ -145,20 +147,24 @@ describe("renderMinimap", () => {
 
   it("draws an owned dot in a hidden cell", () => {
     const fog = new Uint8Array(16);
-    const out = renderMinimap(baseInput({ fog, entities: [{ cellX: 0, cellY: 0, owner: 0 }] }));
+    const out = renderMinimap(
+      baseInput({ fog, entities: [{ cellX: 0, cellY: 0, owner: 0, spanW: 1, spanH: 1 }] }),
+    );
     expect(pixel(out, 0, 0)).toEqual([0, 255, 0, 255]);
   });
 
   it("does not draw an enemy in a hidden cell", () => {
     const fog = new Uint8Array(16);
-    const out = renderMinimap(baseInput({ fog, entities: [{ cellX: 0, cellY: 0, owner: 1 }] }));
+    const out = renderMinimap(
+      baseInput({ fog, entities: [{ cellX: 0, cellY: 0, owner: 1, spanW: 1, spanH: 1 }] }),
+    );
     expect(pixel(out, 0, 0)).toEqual([0, 0, 0, 255]);
   });
 
   it("ignores entities whose owner has no colour, including negative owners", () => {
     const entities = [
-      { cellX: 0, cellY: 0, owner: -1 },
-      { cellX: 1, cellY: 0, owner: 5 },
+      { cellX: 0, cellY: 0, owner: -1, spanW: 1, spanH: 1 },
+      { cellX: 1, cellY: 0, owner: 5, spanW: 1, spanH: 1 },
     ];
     const out = renderMinimap(baseInput({ entities }));
     expect(pixel(out, 0, 0)).toEqual([214, 183, 118, 255]);
@@ -207,7 +213,7 @@ describe("renderMinimap", () => {
         size: { width: 3, height: 5 },
         terrain: Uint8Array.from({ length: 14 }, (_, i) => i % 3),
         fog,
-        entities: [{ cellX: 6, cellY: 1, owner: 1 }],
+        entities: [{ cellX: 6, cellY: 1, owner: 1, spanW: 1, spanH: 1 }],
         viewerOwner: 0,
         ownerColors: colors,
       });
@@ -228,7 +234,7 @@ describe("renderMinimap", () => {
         size: { width: 3, height: 3 },
         terrain: Uint8Array.from({ length: 8 }, (_, i) => i % 3),
         fog,
-        entities: [{ cellX: 1, cellY: 3, owner: 1 }],
+        entities: [{ cellX: 1, cellY: 3, owner: 1, spanW: 1, spanH: 1 }],
         viewerOwner: 0,
         ownerColors: colors,
       });

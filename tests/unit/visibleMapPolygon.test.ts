@@ -123,6 +123,16 @@ describe("visibleMapPolygon", () => {
     });
   });
 
+  it("clips a non-square map by its own width and height", () => {
+    const wide = { width: 128, height: 64 };
+    const state = at(100, 50, 30);
+    const polygon = visibleMapPolygon(state, FOV, ASPECT, wide);
+    expect(Math.max(...polygon.map((p) => p.x))).toBeGreaterThan(MAP.width);
+    expect(Math.max(...polygon.map((p) => p.y))).toBeLessThanOrEqual(64 + 1e-9);
+    expect(Math.min(...polygon.map((p) => p.y))).toBeGreaterThanOrEqual(-1e-9);
+    expect(Math.max(...polygon.map((p) => p.x))).toBeLessThanOrEqual(128 + 1e-9);
+  });
+
   it("keeps the real shape of a clamped view: row 0 is not fully covered at the top right", () => {
     const polygon = visibleMapPolygon(at(85, 11, 22), FOV, ASPECT, MAP);
     const rowZero = polygon.filter((p) => Math.abs(p.y) < 1e-9).map((p) => p.x);

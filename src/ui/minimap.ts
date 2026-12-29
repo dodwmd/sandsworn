@@ -13,8 +13,8 @@ interface MinimapEntity {
   readonly cellX: number;
   readonly cellY: number;
   readonly owner: number;
-  readonly spanW?: number;
-  readonly spanH?: number;
+  readonly spanW: number;
+  readonly spanH: number;
 }
 
 export interface MinimapInput {
@@ -119,8 +119,7 @@ function putMarker(
   entity: MinimapEntity,
   color: Rgb,
 ): void {
-  const spanW = entity.spanW ?? 1;
-  const spanH = entity.spanH ?? 1;
+  const { spanW, spanH } = entity;
   const { x: left, y: top } = worldToMinimap(entityCell(entity), input.map, input.size);
   const { width, height } = input.size;
   for (let y = Math.max(top, 0); y < Math.min(top + spanH, height); y++) {

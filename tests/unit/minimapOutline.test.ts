@@ -53,7 +53,9 @@ describe("minimap camera outline", () => {
   });
 
   it("draws over entities so the frame stays readable", () => {
-    const out = renderMinimap(inputOf({ viewport, entities: [{ cellX: 5, cellY: 2, owner: 0 }] }));
+    const out = renderMinimap(
+      inputOf({ viewport, entities: [{ cellX: 5, cellY: 2, owner: 0, spanW: 1, spanH: 1 }] }),
+    );
     expect(pixel(out, 5, 2)).toEqual(WHITE);
   });
 });
@@ -86,7 +88,7 @@ describe("minimap marker size", () => {
       inputOf({
         entities: [
           { cellX: 0, cellY: 0, owner: 0, spanW: 3, spanH: 3 },
-          { cellX: 8, cellY: 8, owner: 0 },
+          { cellX: 8, cellY: 8, owner: 0, spanW: 1, spanH: 1 },
         ],
       }),
     );
