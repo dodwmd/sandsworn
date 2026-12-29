@@ -1,7 +1,7 @@
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRallyLayer } from "../../src/render/rallyLayer";
 import { rallyFlagGeometry } from "../../src/render/rallyFlagGeometry";
 
@@ -75,6 +75,26 @@ describe("rally layer", () => {
     expect(translations(scene)).toEqual([[2.5, 3.5]]);
     layer.sync([]);
     expect(flagMesh(scene).isVisible).toBe(false);
+  });
+
+  it("uploads nothing while the flags have not changed", () => {
+    const scene = newScene();
+    const layer = createRallyLayer(scene);
+    layer.sync([{ x: 1, y: 1 }]);
+    const upload = vi.spyOn(flagMesh(scene), "thinInstanceBufferUpdated");
+    layer.sync([{ x: 1, y: 1 }]);
+    expect(upload).not.toHaveBeenCalled();
+    layer.sync([{ x: 1, y: 2 }]);
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it("grows past its first capacity", () => {
+    const scene = newScene();
+    const layer = createRallyLayer(scene);
+    const cells = Array.from({ length: 40 }, (_, at) => ({ x: at, y: at }));
+    layer.sync(cells);
+    expect(flagMesh(scene).thinInstanceCount).toBe(40);
+    expect(translations(scene)[39]).toEqual([39.5, 39.5]);
   });
 
   it("removes its mesh on dispose", () => {

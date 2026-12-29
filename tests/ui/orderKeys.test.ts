@@ -182,6 +182,27 @@ describe("attack-move key then click", () => {
     expect(submit).toHaveBeenCalledTimes(1);
   });
 
+  it("gives way when a structure is placed while it is armed", () => {
+    selectBoth();
+    press(ATTACK_MOVE_KEY);
+    placing = true;
+    click(205, 305);
+    expect(submit).not.toHaveBeenCalled();
+    expect(canvas.style.cursor).toBe("");
+    placing = false;
+    click(500, 500);
+    expect(input.selection()).toEqual([]);
+  });
+
+  it("hides the selection box while armed", () => {
+    selectBoth();
+    press(ATTACK_MOVE_KEY);
+    mouse(canvas, "mousedown", [300, 300]);
+    mouse(window, "mousemove", [380, 380]);
+    expect(document.querySelector<HTMLElement>(".ui-selection-box")?.hidden).toBe(true);
+    mouse(window, "mouseup", [380, 380]);
+  });
+
   it("does not arm while a structure is being placed", () => {
     selectBoth();
     placing = true;

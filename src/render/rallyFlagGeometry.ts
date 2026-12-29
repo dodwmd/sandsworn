@@ -3,7 +3,6 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 const LIFT = 0.05;
 const POLE_HEIGHT = 1.1;
 const POLE_HALF_WIDTH = 0.04;
-const PENNANT_TOP = 1.1;
 const PENNANT_BOTTOM = 0.72;
 const PENNANT_LENGTH = 0.5;
 
@@ -33,8 +32,8 @@ function poleAndPennant(
     across(-POLE_HALF_WIDTH, POLE_HEIGHT),
   ]);
   pushTriangle(positions, indices, [
-    across(POLE_HALF_WIDTH, PENNANT_TOP),
-    across(POLE_HALF_WIDTH + PENNANT_LENGTH, (PENNANT_TOP + PENNANT_BOTTOM) / 2),
+    across(POLE_HALF_WIDTH, POLE_HEIGHT),
+    across(POLE_HALF_WIDTH + PENNANT_LENGTH, (POLE_HEIGHT + PENNANT_BOTTOM) / 2),
     across(POLE_HALF_WIDTH, PENNANT_BOTTOM),
   ]);
 }
