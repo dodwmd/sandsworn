@@ -45,6 +45,7 @@ beforeEach(() => {
     project,
     shapeOf: createShapeResolver(data),
     unitDefOf: createUnitDefLookup(data),
+    isRefinery: () => false,
   });
 });
 

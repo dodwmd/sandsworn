@@ -36,7 +36,14 @@ function targetAt({ sx, sy }: { sx: number; sy: number }): ClickTarget | null {
   const cell = { x: Math.floor(sx / CELL_PX), y: Math.floor(sy / CELL_PX) };
   if (sx < 0 || sy < 0) return null;
   if (!hit) return { kind: "ground", ...cell };
-  return { kind: "entity", ...cell, id: hit.id, owner: hit.owner, unitClass: "infantry" };
+  return {
+    kind: "entity",
+    ...cell,
+    id: hit.id,
+    owner: hit.owner,
+    unitClass: "infantry",
+    refinery: false,
+  };
 }
 
 let canvas: HTMLCanvasElement;

@@ -11,6 +11,7 @@ import type { Dispose } from "../ui/dom";
 import { mountHelpOverlay } from "../ui/helpOverlay";
 import type { PlacementMode } from "../ui/placement";
 import { createPlacementLabel } from "../ui/placementLabel";
+import type { SelectionStore } from "../ui/selectionStore";
 import {
   groundTargetAt,
   selectedUnitById,
@@ -20,8 +21,10 @@ import {
   type PickingView,
 } from "./battlePicking";
 import { mountBattleMinimap } from "./battleMinimap";
+import type { FrameView } from "./interp";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { LevelTerrain } from "./levelTerrain";
+import { mountSelectionFeedback } from "./selectionFeedback";
 import { createPlacementControl, type PlacementControl } from "./placementControl";
 import type { DefLookup } from "../sim/defs";
 import type { GameCommand, SnapshotMessage } from "./protocol";
@@ -39,6 +42,8 @@ export interface ControlsHooks {
   readonly unitDefOf: UnitDefLookup;
   readonly defs: DefLookup;
   readonly slabCost: number;
+  readonly selection: SelectionStore;
+  readonly isRefinery: (def: number) => boolean;
 }
 
 export interface ControlsDeps extends ControlsHooks {
@@ -48,18 +53,19 @@ export interface ControlsDeps extends ControlsHooks {
   readonly level: LevelTerrain;
   readonly shapeOf: ShapeResolver;
   latest(): SnapshotMessage | undefined;
+  frame(): FrameView | undefined;
 }
 
 export interface BattleControls {
-  step(): void;
+  step(deltaSeconds: number): void;
   dispose: Dispose;
 }
 
 function viewOf(deps: ControlsDeps): PickingView | undefined {
   const snapshot = deps.latest();
   if (!snapshot) return undefined;
-  const { engine, game, shapeOf, unitDefOf } = deps;
-  return { snapshot, project: createProjector(game.scene, engine), shapeOf, unitDefOf };
+  const { engine, game, shapeOf, unitDefOf, isRefinery } = deps;
+  return { snapshot, project: createProjector(game.scene, engine), shapeOf, unitDefOf, isRefinery };
 }
 
 function targetAt(deps: ControlsDeps, pixel: PixelPoint): ClickTarget | null {
@@ -108,6 +114,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
     centerCamera(deps.game.rts, cell);
   });
   const placement = mountPlacement(deps);
+  const feedback = mountSelectionFeedback({ ...deps, scene: deps.game.scene });
   const input = bindBattleInput({
     player: LOCAL_PLAYER,
     canvas: deps.canvas,
@@ -126,17 +133,23 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
     },
     placement: placement.control,
     overlayOpen: () => helpIsOpen(deps.root),
+    selection: deps.selection,
+    onOrder: (command) => {
+      feedback.ordered(command);
+    },
   });
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   return {
-    step() {
+    step(deltaSeconds) {
       const snapshot = deps.latest();
       if (snapshot) minimap.update(snapshot);
       placement.control.step();
+      feedback.step(deltaSeconds);
     },
     dispose() {
       stopHelp();
       input.dispose();
+      feedback.dispose();
       placement.dispose();
       minimap.dispose();
     },

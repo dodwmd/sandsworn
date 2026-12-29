@@ -16,6 +16,7 @@ type EntityTarget = Cell & {
   readonly id: number;
   readonly owner: number;
   readonly unitClass: UnitClass | undefined;
+  readonly refinery: boolean;
 };
 
 export type ClickTarget =
@@ -29,7 +30,7 @@ export type UnitCommand =
       readonly y: number;
     }
   | { readonly type: "attack"; readonly unitIds: number[]; readonly targetId: number }
-  | { readonly type: "stop" | "holdPosition"; readonly unitIds: number[] }
+  | { readonly type: "stop" | "holdPosition" | "returnCargo"; readonly unitIds: number[] }
   | { readonly type: "liftPickup"; readonly lifterId: number; readonly targetId: number }
   | {
       readonly type: "liftDrop";
@@ -129,6 +130,16 @@ function pickupOrder(
     : undefined;
 }
 
+function returnOrder(
+  selection: readonly SelectedUnit[],
+  target: EntityTarget,
+  player: number,
+): UnitCommand | undefined {
+  if (!target.refinery) return undefined;
+  const harvesters = ownUnits(selection, player).filter((u) => u.harvests);
+  return harvesters.length === 0 ? undefined : { type: "returnCargo", unitIds: ids(harvesters) };
+}
+
 function entityOrder(
   selection: readonly SelectedUnit[],
   target: EntityTarget,
@@ -136,7 +147,7 @@ function entityOrder(
 ): UnitCommand | undefined {
   const specific =
     target.owner === player
-      ? pickupOrder(selection, target, player)
+      ? (returnOrder(selection, target, player) ?? pickupOrder(selection, target, player))
       : attackOrder(selection, target.id, player);
   return specific ?? cellCommand("move", ownUnits(selection, player), target);
 }

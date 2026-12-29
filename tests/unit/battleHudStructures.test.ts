@@ -8,6 +8,7 @@ import { SimClient } from "../../src/game/simClient";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { tileArea } from "../../src/render/ghost";
 import { PlacementMode } from "../../src/ui/placement";
+import { selectionPorts } from "./support/selectionPorts";
 import { transportFactory } from "./support/fakeWorkerTransport";
 import { requireFaction } from "./support/shippedData";
 import { EMPTY_HUD, snapshotOfRows } from "./support/snapshotFixtures";
@@ -50,6 +51,7 @@ function setup(): {
     slabCost: 20,
     submit,
     placement,
+    ...selectionPorts(),
   });
   const deliver = (
     hud: Partial<HudRecord> = {},
