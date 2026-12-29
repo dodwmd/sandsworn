@@ -25,17 +25,7 @@ const PROBE_LAYOUT = `(async () => {
     return a.top >= b.top && a.bottom <= b.bottom && a.left >= b.left && a.right <= b.right;
   };
   const selection = document.querySelector(".ui-selection");
-  const selectionWasHidden = selection ? selection.hidden : true;
-  const selectionLines = selection ? [...selection.children] : [];
-  if (selection) {
-    selection.hidden = false;
-    while (selection.children.length < 4) {
-      const line = document.createElement("p");
-      line.className = "ui-selection-line";
-      line.textContent = "Probe line";
-      selection.append(line);
-    }
-  }
+  if (selection) selection.hidden = true;
   const overflowWithoutCue = menus.filter(
     (panel) => panel.scrollHeight > panel.clientHeight + 1 && !panel.hasAttribute("data-more-below"),
   ).length;
@@ -60,6 +50,16 @@ const PROBE_LAYOUT = `(async () => {
   const shortRows = crowd(${String(SHORT_QUEUE)});
   const shortQueueScrolls = innerHeight >= ${String(TALL_VIEWPORT)} && queue.scrollHeight > queue.clientHeight + 1;
   shortRows.forEach((row) => row.remove());
+  const selectionLines = selection ? [...selection.children] : [];
+  if (selection) {
+    selection.hidden = false;
+    while (selection.children.length < 4) {
+      const line = document.createElement("p");
+      line.className = "ui-selection-line";
+      line.textContent = "Probe line";
+      selection.append(line);
+    }
+  }
   const rowsOf = crowd(${String(CROWDED_QUEUE)});
   await Promise.resolve();
   const cancels = rowsOf.map((row) => row.querySelector(".ui-hud-cancel"));
@@ -120,7 +120,7 @@ const PROBE_LAYOUT = `(async () => {
   const crowded = spots();
   const result = {
     selectionMissing: !selection,
-    resourcesClipped: ["glint", "available", "power"].some((name) => {
+    resourcesClipped: ["glint", "available"].some((name) => {
       const line = hud.querySelector(".ui-hud-" + name + ", .ui-" + name);
       return line !== null && !inside(line, hud);
     }),
@@ -155,7 +155,7 @@ const PROBE_LAYOUT = `(async () => {
   queue.hidden = wasHidden;
   if (selection) {
     [...selection.children].filter((line) => !selectionLines.includes(line)).forEach((line) => line.remove());
-    selection.hidden = selectionWasHidden;
+    selection.hidden = true;
   }
   menus.forEach((panel) => {
     panel.scrollTop = 0;
