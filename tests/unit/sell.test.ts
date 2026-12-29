@@ -43,12 +43,20 @@ function soldEvents(sim: Sim): unknown[] {
 
 describe("sell", () => {
   it("rounds the refund down", () => {
-    const sim = makeProduction({ ...RULES, sellRefundPercent: 33 });
-    addStructure(sim, "yard", 0, [2, 2]);
-    const plant = addStructure(sim, "plant", 0, [6, 2]);
-    const before = supplies(sim);
-    expect(sell(sim, plant)).toEqual([]);
-    expect(supplies(sim)).toBe(before + 33);
+    const def = DEFS.structure("plant")?.def;
+    if (!def) throw new Error("plant");
+    const listed = def.cost;
+    def.cost = 101;
+    try {
+      const sim = makeProduction({ ...RULES, sellRefundPercent: 50 });
+      addStructure(sim, "yard", 0, [2, 2]);
+      const plant = addStructure(sim, "plant", 0, [6, 2]);
+      const before = supplies(sim);
+      expect(sell(sim, plant)).toEqual([]);
+      expect(supplies(sim)).toBe(before + 50);
+    } finally {
+      def.cost = listed;
+    }
   });
 
   it("refunds nothing at zero percent but still sells", () => {

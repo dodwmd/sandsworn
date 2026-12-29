@@ -17,10 +17,15 @@ const READ_STRUCTURE = `(() => {
   const sell = panel.querySelector("button");
   return { text: panel.textContent, sell: sell ? sell.textContent : "" };
 })()`;
-const READ_GLINT = `(() => {
-  const panel = document.querySelector('#ui section[aria-label="Battle status"]');
-  const found = panel && /Glint (\\d+)/.exec(panel.textContent);
-  return found ? Number(found[1]) : null;
+const RECORD_SALES = `(() => {
+  if (window.__sales) return;
+  window.__sales = [];
+  const worker = (window.__simWorkers ?? [])[0];
+  worker.addEventListener("message", (event) => {
+    const data = event.data;
+    if (!data || data.type !== "snapshot") return;
+    for (const sold of data.events) if (sold.type === "structureSold") window.__sales.push(sold);
+  });
 })()`;
 const SELL_BUTTON_CENTRE = `(() => {
   const box = document.querySelector("#ui .ui-structure button").getBoundingClientRect();
@@ -35,8 +40,8 @@ interface StructurePanel {
 const readPanel = async (page: Cdp): Promise<StructurePanel | null> =>
   ((await evaluate(page, READ_STRUCTURE)) as StructurePanel | null | undefined) ?? null;
 
-const readGlint = async (page: Cdp): Promise<number> =>
-  ((await evaluate(page, READ_GLINT)) as number | null | undefined) ?? Number.NaN;
+const readSales = async (page: Cdp): Promise<{ refund: number }[]> =>
+  ((await evaluate(page, "window.__sales")) as { refund: number }[] | undefined) ?? [];
 
 async function leftClick(page: Cdp, at: Point): Promise<void> {
   const base = { ...at, button: "left", clickCount: 1 };
@@ -84,7 +89,7 @@ async function pressDelete(page: Cdp): Promise<void> {
 
 interface Sale {
   at: Point;
-  before: number;
+  salesBefore: number;
   refund: number;
 }
 
@@ -95,14 +100,20 @@ async function startSale(page: Cdp, label: string): Promise<Sale | string> {
   const shot = process.env.SMOKE_SELL_SCREENSHOT;
   if (shot) await saveScreenshot(page, shot);
   const refund = Number(/\+(\d+) glint/.exec(shown.sell)?.[1]);
-  return { at, before: await readGlint(page), refund };
+  return { at, salesBefore: (await readSales(page)).length, refund };
 }
 
 async function finishSale(page: Cdp, sale: Sale, label: string): Promise<string[]> {
   const problems: string[] = [];
   if (!(await waitUntil(() => panelGone(page)))) problems.push(`${label}: the panel stayed open`);
-  const risen = await waitUntil(async () => (await readGlint(page)) >= sale.before + sale.refund);
-  if (!risen) problems.push(`${label}: glint did not rise by the refund of ${String(sale.refund)}`);
+  const sold = await waitUntil(async () => (await readSales(page)).length > sale.salesBefore);
+  const refunds = (await readSales(page)).slice(sale.salesBefore).map((event) => event.refund);
+  if (!sold) problems.push(`${label}: no structureSold event arrived`);
+  else if (refunds.length !== 1 || refunds[0] !== sale.refund) {
+    problems.push(
+      `${label}: the sale credited ${refunds.join(",")}, the panel showed ${String(sale.refund)}`,
+    );
+  }
   await leftClick(page, sale.at);
   if ((await readPanel(page))?.text.includes(SOLD) === true) {
     problems.push(`${label}: the sold ${SOLD} could still be selected`);
@@ -124,6 +135,7 @@ async function sellWith(page: Cdp, label: string, press: () => Promise<void>): P
 
 export async function sellProblems(page: Cdp): Promise<string[]> {
   await recordWire(page);
+  await evaluate(page, RECORD_SALES);
   const problems = await sellWith(page, "the Sell button", () => pressSellButton(page));
   problems.push(...(await sellWith(page, "the Delete key", () => pressDelete(page))));
   return problems;
