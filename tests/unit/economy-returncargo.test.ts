@@ -5,6 +5,7 @@ import { hashWorld } from "../../src/sim/hash";
 import type { Sim } from "../../src/sim/tick";
 import {
   CAPACITY,
+  CREDITS_PER_UNIT,
   HARVESTER_DEF,
   REFINERY_DEF,
   TANK_DEF,
@@ -47,7 +48,7 @@ describe("returnCargo", () => {
     expect(stateOf(sim, harvester)).toBe(HarvestState.Unloading);
     runTicks(sim, Math.ceil(carried / UNLOAD_RATE) + 1);
     expect(cargoOf(sim, harvester)).toBe(0);
-    expect(suppliesOf(sim)).toBeGreaterThan(before);
+    expect(suppliesOf(sim)).toBe(before + carried * CREDITS_PER_UNIT);
     expect(stateOf(sim, harvester)).toBe(HarvestState.ToGlint);
   });
 
@@ -88,6 +89,13 @@ describe("returnCargo", () => {
     sim.submit(returnCargo([harvester, tank]), 0);
     expect(rejections(sim)).toEqual(["notHarvester"]);
     expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
+  });
+
+  it("reports notHarvester before noRefinery for a seat with no refinery", () => {
+    const sim = makeEconomySim();
+    const tank = spawnAt(sim, TANK_DEF, 0, [3, 3]);
+    sim.submit(returnCargo([tank]), 0);
+    expect(rejections(sim)).toEqual(["notHarvester"]);
   });
 
   it("rejects another seat's harvester with wrongOwner", () => {
