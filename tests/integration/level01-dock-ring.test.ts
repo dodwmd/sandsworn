@@ -15,7 +15,7 @@ const PLAYER = 0;
 const SEED = 42;
 const LEAVE_FIELD_TICKS = 100;
 const BUILD_LIMIT_TICKS = 2000;
-const WATCH_TICKS = 700;
+const WATCH_TICKS = 300;
 const RING = { left: 10, right: 14, top: 79, bottom: 82 };
 const GAP_COLUMN = RING.left;
 const SEAL_AT = { x: 9, y: 80 };
@@ -46,7 +46,10 @@ function fillTiles(sim: Sim, tiles: readonly { x: number; y: number }[]): void {
   for (const { x, y } of tiles) spawnShipped(sim, defs, "emplacement", { owner: PLAYER, x, y });
 }
 
-function ringAround(origin: { x: number; y: number }, size: { w: number; h: number }) {
+function ringAround(
+  origin: { x: number; y: number },
+  size: { w: number; h: number },
+): { x: number; y: number }[] {
   const tiles: { x: number; y: number }[] = [];
   for (let y = origin.y - 1; y < origin.y + size.h + 1; y++) {
     for (let x = origin.x - 1; x < origin.x + size.w + 1; x++) {
