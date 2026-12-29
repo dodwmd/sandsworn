@@ -1,5 +1,5 @@
 import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
-import { centerCamera } from "../render/camera";
+import { frameCamera } from "../render/camera";
 import { createEntityLayer } from "../render/entityLayer";
 import { startRenderLoop } from "../render/loop";
 import { createGameScene } from "../render/scene";
@@ -42,7 +42,7 @@ export function startBattleView(
   hooks: BattleHooks,
 ): Dispose {
   const game = createGameScene({ engine, canvas, ...level });
-  centerCamera(game.rts, hooks.focus);
+  frameCamera(game.rts, hooks.focus);
   const layer = createEntityLayer(game.scene);
   const feed = createSnapshotFeed(hooks.snapshots, layer, secondsNow, hooks.shapeOf);
   const stopSlabs = mountSlabView(hooks.snapshots, level, game);

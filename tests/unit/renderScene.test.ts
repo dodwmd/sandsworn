@@ -29,6 +29,14 @@ describe("render scene pointer events", () => {
   });
 });
 
+describe("render scene backdrop", () => {
+  it("clears to a near-black void so the map edge reads as unexplored, not as sky", () => {
+    const { r, g, b, a } = createRenderScene(makeEngine()).clearColor;
+    expect(Math.max(r, g, b)).toBeLessThan(0.1);
+    expect(a).toBe(1);
+  });
+});
+
 describe("render scene handedness", () => {
   it("is right-handed before any mesh exists", () => {
     expect(createRenderScene(makeEngine()).useRightHandedSystem).toBe(true);

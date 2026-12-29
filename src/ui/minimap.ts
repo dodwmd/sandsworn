@@ -1,5 +1,6 @@
 import { HIDDEN, VISIBLE } from "../shared/fogState";
 import type { Size } from "../shared/size";
+import { drawOutline } from "./minimapOutline";
 
 export interface Point {
   readonly x: number;
@@ -14,6 +15,7 @@ interface MinimapEntity {
   readonly cellX: number;
   readonly cellY: number;
   readonly owner: number;
+  readonly span?: number;
 }
 
 export interface MinimapInput {
@@ -24,6 +26,7 @@ export interface MinimapInput {
   readonly entities: readonly MinimapEntity[];
   readonly viewerOwner: number;
   readonly ownerColors: readonly Rgb[];
+  readonly viewport?: readonly Point[];
 }
 
 const TERRAIN_COLORS: readonly Rgb[] = [
@@ -126,18 +129,36 @@ function drawTerrain(input: MinimapInput, out: Uint8ClampedArray): void {
   }
 }
 
+function putMarker(input: MinimapInput, out: Uint8ClampedArray, entity: MinimapEntity, color: Rgb): void {
+  const span = entity.span ?? 1;
+  const centre = worldToMinimap(entityCell(entity), input.map, input.size);
+  const first = Math.floor((span - 1) / 2);
+  const { width, height } = input.size;
+  for (let dy = 0; dy < span; dy++) {
+    for (let dx = 0; dx < span; dx++) {
+      const x = centre.x - first + dx;
+      const y = centre.y - first + dy;
+      if (x >= 0 && y >= 0 && x < width && y < height) putPixel(out, (y * width + x) * 4, color, 0);
+    }
+  }
+}
+
 function drawEntities(input: MinimapInput, out: Uint8ClampedArray): void {
   for (const entity of input.entities) {
     const color = ownerColor(input.ownerColors, entity.owner);
     if (color === undefined || !isDrawn(input, entity)) continue;
-    const px = worldToMinimap(entityCell(entity), input.map, input.size);
-    putPixel(out, (px.y * input.size.width + px.x) * 4, color, 0);
+    putMarker(input, out, entity, color);
   }
+}
+
+function viewportPixels(input: MinimapInput): readonly Point[] {
+  return (input.viewport ?? []).map((corner) => worldToMinimap(corner, input.map, input.size));
 }
 
 export function renderMinimap(input: MinimapInput): Uint8ClampedArray {
   const out = new Uint8ClampedArray(input.size.width * input.size.height * 4);
   drawTerrain(input, out);
   drawEntities(input, out);
+  drawOutline(out, input.size, viewportPixels(input));
   return out;
 }

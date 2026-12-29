@@ -19,6 +19,7 @@ import {
   type PickingView,
 } from "./battlePicking";
 import { mountBattleMinimap } from "./battleMinimap";
+import { createViewReporter } from "./minimapViewReporter";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { LevelTerrain } from "./levelTerrain";
 import { createPlacementControl, type PlacementControl } from "./placementControl";
@@ -96,8 +97,16 @@ function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispos
 }
 
 export function mountBattleControls(deps: ControlsDeps): BattleControls {
-  const minimap = mountBattleMinimap(deps.root, deps.level, (cell) => {
-    centerCamera(deps.game.rts, cell);
+  const minimap = mountBattleMinimap(
+    deps.root,
+    deps.level,
+    (cell) => {
+      centerCamera(deps.game.rts, cell);
+    },
+    deps.shapeOf,
+  );
+  const reportView = createViewReporter(deps.game.rts, deps.canvas, (corners) => {
+    minimap.setView(corners);
   });
   const placement = mountPlacement(deps);
   const input = bindBattleInput({
@@ -124,6 +133,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
     step() {
       const snapshot = deps.latest();
       if (snapshot) minimap.update(snapshot);
+      reportView();
       placement.control.step();
     },
     dispose() {

@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountBattleMinimap, type BattleMinimap } from "../../src/game/battleMinimap";
+import { entityShape } from "../../src/render/entityShape";
 import { FACTION_PALETTE, ownerColor } from "../../src/render/meshes";
+import { EntityKind } from "../../src/sim/defs";
 import { VISIBLE } from "../../src/shared/fogState";
 import { createImageData, putImageData, stubCanvasContext } from "./support/controlsHooks";
 import { snapshotOfRows } from "./support/snapshotFixtures";
@@ -14,6 +16,11 @@ const level = {
   terrain: new Uint8Array(WIDTH * HEIGHT),
   slab: new Uint8Array(WIDTH * HEIGHT),
 };
+const YARD_FOOTPRINT = { w: 4, h: 4 };
+const shapeOf = (_def: number, kind: number): ReturnType<typeof entityShape> =>
+  kind === EntityKind.structure
+    ? entityShape("yard", YARD_FOOTPRINT)
+    : entityShape("infantry");
 const OWN_CELL = { x: 3, y: 6 };
 const ENEMY_CELL = { x: 9, y: 1 };
 const rows = [
@@ -50,7 +57,7 @@ beforeEach(() => {
   stubCanvasContext();
   host = document.createElement("div");
   document.body.append(host);
-  minimap = mountBattleMinimap(host, level, onCell);
+  minimap = mountBattleMinimap(host, level, onCell, shapeOf);
 });
 
 afterEach(() => {
@@ -131,5 +138,54 @@ describe("battle minimap on a non-square map", () => {
     minimap.setVis(visibleAt(ENEMY_CELL));
     expect(lastPixel(ENEMY_CELL)).toEqual(tint(1));
     expect(putImageData).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("minimap marker size and camera outline", () => {
+  const WHITE = [255, 255, 255, 255];
+  const yard = [{ id: 5, x: 2, y: 2, owner: 0, kind: EntityKind.structure }];
+  const unit = [{ id: 6, x: 8.5, y: 5.5, owner: 0, kind: EntityKind.unit }];
+
+  it("draws a structure over its footprint and a unit as a two pixel dot", () => {
+    minimap.update(snapshotOfRows(1, [...yard, ...unit]));
+    for (const cell of [
+      { x: 3, y: 3 },
+      { x: 4, y: 4 },
+    ]) {
+      expect(lastPixel(cell)).toEqual(tint(0));
+    }
+    expect(lastPixel({ x: 8, y: 5 })).toEqual(tint(0));
+    expect(lastPixel({ x: 9, y: 6 })).toEqual(tint(0));
+    expect(lastPixel({ x: 10, y: 7 })).toEqual([0, 0, 0, 255]);
+  });
+
+  it("outlines the camera view and redraws only when the view changes", () => {
+    const corners = [
+      { x: 1, y: 1 },
+      { x: 10, y: 1 },
+      { x: 10, y: 6 },
+      { x: 1, y: 6 },
+    ];
+    minimap.update(snapshotOfRows(1, rows));
+    minimap.setView(corners);
+    expect(lastPixel({ x: 5, y: 1 })).toEqual(WHITE);
+    expect(lastPixel({ x: 1, y: 4 })).toEqual(WHITE);
+    const drawn = putImageData.mock.calls.length;
+    minimap.setView(corners.map((corner) => ({ ...corner })));
+    expect(putImageData).toHaveBeenCalledTimes(drawn);
+    minimap.setView(corners.map((corner) => ({ x: corner.x + 1, y: corner.y })));
+    expect(putImageData).toHaveBeenCalledTimes(drawn + 1);
+  });
+
+  it("keeps the outline across the next tick", () => {
+    minimap.update(snapshotOfRows(1, rows));
+    minimap.setView([
+      { x: 1, y: 1 },
+      { x: 10, y: 1 },
+      { x: 10, y: 6 },
+      { x: 1, y: 6 },
+    ]);
+    minimap.update(snapshotOfRows(2, rows));
+    expect(lastPixel({ x: 5, y: 1 })).toEqual(WHITE);
   });
 });
