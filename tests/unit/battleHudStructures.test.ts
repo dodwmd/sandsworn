@@ -41,7 +41,14 @@ function setup(): {
   const root = document.createElement("div");
   const submit = vi.fn();
   const placement = new PlacementMode(0);
-  const stop = mountBattleHud(root, client, { defs, faction, queueLimit: 5, submit, placement });
+  const stop = mountBattleHud(root, client, {
+    defs,
+    faction,
+    queueLimit: 5,
+    slabCost: 20,
+    submit,
+    placement,
+  });
   const deliver = (
     hud: Partial<HudRecord> = {},
     overrides: Partial<SnapshotMessage> = {},
@@ -247,6 +254,45 @@ describe("battle hud structure menu", () => {
     stopAll = stop;
     deliver({}, { events: [{ type: "commandRejected", reason: "invalidTile", player: 0 }] });
     expect(root.querySelector<HTMLElement>(".ui-hud-notice")?.textContent).toBe("Invalid tile");
+  });
+
+  it("lists the concrete slab last with its cost", () => {
+    const { root, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    const buttons = [...root.querySelectorAll(".ui-structures button")];
+    expect(buttons.at(-1)?.textContent).toContain("Concrete Slab (20)");
+  });
+
+  it("enters slab placement without queueing anything when the slab is clicked", () => {
+    const { root, submit, placement, stop, deliver } = setup();
+    stopAll = stop;
+    deliver();
+    structureButton(root, "Concrete Slab")?.click();
+    expect(submit).not.toHaveBeenCalled();
+    expect(placement.state).toEqual({ kind: "placingSlab" });
+  });
+
+  it("disables the slab and shows why when the glint cannot cover it", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ supplies: 19 });
+    const slab = structureButton(root, "Concrete Slab");
+    expect(slab?.disabled).toBe(true);
+    expect(slab?.textContent).toContain("Not enough glint");
+    slab?.click();
+    expect(placement.state.kind).toBe("idle");
+  });
+
+  it("leaves slab placement once the glint no longer covers a slab", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ supplies: 20 });
+    structureButton(root, "Concrete Slab")?.click();
+    deliver({ supplies: 20 });
+    expect(placement.state.kind).toBe("placingSlab");
+    deliver({ supplies: 19 });
+    expect(placement.state.kind).toBe("idle");
   });
 
   it("removes the structures panel on dispose", () => {
