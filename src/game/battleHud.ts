@@ -3,7 +3,7 @@ import { element, type Dispose } from "../ui/dom";
 import { mountHudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu } from "../ui/productionMenu";
-import { mountSelectionPanel } from "../ui/selectionPanel";
+import { mountSelectionPanel, type SelectionPanelView } from "../ui/selectionPanel";
 import type { SelectionStore } from "../ui/selectionStore";
 import { createPendingStructures, type PendingStructures } from "./pendingStructures";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
@@ -86,6 +86,11 @@ function keepPlacementHonest(context: BattleHudContext, snapshot: SnapshotMessag
   else reenterRefusedStructure(context, snapshot);
 }
 
+function panelOf(context: BattleHudContext, snapshot: SnapshotMessage): SelectionPanelView {
+  const { selection, unitDefOf, faction } = context;
+  return selectionView(snapshot, selection.current, unitDefOf, faction).panel;
+}
+
 export function mountBattleHud(
   root: HTMLElement,
   source: HudSource,
@@ -114,10 +119,7 @@ export function mountBattleHud(
     "ui-structures",
   );
   const showSelection = (): void => {
-    if (latest)
-      selected.update(
-        selectionView(latest, context.selection.current, context.unitDefOf, context.faction).panel,
-      );
+    if (latest) selected.update(panelOf(context, latest));
   };
   const stopSelection = context.selection.subscribe(showSelection);
   const show = (hud: HudRecord): void => {
