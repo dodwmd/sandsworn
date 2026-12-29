@@ -70,19 +70,28 @@ const SCAN_SCRIPT = `(async (data) => {
 
 async function scanScreen(page: Cdp): Promise<Scan> {
   const shot = await page.send("Page.captureScreenshot", { format: "png" });
-  return (await evaluate(page, `${SCAN_SCRIPT}(${JSON.stringify(String(shot.data))})`, true)) as Scan;
+  return (await evaluate(
+    page,
+    `${SCAN_SCRIPT}(${JSON.stringify(String(shot.data))})`,
+    true,
+  )) as Scan;
 }
 
 function framingProblems(scan: Scan): string[] {
   const problems: string[] = [];
   if (scan.ownPixels < MIN_OWN_PIXELS) {
-    problems.push(`the player's base is not drawn in the player colour (${String(scan.ownPixels)} px)`);
+    problems.push(
+      `the player's base is not drawn in the player colour (${String(scan.ownPixels)} px)`,
+    );
   }
   if (scan.enemyPixels > 0) {
     problems.push(`${String(scan.enemyPixels)} enemy-coloured px are on screen at the start`);
   }
   const centred = (v: number, min: number, max: number): boolean => v >= min && v <= max;
-  if (!centred(scan.centroidX, CENTROID_MIN, CENTROID_MAX) || !centred(scan.centroidY, CENTROID_MIN, 1 - CENTROID_MIN)) {
+  if (
+    !centred(scan.centroidX, CENTROID_MIN, CENTROID_MAX) ||
+    !centred(scan.centroidY, CENTROID_MIN, 1 - CENTROID_MIN)
+  ) {
     problems.push(
       `the player's base is not framed in the clear view area (${scan.centroidX.toFixed(2)}, ${scan.centroidY.toFixed(2)})`,
     );
@@ -92,9 +101,12 @@ function framingProblems(scan: Scan): string[] {
 
 function minimapProblems(scan: Scan): string[] {
   const problems: string[] = [];
-  if (scan.minimapOwn < MIN_MINIMAP_OWN) problems.push("the minimap shows no player-coloured markers");
-  if (scan.minimapOutline < MIN_MINIMAP_OUTLINE) problems.push("the minimap shows no camera outline");
-  if (scan.minimapTerrain < MIN_MINIMAP_TERRAIN) problems.push("the minimap shows no explored terrain tint");
+  if (scan.minimapOwn < MIN_MINIMAP_OWN)
+    problems.push("the minimap shows no player-coloured markers");
+  if (scan.minimapOutline < MIN_MINIMAP_OUTLINE)
+    problems.push("the minimap shows no camera outline");
+  if (scan.minimapTerrain < MIN_MINIMAP_TERRAIN)
+    problems.push("the minimap shows no explored terrain tint");
   return problems;
 }
 

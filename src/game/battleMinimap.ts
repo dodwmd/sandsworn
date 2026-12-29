@@ -65,7 +65,11 @@ interface Painter {
   paint(snapshot: SnapshotMessage, vis: Uint8Array | undefined, viewport: readonly Point[]): void;
 }
 
-function createPainter(canvas: HTMLCanvasElement, level: LevelTerrain, shapeOf: ShapeResolver): Painter {
+function createPainter(
+  canvas: HTMLCanvasElement,
+  level: LevelTerrain,
+  shapeOf: ShapeResolver,
+): Painter {
   const size = { width: level.width, height: level.height };
   const context = contextOf(canvas);
   const image = context.createImageData(size.width, size.height);

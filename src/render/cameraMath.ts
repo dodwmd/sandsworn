@@ -29,7 +29,7 @@ export const EDGE_PAN_MARGIN = 8;
 export const TILT = Math.PI / 3;
 export const MIN_ZOOM = 14;
 export const MAX_ZOOM = 48;
-export const START_ZOOM = 22;
+const START_ZOOM = 22;
 export const PAN_SPEED_PER_ZOOM = 0.5;
 const EDGE_INSET_PER_ZOOM = 0.3;
 const HUD_SHIFT_PER_ZOOM = 0.12;
@@ -128,10 +128,5 @@ export function frameOnCell(
   cell: { readonly x: number; readonly y: number },
 ): CameraState {
   const state = { ...createCameraState(bounds), zoom: START_ZOOM };
-  return withTarget(
-    state,
-    bounds,
-    cell.x + 0.5 + START_ZOOM * HUD_SHIFT_PER_ZOOM,
-    cell.y + 0.5,
-  );
+  return withTarget(state, bounds, cell.x + 0.5 + START_ZOOM * HUD_SHIFT_PER_ZOOM, cell.y + 0.5);
 }

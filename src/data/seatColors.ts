@@ -10,7 +10,7 @@ const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "color must be #rrggbb");
 const SeatColorsSchema = z
   .strictObject({ player: HexColor, enemy: HexColor })
   .refine((seats) => seats.player.toLowerCase() !== seats.enemy.toLowerCase(), {
-    message: "the player and enemy seats need different colors",
+    error: "the player and enemy seats need different colors",
   });
 
 export type SeatColors = z.infer<typeof SeatColorsSchema>;

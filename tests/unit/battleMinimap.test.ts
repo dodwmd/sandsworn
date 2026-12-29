@@ -18,9 +18,7 @@ const level = {
 };
 const YARD_FOOTPRINT = { w: 4, h: 4 };
 const shapeOf = (_def: number, kind: number): ReturnType<typeof entityShape> =>
-  kind === EntityKind.structure
-    ? entityShape("yard", YARD_FOOTPRINT)
-    : entityShape("infantry");
+  kind === EntityKind.structure ? entityShape("yard", YARD_FOOTPRINT) : entityShape("infantry");
 const OWN_CELL = { x: 3, y: 6 };
 const ENEMY_CELL = { x: 9, y: 1 };
 const rows = [

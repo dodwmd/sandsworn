@@ -52,4 +52,10 @@ describe("groundFootprint", () => {
       );
     }
   });
+
+  it("puts the top corners at the cap when the view reaches past the horizon", () => {
+    const [topLeft, topRight] = groundFootprint(state, 1.6, ASPECT);
+    expect(topRight.x - topLeft.x).toBeGreaterThan(MAX_REACH);
+    expect(topLeft.y).toBeLessThan(state.targetZ - MAX_REACH / 2);
+  });
 });

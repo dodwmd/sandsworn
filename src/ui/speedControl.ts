@@ -11,7 +11,7 @@ export interface SpeedPorts {
 type Mode = "pause" | "normal" | "fast";
 type Running = Exclude<Mode, "pause">;
 
-export const NORMAL_SPEED = 1;
+const NORMAL_SPEED = 1;
 export const FAST_SPEED = 2;
 
 const LABELS: Readonly<Record<Mode, string>> = { pause: "Pause", normal: "1x", fast: "2x" };
@@ -23,8 +23,8 @@ const MODES: readonly Mode[] = ["pause", "normal", "fast"];
 
 interface Control {
   readonly mode: () => Mode;
-  select(mode: Mode): void;
-  togglePause(): void;
+  readonly select: (mode: Mode) => void;
+  readonly togglePause: () => void;
 }
 
 function createControl(ports: SpeedPorts, onChange: (mode: Mode) => void): Control {
@@ -53,7 +53,7 @@ function createControl(ports: SpeedPorts, onChange: (mode: Mode) => void): Contr
 function buildButtons(
   control: Control,
   signal: AbortSignal,
-): { readonly node: HTMLElement; refresh(): void } {
+): { readonly node: HTMLElement; readonly refresh: () => void } {
   const node = element("div", "ui-speed");
   const buttons = MODES.map((mode) => {
     const entry = button(
@@ -89,8 +89,18 @@ export function mountSpeedControl(root: HTMLElement, ports: SpeedPorts): Dispose
     window,
     new Map([
       [PAUSE_KEY, control.togglePause],
-      [NORMAL_SPEED_KEY, () => { control.select("normal"); }],
-      [FAST_SPEED_KEY, () => { control.select("fast"); }],
+      [
+        NORMAL_SPEED_KEY,
+        () => {
+          control.select("normal");
+        },
+      ],
+      [
+        FAST_SPEED_KEY,
+        () => {
+          control.select("fast");
+        },
+      ],
     ]),
   );
   return () => {

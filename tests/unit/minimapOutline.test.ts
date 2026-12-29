@@ -47,9 +47,9 @@ describe("minimap camera outline", () => {
 
   it("draws nothing when there is no viewport", () => {
     const out = renderMinimap(inputOf({}));
-    expect(Array.from({ length: 100 }, (_, i) => pixel(out, i % 10, Math.floor(i / 10)))).not.toContainEqual(
-      WHITE,
-    );
+    expect(
+      Array.from({ length: 100 }, (_, i) => pixel(out, i % 10, Math.floor(i / 10))),
+    ).not.toContainEqual(WHITE);
   });
 
   it("clamps a polygon that runs off the map onto its edge", () => {
@@ -66,18 +66,14 @@ describe("minimap camera outline", () => {
   });
 
   it("draws over entities so the frame stays readable", () => {
-    const out = renderMinimap(
-      inputOf({ viewport, entities: [{ cellX: 5, cellY: 2, owner: 0 }] }),
-    );
+    const out = renderMinimap(inputOf({ viewport, entities: [{ cellX: 5, cellY: 2, owner: 0 }] }));
     expect(pixel(out, 5, 2)).toEqual(WHITE);
   });
 });
 
 describe("minimap marker size", () => {
   it("draws an entity as a square of its span, centred on its cell", () => {
-    const out = renderMinimap(
-      inputOf({ entities: [{ cellX: 5, cellY: 5, owner: 1, span: 3 }] }),
-    );
+    const out = renderMinimap(inputOf({ entities: [{ cellX: 5, cellY: 5, owner: 1, span: 3 }] }));
     for (const x of [4, 5, 6]) {
       for (const y of [4, 5, 6]) expect(pixel(out, x, y)).toEqual([...ENEMY, 255]);
     }

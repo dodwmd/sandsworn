@@ -32,9 +32,18 @@ describe("createViewReporter", () => {
   });
 
   it.each([
-    ["pans", (c: ReturnType<typeof fixture>) => (c.camera.state = { ...c.camera.state, targetX: 40 })],
-    ["zooms", (c: ReturnType<typeof fixture>) => (c.camera.state = { ...c.camera.state, zoom: 20 })],
-    ["rotates", (c: ReturnType<typeof fixture>) => (c.camera.state = { ...c.camera.state, rotation: 1 })],
+    [
+      "pans",
+      (c: ReturnType<typeof fixture>) => (c.camera.state = { ...c.camera.state, targetX: 40 }),
+    ],
+    [
+      "zooms",
+      (c: ReturnType<typeof fixture>) => (c.camera.state = { ...c.camera.state, zoom: 20 }),
+    ],
+    [
+      "rotates",
+      (c: ReturnType<typeof fixture>) => (c.camera.state = { ...c.camera.state, rotation: 1 }),
+    ],
     ["is resized", (c: ReturnType<typeof fixture>) => (c.canvas.clientWidth = 1920)],
   ])("reports again when the camera %s", (_what, change) => {
     const f = fixture();

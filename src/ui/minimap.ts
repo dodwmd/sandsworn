@@ -129,7 +129,12 @@ function drawTerrain(input: MinimapInput, out: Uint8ClampedArray): void {
   }
 }
 
-function putMarker(input: MinimapInput, out: Uint8ClampedArray, entity: MinimapEntity, color: Rgb): void {
+function putMarker(
+  input: MinimapInput,
+  out: Uint8ClampedArray,
+  entity: MinimapEntity,
+  color: Rgb,
+): void {
   const span = entity.span ?? 1;
   const centre = worldToMinimap(entityCell(entity), input.map, input.size);
   const first = Math.floor((span - 1) / 2);

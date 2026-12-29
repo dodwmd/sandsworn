@@ -18,7 +18,7 @@ const buttonFor = (label: string): HTMLButtonElement => {
 const pressed = (): string[] =>
   [...root.querySelectorAll(".ui-speed button")]
     .filter((b) => b.getAttribute("aria-pressed") === "true")
-    .map((b) => b.textContent ?? "");
+    .map((b) => b.textContent);
 const key = (code: string, init: KeyboardEventInit = {}): void => {
   window.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true, ...init }));
 };
