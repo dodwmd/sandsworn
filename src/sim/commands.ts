@@ -24,6 +24,8 @@ export type RejectReason =
   | "overCapacity"
   | "notCarrying"
   | "courierDuty"
+  | "notHarvester"
+  | "noRefinery"
   | "tooManyCommands";
 
 export interface QueuedCommand {

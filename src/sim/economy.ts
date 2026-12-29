@@ -11,6 +11,7 @@ import { HarvestState } from "./harvestState";
 import { Order } from "./orderState";
 import { issueMove, issueStop } from "./orders";
 import type { Point } from "./pathfinding";
+import { returnCargo } from "./returnCargo";
 import type { CommandHandler, Sim } from "./tick";
 import { MAX_SUPPLIES, type World } from "./world";
 
@@ -47,6 +48,10 @@ class Economy {
     if (this.world.store.state[id] === HarvestState.Unloading) return;
     if (this.world.store.cargo[id] >= spec.capacity) this.headHome(id);
     else this.seekGlint(id, from);
+  }
+
+  returnNow(id: number): void {
+    if (this.world.store.state[id] !== HarvestState.Unloading) this.headHome(id);
   }
 
   private markLifted(id: number): void {
@@ -327,6 +332,9 @@ export function installEconomy(sim: Sim, tables: EconomyTables, ground: GroundVi
   });
   const handler: CommandHandler = (world, _player, command) => {
     if (command.type === "harvest") return startHarvest(world, tables, ground, command);
+    if (command.type === "returnCargo") {
+      return returnCargo(world, tables, command, new Economy(world, tables, ground));
+    }
     if ("unitIds" in command) cancelHarvest(world, command.unitIds);
     return null;
   };

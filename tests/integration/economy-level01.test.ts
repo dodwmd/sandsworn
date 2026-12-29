@@ -113,3 +113,67 @@ describe("the economy on the shipped level-01 geometry", () => {
     expect(hashWorld(second.setup.sim.world)).toBe(hashWorld(first.setup.sim.world));
   });
 });
+
+function partLoaded(setup: Scene): void {
+  const { sim, ids } = setup;
+  const { store } = sim.world;
+  const ready = (): boolean =>
+    ids.every((id) => store.state[id] === HarvestState.Mining && store.cargo[id] > 0);
+  for (let tick = 0; tick < 600 && !ready(); tick++) sim.step();
+  expect(ready()).toBe(true);
+  expect(ids.every((id) => store.cargo[id] < CAPACITY)).toBe(true);
+}
+
+interface Unloaded {
+  perHarvester: number[];
+  credited: number;
+}
+
+function unloadAfterReturn(setup: Scene): Unloaded {
+  const { sim, ids } = setup;
+  const { store } = sim.world;
+  const perHarvester = ids.map(() => 0);
+  const done = ids.map(() => false);
+  const before = sim.world.players[0].supplies;
+  sim.submit({ type: "returnCargo", unitIds: ids }, 0);
+  for (let tick = 0; tick < 400 && !done.every(Boolean); tick++) {
+    const cargo = ids.map((id) => store.cargo[id]);
+    const unloading = ids.map((id) => store.state[id] === HarvestState.Unloading);
+    sim.step();
+    ids.forEach((id, index) => {
+      if (done[index] || !unloading[index]) return;
+      perHarvester[index] += cargo[index] - store.cargo[id];
+      done[index] = store.cargo[id] === 0;
+    });
+  }
+  expect(done.every(Boolean)).toBe(true);
+  return { perHarvester, credited: sim.world.players[0].supplies - before };
+}
+
+describe("returnCargo on the shipped level-01 geometry", () => {
+  function loadedScene(): { setup: Scene; carried: number[] } {
+    const setup = scene(3);
+    partLoaded(setup);
+    return { setup, carried: setup.ids.map((id) => setup.sim.world.store.cargo[id]) };
+  }
+
+  it("unloads every harvester of one command and pays exactly their cargo", () => {
+    const { setup, carried } = loadedScene();
+    const { perHarvester, credited } = unloadAfterReturn(setup);
+    expect(perHarvester).toEqual(carried);
+    expect(credited).toBe(carried.reduce((sum, cargo) => sum + cargo, 0) * CREDITS_PER_UNIT);
+  });
+
+  it("sends each harvester back to mining and replays to the same hash", () => {
+    const run = (): Scene => {
+      const { setup } = loadedScene();
+      unloadAfterReturn(setup);
+      for (let tick = 0; tick < 200; tick++) setup.sim.step();
+      return setup;
+    };
+    const { sim, ids } = run();
+    const { store } = sim.world;
+    expect(ids.every((id) => store.cargo[id] > 0)).toBe(true);
+    expect(hashWorld(run().sim.world)).toBe(hashWorld(sim.world));
+  });
+});
