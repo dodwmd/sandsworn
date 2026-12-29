@@ -16,7 +16,7 @@ function idleUnits(snapshot: AiSnapshot): OwnedUnit[] {
   return snapshot.units.filter((u) => u.activity === "idle");
 }
 
-function attackTarget(snapshot: AiSnapshot, config: EnemyConfig): Point {
+export function attackTarget(snapshot: AiSnapshot, config: EnemyConfig): Point {
   const yardDefs = config.structures.filter((s) => s.function === "yard").map((s) => s.id);
   const yard = snapshot.visibleEnemyStructures.find((s) => yardDefs.includes(s.defId));
   return yard ?? config.attackTarget;

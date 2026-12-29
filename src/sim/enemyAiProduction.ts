@@ -50,7 +50,7 @@ export function productionOf(world: World, defs: DefLookup, player: number): Pro
     pendingStructures: named.map(({ item, defId }) => pendingOf(item, defId)),
     pendingUnits: unitItems.flatMap((item) => {
       const def = defs.unitAt(item.index);
-      return def === undefined ? [] : [pendingOf(item, def.id)];
+      return def === undefined ? [] : [{ ...pendingOf(item, def.id), producerId: item.producerId }];
     }),
     readyStructures: named
       .filter(({ item }) => item.ready)

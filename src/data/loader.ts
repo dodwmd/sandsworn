@@ -17,6 +17,7 @@ import {
 } from "./refChecks";
 import { expandIssues } from "./issues";
 import { checkFactionCapabilities } from "./factionChecks";
+import { checkEnemyProducers } from "./enemyProducerChecks";
 import { checkLevelMaps } from "./levelChecks";
 import { checkStartingStructures } from "./startingStructureChecks";
 import { checkStartingUnits } from "./startingUnitChecks";
@@ -97,6 +98,7 @@ export function loadGameData(raw: unknown): GameData {
     checkStoryRefs(refs, story);
     checkFactionCapabilities(data, factions, report);
     checkLevelMaps(levels, report);
+    checkEnemyProducers(data, levels, report);
     checkStartingUnits(data, levels, report);
     checkStartingStructures(data, levels, report);
     checkStoryDuplicates(story, report);
