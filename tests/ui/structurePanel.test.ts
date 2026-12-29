@@ -70,6 +70,29 @@ describe("structure panel", () => {
     expect(section()?.hidden).toBe(true);
   });
 
+  it("removes rows when the queue shrinks", () => {
+    panel.update({ ...view, queue: ["A 10%", "B 20%", "C 30%"] });
+    panel.update({ ...view, queue: ["A 10%"] });
+    expect(root.querySelectorAll(".ui-structure-lines p")).toHaveLength(3);
+  });
+
+  it("shows a disabled button with the reason when the sale is blocked", () => {
+    panel.update({ ...view, sellBlocked: "Keep at least one structure" });
+    expect(sellButton()?.disabled).toBe(true);
+    expect(sellButton()?.textContent).toBe("Keep at least one structure");
+    panel.update(view);
+    expect(sellButton()?.disabled).toBe(false);
+    expect(sellButton()?.textContent).toBe("Sell: +75 glint");
+  });
+
+  it("stops answering clicks once disposed", () => {
+    panel.update(view);
+    const kept = sellButton();
+    panel.dispose();
+    kept?.click();
+    expect(onSell).not.toHaveBeenCalled();
+  });
+
   it("follows a changed refund", () => {
     panel.update(view);
     panel.update({ ...view, refund: 10 });

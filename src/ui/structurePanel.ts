@@ -6,6 +6,7 @@ export interface StructurePanelView {
   readonly maxHp: number;
   readonly queue: readonly string[];
   readonly refund: number;
+  readonly sellBlocked?: string;
 }
 
 export interface StructurePanel {
@@ -37,7 +38,8 @@ export function mountStructurePanel(root: HTMLElement, onSell: () => void): Stru
   panel.setAttribute("aria-label", "Selected structure");
   panel.hidden = true;
   const lines = element("div", "ui-structure-lines");
-  const sell = button("", onSell);
+  const lifetime = new AbortController();
+  const sell = button("", onSell, lifetime.signal);
   panel.append(lines, sell);
   const rows: HTMLParagraphElement[] = [];
   root.append(panel);
@@ -50,9 +52,11 @@ export function mountStructurePanel(root: HTMLElement, onSell: () => void): Stru
       text.forEach((line, index) => {
         setText(rows[index], line);
       });
-      setText(sell, sellLabel(view.refund));
+      sell.disabled = view.sellBlocked !== undefined;
+      setText(sell, view.sellBlocked ?? sellLabel(view.refund));
     },
     dispose() {
+      lifetime.abort();
       panel.remove();
     },
   };

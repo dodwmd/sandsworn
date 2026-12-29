@@ -13,6 +13,7 @@ import { createRejectNotice, wasRejected } from "./rejectNotice";
 import { sellSelected } from "./sellControl";
 import { selectionView } from "./selectionView";
 import { structurePanelView } from "./structureSelection";
+import { createStructureTracker } from "./structureTracking";
 import { canAffordSlab, SLAB_ITEM_ID, slabItem } from "./slabItem";
 import { readyStructure, structureFootprint, structureItems } from "./structureItems";
 import type { SimClient } from "./simClient";
@@ -143,6 +144,7 @@ export function mountBattleHud(
   let latest: SnapshotMessage | undefined;
   const notice = createRejectNotice(LOCAL_PLAYER);
   const pending = createPendingStructures(context);
+  const tracker = createStructureTracker(context.selection);
   const column = element("div", "ui-side");
   root.append(column);
   const selection = mountSelectionPanels(column, context, () => latest);
@@ -170,6 +172,7 @@ export function mountBattleHud(
     panel.update(toView(hud, context));
   };
   const unsubscribeSnapshot = source.onSnapshot((snapshot) => {
+    tracker.observe(snapshot);
     latest = snapshot;
     pending.observe(snapshot);
     keepPlacementHonest(context, snapshot);

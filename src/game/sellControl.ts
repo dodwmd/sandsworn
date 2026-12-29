@@ -3,7 +3,7 @@ import type { Dispose } from "../ui/dom";
 import { bindHotkeys } from "../ui/hotkeys";
 import type { SelectionStore } from "../ui/selectionStore";
 import type { GameCommand, SnapshotMessage } from "./protocol";
-import { selectedStructureId } from "./structureSelection";
+import { ownStructureCount, selectedStructureId } from "./structureSelection";
 
 export interface SellPorts {
   readonly selection: SelectionStore;
@@ -14,7 +14,9 @@ export interface SellPorts {
 export function sellSelected({ selection, latest, submit }: SellPorts): void {
   const snapshot = latest();
   const structureId = snapshot && selectedStructureId(snapshot, selection.current);
-  if (structureId !== undefined) submit([{ type: "sell", structureId }]);
+  if (!snapshot || structureId === undefined || ownStructureCount(snapshot) <= 1) return;
+  submit([{ type: "sell", structureId }]);
+  selection.set([]);
 }
 
 export function bindSellKeys(ports: SellPorts, overlayOpen: () => boolean): Dispose {

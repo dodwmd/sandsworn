@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EntityKind } from "../../src/sim/defs";
 import { fromInt } from "../../src/sim/fixed";
 import type { Sim } from "../../src/sim/tick";
-import { spawnEntity } from "../../src/sim/world";
+import { MAX_SUPPLIES, spawnEntity } from "../../src/sim/world";
 import {
   addSlab,
   addStructure,
@@ -20,6 +20,7 @@ import {
 const sell = (sim: Sim, structureId: number, player = 0): string[] =>
   send(sim, { type: "sell", structureId }, player);
 
+const plantFootprint = DEFS.structure("plant")?.def.footprint ?? { w: 0, h: 0 };
 const refundFor = (structureId: string): number =>
   Math.floor(((DEFS.structure(structureId)?.def.cost ?? 0) * RULES.sellRefundPercent) / 100);
 
@@ -36,7 +37,67 @@ function addGrunt(sim: Sim): number {
   });
 }
 
+function soldEvents(sim: Sim): unknown[] {
+  return sim.world.events.filter((event) => event.type === "structureSold");
+}
+
 describe("sell", () => {
+  it("rounds the refund down", () => {
+    const sim = makeProduction({ ...RULES, sellRefundPercent: 33 });
+    addStructure(sim, "yard", 0, [2, 2]);
+    const plant = addStructure(sim, "plant", 0, [6, 2]);
+    const before = supplies(sim);
+    expect(sell(sim, plant)).toEqual([]);
+    expect(supplies(sim)).toBe(before + 33);
+  });
+
+  it("refunds nothing at zero percent but still sells", () => {
+    const sim = makeProduction({ ...RULES, sellRefundPercent: 0 });
+    addStructure(sim, "yard", 0, [2, 2]);
+    const plant = addStructure(sim, "plant", 0, [6, 2]);
+    const before = supplies(sim);
+    expect(sell(sim, plant)).toEqual([]);
+    expect(supplies(sim)).toBe(before);
+    expect(sim.world.store.isAlive(plant)).toBe(false);
+  });
+
+  it("emits one structureSold event naming the id, footprint, site and refund", () => {
+    const { sim } = withWorks();
+    const [plant] = entitiesOfDef(sim, "plant");
+    sim.submit({ type: "sell", structureId: plant }, 0);
+    const events = sim.step();
+    expect(events.filter((event) => event.type === "structureSold")).toEqual([
+      {
+        type: "structureSold",
+        id: plant,
+        owner: 0,
+        x: 6,
+        y: 2,
+        w: plantFootprint.w,
+        h: plantFootprint.h,
+        refund: refundFor("plant"),
+      },
+    ]);
+    expect(soldEvents(sim)).toEqual([]);
+  });
+
+  it("reports the credited amount when the supply ceiling clamps the refund", () => {
+    const { sim } = withWorks();
+    const [plant] = entitiesOfDef(sim, "plant");
+    sim.world.players[0].supplies = MAX_SUPPLIES - 10;
+    sim.submit({ type: "sell", structureId: plant }, 0);
+    const sold = sim.step().find((event) => event.type === "structureSold");
+    expect(sold).toMatchObject({ refund: 10 });
+    expect(supplies(sim)).toBe(MAX_SUPPLIES);
+  });
+
+  it("emits no event for a refused sale", () => {
+    const sim = makeProduction();
+    const yard = addStructure(sim, "yard", 0, [2, 2]);
+    sim.submit({ type: "sell", structureId: yard }, 0);
+    expect(sim.step().filter((event) => event.type === "structureSold")).toEqual([]);
+  });
+
   it("removes the structure and credits the refund share of its cost", () => {
     const { sim } = withWorks();
     const [plant] = entitiesOfDef(sim, "plant");

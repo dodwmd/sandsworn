@@ -44,8 +44,8 @@ function unitDeathSeen(
   return seen ? event : undefined;
 }
 
-function structureDeathSeen(
-  event: EventOf<"structureDestroyed">,
+function structureSeen(
+  event: EventOf<"structureDestroyed" | "structureSold">,
   lens: EventLens,
 ): SimEvent | undefined {
   return event.owner === lens.player || anyTileIn(event, lens.tileVisible) ? event : undefined;
@@ -64,7 +64,8 @@ const RULES: Rules = {
   wyrmWarning: warningWithoutHiddenWyrm,
   unitDevoured: unitDeathSeen,
   unitDied: unitDeathSeen,
-  structureDestroyed: structureDeathSeen,
+  structureDestroyed: structureSeen,
+  structureSold: structureSeen,
   unitLifted: aboutVisibleEntity,
   unitDropped: aboutVisibleEntity,
   buildComplete: aboutVisibleEntity,

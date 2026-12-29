@@ -120,6 +120,11 @@ describe("loadRules", () => {
     expect(loadRules(edge)).toEqual(edge);
   });
 
+  it("accepts a sell refund of zero and of a hundred percent", () => {
+    expect(loadRules({ ...valid, sellRefundPercent: 0 }).sellRefundPercent).toBe(0);
+    expect(loadRules({ ...valid, sellRefundPercent: 100 }).sellRefundPercent).toBe(100);
+  });
+
   it("accepts a replacement interval at its limit", () => {
     const edge = { ...replacementHarvester, intervalTicks: MAX_REPLACEMENT_INTERVAL_TICKS };
     expect(loadRules({ ...valid, replacementHarvester: edge }).replacementHarvester).toEqual(edge);

@@ -53,8 +53,11 @@ const frame = (): Mesh | null =>
 const rings = (): Mesh | null =>
   harness.engine.scenes[0].getMeshByName("selection-rings") as Mesh | null;
 
+const SPARE_ID = 35;
+const spare = (): Row => structureRow(SPARE_ID, OWN, 30, 45);
+
 function selectOwnYard(): void {
-  deliverMore([ownYard(), enemyYard()]);
+  deliverMore([ownYard(), spare(), enemyYard()]);
   click(41.5, 41.5);
   harness.frame();
 }
@@ -154,15 +157,85 @@ describe("selling the selected structure", () => {
     expect(commandsPosted()).toEqual([]);
   });
 
-  it("shows why a refused sale was refused and keeps the selection", () => {
+  it("sends sell on the Backspace key too", () => {
+    selectOwnYard();
+    press("Backspace");
+    expect(commandsPosted()).toEqual([sellCommand]);
+  });
+
+  it("clears the selection when the sale is sent, so a second Delete sells nothing", () => {
     selectOwnYard();
     press("Delete");
-    const refused = {
-      ...snapshotOfRows(3, [ownYard(), unitRow(OWN_TANK, OWN, 48.5, 48.5)]),
-      events: [{ type: "commandRejected", player: OWN, reason: "lastStructure" }],
-    };
-    battle.transport.deliver(refused);
-    expect(battle.root.textContent).toContain("Keep at least one structure");
+    press("Delete");
+    expect(commandsPosted()).toEqual([sellCommand]);
+    expect(panel()?.hidden).toBe(true);
+  });
+
+  it("offers a disabled button with the reason for the seat's last structure", () => {
+    deliverMore([ownYard(), enemyYard()]);
+    click(41.5, 41.5);
+    expect(sellButton()?.disabled).toBe(true);
+    expect(sellButton()?.textContent).toBe("Keep at least one structure");
+    press("Delete");
+    expect(commandsPosted()).toEqual([]);
     expect(panel()?.hidden).toBe(false);
+  });
+
+  it("does not sell a new building that reuses the sold id in the next snapshot", () => {
+    selectOwnYard();
+    press("Delete");
+    const sold = {
+      type: "structureSold",
+      id: YARD_ID,
+      owner: OWN,
+      x: 40,
+      y: 40,
+      w: 3,
+      h: 3,
+      refund: 1,
+    };
+    battle.transport.deliver({
+      ...snapshotOfRows(3, [structureRow(YARD_ID, OWN, 20, 20), spare()]),
+      events: [sold],
+    });
+    expect(panel()?.hidden).toBe(true);
+    press("Delete");
+    expect(commandsPosted()).toEqual([sellCommand]);
+  });
+
+  it("drops the selection when the sold id is reused by an own unit", () => {
+    selectOwnYard();
+    battle.transport.deliver({
+      ...snapshotOfRows(3, [unitRow(YARD_ID, OWN, 20, 20), spare()]),
+      events: [
+        { type: "structureSold", id: YARD_ID, owner: OWN, x: 40, y: 40, w: 3, h: 3, refund: 1 },
+      ],
+    });
+    harness.frame();
+    expect(panel()?.hidden).toBe(true);
+    expect(rings()?.thinInstanceCount).toBe(0);
+  });
+
+  it("judges two snapshots that arrive between frames one by one", () => {
+    selectOwnYard();
+    battle.transport.deliver({
+      ...snapshotOfRows(3, [unitRow(YARD_ID, OWN, 20, 20), spare()]),
+      events: [
+        { type: "structureSold", id: YARD_ID, owner: OWN, x: 40, y: 40, w: 3, h: 3, refund: 1 },
+      ],
+    });
+    battle.transport.deliver(snapshotOfRows(4, [structureRow(YARD_ID, OWN, 20, 20), spare()]));
+    harness.frame();
+    expect(panel()?.hidden).toBe(true);
+    expect(frame()?.isVisible).toBe(false);
+  });
+
+  it("stops answering sell keys and the sell button after the battle ends", () => {
+    selectOwnYard();
+    const kept = sellButton();
+    battle.host.end();
+    press("Delete");
+    kept?.click();
+    expect(commandsPosted()).toEqual([]);
   });
 });

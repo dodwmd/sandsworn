@@ -1,20 +1,10 @@
 import type { RejectReason } from "./commands";
-import { EntityKind } from "./defs";
 import type { ProductionContext } from "./production-context";
 import { credit } from "./production-math";
-import { despawnEntity } from "./world";
-import type { Player, World } from "./world";
+import { structureCounts } from "./structureCounts";
+import { despawnEntity, siteOf, type Player } from "./world";
 
 const PERCENT = 100;
-
-function structuresOwnedBy(world: World, player: number): number {
-  const { store } = world;
-  let count = 0;
-  for (const id of store.alive()) {
-    if (store.owner[id] === player && store.kind[id] === EntityKind.structure) count++;
-  }
-  return count;
-}
 
 export function sellStructure(
   ctx: ProductionContext,
@@ -25,8 +15,18 @@ export function sellStructure(
   const { store } = world;
   const def = defs.structureAt(store.def[structureId]);
   if (!def) return "invalidTarget";
-  if (structuresOwnedBy(world, player.id) <= 1) return "lastStructure";
+  if (structureCounts(world)[player.id] <= 1) return "lastStructure";
+  const site = siteOf(world, structureId);
+  const before = player.supplies;
   credit(player, Math.floor((def.cost * rules.sellRefundPercent) / PERCENT));
   despawnEntity(world, structureId);
+  world.events.push({
+    type: "structureSold",
+    id: structureId,
+    w: def.footprint.w,
+    h: def.footprint.h,
+    refund: player.supplies - before,
+    ...site,
+  });
   return null;
 }

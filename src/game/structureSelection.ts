@@ -8,12 +8,19 @@ import type { ShapeResolver } from "./shapeResolver";
 import { livingOwnUnits } from "./selectionView";
 
 const PERCENT = 100;
+export const LAST_STRUCTURE_REASON = "Keep at least one structure";
 
 function rowOfOwnStructure(snapshot: SnapshotMessage, id: number): number | undefined {
   const { entities } = snapshot;
   const row = entities.id.indexOf(id);
   const own = row >= 0 && ownerFromWire(entities.owner[row]) === LOCAL_PLAYER;
   return own && entities.kind[row] === EntityKind.structure ? row : undefined;
+}
+
+export function ownStructureCount(snapshot: SnapshotMessage): number {
+  const { id } = snapshot.entities;
+  return Array.from(id).filter((entity) => rowOfOwnStructure(snapshot, entity) !== undefined)
+    .length;
 }
 
 function firstOwnStructure(snapshot: SnapshotMessage, ids: readonly number[]): number | undefined {
@@ -74,8 +81,9 @@ export function structurePanelView(
     hp: snapshot.entities.hp[row],
     maxHp: def.hp,
     queue: snapshot.hud.queue
-      .filter((entry) => entry.kind === "unit" && entry.producer === id)
+      .filter((entry) => entry.producer === id)
       .map((entry) => queueLine(defs, entry)),
     refund: Math.floor((def.cost * refundPercent) / PERCENT),
+    ...(ownStructureCount(snapshot) <= 1 ? { sellBlocked: LAST_STRUCTURE_REASON } : {}),
   };
 }

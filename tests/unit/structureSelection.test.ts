@@ -75,7 +75,7 @@ describe("the selected structure", () => {
 describe("the structure panel view", () => {
   it("names the structure with health and the refund", () => {
     const view = structurePanelView(snapshot(), [OWN_BARRACKS], defs, PERCENT);
-    expect(view).toEqual({
+    expect(view).toMatchObject({
       name: barracks.name,
       hp: 1,
       maxHp: barracks.hp,
@@ -95,6 +95,15 @@ describe("the structure panel view", () => {
       `${data.units.get("infantry")?.name ?? ""} 40%`,
       expect.stringMatching(/ ready$/),
     ]);
+  });
+
+  it("blocks the sale of the seat's only structure and allows it with another", () => {
+    const only = { ...snapshotOfRows(1, [rows[0], rows[2]]), hud: EMPTY_HUD };
+    expect(structurePanelView(only, [OWN_BARRACKS], defs, PERCENT)?.sellBlocked).toBe(
+      "Keep at least one structure",
+    );
+    const two = snapshotOfRows(1, [rows[0], { ...rows[0], id: 35, x: 40 }, rows[1]]);
+    expect(structurePanelView(two, [OWN_BARRACKS], defs, PERCENT)?.sellBlocked).toBeUndefined();
   });
 
   it("has no view for units, enemies or nothing", () => {
