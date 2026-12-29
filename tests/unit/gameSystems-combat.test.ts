@@ -40,7 +40,7 @@ describe("combat in the canonical system order", () => {
     const prey = place("infantry", 0, 10, 11);
     const enemy = place("infantry", 1, 13, 11);
     const events = sim.step();
-    expect(events).toContainEqual({ type: "unitDevoured", id: prey });
+    expect(events).toContainEqual({ type: "unitDevoured", id: prey, owner: 0, x: 10, y: 11 });
     expect(sim.world.store.hp[enemy]).toBe(80);
   });
 
