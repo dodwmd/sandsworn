@@ -3,7 +3,7 @@ import { centerCamera } from "../render/camera";
 import { cellAtScreen, createProjector } from "../render/scenePicking";
 import type { GameScene } from "../render/scene";
 import { createGhostLayer } from "../render/ghostLayer";
-import { bindBattleInput } from "../ui/battleInput";
+import { bindBattleInput, type BattleInput } from "../ui/battleInput";
 import type { PixelPoint } from "../ui/canvasPointer";
 import type { SelectionAids } from "../ui/selectionAids";
 import type { ClickTarget } from "../ui/commands";
@@ -31,7 +31,7 @@ import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { LevelTerrain } from "./levelTerrain";
 import { HUD_COVER_SELECTORS } from "./hudCover";
 import { createLastBuilt, type LastBuilt } from "./lastBuilt";
-import { mountSelectionFeedback } from "./selectionFeedback";
+import { mountSelectionFeedback, type SelectionFeedback } from "./selectionFeedback";
 import { createPlacementControl, type PlacementControl } from "./placementControl";
 import type { GameCommand, SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
@@ -150,22 +150,15 @@ function selectionAids(deps: ControlsDeps, lastBuilt: LastBuilt): SelectionAids 
   };
 }
 
-export function mountBattleControls(deps: ControlsDeps): BattleControls {
-  const minimap = mountBattleMinimap(
-    deps.root,
-    deps.level,
-    (cell) => {
-      centerCamera(deps.game.rts, cell);
-    },
-    deps.shapeOf,
-  );
-  const reportView = createViewReporter(deps.game.rts, deps.canvas, (corners) => {
-    minimap.setView(corners);
-  });
-  const placement = mountPlacement(deps);
-  const lastBuilt = createLastBuilt();
-  const feedback = mountSelectionFeedback({ ...deps, scene: deps.game.scene });
-  const input = bindBattleInput({
+interface InputParts {
+  readonly placement: { readonly control: PlacementControl };
+  readonly lastBuilt: LastBuilt;
+  readonly feedback: SelectionFeedback;
+}
+
+function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
+  const { placement, lastBuilt, feedback } = parts;
+  return bindBattleInput({
     player: LOCAL_PLAYER,
     canvas: deps.canvas,
     host: deps.root,
@@ -189,12 +182,34 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       feedback.ordered(command);
     },
   });
-  const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
-  const stopWatch = deps.snapshots.onSnapshot((snapshot) => {
+}
+
+function watchOwnUnits(deps: ControlsDeps, lastBuilt: LastBuilt, input: BattleInput): Dispose {
+  return deps.snapshots.onSnapshot((snapshot) => {
     const changes = unitChangesOf(snapshot, LOCAL_PLAYER);
     lastBuilt.observe(changes);
     input.observe(changes);
   });
+}
+
+export function mountBattleControls(deps: ControlsDeps): BattleControls {
+  const minimap = mountBattleMinimap(
+    deps.root,
+    deps.level,
+    (cell) => {
+      centerCamera(deps.game.rts, cell);
+    },
+    deps.shapeOf,
+  );
+  const reportView = createViewReporter(deps.game.rts, deps.canvas, (corners) => {
+    minimap.setView(corners);
+  });
+  const placement = mountPlacement(deps);
+  const lastBuilt = createLastBuilt();
+  const feedback = mountSelectionFeedback({ ...deps, scene: deps.game.scene });
+  const input = bindInput(deps, { placement, lastBuilt, feedback });
+  const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
+  const stopWatch = watchOwnUnits(deps, lastBuilt, input);
   return {
     step(deltaSeconds) {
       const snapshot = deps.latest();
