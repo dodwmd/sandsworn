@@ -11,7 +11,12 @@ import { installMovement } from "../../src/sim/movement";
 import { Sim } from "../../src/sim/tick";
 import { createWorld } from "../../src/sim/world";
 import { installWyrms } from "../../src/sim/wyrm";
-import { warningRangeOf, wyrmParamsOf, wyrmTable } from "../../src/sim/wyrmParams";
+import {
+  requireWyrmParams,
+  warningRangeOf,
+  wyrmParamsOf,
+  wyrmTable,
+} from "../../src/sim/wyrmParams";
 import {
   FLYER,
   HUT,
@@ -41,6 +46,8 @@ describe("wyrmTable", () => {
       devourRange: ONE,
       roamRadius: 3,
       devourCooldown: 1,
+      submergeTicks: 5,
+      respawnMinPlayerDistance: 0,
     });
   });
 
@@ -59,6 +66,8 @@ describe("wyrmTable", () => {
               devourRange: 1,
               roamRadius: 2999,
               devourCooldown: 7,
+              submergeTicks: 9,
+              respawnMinPlayerDistance: 13,
             },
           },
         ],
@@ -71,6 +80,8 @@ describe("wyrmTable", () => {
       devourRange: Math.floor(ONE / 1000),
       roamRadius: 2,
       devourCooldown: 7,
+      submergeTicks: 9,
+      respawnMinPlayerDistance: 13,
     });
   });
 
@@ -78,6 +89,12 @@ describe("wyrmTable", () => {
     const table = wyrmTable(source);
     expect(() => wyrmParamsOf(table, table.length)).toThrow(RangeError);
     expect(() => wyrmParamsOf(table, -1)).toThrow(RangeError);
+  });
+
+  it("requires wyrm params and names a def that has none", () => {
+    const table = wyrmTable(source);
+    expect(requireWyrmParams(table, WYRM)).toEqual(table[WYRM].params);
+    expect(() => requireWyrmParams(table, PREY)).toThrow(`def ${String(PREY)} is not a wyrm`);
   });
 
   it("gives the shipped sandwyrm, and only it, wyrm behavior", () => {
@@ -93,6 +110,8 @@ describe("wyrmTable", () => {
       devourRange: Math.floor((1500 * ONE) / 1000),
       roamRadius: 8,
       devourCooldown: 100,
+      submergeTicks: 600,
+      respawnMinPlayerDistance: 24,
     });
   });
 });

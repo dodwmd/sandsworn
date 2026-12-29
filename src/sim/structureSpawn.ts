@@ -18,15 +18,24 @@ type Rejected = Exclude<StructureResult, { readonly ok: true }>;
 export type SpawnResult =
   { readonly ok: true } | { readonly ok: false; readonly reason: Rejected["reason"] | "noRoom" };
 
+export function structureFit(
+  world: World,
+  defs: DefLookup,
+  { entry, tile }: Pick<StructureSpawn, "entry" | "tile">,
+): StructureResult {
+  const occupied = occupiedTiles(world, defs);
+  return canPlaceStructure(world.grid, { ...tile, ...entry.def.footprint }, (index) =>
+    occupied.has(index),
+  );
+}
+
 export function trySpawnStructure(
   world: World,
   defs: DefLookup,
-  { entry, tile, owner, hp }: StructureSpawn,
+  spawn: StructureSpawn,
 ): SpawnResult {
-  const occupied = occupiedTiles(world, defs);
-  const fit = canPlaceStructure(world.grid, { ...tile, ...entry.def.footprint }, (index) =>
-    occupied.has(index),
-  );
+  const { entry, tile, owner, hp } = spawn;
+  const fit = structureFit(world, defs, spawn);
   if (!fit.ok) return { ok: false, reason: fit.reason };
   if (!world.store.hasRoom()) return { ok: false, reason: "noRoom" };
   spawnEntity(world, {
