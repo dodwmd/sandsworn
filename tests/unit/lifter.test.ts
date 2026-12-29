@@ -65,6 +65,17 @@ describe("liftPickup", () => {
     expect(sim.world.store.stepping[tank]).toBe(Stepping.Idle);
   });
 
+  it("keeps a held unit on hold while it is carried", () => {
+    const sim = liftRig();
+    const lifter = spawn(sim, DEFS.lifter, 4, 4);
+    const tank = spawn(sim, DEFS.harvester, 4, 4);
+    sim.world.store.order[tank] = Order.Hold;
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
+    stepTimes(sim, 3);
+    expect(sim.world.store.carriedBy[tank]).toBe(lifter);
+    expect(sim.world.store.order[tank]).toBe(Order.Hold);
+  });
+
   it("flies each axis independently and stops on the target row", () => {
     const { sim, lifter, tank } = pickupScene();
     sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);

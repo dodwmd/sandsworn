@@ -84,42 +84,61 @@ describe("auto-harvest of every seat", () => {
     expect(sim.world.store.state[id]).toBe(HarvestState.Idle);
   });
 
-  it("keeps a stopped harvester still", () => {
-    const sim = newSim();
-    const id = harvesterFor(sim, PLAYER);
-    stepUntilPoll(sim);
-    sim.submit({ type: "stop", unitIds: [id] }, PLAYER);
+  function stoppedTogether(sim: Sim, type: "stop" | "holdPosition"): number[] {
+    const ids = [
+      harvesterFor(sim, PLAYER),
+      harvesterFor(sim, PLAYER, { x: HOME.x, y: HOME.y + 2 }),
+    ];
+    sim.submit({ type, unitIds: ids }, PLAYER);
     sim.step();
-    const { x, y } = sim.world.store;
-    const stopped = [x[id], y[id]];
-    for (let tick = 0; tick < 100; tick++) sim.step();
-    expect([x[id], y[id]]).toEqual(stopped);
-    expect(sim.world.store.state[id]).toBe(HarvestState.Idle);
-  });
+    return ids;
+  }
 
-  it("keeps a harvester on hold position still too", () => {
-    const sim = newSim();
-    const id = harvesterFor(sim, PLAYER);
-    sim.submit({ type: "holdPosition", unitIds: [id] }, PLAYER);
-    for (let tick = 0; tick < 200; tick++) sim.step();
-    expect(sim.world.store.state[id]).toBe(HarvestState.Idle);
-  });
+  it.each(["stop", "holdPosition"] as const)(
+    "%s keeps every harvester it names on hold and still",
+    (type) => {
+      const sim = newSim();
+      const ids = stoppedTogether(sim, type);
+      const { x, y, order, state } = sim.world.store;
+      const placed = ids.map((id) => [x[id], y[id]]);
+      for (let tick = 0; tick < 100; tick++) sim.step();
+      expect(ids.map((id) => [x[id], y[id]])).toEqual(placed);
+      expect(ids.map((id) => order[id])).toEqual([Order.Hold, Order.Hold]);
+      expect(ids.map((id) => state[id])).toEqual([HarvestState.Idle, HarvestState.Idle]);
+    },
+  );
 
   it.each([
     ["harvest", { type: "harvest", x: HOME.x, y: HOME.y }],
     ["returnCargo", { type: "returnCargo" }],
-    ["move", { type: "move", x: HOME.x + 3, y: HOME.y }],
-  ] as const)("a %s order releases a held harvester", (_name, order) => {
+  ] as const)("a %s order puts a held harvester back to work", (_name, order) => {
     const sim = newSim();
-    sim.world.store.cargo[harvesterFor(sim, PLAYER)] = 0;
-    const id = harvesterFor(sim, PLAYER, { x: HOME.x, y: HOME.y + 2 });
-    sim.submit({ type: "stop", unitIds: [id] }, PLAYER);
-    sim.step();
+    const [id] = stoppedTogether(sim, "stop");
     sim.submit({ ...order, unitIds: [id] }, PLAYER);
     sim.step();
     expect(sim.world.store.order[id]).not.toBe(Order.Hold);
     for (let tick = 0; tick < 60; tick++) sim.step();
     expect(sim.world.store.state[id]).not.toBe(HarvestState.Idle);
+  });
+
+  it.each([
+    ["move", { type: "move", x: HOME.x + 3, y: HOME.y }, Order.Move],
+    ["attackMove", { type: "attackMove", x: HOME.x + 3, y: HOME.y }, Order.AttackMove],
+  ] as const)("a %s order releases a held harvester", (_name, order, expected) => {
+    const sim = newSim();
+    const [id] = stoppedTogether(sim, "stop");
+    sim.submit({ ...order, unitIds: [id] }, PLAYER);
+    sim.step();
+    expect(sim.world.store.order[id]).toBe(expected);
+  });
+
+  it("an attack order releases a held harvester", () => {
+    const sim = newSim();
+    const [id] = stoppedTogether(sim, "stop");
+    const target = harvesterFor(sim, ENEMY, ENEMY_HOME);
+    sim.submit({ type: "attack", unitIds: [id], targetId: target }, PLAYER);
+    sim.step();
+    expect(sim.world.store.order[id]).toBe(Order.Attack);
   });
 
   it("holds only the stopped harvester and leaves the AI seat's harvester working", () => {
@@ -141,15 +160,14 @@ describe("auto-harvest of every seat", () => {
     expect(sim.world.store.state[fresh]).toBe(HarvestState.ToGlint);
   });
 
-  it("hashes the held state so a replay diverges without it", () => {
+  it("hashes the order of a held harvester", () => {
     const held = newSim();
-    const free = newSim();
-    const ids = [harvesterFor(held, PLAYER), harvesterFor(free, PLAYER)];
-    held.submit({ type: "stop", unitIds: [ids[0]] }, PLAYER);
-    for (let tick = 0; tick < 100; tick++) {
-      held.step();
-      free.step();
-    }
-    expect(hashWorld(held.world)).not.toBe(hashWorld(free.world));
+    const released = newSim();
+    const [heldId] = stoppedTogether(held, "stop");
+    const [releasedId] = stoppedTogether(released, "stop");
+    expect(hashWorld(held.world)).toBe(hashWorld(released.world));
+    released.world.store.order[releasedId] = Order.Idle;
+    expect(heldId).toBe(releasedId);
+    expect(hashWorld(held.world)).not.toBe(hashWorld(released.world));
   });
 });
