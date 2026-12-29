@@ -86,6 +86,12 @@ describe("sameTypeOnScreen", () => {
     expect(sameTypeOnScreen(view(rows), 4, { width: 500, height: 300 }, OWN)).toEqual([4]);
   });
 
+  it("leaves out units beyond the right edge", () => {
+    const rows = [unit(4, OWN, TANK), unit(5, OWN, TANK, { x: 30.5, y: 15.5 })];
+    expect(sameTypeOnScreen(view(rows), 4, { width: 450, height: 600 }, OWN)).toEqual([4]);
+    expect(sameTypeOnScreen(view(rows), 4, VIEWPORT, OWN)).toEqual([4, 5]);
+  });
+
   it("returns nothing for an enemy or unknown unit", () => {
     const rows = [unit(4, ENEMY, TANK), unit(5, OWN, TANK)];
     expect(sameTypeOnScreen(view(rows), 4, VIEWPORT, OWN)).toEqual([]);

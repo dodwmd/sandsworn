@@ -1,0 +1,191 @@
+import { createHash } from "node:crypto";
+import type { Cdp } from "./cdp.ts";
+import { pauseSim } from "./workerProbe.ts";
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+const SETTLE_MS = 300;
+const KEY_X = 88;
+const KEY_ONE = 49;
+const KEY_W = 87;
+const CTRL = 2;
+const SHIFT = 8;
+const HOLD_MS = 500;
+const GRID_PX = 24;
+const CENTRE: Point = { x: 640, y: 340 };
+const SCAN_AREA = { left: 200, right: 1080, top: 120, bottom: 600 };
+const BOX_FROM: Point = { x: 40, y: 40 };
+const BOX_TO: Point = { x: 1240, y: 600 };
+const EMPTY_SPOT: Point = { x: 40, y: 40 };
+
+const RECORD_POSTS = `(() => {
+  window.__posted = [];
+  for (const worker of window.__simWorkers ?? []) {
+    const original = worker.postMessage.bind(worker);
+    worker.postMessage = (message, ...rest) => {
+      window.__posted.push(message);
+      return original(message, ...rest);
+    };
+  }
+})()`;
+
+const READ_STOPS = `(window.__posted ?? [])
+  .filter((m) => m.type === "commands")
+  .flatMap((m) => m.cmds)
+  .filter((c) => c.type === "stop")
+  .map((c) => c.unitIds)`;
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((done) => {
+    setTimeout(done, ms);
+  });
+
+async function evaluate<T>(page: Cdp, expression: string): Promise<T | undefined> {
+  const reply = await page.send("Runtime.evaluate", { expression, returnByValue: true });
+  return (reply.result as { value?: T } | undefined)?.value;
+}
+
+async function stops(page: Cdp): Promise<number[][]> {
+  return (await evaluate<number[][]>(page, READ_STOPS)) ?? [];
+}
+
+async function key(page: Cdp, code: string, vk: number, modifiers = 0): Promise<void> {
+  const base = {
+    code,
+    key: code.replace(/^(Key|Digit)/, ""),
+    windowsVirtualKeyCode: vk,
+    modifiers,
+  };
+  await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...base });
+  await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
+  await sleep(SETTLE_MS);
+}
+
+async function mouse(page: Cdp, type: string, at: Point, clickCount: number): Promise<void> {
+  await page.send("Input.dispatchMouseEvent", {
+    type,
+    ...at,
+    button: "left",
+    buttons: type === "mouseReleased" ? 0 : 1,
+    clickCount,
+  });
+}
+
+async function click(page: Cdp, at: Point, clickCount = 1): Promise<void> {
+  for (let count = 1; count <= clickCount; count++) {
+    await mouse(page, "mousePressed", at, count);
+    await mouse(page, "mouseReleased", at, count);
+  }
+}
+
+async function boxSelect(page: Cdp): Promise<void> {
+  await mouse(page, "mousePressed", BOX_FROM, 1);
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...BOX_TO, buttons: 1 });
+  await mouse(page, "mouseReleased", BOX_TO, 1);
+}
+
+async function selectionNow(page: Cdp): Promise<number[] | undefined> {
+  const before = (await stops(page)).length;
+  await key(page, "KeyX", KEY_X);
+  const after = await stops(page);
+  return after.length > before ? after.at(-1) : undefined;
+}
+
+function scanPoints(): Point[] {
+  const points: Point[] = [];
+  for (let x = SCAN_AREA.left; x <= SCAN_AREA.right; x += GRID_PX) {
+    for (let y = SCAN_AREA.top; y <= SCAN_AREA.bottom; y += GRID_PX) points.push({ x, y });
+  }
+  const distance = (p: Point): number => Math.hypot(p.x - CENTRE.x, p.y - CENTRE.y);
+  return points.sort((a, b) => distance(a) - distance(b));
+}
+
+async function findUnit(page: Cdp): Promise<{ at: Point; ids: number[] } | undefined> {
+  for (const at of scanPoints()) {
+    await click(page, at);
+    const ids = await selectionNow(page);
+    if (ids?.length === 1) return { at, ids };
+  }
+  return undefined;
+}
+
+async function frameHash(page: Cdp): Promise<string> {
+  await sleep(SETTLE_MS);
+  const shot = await page.send("Page.captureScreenshot", { format: "png" });
+  return createHash("sha256").update(String(shot.data)).digest("hex");
+}
+
+async function groupProblems(page: Cdp, everyone: number[]): Promise<string[]> {
+  await boxSelect(page);
+  await key(page, "Digit1", KEY_ONE, CTRL);
+  await click(page, EMPTY_SPOT);
+  if ((await selectionNow(page)) !== undefined) return ["clicking empty ground kept a selection"];
+  await key(page, "Digit1", KEY_ONE, SHIFT);
+  const recalled = await selectionNow(page);
+  const same = recalled?.join() === everyone.join();
+  return same ? [] : ["Shift+1 did not recall the units that Ctrl+1 assigned"];
+}
+
+async function centreProblems(page: Cdp): Promise<string[]> {
+  await click(page, EMPTY_SPOT);
+  await boxSelect(page);
+  await key(page, "Digit2", KEY_ONE + 1, CTRL);
+  await page.send("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    code: "KeyW",
+    key: "w",
+    windowsVirtualKeyCode: KEY_W,
+  });
+  await sleep(HOLD_MS);
+  await page.send("Input.dispatchKeyEvent", {
+    type: "keyUp",
+    code: "KeyW",
+    key: "w",
+    windowsVirtualKeyCode: KEY_W,
+  });
+  const away = await frameHash(page);
+  await key(page, "Digit2", KEY_ONE + 1, SHIFT);
+  await key(page, "Digit2", KEY_ONE + 1, SHIFT);
+  return (await frameHash(page)) === away ? ["tapping Shift+2 twice did not centre the view"] : [];
+}
+
+async function doubleClickProblems(page: Cdp, everyone: number[]): Promise<string[]> {
+  const found = await findUnit(page);
+  if (!found) return ["no single unit could be clicked near the centre of the view"];
+  await click(page, found.at, 2);
+  const similar = await selectionNow(page);
+  const inside = similar?.every((id) => everyone.includes(id)) === true;
+  const keepsClicked = similar?.includes(found.ids[0]) === true;
+  return inside && keepsClicked ? [] : ["double click lost the clicked unit or took a foreign one"];
+}
+
+async function lastBuiltProblems(page: Cdp): Promise<string[]> {
+  await click(page, EMPTY_SPOT);
+  const before = (await stops(page)).length;
+  await key(page, "KeyL", 76);
+  await key(page, "KeyX", KEY_X);
+  const alert = await evaluate<string | null>(
+    page,
+    `document.querySelector('#ui [role="alert"]')?.textContent ?? null`,
+  );
+  if (typeof alert === "string") return [`L raised an error screen: ${alert}`];
+  const quiet = (await stops(page)).length === before;
+  return quiet ? [] : ["L with nothing built selected a unit"];
+}
+
+export async function groupsProblems(page: Cdp): Promise<string[]> {
+  await pauseSim(page);
+  await page.send("Runtime.evaluate", { expression: RECORD_POSTS });
+  await boxSelect(page);
+  const everyone = await selectionNow(page);
+  if (!everyone || everyone.length === 0) return ["box select found no own unit to control"];
+  return [
+    ...(await groupProblems(page, everyone)),
+    ...(await centreProblems(page)),
+    ...(await doubleClickProblems(page, everyone)),
+    ...(await lastBuiltProblems(page)),
+  ];
+}
