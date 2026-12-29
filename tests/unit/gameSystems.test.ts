@@ -138,9 +138,7 @@ describe("installGameSystems", () => {
     sim.submit({ type: "move", unitIds: [walker], x: 4, y: 12 }, 0);
     const events = sim.step();
     expect(sim.world.store.state[wyrm]).toBe(WyrmState.Hunt);
-    expect(events).toContainEqual(
-      expect.objectContaining({ type: "wyrmWarning", owner: 0, x: 9, y: 4 }),
-    );
+    expect(events).toContainEqual({ type: "wyrmWarning", assetId: walker, owner: 0, x: 9, y: 4 });
   });
 
   it.each([
