@@ -13,8 +13,11 @@ describe("loadSeatColors", () => {
   it.each([
     ["a missing enemy", { player: "#3f8fe0" }],
     ["a short hex", { player: "#3f8", enemy: "#d93a2b" }],
+    ["a seventh hex digit", { player: "#3f8fe0a", enemy: "#d93a2b" }],
     ["a colour name", { player: "blue", enemy: "#d93a2b" }],
     ["the same colour for both seats", { player: "#3f8fe0", enemy: "#3F8FE0" }],
+    ["two near-identical seat colours", { player: "#3f8fe0", enemy: "#3f8fe1" }],
+    ["two close seat colours", { player: "#3f8fe0", enemy: "#4f8fe0" }],
     ["an unknown seat", { player: "#3f8fe0", enemy: "#d93a2b", ally: "#00ff00" }],
   ])("rejects %s", (_name, raw) => {
     expect(() => loadSeatColors(raw)).toThrow(/Invalid seat colors/);
@@ -37,6 +40,10 @@ describe("the rendered owner palette", () => {
     const [pr, pg, pb] = ownerColor(0);
     const [er, eg, eb] = ownerColor(1);
     expect(Math.abs(pr - er) + Math.abs(pg - eg) + Math.abs(pb - eb)).toBeGreaterThan(0.8);
+  });
+
+  it("accepts seat colours that are just far enough apart", () => {
+    expect(loadSeatColors({ player: "#000000", enemy: "#650000" }).enemy).toBe("#650000");
   });
 
   it("keeps both seats away from the neutral grey", () => {

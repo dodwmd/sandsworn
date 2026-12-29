@@ -7,15 +7,14 @@ export interface Point {
   readonly y: number;
 }
 
-export interface Rect extends Point, Size {}
-
 type Rgb = readonly [number, number, number];
 
 interface MinimapEntity {
   readonly cellX: number;
   readonly cellY: number;
   readonly owner: number;
-  readonly span?: number;
+  readonly spanW?: number;
+  readonly spanH?: number;
 }
 
 export interface MinimapInput {
@@ -62,21 +61,6 @@ export function minimapToWorld(pixel: Point, map: Size, minimap: Size): Point {
     x: pixelToCell(pixel.x, minimap.width, map.width),
     y: pixelToCell(pixel.y, minimap.height, map.height),
   };
-}
-
-export function cameraViewportCorners(view: Rect, map: Size, minimap: Size): readonly Point[] {
-  const topLeft = worldToMinimap(view, map, minimap);
-  const bottomRight = worldToMinimap(
-    { x: view.x + view.width - 1, y: view.y + view.height - 1 },
-    map,
-    minimap,
-  );
-  return [
-    topLeft,
-    { x: bottomRight.x, y: topLeft.y },
-    bottomRight,
-    { x: topLeft.x, y: bottomRight.y },
-  ];
 }
 
 const cellIndex = (cell: Point, map: Size): number =>
@@ -135,15 +119,15 @@ function putMarker(
   entity: MinimapEntity,
   color: Rgb,
 ): void {
-  const span = entity.span ?? 1;
+  const spanW = entity.spanW ?? 1;
+  const spanH = entity.spanH ?? 1;
   const centre = worldToMinimap(entityCell(entity), input.map, input.size);
-  const first = Math.floor((span - 1) / 2);
+  const left = centre.x - Math.floor((spanW - 1) / 2);
+  const top = centre.y - Math.floor((spanH - 1) / 2);
   const { width, height } = input.size;
-  for (let dy = 0; dy < span; dy++) {
-    for (let dx = 0; dx < span; dx++) {
-      const x = centre.x - first + dx;
-      const y = centre.y - first + dy;
-      if (x >= 0 && y >= 0 && x < width && y < height) putPixel(out, (y * width + x) * 4, color, 0);
+  for (let y = Math.max(top, 0); y < Math.min(top + spanH, height); y++) {
+    for (let x = Math.max(left, 0); x < Math.min(left + spanW, width); x++) {
+      putPixel(out, (y * width + x) * 4, color, 0);
     }
   }
 }

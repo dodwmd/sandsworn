@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  cameraViewportCorners,
   cellToPixel,
   minimapToWorld,
   pixelToCell,
@@ -70,29 +69,6 @@ describe("minimap transforms", () => {
 
   it("maps a click to the camera target cell", () => {
     expect(minimapToWorld({ x: 8, y: 4 }, wideMap, wideMinimap)).toEqual({ x: 4, y: 2 });
-  });
-
-  it("returns the four viewport corners using the inclusive last cell", () => {
-    const corners = cameraViewportCorners(
-      { x: 1, y: 1, width: 4, height: 2 },
-      wideMap,
-      wideMinimap,
-    );
-    expect(corners).toEqual([
-      { x: 2, y: 2 },
-      { x: 8, y: 2 },
-      { x: 8, y: 4 },
-      { x: 2, y: 4 },
-    ]);
-  });
-
-  it("clamps viewport corners that extend past the map", () => {
-    const corners = cameraViewportCorners(
-      { x: 6, y: 3, width: 10, height: 10 },
-      wideMap,
-      wideMinimap,
-    );
-    expect(corners[2]).toEqual({ x: 15, y: 7 });
   });
 });
 

@@ -1,6 +1,7 @@
 import type { Cdp } from "./cdp.ts";
-import { evaluate } from "./page.ts";
+import { evaluate, sleep } from "./page.ts";
 
+const MOVE_WAIT_MS = 3000;
 const MIN_OWN_PIXELS = 300;
 const MIN_MINIMAP_OWN = 8;
 const MIN_MINIMAP_OUTLINE = 20;
@@ -17,6 +18,7 @@ interface Scan {
   readonly minimapOwn: number;
   readonly minimapOutline: number;
   readonly minimapTerrain: number;
+  readonly minimapSignature: number;
 }
 
 const SCAN_SCRIPT = `(async (data) => {
@@ -43,6 +45,7 @@ const SCAN_SCRIPT = `(async (data) => {
     const counts = tests.map(() => 0);
     let sumX = 0;
     let sumY = 0;
+    let sig = 0;
     for (let i = 0; i < px.length; i += 4) {
       tests.forEach((test, k) => {
         if (!test(px[i], px[i + 1], px[i + 2])) return;
@@ -50,10 +53,11 @@ const SCAN_SCRIPT = `(async (data) => {
         if (k === 0) {
           sumX += (i / 4) % w;
           sumY += Math.floor(i / 4 / w);
+          sig = (sig * 31 + i) % 1000000007;
         }
       });
     }
-    return { counts, cx: counts[0] ? sumX / counts[0] / w : 0, cy: counts[0] ? sumY / counts[0] / h : 0 };
+    return { counts, sig, cx: counts[0] ? sumX / counts[0] / w : 0, cy: counts[0] ? sumY / counts[0] / h : 0 };
   };
   const main = scan(0, 0, side.left, mini.top, [own, enemy]);
   const map = scan(mini.left, mini.top, mini.right, mini.bottom, [own, outline, terrain]);
@@ -65,6 +69,7 @@ const SCAN_SCRIPT = `(async (data) => {
     minimapOwn: map.counts[0],
     minimapOutline: map.counts[1],
     minimapTerrain: map.counts[2],
+    minimapSignature: map.sig,
   };
 })`;
 
@@ -110,8 +115,21 @@ function minimapProblems(scan: Scan): string[] {
   return problems;
 }
 
+async function markersMoveProblems(page: Cdp, first: Scan): Promise<string[]> {
+  await sleep(MOVE_WAIT_MS);
+  const later = await scanScreen(page);
+  if (later.minimapSignature === first.minimapSignature) {
+    return ["the minimap's own markers did not move while the starting harvesters drove"];
+  }
+  return [];
+}
+
 export async function readabilityProblems(page: Cdp): Promise<string[]> {
   const scan = await scanScreen(page);
   if (scan.missing) return ["the battle view has no side column or minimap to scan"];
-  return [...framingProblems(scan), ...minimapProblems(scan)];
+  return [
+    ...framingProblems(scan),
+    ...minimapProblems(scan),
+    ...(await markersMoveProblems(page, scan)),
+  ];
 }

@@ -187,3 +187,56 @@ describe("minimap marker size and camera outline", () => {
     expect(lastPixel({ x: 5, y: 1 })).toEqual(WHITE);
   });
 });
+
+describe("minimap markers follow the snapshots", () => {
+  const before = [{ id: 7, x: 2.5, y: 2.5, owner: 0, kind: EntityKind.unit }];
+  const after = [{ id: 7, x: 9.5, y: 6.5, owner: 0, kind: EntityKind.unit }];
+
+  it("clears a unit's old dot and draws the new one on the next tick", () => {
+    minimap.update(snapshotOfRows(1, before));
+    expect(lastPixel({ x: 2, y: 2 })).toEqual(tint(0));
+    minimap.update(snapshotOfRows(2, after));
+    expect(lastPixel({ x: 2, y: 2 })).not.toEqual(tint(0));
+    expect(lastPixel({ x: 9, y: 6 })).toEqual(tint(0));
+  });
+
+  it("reuses the marker list for a view change inside one tick", () => {
+    const resolve = vi.fn(shapeOf);
+    minimap.dispose();
+    minimap = mountBattleMinimap(host, level, onCell, resolve);
+    minimap.update(snapshotOfRows(1, before));
+    const calls = resolve.mock.calls.length;
+    minimap.setView([
+      { x: 1, y: 1 },
+      { x: 5, y: 5 },
+    ]);
+    minimap.setVis(new Uint8Array(WIDTH * HEIGHT));
+    expect(resolve.mock.calls).toHaveLength(calls);
+  });
+
+  it("draws a structure as its width by its height", () => {
+    const slab = (_def: number, kind: number): ReturnType<typeof entityShape> =>
+      kind === EntityKind.structure
+        ? entityShape("power", { w: 3, h: 2 })
+        : entityShape("infantry");
+    minimap.dispose();
+    minimap = mountBattleMinimap(host, level, onCell, slab);
+    minimap.update(
+      snapshotOfRows(1, [{ id: 8, x: 4, y: 3, owner: 0, kind: EntityKind.structure }]),
+    );
+    for (const cell of [
+      { x: 4, y: 4 },
+      { x: 6, y: 5 },
+    ]) {
+      expect(lastPixel(cell)).toEqual(tint(0));
+    }
+    for (const cell of [
+      { x: 5, y: 3 },
+      { x: 5, y: 6 },
+      { x: 3, y: 4 },
+      { x: 7, y: 4 },
+    ]) {
+      expect(lastPixel(cell)).toEqual([0, 0, 0, 255]);
+    }
+  });
+});

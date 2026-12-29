@@ -57,6 +57,15 @@ describe("speed control", () => {
     expect(pressed()).toEqual(["2x"]);
   });
 
+  it("sends nothing when the current speed is chosen again", () => {
+    buttonFor("2x").click();
+    buttonFor("2x").click();
+    expect(ports.setSpeed).toHaveBeenCalledTimes(1);
+    buttonFor("1x").click();
+    buttonFor("1x").click();
+    expect(ports.setSpeed).toHaveBeenCalledTimes(2);
+  });
+
   it("returns to normal speed from the 1x button", () => {
     buttonFor("2x").click();
     buttonFor("1x").click();

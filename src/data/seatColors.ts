@@ -7,15 +7,22 @@ const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "color must be #rrggbb");
  * One tint per seat, whatever house the seat plays, so a player always tells their own
  * units and structures from the enemy's.
  */
+function colorDistance(a: string, b: string): number {
+  const [ar, ag, ab] = hexToRgb(a);
+  const [br, bg, bb] = hexToRgb(b);
+  return Math.hypot(ar - br, ag - bg, ab - bb) * BYTE_MAX;
+}
+
 const SeatColorsSchema = z
   .strictObject({ player: HexColor, enemy: HexColor })
-  .refine((seats) => seats.player.toLowerCase() !== seats.enemy.toLowerCase(), {
-    error: "the player and enemy seats need different colors",
+  .refine((seats) => colorDistance(seats.player, seats.enemy) >= MIN_SEAT_DISTANCE, {
+    error: "the player and enemy seats need clearly different colors",
   });
 
 export type SeatColors = z.infer<typeof SeatColorsSchema>;
 
 const BYTE_MAX = 255;
+const MIN_SEAT_DISTANCE = 100;
 const RED_END = 3;
 const GREEN_END = 5;
 const BLUE_END = 7;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_ZOOM,
   MIN_ZOOM,
+  PAN_SPEED_PER_ZOOM,
   applyPan,
   applyZoom,
   createCameraState,
@@ -56,5 +57,23 @@ describe("frameOnCell", () => {
     const inset = edgeInset(state.zoom, 96);
     expect(state.targetX).toBeGreaterThanOrEqual(inset);
     expect(state.targetZ).toBeLessThanOrEqual(96 - inset);
+  });
+});
+
+describe("shipped camera tuning", () => {
+  it("pins the zoom range, start zoom and pan speed", () => {
+    expect([MIN_ZOOM, MAX_ZOOM]).toEqual([14, 48]);
+    expect(PAN_SPEED_PER_ZOOM).toBe(0.5);
+    expect(frameOnCell(bounds, { x: 40, y: 50 }).zoom).toBe(22);
+  });
+
+  it("insets the target 0.3 of the zoom from each edge", () => {
+    expect(edgeInset(20, 96)).toBeCloseTo(6);
+    expect(edgeInset(48, 96)).toBeCloseTo(14.4);
+  });
+
+  it("shifts the start target 0.12 of the zoom right of the cell", () => {
+    const state = frameOnCell(bounds, { x: 40, y: 50 });
+    expect(state.targetX).toBeCloseTo(40.5 + 22 * 0.12);
   });
 });

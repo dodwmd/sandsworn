@@ -72,10 +72,14 @@ describe("minimap camera outline", () => {
 });
 
 describe("minimap marker size", () => {
-  it("draws an entity as a square of its span, centred on its cell", () => {
-    const out = renderMinimap(inputOf({ entities: [{ cellX: 5, cellY: 5, owner: 1, span: 3 }] }));
+  it("draws an entity as a spanW by spanH block, centred on its cell", () => {
+    const out = renderMinimap(
+      inputOf({ entities: [{ cellX: 5, cellY: 5, owner: 1, spanW: 3, spanH: 2 }] }),
+    );
     for (const x of [4, 5, 6]) {
-      for (const y of [4, 5, 6]) expect(pixel(out, x, y)).toEqual([...ENEMY, 255]);
+      for (const y of [5, 6]) expect(pixel(out, x, y)).toEqual([...ENEMY, 255]);
+      expect(pixel(out, x, 4)).not.toEqual([...ENEMY, 255]);
+      expect(pixel(out, x, 7)).not.toEqual([...ENEMY, 255]);
     }
     expect(pixel(out, 3, 5)).not.toEqual([...ENEMY, 255]);
     expect(pixel(out, 7, 5)).not.toEqual([...ENEMY, 255]);
@@ -85,7 +89,7 @@ describe("minimap marker size", () => {
     const out = renderMinimap(
       inputOf({
         entities: [
-          { cellX: 0, cellY: 0, owner: 0, span: 3 },
+          { cellX: 0, cellY: 0, owner: 0, spanW: 3, spanH: 3 },
           { cellX: 8, cellY: 8, owner: 0 },
         ],
       }),

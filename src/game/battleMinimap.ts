@@ -29,15 +29,17 @@ const neutralToSlot = (owner: number): number =>
 
 const UNIT_SPAN = 2;
 
-function markerSpan(shape: EntityShape): number {
+function markerSpan(shape: EntityShape): { spanW: number; spanH: number } {
   const { footprint } = shape;
-  return footprint ? Math.max(footprint.w, footprint.h, UNIT_SPAN) : UNIT_SPAN;
+  return footprint
+    ? { spanW: footprint.w, spanH: footprint.h }
+    : { spanW: UNIT_SPAN, spanH: UNIT_SPAN };
 }
 
 function minimapEntities(
   snapshot: SnapshotMessage,
   shapeOf: ShapeResolver,
-): { cellX: number; cellY: number; owner: number; span: number }[] {
+): { cellX: number; cellY: number; owner: number; spanW: number; spanH: number }[] {
   const { id, x, y, owner, def, kind } = snapshot.entities;
   return Array.from(id, (_, row) => {
     const shape = shapeOf(def[row], kind[row]);
@@ -46,7 +48,7 @@ function minimapEntities(
       cellX: Math.floor(centre.x),
       cellY: Math.floor(centre.y),
       owner: neutralToSlot(ownerFromWire(owner[row])),
-      span: markerSpan(shape),
+      ...markerSpan(shape),
     };
   });
 }

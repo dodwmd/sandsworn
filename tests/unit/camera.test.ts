@@ -9,6 +9,7 @@ import {
   applyRotate,
   applyZoom,
   createCameraState,
+  edgeInset,
 } from "../../src/render/cameraMath";
 import {
   bindCameraInput,
@@ -31,11 +32,12 @@ describe("cameraMath", () => {
   it("clamps the target to map bounds", () => {
     const s = createCameraState(bounds);
     const far = applyPan(s, bounds, { right: 1, forward: 1 }, 1000);
-    expect(far.targetX).toBeLessThan(64);
-    expect(far.targetZ).toBeGreaterThan(0);
+    expect([far.targetX, far.targetZ]).toEqual([64 - edgeInset(s.zoom, 64), edgeInset(s.zoom, 48)]);
     const near = applyPan(s, bounds, { right: -1, forward: -1 }, 1000);
-    expect(near.targetX).toBeGreaterThan(0);
-    expect(near.targetZ).toBeLessThan(48);
+    expect([near.targetX, near.targetZ]).toEqual([
+      edgeInset(s.zoom, 64),
+      48 - edgeInset(s.zoom, 48),
+    ]);
   });
   it("clamps zoom to limits", () => {
     const s = createCameraState(bounds);

@@ -5,7 +5,7 @@ export interface GroundPoint {
   readonly y: number;
 }
 
-export const MAX_REACH = 60;
+const MAX_REACH = 60;
 
 const CORNERS_NDC: readonly (readonly [number, number])[] = [
   [-1, 1],
@@ -26,7 +26,7 @@ function groundOffset(
   const back = state.zoom * Math.sin(TILT);
   const down = Math.sin(pitch) - ny * half * Math.cos(pitch);
   const along = Math.cos(pitch) + ny * half * Math.sin(pitch);
-  const reach = down > 0 ? Math.min(height / down, MAX_REACH) : MAX_REACH;
+  const reach = down > 0 ? height / down : MAX_REACH;
   return { right: reach * nx * half * aspect, forward: reach * along - back };
 }
 
