@@ -105,6 +105,7 @@ function structureOf(
 }
 
 interface SelectionPanels {
+  track(snapshot: SnapshotMessage): void;
   update(snapshot: SnapshotMessage): void;
   dispose: Dispose;
 }
@@ -124,7 +125,11 @@ function mountSelectionPanels(
       },
     });
   });
+  const tracker = createStructureTracker(context.selection);
   return {
+    track(snapshot) {
+      tracker.observe(snapshot);
+    },
     update(snapshot) {
       units.update(panelOf(context, snapshot));
       structure.update(structureOf(context, snapshot));
@@ -144,7 +149,6 @@ export function mountBattleHud(
   let latest: SnapshotMessage | undefined;
   const notice = createRejectNotice(LOCAL_PLAYER);
   const pending = createPendingStructures(context);
-  const tracker = createStructureTracker(context.selection);
   const column = element("div", "ui-side");
   root.append(column);
   const selection = mountSelectionPanels(column, context, () => latest);
@@ -172,7 +176,7 @@ export function mountBattleHud(
     panel.update(toView(hud, context));
   };
   const unsubscribeSnapshot = source.onSnapshot((snapshot) => {
-    tracker.observe(snapshot);
+    selection.track(snapshot);
     latest = snapshot;
     pending.observe(snapshot);
     keepPlacementHonest(context, snapshot);

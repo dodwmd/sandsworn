@@ -3,7 +3,7 @@ import { centerCamera } from "../render/camera";
 import { cellAtScreen, createProjector } from "../render/scenePicking";
 import type { GameScene } from "../render/scene";
 import { createGhostLayer } from "../render/ghostLayer";
-import { bindBattleInput } from "../ui/battleInput";
+import { bindBattleInput, type BattleInputPorts } from "../ui/battleInput";
 import type { PixelPoint } from "../ui/canvasPointer";
 import type { ClickTarget } from "../ui/commands";
 import { CONTROL_GUIDE } from "../ui/controlGuide";
@@ -88,8 +88,30 @@ function isStructure(deps: ControlsDeps, id: number): boolean {
   return snapshot !== undefined && selectedStructureId(snapshot, [id]) !== undefined;
 }
 
+function structurePorts(
+  deps: ControlsDeps,
+): Pick<BattleInputPorts, "ownStructureAt" | "isStructure"> {
+  return {
+    ownStructureAt: (pixel) => ownStructureAt(deps, pixel),
+    isStructure: (id) => isStructure(deps, id),
+  };
+}
+
 function helpIsOpen(root: HTMLElement): boolean {
   return root.querySelector<HTMLElement>('[role="dialog"]')?.hidden === false;
+}
+
+function mountSellKeys(deps: ControlsDeps): Dispose {
+  return bindSellKeys(
+    {
+      selection: deps.selection,
+      latest: () => deps.latest(),
+      submit: (commands) => {
+        deps.commands.submit(commands);
+      },
+    },
+    () => helpIsOpen(deps.root),
+  );
 }
 
 function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispose: Dispose } {
@@ -152,19 +174,9 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
     onOrder: (command) => {
       feedback.ordered(command);
     },
-    ownStructureAt: (pixel) => ownStructureAt(deps, pixel),
-    isStructure: (id) => isStructure(deps, id),
+    ...structurePorts(deps),
   });
-  const stopSell = bindSellKeys(
-    {
-      selection: deps.selection,
-      latest: () => deps.latest(),
-      submit: (commands) => {
-        deps.commands.submit(commands);
-      },
-    },
-    () => helpIsOpen(deps.root),
-  );
+  const stopSell = mountSellKeys(deps);
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   return {
     step(deltaSeconds) {
