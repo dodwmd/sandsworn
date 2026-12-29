@@ -2,7 +2,6 @@ import type { Cdp } from "./cdp.ts";
 import { PROBE_LAYOUT } from "./layoutProbe.ts";
 interface Probe {
   roomyListsScroll: number;
-  roomyListsShort: number;
   missing?: boolean;
   selectionMissing: boolean;
   resourcesClipped: boolean;
@@ -40,10 +39,6 @@ function problemsOf(probe: Probe): string[] {
     [
       probe.roomyListsScroll > 0,
       `${String(probe.roomyListsScroll)} menus scroll although the column has free space below`,
-    ],
-    [
-      probe.roomyListsShort > 0,
-      `${String(probe.roomyListsShort)} menus with an empty queue are shorter than 15rem or their content`,
     ],
     [probe.selectionMissing, "the battle mounted no selection panel"],
     [

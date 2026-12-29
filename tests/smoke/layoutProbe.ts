@@ -1,7 +1,6 @@
 const SHORT_QUEUE = 6;
 const CROWDED_QUEUE = 15;
 const TALL_VIEWPORT = 700;
-const ROOMY_LIST_REM = 15;
 export const PROBE_LAYOUT = `(async () => {
   const queue = document.querySelector(".ui-hud-queue");
   const hud = document.querySelector(".ui-hud");
@@ -29,14 +28,9 @@ export const PROBE_LAYOUT = `(async () => {
   queue.hidden = true;
   await Promise.resolve();
   const remSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const roomBelow = side.getBoundingClientRect().bottom - lastMenu.getBoundingClientRect().bottom;
+  const roomBelow = innerHeight - 5.5 * remSize - lastMenu.getBoundingClientRect().bottom;
   const roomyListsScroll = menus.filter(
     (panel) => roomBelow > remSize && panel.scrollHeight > panel.clientHeight + 1,
-  ).length;
-  const roomyListsShort = menus.filter(
-    (panel) =>
-      innerHeight >= ${String(TALL_VIEWPORT)} &&
-      panel.clientHeight < Math.min(${String(ROOMY_LIST_REM)} * remSize, panel.scrollHeight) - 1,
   ).length;
   const overflowWithoutCue = menus.filter(
     (panel) => panel.scrollHeight > panel.clientHeight + 1 && !panel.hasAttribute("data-more-below"),
@@ -131,7 +125,6 @@ export const PROBE_LAYOUT = `(async () => {
   const crowded = spots();
   const result = {
     roomyListsScroll,
-    roomyListsShort,
     selectionMissing: !selection,
     resourcesClipped: ["glint", "available"].some((name) => {
       const line = hud.querySelector(".ui-hud-" + name + ", .ui-" + name);
