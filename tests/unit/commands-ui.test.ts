@@ -66,7 +66,7 @@ describe("contextOrder", () => {
     });
   });
 
-  it("sends harvesters back to work from an own refinery and leaves other units moving", () => {
+  it("sends only the harvesters back to work from an own refinery, and a selection without one moves", () => {
     const refinery = { ...entity(9, ME), refinery: true } as ClickTarget;
     const mixed = [unit(1), unit(2, "harvester")];
     expect(contextOrder(mixed, refinery, ME)).toEqual({

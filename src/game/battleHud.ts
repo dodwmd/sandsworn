@@ -108,7 +108,9 @@ export function mountBattleHud(
   );
   const showSelection = (): void => {
     if (latest)
-      selected.update(selectionView(latest, context.selection.current, context.unitDefOf).panel);
+      selected.update(
+        selectionView(latest, context.selection.current, context.unitDefOf, context.faction).panel,
+      );
   };
   const stopSelection = context.selection.subscribe(showSelection);
   const show = (hud: HudRecord): void => {

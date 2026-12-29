@@ -22,6 +22,18 @@ const PROBE_LAYOUT = `(() => {
     const b = outer.getBoundingClientRect();
     return a.top >= b.top && a.bottom <= b.bottom && a.left >= b.left && a.right <= b.right;
   };
+  const selection = document.querySelector(".ui-selection");
+  const selectionWasHidden = selection ? selection.hidden : true;
+  const selectionLines = selection ? [...selection.children] : [];
+  if (selection) {
+    selection.hidden = false;
+    while (selection.children.length < 4) {
+      const line = document.createElement("p");
+      line.className = "ui-selection-line";
+      line.textContent = "Probe line";
+      selection.append(line);
+    }
+  }
   const wasHidden = queue.hidden;
   queue.hidden = false;
   const cancels = [];
@@ -61,6 +73,9 @@ const PROBE_LAYOUT = `(() => {
   const reaches = (point) => document.elementFromPoint(point.x, point.y) === canvas;
   const crowded = spots();
   const result = {
+    selectionMissing: !selection,
+    hudSqueezed: hud.scrollHeight > hud.clientHeight + rem / 2,
+    selectionOutside: selection ? !inside(selection, side) : true,
     itemsOutsideMenu,
     crowdedGapHitsCanvas: reaches(crowded.gap),
     crowdedBelowHitsCanvas: reaches(crowded.below),
@@ -78,6 +93,10 @@ const PROBE_LAYOUT = `(() => {
   };
   for (const cancel of cancels) cancel.parentElement.remove();
   queue.hidden = wasHidden;
+  if (selection) {
+    [...selection.children].filter((line) => !selectionLines.includes(line)).forEach((line) => line.remove());
+    selection.hidden = selectionWasHidden;
+  }
   hud.scrollTop = 0;
   menus.forEach((panel) => {
     panel.scrollTop = 0;
@@ -95,6 +114,9 @@ const PROBE_LAYOUT = `(() => {
 
 interface Probe {
   missing?: boolean;
+  selectionMissing: boolean;
+  hudSqueezed: boolean;
+  selectionOutside: boolean;
   coveredCancels: number;
   coveredItems: number;
   items: number;
@@ -114,6 +136,12 @@ interface Probe {
 
 function problemsOf(probe: Probe): string[] {
   const found: [boolean, string][] = [
+    [probe.selectionMissing, "the battle mounted no selection panel"],
+    [
+      probe.hudSqueezed,
+      "the selection panel squeezes the resource HUD into a scroll box before the menus shrink",
+    ],
+    [probe.selectionOutside, "the selection panel spills out of the right column"],
     [probe.coveredCancels > 0, `${String(probe.coveredCancels)} cancel buttons are covered`],
     [probe.items === 0, "the production menu lists no units"],
     [probe.coveredItems > 0, `${String(probe.coveredItems)} production buttons are covered`],

@@ -9,24 +9,42 @@ const RING_RGB = [122, 212, 138];
 const GLINT_RGB = [223, 128, 32];
 const COLOUR_TOLERANCE = 10;
 const MIN_RING_PIXELS = 20;
-const SIM_SPEED = 4;
-const NORMAL_SPEED = 1;
 const POLL_MS = 250;
 const ORDER_WAIT_MS = 3000;
-const MINING_WAIT_MS = 60000;
+const MINING_WAIT_MS = 30000;
+const TO_GLINT = 1;
+const MINING = 2;
 const PANEL = `document.querySelector("#ui .ui-selection")`;
 const READ_PANEL = `(() => { const p = ${PANEL}; return p && !p.hidden ? p.textContent : null; })()`;
-const READ_GLINT = `document.querySelector("#ui .ui-hud-glint")?.textContent ?? null`;
 const RECORD_COMMANDS = `(() => {
   window.__sentCommands = [];
   const worker = (window.__simWorkers ?? [])[0];
   const post = worker.postMessage.bind(worker);
+  window.__rows = new Map();
+  window.__seen = {};
+  window.__tracking = false;
+  worker.addEventListener("message", (event) => {
+    const data = event.data;
+    if (!data || data.type !== "snapshot") return;
+    if (window.__tracking) {
+      data.entities.id.forEach((id, row) => {
+        (window.__seen[id] ??= []).push(data.entities.state[row]);
+      });
+    }
+    window.__rows = new Map(Array.from(data.entities.id, (id, row) => [id, {
+      order: data.entities.order[row], state: data.entities.state[row], cargo: data.entities.cargo[row],
+    }]));
+  });
   worker.postMessage = (message, ...rest) => {
     if (message && message.type === "commands") window.__sentCommands.push(...message.cmds);
     return post(message, ...rest);
   };
 })()`;
 const READ_COMMANDS = `window.__sentCommands ?? []`;
+const READ_ROWS = `Object.fromEntries(window.__rows ?? [])`;
+const WRITE_MARK = `(() => { window.__marked = Object.fromEntries(window.__rows ?? []); window.__seen = {}; window.__tracking = true; })()`;
+const READ_SEEN = `window.__seen ?? {}`;
+const READ_MARK = `window.__marked ?? {}`;
 
 const HELD: Record<string, number> = { left: 1, right: 2 };
 
@@ -116,24 +134,62 @@ async function readText(page: Cdp, expression: string): Promise<string | null> {
   return typeof value === "string" ? value : null;
 }
 
-async function waitForHarvestOrder(page: Cdp): Promise<boolean> {
-  for (let waited = 0; waited < ORDER_WAIT_MS; waited += POLL_MS) {
-    const sent = (await evaluate(page, READ_COMMANDS)) as { type: string }[];
-    if (sent.some((command) => command.type === "harvest")) return true;
+interface Row {
+  order: number;
+  state: number;
+  cargo: number;
+}
+
+type Rows = Record<string, Row | undefined>;
+type Sent = { type: string; unitIds?: number[] }[];
+
+async function rows(page: Cdp, expression: string): Promise<Rows> {
+  return ((await evaluate(page, expression)) as Rows | undefined) ?? {};
+}
+
+async function sent(page: Cdp): Promise<Sent> {
+  return ((await evaluate(page, READ_COMMANDS)) as Sent | undefined) ?? [];
+}
+
+async function waitFor(check: () => Promise<boolean>, limitMs: number): Promise<boolean> {
+  for (let waited = 0; waited < limitMs; waited += POLL_MS) {
+    if (await check()) return true;
     await sleep(POLL_MS);
   }
   return false;
 }
 
-const glintOf = (text: string | null): number =>
-  Number(/^Glint (\d+)$/.exec(text ?? "")?.[1] ?? NaN);
+async function someoneMining(page: Cdp): Promise<boolean> {
+  const now = await rows(page, READ_ROWS);
+  return Object.values(now).some((row) => row?.state === MINING && row.cargo > 0);
+}
 
-async function waitForGlintRise(page: Cdp, start: number): Promise<boolean> {
-  for (let waited = 0; waited < MINING_WAIT_MS; waited += POLL_MS) {
-    if (glintOf(await readText(page, READ_GLINT)) > start) return true;
-    await sleep(POLL_MS);
-  }
-  return false;
+const hasHarvest = async (page: Cdp): Promise<boolean> =>
+  (await sent(page)).some((command) => command.type === "harvest");
+
+async function orderedMinerLeavesTheSeam(page: Cdp): Promise<string[]> {
+  await waitFor(() => hasHarvest(page), ORDER_WAIT_MS);
+  const harvest = (await sent(page)).find((command) => command.type === "harvest");
+  if (!harvest?.unitIds?.length) return ["a real right click on glint sent no harvest order"];
+  const marked = await rows(page, READ_MARK);
+  const miners = harvest.unitIds.map(String).filter((id) => marked[id]?.state === MINING);
+  if (miners.length === 0) return ["no ordered harvester was mining when the order was sent"];
+  const left = await waitFor(async () => {
+    const seen = (await evaluate(page, READ_SEEN)) as Record<string, number[] | undefined>;
+    return miners.some((id) => seen[id]?.includes(TO_GLINT) === true);
+  }, ORDER_WAIT_MS);
+  return left ? [] : ["a mining harvester given a harvest order never turned to walk to the glint"];
+}
+
+async function harvestOrderProblems(page: Cdp): Promise<string[]> {
+  const glint = await scan(page, GLINT_RGB);
+  if (!glint.spot) return ["no glint tile was visible to right-click"];
+  await evaluate(page, RECORD_COMMANDS);
+  if (!(await waitFor(() => someoneMining(page), MINING_WAIT_MS)))
+    return ["no harvester started mining, so the order could not be checked"];
+  await evaluate(page, WRITE_MARK);
+  await click(page, glint.spot, "right");
+  return orderedMinerLeavesTheSeam(page);
 }
 
 async function saveShot(page: Cdp, path: string | undefined): Promise<void> {
@@ -157,20 +213,6 @@ async function selectionShown(page: Cdp): Promise<string[]> {
   if (!panel || !/selected|Health/.test(panel))
     problems.push(`the selection panel read "${String(panel)}" after a box select`);
   return problems;
-}
-
-async function harvestOrderProblems(page: Cdp): Promise<string[]> {
-  const glint = await scan(page, GLINT_RGB);
-  if (!glint.spot) return ["no glint tile was visible to right-click"];
-  await evaluate(page, RECORD_COMMANDS);
-  const before = glintOf(await readText(page, READ_GLINT));
-  await click(page, glint.spot, "right");
-  if (!(await waitForHarvestOrder(page)))
-    return ["a real right click on glint sent no harvest order"];
-  await sendControl(page, { type: "control", action: "speed", value: SIM_SPEED });
-  const mined = await waitForGlintRise(page, before);
-  await sendControl(page, { type: "control", action: "speed", value: NORMAL_SPEED });
-  return mined ? [] : ["after the harvest order the HUD glint never rose"];
 }
 
 export async function selectionProblems(page: Cdp): Promise<string[]> {

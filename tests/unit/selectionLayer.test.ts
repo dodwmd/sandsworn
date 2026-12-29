@@ -97,6 +97,15 @@ describe("selection layer", () => {
     expect(ringMesh(scene).isPickable).toBe(false);
   });
 
+  it("keeps the bounding box around the rings so they are not culled", () => {
+    const scene = newScene();
+    const layer = createSelectionLayer(scene);
+    layer.sync([1], new Map([[1, at(50, 60)]]));
+    const box = ringMesh(scene).getBoundingInfo().boundingBox;
+    expect(box.maximumWorld.x).toBeGreaterThan(50);
+    expect(box.maximumWorld.z).toBeGreaterThan(60);
+  });
+
   it("removes its mesh on dispose", () => {
     const scene = newScene();
     createSelectionLayer(scene).dispose();

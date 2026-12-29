@@ -7,11 +7,14 @@ import { createUnitDefLookup } from "../../src/game/unitDefLookup";
 import { EntityKind } from "../../src/sim/defs";
 import { HarvestState } from "../../src/sim/harvestState";
 import { Order } from "../../src/sim/orderState";
+import { unitHp } from "../../src/sim/production-math";
 import { defIndexOf } from "./support/defIndex";
+import { requireFaction } from "./support/shippedData";
 import { snapshotOfRows } from "./support/snapshotFixtures";
 
 const data = loadGameData(rawGameContent);
 const unitDefOf = createUnitDefLookup(data);
+const meridian = requireFaction(data, "meridian");
 const TANK = defIndexOf(data, "medium-tank");
 const HARVESTER = defIndexOf(data, "harvester");
 const YARD = defIndexOf(data, "yard");
@@ -58,7 +61,7 @@ function snapshot(rows: readonly Spec[]): SnapshotMessage {
 
 describe("selection view", () => {
   it("is empty and hidden for no selection", () => {
-    const view = selectionView(snapshot([{ id: 3, def: TANK }]), [], unitDefOf);
+    const view = selectionView(snapshot([{ id: 3, def: TANK }]), [], unitDefOf, meridian);
     expect(view.ids).toEqual([]);
     expect(view.panel).toEqual({ count: 0, unit: undefined });
   });
@@ -70,7 +73,7 @@ describe("selection view", () => {
       { id: 5, def: TANK, owner: 1 },
       { id: 6, def: YARD, kind: EntityKind.structure },
     ];
-    const view = selectionView(snapshot(rows), [3, 4, 5, 6, 99], unitDefOf);
+    const view = selectionView(snapshot(rows), [3, 4, 5, 6, 99], unitDefOf, meridian);
     expect(view.ids).toEqual([3, 4]);
     expect(view.panel.count).toBe(2);
     expect(view.panel.unit).toBeUndefined();
@@ -78,16 +81,22 @@ describe("selection view", () => {
 
   it("describes a single tank by name, health and order", () => {
     const rows = [{ id: 3, def: TANK, status: { hp: 55, order: Order.Move } }];
-    const { panel } = selectionView(snapshot(rows), [3], unitDefOf);
+    const { panel } = selectionView(snapshot(rows), [3], unitDefOf, meridian);
     expect(panel).toEqual({
       count: 1,
-      unit: { name: tank.name, hp: 55, maxHp: tank.hp, cargo: undefined, order: "Moving" },
+      unit: {
+        name: tank.name,
+        hp: 55,
+        maxHp: unitHp(tank, meridian),
+        cargo: undefined,
+        order: "Moving",
+      },
     });
   });
 
   it("adds cargo against capacity for a harvester", () => {
     const rows = [{ id: 3, def: HARVESTER, status: { cargo: 30, state: HarvestState.Mining } }];
-    const { panel } = selectionView(snapshot(rows), [3], unitDefOf);
+    const { panel } = selectionView(snapshot(rows), [3], unitDefOf, meridian);
     expect(panel.unit?.cargo).toEqual({ amount: 30, capacity: harvester.harvest?.capacity });
     expect(panel.unit?.order).toBe("Mining glint");
   });
@@ -97,7 +106,10 @@ describe("selection view", () => {
     [Order.Idle, HarvestState.ToGlint, "Heading to glint"],
     [Order.Idle, HarvestState.ToRefinery, "Returning to refinery"],
     [Order.Idle, HarvestState.Unloading, "Unloading"],
-    [Order.Move, HarvestState.Mining, "Moving"],
+    [Order.Move, HarvestState.Mining, "Mining glint"],
+    [Order.Move, HarvestState.ToGlint, "Heading to glint"],
+    [Order.Move, HarvestState.ToRefinery, "Returning to refinery"],
+    [Order.Move, HarvestState.Idle, "Moving"],
     [Order.Attack, HarvestState.Idle, "Attacking"],
     [Order.AttackMove, HarvestState.Idle, "Attack-moving"],
     [Order.Hold, HarvestState.Idle, "Holding position"],
@@ -105,11 +117,22 @@ describe("selection view", () => {
     [Order.Drop, HarvestState.Idle, "Dropping off"],
   ])("labels order %i with harvest state %i as %s", (order, state, label) => {
     const rows = [{ id: 3, def: HARVESTER, status: { order, state } }];
-    expect(selectionView(snapshot(rows), [3], unitDefOf).panel.unit?.order).toBe(label);
+    expect(selectionView(snapshot(rows), [3], unitDefOf, meridian).panel.unit?.order).toBe(label);
   });
+
+  it.each([1000, 1350, 1500])(
+    "scales the maximum health by the faction modifier %i",
+    (permille) => {
+      const faction = { ...meridian, modifiers: { ...meridian.modifiers, unitHealth: permille } };
+      const rows = [{ id: 3, def: TANK }];
+      const { panel } = selectionView(snapshot(rows), [3], unitDefOf, faction);
+      expect(panel.unit?.maxHp).toBe(unitHp(tank, faction));
+      expect(panel.unit?.maxHp).toBe(Math.floor((tank.hp * permille) / 1000));
+    },
+  );
 
   it("does not show harvest states for a tank", () => {
     const rows = [{ id: 3, def: TANK, status: { state: HarvestState.Mining } }];
-    expect(selectionView(snapshot(rows), [3], unitDefOf).panel.unit?.order).toBe("Idle");
+    expect(selectionView(snapshot(rows), [3], unitDefOf, meridian).panel.unit?.order).toBe("Idle");
   });
 });

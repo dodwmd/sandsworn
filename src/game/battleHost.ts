@@ -10,7 +10,7 @@ import { PlacementMode } from "../ui/placement";
 import { SelectionStore } from "../ui/selectionStore";
 import type { Outcome } from "../ui/outcome";
 import { createDefLookup } from "../sim/defs";
-import { mountBattleHud } from "./battleHud";
+import { mountBattleHud, type BattleHudContext } from "./battleHud";
 import { startBattleView } from "./battleView";
 import { levelTerrain } from "./levelTerrain";
 import { createRefineryLookup } from "./refineryLookup";
@@ -44,6 +44,19 @@ function requireFaction(data: GameData, houseId: string): FactionDef {
   return faction;
 }
 
+type SharedPorts = Pick<BattleHudContext, "submit" | "placement" | "selection" | "unitDefOf">;
+
+function hudContext(data: GameData, houseId: string, ports: SharedPorts): BattleHudContext {
+  const rules = loadRules(rulesJson);
+  return {
+    ...ports,
+    defs: createDefLookup(data),
+    faction: requireFaction(data, houseId),
+    queueLimit: rules.queueLimit,
+    slabCost: rules.slabCost,
+  };
+}
+
 function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispose {
   const level = env.data.levels.get(levelId);
   if (!level) throw new Error(`unknown level ${levelId}`);
@@ -72,17 +85,11 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
     const placement = new PlacementMode(LOCAL_PLAYER);
     const selection = new SelectionStore();
     const unitDefOf = createUnitDefLookup(env.data);
-    const rules = loadRules(rulesJson);
-    stopHud = mountBattleHud(env.root, client, {
-      defs: createDefLookup(env.data),
-      faction: requireFaction(env.data, houseId),
-      queueLimit: rules.queueLimit,
-      slabCost: rules.slabCost,
-      submit,
-      placement,
-      selection,
-      unitDefOf,
-    });
+    stopHud = mountBattleHud(
+      env.root,
+      client,
+      hudContext(env.data, houseId, { submit, placement, selection, unitDefOf }),
+    );
     stopView = startBattleView(engine, canvas, levelTerrain(level), {
       focus: level.playerStart,
       onFrameError: onError,

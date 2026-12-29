@@ -24,6 +24,12 @@ const PAN_ROWS: readonly [string, "right" | "forward", number][] = [
   ["Pan right", "right", 1],
 ];
 
+describe("refinery order in the guide", () => {
+  it("says harvesters resume work and keep mining until full", () => {
+    expect(keysOf("Send harvesters back to work")).toMatch(/refinery.*mining until full/);
+  });
+});
+
 describe("keyLabel", () => {
   it("labels codes and typed keys", () => {
     expect(keyLabel("KeyW")).toBe("W");

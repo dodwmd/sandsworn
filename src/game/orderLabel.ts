@@ -22,7 +22,6 @@ const HARVEST_LABELS = new Map<number, string>([
 ]);
 
 export function orderLabel(order: number, harvestState: number, harvests: boolean): string {
-  const ordered = ORDER_LABELS.get(order);
-  if (ordered) return ordered;
-  return (harvests ? HARVEST_LABELS.get(harvestState) : undefined) ?? "Idle";
+  const working = harvests ? HARVEST_LABELS.get(harvestState) : undefined;
+  return working ?? ORDER_LABELS.get(order) ?? "Idle";
 }

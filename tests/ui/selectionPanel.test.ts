@@ -61,6 +61,14 @@ describe("selection panel", () => {
     expect(section()?.hidden).toBe(true);
   });
 
+  it("shrinks from the unit view back to one line for a group", () => {
+    const unit = { name: "Tank", hp: 1, maxHp: 2, cargo: undefined, order: "Idle" };
+    panel.update({ count: 1, unit });
+    expect(root.querySelectorAll(".ui-selection-line")).toHaveLength(3);
+    panel.update({ count: 2, unit: undefined });
+    expect(root.querySelectorAll(".ui-selection-line")).toHaveLength(1);
+  });
+
   it("is a labelled region", () => {
     expect(section()?.getAttribute("aria-label")).toBe("Selection");
   });

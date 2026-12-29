@@ -146,6 +146,18 @@ describe("selecting units", () => {
     expect(panel()?.textContent).toContain("Order: Moving");
   });
 
+  it("does not select a new unit that reuses the id of a dead selected one", () => {
+    clickUnit(48.5, 48.5);
+    battle.transport.deliver(snapshotOfRows(2, [unitRow(FAR_TANK, OWN, 52.5, 44.5)]));
+    harness.frame();
+    battle.transport.deliver(
+      snapshotOfRows(3, [unitRow(OWN_TANK, OWN, 40.5, 40.5), unitRow(FAR_TANK, OWN, 52.5, 44.5)]),
+    );
+    harness.frame();
+    expect(ringInstances()).toBe(0);
+    expect(panel()?.hidden).toBe(true);
+  });
+
   it("drops the ring and panel when the selected unit leaves the snapshot", () => {
     clickUnit(48.5, 48.5);
     battle.transport.deliver(snapshotOfRows(2, [unitRow(FAR_TANK, OWN, 52.5, 44.5)]));

@@ -22,6 +22,18 @@ describe("worker snapshot unit status columns", () => {
     expect(message.entities.cargo[rowOf(first)]).toBe(0);
   });
 
+  it("sends zeros for entities the viewer does not own", () => {
+    const { sim, add } = setup(8, 8);
+    const foe = add(1, SCOUT, 3, 3);
+    const { store } = sim.world;
+    store.order[foe] = Order.Move;
+    store.state[foe] = HarvestState.Mining;
+    store.cargo[foe] = 77;
+    const { entities } = buildSnapshot(sim, [], 0).message;
+    const row = entities.id.indexOf(foe);
+    expect([entities.order[row], entities.state[row], entities.cargo[row]]).toEqual([0, 0, 0]);
+  });
+
   it("transfers the new columns with the snapshot", () => {
     const { sim, add } = setup(8, 8);
     add(0, SCOUT, 1, 1);
