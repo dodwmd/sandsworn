@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { frameOnCell } from "../../src/render/cameraMath";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startBattleView } from "../../src/game/battleView";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
@@ -11,8 +12,8 @@ import { COLOR_STRIDE, colorBuffer, translationOf } from "./support/entityLayerH
 import { shapeByWireKind } from "./support/kindShapes";
 import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
 
-const WIDTH = 6;
-const HEIGHT = 4;
+const WIDTH = 64;
+const HEIGHT = 48;
 const terrain = {
   width: WIDTH,
   height: HEIGHT,
@@ -32,7 +33,7 @@ const snapshots = {
     };
   },
 };
-const focus = { x: 4, y: 1 };
+const focus = { x: 30, y: 20 };
 const hooks = {
   onFrameError,
   focus,
@@ -123,8 +124,10 @@ describe("startBattleView", () => {
     const { harness } = start();
     const camera = harness.engine.scenes[0].activeCamera;
     if (!(camera instanceof ArcRotateCamera)) throw new Error("no arc camera");
-    expect(camera.target.x).toBeCloseTo(focus.x + 0.5, 5);
+    const framed = frameOnCell({ width: WIDTH, height: HEIGHT }, focus);
+    expect(camera.target.x).toBeCloseTo(framed.targetX, 5);
     expect(camera.target.z).toBeCloseTo(focus.y + 0.5, 5);
+    expect(camera.radius).toBe(framed.zoom);
   });
 
   it("moves the camera when a pan key is held and a frame renders", () => {
