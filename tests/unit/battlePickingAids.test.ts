@@ -23,7 +23,6 @@ import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
 const data = loadGameData(rawGameContent);
 const TANK = defIndexOf(data, "medium-tank");
 const HARVESTER = defIndexOf(data, "harvester");
-const FACTORY = defIndexOf(data, "factory");
 const MAP = { width: 40, height: 30 };
 const OWN = 0;
 const ENEMY = 1;
