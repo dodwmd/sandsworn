@@ -14,16 +14,20 @@ interface Scene {
   readonly hiddenEnemy: number;
   readonly seenEnemy: number;
   readonly wyrm: number;
+  readonly lonely: number;
 }
 
 function scene(): Scene {
   const { sim, add } = wyrmFog();
+  add("scout", 1, ORIGIN + FAR, ROW + FAR);
+  add("scout", 1, ORIGIN + FAR + 1, ROW + FAR);
   const mine = add("scout", 0, ORIGIN, ROW);
   const hiddenEnemy = add("scout", 1, ORIGIN + FAR, ROW);
   const seenEnemy = add("scout", 1, ORIGIN + 2, ROW);
   const wyrm = add("wyrm", NEUTRAL, ORIGIN + FAR, ROW + FAR / 2);
+  const lonely = add("scout", 0, 60, 60);
   sim.step();
-  return { sim, mine, hiddenEnemy, seenEnemy, wyrm };
+  return { sim, mine, hiddenEnemy, seenEnemy, wyrm, lonely };
 }
 
 function devoured(scenario: Scene, id: number): SimEvent {
@@ -100,5 +104,21 @@ describe("snapshot events", () => {
     expect(delivered(s, [{ ...lost, owner: 1 }], 1)).toEqual([{ ...lost, owner: 1 }]);
     expect(delivered(s, [{ ...lost, owner: 1 }], 0)).toEqual([]);
     expect(delivered(s, [{ ...lost, owner: 0 }], 1)).toEqual([]);
+  });
+
+  it.each([
+    ["buildComplete", (id: number): SimEvent => ({ type: "buildComplete", id })],
+    ["unitLifted", (id: number): SimEvent => ({ type: "unitLifted", id, lifterId: 99 })],
+    ["unitDropped", (id: number): SimEvent => ({ type: "unitDropped", id, x: 1, y: 1 })],
+    [
+      "harvesterDelivered",
+      (id: number): SimEvent => ({ type: "harvesterDelivered", id, x: 1, y: 1 }),
+    ],
+  ])("%s reaches only the seats that see the entity it names", (_name, make) => {
+    const s = scene();
+    expect([s.mine, s.hiddenEnemy, s.seenEnemy].every((id) => id >= 2)).toBe(true);
+    const events = [s.mine, s.hiddenEnemy, s.seenEnemy, s.lonely].map(make);
+    expect(delivered(s, events, 0)).toEqual([s.mine, s.seenEnemy, s.lonely].map(make));
+    expect(delivered(s, events, 1)).toEqual([s.mine, s.hiddenEnemy, s.seenEnemy].map(make));
   });
 });
