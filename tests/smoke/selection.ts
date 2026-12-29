@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import type { Cdp } from "./cdp.ts";
 import { harvestOrderProblems } from "./harvestOrder.ts";
+import { returnOrderProblems } from "./returnOrder.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
 import { click, drag, scan, SCAN_WIDTH } from "./screenScan.ts";
 
@@ -43,5 +44,6 @@ export async function selectionProblems(page: Cdp): Promise<string[]> {
   await sendControl(page, { type: "control", action: "resume" });
   const problems = await selectionShown(page);
   problems.push(...(await harvestOrderProblems(page)));
+  problems.push(...(await returnOrderProblems(page)));
   return problems;
 }

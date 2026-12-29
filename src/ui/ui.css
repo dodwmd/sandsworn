@@ -131,7 +131,7 @@
   flex-direction: column;
   gap: 0.5rem;
   width: 13rem;
-  max-height: calc(100vh - 5.5rem);
+  height: calc(100vh - 5.5rem);
 }
 
 #ui > .ui-side {
@@ -242,7 +242,7 @@
 
 .ui-production {
   box-sizing: border-box;
-  flex: 1 1 0;
+  flex: 0 1000 auto;
   min-height: 6.5rem;
   display: flex;
   flex-direction: column;

@@ -58,6 +58,23 @@ describe("UI commands are accepted by the real sim", () => {
     ["move", () => contextOrder(group, { kind: "ground", x: 3, y: 3 }, ME)],
     ["harvest", () => contextOrder([harvester], { kind: "glint", x: 3, y: 3 }, ME)],
     [
+      "returnCargo",
+      () =>
+        contextOrder(
+          [harvester],
+          {
+            kind: "entity",
+            id: mine2,
+            owner: ME,
+            unitClass: "vehicle",
+            refinery: true,
+            x: 4,
+            y: 4,
+          },
+          ME,
+        ),
+    ],
+    [
       "attack",
       () =>
         contextOrder(
@@ -111,6 +128,7 @@ describe("UI commands are accepted by the real sim", () => {
       new Set([
         "move",
         "harvest",
+        "returnCargo",
         "attack",
         "attackMove",
         "stop",

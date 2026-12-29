@@ -30,7 +30,7 @@ export type UnitCommand =
       readonly y: number;
     }
   | { readonly type: "attack"; readonly unitIds: number[]; readonly targetId: number }
-  | { readonly type: "stop" | "holdPosition"; readonly unitIds: number[] }
+  | { readonly type: "stop" | "holdPosition" | "returnCargo"; readonly unitIds: number[] }
   | { readonly type: "liftPickup"; readonly lifterId: number; readonly targetId: number }
   | {
       readonly type: "liftDrop";
@@ -135,7 +135,9 @@ function returnOrder(
   target: EntityTarget,
   player: number,
 ): UnitCommand | undefined {
-  return target.refinery ? harvestOrder(selection, target, player) : undefined;
+  if (!target.refinery) return undefined;
+  const harvesters = ownUnits(selection, player).filter((u) => u.harvests);
+  return harvesters.length === 0 ? undefined : { type: "returnCargo", unitIds: ids(harvesters) };
 }
 
 function entityOrder(

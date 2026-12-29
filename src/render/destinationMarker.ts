@@ -22,8 +22,8 @@ export interface MarkerLook {
 }
 
 export const MARKER_SECONDS = 0.8;
-const START_SCALE = 2;
-const END_SCALE = 0.9;
+export const START_SCALE = 2;
+export const END_SCALE = 0.9;
 const CELL_CENTRE = 0.5;
 
 export function markerLook(age: number): MarkerLook | undefined {

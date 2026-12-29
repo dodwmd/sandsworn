@@ -1,10 +1,13 @@
+import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createDestinationMarker,
+  END_SCALE,
   MARKER_SECONDS,
+  START_SCALE,
   markerLook,
 } from "../../src/render/destinationMarker";
 
@@ -29,10 +32,11 @@ function markerMesh(scene: Scene): Mesh {
 }
 
 describe("marker look", () => {
-  it("starts opaque and small", () => {
-    const start = markerLook(0);
-    expect(start?.alpha).toBe(1);
-    expect(start?.scale).toBeGreaterThan(0);
+  it("starts opaque and large, then ends small and clear", () => {
+    expect(markerLook(0)).toEqual({ scale: START_SCALE, alpha: 1 });
+    const nearEnd = markerLook(MARKER_SECONDS - 1e-9);
+    expect(nearEnd?.scale).toBeCloseTo(END_SCALE, 6);
+    expect(nearEnd?.alpha).toBeCloseTo(0, 6);
   });
 
   it("fades and shrinks toward the end", () => {
@@ -71,6 +75,30 @@ describe("destination marker", () => {
     expect(markerMesh(scene).isVisible).toBe(true);
     marker.step(MARKER_SECONDS);
     expect(markerMesh(scene).isVisible).toBe(false);
+  });
+
+  it("draws at the start scale with a full tint", () => {
+    const scene = newScene();
+    const marker = createDestinationMarker(scene);
+    const tint = vi.spyOn(markerMesh(scene).material as ShaderMaterial, "setColor4");
+    marker.flash(1, 1);
+    const [matrix] = markerMesh(scene).thinInstanceGetWorldMatrices();
+    expect(matrix.m[0]).toBeCloseTo(START_SCALE, 5);
+    expect(tint).toHaveBeenCalledWith(
+      "tint",
+      expect.objectContaining({ r: 0.95, g: 0.75, b: 0.3, a: 1 }),
+    );
+  });
+
+  it("shrinks and fades the tint as it ages", () => {
+    const scene = newScene();
+    const marker = createDestinationMarker(scene);
+    const tint = vi.spyOn(markerMesh(scene).material as ShaderMaterial, "setColor4");
+    marker.flash(1, 1);
+    marker.step(MARKER_SECONDS / 2);
+    const [matrix] = markerMesh(scene).thinInstanceGetWorldMatrices();
+    expect(matrix.m[0]).toBeCloseTo((START_SCALE + END_SCALE) / 2, 5);
+    expect(tint.mock.lastCall?.[1]).toMatchObject({ a: expect.closeTo(0.5, 5) });
   });
 
   it("uploads nothing once it has faded", () => {

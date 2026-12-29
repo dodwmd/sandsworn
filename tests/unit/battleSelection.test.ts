@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { levelTerrain } from "../../src/game/levelTerrain";
 import { Order } from "../../src/sim/orderState";
 import { GLINT_CODE } from "../../src/sim/terrain";
@@ -98,7 +98,7 @@ describe("selecting units", () => {
     });
   });
 
-  it("a right click on the own refinery sends the harvesters back to work", () => {
+  it("a right click on the own refinery unloads the harvesters", () => {
     deliverMore([
       { ...unitRow(14, OWN, 50.5, 55.5), def: HARVESTER },
       { ...structureRow(33, OWN, 40, 40), def: REFINERY },
@@ -107,7 +107,7 @@ describe("selecting units", () => {
     rightClickAt(41.5, 41.5);
     expect(commandsPosted()[0]).toEqual({
       type: "commands",
-      cmds: [{ type: "harvest", unitIds: [14], x: 41, y: 41 }],
+      cmds: [{ type: "returnCargo", unitIds: [14] }],
     });
   });
 
@@ -174,6 +174,38 @@ describe("selecting units", () => {
     expect(Array.from(marker()?.thinInstanceGetWorldMatrices()[0].m.slice(12, 15) ?? [])).toEqual([
       44.5, 0, 44.5,
     ]);
+  });
+
+  it("fades the destination marker away as frames pass", () => {
+    let clock = 1_000_000;
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    harness.frame();
+    clickUnit(48.5, 48.5);
+    rightClickAt(44.5, 44.5);
+    for (let frame = 0; frame < 6; frame++) {
+      clock += 100;
+      harness.frame();
+    }
+    expect(marker()?.isVisible).toBe(true);
+    for (let frame = 0; frame < 6; frame++) {
+      clock += 100;
+      harness.frame();
+    }
+    expect(marker()?.isVisible).toBe(false);
+    vi.restoreAllMocks();
+  });
+
+  it("right-clicking an own unit with a harvester selected does not unload it", () => {
+    deliverMore([
+      { ...unitRow(14, OWN, 50.5, 55.5), def: HARVESTER },
+      unitRow(15, OWN, 55.5, 55.5),
+    ]);
+    boxSelect([49, 54], [52, 57]);
+    rightClickAt(55.5, 55.5);
+    expect(commandsPosted()[0]).toEqual({
+      type: "commands",
+      cmds: [{ type: "move", unitIds: [14], x: 55, y: 55 }],
+    });
   });
 
   it("shows no marker when an attack is ordered", () => {

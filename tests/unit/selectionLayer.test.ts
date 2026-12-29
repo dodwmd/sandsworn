@@ -68,6 +68,18 @@ describe("selection layer", () => {
     expect(ringMesh(scene).isVisible).toBe(false);
   });
 
+  it("uploads again when a ring moves along either axis", () => {
+    const scene = newScene();
+    const layer = createSelectionLayer(scene);
+    layer.sync([4], new Map([[4, at(5, 6)]]));
+    const upload = vi.spyOn(ringMesh(scene), "thinInstanceBufferUpdated");
+    layer.sync([4], new Map([[4, at(6, 6)]]));
+    expect(upload).toHaveBeenCalledTimes(1);
+    layer.sync([4], new Map([[4, at(6, 7)]]));
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(translations(scene)).toEqual([[6, 7]]);
+  });
+
   it("uploads nothing when the rings have not moved", () => {
     const scene = newScene();
     const layer = createSelectionLayer(scene);

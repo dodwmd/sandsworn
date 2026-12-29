@@ -25,8 +25,8 @@ const PAN_ROWS: readonly [string, "right" | "forward", number][] = [
 ];
 
 describe("refinery order in the guide", () => {
-  it("says harvesters resume work and keep mining until full", () => {
-    expect(keysOf("Send harvesters back to work")).toMatch(/refinery.*mining until full/);
+  it("says harvesters unload at once at the refinery", () => {
+    expect(keysOf("Unload harvesters")).toMatch(/refinery.*unload at once/);
   });
 });
 
