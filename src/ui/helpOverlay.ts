@@ -2,6 +2,7 @@ import { DISMISS_KEY, HELP_KEYS } from "./bindings";
 import type { GuideSection } from "./controlGuide";
 import { button, element, type Dispose } from "./dom";
 import { bindTypedKeys } from "./hotkeys";
+import { attachScrollCue, type ScrollCue } from "./scrollCue";
 
 const TITLE = "How to play";
 const DIALOG_ID = "ui-help-dialog";
@@ -11,6 +12,7 @@ interface OverlayNodes {
   readonly dialog: HTMLElement;
   readonly toggle: HTMLButtonElement;
   readonly close: HTMLButtonElement;
+  readonly cue: ScrollCue;
 }
 
 function sectionNode(section: GuideSection): HTMLElement {
@@ -26,7 +28,13 @@ function sectionNode(section: GuideSection): HTMLElement {
   return node;
 }
 
-function buildDialog(guide: readonly GuideSection[], close: HTMLElement): HTMLElement {
+function buildBody(guide: readonly GuideSection[]): HTMLElement {
+  const body = element("div", "ui-help-body");
+  body.append(...guide.map(sectionNode));
+  return body;
+}
+
+function buildDialog(body: HTMLElement, close: HTMLElement): HTMLElement {
   const dialog = element("div", "ui-help");
   dialog.id = DIALOG_ID;
   dialog.hidden = true;
@@ -34,7 +42,7 @@ function buildDialog(guide: readonly GuideSection[], close: HTMLElement): HTMLEl
   dialog.setAttribute("aria-labelledby", TITLE_ID);
   const heading = element("h2", "ui-help-title", TITLE);
   heading.id = TITLE_ID;
-  dialog.append(heading, ...guide.map(sectionNode), close);
+  dialog.append(heading, body, close);
   return dialog;
 }
 
@@ -54,10 +62,12 @@ function buildNodes(
 ): OverlayNodes {
   const close = button("Close", actions.close, signal);
   close.classList.add("ui-help-close");
+  const body = buildBody(guide);
   return {
-    dialog: buildDialog(guide, close),
+    dialog: buildDialog(body, close),
     toggle: buildToggle(actions.toggle, signal),
     close,
+    cue: attachScrollCue(body),
   };
 }
 
@@ -92,6 +102,7 @@ export function mountHelpOverlay(root: HTMLElement, guide: readonly GuideSection
   const stopKeys = bindTypedKeys(window, keyBindings(nodes, flip));
   return () => {
     stopKeys();
+    nodes.cue.dispose();
     lifetime.abort();
     nodes.toggle.remove();
     nodes.dialog.remove();

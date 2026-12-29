@@ -116,6 +116,26 @@ describe("hud panel", () => {
     expect(changes).toHaveLength(0);
   });
 
+  it("flags more queue entries below when the queue region overflows", () => {
+    const queue = root.querySelector(".ui-hud-queue");
+    if (!queue) throw new Error("no queue");
+    Object.defineProperty(queue, "scrollHeight", { value: 400 });
+    Object.defineProperty(queue, "clientHeight", { value: 100 });
+    panel.update(view({ queue: [{ id: 1, name: "Skiff", progress: 0.1, ready: false }] }));
+    expect(queue.hasAttribute("data-more-below")).toBe(true);
+  });
+
+  it("stops following the queue scroll after dispose", () => {
+    const queue = root.querySelector(".ui-hud-queue");
+    if (!queue) throw new Error("no queue");
+    Object.defineProperty(queue, "scrollHeight", { value: 400 });
+    Object.defineProperty(queue, "clientHeight", { value: 100 });
+    panel.dispose();
+    queue.dispatchEvent(new Event("scroll"));
+    expect(queue.hasAttribute("data-more-below")).toBe(false);
+    panel = mountHudPanel(root, onCancel);
+  });
+
   it("gives a removed and re-added entry a new row", () => {
     const entry = { id: 1, name: "Skiff", progress: 0.1, ready: false };
     panel.update(view({ queue: [entry] }));

@@ -18,6 +18,7 @@ const commandSchemas = {
   holdPosition: { unitIds: "units" },
   stop: { unitIds: "units" },
   harvest: { unitIds: "units", x: "x", y: "y" },
+  returnCargo: { unitIds: "units" },
   queueStructure: { player: "player", structureId: "defId" },
   placeStructure: { player: "player", structureId: "defId", x: "x", y: "y" },
   placeSlab: { player: "player", x: "x", y: "y" },

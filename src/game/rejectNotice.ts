@@ -26,6 +26,8 @@ const REASON_TEXT: Readonly<Record<RejectReason, string>> = {
   overCapacity: "Over capacity",
   notCarrying: "Not carrying anything",
   courierDuty: "That lifter is on a delivery run",
+  notHarvester: "Only harvesters can unload",
+  noRefinery: "You have no refinery",
   tooManyCommands: "Too many commands",
 };
 

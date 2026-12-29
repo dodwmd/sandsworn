@@ -35,10 +35,30 @@ describe("production menu", () => {
     expect(buttons().every((b) => !b.disabled)).toBe(true);
   });
 
+  it("flags more below when the listed rows overflow the panel", () => {
+    const panel = root.querySelector("section");
+    if (!panel) throw new Error("no panel");
+    Object.defineProperty(panel, "scrollHeight", { value: 400 });
+    Object.defineProperty(panel, "clientHeight", { value: 100 });
+    menu.update([item()]);
+    expect(panel.hasAttribute("data-more-below")).toBe(true);
+  });
+
+  it("stops following the panel scroll after dispose", () => {
+    const panel = root.querySelector("section");
+    if (!panel) throw new Error("no panel");
+    Object.defineProperty(panel, "scrollHeight", { value: 400 });
+    Object.defineProperty(panel, "clientHeight", { value: 100 });
+    menu.dispose();
+    panel.dispatchEvent(new Event("scroll"));
+    expect(panel.hasAttribute("data-more-below")).toBe(false);
+    menu = mountProductionMenu(root, onQueue);
+  });
+
   it("emits the unit id when an enabled button is clicked", () => {
     menu.update([item(), item({ id: "grunt", name: "Grunt" })]);
     buttons()[1].click();
-    expect(onQueue).toHaveBeenCalledExactlyOnceWith("grunt");
+    expect(onQueue).toHaveBeenCalledExactlyOnceWith("grunt", 0);
   });
 
   it("disables a button and shows the reason when the item is unavailable", () => {
