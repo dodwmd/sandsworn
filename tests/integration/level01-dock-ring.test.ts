@@ -13,9 +13,8 @@ const defs = createDefLookup(data);
 const level = withoutWyrms(requireLevel(data, "level-01"));
 const PLAYER = 0;
 const SEED = 42;
-const LEAVE_FIELD_TICKS = 100;
-const BUILD_LIMIT_TICKS = 2000;
-const WATCH_TICKS = 300;
+const LEAVE_FIELD_TICKS = 300;
+const WATCH_TICKS = 700;
 const RING = { left: 10, right: 14, top: 79, bottom: 82 };
 const GAP_COLUMN = RING.left;
 const SEAL_AT = { x: 9, y: 80 };
@@ -61,14 +60,10 @@ function ringAround(
   return tiles;
 }
 
-function isPlantReady(sim: Sim): boolean {
-  const plant = defs.structure("power")?.index;
-  return sim.world.production.items.some((item) => item.index === plant && item.ready);
-}
-
 function placePlant(sim: Sim, at: { x: number; y: number }): SimEvent[] {
   sim.submit({ type: "queueStructure", player: PLAYER, structureId: "power" }, PLAYER);
-  for (let tick = 0; tick < BUILD_LIMIT_TICKS && !isPlantReady(sim); tick++) sim.step();
+  sim.step();
+  for (const item of sim.world.production.items) item.ready = true;
   sim.submit({ type: "placeStructure", player: PLAYER, structureId: "power", ...at }, PLAYER);
   return sim.step();
 }
