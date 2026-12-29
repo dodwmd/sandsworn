@@ -20,7 +20,8 @@ const POWER = defs.structure("power")?.index ?? -1;
 function levelWithSlab(): LevelTerrain {
   const slab = new Uint8Array(SIZE * SIZE);
   for (let y = 2; y < 6; y++) for (let x = 2; x < 6; x++) slab[y * SIZE + x] = 1;
-  return { width: SIZE, height: SIZE, terrain: new Uint8Array(SIZE * SIZE), slab };
+  const terrain = new Uint8Array(SIZE * SIZE).fill(1);
+  return { width: SIZE, height: SIZE, terrain, slab };
 }
 
 let tick = 1;
@@ -196,6 +197,45 @@ describe("placement control", () => {
     blind.hover(over(3, 3));
     blind.confirm(over(3, 3));
     blind.step();
+    expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe("placement control in slab mode", () => {
+  beforeEach(() => {
+    mode.enterSlab();
+  });
+
+  const shownValidity = (x: number, y: number): boolean[] => {
+    hoverCell(x, y);
+    control.step();
+    return lastShown().map((cell) => cell.valid);
+  };
+
+  it("colours the tile beside the slab valid", () => {
+    expect(shownValidity(6, 3)).toEqual([true]);
+  });
+
+  it("colours a tile that is already slab invalid", () => {
+    expect(shownValidity(3, 3)).toEqual([false]);
+  });
+
+  it("colours a tile away from every slab invalid", () => {
+    expect(shownValidity(8, 8)).toEqual([false]);
+  });
+
+  it("places the clicked slab and stays in slab mode for the next one", () => {
+    control.confirm(over(6, 3));
+    control.confirm(over(6, 4));
+    expect(submit.mock.calls).toEqual([
+      [[{ type: "placeSlab", player: 0, x: 6, y: 3 }]],
+      [[{ type: "placeSlab", player: 0, x: 6, y: 4 }]],
+    ]);
+    expect(control.active()).toBe(true);
+  });
+
+  it("sends nothing for a click on an invalid tile", () => {
+    control.confirm(over(8, 8));
     expect(submit).not.toHaveBeenCalled();
   });
 });
