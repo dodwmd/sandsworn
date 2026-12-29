@@ -20,6 +20,7 @@ const context = {
   defs,
   faction: requireFaction(data, "meridian"),
   queueLimit: 5,
+  slabCost: 20,
   submit: vi.fn(),
   placement: new PlacementMode(0),
   ...selectionPorts(),

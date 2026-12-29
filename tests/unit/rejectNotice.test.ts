@@ -26,6 +26,15 @@ describe("reject notice", () => {
     expect(notice.observe(snapshotAt(2, rejected("notEnoughSupplies")))).toBe("Not enough glint");
   });
 
+  it("explains why a slab was refused", () => {
+    const notice = createRejectNotice(PLAYER);
+    expect(notice.observe(snapshotAt(1, rejected("notRock")))).toBe("Slabs need bare rock");
+    expect(notice.observe(snapshotAt(2, rejected("alreadySlab")))).toBe("Already concrete");
+    expect(notice.observe(snapshotAt(3, rejected("notAdjacent")))).toBe(
+      "Slabs must touch existing concrete",
+    );
+  });
+
   it("ignores rejections for other players and reasons it has no words for", () => {
     const notice = createRejectNotice(PLAYER);
     expect(notice.observe(snapshotAt(1, rejected("queueFull", 1)))).toBe("");

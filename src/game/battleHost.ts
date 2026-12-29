@@ -72,10 +72,12 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
     const placement = new PlacementMode(LOCAL_PLAYER);
     const selection = new SelectionStore();
     const unitDefOf = createUnitDefLookup(env.data);
+    const rules = loadRules(rulesJson);
     stopHud = mountBattleHud(env.root, client, {
       defs: createDefLookup(env.data),
       faction: requireFaction(env.data, houseId),
-      queueLimit: loadRules(rulesJson).queueLimit,
+      queueLimit: rules.queueLimit,
+      slabCost: rules.slabCost,
       submit,
       placement,
       selection,

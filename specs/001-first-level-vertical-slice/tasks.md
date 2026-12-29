@@ -59,8 +59,8 @@
 ## Phase 4: US2 Concrete placement (P1)
 
 - [x] T041 [P] [US2] Failing placement tests (slab rock/sand, footprint coverage, structure cost, occupied) `tests/unit/placement.test.ts` (structure cost only; slab cost moved to T042)
-- [ ] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; `startingSlabs` schema, loader rock check and level-01 slabs done in #92; slab cost still pending: it needs a data field and a `placeSlab` handler)
-- [x] T043 [P] [US2] Placement ghost `src/render/ghost.ts`; mode wiring `src/ui/placement.ts` (mounted in the battle by #229: Structures list from `src/game/structureItems.ts`, ghost mesh `src/render/ghostLayer.ts`, validity from the sim's `canPlaceStructure` through `src/game/placementArea.ts`, click flow in `src/game/placementControl.ts`; slab placement as a build item waits on T042: no slab cost or `placeSlab` handler exists)
+- [x] T042 [US2] Implement `src/sim/placement.ts`; starting slabs in level data (rule portion done; `startingSlabs` schema, loader rock check and level-01 slabs done in #92; `rules.slabCost` and the `placeSlab` handler `src/sim/production-slab.ts` done in #301)
+- [x] T043 [P] [US2] Placement ghost `src/render/ghost.ts`; mode wiring `src/ui/placement.ts` (mounted in the battle by #229: Structures list from `src/game/structureItems.ts`, ghost mesh `src/render/ghostLayer.ts`, validity from the sim's `canPlaceStructure` through `src/game/placementArea.ts`, click flow in `src/game/placementControl.ts`; slab placement is the last row of the Structures panel, `src/game/slabItem.ts`, repeated clicks with the same ghost, #301; the render redraws slabs placed in play through `src/game/slabLedger.ts`, #247)
 
 ## Phase 5: US3 Sandwyrms and lifters (P1)
 

@@ -39,6 +39,7 @@ function setup(): {
     defs,
     faction,
     queueLimit: 5,
+    slabCost: 20,
     submit,
     placement: new PlacementMode(0),
     ...selectionPorts(),
