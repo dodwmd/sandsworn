@@ -7,6 +7,7 @@ import { footprintAt } from "./footprints";
 import { glintChoice } from "./harvestChoice";
 import { HarvestGiveUp } from "./harvestGiveUp";
 import { ReachView } from "./reachView";
+import { endHarvestLoops } from "./harvesterHold";
 import { HarvestState } from "./harvestState";
 import { Order } from "./orderState";
 import { issueMove, issueStop } from "./orders";
@@ -321,10 +322,6 @@ function startHarvest(
   return null;
 }
 
-function cancelHarvest(world: World, unitIds: readonly number[]): void {
-  for (const id of unitIds) world.store.state[id] = HarvestState.Idle;
-}
-
 export function installEconomy(sim: Sim, tables: EconomyTables, ground: GroundView): void {
   sim.systems.push((world) => {
     const economy = new Economy(world, tables, ground);
@@ -335,7 +332,7 @@ export function installEconomy(sim: Sim, tables: EconomyTables, ground: GroundVi
     if (command.type === "returnCargo") {
       return returnCargo(world, tables, command, new Economy(world, tables, ground));
     }
-    if ("unitIds" in command) cancelHarvest(world, command.unitIds);
+    if ("unitIds" in command) endHarvestLoops(world, tables, command);
     return null;
   };
   sim.handlers.push(handler);

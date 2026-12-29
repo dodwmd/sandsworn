@@ -177,3 +177,41 @@ describe("returnCargo on the shipped level-01 geometry", () => {
     expect(hashWorld(run().sim.world)).toBe(hashWorld(sim.world));
   });
 });
+
+describe("stop on a working harvester on the shipped level-01 geometry", () => {
+  function stoppedMiner(): { sim: Sim; id: number } {
+    const { sim, ids } = scene(1);
+    const [id] = ids;
+    while (sim.world.store.state[id] !== HarvestState.Mining) sim.step();
+    sim.submit({ type: "stop", unitIds: [id] }, 0);
+    sim.step();
+    return { sim, id };
+  }
+
+  it("keeps it where it stands for 2000 ticks", () => {
+    const { sim, id } = stoppedMiner();
+    for (let tick = 0; tick < 20; tick++) sim.step();
+    const { x, y, cargo } = sim.world.store;
+    const before = [x[id], y[id], cargo[id]];
+    for (let tick = 0; tick < 2000; tick++) sim.step();
+    expect([x[id], y[id], cargo[id]]).toEqual(before);
+  });
+
+  it("lets returnCargo send it home and deliver", () => {
+    const { sim, id } = stoppedMiner();
+    const before = sim.world.players[0].supplies;
+    sim.submit({ type: "returnCargo", unitIds: [id] }, 0);
+    for (let tick = 0; tick < 600; tick++) sim.step();
+    expect(sim.world.players[0].supplies).toBeGreaterThan(before);
+  });
+
+  it("is deterministic across two runs", () => {
+    const first = stoppedMiner();
+    const second = stoppedMiner();
+    for (let tick = 0; tick < 300; tick++) {
+      first.sim.step();
+      second.sim.step();
+    }
+    expect(hashWorld(second.sim.world)).toBe(hashWorld(first.sim.world));
+  });
+});
