@@ -49,6 +49,7 @@ const hashedWorldFields = [
   "production",
   "rngState",
   "store",
+  "submerged",
   "tick",
   "vibration",
 ];

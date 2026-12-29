@@ -5,6 +5,7 @@ import type { World } from "./world";
 import { moveWyrm } from "./wyrmMove";
 import { wyrmParamsOf, type WyrmParams, type WyrmTable } from "./wyrmParams";
 import { devourNearest } from "./wyrmPrey";
+import { resurfaceDueWyrms, submergeWyrm } from "./wyrmSubmerge";
 import { humanOwners, warnOfHunt } from "./wyrmWarning";
 
 function peakNear(
@@ -17,12 +18,17 @@ function peakNear(
   return vibration.strongestWithin(toInt(x[id]), toInt(y[id]), params.huntRange);
 }
 
-function devourWhenReady(world: World, table: WyrmTable, id: number, params: WyrmParams): void {
+function devourAndSubmerge(
+  world: World,
+  table: WyrmTable,
+  id: number,
+  params: WyrmParams,
+): boolean {
   const { cooldown } = world.store;
   if (cooldown[id] > 0) cooldown[id]--;
-  if (cooldown[id] === 0 && devourNearest(world, table, id, params.devourRange)) {
-    cooldown[id] = params.devourCooldown;
-  }
+  if (cooldown[id] !== 0 || !devourNearest(world, table, id, params.devourRange)) return false;
+  submergeWyrm(world, id, params);
+  return true;
 }
 
 function createWyrmSystem(table: WyrmTable, warningRange: number): System {
@@ -31,10 +37,11 @@ function createWyrmSystem(table: WyrmTable, warningRange: number): System {
     for (const id of world.store.alive()) {
       const params = wyrmParamsOf(table, world.store.def[id]);
       if (params === null) continue;
-      devourWhenReady(world, table, id, params);
+      if (devourAndSubmerge(world, table, id, params)) continue;
       moveWyrm(world, id, params, peakNear(world, id, params, world.vibration));
       warnOfHunt(world, id, warningRange, owners);
     }
+    resurfaceDueWyrms(world, table);
   };
 }
 

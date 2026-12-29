@@ -20,6 +20,8 @@ export interface WyrmBehavior {
   readonly devourRange: number;
   readonly roamRadius: number;
   readonly devourCooldown: number;
+  readonly submergeTicks: number;
+  readonly respawnMinPlayerDistance: number;
 }
 
 export const fixtureBehavior: WyrmBehavior = {
@@ -29,6 +31,8 @@ export const fixtureBehavior: WyrmBehavior = {
   devourRange: 1000,
   roamRadius: 3000,
   devourCooldown: 1,
+  submergeTicks: 5,
+  respawnMinPlayerDistance: 0,
 };
 
 export const WARNING_RANGE = fromInt(3);
