@@ -15,7 +15,7 @@ export interface PlacementSite {
   readonly size: Footprint;
 }
 
-export type PlacementDetail =
+type PlacementDetail =
   "outOfBounds" | "noSlab" | "blockedByUnit" | "blockedByStructure" | "sealsRefinery";
 
 export type PlacementVerdict =

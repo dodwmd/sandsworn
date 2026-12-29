@@ -3,7 +3,7 @@ export interface GhostFootprint {
   readonly h: number;
 }
 
-export interface Judgement {
+interface Judgement {
   readonly bad: readonly number[];
   readonly reason: string | undefined;
 }

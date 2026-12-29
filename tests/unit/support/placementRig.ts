@@ -1,6 +1,6 @@
 import type { LevelTerrain } from "../../../src/game/levelTerrain";
 
-export const MAP_SIZE = 10;
+const MAP_SIZE = 10;
 export const PIXELS_PER_CELL = 10;
 
 export interface Pixel {

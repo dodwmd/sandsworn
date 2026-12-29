@@ -63,7 +63,7 @@ export const mouse = async (
   await page.send("Input.dispatchMouseEvent", { type, ...at, ...extra });
 };
 
-export async function leftClick(page: Cdp, at: Point): Promise<void> {
+async function leftClick(page: Cdp, at: Point): Promise<void> {
   await mouse(page, "mouseMoved", at);
   await mouse(page, "mousePressed", at, { button: "left", clickCount: 1 });
   await mouse(page, "mouseReleased", at, { button: "left", clickCount: 1 });
