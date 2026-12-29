@@ -17,11 +17,14 @@ export function attachScrollCue(node: HTMLElement): ScrollCue {
   node.addEventListener("scroll", refresh, { signal: lifetime.signal });
   const resizes = new ResizeObserver(refresh);
   resizes.observe(node);
+  const rowChanges = new MutationObserver(refresh);
+  rowChanges.observe(node, { childList: true });
   return {
     refresh,
     dispose() {
       lifetime.abort();
       resizes.disconnect();
+      rowChanges.disconnect();
     },
   };
 }

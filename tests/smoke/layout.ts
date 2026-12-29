@@ -1,7 +1,9 @@
 import type { Cdp } from "./cdp.ts";
 
-const FULL_QUEUE = 6;
-const PROBE_LAYOUT = `(() => {
+const SHORT_QUEUE = 6;
+const CROWDED_QUEUE = 15;
+const TALL_VIEWPORT = 700;
+const PROBE_LAYOUT = `(async () => {
   const queue = document.querySelector(".ui-hud-queue");
   const hud = document.querySelector(".ui-hud");
   const menus = [...document.querySelectorAll(".ui-production")];
@@ -27,21 +29,37 @@ const PROBE_LAYOUT = `(() => {
   ).length;
   const wasHidden = queue.hidden;
   queue.hidden = false;
-  const cancels = [];
-  const labels = [];
-  for (let n = 0; n < ${String(FULL_QUEUE)}; n++) {
-    const row = document.createElement("li");
-    row.className = "ui-hud-entry";
-    const cancel = document.createElement("button");
-    cancel.className = "ui-hud-cancel";
-    const label = document.createElement("span");
-    label.className = "ui-hud-entry-label";
-    label.textContent = "Glint Harvester 100%";
-    row.append(label, cancel);
-    queue.append(row);
-    cancels.push(cancel);
-    labels.push(label);
-  }
+  const crowd = (count) => {
+    const rows = [];
+    for (let n = 0; n < count; n++) {
+      const row = document.createElement("li");
+      row.className = "ui-hud-entry";
+      const cancel = document.createElement("button");
+      cancel.className = "ui-hud-cancel";
+      const label = document.createElement("span");
+      label.className = "ui-hud-entry-label";
+      label.textContent = "Glint Harvester 100%";
+      row.append(label, cancel);
+      queue.append(row);
+      rows.push(row);
+    }
+    return rows;
+  };
+  const shortRows = crowd(${String(SHORT_QUEUE)});
+  const shortQueueScrolls = innerHeight >= ${String(TALL_VIEWPORT)} && queue.scrollHeight > queue.clientHeight + 1;
+  shortRows.forEach((row) => row.remove());
+  const rowsOf = crowd(${String(CROWDED_QUEUE)});
+  await Promise.resolve();
+  const cancels = rowsOf.map((row) => row.querySelector(".ui-hud-cancel"));
+  const labels = rowsOf.map((row) => row.querySelector(".ui-hud-entry-label"));
+  const queueOverflows = queue.scrollHeight > queue.clientHeight + 1;
+  const queueCueMissing = queueOverflows && !queue.hasAttribute("data-more-below");
+  queue.scrollTop = queue.scrollHeight;
+  const lastCancel = cancels[cancels.length - 1];
+  const lastBox = lastCancel.getBoundingClientRect();
+  const lastCancelUnreachable =
+    lastBox.top < 0 || lastBox.bottom > innerHeight || !inside(lastCancel, hud) || !topmost(lastCancel);
+  queue.scrollTop = 0;
   const canvas = document.querySelector("#game");
   const items = menus.flatMap((panel) => [...panel.querySelectorAll(".ui-production-item")]);
   const sideBox = side.getBoundingClientRect();
@@ -66,9 +84,12 @@ const PROBE_LAYOUT = `(() => {
       structures: { x: structuresBox.left + 3, y: structuresBox.top + structuresBox.height / 2 },
     };
   };
-  const queueRows = [...queue.children];
-  const hudScrolls = hud.scrollHeight > hud.clientHeight;
-  const rowsOutsideHud = queueRows.filter((row) => !inside(row, hud)).length;
+  const queueOutsideHud = !inside(queue, hud);
+  const hudPastColumn = hud.getBoundingClientRect().bottom > sideBox.bottom + 1;
+  const listsTooShort = menus.filter(
+    (panel) =>
+      [...panel.querySelectorAll(".ui-production-item")].filter((node) => inside(node, panel)).length < 2,
+  ).length;
   const clippedLabels = labels.filter((node) => node.scrollWidth > node.clientWidth).length;
   const smallCancels = cancels.filter((node) => {
     const box = node.getBoundingClientRect();
@@ -93,8 +114,12 @@ const PROBE_LAYOUT = `(() => {
     coveredItems: items.filter((node) => !topmost(node)).length,
     items: items.length,
     overflowWithoutCue,
-    hudScrolls,
-    rowsOutsideHud,
+    shortQueueScrolls,
+    queueCueMissing,
+    lastCancelUnreachable,
+    queueOutsideHud,
+    hudPastColumn,
+    listsTooShort,
     clippedLabels,
     smallCancels,
     helpCloseOutside,
@@ -108,9 +133,8 @@ const PROBE_LAYOUT = `(() => {
       toggleBox.top < sideBox.bottom &&
       toggleBox.bottom > sideBox.top,
   };
-  for (const cancel of cancels) cancel.parentElement.remove();
+  rowsOf.forEach((row) => row.remove());
   queue.hidden = wasHidden;
-  hud.scrollTop = 0;
   menus.forEach((panel) => {
     panel.scrollTop = 0;
   });
@@ -131,8 +155,12 @@ interface Probe {
   coveredItems: number;
   items: number;
   overflowWithoutCue: number;
-  hudScrolls: boolean;
-  rowsOutsideHud: number;
+  shortQueueScrolls: boolean;
+  queueCueMissing: boolean;
+  lastCancelUnreachable: boolean;
+  queueOutsideHud: boolean;
+  hudPastColumn: boolean;
+  listsTooShort: number;
   clippedLabels: number;
   smallCancels: number;
   helpCloseOutside: boolean;
@@ -155,8 +183,15 @@ function problemsOf(probe: Probe): string[] {
   const found: [boolean, string][] = [
     [probe.coveredCancels > 0, `${String(probe.coveredCancels)} cancel buttons are covered`],
     [probe.overflowWithoutCue > 0, "a scrolling menu shows no more-below cue at rest"],
-    [probe.hudScrolls, "the crowded HUD queue scrolls instead of growing"],
-    [probe.rowsOutsideHud > 0, `${String(probe.rowsOutsideHud)} queue rows spill out of the HUD`],
+    [probe.shortQueueScrolls, "a six entry HUD queue scrolls instead of showing every row"],
+    [probe.queueCueMissing, "a scrolling HUD queue shows no more-below cue"],
+    [probe.lastCancelUnreachable, "the last cancel button of a full queue cannot be reached"],
+    [probe.queueOutsideHud, "the HUD queue spills out of the HUD"],
+    [probe.hudPastColumn, "the HUD grows past the bottom of the right column"],
+    [
+      probe.listsTooShort > 0,
+      `${String(probe.listsTooShort)} menus show fewer than two rows beside a full queue`,
+    ],
     [probe.clippedLabels > 0, `${String(probe.clippedLabels)} queue labels are clipped`],
     [probe.smallCancels > 0, `${String(probe.smallCancels)} cancel buttons are too small to hit`],
     [probe.helpCloseOutside, "the help Close button is outside the viewport"],
@@ -248,6 +283,7 @@ async function probeViewport(page: Cdp): Promise<string[]> {
   const reply = await page.send("Runtime.evaluate", {
     expression: PROBE_LAYOUT,
     returnByValue: true,
+    awaitPromise: true,
   });
   const probe = (reply.result as { value?: Probe } | undefined)?.value;
   if (!probe || probe.missing) return ["the battle mounted no HUD, production menu or help toggle"];

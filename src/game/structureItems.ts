@@ -51,7 +51,6 @@ function refusal(
 ): string | undefined {
   const missing = missingPrerequisites(context, structure, owned);
   if (missing.length > 0) return `Needs ${missing.join(" and ")}`;
-  if (queuedCopies(context, hud, structure).length > 0) return "Already queued";
   if (structureEntries(hud).length >= context.queueLimit) return "Queue full";
   if (hud.supplies - hud.committed < structure.cost) return "Not enough glint";
   return undefined;
@@ -108,4 +107,13 @@ export function structureFootprint(
   structureId: string,
 ): StructureDef["footprint"] | undefined {
   return context.defs.structure(structureId)?.def.footprint;
+}
+
+export function queuedStructureCount(
+  context: ProductionContext,
+  hud: HudRecord,
+  structureId: string,
+): number {
+  const structure = context.defs.structure(structureId)?.def;
+  return structure === undefined ? 0 : queuedCopies(context, hud, structure).length;
 }

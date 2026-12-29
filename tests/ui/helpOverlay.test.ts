@@ -49,6 +49,25 @@ describe("help overlay", () => {
     expect(closeButton().parentElement).toBe(dialog());
   });
 
+  it("flags the scrolling body, not the dialog or Close, when it overflows", () => {
+    const body = found(".ui-help-body");
+    Object.defineProperty(body, "scrollHeight", { value: 900 });
+    Object.defineProperty(body, "clientHeight", { value: 200 });
+    body.dispatchEvent(new Event("scroll"));
+    expect(body.hasAttribute("data-more-below")).toBe(true);
+    expect(dialog().hasAttribute("data-more-below")).toBe(false);
+    expect(closeButton().hasAttribute("data-more-below")).toBe(false);
+  });
+
+  it("stops following the body scroll after dispose", () => {
+    const body = found(".ui-help-body");
+    Object.defineProperty(body, "scrollHeight", { value: 900 });
+    Object.defineProperty(body, "clientHeight", { value: 200 });
+    dispose();
+    body.dispatchEvent(new Event("scroll"));
+    expect(body.hasAttribute("data-more-below")).toBe(false);
+  });
+
   it("links the dialog, its heading and the toggle for assistive tech", () => {
     const heading = found("h2");
     expect(heading.id).not.toBe("");

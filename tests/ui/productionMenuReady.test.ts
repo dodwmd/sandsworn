@@ -43,7 +43,7 @@ describe("structure flavour of the production menu", () => {
     expect(button().disabled).toBe(false);
     expect(button().getAttribute("aria-label")).toContain("ready to place");
     button().click();
-    expect(onPick).toHaveBeenCalledExactlyOnceWith("power");
+    expect(onPick).toHaveBeenCalledExactlyOnceWith("power", 0);
   });
 
   it("does not claim ready for an item still building", () => {

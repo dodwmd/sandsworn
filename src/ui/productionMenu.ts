@@ -45,14 +45,14 @@ function powerText(power: number | undefined): string {
   return `Power ${power > 0 ? "+" : ""}${String(power)}`;
 }
 
-function createRow(id: string, onQueue: (unitId: string) => void): ItemRow {
+function createRow(id: string, onQueue: (itemId: string, clickDetail: number) => void): ItemRow {
   const button = element("button", "ui-production-item");
   const label = element("span", "ui-production-label");
   const status = element("span", "ui-production-status");
   const reason = element("span", "ui-production-reason");
   button.append(label, status, reason);
-  button.addEventListener("click", () => {
-    onQueue(id);
+  button.addEventListener("click", (event) => {
+    onQueue(id, event.detail);
   });
   return { button, label, status, reason };
 }
@@ -72,7 +72,7 @@ function updateRow(row: ItemRow, item: ProductionItemView): void {
 
 export function mountProductionMenu(
   root: HTMLElement,
-  onQueue: (itemId: string) => void,
+  onQueue: (itemId: string, clickDetail: number) => void,
   label = "Unit production",
   variant?: string,
 ): ProductionMenu {
