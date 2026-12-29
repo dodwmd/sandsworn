@@ -1,7 +1,7 @@
 import type { PlacementArea } from "../render/ghost";
 import { TICKS_PER_SECOND } from "../shared/tickRate";
 import { canBuildSlab } from "../sim/placement";
-import { Grid } from "../sim/terrain";
+import { levelGrid } from "./levelGrid";
 import type { LevelTerrain } from "./levelTerrain";
 import { placementReasonText } from "./placementReason";
 import type { SnapshotMessage } from "./protocol";
@@ -14,14 +14,6 @@ export interface SlabPaint {
   lay(x: number, y: number, tick: number): void;
   endStroke(): void;
   describe(reason: string | undefined): string;
-}
-
-function laidOn(level: LevelTerrain, pending: Map<number, number>): Grid {
-  const grid = new Grid(level.width, level.height);
-  grid.terrains.set(level.terrain);
-  grid.slabs.set(level.slab);
-  for (const index of pending.keys()) grid.slabs[index] = 1;
-  return grid;
 }
 
 function forgetSettled(level: LevelTerrain, pending: Map<number, number>, tick: number): void {
@@ -41,7 +33,7 @@ export function createSlabPaint(level: LevelTerrain, slabCost: number): SlabPain
   return {
     areaFor(snapshot) {
       forgetSettled(level, pending, snapshot.tick);
-      const grid = laidOn(level, pending);
+      const grid = levelGrid(level, pending.keys());
       const affordable = tilesAffordable(snapshot, slabCost, pending.size) > 0;
       return {
         width: level.width,

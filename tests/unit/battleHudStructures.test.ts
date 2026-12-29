@@ -6,12 +6,12 @@ import { mountBattleHud } from "../../src/game/battleHud";
 import type { HudQueueEntry, HudRecord, SnapshotMessage } from "../../src/game/protocol";
 import { SimClient } from "../../src/game/simClient";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
-import { tileArea } from "../../src/render/ghost";
 import { PlacementMode } from "../../src/ui/placement";
 import { selectionPorts } from "./support/selectionPorts";
 import { transportFactory } from "./support/fakeWorkerTransport";
 import { requireFaction } from "./support/shippedData";
 import { EMPTY_HUD, snapshotOfRows } from "./support/snapshotFixtures";
+import { tileArea } from "./support/tileArea";
 
 const open = tileArea(9, 9, () => true);
 const data = loadGameData(rawGameContent);
@@ -314,6 +314,19 @@ describe("battle hud structure menu", () => {
     deliver({ supplies: 20 });
     expect(placement.state.kind).toBe("placingSlab");
     deliver({ supplies: 19 });
+    expect(placement.state.kind).toBe("idle");
+  });
+
+  it("keeps slab placement through a stroke that runs out of glint, and leaves it once the stroke ends", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ supplies: 40 });
+    structureButton(root, "Concrete Slab")?.click();
+    placement.beginStroke();
+    deliver({ supplies: 10 });
+    expect(placement.state.kind).toBe("placingSlab");
+    placement.endStroke();
+    deliver({ supplies: 10 });
     expect(placement.state.kind).toBe("idle");
   });
 

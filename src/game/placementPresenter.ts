@@ -2,12 +2,12 @@ import type { GhostCell } from "../render/ghost";
 import type { PixelPoint } from "../ui/canvasPointer";
 import type { PlacementMode } from "../ui/placement";
 
-interface GhostSink {
+export interface GhostSink {
   show(cells: readonly GhostCell[]): void;
   hide(): void;
 }
 
-interface LabelSink {
+export interface LabelSink {
   show(text: string, point: PixelPoint): void;
   hide(): void;
 }

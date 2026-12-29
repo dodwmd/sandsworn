@@ -4,6 +4,7 @@ import { isFlierClass } from "../sim/fliers";
 import type { Footprint } from "../sim/placement";
 import { judgePlacement, type PlacementBoard } from "../sim/placementJudge";
 import { Grid } from "../sim/terrain";
+import { levelGrid } from "./levelGrid";
 import type { LevelTerrain } from "./levelTerrain";
 import { ownerFromWire, type SnapshotMessage } from "./protocol";
 import type { UnitDefLookup } from "./unitDefLookup";
@@ -17,13 +18,6 @@ export interface OccupancyView {
 interface Size {
   readonly w: number;
   readonly h: number;
-}
-
-function slabGrid(level: LevelTerrain): Grid {
-  const grid = new Grid(level.width, level.height);
-  grid.terrains.set(level.terrain);
-  grid.slabs.set(level.slab);
-  return grid;
 }
 
 function claim(grid: Grid, tiles: Set<number>, body: Footprint): void {
@@ -85,7 +79,7 @@ function boardStructures(view: OccupancyView): PlacementBoard["structures"] {
 }
 
 function placementBoardOf(level: LevelTerrain, view: OccupancyView): PlacementBoard {
-  const grid = slabGrid(level);
+  const grid = levelGrid(level);
   return {
     grid,
     structures: boardStructures(view),

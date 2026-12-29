@@ -14,6 +14,8 @@ export interface PointerHandlers {
   hover?(point: PixelPoint): void;
   release?(point: PixelPoint): void;
   drag?(point: PixelPoint): void;
+  press?(point: PixelPoint): void;
+  abort?(): void;
 }
 
 const PRIMARY_BUTTON = 0;
@@ -36,7 +38,13 @@ export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers
     handlers.preview(null);
   };
   const onDown = (event: MouseEvent): void => {
-    if (event.button === PRIMARY_BUTTON) origin = localPoint(canvas, event);
+    if (event.button !== PRIMARY_BUTTON) return;
+    origin = localPoint(canvas, event);
+    handlers.press?.(origin);
+  };
+  const onBlur = (): void => {
+    cancel();
+    handlers.abort?.();
   };
   const onMove = (event: MouseEvent): void => {
     if (!origin) return;
@@ -66,7 +74,7 @@ export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers
   canvas.addEventListener("contextmenu", onContext, options);
   window.addEventListener("mousemove", onMove, options);
   window.addEventListener("mouseup", onUp, options);
-  window.addEventListener("blur", cancel, options);
+  window.addEventListener("blur", onBlur, options);
   return () => {
     lifetime.abort();
   };

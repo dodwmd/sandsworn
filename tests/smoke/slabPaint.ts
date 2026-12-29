@@ -10,9 +10,14 @@ import {
   type Point,
 } from "./slabs.ts";
 
-const STROKE_STEPS = 12;
-const STROKE_STEP_PX = 6;
-const STROKE_MIN_TILES = 3;
+interface Shape {
+  readonly steps: number;
+  readonly stepPx: number;
+  readonly minTiles: number;
+}
+
+const SMOOTH: Shape = { steps: 12, stepPx: 6, minTiles: 3 };
+const ONE_FAST_MOVE: Shape = { steps: 1, stepPx: 130, minTiles: 4 };
 const MOVE_SETTLE_MS = 40;
 const ARRIVAL_MS = 400;
 const DIRECTIONS: readonly Point[] = [
@@ -28,8 +33,14 @@ const READ_LABEL = `(() => {
   return label && !label.hidden ? label.textContent : null;
 })()`;
 
+interface Cell {
+  readonly x: number;
+  readonly y: number;
+}
+
 interface Stroke {
   readonly tiles: number;
+  readonly laid: readonly Cell[];
   readonly readout: string | null;
 }
 
@@ -37,33 +48,43 @@ async function readLabel(page: Cdp): Promise<string | null> {
   return ((await evaluate(page, READ_LABEL)) as string | null | undefined) ?? null;
 }
 
-async function dragStroke(page: Cdp, from: Point, direction: Point): Promise<Stroke> {
+async function dragStroke(page: Cdp, from: Point, direction: Point, shape: Shape): Promise<Stroke> {
   const before = (await placedSlabs(page)).length;
   await mouse(page, "mouseMoved", from);
   await mouse(page, "mousePressed", from, { button: "left", clickCount: 1 });
   let readout: string | null = null;
-  for (let step = 1; step <= STROKE_STEPS; step++) {
-    const at = {
-      x: from.x + direction.x * step * STROKE_STEP_PX,
-      y: from.y + direction.y * step * STROKE_STEP_PX,
+  let at = from;
+  for (let step = 1; step <= shape.steps; step++) {
+    at = {
+      x: from.x + direction.x * step * shape.stepPx,
+      y: from.y + direction.y * step * shape.stepPx,
     };
     await mouse(page, "mouseMoved", at, { button: "left", buttons: 1 });
     await sleep(MOVE_SETTLE_MS);
     readout = (await readLabel(page)) ?? readout;
   }
-  await mouse(page, "mouseReleased", from, { button: "left", clickCount: 1 });
+  await mouse(page, "mouseReleased", at, { button: "left", clickCount: 1 });
   await sleep(ARRIVAL_MS);
-  return { tiles: (await placedSlabs(page)).length - before, readout };
+  const laid = (await placedSlabs(page)).slice(before);
+  return { tiles: laid.length, laid, readout };
 }
 
-async function paintOneStroke(page: Cdp): Promise<Stroke | undefined> {
+async function paintOneStroke(page: Cdp, shape: Shape): Promise<Stroke | undefined> {
   for (const from of sweepPoints()) {
     for (const direction of DIRECTIONS) {
-      const stroke = await dragStroke(page, from, direction);
-      if (stroke.tiles >= STROKE_MIN_TILES) return stroke;
+      const stroke = await dragStroke(page, from, direction, shape);
+      if (stroke.tiles >= shape.minTiles) return stroke;
     }
   }
   return undefined;
+}
+
+function isConnectedPath(cells: readonly Cell[]): boolean {
+  return cells.every(
+    (cell, index) =>
+      index === 0 ||
+      Math.abs(cell.x - cells[index - 1].x) + Math.abs(cell.y - cells[index - 1].y) === 1,
+  );
 }
 
 async function hoverReason(page: Cdp): Promise<string | undefined> {
@@ -86,10 +107,15 @@ const SCROLL_STRUCTURES_TO_TOP = `(() => {
 export async function slabPaintProblems(page: Cdp): Promise<string[]> {
   if (!(await pressButton(page, SLAB_LABEL))) return ["the Concrete Slab item is not usable"];
   const problems: string[] = [];
-  const stroke = await paintOneStroke(page);
+  const stroke = await paintOneStroke(page, SMOOTH);
   if (!stroke) problems.push("one press-drag-release did not lay several slab tiles");
   else if (stroke.readout === null || !/slab tiles?: \d+ glint/.test(stroke.readout)) {
     problems.push(`no cost readout while painting (saw ${String(stroke.readout)})`);
+  }
+  const jump = await paintOneStroke(page, ONE_FAST_MOVE);
+  if (!jump) problems.push("press and one fast move did not fill the tiles from the pressed one");
+  else if (!isConnectedPath(jump.laid)) {
+    problems.push("the tiles laid by one fast move were not one connected path from the press");
   }
   if ((await hoverReason(page)) === undefined) {
     problems.push("hovering an unbuildable slab tile showed no reason beside the cursor");

@@ -40,6 +40,7 @@ export class PlacementMode {
   private footprint: GhostFootprint = SLAB_FOOTPRINT;
   private hovered: Hover | undefined;
   private placed: string | undefined;
+  private painting = false;
 
   constructor(private readonly player: number) {}
 
@@ -53,6 +54,18 @@ export class PlacementMode {
 
   get reason(): string | undefined {
     return this.hovered?.reason;
+  }
+
+  get stroking(): boolean {
+    return this.painting;
+  }
+
+  beginStroke(): void {
+    this.painting = this.current.kind === "placingSlab";
+  }
+
+  endStroke(): void {
+    this.painting = false;
   }
 
   get lastPlaced(): string | undefined {
@@ -86,6 +99,7 @@ export class PlacementMode {
     this.current = IDLE;
     this.hovered = undefined;
     this.placed = undefined;
+    this.painting = false;
   }
 
   private commitIfPlaceable(): PlacementCommand | undefined {
@@ -127,6 +141,7 @@ export class PlacementMode {
 
   private begin(state: PlacementState, footprint: GhostFootprint): void {
     this.placed = undefined;
+    this.painting = false;
     this.current = state;
     this.footprint = footprint;
     this.hovered = undefined;

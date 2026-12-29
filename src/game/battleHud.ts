@@ -62,7 +62,9 @@ function pickStructure(
 
 function placementIsStale(context: BattleHudContext, snapshot: SnapshotMessage): boolean {
   const { state } = context.placement;
-  if (state.kind === "placingSlab") return !canAffordSlab(context.slabCost, snapshot.hud);
+  if (state.kind === "placingSlab") {
+    return !context.placement.stroking && !canAffordSlab(context.slabCost, snapshot.hud);
+  }
   return (
     state.kind === "placingStructure" && !readyStructure(context, snapshot.hud, state.structureId)
   );

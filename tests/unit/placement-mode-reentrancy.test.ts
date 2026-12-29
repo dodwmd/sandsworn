@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { tileArea, type PlacementArea } from "../../src/render/ghost";
+import { type PlacementArea } from "../../src/render/ghost";
 import { PlacementMode } from "../../src/ui/placement";
 import type { PlacementState } from "../../src/ui/placement";
+import { tileArea } from "./support/tileArea";
 
 const open: PlacementArea = tileArea(12, 9, () => true);
 

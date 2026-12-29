@@ -61,6 +61,8 @@ describe("routePlacement", () => {
   let busy = false;
   const placement: PlacementPorts = {
     active: () => busy,
+    press: vi.fn(),
+    abort: vi.fn(),
     drag: vi.fn(),
     hover: vi.fn(),
     confirm: vi.fn(),
@@ -111,6 +113,47 @@ describe("routePlacement", () => {
     expect(placement.hover).toHaveBeenCalledExactlyOnceWith({ sx: 7, sy: 8 });
   });
 
+  it("keeps a drag that began in placement mode from becoming a box select", () => {
+    busy = true;
+    const routed = routePlacement(base, placement);
+    routed.press?.({ sx: 1, sy: 1 });
+    busy = false;
+    routed.drag?.({ sx: 9, sy: 9 });
+    routed.preview(rect);
+    routed.select(rect, mods);
+    routed.release?.({ sx: 9, sy: 9 });
+    expect(placement.press).toHaveBeenCalledExactlyOnceWith({ sx: 1, sy: 1 });
+    expect(placement.drag).toHaveBeenCalledOnce();
+    expect(placement.confirm).toHaveBeenCalledExactlyOnceWith({ sx: 9, sy: 9 });
+    expect(base.preview).not.toHaveBeenCalled();
+    expect(base.select).not.toHaveBeenCalled();
+  });
+
+  it("lets a drag that began outside placement mode select, and forgets the gesture on release", () => {
+    const routed = routePlacement(base, placement);
+    routed.press?.({ sx: 1, sy: 1 });
+    routed.select(rect, mods);
+    expect(base.select).toHaveBeenCalledOnce();
+    expect(placement.press).not.toHaveBeenCalled();
+    busy = true;
+    routed.press?.({ sx: 2, sy: 2 });
+    routed.release?.({ sx: 2, sy: 2 });
+    busy = false;
+    routed.select(rect, mods);
+    expect(base.select).toHaveBeenCalledTimes(2);
+  });
+
+  it("aborts the placement gesture on blur and then selects normally", () => {
+    busy = true;
+    const routed = routePlacement(base, placement);
+    routed.press?.({ sx: 1, sy: 1 });
+    routed.abort?.();
+    expect(placement.abort).toHaveBeenCalledOnce();
+    busy = false;
+    routed.select(rect, mods);
+    expect(base.select).toHaveBeenCalledOnce();
+  });
+
   it("paints along a drag while placing and ignores it otherwise", () => {
     const routed = routePlacement(base, placement);
     routed.drag?.({ sx: 1, sy: 1 });
@@ -129,6 +172,8 @@ describe("battle input with placement", () => {
   const submit = vi.fn();
   const placement: PlacementPorts = {
     active: () => busy,
+    press: vi.fn(),
+    abort: vi.fn(),
     drag: vi.fn(),
     hover: vi.fn(),
     confirm: vi.fn(),

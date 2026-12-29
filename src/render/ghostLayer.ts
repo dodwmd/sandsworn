@@ -20,8 +20,9 @@ export interface GhostLayer {
 const LIFT = 0.04;
 const OVERLAY_GROUP = 1;
 const ALPHA = 0.5;
+const INVALID_ALPHA = 0.7;
 const VALID_COLOUR = new Color4(0.2, 0.9, 0.3, ALPHA);
-const INVALID_COLOUR = new Color4(0.95, 0.2, 0.2, ALPHA);
+const INVALID_COLOUR = new Color4(1, 0.1, 0.7, INVALID_ALPHA);
 
 function quadGeometry(): VertexData {
   const data = new VertexData();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { tileArea, type PlacementArea } from "../../src/render/ghost";
+import { type PlacementArea } from "../../src/render/ghost";
 import { PlacementMode } from "../../src/ui/placement";
+import { tileArea } from "./support/tileArea";
 
 const open: PlacementArea = tileArea(12, 9, () => true);
 const closed: PlacementArea = tileArea(12, 9, () => false);
@@ -250,5 +251,25 @@ describe("PlacementMode non-integer coordinates", () => {
     expect(mode.state).toEqual({ kind: "idle" });
     mode.hover(1, 1, open);
     expect(mode.confirm(open)).toBeUndefined();
+  });
+});
+
+describe("PlacementMode stroke", () => {
+  it("only strokes while placing slabs and forgets the stroke on cancel or re-entry", () => {
+    const mode = new PlacementMode(3);
+    mode.beginStroke();
+    expect(mode.stroking).toBe(false);
+    mode.enterSlab();
+    mode.beginStroke();
+    expect(mode.stroking).toBe(true);
+    mode.enterSlab();
+    expect(mode.stroking).toBe(false);
+    mode.beginStroke();
+    mode.cancel();
+    expect(mode.stroking).toBe(false);
+    mode.enterSlab();
+    mode.beginStroke();
+    mode.endStroke();
+    expect(mode.stroking).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
-import { tileArea } from "../../src/render/ghost";
 import { describe, expect, it } from "vitest";
 import { PlacementMode } from "../../src/ui/placement";
+import { tileArea } from "./support/tileArea";
 
 const area = tileArea(9, 9, () => true);
 const footprint = { w: 2, h: 2 };

@@ -13,9 +13,13 @@ function level(): LevelTerrain {
   return { width: SIZE, height: SIZE, terrain: new Uint8Array(SIZE * SIZE).fill(1), slab };
 }
 
-const snapshotAt = (tick: number, supplies: number): ReturnType<typeof snapshotOfRows> => ({
+const snapshotAt = (
+  tick: number,
+  supplies: number,
+  committed = 0,
+): ReturnType<typeof snapshotOfRows> => ({
   ...snapshotOfRows(tick, []),
-  hud: { ...EMPTY_HUD, supplies },
+  hud: { ...EMPTY_HUD, supplies, committed },
 });
 
 describe("slab paint", () => {
@@ -36,11 +40,30 @@ describe("slab paint", () => {
     expect(area.judge(2, 0, { w: 1, h: 1 }).reason).toBe("notEnoughSupplies");
   });
 
-  it("forgets a tile the sim never confirmed after a second", () => {
+  it("keeps an unconfirmed tile for exactly a second and then forgets it", () => {
     const paint = createSlabPaint(level(), COST);
     paint.lay(1, 0, 1);
-    const area = paint.areaFor(snapshotAt(2 + TICKS_PER_SECOND, COST));
+    paint.areaFor(snapshotAt(1 + TICKS_PER_SECOND, COST));
+    expect(paint.isLaid(1, 0)).toBe(true);
+    paint.areaFor(snapshotAt(2 + TICKS_PER_SECOND, COST));
+    expect(paint.isLaid(1, 0)).toBe(false);
+  });
+
+  it("counts glint already committed to the build queue as spent", () => {
+    const paint = createSlabPaint(level(), COST);
+    const area = paint.areaFor(snapshotAt(1, COST * 2, COST));
     expect(area.judge(1, 0, { w: 1, h: 1 }).reason).toBeUndefined();
+    paint.lay(1, 0, 1);
+    const after = paint.areaFor(snapshotAt(1, COST * 2, COST));
+    expect(after.judge(2, 0, { w: 1, h: 1 }).reason).toBe("notEnoughSupplies");
+    const short = createSlabPaint(level(), COST).areaFor(snapshotAt(1, COST * 2, COST + 1));
+    expect(short.judge(1, 0, { w: 1, h: 1 }).reason).toBe("notEnoughSupplies");
+  });
+
+  it("names a tile off the map without marking any tile bad", () => {
+    const area = createSlabPaint(level(), COST).areaFor(snapshotAt(1, COST));
+    expect(area.judge(-1, 0, { w: 1, h: 1 })).toEqual({ bad: [], reason: "outOfBounds" });
+    expect(area.judge(SIZE, 0, { w: 1, h: 1 })).toEqual({ bad: [], reason: "outOfBounds" });
   });
 
   it("stops tracking a tile once the level shows it as concrete", () => {

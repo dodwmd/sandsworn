@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ghostIsValid, ghostOf, tileArea } from "../../src/render/ghost";
+import { ghostIsValid, ghostOf } from "../../src/render/ghost";
 import type { PlacementArea } from "../../src/render/ghost";
+import { tileArea } from "./support/tileArea";
 
 function area(width: number, height: number, blocked: readonly string[] = []): PlacementArea {
   return tileArea(width, height, (x, y) => !blocked.includes(`${x},${y}`));

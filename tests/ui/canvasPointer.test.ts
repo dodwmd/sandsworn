@@ -20,6 +20,26 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+describe("canvas pointer gesture reports", () => {
+  it("reports the press point, each drag point and the abort on blur", () => {
+    const press = vi.fn();
+    const drag = vi.fn();
+    const abort = vi.fn();
+    dispose();
+    dispose = bindCanvasPointer(canvas, { preview, select, order, press, drag, abort });
+    mouse(canvas, "mousemove", [5, 5]);
+    expect(drag).not.toHaveBeenCalled();
+    mouse(canvas, "mousedown", [10, 20]);
+    expect(press).toHaveBeenCalledExactlyOnceWith({ sx: 10, sy: 20 });
+    mouse(window, "mousemove", [30, 40]);
+    expect(drag).toHaveBeenCalledExactlyOnceWith({ sx: 30, sy: 40 });
+    window.dispatchEvent(new Event("blur"));
+    expect(abort).toHaveBeenCalledOnce();
+    mouse(window, "mousemove", [50, 60]);
+    expect(drag).toHaveBeenCalledOnce();
+  });
+});
+
 describe("canvas pointer", () => {
   it("reports the drag rectangle in canvas pixels, normalised, on release", () => {
     mouse(canvas, "mousedown", [200, 150]);

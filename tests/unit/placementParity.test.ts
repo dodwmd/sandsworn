@@ -55,6 +55,20 @@ function leaveOnlyTheWestGap(sim: Sim): void {
   }
 }
 
+function sealEnemyRefineryExceptCorner(sim: Sim): void {
+  for (let y = 70; y <= 74; y++) {
+    for (let x = 12; x <= 22; x++) sim.world.grid.setSlab(x, y, true);
+  }
+  spawnShipped(sim, defs, "refinery", { owner: ENEMY, x: 17, y: 76 });
+  for (let y = 75; y <= 78; y++) {
+    for (let x = 16; x <= 20; x++) {
+      const inside = x >= 17 && x <= 19 && y >= 76 && y <= 77;
+      const corner = x === 16 && y === 75;
+      if (!inside && !corner) spawnShipped(sim, defs, "emplacement", { owner: ENEMY, x, y });
+    }
+  }
+}
+
 const SITES: readonly Site[] = [
   { name: "valid, open slab", at: { x: 15, y: 76 }, expectReason: undefined },
   {
@@ -70,6 +84,12 @@ const SITES: readonly Site[] = [
     at: { x: 9, y: 80 },
     expectReason: "sealsRefinery",
     arrange: leaveOnlyTheWestGap,
+  },
+  {
+    name: "shutting the dock ring of an ENEMY refinery (only the player's own rings count)",
+    at: { x: 15, y: 74 },
+    expectReason: undefined,
+    arrange: sealEnemyRefineryExceptCorner,
   },
   { name: "on a unit", at: { x: 17, y: 78 }, expectReason: "blockedByUnit" },
   {

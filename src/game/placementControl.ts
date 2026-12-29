@@ -1,4 +1,4 @@
-import type { GhostCell, PlacementArea } from "../render/ghost";
+import type { PlacementArea } from "../render/ghost";
 import type { Cell } from "../render/picking";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { PixelPoint } from "../ui/canvasPointer";
@@ -7,20 +7,15 @@ import type { PlacementPorts } from "../ui/placementInput";
 import { cellsAlong } from "./cellLine";
 import type { LevelTerrain } from "./levelTerrain";
 import { placementAreaOf, type OccupancyView } from "./placementArea";
-import { createPlacementPresenter, type PlacementPresenter } from "./placementPresenter";
+import {
+  createPlacementPresenter,
+  type GhostSink,
+  type LabelSink,
+  type PlacementPresenter,
+} from "./placementPresenter";
 import { placementReasonText } from "./placementReason";
 import type { GameCommand } from "./protocol";
 import { createSlabPaint, type SlabPaint } from "./slabPaint";
-
-interface GhostSink {
-  show(cells: readonly GhostCell[]): void;
-  hide(): void;
-}
-
-interface LabelSink {
-  show(text: string, point: PixelPoint): void;
-  hide(): void;
-}
 
 export interface PlacementControlDeps {
   readonly mode: PlacementMode;
@@ -43,6 +38,7 @@ class PlacementController implements PlacementControl {
   private pointer: PixelPoint | undefined;
   private lastKey = "";
   private strokeAt: Cell | undefined;
+  private pressCell: Cell | undefined;
 
   constructor(private readonly deps: PlacementControlDeps) {
     this.paint = createSlabPaint(deps.level, deps.slabCost);
@@ -61,31 +57,45 @@ class PlacementController implements PlacementControl {
     this.refresh();
   }
 
+  press(point: PixelPoint): void {
+    const { mode } = this.deps;
+    if (mode.state.kind !== "placingSlab") return;
+    mode.beginStroke();
+    this.pressCell = this.deps.cellAt(point) ?? undefined;
+  }
+
   drag(point: PixelPoint): void {
-    const start = this.pointer && this.deps.cellAt(this.pointer);
     this.pointer = point;
-    const cell = this.deps.mode.state.kind === "placingSlab" ? this.deps.cellAt(point) : null;
-    if (cell) this.paintTo(cell, start ?? undefined);
+    const cell = this.deps.mode.stroking ? this.deps.cellAt(point) : null;
+    if (cell) this.paintTo(cell);
   }
 
   confirm(point: PixelPoint): void {
     const cell = this.deps.cellAt(point);
-    if (cell) this.confirmCell(cell);
-    this.endStroke();
+    if (cell && this.deps.mode.stroking) this.paintTo(cell);
+    else if (cell) this.confirmCell(cell);
+    this.resetStroke();
   }
 
   cancel(): void {
     this.deps.mode.cancel();
-    this.endStroke();
+    this.resetStroke();
+  }
+
+  abort(): void {
+    this.resetStroke();
   }
 
   step(): void {
+    if (!this.deps.mode.stroking) this.resetStroke();
     if (this.active()) this.refresh();
     this.presenter.present(this.pointer);
   }
 
-  private endStroke(): void {
+  private resetStroke(): void {
+    this.deps.mode.endStroke();
     this.strokeAt = undefined;
+    this.pressCell = undefined;
     this.paint.endStroke();
   }
 
@@ -133,8 +143,8 @@ class PlacementController implements PlacementControl {
     this.deps.submit([command]);
   }
 
-  private paintTo(cell: Cell, start: Cell | undefined): void {
-    const from = this.strokeAt ?? start ?? cell;
+  private paintTo(cell: Cell): void {
+    const from = this.strokeAt ?? this.pressCell ?? cell;
     const path = this.strokeAt ? [] : [from];
     this.strokeAt = cell;
     for (const step of [...path, ...cellsAlong(from, cell)]) this.confirmCell(step);
