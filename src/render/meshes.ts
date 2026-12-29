@@ -1,3 +1,5 @@
+import seatColorsJson from "../data/seatColors.json";
+import { hexToRgb, loadSeatColors } from "../data/seatColors";
 import { STRUCTURE_MESH_KINDS, type UNIT_MESH_KINDS } from "../data/meshKinds";
 
 type UnitKind = (typeof UNIT_MESH_KINDS)[number];
@@ -42,9 +44,10 @@ export const NEUTRAL_OWNER = -1;
 const DEFAULT_FOOTPRINT: Footprint = { w: 2, h: 2 };
 
 export const NEUTRAL_COLOR: Rgb = [0.6, 0.6, 0.6];
+const SEAT_COLORS = loadSeatColors(seatColorsJson);
 export const FACTION_PALETTE: readonly Rgb[] = [
-  [0.85, 0.2, 0.15],
-  [0.15, 0.4, 0.85],
+  hexToRgb(SEAT_COLORS.player),
+  hexToRgb(SEAT_COLORS.enemy),
 ];
 
 const FACES_PER_BOX = 6;

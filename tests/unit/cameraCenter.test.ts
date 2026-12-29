@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { centerOnCell, createCameraState } from "../../src/render/cameraMath";
-import { centerCamera, createRtsCamera, panDirection } from "../../src/render/camera";
+import { centerOnCell, createCameraState, edgeInset } from "../../src/render/cameraMath";
+import { centerCamera, createRtsCamera, frameCamera, panDirection } from "../../src/render/camera";
 import { createRenderScene } from "../../src/render/renderScene";
 
 const bounds = { width: 64, height: 48 };
@@ -14,8 +14,8 @@ afterEach(() => {
 
 describe("centerOnCell", () => {
   it("targets the middle of the cell, x to world x and row y to world z", () => {
-    const state = centerOnCell(createCameraState(bounds), bounds, { x: 50, y: 7 });
-    expect([state.targetX, state.targetZ]).toEqual([50.5, 7.5]);
+    const state = centerOnCell(createCameraState(bounds), bounds, { x: 40, y: 20 });
+    expect([state.targetX, state.targetZ]).toEqual([40.5, 20.5]);
   });
 
   it("keeps zoom and rotation", () => {
@@ -25,13 +25,16 @@ describe("centerOnCell", () => {
   });
 
   it.each([
-    ["x below 0", { x: -5, y: 20 }, [0, 20.5]],
-    ["x above width", { x: 80, y: 20 }, [64, 20.5]],
-    ["y below 0", { x: 30, y: -7 }, [30.5, 0]],
-    ["y above height", { x: 30, y: 90 }, [30.5, 48]],
-  ])("clamps %s to the map", (_edge, cell, expected) => {
+    ["x below 0", { x: -5, y: 20 }, [true, false]],
+    ["x above width", { x: 80, y: 20 }, [true, false]],
+    ["y below 0", { x: 30, y: -7 }, [false, true]],
+    ["y above height", { x: 30, y: 90 }, [false, true]],
+  ])("clamps %s to an inset inside the map", (_edge, cell, [clampsX]) => {
     const state = centerOnCell(createCameraState(bounds), bounds, cell);
-    expect([state.targetX, state.targetZ]).toEqual(expected);
+    const inset = edgeInset(state.zoom, clampsX ? bounds.width : bounds.height);
+    const value = clampsX ? state.targetX : state.targetZ;
+    const extent = clampsX ? bounds.width : bounds.height;
+    expect(Math.min(value, extent - value)).toBeCloseTo(inset);
   });
 });
 
@@ -42,6 +45,18 @@ describe("centerCamera", () => {
     const rts = createRtsCamera(createRenderScene(engine), bounds);
     centerCamera(rts, { x: 9, y: 33 });
     expect([rts.camera.target.x, rts.camera.target.z]).toEqual([9.5, 33.5]);
+  });
+});
+
+describe("frameCamera", () => {
+  it("starts the Babylon camera on the cell at the start zoom", () => {
+    const engine = new NullEngine();
+    engines.push(engine);
+    const rts = createRtsCamera(createRenderScene(engine), bounds, { x: 30, y: 24 });
+    expect(rts.camera.radius).toBe(rts.state.zoom);
+    expect(rts.camera.target.x).toBeGreaterThan(30.5);
+    frameCamera(rts, { x: 20, y: 24 });
+    expect(rts.camera.target.z).toBe(24.5);
   });
 });
 

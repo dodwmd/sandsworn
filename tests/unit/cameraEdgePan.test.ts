@@ -80,12 +80,12 @@ describe("edge panning input binding", () => {
   it("scales with zoom", () => {
     const travel = (zoomDelta: number): number => {
       const { canvas, step, rts } = setup();
-      rts.state = applyZoom(rts.state, zoomDelta);
+      rts.state = applyZoom(rts.state, rts.bounds, zoomDelta);
       move(canvas, 0, 300);
       step();
       return 32 - rts.state.targetX;
     };
-    expect(travel(1000)).toBeGreaterThan(travel(-1000) * 5);
+    expect(travel(1000)).toBeGreaterThan(travel(-1000) * 3);
   });
   it("stops when the pointer leaves the band", () => {
     const { canvas, step, rts } = setup();

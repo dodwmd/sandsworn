@@ -155,7 +155,15 @@ async function centreProblems(page: Cdp): Promise<string[]> {
   const away = await frameHash(page);
   await key(page, "Digit2", KEY_ONE + 1, SHIFT);
   await key(page, "Digit2", KEY_ONE + 1, SHIFT);
-  return (await frameHash(page)) === away ? ["tapping Shift+2 twice did not centre the view"] : [];
+  const problems: string[] = [];
+  if ((await frameHash(page)) === away)
+    problems.push("tapping Shift+2 twice did not centre the view");
+  const speed = await evaluate<string>(
+    page,
+    `document.querySelector('#ui .ui-speed [aria-pressed="true"]')?.textContent ?? null`,
+  );
+  if (speed !== "1x") problems.push(`Shift+2 changed the game speed to ${String(speed)}`);
+  return problems;
 }
 
 interface Roster {

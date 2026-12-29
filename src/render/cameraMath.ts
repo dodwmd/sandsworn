@@ -26,14 +26,35 @@ export interface Viewport {
 }
 
 export const EDGE_PAN_MARGIN = 8;
-export const MIN_ZOOM = 8;
-export const MAX_ZOOM = 60;
-export const PAN_SPEED_PER_ZOOM = 0.8;
+export const TILT = Math.PI / 3;
+export const MIN_ZOOM = 14;
+export const MAX_ZOOM = 48;
+const START_ZOOM = 22;
+export const PAN_SPEED_PER_ZOOM = 0.5;
+const EDGE_INSET_PER_ZOOM = 0.3;
+const HUD_SHIFT_PER_ZOOM = 0.12;
 
 const FULL_TURN = Math.PI * 2;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+export function edgeInset(zoom: number, extent: number): number {
+  return Math.min(extent / 2, zoom * EDGE_INSET_PER_ZOOM);
+}
+
+function clampTarget(value: number, zoom: number, extent: number): number {
+  const inset = edgeInset(zoom, extent);
+  return clamp(value, inset, extent - inset);
+}
+
+function withTarget(state: CameraState, bounds: CameraBounds, x: number, z: number): CameraState {
+  return {
+    ...state,
+    targetX: clampTarget(x, state.zoom, bounds.width),
+    targetZ: clampTarget(z, state.zoom, bounds.height),
+  };
 }
 
 function edgeAxis(position: number, extent: number): number {
@@ -66,11 +87,7 @@ export function panByOffset(
   const cos = Math.cos(state.rotation);
   const dx = offset.right * cos - offset.forward * sin;
   const dz = -offset.forward * cos - offset.right * sin;
-  return {
-    ...state,
-    targetX: clamp(state.targetX + dx, 0, bounds.width),
-    targetZ: clamp(state.targetZ + dz, 0, bounds.height),
-  };
+  return withTarget(state, bounds, state.targetX + dx, state.targetZ + dz);
 }
 
 export function applyPan(
@@ -88,8 +105,9 @@ export function applyPan(
   });
 }
 
-export function applyZoom(state: CameraState, delta: number): CameraState {
-  return { ...state, zoom: clamp(state.zoom + delta, MIN_ZOOM, MAX_ZOOM) };
+export function applyZoom(state: CameraState, bounds: CameraBounds, delta: number): CameraState {
+  const zoom = clamp(state.zoom + delta, MIN_ZOOM, MAX_ZOOM);
+  return withTarget({ ...state, zoom }, bounds, state.targetX, state.targetZ);
 }
 
 export function applyRotate(state: CameraState, radians: number): CameraState {
@@ -102,9 +120,13 @@ export function centerOnCell(
   bounds: CameraBounds,
   cell: { readonly x: number; readonly y: number },
 ): CameraState {
-  return {
-    ...state,
-    targetX: clamp(cell.x + 0.5, 0, bounds.width),
-    targetZ: clamp(cell.y + 0.5, 0, bounds.height),
-  };
+  return withTarget(state, bounds, cell.x + 0.5, cell.y + 0.5);
+}
+
+export function frameOnCell(
+  bounds: CameraBounds,
+  cell: { readonly x: number; readonly y: number },
+): CameraState {
+  const state = { ...createCameraState(bounds), zoom: START_ZOOM };
+  return withTarget(state, bounds, cell.x + 0.5 + START_ZOOM * HUD_SHIFT_PER_ZOOM, cell.y + 0.5);
 }

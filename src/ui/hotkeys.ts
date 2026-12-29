@@ -32,6 +32,15 @@ export function bindHotkeys(target: Window, bindings: ReadonlyMap<string, () => 
   });
 }
 
+export function bindUnshiftedHotkeys(
+  target: Window,
+  bindings: ReadonlyMap<string, () => void>,
+): Dispose {
+  return listenToKeys(target, (event) => {
+    if (!event.shiftKey) bindings.get(event.code)?.();
+  });
+}
+
 export function bindTypedKeys(target: Window, bindings: ReadonlyMap<string, () => void>): Dispose {
   return listenToKeys(target, (event) => {
     const handler = bindings.get(typedKey(event));

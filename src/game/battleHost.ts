@@ -7,6 +7,7 @@ import type { FactionDef } from "../data/schema";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { Dispose } from "../ui/dom";
 import { PlacementMode } from "../ui/placement";
+import { mountSpeedControl } from "../ui/speedControl";
 import { SelectionStore } from "../ui/selectionStore";
 import type { Outcome } from "../ui/outcome";
 import { createDefLookup } from "../sim/defs";
@@ -67,11 +68,13 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
     env.onError(new Error(message));
   });
   let stopHud: Dispose | undefined;
+  let stopSpeed: Dispose | undefined;
   let stopView: Dispose | undefined;
   let stopOutcome: Dispose | undefined;
   const stop = (): void => {
     stopOutcome?.();
     stopView?.();
+    stopSpeed?.();
     stopHud?.();
     stopErrors();
     transport.close();
@@ -90,6 +93,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
       client,
       hudContext(env.data, houseId, { submit, placement, selection, unitDefOf }),
     );
+    stopSpeed = mountSpeedControl(env.root, client);
     stopView = startBattleView(engine, canvas, levelTerrain(level), {
       focus: level.playerStart,
       onFrameError: onError,

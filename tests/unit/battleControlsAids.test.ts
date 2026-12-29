@@ -186,8 +186,13 @@ describe("selection aids mounted by the host", () => {
     expect(camera.target.x).toBeLessThan(50.5);
   });
 
-  it("treats the side panel, the minimap and the help toggle as covering the canvas", () => {
-    expect(HUD_COVER_SELECTORS).toEqual([".ui-side", ".ui-minimap", ".ui-help-toggle"]);
+  it("treats the side panel, the minimap, the help toggle and the speed bar as covering the canvas", () => {
+    expect(HUD_COVER_SELECTORS).toEqual([
+      ".ui-side",
+      ".ui-minimap",
+      ".ui-help-toggle",
+      ".ui-speed",
+    ]);
   });
 
   it.each(HUD_COVER_SELECTORS)("leaves out units under %s", (selector) => {
