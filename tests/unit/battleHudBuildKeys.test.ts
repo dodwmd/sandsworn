@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
+import { NOTICE_TICKS } from "../../src/game/heldNotice";
 import { mountBattleHud } from "../../src/game/battleHud";
 import type { HudQueueEntry, HudRecord, SnapshotMessage } from "../../src/game/protocol";
 import { SimClient } from "../../src/game/simClient";
@@ -75,23 +76,34 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+const toast = (root: HTMLElement): HTMLElement | null => root.querySelector(".ui-toast");
 const notice = (root: HTMLElement): HTMLElement | null => root.querySelector(".ui-hud-notice");
 const structureButtons = (root: HTMLElement): HTMLButtonElement[] => [
   ...root.querySelectorAll<HTMLButtonElement>(".ui-structures button"),
 ];
 
 describe("ready cue in the battle hud", () => {
-  it("announces a ready structure by name in the notice line", () => {
+  it("announces a ready structure by name in a toast over the battlefield", () => {
     const { root, stop, deliver } = setup();
     stopAll = stop;
     const queue = [queueEntry("power", 3, true)];
     deliver({ queue }, { events: [{ type: "structureReady", itemId: 3, player: 0 }] });
-    expect(notice(root)?.textContent).toBe("Power Plant ready: click to place");
-    expect(notice(root)?.hidden).toBe(false);
-    expect(notice(root)?.dataset.tone).toBe("info");
+    expect(toast(root)?.textContent).toBe("Power Plant ready: click to place");
+    expect(toast(root)?.hidden).toBe(false);
+    expect(toast(root)?.parentElement).toBe(root);
   });
 
-  it("marks a refusal as a warning and lets it win over the ready text", () => {
+  it("hides the toast after the notice time and keeps the side column free of it", () => {
+    const { root, stop, deliver } = setup();
+    stopAll = stop;
+    const queue = [queueEntry("power", 3, true)];
+    deliver({ queue }, { events: [{ type: "structureReady", itemId: 3, player: 0 }] });
+    deliver({ queue }, { tick: 1 + NOTICE_TICKS });
+    expect(toast(root)?.hidden).toBe(true);
+    expect(root.querySelector(".ui-side .ui-toast")).toBeNull();
+  });
+
+  it("keeps a refusal in the status line while the toast stays up", () => {
     const { root, stop, deliver } = setup();
     stopAll = stop;
     const queue = [queueEntry("power", 3, true)];
@@ -101,7 +113,7 @@ describe("ready cue in the battle hud", () => {
     ];
     deliver({ queue }, { events });
     expect(notice(root)?.textContent).toBe("Queue is full");
-    expect(notice(root)?.dataset.tone).toBe("warning");
+    expect(toast(root)?.textContent).toBe("Power Plant ready: click to place");
   });
 
   it("pulses the ready item in the list", () => {
@@ -130,6 +142,20 @@ describe("build menu hotkeys", () => {
     deliver({ queue: [queueEntry("power", 3, false), queueEntry("barracks", 4, true)] });
     press("KeyR");
     expect(placement.state).toEqual({ kind: "placingStructure", structureId: "barracks" });
+  });
+
+  it("keeps the ready item after placement is cancelled so R can start it again", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    const queue = [queueEntry("power", 3, true)];
+    deliver({ queue });
+    press("KeyR");
+    placement.cancel();
+    deliver({ queue });
+    expect(placement.state.kind).toBe("idle");
+    expect(structureButtons(root)[1].textContent).toContain("Ready: click to place");
+    press("KeyR");
+    expect(placement.state).toEqual({ kind: "placingStructure", structureId: "power" });
   });
 
   it("R does nothing while nothing is ready", () => {

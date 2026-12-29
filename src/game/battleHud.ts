@@ -1,10 +1,11 @@
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import { element, type Dispose } from "../ui/dom";
-import { mountHudPanel, type HudPanel, type HudView } from "../ui/hudPanel";
+import { mountHudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu, type ProductionMenu } from "../ui/productionMenu";
 import { mountSelectionPanel, type SelectionPanelView } from "../ui/selectionPanel";
 import type { SelectionStore } from "../ui/selectionStore";
+import { mountToast } from "../ui/toast";
 import { bindBuildHotkeys } from "./buildHotkeys";
 import { createPendingStructures, type PendingStructures } from "./pendingStructures";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
@@ -106,19 +107,6 @@ function placeSlab(context: BattleHudContext, hud: HudRecord | undefined): void 
   if (hud && canAffordSlab(context.slabCost, hud)) context.placement.enterSlab();
 }
 
-function createNotices(
-  context: BattleHudContext,
-): (snapshot: SnapshotMessage, to: HudPanel) => void {
-  const refusals = createRejectNotice(LOCAL_PLAYER);
-  const readiness = createReadyNotice(context.defs, LOCAL_PLAYER);
-  return (snapshot, to) => {
-    const refusal = refusals.observe(snapshot);
-    const ready = readiness.observe(snapshot);
-    if (refusal !== "") to.notify(refusal, "warning");
-    else to.notify(ready, "info");
-  };
-}
-
 function bindHudKeys(
   context: BattleHudContext,
   pending: PendingStructures,
@@ -165,10 +153,12 @@ export function mountBattleHud(
   context: BattleHudContext,
 ): Dispose {
   let latest: SnapshotMessage | undefined;
-  const observeNotices = createNotices(context);
+  const refusals = createRejectNotice(LOCAL_PLAYER);
+  const readiness = createReadyNotice(context.defs, LOCAL_PLAYER);
   const pending = createPendingStructures(context);
   const column = element("div", "ui-side");
   root.append(column);
+  const toast = mountToast(root);
   const selected = mountSelectionPanel(column);
   const panel = mountHudPanel(column, (itemId) => {
     context.submit([{ type: "cancelQueue", player: LOCAL_PLAYER, itemId }]);
@@ -195,7 +185,8 @@ export function mountBattleHud(
       ...structureItems(context, snapshot.hud, snapshot),
       slabItem(context.slabCost, snapshot.hud),
     ]);
-    observeNotices(snapshot, panel);
+    panel.notify(refusals.observe(snapshot));
+    toast.show(readiness.observe(snapshot));
     showSelection();
   });
   const stopKeys = bindHudKeys(context, pending, structures, () => latest?.hud);
@@ -210,6 +201,7 @@ export function mountBattleHud(
     menu.dispose();
     structures.dispose();
     panel.dispose();
+    toast.dispose();
     column.remove();
   };
 }

@@ -45,6 +45,13 @@ describe("ready notice", () => {
     expect(notice.observe(snapshotAt(5, entries, ready(8)))).toBe("Refinery ready: click to place");
   });
 
+  it("names the latest one when two items become ready in the same snapshot", () => {
+    const notice = createReadyNotice(defs, 0);
+    const entries = [queued("power", 7), queued("refinery", 8)];
+    const events = [...ready(7), ...ready(8)];
+    expect(notice.observe(snapshotAt(5, entries, events))).toBe("Refinery ready: click to place");
+  });
+
   it("ignores another player's ready event and an item that is gone", () => {
     const notice = createReadyNotice(defs, 0);
     expect(notice.observe(snapshotAt(1, [queued("power", 7)], ready(7, 1)))).toBe("");

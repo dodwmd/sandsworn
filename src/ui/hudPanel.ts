@@ -4,8 +4,6 @@ import { percentText } from "./percent";
 import { showPower } from "./powerReadout";
 import { attachScrollCue } from "./scrollCue";
 
-export type NoticeTone = "warning" | "info";
-
 export interface HudQueueView {
   readonly id: number;
   readonly name: string;
@@ -23,7 +21,7 @@ export interface HudView {
 
 export interface HudPanel {
   update(view: HudView): void;
-  notify(message: string, tone?: NoticeTone): void;
+  notify(message: string): void;
   dispose: Dispose;
 }
 
@@ -90,8 +88,7 @@ export function mountHudPanel(root: HTMLElement, onCancel: (id: number) => void)
       setHidden(queue, view.queue.length === 0);
       cue.refresh();
     },
-    notify(message, tone = "warning") {
-      if (notice.dataset.tone !== tone) notice.dataset.tone = tone;
+    notify(message) {
       setText(notice, message);
       setHidden(notice, message === "");
     },
