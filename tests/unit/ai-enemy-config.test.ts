@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { enemyConfigFromLevel } from "../../src/ai/enemyConfig";
-import { DEFAULT_WAVE_GRACE_TICKS } from "../../src/ai/types";
+import { DEFAULT_WAVE_GRACE_TICKS, NO_SURPLUS } from "../../src/ai/types";
 import { enemyBuildOrder, enemyWaves } from "../../src/data/enemyPlan";
 import {
   LevelDefSchema,
@@ -79,5 +79,24 @@ describe("enemyConfigFromLevel grace", () => {
       enemyConfigFromLevel(withEnemy({ waveGraceTicks: 240 }), structures, units, "tessarine")
         .graceTicks,
     ).toBe(240);
+  });
+});
+
+describe("enemyConfigFromLevel surplus", () => {
+  it("maps the authored threshold, cap and the house's own pool", () => {
+    const surplus = level.enemy.surplus;
+    const config = enemyConfigFromLevel(level, structures, units, "meridian");
+    expect(config.surplus.bankThreshold).toBe(surplus?.bankThreshold);
+    expect(config.surplus.maxSpareUnits).toBe(surplus?.maxSpareUnits);
+    expect(config.surplus.units).toContain("meridian-bulwark-tank");
+    expect(config.surplus.units).not.toContain("tessarine-ridge-skiff");
+  });
+
+  it("switches surplus production off when the level has none", () => {
+    const enemy = Object.fromEntries(
+      Object.entries(level.enemy).filter(([key]) => key !== "surplus"),
+    ) as LevelDef["enemy"];
+    const config = enemyConfigFromLevel({ ...level, enemy }, structures, units, "tessarine");
+    expect(config.surplus).toEqual(NO_SURPLUS);
   });
 });

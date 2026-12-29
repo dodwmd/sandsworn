@@ -1,6 +1,6 @@
-import { enemyBuildOrder, enemyWaves } from "../data/enemyPlan";
+import { enemyBuildOrder, enemySurplus, enemyWaves } from "../data/enemyPlan";
 import type { LevelDef, StructureDef, UnitDef } from "../data/schema";
-import { DEFAULT_WAVE_GRACE_TICKS } from "./types";
+import { DEFAULT_WAVE_GRACE_TICKS, NO_SURPLUS } from "./types";
 import type { EnemyConfig } from "./types";
 
 export function enemyConfigFromLevel(
@@ -21,6 +21,7 @@ export function enemyConfigFromLevel(
     })),
     units: units.map(({ id, cost, class: unitClass }) => ({ id, cost, class: unitClass })),
     attackTarget: level.playerStart,
+    surplus: enemySurplus(level, enemyFaction) ?? NO_SURPLUS,
     graceTicks: level.enemy.waveGraceTicks ?? DEFAULT_WAVE_GRACE_TICKS,
   };
 }

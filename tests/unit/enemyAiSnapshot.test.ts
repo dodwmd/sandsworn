@@ -88,7 +88,7 @@ describe("buildAiSnapshot production", () => {
     });
     addItem(world, { producerId: 9, index: unitIndex("infantry") });
     expect(snapshotOf(world).pendingUnits).toEqual([
-      { id: unit, defId: "infantry", remaining: 75 },
+      { id: unit, defId: "infantry", remaining: 75, producerId: ENEMY_YARD },
     ]);
   });
 
