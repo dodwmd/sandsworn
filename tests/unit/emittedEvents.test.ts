@@ -12,7 +12,7 @@ import {
   type Player,
   type SimEvent,
 } from "../../src/sim/world";
-import { combatRig, data, defs } from "./support/combatFixture";
+import { combatRig, data, defs, eventsOf } from "./support/combatFixture";
 import { defs as fogDefs, SCOUT } from "./support/fogFixture";
 import { carryingScene, DEFS, liftRig, spawn, stepTimes } from "./support/lifterFixture";
 import {
@@ -45,10 +45,6 @@ const everywhere: StormSchedule = {
   width: fromInt(200),
   damagePerTick: 7,
 };
-
-function ofType(events: readonly SimEvent[], type: SimEvent["type"]): SimEvent[] {
-  return events.filter((event) => event.type === type);
-}
 
 function combatKill(): SimEvent[] {
   const rig = combatRig();
@@ -139,7 +135,8 @@ function slabLaid(): SimEvent[] {
     for (let x = 0; x < 12; x++) sim.world.grid.setTerrain(x, y, "rock");
   }
   addSlab(sim, { x: 4, y: 4, w: 3, h: 3 });
-  sim.submit({ type: "placeSlab", player: 0, x: 7, y: 5 }, 0);
+  sim.world.players[1].supplies = 1000;
+  sim.submit({ type: "placeSlab", player: 1, x: 7, y: 5 }, 1);
   return stepAll(sim, 1);
 }
 
@@ -219,7 +216,7 @@ const ROWS: Row[] = [
     name: "a laid slab",
     emitted: slabLaid,
     type: "slabPlaced",
-    expected: [{ type: "slabPlaced", player: 0, x: 7, y: 5 }],
+    expected: [{ type: "slabPlaced", player: 1, x: 7, y: 5 }],
   },
   {
     name: "a replacement harvester set down",
@@ -231,6 +228,6 @@ const ROWS: Row[] = [
 
 describe("events as the sim emits them", () => {
   it.each(ROWS)("$name", ({ emitted, type, expected }) => {
-    expect(ofType(emitted(), type)).toEqual(expected);
+    expect(eventsOf(emitted(), type)).toEqual(expected);
   });
 });

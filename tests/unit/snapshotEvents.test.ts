@@ -5,6 +5,7 @@ import { buildSnapshot } from "../../src/worker/snapshotMessage";
 import { NEUTRAL, wyrmFog } from "./support/wyrmFogFixture";
 
 const ORIGIN = 10;
+const ROW = 20;
 const FAR = 20;
 
 interface Scene {
@@ -17,10 +18,10 @@ interface Scene {
 
 function scene(): Scene {
   const { sim, add } = wyrmFog();
-  const mine = add("scout", 0, ORIGIN, ORIGIN);
-  const hiddenEnemy = add("scout", 1, ORIGIN + FAR, ORIGIN);
-  const seenEnemy = add("scout", 1, ORIGIN + 1, ORIGIN);
-  const wyrm = add("wyrm", NEUTRAL, ORIGIN + FAR, ORIGIN + FAR);
+  const mine = add("scout", 0, ORIGIN, ROW);
+  const hiddenEnemy = add("scout", 1, ORIGIN + FAR, ROW);
+  const seenEnemy = add("scout", 1, ORIGIN + 2, ROW);
+  const wyrm = add("wyrm", NEUTRAL, ORIGIN + FAR, ROW + FAR / 2);
   sim.step();
   return { sim, mine, hiddenEnemy, seenEnemy, wyrm };
 }

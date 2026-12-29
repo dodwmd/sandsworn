@@ -4,8 +4,8 @@ import type { SimEvent } from "../../src/sim/world";
 
 const ME = 0;
 const THEM = 1;
-const SEEN = { x: 4, y: 4 };
-const HIDDEN = { x: 30, y: 30 };
+const SEEN = { x: 4, y: 7 };
+const HIDDEN = { x: 30, y: 12 };
 
 function lens(visibleIds: readonly number[] = []): EventLens {
   return {
