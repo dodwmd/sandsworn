@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { atTicks, expectGolden } from "../golden/golden";
 import { hashWorld } from "../../src/sim/hash";
 import { Order } from "../../src/sim/orderState";
 import { combatRig, withWeapon } from "./support/combatFixture";
@@ -135,6 +136,6 @@ describe("combat determinism", () => {
 
   it("replays to the same hash", () => {
     expect(skirmishHash()).toBe(skirmishHash());
-    expect(skirmishHash()).toBe("f7be0731");
+    expectGolden("combat.skirmish", atTicks([60], [skirmishHash()]));
   });
 });
