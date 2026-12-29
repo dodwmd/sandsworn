@@ -8,11 +8,13 @@ import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { Dispose } from "../ui/dom";
 import { PlacementMode } from "../ui/placement";
 import { mountSpeedControl } from "../ui/speedControl";
+import { SelectionStore } from "../ui/selectionStore";
 import type { Outcome } from "../ui/outcome";
 import { createDefLookup } from "../sim/defs";
-import { mountBattleHud } from "./battleHud";
+import { mountBattleHud, type BattleHudContext } from "./battleHud";
 import { startBattleView } from "./battleView";
 import { levelTerrain } from "./levelTerrain";
+import { createRefineryLookup } from "./refineryLookup";
 import { createOutcomeWatch } from "./outcomeWatch";
 import type { GameCommand } from "./protocol";
 import { createShapeResolver } from "./shapeResolver";
@@ -43,6 +45,19 @@ function requireFaction(data: GameData, houseId: string): FactionDef {
   return faction;
 }
 
+type SharedPorts = Pick<BattleHudContext, "submit" | "placement" | "selection" | "unitDefOf">;
+
+function hudContext(data: GameData, houseId: string, ports: SharedPorts): BattleHudContext {
+  const rules = loadRules(rulesJson);
+  return {
+    ...ports,
+    defs: createDefLookup(data),
+    faction: requireFaction(data, houseId),
+    queueLimit: rules.queueLimit,
+    slabCost: rules.slabCost,
+  };
+}
+
 function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispose {
   const level = env.data.levels.get(levelId);
   if (!level) throw new Error(`unknown level ${levelId}`);
@@ -71,15 +86,13 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
       client.flush();
     };
     const placement = new PlacementMode(LOCAL_PLAYER);
-    const rules = loadRules(rulesJson);
-    stopHud = mountBattleHud(env.root, client, {
-      defs: createDefLookup(env.data),
-      faction: requireFaction(env.data, houseId),
-      queueLimit: rules.queueLimit,
-      slabCost: rules.slabCost,
-      submit,
-      placement,
-    });
+    const selection = new SelectionStore();
+    const unitDefOf = createUnitDefLookup(env.data);
+    stopHud = mountBattleHud(
+      env.root,
+      client,
+      hudContext(env.data, houseId, { submit, placement, selection, unitDefOf }),
+    );
     stopSpeed = mountSpeedControl(env.root, client);
     stopView = startBattleView(engine, canvas, levelTerrain(level), {
       focus: level.playerStart,
@@ -88,7 +101,9 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
       shapeOf: createShapeResolver(env.data),
       controls: {
         root: env.root,
-        unitDefOf: createUnitDefLookup(env.data),
+        unitDefOf,
+        selection,
+        isRefinery: createRefineryLookup(env.data),
         commands: { submit },
         placement,
       },

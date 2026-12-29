@@ -131,7 +131,7 @@
   flex-direction: column;
   gap: 0.5rem;
   width: 13rem;
-  max-height: calc(100vh - 5.5rem);
+  height: calc(100vh - 5.5rem);
 }
 
 #ui > .ui-side {
@@ -142,11 +142,13 @@
   pointer-events: auto;
 }
 
-.ui-hud {
+.ui-hud,
+.ui-selection {
   box-sizing: border-box;
   display: flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   flex-direction: column;
+  min-height: 0;
   padding: 0.75rem 1rem;
   color: #f2e6cf;
   background: rgb(43 33 22 / 90%);
@@ -167,7 +169,7 @@
 
 .ui-hud-queue {
   flex: 0 1 auto;
-  max-height: min(15rem, calc(100vh - 27rem));
+  max-height: 15rem;
   margin: 0.5rem 0 0;
   padding: 0;
   overflow-y: auto;
@@ -183,7 +185,24 @@
   overflow-y: auto;
 }
 
+.ui-selection {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.75rem;
+  border-color: #7bd389;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.ui-selection-line {
+  margin: 0;
+}
+
+.ui-selection-line:first-child {
+  font-weight: bold;
+}
+
 .ui-hud[hidden],
+.ui-selection[hidden],
 .ui-hud-queue[hidden] {
   display: none;
 }
@@ -223,7 +242,7 @@
 
 .ui-production {
   box-sizing: border-box;
-  flex: 1 1 auto;
+  flex: 0 1000 auto;
   min-height: 6.5rem;
   display: flex;
   flex-direction: column;
