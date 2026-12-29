@@ -15,6 +15,7 @@ export interface Row {
   readonly owner?: number;
   readonly kind?: number;
   readonly def?: number;
+  readonly order?: number;
 }
 
 export function snapshotOfRows(tick: number, rows: readonly Row[]): SnapshotMessage {
@@ -30,7 +31,7 @@ export function snapshotOfRows(tick: number, rows: readonly Row[]): SnapshotMess
       owner: Uint8Array.from(rows, (r) => r.owner ?? 0),
       def: Uint16Array.from(rows, (r) => r.def ?? 0),
       kind: Uint8Array.from(rows, (r) => r.kind ?? 1),
-      order: new Uint8Array(count),
+      order: Uint8Array.from(rows, (r) => r.order ?? 0),
       state: new Uint8Array(count),
       cargo: new Int32Array(count),
     },

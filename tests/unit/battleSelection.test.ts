@@ -2,6 +2,7 @@
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { describe, expect, it } from "vitest";
 import { levelTerrain } from "../../src/game/levelTerrain";
+import { Order } from "../../src/sim/orderState";
 import { GLINT_CODE } from "../../src/sim/terrain";
 import { mouse, press } from "../ui/support/pointerFixture";
 import { snapshotOfRows } from "./support/snapshotFixtures";
@@ -135,6 +136,14 @@ describe("selecting units", () => {
     expect(ringInstances()).toBe(1);
     expect(panel()?.textContent).toContain("Medium Tank");
     expect(panel()?.textContent).toContain("Order: Idle");
+  });
+
+  it("keeps the panel's order current as new snapshots arrive", () => {
+    clickUnit(48.5, 48.5);
+    battle.transport.deliver(
+      snapshotOfRows(2, [{ ...unitRow(OWN_TANK, OWN, 48.5, 48.5), order: Order.Move }]),
+    );
+    expect(panel()?.textContent).toContain("Order: Moving");
   });
 
   it("drops the ring and panel when the selected unit leaves the snapshot", () => {

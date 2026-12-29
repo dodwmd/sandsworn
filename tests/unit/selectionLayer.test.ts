@@ -49,7 +49,7 @@ describe("selection layer", () => {
       [4, at(10.5, 20.5)],
       [7, at(3.25, 8.75)],
     ]);
-    layer.sync([4, 7, 99], positions);
+    layer.sync([99, 4, 7], positions);
     expect(ringMesh(scene).thinInstanceCount).toBe(2);
     expect(ringMesh(scene).isVisible).toBe(true);
     expect(translations(scene)).toEqual([
