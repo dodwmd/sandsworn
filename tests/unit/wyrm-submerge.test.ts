@@ -89,6 +89,63 @@ describe("a wyrm that devours submerges", () => {
     expect(wyrmTiles(result)).toEqual([[11, 0]]);
   });
 
+  it("accepts a tile exactly at the minimum distance from a structure", () => {
+    const result = rig(1, undefined, {
+      ...fixtureBehavior,
+      roamRadius: 0,
+      respawnMinPlayerDistance: 6,
+    });
+    spawnWyrm(result.sim, 5, 5);
+    spawnPrey(result.sim, 5, 6);
+    spawnHut(result.sim, 5, 5);
+    stepAfterDevour(result, SUBMERGE);
+    expect(wyrmTiles(result)).toEqual([[11, 11]]);
+  });
+
+  it("is not kept away by player units, only by player structures", () => {
+    const result = rig(1, undefined, {
+      ...fixtureBehavior,
+      roamRadius: 0,
+      respawnMinPlayerDistance: 3,
+    });
+    spawnWyrm(result.sim, 5, 5);
+    spawnPrey(result.sim, 5, 6);
+    spawnPrey(result.sim, 11, 11);
+    stepAfterDevour(result, SUBMERGE);
+    expect(wyrmTiles(result)).toEqual([[11, 11]]);
+  });
+
+  it("ranks tiles by straight-line distance, not by the sum of the axis gaps", () => {
+    const sandOnly = [
+      [5, 6],
+      [11, 5],
+      [9, 9],
+    ];
+    const rocks = Array.from({ length: 144 }, (_, tile): [number, number] => [
+      tile % 12,
+      Math.floor(tile / 12),
+    ]).filter(([x, y]) => !sandOnly.some(([sx, sy]) => sx === x && sy === y));
+    const result = devourAt55({ rocks });
+    stepAfterDevour(result, SUBMERGE);
+    expect(wyrmTiles(result)).toEqual([[11, 5]]);
+  });
+
+  it("brings the wyrm back as the same wild wyrm with the hit points it submerged with", () => {
+    const result = devourAt55();
+    result.sim.world.store.hp[0] = 7;
+    stepAfterDevour(result, SUBMERGE);
+    const { store } = result.sim.world;
+    const [wyrm] = [...store.alive()].filter((id) => store.def[id] === WYRM);
+    expect([store.owner[wyrm], store.hp[wyrm]]).toEqual([-1, 7]);
+  });
+
+  it("takes no roam step on the tick it submerges", () => {
+    const result = devourAt55();
+    const before = result.sim.world.rngState;
+    result.sim.step();
+    expect(result.sim.world.rngState).toBe(before);
+  });
+
   it("resurfaces where it submerged when no tile is far enough from a structure", () => {
     const result = rig(1, undefined, {
       ...fixtureBehavior,

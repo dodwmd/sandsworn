@@ -37,7 +37,6 @@ function resurface(world: World, wyrm: SubmergedWyrm, params: WyrmParams): void 
 
 export function resurfaceDueWyrms(world: World, table: WyrmTable): void {
   const due = world.submerged.filter((wyrm) => wyrm.resurfaceTick <= world.tick);
-  if (due.length === 0) return;
   world.submerged = world.submerged.filter((wyrm) => wyrm.resurfaceTick > world.tick);
   for (const wyrm of due) resurface(world, wyrm, requireWyrmParams(table, wyrm.def));
 }

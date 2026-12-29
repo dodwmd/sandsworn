@@ -117,8 +117,6 @@ function mixBattle(hash: Fnv1a, battle: BattleState): void {
 }
 
 function mixSubmerged(hash: Fnv1a, submerged: readonly SubmergedWyrm[]): void {
-  if (submerged.length === 0) return;
-  hash.int(submerged.length);
   for (const wyrm of submerged) {
     for (const value of [wyrm.def, wyrm.hp, wyrm.tileX, wyrm.tileY, wyrm.resurfaceTick]) {
       hash.int(value);
