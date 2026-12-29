@@ -60,7 +60,7 @@ describe("the economy in the canonical system order", () => {
     sim.world.store.owner[wyrm] = -1;
     sim.world.players[0].supplies = 0;
     const events = sim.step();
-    expect(events).toContainEqual({ type: "unitDevoured", id: harvester });
+    expect(events).toContainEqual({ type: "unitDevoured", id: harvester, owner: 0, x: 10, y: 11 });
     expect(sim.world.players[0].supplies).toBe(0);
   });
 });

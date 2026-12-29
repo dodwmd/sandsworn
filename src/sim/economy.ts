@@ -1,6 +1,7 @@
 import type { Command, RejectReason } from "./commands";
 import { dockChoice, touchesFootprint, type DockContext } from "./economyDock";
-import { REACH, nearestRefinery, refineryAt, tileOf, type RefineryTarget } from "./economySearch";
+import { tileOf } from "./entityTile";
+import { REACH, nearestRefinery, refineryAt, type RefineryTarget } from "./economySearch";
 import { harvesterSpecAt, type EconomyTables, type HarvesterSpec } from "./economyTables";
 import type { GroundView } from "./fliers";
 import { footprintAt } from "./footprints";
@@ -163,7 +164,7 @@ class Economy {
 
   private waitForFreeCell(id: number): void {
     if (!this.giveUp.pollDue(id)) return;
-    const from = this.searchOrigin(id);
+    const from = tileOf(this.world, id);
     if (this.giveUp.failedTargets(id).length > 0 && this.noGlintLeft(id, from))
       this.giveUp.startLeg(id);
     this.chooseGlint(id, from, false);
@@ -184,7 +185,7 @@ class Economy {
     const cell = this.cellOf(id);
     const hasBudget = this.giveUp.recordFailure(id, this.world.grid.idx(cell.x, cell.y));
     if (this.world.store.state[id] === HarvestState.ToRefinery) this.chooseDock(id, !hasBudget);
-    else this.chooseGlint(id, this.searchOrigin(id), !hasBudget);
+    else this.chooseGlint(id, tileOf(this.world, id), !hasBudget);
   }
 
   private goTo(id: number, tile: Point, state: number): void {
@@ -220,10 +221,6 @@ class Economy {
     return target && store.gen[refinery] === store.refineryGen[id] ? target : null;
   }
 
-  private searchOrigin(id: number): Point {
-    return tileOf(this.world, id);
-  }
-
   private cellOf(id: number): Point {
     return { x: this.world.store.destX[id], y: this.world.store.destY[id] };
   }
@@ -231,7 +228,7 @@ class Economy {
   private travelToGlint(id: number): void {
     const { store, grid } = this.world;
     const cell = this.cellOf(id);
-    if (grid.glint(cell.x, cell.y) <= 0) this.seekGlint(id, this.searchOrigin(id));
+    if (grid.glint(cell.x, cell.y) <= 0) this.seekGlint(id, tileOf(this.world, id));
     else if (isWithin(tileOf(this.world, id), cell, REACH)) this.startMining(id);
     else if (store.order[id] === Order.Idle) this.onFailedRoute(id);
   }
@@ -282,7 +279,7 @@ class Economy {
       MAX_SUPPLIES,
       player.supplies + unloaded * refinery.spec.creditsPerUnit,
     );
-    if (store.cargo[id] === 0) this.seekGlint(id, this.searchOrigin(id));
+    if (store.cargo[id] === 0) this.seekGlint(id, tileOf(this.world, id));
   }
 }
 

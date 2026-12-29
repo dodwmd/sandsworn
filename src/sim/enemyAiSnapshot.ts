@@ -3,16 +3,12 @@ import { HIDDEN } from "../shared/fogState";
 import { EntityKind } from "./defs";
 import { placementFor, productionOf } from "./enemyAiProduction";
 import type { AiView } from "./enemyAiView";
-import { toInt } from "./fixed";
+import { tileOf } from "./entityTile";
 import { HarvestState } from "./harvestState";
 import { NOT_CARRIED } from "./liftCargo";
 import { Order } from "./orderState";
 import { playerOf } from "./production-context";
 import type { World } from "./world";
-
-function tileOf(world: World, id: number): Point {
-  return { x: toInt(world.store.x[id]), y: toInt(world.store.y[id]) };
-}
 
 function structuresOf(
   { world, defs }: AiView,
