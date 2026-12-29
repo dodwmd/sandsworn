@@ -17,6 +17,7 @@ describe("loadSeatColors", () => {
     ["a colour name", { player: "blue", enemy: "#d93a2b" }],
     ["the same colour for both seats", { player: "#3f8fe0", enemy: "#3F8FE0" }],
     ["two near-identical seat colours", { player: "#3f8fe0", enemy: "#3f8fe1" }],
+    ["seat colours 99 apart", { player: "#000000", enemy: "#630000" }],
     ["two close seat colours", { player: "#3f8fe0", enemy: "#4f8fe0" }],
     ["an unknown seat", { player: "#3f8fe0", enemy: "#d93a2b", ally: "#00ff00" }],
   ])("rejects %s", (_name, raw) => {
@@ -43,7 +44,7 @@ describe("the rendered owner palette", () => {
   });
 
   it("accepts seat colours that are just far enough apart", () => {
-    expect(loadSeatColors({ player: "#000000", enemy: "#650000" }).enemy).toBe("#650000");
+    expect(loadSeatColors({ player: "#000000", enemy: "#640000" }).enemy).toBe("#640000");
   });
 
   it("keeps both seats away from the neutral grey", () => {

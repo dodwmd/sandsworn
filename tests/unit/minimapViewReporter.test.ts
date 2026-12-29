@@ -8,7 +8,8 @@ function fixture(): {
   setView: ReturnType<typeof vi.fn>;
   report: () => void;
 } {
-  const camera = { state: createCameraState({ width: 96, height: 96 }), camera: { fov: 0.8 } };
+  const bounds = { width: 96, height: 96 };
+  const camera = { state: createCameraState(bounds), bounds, camera: { fov: 0.8 } };
   const canvas = { clientWidth: 1280, clientHeight: 720 };
   const setView = vi.fn();
   const report = createViewReporter(camera, canvas, setView);
@@ -21,7 +22,11 @@ describe("createViewReporter", () => {
     report();
     expect(setView).toHaveBeenCalledTimes(1);
     const corners = setView.mock.calls[0][0] as { x: number; y: number }[];
-    expect(corners).toHaveLength(4);
+    expect(corners.length).toBeGreaterThanOrEqual(4);
+    for (const corner of corners) {
+      expect(corner.x).toBeGreaterThanOrEqual(0);
+      expect(corner.x).toBeLessThanOrEqual(96);
+    }
   });
 
   it("stays quiet while the camera does not move", () => {

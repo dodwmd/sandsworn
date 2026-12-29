@@ -225,16 +225,18 @@ describe("minimap markers follow the snapshots", () => {
       snapshotOfRows(1, [{ id: 8, x: 4, y: 3, owner: 0, kind: EntityKind.structure }]),
     );
     for (const cell of [
+      { x: 4, y: 3 },
+      { x: 6, y: 4 },
       { x: 4, y: 4 },
-      { x: 6, y: 5 },
+      { x: 6, y: 3 },
     ]) {
       expect(lastPixel(cell)).toEqual(tint(0));
     }
     for (const cell of [
-      { x: 5, y: 3 },
-      { x: 5, y: 6 },
-      { x: 3, y: 4 },
-      { x: 7, y: 4 },
+      { x: 5, y: 2 },
+      { x: 5, y: 5 },
+      { x: 3, y: 3 },
+      { x: 7, y: 3 },
     ]) {
       expect(lastPixel(cell)).toEqual([0, 0, 0, 255]);
     }

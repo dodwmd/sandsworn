@@ -3,16 +3,16 @@ import { parseOrThrow } from "./parseOrThrow";
 
 const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "color must be #rrggbb");
 
-/*
- * One tint per seat, whatever house the seat plays, so a player always tells their own
- * units and structures from the enemy's.
- */
 function colorDistance(a: string, b: string): number {
   const [ar, ag, ab] = hexToRgb(a);
   const [br, bg, bb] = hexToRgb(b);
   return Math.hypot(ar - br, ag - bg, ab - bb) * BYTE_MAX;
 }
 
+/*
+ * One tint per seat, whatever house the seat plays, so a player always tells their own
+ * units and structures from the enemy's.
+ */
 const SeatColorsSchema = z
   .strictObject({ player: HexColor, enemy: HexColor })
   .refine((seats) => colorDistance(seats.player, seats.enemy) >= MIN_SEAT_DISTANCE, {

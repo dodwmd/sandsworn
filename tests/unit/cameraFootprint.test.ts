@@ -85,4 +85,16 @@ describe("groundFootprint", () => {
     expect(topLeft.y).toBeCloseTo(state.targetZ - forward, 6);
     expect(topRight.x - topLeft.x).toBeCloseTo(2 * CAP * half * ASPECT, 6);
   });
+
+  it("places the corners exactly at a quarter turn", () => {
+    const turned: CameraState = { ...state, rotation: Math.PI / 2 };
+    const upright = groundFootprint(state, FOV, ASPECT);
+    const corners = groundFootprint(turned, FOV, ASPECT);
+    upright.forEach((corner, i) => {
+      const dx = corner.x - state.targetX;
+      const dz = corner.y - state.targetZ;
+      expect(corners[i].x).toBeCloseTo(state.targetX + dz, 6);
+      expect(corners[i].y).toBeCloseTo(state.targetZ - dx, 6);
+    });
+  });
 });

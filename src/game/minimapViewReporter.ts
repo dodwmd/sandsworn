@@ -1,8 +1,10 @@
-import { groundFootprint, type GroundPoint } from "../render/cameraFootprint";
-import type { CameraState } from "../render/cameraMath";
+import type { GroundPoint } from "../render/cameraFootprint";
+import type { CameraBounds, CameraState } from "../render/cameraMath";
+import { visibleMapPolygon } from "../render/visibleMapPolygon";
 
 interface CameraSource {
   readonly state: CameraState;
+  readonly bounds: CameraBounds;
   readonly camera: { readonly fov: number };
 }
 
@@ -34,6 +36,6 @@ export function createViewReporter(
     if (unchanged) return;
     ({ targetX, targetZ, zoom, rotation } = state);
     aspect = nextAspect;
-    setView(groundFootprint(state, source.camera.fov, nextAspect));
+    setView(visibleMapPolygon(state, source.camera.fov, nextAspect, source.bounds));
   };
 }

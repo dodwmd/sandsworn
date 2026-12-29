@@ -1,4 +1,4 @@
-import { shapeCentre, type EntityShape } from "../render/entityShape";
+import type { EntityShape } from "../render/entityShape";
 import { FACTION_PALETTE, NEUTRAL_COLOR } from "../render/meshes";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import { element, type Dispose } from "../ui/dom";
@@ -43,10 +43,9 @@ function minimapEntities(
   const { id, x, y, owner, def, kind } = snapshot.entities;
   return Array.from(id, (_, row) => {
     const shape = shapeOf(def[row], kind[row]);
-    const centre = shapeCentre(shape, x[row], y[row]);
     return {
-      cellX: Math.floor(centre.x),
-      cellY: Math.floor(centre.y),
+      cellX: Math.floor(x[row]),
+      cellY: Math.floor(y[row]),
       owner: neutralToSlot(ownerFromWire(owner[row])),
       ...markerSpan(shape),
     };

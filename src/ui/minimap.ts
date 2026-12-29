@@ -121,9 +121,7 @@ function putMarker(
 ): void {
   const spanW = entity.spanW ?? 1;
   const spanH = entity.spanH ?? 1;
-  const centre = worldToMinimap(entityCell(entity), input.map, input.size);
-  const left = centre.x - Math.floor((spanW - 1) / 2);
-  const top = centre.y - Math.floor((spanH - 1) / 2);
+  const { x: left, y: top } = worldToMinimap(entityCell(entity), input.map, input.size);
   const { width, height } = input.size;
   for (let y = Math.max(top, 0); y < Math.min(top + spanH, height); y++) {
     for (let x = Math.max(left, 0); x < Math.min(left + spanW, width); x++) {
