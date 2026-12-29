@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { rawGameContent } from "../../src/data/content";
+import { loadGameData } from "../../src/data/loader";
+import type { LoggedCommand } from "../../src/sim/commands";
+import { createDefLookup } from "../../src/sim/defs";
+import { hashWorld } from "../../src/sim/hash";
+import { HarvestState } from "../../src/sim/harvestState";
+import { Order } from "../../src/sim/orderState";
+import type { Sim } from "../../src/sim/tick";
+import { createSimFromLevel } from "../../src/worker/simFactory";
+import { expectGolden, probeHashes } from "../golden/golden";
+import { requireLevel, spawnShipped, withoutWyrms } from "../unit/support/shippedData";
+
+const data = loadGameData(rawGameContent);
+const defs = createDefLookup(data);
+const level = {
+  ...withoutWyrms(requireLevel(data, "level-01")),
+  startingUnits: { player: [], enemy: [] },
+};
+const TICKS = 160;
+const STOP_TICK = 20;
+const HOLD_TICK = 60;
+const RELEASE_TICK = 100;
+const HOME = { x: 16, y: 78 };
+
+function scenario(ids: readonly number[]): LoggedCommand[] {
+  const unitIds = [...ids];
+  return [
+    { tick: STOP_TICK, player: 0, command: { type: "stop", unitIds } },
+    { tick: HOLD_TICK, player: 0, command: { type: "holdPosition", unitIds } },
+    { tick: RELEASE_TICK, player: 0, command: { type: "harvest", unitIds, x: HOME.x, y: HOME.y } },
+  ];
+}
+
+function play(): { sim: Sim; ids: number[]; hashes: string[] } {
+  const sim = createSimFromLevel(
+    { type: "init", level: level.id, factions: ["meridian", "tessarine"], seed: 7 },
+    level,
+  );
+  const ids = [HOME, { x: HOME.x, y: HOME.y + 2 }].map((at) =>
+    spawnShipped(sim, defs, "harvester", { owner: 0, ...at }),
+  );
+  const commands = scenario(ids);
+  const hashes: string[] = [];
+  for (let tick = 0; tick < TICKS; tick++) {
+    for (const entry of commands.filter((candidate) => candidate.tick === tick)) {
+      sim.submit(entry.command, entry.player);
+    }
+    sim.step();
+    hashes.push(hashWorld(sim.world));
+  }
+  return { sim, ids, hashes };
+}
+
+describe("a held harvester through stop, holdPosition and release", () => {
+  const first = play();
+
+  it("is held until the harvest order and works after it", () => {
+    const { sim, ids } = first;
+    expect(ids.map((id) => sim.world.store.state[id])).not.toContain(HarvestState.Idle);
+    expect(ids.map((id) => sim.world.store.order[id])).not.toContain(Order.Hold);
+  });
+
+  it("replays to identical per-tick hashes", () => {
+    expect(play().hashes).toEqual(first.hashes);
+  });
+
+  it("matches the pinned golden hashes", () => {
+    const probes = [STOP_TICK + 1, HOLD_TICK + 1, RELEASE_TICK - 1, TICKS - 1];
+    expectGolden("held-harvester.replay", probeHashes(first.hashes, probes));
+  });
+});

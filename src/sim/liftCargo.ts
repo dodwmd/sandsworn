@@ -18,7 +18,7 @@ export function holdCargo(world: World, lifter: number): void {
   for (const id of cargoOf(world, lifter)) {
     store.x[id] = store.x[lifter];
     store.y[id] = store.y[lifter];
-    store.order[id] = Order.Idle;
+    if (store.order[id] !== Order.Hold) store.order[id] = Order.Idle;
     store.stepping[id] = Stepping.Idle;
     paths.clear(id);
   }
