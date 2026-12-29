@@ -85,9 +85,15 @@ export function groundTargetAt(level: LevelTerrain, cell: Cell): ClickTarget {
   return { kind: glint ? "glint" : "ground", x: cell.x, y: cell.y };
 }
 
-export interface Viewport {
-  readonly width: number;
-  readonly height: number;
+export interface ScreenBounds {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+export interface Viewport extends ScreenBounds {
+  readonly covered?: ScreenBounds;
 }
 
 export function ownUnitIds(view: PickingView, player: number): number[] {
@@ -97,8 +103,14 @@ export function ownUnitIds(view: PickingView, player: number): number[] {
     .map((row) => id[row]);
 }
 
+const within = (point: ScreenPoint, bounds: ScreenBounds): boolean =>
+  point.sx >= bounds.left &&
+  point.sx <= bounds.right &&
+  point.sy >= bounds.top &&
+  point.sy <= bounds.bottom;
+
 const onScreen = (point: ScreenPoint, viewport: Viewport): boolean =>
-  point.sx >= 0 && point.sy >= 0 && point.sx <= viewport.width && point.sy <= viewport.height;
+  within(point, viewport) && !(viewport.covered && within(point, viewport.covered));
 
 export function sameTypeOnScreen(
   view: PickingView,
@@ -126,4 +138,12 @@ export function unitCell(view: PickingView, id: number): Cell | undefined {
     x: Math.floor(view.snapshot.entities.x[row]),
     y: Math.floor(view.snapshot.entities.y[row]),
   };
+}
+
+export function groupCentre(view: PickingView, ids: readonly number[]): Cell | undefined {
+  const cells = ids.flatMap((id) => unitCell(view, id) ?? []);
+  if (cells.length === 0) return undefined;
+  const mean = (axis: "x" | "y"): number =>
+    Math.floor(cells.reduce((sum, cell) => sum + cell[axis], 0) / cells.length);
+  return { x: mean("x"), y: mean("y") };
 }

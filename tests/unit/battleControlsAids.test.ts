@@ -122,4 +122,48 @@ describe("selection aids mounted by the host", () => {
     press("KeyX");
     expect(stoppedUnits()).toEqual([[1]]);
   });
+
+  it("leaves out units that are under the side panel", () => {
+    deliver(2, [...START, unit(4, 52.5, 48.5)]);
+    const [px, py] = pixelOf(52.5, 48.5);
+    const panel = document.body.querySelector(".ui-side");
+    if (!panel) throw new Error("no side panel mounted");
+    panel.getBoundingClientRect = () =>
+      ({
+        left: px + CANVAS_LEFT - 8,
+        right: px + CANVAS_LEFT + 8,
+        top: py + CANVAS_TOP - 8,
+        bottom: py + CANVAS_TOP + 8,
+        width: 16,
+        height: 16,
+      }) as DOMRect;
+    click(48.5, 48.5, 1);
+    click(48.5, 48.5, 2);
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([[1, 2]]);
+  });
+
+  it("a group does not take back an id that an enemy unit now holds", () => {
+    click(48.5, 48.5, 1);
+    press("Digit3", { ctrlKey: true });
+    deliver(2, [START[1], START[2]]);
+    deliver(3, [{ ...unit(1, 48.5, 48.5), owner: ENEMY }, START[1], START[2]]);
+    click(50.5, 48.5, 1);
+    press("Digit3", { shiftKey: true });
+    press("KeyX");
+    expect(stoppedUnits()).toEqual([[2]]);
+  });
+
+  it("tapping a group twice centres the camera between its units", () => {
+    const camera = harness.engine.scenes[0].activeCamera as unknown as { target: { x: number } };
+    click(48.5, 48.5, 1);
+    click(48.5, 48.5, 2);
+    press("Digit3", { ctrlKey: true });
+    camera.target.x = 10;
+    press("Digit3", { shiftKey: true });
+    press("Digit3", { shiftKey: true });
+    harness.frame();
+    expect(camera.target.x).toBeGreaterThan(49);
+    expect(camera.target.x).toBeLessThan(50.5);
+  });
 });

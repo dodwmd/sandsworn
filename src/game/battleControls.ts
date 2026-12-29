@@ -13,14 +13,16 @@ import { mountHelpOverlay } from "../ui/helpOverlay";
 import type { PlacementMode } from "../ui/placement";
 import {
   groundTargetAt,
+  groupCentre,
   ownUnitIds,
   sameTypeOnScreen,
-  unitCell,
   selectedUnitById,
   structureTargetAt,
   targetNear,
   unitScreenPoints,
   type PickingView,
+  type ScreenBounds,
+  type Viewport,
 } from "./battlePicking";
 import { mountBattleMinimap } from "./battleMinimap";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
@@ -100,20 +102,32 @@ function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispos
   };
 }
 
+function visibleArea(deps: ControlsDeps): Viewport {
+  const canvas = deps.canvas.getBoundingClientRect();
+  const panel = deps.root.querySelector(".ui-side")?.getBoundingClientRect();
+  const covered = panel && panel.width > 0 ? boundsOf(panel, canvas) : undefined;
+  return { left: 0, top: 0, right: canvas.width, bottom: canvas.height, covered };
+}
+
+function boundsOf(box: DOMRect, origin: DOMRect): ScreenBounds {
+  return {
+    left: box.left - origin.left,
+    top: box.top - origin.top,
+    right: box.right - origin.left,
+    bottom: box.bottom - origin.top,
+  };
+}
+
 function selectionAids(deps: ControlsDeps, lastBuilt: LastBuilt): SelectionAids {
   return {
     sameType(id) {
       const view = viewOf(deps);
-      const viewport = {
-        width: deps.engine.getRenderWidth(),
-        height: deps.engine.getRenderHeight(),
-      };
-      return view ? sameTypeOnScreen(view, id, viewport, LOCAL_PLAYER) : [];
+      return view ? sameTypeOnScreen(view, id, visibleArea(deps), LOCAL_PLAYER) : [];
     },
     lastBuilt: () => lastBuilt.latest(),
     focus(ids) {
       const view = viewOf(deps);
-      const cell = view && ids.length > 0 ? unitCell(view, ids[0]) : undefined;
+      const cell = view && groupCentre(view, ids);
       if (cell) centerCamera(deps.game.rts, cell);
     },
   };
@@ -151,7 +165,11 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       const snapshot = deps.latest();
       if (snapshot) minimap.update(snapshot);
       const view = viewOf(deps);
-      if (view) lastBuilt.observe(ownUnitIds(view, LOCAL_PLAYER));
+      const own = view ? ownUnitIds(view, LOCAL_PLAYER) : undefined;
+      if (own) {
+        lastBuilt.observe(own);
+        input.observe(own);
+      }
       placement.control.step();
     },
     dispose() {

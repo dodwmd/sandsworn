@@ -11,6 +11,7 @@ export function createLastBuilt(): LastBuilt {
       const arrived = known ? ids.filter((id) => !known?.has(id)) : [];
       known = new Set(ids);
       if (arrived.length > 0) newest = Math.max(...arrived);
+      else if (newest !== undefined && !known.has(newest)) newest = undefined;
     },
     latest: () => newest,
   };

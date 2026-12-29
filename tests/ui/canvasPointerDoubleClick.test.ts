@@ -38,6 +38,11 @@ describe("double click", () => {
     expect(doubleClick).toHaveBeenCalledWith({ sx: 100, sy: 80 }, { shift: false, ctrl: false });
   });
 
+  it("does not report a third click of a triple click", () => {
+    clickAt(100, 80, 3);
+    expect(doubleClick).not.toHaveBeenCalled();
+  });
+
   it("does not report a single click or a double press that turned into a drag", () => {
     clickAt(100, 80, 1);
     clickAt(100, 80, 2, [160, 140]);

@@ -16,11 +16,16 @@ export interface SelectionAccess {
   replace(ids: readonly number[]): void;
 }
 
+export interface BoundAids {
+  retain(ownUnitIds: readonly number[]): void;
+  dispose: Dispose;
+}
+
 export function bindSelectionAids(
   aids: SelectionAids,
   selection: SelectionAccess,
   target: Window,
-): Dispose {
+): BoundAids {
   const groups = createControlGroups();
   const pick = (ids: readonly number[], centre: boolean): void => {
     const living = selection.alive(ids);
@@ -41,8 +46,13 @@ export function bindSelectionAids(
     if (id !== undefined) pick([id], true);
   };
   const stopKeys = bindHotkeys(target, new Map([[LAST_BUILT_KEY, lastBuilt]]));
-  return () => {
-    stopGroups();
-    stopKeys();
+  return {
+    retain: (ids) => {
+      groups.retain(ids);
+    },
+    dispose() {
+      stopGroups();
+      stopKeys();
+    },
   };
 }

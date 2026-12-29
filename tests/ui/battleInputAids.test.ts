@@ -153,3 +153,77 @@ describe("select last built", () => {
     expect(focus).not.toHaveBeenCalled();
   });
 });
+
+describe("ids the sim reuses", () => {
+  function assignThree(): void {
+    click(130, 80);
+    press("Digit1", { ctrlKey: true });
+    click(300, 40);
+  }
+
+  it("does not recall a new own unit that took a dead member's id", () => {
+    assignThree();
+    input.observe([7, 12]);
+    input.observe([3, 7, 12]);
+    press("Digit1", { shiftKey: true });
+    expect(input.selection()).toEqual([12]);
+  });
+
+  it("does not recall an enemy unit that took a dead member's id", () => {
+    assignThree();
+    input.observe([7, 12]);
+    alive.set(3, unit(3, ENEMY));
+    input.observe([7, 12]);
+    press("Digit1", { shiftKey: true });
+    expect(input.selection()).toEqual([12]);
+  });
+
+  it("never recalls or centres on an enemy that holds a member's id, even before a snapshot says so", () => {
+    assignThree();
+    alive.set(3, unit(3, ENEMY));
+    press("Digit1", { shiftKey: true });
+    press("Digit1", { shiftKey: true });
+    expect(input.selection()).toEqual([12]);
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it("does not select an enemy that took the last built unit's id", () => {
+    lastBuilt = 12;
+    alive.set(12, unit(12, ENEMY));
+    press(LAST_BUILT_KEY);
+    expect(input.selection()).toEqual([]);
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it("keeps members that are still present", () => {
+    assignThree();
+    input.observe([3, 7, 12]);
+    press("Digit1", { shiftKey: true });
+    expect(input.selection()).toEqual([3]);
+  });
+});
+
+describe("assigning an empty selection", () => {
+  it("leaves the group as it was", () => {
+    click(130, 80);
+    press("Digit1", { ctrlKey: true });
+    click(500, 500);
+    press("Digit1", { ctrlKey: true });
+    press("Digit1", { shiftKey: true });
+    expect(input.selection()).toEqual([3]);
+  });
+});
+
+describe("disposing", () => {
+  it("stops the group keys and the last built key", () => {
+    click(130, 80);
+    press("Digit1", { ctrlKey: true });
+    click(300, 40);
+    lastBuilt = 3;
+    input.dispose();
+    press("Digit1", { shiftKey: true });
+    press(LAST_BUILT_KEY);
+    expect(focus).not.toHaveBeenCalled();
+    expect(input.selection()).toEqual([12]);
+  });
+});

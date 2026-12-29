@@ -13,7 +13,7 @@ import type { Dispose } from "./dom";
 import { bindHotkeys } from "./hotkeys";
 import { routePlacement, type PlacementPorts } from "./placementInput";
 import { applyPick, type PickModifiers } from "./selection";
-import { bindSelectionAids, type SelectionAids } from "./selectionAids";
+import { bindSelectionAids, type BoundAids, type SelectionAids } from "./selectionAids";
 import { createSelectionBox } from "./selectionBox";
 
 export interface BattleInputPorts {
@@ -31,6 +31,7 @@ export interface BattleInputPorts {
 
 export interface BattleInput {
   selection(): readonly number[];
+  observe(ownUnitIds: readonly number[]): void;
   dispose: Dispose;
 }
 
@@ -44,14 +45,17 @@ interface SelectionCell {
   set(ids: readonly number[]): void;
 }
 
-function bindAids(ports: BattleInputPorts, cell: SelectionCell): Dispose | undefined {
+function bindAids(ports: BattleInputPorts, cell: SelectionCell): BoundAids | undefined {
   return (
     ports.aids &&
     bindSelectionAids(
       ports.aids,
       {
         current: () => cell.get(),
-        alive: (ids) => resolveSelection(ids, (id) => ports.lookup(id)).map((unit) => unit.id),
+        alive: (ids) =>
+          resolveSelection(ids, (id) => ports.lookup(id))
+            .filter((unit) => unit.owner === ports.player)
+            .map((unit) => unit.id),
         replace: (ids) => {
           cell.set(ids);
         },
@@ -130,8 +134,9 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
   });
   return {
     selection: () => selected,
+    observe: (ids) => stopAids?.retain(ids),
     dispose() {
-      stopAids?.();
+      stopAids?.dispose();
       stopPointer();
       stopHotkeys();
       box.dispose();

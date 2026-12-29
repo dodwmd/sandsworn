@@ -40,6 +40,22 @@ describe("group keys", () => {
     expect(recall).toHaveBeenLastCalledWith(2, true);
   });
 
+  it("flags a second recall exactly 400 ms after the first, not 401", () => {
+    press("Digit2", { shiftKey: true });
+    clock += 400;
+    press("Digit2", { shiftKey: true });
+    expect(recall).toHaveBeenLastCalledWith(2, true);
+    clock += 401;
+    press("Digit2", { shiftKey: true });
+    expect(recall).toHaveBeenLastCalledWith(2, false);
+  });
+
+  it("treats Ctrl and Shift held together as neither assign nor recall", () => {
+    press("Digit3", { ctrlKey: true, shiftKey: true });
+    expect(assign).not.toHaveBeenCalled();
+    expect(recall).not.toHaveBeenCalled();
+  });
+
   it("does not flag a slow second recall or a different slot", () => {
     press("Digit2", { shiftKey: true });
     clock += 900;

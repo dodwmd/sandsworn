@@ -29,6 +29,12 @@ const RECORD_POSTS = `(() => {
       window.__posted.push(message);
       return original(message, ...rest);
     };
+    worker.addEventListener("message", (event) => {
+      const data = event.data;
+      if (data?.type !== "snapshot") return;
+      const { id, def, owner } = data.entities;
+      window.__latest = { id: Array.from(id), def: Array.from(def), owner: Array.from(owner) };
+    });
   }
 })()`;
 
@@ -152,14 +158,30 @@ async function centreProblems(page: Cdp): Promise<string[]> {
   return (await frameHash(page)) === away ? ["tapping Shift+2 twice did not centre the view"] : [];
 }
 
-async function doubleClickProblems(page: Cdp, everyone: number[]): Promise<string[]> {
+interface Roster {
+  id: number[];
+  def: number[];
+  owner: number[];
+}
+
+const defOf = (roster: Roster, id: number): number | undefined => roster.def[roster.id.indexOf(id)];
+
+async function doubleClickProblems(page: Cdp): Promise<string[]> {
+  const roster = await evaluate<Roster>(page, "window.__latest");
   const found = await findUnit(page);
-  if (!found) return ["no single unit could be clicked near the centre of the view"];
+  if (!roster || !found) return ["no single unit could be clicked near the centre of the view"];
   await click(page, found.at, 2);
-  const similar = await selectionNow(page);
-  const inside = similar?.every((id) => everyone.includes(id)) === true;
-  const keepsClicked = similar?.includes(found.ids[0]) === true;
-  return inside && keepsClicked ? [] : ["double click lost the clicked unit or took a foreign one"];
+  const similar = (await selectionNow(page)) ?? [];
+  const wanted = defOf(roster, found.ids[0]);
+  const foreign = similar.filter(
+    (id) => defOf(roster, id) !== wanted || roster.owner[roster.id.indexOf(id)] !== 0,
+  );
+  if (similar.length <= found.ids.length)
+    return ["double click did not select more than the single click"];
+  if (!similar.includes(found.ids[0])) return ["double click lost the clicked unit"];
+  return foreign.length > 0
+    ? [`double click took units of another type: ${foreign.join(",")}`]
+    : [];
 }
 
 async function lastBuiltProblems(page: Cdp): Promise<string[]> {
@@ -177,15 +199,16 @@ async function lastBuiltProblems(page: Cdp): Promise<string[]> {
 }
 
 export async function groupsProblems(page: Cdp): Promise<string[]> {
-  await pauseSim(page);
   await page.send("Runtime.evaluate", { expression: RECORD_POSTS });
+  await sleep(SETTLE_MS);
+  await pauseSim(page);
   await boxSelect(page);
   const everyone = await selectionNow(page);
   if (!everyone || everyone.length === 0) return ["box select found no own unit to control"];
   return [
     ...(await groupProblems(page, everyone)),
     ...(await centreProblems(page)),
-    ...(await doubleClickProblems(page, everyone)),
+    ...(await doubleClickProblems(page)),
     ...(await lastBuiltProblems(page)),
   ];
 }

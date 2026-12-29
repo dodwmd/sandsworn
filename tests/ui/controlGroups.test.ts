@@ -16,13 +16,22 @@ describe("control groups", () => {
     expect(groups.recall(3)).toEqual([]);
   });
 
-  it("replaces a slot and clears it when assigned an empty selection", () => {
+  it("replaces a slot but keeps it when assigned an empty selection", () => {
     const groups = createControlGroups();
     groups.assign(1, [2]);
     groups.assign(1, [5]);
     expect(groups.recall(1)).toEqual([5]);
     groups.assign(1, []);
-    expect(groups.recall(1)).toEqual([]);
+    expect(groups.recall(1)).toEqual([5]);
+  });
+
+  it("forgets members that are no longer present, in every slot", () => {
+    const groups = createControlGroups();
+    groups.assign(1, [2, 3]);
+    groups.assign(2, [3, 4]);
+    groups.retain([2, 4]);
+    expect(groups.recall(1)).toEqual([2]);
+    expect(groups.recall(2)).toEqual([4]);
   });
 
   it("is not changed by later edits to the assigned array", () => {
