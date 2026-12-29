@@ -39,6 +39,8 @@ function snapshotOf(
       order: new Uint8Array(count),
       state: new Uint8Array(count),
       cargo: new Int32Array(count),
+      rallyX: new Int16Array(count),
+      rallyY: new Int16Array(count),
     },
     events: [],
     vis: new Uint8Array(0),

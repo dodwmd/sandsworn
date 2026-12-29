@@ -1,16 +1,16 @@
 import { boxSelect, type ScreenPoint } from "../render/picking";
-import { DISMISS_KEY, STOP_KEY } from "./bindings";
+import { DISMISS_KEY } from "./bindings";
 import { bindCanvasPointer, type PixelPoint, type PointerHandlers } from "./canvasPointer";
 import {
   contextOrder,
   resolveSelection,
-  stopOrder,
   type ClickTarget,
   type SelectedUnit,
   type UnitCommand,
 } from "./commands";
 import type { Dispose } from "./dom";
 import { bindHotkeys } from "./hotkeys";
+import { bindOrderKeys } from "./orderKeys";
 import { routePlacement, type PlacementPorts } from "./placementInput";
 import { applyPick } from "./selection";
 import { createSelectionBox } from "./selectionBox";
@@ -67,19 +67,21 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
       if (target) send(contextOrder(liveSelection(), target, ports.player));
     },
   };
+  const orderKeys = bindOrderKeys({
+    canvas: ports.canvas,
+    player: ports.player,
+    liveSelection,
+    targetAt: (point) => ports.targetAt(point),
+    send,
+    placementActive: () => ports.placement?.active() === true,
+  });
   const stopPointer = bindCanvasPointer(
     ports.canvas,
-    ports.placement ? routePlacement(pointer, ports.placement) : pointer,
+    orderKeys.route(ports.placement ? routePlacement(pointer, ports.placement) : pointer),
   );
   const stopHotkeys = bindHotkeys(
     window,
     new Map([
-      [
-        STOP_KEY,
-        () => {
-          send(stopOrder(liveSelection(), ports.player));
-        },
-      ],
       [
         DISMISS_KEY,
         () => {
@@ -92,6 +94,7 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
     selection: () => store.current,
     dispose() {
       stopPointer();
+      orderKeys.dispose();
       stopHotkeys();
       box.dispose();
     },

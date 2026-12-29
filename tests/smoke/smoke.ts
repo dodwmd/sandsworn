@@ -5,10 +5,12 @@ import { runCapturingFailure, saveScreenshot, type PageHolder } from "./failureS
 import { economyProblems } from "./economy.ts";
 import { helpProblems } from "./help.ts";
 import { hudProblems } from "./hud.ts";
+import { orderKeyProblems } from "./orderKeys.ts";
 import { outcomeProblems } from "./outcome.ts";
 import { layoutProblems } from "./layout.ts";
 import { placementProblems } from "./placement.ts";
 import { cameraProblems } from "./input.ts";
+import { rallyProblemsOf } from "./rally.ts";
 import { selectionProblems } from "./selection.ts";
 import { slabProblems } from "./slabs.ts";
 import { serve } from "./staticServer.ts";
@@ -140,6 +142,8 @@ async function inspect(holder: PageHolder, url: string): Promise<string[]> {
     );
     problems.push(...(await placementProblems(page)));
     problems.push(...(await selectionProblems(page)));
+    problems.push(...(await orderKeyProblems(page)));
+    problems.push(...(await rallyProblemsOf(page)));
     problems.push(...(await slabProblems(page)));
     problems.push(...(await cameraProblems(page)));
     problems.push(...(await layoutProblems(page)));
@@ -182,6 +186,6 @@ if (interruptedWith === undefined) {
     process.exit(1);
   }
   process.stdout.write(
-    "smoke passed: title -> house -> briefing -> battle rendered, the starting harvesters delivered glint with no orders and the HUD supplies rose, the canvas was drawn, pan key, wheel zoom, drag box and minimap click moved the view, the HUD panel read its starting glint and kept every cancel button clickable beside the production menu, a Power Plant was built from the structure list and placed with a click on the ghost, concrete slabs were laid from the structure list beside the base and a second Power Plant was placed on a block of the new slabs, H opened the how-to-play overlay, a real box select drew selection rings and the selection panel, a real right click on glint put a harvest order for exactly the selected harvesters on a glint cell onto the worker wire, a real right click on the refinery put returnCargo for exactly those harvesters there, a right click and X raised no error screen, and a defeat snapshot from the sim worker showed the Defeat screen with Retry and Quit to title\n",
+    "smoke passed: title -> house -> briefing -> battle rendered, the starting harvesters delivered glint with no orders and the HUD supplies rose, the canvas was drawn, pan key, wheel zoom, drag box and minimap click moved the view, the HUD panel read its starting glint and kept every cancel button clickable beside the production menu, a Power Plant was built from the structure list and placed with a click on the ghost, concrete slabs were laid from the structure list beside the base and a second Power Plant was placed on a block of the new slabs, F1 opened the how-to-play overlay, a real box select drew selection rings and the selection panel, a real right click on glint put a harvest order for exactly the selected harvesters on a glint cell onto the worker wire, a real right click on the refinery put returnCargo for exactly those harvesters there, real H held the selected units, a held harvester was found with the period key and its panel read Holding position, F then a left click sent attackMove for those units once, the snapshot carried one rally value per entity and no phantom rally point, a right click and X raised no error screen, and a defeat snapshot from the sim worker showed the Defeat screen with Retry and Quit to title\n",
   );
 }

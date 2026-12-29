@@ -164,6 +164,6 @@ describe("snapshot hud", () => {
     host.handle({ type: "init", level: "x", factions: ["red", "blue"], seed: 1 });
     host.tick();
     expect(port.snapshots()[0]?.hud.supplies).toBe(1000);
-    expect(port.posted[0]?.transfer).toHaveLength(11);
+    expect(port.posted[0]?.transfer).toHaveLength(13);
   });
 });

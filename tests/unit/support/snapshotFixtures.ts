@@ -34,6 +34,8 @@ export function snapshotOfRows(tick: number, rows: readonly Row[]): SnapshotMess
       order: Uint8Array.from(rows, (r) => r.order ?? 0),
       state: new Uint8Array(count),
       cargo: new Int32Array(count),
+      rallyX: new Int16Array(count),
+      rallyY: new Int16Array(count),
     },
     events: [],
     vis: new Uint8Array(0),

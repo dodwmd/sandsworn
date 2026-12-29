@@ -1,5 +1,6 @@
 import type { SnapshotMessage } from "../game/protocol";
 import { buildHud } from "./hudRecord";
+import { rallyColumns } from "./rallyColumns";
 import { eventsForPlayer, type PlayerEvent } from "../sim/eventRelevance";
 import { ONE } from "../sim/fixed";
 import type { PlayerView, Sim } from "../sim/tick";
@@ -79,6 +80,7 @@ export function buildSnapshot(
     order: gatherOwn(new Uint8Array(count), store.order, rows, isOwn),
     state: gatherOwn(new Uint8Array(count), store.state, rows, isOwn),
     cargo: gatherOwn(new Int32Array(count), store.cargo, rows, isOwn),
+    ...rallyColumns(sim.world, rows, isOwn),
   };
   const vis = view?.vis ?? new Uint8Array(0);
   const columns = [...Object.values(entities), vis];

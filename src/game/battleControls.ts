@@ -20,6 +20,7 @@ import {
   type PickingView,
 } from "./battlePicking";
 import { mountBattleMinimap } from "./battleMinimap";
+import { bindIdleHarvesterKey } from "./idleHarvesterKey";
 import type { FrameView } from "./interp";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { LevelTerrain } from "./levelTerrain";
@@ -28,6 +29,8 @@ import { createPlacementControl, type PlacementControl } from "./placementContro
 import type { GameCommand, SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
 import type { UnitDefLookup } from "./unitDefLookup";
+
+const HALF_CELL = 0.5;
 
 interface CommandSink {
   submit(commands: readonly GameCommand[]): void;
@@ -130,6 +133,14 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       feedback.ordered(command);
     },
   });
+  const stopIdleKey = bindIdleHarvesterKey({
+    selection: deps.selection,
+    unitDefOf: deps.unitDefOf,
+    latest: () => deps.latest(),
+    centre: (position) => {
+      centerCamera(deps.game.rts, { x: position.x - HALF_CELL, y: position.y - HALF_CELL });
+    },
+  });
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   return {
     step(deltaSeconds) {
@@ -140,6 +151,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
     },
     dispose() {
       stopHelp();
+      stopIdleKey();
       input.dispose();
       feedback.dispose();
       placement.dispose();

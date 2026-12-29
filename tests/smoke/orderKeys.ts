@@ -1,0 +1,106 @@
+import { writeFileSync } from "node:fs";
+import type { Cdp } from "./cdp.ts";
+import { commandAfter, recordWire, sameIds, sentCommands, type Command } from "./commandWire.ts";
+import { evaluate, sleep } from "./page.ts";
+import { click, drag, type Point } from "./screenScan.ts";
+
+const FROM = { x: 0.03, y: 0.08 };
+const TO = { x: 0.78, y: 0.72 };
+const EMPTY_GROUND = { x: 0.78, y: 0.75 };
+const WIRE_WAIT_MS = 3000;
+const SETTLE_MS = 400;
+const READ_PANEL = `(() => {
+  const panel = document.querySelector("#ui .ui-selection");
+  return panel && !panel.hidden ? panel.textContent : null;
+})()`;
+
+const KEYS = {
+  hold: { code: "KeyH", key: "h", windowsVirtualKeyCode: 72 },
+  attackMove: { code: "KeyF", key: "f", windowsVirtualKeyCode: 70 },
+  idleHarvester: { code: "Period", key: ".", windowsVirtualKeyCode: 190 },
+} as const;
+
+async function press(page: Cdp, key: (typeof KEYS)[keyof typeof KEYS]): Promise<void> {
+  await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+  await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+}
+
+async function viewportPoint(page: Cdp, fraction: Point): Promise<Point> {
+  const size = (await evaluate(page, "[innerWidth, innerHeight]")) as [number, number];
+  return { x: Math.round(size[0] * fraction.x), y: Math.round(size[1] * fraction.y) };
+}
+
+async function clickGround(page: Cdp): Promise<void> {
+  await click(page, await viewportPoint(page, EMPTY_GROUND), "left");
+}
+
+async function selectEveryone(page: Cdp): Promise<void> {
+  await clickGround(page);
+  await drag(page, await viewportPoint(page, FROM), await viewportPoint(page, TO));
+  await sleep(SETTLE_MS);
+}
+
+async function panelText(page: Cdp): Promise<string | null> {
+  return (await evaluate(page, READ_PANEL)) as string | null;
+}
+
+async function saveShot(page: Cdp, path: string | undefined): Promise<void> {
+  if (!path) return;
+  const shot = await page.send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(path, Buffer.from(String(shot.data), "base64"));
+}
+
+async function holdProblems(page: Cdp): Promise<{ problems: string[]; held: number[] }> {
+  const seen = (await sentCommands(page)).length;
+  await press(page, KEYS.hold);
+  const order = await commandAfter(page, seen, "holdPosition", WIRE_WAIT_MS);
+  const held = order?.unitIds ?? [];
+  await sleep(SETTLE_MS);
+  const problems = held.length > 0 ? [] : ["H sent no holdPosition for the selected units"];
+  return { problems, held };
+}
+
+function attackMoveWire(order: Command | undefined, held: number[]): string[] {
+  if (!order) return ["F then a left click sent no attackMove"];
+  const cellOk = Number.isInteger(order.x) && Number.isInteger(order.y);
+  const same = sameIds(order.unitIds ?? [], held);
+  return cellOk && same ? [] : ["the attackMove did not name the selected units and a map cell"];
+}
+
+async function attackMoveProblems(page: Cdp, held: number[]): Promise<string[]> {
+  const seen = (await sentCommands(page)).length;
+  await press(page, KEYS.attackMove);
+  const armedCursor = await evaluate(page, 'document.querySelector("canvas")?.style.cursor');
+  await clickGround(page);
+  const problems = attackMoveWire(await commandAfter(page, seen, "attackMove", WIRE_WAIT_MS), held);
+  if (armedCursor !== "crosshair") problems.push("F did not show the attack-move crosshair");
+  const after = (await sentCommands(page)).length;
+  await clickGround(page);
+  await sleep(SETTLE_MS);
+  if ((await sentCommands(page)).length !== after || (await panelText(page)) !== null)
+    problems.push("attack-move stayed armed after one click");
+  return problems;
+}
+
+async function idleKeyProblems(page: Cdp): Promise<string[]> {
+  await clickGround(page);
+  await press(page, KEYS.idleHarvester);
+  await sleep(SETTLE_MS);
+  const panel = await panelText(page);
+  await saveShot(page, process.env.SMOKE_ORDER_KEYS_SCREENSHOT);
+  if (panel === null || !/harvester/i.test(panel))
+    return [`the idle harvester key selected "${String(panel)}", not a harvester`];
+  return panel.includes("Holding position")
+    ? []
+    : [`a held harvester's panel did not say it holds position: "${panel}"`];
+}
+
+export async function orderKeyProblems(page: Cdp): Promise<string[]> {
+  await recordWire(page);
+  await selectEveryone(page);
+  const hold = await holdProblems(page);
+  const idle = await idleKeyProblems(page);
+  await selectEveryone(page);
+  const attack = await attackMoveProblems(page, hold.held);
+  return [...hold.problems, ...idle, ...attack];
+}
