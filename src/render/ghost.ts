@@ -68,7 +68,7 @@ export function ghostOf(
       cells.push({ x: column, y: row, valid });
     }
   }
-  return { cells, reason: cells.every((cell) => cell.valid) ? undefined : judgement.reason };
+  return { cells, reason: judgement.reason };
 }
 
 export function ghostIsValid(cells: readonly GhostCell[]): boolean {

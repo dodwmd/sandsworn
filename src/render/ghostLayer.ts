@@ -20,6 +20,7 @@ const INITIAL_CAPACITY = 16;
 const LIFT = 0.04;
 const ALPHA = 0.5;
 const DEPTH_BIAS = -2;
+const OVERLAY_GROUP = 1;
 const VALID_COLOUR = new Color4(0.2, 0.9, 0.3, ALPHA);
 const INVALID_COLOUR = new Color4(0.95, 0.2, 0.2, ALPHA);
 
@@ -71,6 +72,7 @@ function createBatch(scene: Scene, name: string, colour: Color4): CellBatch {
   quadGeometry().applyToMesh(mesh);
   applyMaterial(mesh, colour);
   mesh.isPickable = false;
+  mesh.renderingGroupId = OVERLAY_GROUP;
   mesh.isVisible = false;
   const batch = { mesh, matrices: new Float32Array(INITIAL_CAPACITY * MATRIX_STRIDE) };
   mesh.thinInstanceSetBuffer("matrix", batch.matrices, MATRIX_STRIDE, false);

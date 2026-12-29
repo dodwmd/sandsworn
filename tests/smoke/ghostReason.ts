@@ -57,7 +57,8 @@ async function reasonsSeen(page: Cdp): Promise<Set<string>> {
 
 export async function ghostReasonProblems(page: Cdp): Promise<string[]> {
   if (!(await pressButton(page, PLANT_LABEL))) return ["the Power Plant cannot be queued"];
-  if (!(await waitForReady(page))) return ["the Power Plant for the ghost reason never became ready"];
+  if (!(await waitForReady(page)))
+    return ["the Power Plant for the ghost reason never became ready"];
   await pressButton(page, PLANT_LABEL);
   const seen = await reasonsSeen(page);
   await escape(page);

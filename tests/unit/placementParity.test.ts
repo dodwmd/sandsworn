@@ -6,6 +6,8 @@ import type { InitMessage } from "../../src/game/protocol";
 import { createUnitDefLookup } from "../../src/game/unitDefLookup";
 import { ghostOf, type PlacementArea } from "../../src/render/ghost";
 import { createDefLookup } from "../../src/sim/defs";
+import { judgePlacement } from "../../src/sim/placementJudge";
+import { placementBoardOf } from "../../src/sim/sceneBoard";
 import type { Sim } from "../../src/sim/tick";
 import { buildSnapshot } from "../../src/worker/snapshotMessage";
 import { createSimFromLevel } from "../../src/worker/simFactory";
@@ -111,6 +113,21 @@ function simRejection(sim: Sim, at: Site["at"]): string | undefined {
     .flatMap((event) => (event.type === "commandRejected" ? [event.reason] : []));
   return rejected.at(0);
 }
+
+describe("the shared judge", () => {
+  it("lists only on-map tiles as bad when the footprint hangs off the edge", () => {
+    const sim = newGame();
+    const { grid } = sim.world;
+    const board = placementBoardOf({ world: sim.world, defs });
+    const verdict = judgePlacement(board, {
+      defId: STRUCTURE,
+      owner: PLAYER,
+      origin: { x: grid.width - 1, y: grid.height - 1 },
+      size: SIZE,
+    });
+    expect(verdict.bad).toEqual([grid.idx(grid.width - 1, grid.height - 1)]);
+  });
+});
 
 describe("the placement ghost against the real sim", () => {
   it.each(SITES)("agrees with the sim: $name", ({ at, arrange, expectReason }) => {

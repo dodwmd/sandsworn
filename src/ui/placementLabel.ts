@@ -7,7 +7,8 @@ export interface PlacementLabel {
   dispose: Dispose;
 }
 
-const CURSOR_GAP = 16;
+const CURSOR_GAP = 10;
+const ROOM_ABOVE_PX = 40;
 
 function canvasOffset(host: HTMLElement, canvas: HTMLElement): { left: number; top: number } {
   const hostBounds = host.getBoundingClientRect();
@@ -24,8 +25,10 @@ export function createPlacementLabel(host: HTMLElement, canvas: HTMLElement): Pl
     show(text, { sx, sy }) {
       const offset = canvasOffset(host, canvas);
       label.textContent = text;
-      label.style.left = `${String(offset.left + sx + CURSOR_GAP)}px`;
-      label.style.top = `${String(offset.top + sy + CURSOR_GAP)}px`;
+      const above = sy >= ROOM_ABOVE_PX;
+      label.style.left = `${String(offset.left + sx)}px`;
+      label.style.top = `${String(offset.top + sy + (above ? -CURSOR_GAP : CURSOR_GAP * 2))}px`;
+      label.style.transform = above ? "translateY(-100%)" : "none";
       label.hidden = false;
     },
     hide() {

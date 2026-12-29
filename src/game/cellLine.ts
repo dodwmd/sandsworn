@@ -13,7 +13,7 @@ export function cellsAlong(from: GridCell, to: GridCell): GridCell[] {
   const done = { x: 0, y: 0 };
   const cells: GridCell[] = [];
   while (done.x < span.x || done.y < span.y) {
-    if (done.y >= span.y || (done.x < span.x && stepsAlongX(done, span))) done.x++;
+    if (stepsAlongX(done, span)) done.x++;
     else done.y++;
     cells.push({ x: from.x + sign.x * done.x, y: from.y + sign.y * done.y });
   }
