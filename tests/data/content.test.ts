@@ -191,6 +191,8 @@ describe("structures.json and units.json through loadGameData", () => {
       devourRange: 1500,
       roamRadius: 8000,
       devourCooldown: 100,
+      submergeTicks: 600,
+      respawnMinPlayerDistance: 24,
     });
   });
 

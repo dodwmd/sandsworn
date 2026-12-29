@@ -31,6 +31,8 @@ const wyrmUnit: UnitDef = {
     devourRange: 1500,
     roamRadius: 8000,
     devourCooldown: 100,
+    submergeTicks: 600,
+    respawnMinPlayerDistance: 24,
   },
   producedBy: [],
 };
@@ -49,24 +51,33 @@ describe("wyrm behavior", () => {
     expect(UnitDefSchema.parse(wyrmUnit)).toEqual(wyrmUnit);
   });
 
-  it("rejects a wyrm block without a devourCooldown", () => {
-    const wyrm: object = { ...wyrmUnit.wyrm };
-    Reflect.deleteProperty(wyrm, "devourCooldown");
-    expect(failingPaths({ ...wyrmUnit, wyrm })).toContain("wyrm.devourCooldown");
-  });
+  it.each(["devourCooldown", "submergeTicks", "respawnMinPlayerDistance"])(
+    "rejects a wyrm block without a %s",
+    (key) => {
+      const wyrm: object = { ...wyrmUnit.wyrm };
+      Reflect.deleteProperty(wyrm, key);
+      expect(failingPaths({ ...wyrmUnit, wyrm })).toContain(`wyrm.${key}`);
+    },
+  );
 
   it("rejects unknown keys in the block", () => {
     const wyrm = { ...wyrmUnit.wyrm, typo: 1 };
     expect(UnitDefSchema.safeParse({ ...wyrmUnit, wyrm }).success).toBe(false);
   });
 
-  it.each(["roamSpeed", "huntSpeed", "huntRange", "devourRange", "roamRadius", "devourCooldown"])(
-    "rejects a float %s",
-    (key) => {
-      const wyrm = { ...wyrmUnit.wyrm, [key]: 1500.5 };
-      expect(failingPaths({ ...wyrmUnit, wyrm })).toContain(`wyrm.${key}`);
-    },
-  );
+  it.each([
+    "roamSpeed",
+    "huntSpeed",
+    "huntRange",
+    "devourRange",
+    "roamRadius",
+    "devourCooldown",
+    "submergeTicks",
+    "respawnMinPlayerDistance",
+  ])("rejects a float %s", (key) => {
+    const wyrm = { ...wyrmUnit.wyrm, [key]: 1500.5 };
+    expect(failingPaths({ ...wyrmUnit, wyrm })).toContain(`wyrm.${key}`);
+  });
 
   const rejectedBounds: [string, UnitDef][] = [
     ["roamSpeed 0", withWyrm({ roamSpeed: 0 })],
@@ -82,6 +93,13 @@ describe("wyrm behavior", () => {
     ["roamRadius over the maximum", withWyrm({ roamRadius: 100_001 })],
     ["devourCooldown 0", withWyrm({ devourCooldown: 0 })],
     ["devourCooldown over the maximum", withWyrm({ devourCooldown: 12_001 })],
+    ["submergeTicks 0", withWyrm({ submergeTicks: 0 })],
+    ["submergeTicks over the maximum", withWyrm({ submergeTicks: 12_001 })],
+    ["negative respawnMinPlayerDistance", withWyrm({ respawnMinPlayerDistance: -1 })],
+    [
+      "respawnMinPlayerDistance over the largest map side",
+      withWyrm({ respawnMinPlayerDistance: 1025 }),
+    ],
   ];
 
   it.each(rejectedBounds)("rejects %s", (_name, def) => {
@@ -97,6 +115,8 @@ describe("wyrm behavior", () => {
         devourRange: 0,
         roamRadius: 1000,
         devourCooldown: 1,
+        submergeTicks: 1,
+        respawnMinPlayerDistance: 0,
       },
       {
         roamSpeed: 1000,
@@ -105,6 +125,8 @@ describe("wyrm behavior", () => {
         devourRange: 10_000,
         roamRadius: 100_000,
         devourCooldown: 12_000,
+        submergeTicks: 12_000,
+        respawnMinPlayerDistance: 1024,
       },
     ];
     for (const edge of edges) expect(UnitDefSchema.safeParse(withWyrm(edge)).success).toBe(true);
