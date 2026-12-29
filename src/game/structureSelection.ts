@@ -8,7 +8,7 @@ import type { ShapeResolver } from "./shapeResolver";
 import { livingOwnUnits } from "./selectionView";
 
 const PERCENT = 100;
-export const LAST_STRUCTURE_REASON = "Keep at least one structure";
+const LAST_STRUCTURE_REASON = "Keep at least one structure";
 
 function rowOfOwnStructure(snapshot: SnapshotMessage, id: number): number | undefined {
   const { entities } = snapshot;
