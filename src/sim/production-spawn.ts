@@ -3,13 +3,12 @@ import { fromInt, toInt } from "./fixed";
 import { entityFootprint } from "./footprints";
 import { findNearestFree } from "./nearestFree";
 import type { ProductionContext } from "./production-context";
+import { sendToRally } from "./production-rally";
 import type { Cell, QueueItem } from "./production-state";
 import { spawnEntity, type SimEvent } from "./world";
 
 function exitCell(ctx: ProductionContext, producerId: number): Cell {
-  const { store, grid, production } = ctx.world;
-  const rally = production.rally.get(producerId);
-  if (rally) return rally;
+  const { store, grid } = ctx.world;
   const { h: height } = entityFootprint(ctx.defs, store, producerId);
   const below = toInt(store.y[producerId]) + height;
   return { x: toInt(store.x[producerId]), y: Math.min(grid.height - 1, below) };
@@ -39,5 +38,6 @@ export function spawnUnit(
     y: fromInt(spot.y),
     hp: item.hp,
   });
+  sendToRally(ctx, item.producerId, id, occupied);
   return { type: "buildComplete", id };
 }

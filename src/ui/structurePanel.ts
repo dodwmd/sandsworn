@@ -7,6 +7,8 @@ export interface StructurePanelView {
   readonly queue: readonly string[];
   readonly refund: number;
   readonly sellBlocked?: string;
+  readonly canRally?: boolean;
+  readonly rally?: { readonly x: number; readonly y: number };
 }
 
 export interface StructurePanel {
@@ -14,10 +16,16 @@ export interface StructurePanel {
   dispose: Dispose;
 }
 
+function rallyLines(view: StructurePanelView): string[] {
+  if (view.canRally !== true) return [];
+  return [view.rally ? `Rally: ${String(view.rally.x)},${String(view.rally.y)}` : "No rally"];
+}
+
 export function structureLines(view: StructurePanelView): string[] {
   return [
     view.name,
     `Health ${String(view.hp)} / ${String(view.maxHp)}`,
+    ...rallyLines(view),
     ...view.queue.map((entry) => `Building: ${entry}`),
   ];
 }
@@ -33,14 +41,21 @@ function resizeRows(lines: HTMLElement, rows: HTMLParagraphElement[], size: numb
   while (rows.length > size) rows.pop()?.remove();
 }
 
-export function mountStructurePanel(root: HTMLElement, onSell: () => void): StructurePanel {
+export function mountStructurePanel(
+  root: HTMLElement,
+  onSell: () => void,
+  onClearRally: () => void,
+): StructurePanel {
   const panel = element("section", "ui-selection ui-structure");
   panel.setAttribute("aria-label", "Selected structure");
   panel.hidden = true;
   const lines = element("div", "ui-structure-lines");
   const lifetime = new AbortController();
   const sell = button("", onSell, lifetime.signal);
-  panel.append(lines, sell);
+  const clearRally = button("Clear rally", onClearRally, lifetime.signal);
+  clearRally.classList.add("ui-structure-rally-clear");
+  clearRally.hidden = true;
+  panel.append(lines, sell, clearRally);
   const rows: HTMLParagraphElement[] = [];
   root.append(panel);
   return {
@@ -52,6 +67,7 @@ export function mountStructurePanel(root: HTMLElement, onSell: () => void): Stru
       text.forEach((line, index) => {
         setText(rows[index], line);
       });
+      setHidden(clearRally, view.canRally !== true || view.rally === undefined);
       sell.disabled = view.sellBlocked !== undefined;
       setText(sell, view.sellBlocked ?? sellLabel(view.refund));
     },

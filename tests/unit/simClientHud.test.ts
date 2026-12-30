@@ -15,6 +15,7 @@ const hudOf = (supplies: number): HudRecord => ({
   powerProduced: 0,
   powerUsed: 0,
   queue: [],
+  rallies: [],
 });
 
 const withHud = (tick: number, supplies: number): ServerMessage => ({

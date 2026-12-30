@@ -98,11 +98,13 @@ describe("selecting your own structure", () => {
     expect(panel()?.hidden).toBe(true);
   });
 
-  it("does not turn right clicks or X into orders", () => {
+  it("turns a right click into a rally for it, never a unit order, and X into nothing", () => {
     selectOwnYard();
     mouse(battle.canvas, "contextmenu", pixelOf(30.5, 30.5), { button: 2 });
     press("KeyX");
-    expect(commandsPosted()).toEqual([]);
+    expect(commandsPosted()).toEqual([
+      { type: "commands", cmds: [{ type: "setRally", producerId: YARD_ID, x: 30, y: 30 }] },
+    ]);
     expect(panel()?.hidden).toBe(false);
   });
 

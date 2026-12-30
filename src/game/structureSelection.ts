@@ -4,7 +4,7 @@ import type { FrameArea } from "../render/structureFrame";
 import { percentText } from "../ui/percent";
 import type { SelectionStore } from "../ui/selectionStore";
 import type { StructurePanelView } from "../ui/structurePanel";
-import { ownerFromWire, type HudQueueEntry, type SnapshotMessage } from "./protocol";
+import { ownerFromWire, type HudQueueEntry, type HudRally, type SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
 
 const PERCENT = 100;
@@ -48,6 +48,14 @@ export function selectedFootprint(
   return footprint && { x: x[row], y: y[row], w: footprint.w, h: footprint.h };
 }
 
+export function selectedRally(
+  snapshot: SnapshotMessage,
+  selection: SelectionStore,
+): HudRally | undefined {
+  const id = selectedStructureId(snapshot, selection);
+  return snapshot.hud.rallies.find((entry) => entry.producer === id);
+}
+
 function queueLine(defs: DefLookup, entry: HudQueueEntry): string {
   const name = (defs.unitAt(entry.def) ?? defs.structureAt(entry.def))?.name ?? "Unknown";
   return entry.ready ? `${name} ready` : `${name} ${percentText(entry.progress)}`;
@@ -63,6 +71,7 @@ export function structurePanelView(
   const def = row === undefined ? undefined : defs.structureAt(snapshot.entities.def[row]);
   if (row === undefined || !def) return undefined;
   const id = snapshot.entities.id[row];
+  const rally = snapshot.hud.rallies.find((entry) => entry.producer === id);
   return {
     name: def.name,
     hp: snapshot.entities.hp[row],
@@ -70,6 +79,8 @@ export function structurePanelView(
     queue: snapshot.hud.queue
       .filter((entry) => entry.producer === id)
       .map((entry) => queueLine(defs, entry)),
+    canRally: def.produces.length > 0,
+    ...(rally ? { rally: { x: rally.x, y: rally.y } } : {}),
     refund: Math.floor((def.cost * refundPercent) / PERCENT),
     ...(ownStructureCount(snapshot) <= 1 ? { sellBlocked: LAST_STRUCTURE_REASON } : {}),
   };

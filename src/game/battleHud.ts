@@ -15,6 +15,7 @@ import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
 import { createHudNotice, type HudNoticeText } from "./hudNotice";
 import { createReadyNotice } from "./readyNotice";
 import { wasRejected } from "./rejectNotice";
+import { clearSelectedRally } from "./rallyControl";
 import { sellSelected } from "./sellControl";
 import { selectionView } from "./selectionView";
 import { structurePanelView } from "./structureSelection";
@@ -178,15 +179,22 @@ function mountSelectionPanels(
   latest: () => SnapshotMessage | undefined,
 ): SelectionPanels {
   const units = mountSelectionPanel(column);
-  const structure = mountStructurePanel(column, () => {
-    sellSelected({
-      selection: context.selection,
-      latest,
-      submit: (commands) => {
-        context.submit(commands);
-      },
-    });
-  });
+  const ports = {
+    selection: context.selection,
+    latest,
+    submit: (commands: readonly GameCommand[]) => {
+      context.submit(commands);
+    },
+  };
+  const structure = mountStructurePanel(
+    column,
+    () => {
+      sellSelected(ports);
+    },
+    () => {
+      clearSelectedRally(ports);
+    },
+  );
   return {
     update(snapshot) {
       units.update(panelOf(context, snapshot));

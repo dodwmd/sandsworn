@@ -23,7 +23,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   root = document.createElement("div");
   document.body.append(root);
-  panel = mountStructurePanel(root, onSell);
+  panel = mountStructurePanel(root, onSell, vi.fn());
 });
 
 afterEach(() => {
