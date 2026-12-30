@@ -1,13 +1,18 @@
 import type { Cdp } from "./cdp.ts";
 import { evaluate, sleep } from "./page.ts";
-import type { Point } from "./screenScan.ts";
+import { click, type Point } from "./screenScan.ts";
+
+export interface MapSize {
+  readonly width: number;
+  readonly height: number;
+}
 
 export const SAND_RGB = [217, 186, 124];
 export const MINIMAP_SAND_RGB = [214, 183, 118];
 export const SETTLE_MS = 500;
 
 const HOVER_MS = 250;
-const TIP_AMOUNT = /^Glint: (\d+)$/;
+const TIP_AMOUNT = /^Glint: (\d+)(?:Last seen)?$/;
 
 const READ_TIP = `(() => {
   const tip = document.querySelector('#ui [role="tooltip"]');
@@ -41,4 +46,19 @@ export async function hover(page: Cdp, at: Point, waitMs = HOVER_MS): Promise<st
 export function amountOf(tip: string | null): number | undefined {
   const amount = TIP_AMOUNT.exec(tip ?? "")?.[1];
   return amount === undefined ? undefined : Number(amount);
+}
+
+export async function centrePixel(page: Cdp): Promise<Point> {
+  const [width, height] = (await evaluate(page, `[innerWidth, innerHeight]`)) as number[];
+  return { x: width / 2, y: height / 2 };
+}
+
+export async function centreCameraOn(page: Cdp, cell: Point, map: MapSize): Promise<void> {
+  const [left, top, width, height] = await rect(page, "#ui .ui-minimap");
+  const at = {
+    x: left + ((cell.x + 0.5) * width) / map.width,
+    y: top + ((cell.y + 0.5) * height) / map.height,
+  };
+  await click(page, at, "left");
+  await sleep(SETTLE_MS);
 }

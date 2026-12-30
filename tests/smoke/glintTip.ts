@@ -1,175 +1,36 @@
 import { readFileSync } from "node:fs";
 import type { Cdp } from "./cdp.ts";
-import { ownersOf, recordWire, sentCommands, simTick, tilesOf, workingIds } from "./commandWire.ts";
+import { recordWire } from "./commandWire.ts";
 import { miningProblems } from "./glintMining.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
-import { click, drag, scan, type Point } from "./screenScan.ts";
-import { colourAt, near, scanGlint } from "./glintPixels.ts";
-import { amountOf, hover, readTip, rect, SAND_RGB, SETTLE_MS } from "./tipProbe.ts";
+import { click, scan, type Point } from "./screenScan.ts";
+import {
+  centreCameraOn,
+  centrePixel,
+  hover,
+  readTip,
+  rect,
+  SETTLE_MS,
+  type MapSize,
+} from "./tipProbe.ts";
 
-const LEVEL = "src/data/levels/level-01.json";
 const FOG_RGB = [0, 0, 0];
-const REVEAL_SPEED = 4;
-const REVEAL_TICKS = 2400;
-const REVEAL_WALL_MS = 240000;
 const DRAG_STEP = 40;
 const DRAG_SETTLE_MS = 250;
 const QUICK_HOVER_MS = 100;
-const REVEAL_BOX = { x: 150, y: 120 };
 const FAR_CORNER = { x: 40, y: 40 };
 const SIZES = [
   { width: 1280, height: 720 },
   { width: 1920, height: 1080 },
+  { width: 1280, height: 434 },
 ];
 const PROBE_STEP_PX = 24;
 const SIDE_GAPS_PX = [6, 50, 100];
 const MAP_GAPS_PX = [6, 30];
+const GUTTER_PX = [2, 6, 10, 14];
 const MIN_TIPS_BESIDE_HUD = 4;
 const HUD_SELECTORS = ["#ui .ui-side", "#ui .ui-minimap", "#ui .ui-help-toggle", "#ui .ui-speed"];
-
-interface Level {
-  playerStart: Point;
-  glintFields: Point[];
-  map: { width: number; height: number };
-}
-
-async function centreCameraOn(page: Cdp, cell: Point, map: Level["map"]): Promise<void> {
-  const [left, top, width, height] = await rect(page, "#ui .ui-minimap");
-  const at = {
-    x: left + ((cell.x + 0.5) * width) / map.width,
-    y: top + ((cell.y + 0.5) * height) / map.height,
-  };
-  await click(page, at, "left");
-  await sleep(SETTLE_MS);
-}
-
-const READ_PANEL = 'document.querySelector("#ui .ui-selection")?.textContent';
-const LOCAL_PLAYER = 0;
-const CLICK_STEP = 14;
-const CLICK_REACH = 4;
-const CLICK_SETTLE_MS = 60;
-
-async function panelText(page: Cdp): Promise<string> {
-  const text = (await evaluate(page, READ_PANEL)) as string | null | undefined;
-  return text ?? "";
-}
-
-async function clickHarvesterNear(page: Cdp, middle: Point): Promise<boolean> {
-  for (let row = -CLICK_REACH; row <= CLICK_REACH; row++) {
-    for (let column = -CLICK_REACH; column <= CLICK_REACH; column++) {
-      await click(
-        page,
-        { x: middle.x + column * CLICK_STEP, y: middle.y + row * CLICK_STEP },
-        "left",
-      );
-      await sleep(CLICK_SETTLE_MS);
-      if (/harvester/i.test(await panelText(page))) return true;
-    }
-  }
-  return false;
-}
-
-async function ownWorkingTiles(page: Cdp): Promise<[number, number][]> {
-  const owners = await ownersOf(page);
-  const tiles = await tilesOf(page);
-  return (await workingIds(page))
-    .filter((id) => owners[String(id)] === LOCAL_PLAYER)
-    .map((id) => tiles[String(id)])
-    .filter((tile) => tile !== undefined);
-}
-
-async function selectNearWorker(page: Cdp, level: Level): Promise<boolean> {
-  const tile = (await ownWorkingTiles(page)).at(0);
-  if (!tile) return false;
-  await centreCameraOn(page, { x: tile[0], y: tile[1] }, level.map);
-  const [width, height] = (await evaluate(page, `[innerWidth, innerHeight]`)) as number[];
-  const middle = { x: width / 2, y: height / 2 };
-  await click(page, FAR_CORNER, "left");
-  await drag(
-    page,
-    { x: middle.x - REVEAL_BOX.x, y: middle.y - REVEAL_BOX.y },
-    { x: middle.x + REVEAL_BOX.x, y: middle.y + REVEAL_BOX.y },
-  );
-  await sleep(SETTLE_MS);
-  await centreCameraOn(page, level.glintFields[0], level.map);
-  return true;
-}
-
-const IDLE_HARVESTER_KEY = { code: "Period", key: ".", windowsVirtualKeyCode: 190 };
-
-async function selectIdleHarvester(page: Cdp): Promise<boolean> {
-  await click(page, FAR_CORNER, "left");
-  await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...IDLE_HARVESTER_KEY });
-  await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...IDLE_HARVESTER_KEY });
-  await sleep(SETTLE_MS);
-  return /harvester/i.test(await panelText(page));
-}
-
-async function selectAHarvester(page: Cdp, level: Level): Promise<boolean> {
-  await sendControl(page, { type: "control", action: "pause" });
-  if (await selectIdleHarvester(page)) {
-    await centreCameraOn(page, level.glintFields[0], level.map);
-    return true;
-  }
-  const [width, height] = (await evaluate(page, `[innerWidth, innerHeight]`)) as number[];
-  const middle = { x: width / 2, y: height / 2 };
-  for (const tile of await ownWorkingTiles(page)) {
-    await centreCameraOn(page, { x: tile[0], y: tile[1] }, level.map);
-    if (await clickHarvesterNear(page, middle)) {
-      await centreCameraOn(page, level.glintFields[0], level.map);
-      return true;
-    }
-  }
-  return false;
-}
-
-interface Sighting {
-  spot?: Point;
-  why: string;
-}
-
-async function fullGlintSpot(page: Cdp): Promise<Sighting> {
-  const { spots } = await scanGlint(page);
-  let why = `${String(spots.length)} glint spots on screen`;
-  let poorest: { spot: Point; amount: number } | undefined;
-  for (const spot of spots) {
-    const tip = await hover(page, spot);
-    const colour = await colourAt(page, spot);
-    const amount = amountOf(tip) ?? 0;
-    if (amount > 0 && !near(colour, SAND_RGB) && amount < (poorest?.amount ?? Infinity))
-      poorest = { spot, amount };
-    else if (amount === 0)
-      why = `${why}; tip ${String(tip)} colour ${JSON.stringify(colour)} at ${JSON.stringify(spot)}`;
-  }
-  return poorest ? { spot: poorest.spot, why } : { why };
-}
-
-async function atFullGlint(page: Cdp): Promise<Sighting> {
-  if ((await scanGlint(page)).spots.length === 0) return { why: "no glint colour on screen" };
-  await sendControl(page, { type: "control", action: "pause" });
-  const sighting = await fullGlintSpot(page);
-  if (!sighting.spot) await sendControl(page, { type: "control", action: "resume" });
-  return sighting;
-}
-
-async function untilGlintShows(page: Cdp, centre: Point): Promise<Sighting> {
-  await sendControl(page, { type: "control", action: "resume" });
-  await sendControl(page, { type: "control", action: "speed", value: REVEAL_SPEED });
-  await click(page, centre, "right");
-  const start = await simTick(page);
-  const began = Date.now();
-  let last: Sighting = { why: "never looked" };
-  while ((await simTick(page)) - start < REVEAL_TICKS && Date.now() - began < REVEAL_WALL_MS) {
-    last = await atFullGlint(page);
-    if (last.spot) return last;
-    await sleep(SETTLE_MS);
-  }
-  const panel = await evaluate(page, 'document.querySelector("#ui .ui-selection")?.textContent');
-  const sent = (await sentCommands(page)).map((command) => command.type).join();
-  return {
-    why: `${last.why} after ${String((await simTick(page)) - start)} ticks; selection ${String(panel)}; sent ${sent}`,
-  };
-}
+const LEVEL = "src/data/levels/level-01.json";
 
 async function dragFrom(page: Cdp, at: Point): Promise<void> {
   const held = { button: "left", buttons: 1, clickCount: 1 };
@@ -183,7 +44,8 @@ async function dragFrom(page: Cdp, at: Point): Promise<void> {
   await sleep(DRAG_SETTLE_MS);
 }
 
-async function hiddenProblems(page: Cdp, centre: Point): Promise<string[]> {
+async function hiddenProblems(page: Cdp): Promise<string[]> {
+  const centre = await centrePixel(page);
   const problems: string[] = [];
   const [left, top, width, height] = await rect(page, "#ui .ui-side");
   if ((await hover(page, { x: left + width / 2, y: top + height / 2 })) !== null)
@@ -211,6 +73,20 @@ async function probeBesideHud(page: Cdp, at: Point): Promise<boolean | null> {
   return (await evaluate(page, HUD_BOXES)) as boolean | null;
 }
 
+async function gutters(page: Cdp): Promise<Point[]> {
+  const [width, height] = (await evaluate(page, "[innerWidth, innerHeight]")) as number[];
+  const points: Point[] = [];
+  for (const gap of GUTTER_PX) {
+    for (let y = PROBE_STEP_PX; y < height - PROBE_STEP_PX; y += PROBE_STEP_PX) {
+      points.push({ x: gap, y }, { x: width - gap, y });
+    }
+    for (let x = PROBE_STEP_PX; x < width - PROBE_STEP_PX; x += PROBE_STEP_PX) {
+      points.push({ x, y: height - gap });
+    }
+  }
+  return points;
+}
+
 async function beside(page: Cdp): Promise<Point[]> {
   const [sideLeft] = await rect(page, "#ui .ui-side");
   const [mapLeft, mapTop, mapWidth] = await rect(page, "#ui .ui-minimap");
@@ -222,7 +98,7 @@ async function beside(page: Cdp): Promise<Point[]> {
   for (const gap of MAP_GAPS_PX)
     for (let x = mapLeft; x < mapLeft + mapWidth + PROBE_STEP_PX; x += PROBE_STEP_PX)
       points.push({ x, y: mapTop - gap });
-  return points;
+  return [...points, ...(await gutters(page))];
 }
 
 async function clearOfHudProblems(page: Cdp, label: string): Promise<string[]> {
@@ -239,7 +115,7 @@ async function clearOfHudProblems(page: Cdp, label: string): Promise<string[]> {
     : [];
 }
 
-async function sizedProblems(page: Cdp): Promise<string[]> {
+async function sizedProblems(page: Cdp, base: Point, map: MapSize): Promise<string[]> {
   const problems: string[] = [];
   for (const { width, height } of SIZES) {
     await page.send("Emulation.setDeviceMetricsOverride", {
@@ -248,7 +124,7 @@ async function sizedProblems(page: Cdp): Promise<string[]> {
       deviceScaleFactor: 1,
       mobile: false,
     });
-    await sleep(SETTLE_MS);
+    await centreCameraOn(page, base, map);
     problems.push(...(await clearOfHudProblems(page, `${String(width)}x${String(height)}`)));
   }
   await page.send("Emulation.clearDeviceMetricsOverride", {});
@@ -262,26 +138,19 @@ async function restoreBattle(page: Cdp): Promise<void> {
   await click(page, FAR_CORNER, "left");
 }
 
-async function probeLevel(page: Cdp, level: Level): Promise<string[]> {
-  const [width, height] = (await evaluate(page, `[innerWidth, innerHeight]`)) as number[];
-  const centre = { x: width * 0.4, y: height * 0.45 };
-  await recordWire(page);
-  if (!(await selectNearWorker(page, level)))
-    return ["no own unit was working, so none could be sent to scout"];
-  const sighting = await untilGlintShows(page, centre);
-  if (!sighting.spot) return [`no glint came into sight to hover: ${sighting.why}`];
-  if (!(await selectAHarvester(page, level))) return ["no harvester could be selected"];
-  const problems = await miningProblems(page, sighting.spot, level.map);
-  problems.push(...(await hiddenProblems(page, centre)));
-  problems.push(...(await sizedProblems(page)));
-  return problems;
-}
-
 export async function glintTipProblems(page: Cdp): Promise<string[]> {
-  const level = JSON.parse(readFileSync(LEVEL, "utf8")) as Level;
-  await sendControl(page, { type: "control", action: "resume" });
+  const level = JSON.parse(readFileSync(LEVEL, "utf8")) as {
+    map: MapSize;
+    playerStart: Point;
+  };
+  await recordWire(page);
+  await sendControl(page, { type: "control", action: "pause" });
   try {
-    return await probeLevel(page, level);
+    return [
+      ...(await miningProblems(page, level.map)),
+      ...(await hiddenProblems(page)),
+      ...(await sizedProblems(page, level.playerStart, level.map)),
+    ];
   } finally {
     await restoreBattle(page);
   }
