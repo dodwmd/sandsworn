@@ -84,7 +84,7 @@ class Mover {
     if (this.plansLeft === 0) return false;
     this.plansLeft--;
     const goal = this.goalOf(id);
-    const route = goal ? this.route(id, goal) : null;
+    const route = goal ? this.routeThroughFriends(id, goal) : null;
     if (!route?.reachable) return this.finish(id);
     this.world.paths.assign(id, route.steps);
     return true;
@@ -97,23 +97,14 @@ class Mover {
     return findNearestFree(grid, destination, parked, NEAREST_FREE_RADIUS);
   }
 
-  private route(id: number, goal: Point): PathResult {
-    return this.shoveFirstStep(id, this.routeThroughFriends(id, goal));
-  }
-
   private solidBlockers(id: number): (x: number, y: number) => boolean {
     return this.occupancy.solidBlockers(id, (other) => this.canShove(id, other));
-  }
-
-  private shovableFriends(id: number): (x: number, y: number) => boolean {
-    const parked = this.occupancy.parkedBlockers(id);
-    return (x, y) => parked(x, y) && this.canShove(id, this.occupancy.ownerAt(x, y));
   }
 
   private routeThroughFriends(id: number, goal: Point): PathResult {
     return findPath(this.world.grid, this.tileOf(id), goal, {
       blocked: this.solidBlockers(id),
-      soft: this.shovableFriends(id),
+      soft: this.occupancy.parkedBlockers(id),
       closest: true,
     });
   }
@@ -122,23 +113,11 @@ class Mover {
     return this.occupancy.isIdleFriend(id, other) && this.speedOf(other) > 0;
   }
 
-  private shoveFirstStep(id: number, route: PathResult): PathResult {
-    const [first, ...rest] = route.steps;
-    if (first === undefined) return route;
-    const other = this.occupancy.ownerAt(first.x, first.y);
-    if (other < 0 || !this.canShove(id, other)) return route;
-    swapPlaces(this.world, this.occupancy, id, other);
-    return { reachable: true, steps: rest };
-  }
-
-  private shoveThrough(id: number, next: Point, obstacle: Point): boolean {
+  private shoveThrough(id: number, next: Point): boolean {
     const other = this.occupancy.ownerAt(next.x, next.y);
-    const isNext = obstacle.x === next.x && obstacle.y === next.y;
-    if (!isNext || other < 0 || !this.canShove(id, other) || !this.needsShove(id, next))
-      return false;
+    if (!this.canShove(id, other) || !this.needsShove(id, next)) return false;
     swapPlaces(this.world, this.occupancy, id, other);
     this.world.paths.advance(id);
-    if (this.reachedGoal(id)) this.finish(id);
     return true;
   }
 
@@ -152,8 +131,7 @@ class Mover {
     const { store, paths } = this.world;
     const next = paths.next(id);
     const obstacle = this.obstacleOnStep(id, next);
-    if (obstacle)
-      return this.shoveThrough(id, next, obstacle) ? false : this.onBlocked(id, obstacle);
+    if (obstacle) return this.shoveThrough(id, next) ? false : this.onBlocked(id, obstacle);
     this.occupancy.claim(id, next.x, next.y);
     store.stepping[id] = Stepping.Moving;
     store.blockedTicks[id] = 0;
