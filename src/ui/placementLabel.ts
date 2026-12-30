@@ -56,13 +56,21 @@ function clampedInside(canvas: HTMLElement, spot: Spot, size: Size): Spot {
   };
 }
 
-function chooseSpot(canvas: HTMLElement, point: PixelPoint, size: Size): Spot {
+interface Choice {
+  readonly spot: Spot;
+  readonly clear: boolean;
+}
+
+function chooseSpot(canvas: HTMLElement, point: PixelPoint, size: Size): Choice {
   const ranked = spotsAround(point, size).map((spot) => ({
     spot,
     blocked: blockedCorners(canvas, spot, size),
   }));
-  const best = ranked.reduce((kept, next) => (next.blocked < kept.blocked ? next : kept));
-  return clampedInside(canvas, best.spot, size);
+  const best = ranked.reduce(
+    (kept, next) => (next.blocked < kept.blocked ? next : kept),
+    ranked[0],
+  );
+  return { spot: clampedInside(canvas, best.spot, size), clear: best.blocked === 0 };
 }
 
 export function createPlacementLabel(host: HTMLElement, canvas: HTMLElement): PlacementLabel {
@@ -70,17 +78,21 @@ export function createPlacementLabel(host: HTMLElement, canvas: HTMLElement): Pl
   label.setAttribute("role", "status");
   label.hidden = true;
   host.append(label);
+  let lastClear: Spot | undefined;
   return {
     show(text, point) {
       label.textContent = text;
       label.hidden = false;
-      const spot = chooseSpot(canvas, point, { w: label.offsetWidth, h: label.offsetHeight });
+      const choice = chooseSpot(canvas, point, { w: label.offsetWidth, h: label.offsetHeight });
+      if (choice.clear) lastClear = choice.spot;
+      const spot = lastClear ?? choice.spot;
       const offset = canvasOffset(host, canvas);
       label.style.left = `${String(offset.left + spot.left)}px`;
       label.style.top = `${String(offset.top + spot.top)}px`;
     },
     hide() {
       label.hidden = true;
+      lastClear = undefined;
     },
     dispose() {
       label.remove();

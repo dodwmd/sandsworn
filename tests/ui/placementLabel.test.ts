@@ -9,7 +9,7 @@ const CANVAS_AT = { left: 15, top: 27 };
 
 let hudFrom = Infinity;
 let hudTop = Infinity;
-let toggleBox: { left: number; top: number } | undefined;
+let toggleBoxes: { left: number; top: number }[] = [];
 const TOGGLE_SIZE = 1;
 
 function define(target: object, name: string, value: number): void {
@@ -29,13 +29,14 @@ function mountHud(className: string, from: () => { left: number; top: number }):
   document.body.append(hud);
 }
 
-function mountToggle(): void {
+function mountToggle(index: number): void {
   const toggle = document.createElement("div");
   toggle.className = "ui-help-toggle";
   toggle.getBoundingClientRect = () => {
-    if (!toggleBox) return { left: 0, top: 0, right: 0, bottom: 0 } as DOMRect;
-    const left = CANVAS_AT.left + toggleBox.left;
-    const top = CANVAS_AT.top + toggleBox.top;
+    const box = toggleBoxes.at(index);
+    if (!box) return { left: 0, top: 0, right: 0, bottom: 0 } as DOMRect;
+    const left = CANVAS_AT.left + box.left;
+    const top = CANVAS_AT.top + box.top;
     return { left, top, right: left + TOGGLE_SIZE, bottom: top + TOGGLE_SIZE } as DOMRect;
   };
   document.body.append(toggle);
@@ -60,7 +61,7 @@ function mounted(canvasHeight = CANVAS.h): {
   define(canvas, "clientHeight", canvasHeight);
   mountHud("ui-side", () => ({ left: CANVAS_AT.left + hudFrom, top: -1000 }));
   mountHud("ui-minimap", () => ({ left: -1000, top: CANVAS_AT.top + hudTop }));
-  mountToggle();
+  for (let index = 0; index < 4; index++) mountToggle(index);
   const label = createPlacementLabel(host, canvas);
   const node = host.querySelector<HTMLElement>(".ui-placement-label");
   if (!node) throw new Error("label not mounted");
@@ -82,7 +83,7 @@ const HOST_ADJUST = {
 beforeEach(() => {
   hudFrom = Infinity;
   hudTop = Infinity;
-  toggleBox = undefined;
+  toggleBoxes = [];
   document.body.replaceChildren();
 });
 
@@ -159,6 +160,7 @@ describe("placement label", () => {
     const { label, node } = mounted(60);
     label.show("x", { sx: 100, sy: 16 });
     expect(placeAt(node)).toEqual(offsetBy(100, 36));
+    label.hide();
     label.show("x", { sx: 100, sy: 17 });
     expect(placeAt(node)).toEqual(offsetBy(100, 0));
   });
@@ -178,7 +180,7 @@ describe("placement label", () => {
   ])("avoids a small HUD button under only the %s corner", (_name, dx, dy) => {
     const { label, node } = mounted();
     const above = 300 - 10 - LABEL.h;
-    toggleBox = { left: 100 + dx, top: above + dy };
+    toggleBoxes = [{ left: 100 + dx, top: above + dy }];
     label.show("x", { sx: 100, sy: 300 });
     expect(placeAt(node)).toEqual(offsetBy(100 - LABEL.w, above));
   });
@@ -194,9 +196,53 @@ describe("placement label", () => {
     const { label, node } = mounted();
     hudFrom = 100;
     hudTop = 290;
-    toggleBox = { left: 110, top: 280 };
+    toggleBoxes = [{ left: 110, top: 280 }];
     label.show("x", { sx: 105, sy: 300 });
     expect(placeAt(node)).toEqual(offsetBy(105 - LABEL.w, 300 - 10 - LABEL.h));
+  });
+
+  it("keeps the last clear spot while the cursor sits where no spot is clear", () => {
+    const { label, node } = mounted();
+    hudFrom = 100;
+    hudTop = 290;
+    label.show("x", { sx: 0, sy: 200 });
+    const clear = placeAt(node);
+    label.show("x", { sx: 105, sy: 300 });
+    expect(placeAt(node)).toEqual(clear);
+  });
+
+  it("keeps the last clear spot when every spot has exactly one corner under the HUD", () => {
+    const { label, node } = mounted();
+    label.show("x", { sx: 0, sy: 250 });
+    const clear = placeAt(node);
+    const above = 300 - 10 - LABEL.h;
+    const below = 300 + 20;
+    toggleBoxes = [
+      { left: 200 + LABEL.w - 1, top: above + LABEL.h - 1 },
+      { left: 200 - LABEL.w, top: above + LABEL.h - 1 },
+      { left: 200, top: below },
+      { left: 200 - 1, top: below },
+    ];
+    label.show("x", { sx: 200, sy: 300 });
+    expect(placeAt(node)).toEqual(clear);
+  });
+
+  it("forgets the last clear spot when hidden", () => {
+    const { label, node } = mounted();
+    hudFrom = 100;
+    label.show("x", { sx: 0, sy: 200 });
+    label.hide();
+    label.show("x", { sx: 120, sy: 300 });
+    expect(placeAt(node)).toEqual(offsetBy(120 - LABEL.w, 300 - 10 - LABEL.h));
+  });
+
+  it("moves again as soon as a spot is clear", () => {
+    const { label, node } = mounted();
+    hudFrom = 100;
+    label.show("x", { sx: 0, sy: 200 });
+    label.show("x", { sx: 120, sy: 300 });
+    label.show("x", { sx: 0, sy: 250 });
+    expect(placeAt(node)).toEqual(offsetBy(0, 250 - 10 - LABEL.h));
   });
 
   it("pulls the label inside the canvas when no spot is clear", () => {
