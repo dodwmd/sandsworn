@@ -24,7 +24,7 @@ export function noteEngagement(world: World, attacker: number, victim: number): 
   const { store, battle } = world;
   const attackerSeat = store.owner[attacker];
   const victimSeat = store.owner[victim];
-  const real = attackerSeat >= 0 && victimSeat >= 0 && attackerSeat !== victimSeat;
-  if (!real || victimSeat >= battle.engaged.length || battle.engaged[victimSeat] === 1) return;
-  if (isAtHomeOf(world, victimSeat, victim)) battle.engaged[victimSeat] = 1;
+  const hostile = attackerSeat >= 0 && attackerSeat !== victimSeat;
+  const unlatched = battle.engaged[victimSeat] === 0;
+  if (hostile && unlatched && isAtHomeOf(world, victimSeat, victim)) battle.engaged[victimSeat] = 1;
 }

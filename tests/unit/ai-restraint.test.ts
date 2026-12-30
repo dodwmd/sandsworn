@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { planEnemyCommands } from "../../src/ai/enemy";
-import type { AiCommand, AiMemory, AiSnapshot, EnemyConfig } from "../../src/ai/types";
+import type { AiCommand, AiMemory, AiSnapshot, EnemyConfig, OwnedUnit } from "../../src/ai/types";
 import { built, config, plan, snapshot, unit } from "./support/aiFixtures";
 
 const HOME_RADIUS = 10;
@@ -45,6 +45,8 @@ function run(
 
 const attacks = (commands: AiCommand[]): AiCommand[] =>
   commands.filter((c) => c.type === "attackMove");
+const buggiesQueued = (commands: AiCommand[]): AiCommand[] =>
+  commands.filter((c) => c.type === "queueUnit" && c.unitId === "scout-buggy");
 
 describe("the first wave is gated on contact", () => {
   it("holds a complete wave at and after its tick while nothing has touched the enemy", () => {
@@ -124,10 +126,18 @@ describe("waves after contact keep today's spacing measured from the trigger", (
   });
 });
 
-const atHome = (id: number, defId: string): ReturnType<typeof unit> => ({
-  ...unit(id, defId),
-  x: 82,
-  y: 19,
+const atHome = (
+  id: number,
+  defId: string,
+  activity: OwnedUnit["activity"] = "idle",
+): ReturnType<typeof unit> => ({ ...unit(id, defId, activity), x: 82, y: 19 });
+
+const YARD_X = 83;
+const YARD_Y = 14;
+const at = (id: number, dx: number): OwnedUnit => ({
+  ...unit(id, "scout-buggy"),
+  x: YARD_X + dx,
+  y: YARD_Y,
 });
 
 describe("the contact latch is stable across thinks", () => {
@@ -178,12 +188,29 @@ describe("the probe", () => {
     expect(result.memory.probe).toEqual({ sent: [44], failed: [43] });
   });
 
-  it("stocks a replacement instead of reusing the stuck scout", () => {
+  it("stocks a replacement instead of reusing the stuck scout, and remembers it failed", () => {
     const stuck = { launchedWaves: 0, probe: { sent: [43], failed: [] } };
     const units = [harvester, atHome(43, "scout-buggy")];
-    const commands = run(PROBE_TICK + 20, { units }, stuck).commands;
-    expect(attacks(commands)).toEqual([]);
-    expect(commands.filter((c) => c.type === "queueUnit")).toHaveLength(1);
+    const result = run(PROBE_TICK + 20, { units }, stuck);
+    expect(attacks(result.commands)).toEqual([]);
+    expect(buggiesQueued(result.commands)).toHaveLength(1);
+    expect(result.memory.probe).toEqual({ sent: [], failed: [43] });
+  });
+
+  it("does not call a sent scout stalled while it is busy at home", () => {
+    const stuck = { launchedWaves: 0, probe: { sent: [43], failed: [] } };
+    const units = [harvester, atHome(43, "scout-buggy", "busy"), unit(44, "scout-buggy")];
+    const result = run(PROBE_TICK + 20, { units }, stuck);
+    expect(attacks(result.commands)).toEqual([]);
+    expect(result.memory.probe).toEqual({ sent: [43], failed: [] });
+  });
+
+  it("calls an idle sent scout stalled at exactly the home radius, not one tile beyond", () => {
+    const stuck = { launchedWaves: 0, probe: { sent: [43], failed: [] } };
+    const edge = run(PROBE_TICK + 20, { units: [harvester, at(43, HOME_RADIUS)] }, stuck);
+    expect(edge.memory.probe?.failed).toEqual([43]);
+    const beyond = run(PROBE_TICK + 20, { units: [harvester, at(43, HOME_RADIUS + 1)] }, stuck);
+    expect(beyond.memory.probe).toEqual({ sent: [43], failed: [] });
   });
 
   it("stops trying after three stuck scouts", () => {
@@ -206,12 +233,14 @@ describe("the probe", () => {
     const noWaves = { ...restrained, waves: [] };
     const idleInfantry = [harvester, unit(41, "infantry")];
     const queued = (pendingUnits: AiSnapshot["pendingUnits"]): AiCommand[] =>
-      planEnemyCommands(
-        snapshot({ structures: economy, units: idleInfantry, pendingUnits }),
-        noWaves,
-        PROBE_TICK,
-        NO_PROBE_YET,
-      ).commands.filter((c) => c.type === "queueUnit");
+      buggiesQueued(
+        planEnemyCommands(
+          snapshot({ structures: economy, units: idleInfantry, pendingUnits }),
+          noWaves,
+          PROBE_TICK,
+          NO_PROBE_YET,
+        ).commands,
+      );
     expect(queued([])).toHaveLength(1);
     expect(queued([{ defId: "scout-buggy", remaining: 0 }])).toEqual([]);
   });
@@ -221,7 +250,7 @@ describe("the probe", () => {
     const noWaves = { ...restrained, waves: [] };
     const snap = snapshot({ structures: economy, units });
     const commands = planEnemyCommands(snap, noWaves, PROBE_TICK, NO_PROBE_YET).commands;
-    expect(commands.filter((c) => c.type === "queueUnit")).toHaveLength(1);
+    expect(buggiesQueued(commands)).toHaveLength(1);
   });
 
   it("sends no partial probe when a listed unit is missing", () => {
@@ -275,8 +304,15 @@ describe("spending while the gate is shut", () => {
   });
 
   it("builds none while the build order is unfinished", () => {
-    const partial = built("power", "refinery");
-    expect(guardPosts(run(1000, { ...rich, structures: partial }).commands)).toEqual([]);
+    const dear = restrained.structures.map((x) => (x.id === "factory" ? { ...x, cost: 5000 } : x));
+    const longer = {
+      ...restrained,
+      structures: dear,
+      buildOrder: [...restrained.buildOrder, "factory"],
+    };
+    const snap = snapshot({ ...rich, structures: built("power", "refinery", "barracks") });
+    const commands = planEnemyCommands(snap, longer, 1000, PROBE_DONE).commands;
+    expect(guardPosts(commands)).toEqual([]);
   });
 
   it("builds none it cannot afford, even above the surplus threshold", () => {

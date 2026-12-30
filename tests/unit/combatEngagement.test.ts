@@ -97,6 +97,16 @@ describe("engagement ignores anything neutral", () => {
     expect([...rig.sim.world.battle.engaged]).toEqual([0, 0]);
   });
 
+  it("does not latch a victim that stands near only the attacker's structures", () => {
+    const rig = homeRig();
+    rig.spawn("yard", DEFENDER, 60, 60);
+    rig.spawn("yard", ATTACKER, 2, 2);
+    const attacker = rig.spawn("infantry", ATTACKER, 4, 2);
+    const victim = rig.spawn("infantry", DEFENDER, 5, 2);
+    noteEngagement(rig.sim.world, attacker, victim);
+    expect([...rig.sim.world.battle.engaged]).toEqual([0, 0]);
+  });
+
   it("latches for a real seat-on-seat hit through the same entry point", () => {
     const rig = pair(ATTACKER, DEFENDER);
     expect([...rig.sim.world.battle.engaged]).toEqual([0, 1]);

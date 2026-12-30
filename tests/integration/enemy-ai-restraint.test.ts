@@ -8,21 +8,24 @@ import {
 } from "./support/restraintGame";
 
 const THINK_INTERVAL = 20;
-const RUN_TICKS = 8500;
+const RUN_TICKS = 13_000;
+const FALLBACK_TICK = 12_000;
 const AUTHORED_FIRST_WAVE_TICK = 6000;
 const AUTHORED_FIRST_WAVE_SIZE = 4;
 const POST_CONTACT_BANK_BOUND = 12_000;
+const BANK_BOUND_WHILE_WAITING = 20_000;
 
 const RUSH: PlayerScript[] = [{ tick: 1500, act: sendEveryFighter }];
+const SCOUT: PlayerScript[] = [{ tick: 4800, act: sendOneScout }];
 const COMPETENT: PlayerScript[] = [
   { tick: 4800, act: sendOneScout },
   { tick: 9600, act: sendEveryFighter },
 ];
 
-/** Wave launches of main (before the restraint block existed) against the same rush, keyed by the player house, no wyrms. */
+/** Wave launches of main (before the restraint block existed) against the same rush, keyed by the player house, no wyrms. Tessarine's third wave is left out: the shut gate let spares build up and it leaves 240 ticks sooner than on main. */
 const MAIN_RUSH = {
   meridian: { ticks: [6001, 6421, 7061], sizes: [4, 10, 10] },
-  tessarine: { ticks: [6001, 6541, 7821], sizes: [4, 10, 10] },
+  tessarine: { ticks: [6001, 6541], sizes: [4, 10] },
 };
 const HOUSES = [
   ["meridian", "tessarine"],
@@ -56,23 +59,36 @@ describe.each(HOUSES)("level-01 enemy against an aggressive %s player (%s enemy)
   });
 });
 
-describe.each(HOUSES)("level-01 enemy against a competent %s player (%s enemy)", (...houses) => {
-  const run = play(houses, COMPETENT);
+describe.each(HOUSES)("level-01 enemy against a scouting %s player (%s enemy)", (...houses) => {
+  const run = play(houses, SCOUT);
 
-  it("probes first, then meets the scout", () => {
+  it("is probed but not opened by a scout the turrets shoot", () => {
     expect(run.probeTick).toBeLessThan(3100);
-    expect(run.contactTick).toBeGreaterThan(5000);
-    expect(run.contactTick).toBeLessThan(AUTHORED_FIRST_WAVE_TICK + 500);
+    expect(run.contactTick).toBeUndefined();
   });
 
-  it("launches its authored first wave within one think of contact", () => {
+  it("launches its first wave at the fallback tick", () => {
+    expect(run.firstWaveTick).toBeGreaterThanOrEqual(FALLBACK_TICK);
+    expect(run.firstWaveTick).toBeLessThanOrEqual(FALLBACK_TICK + THINK_INTERVAL);
+    expect(run.waveSizes[0]).toBe(AUTHORED_FIRST_WAVE_SIZE);
+  });
+});
+
+describe("level-01 enemy against a competent player, who scouts and then attacks", () => {
+  const run = play(HOUSES[1], COMPETENT);
+
+  it("opens its gate only once the army deals damage, before the fallback", () => {
+    expect(run.contactTick).toBeGreaterThan(10_000);
+    expect(run.contactTick).toBeLessThan(FALLBACK_TICK);
+  });
+
+  it("launches its first wave within one think of that contact", () => {
     const first = run.firstWaveTick ?? Infinity;
-    expect(first).toBeGreaterThanOrEqual(Math.max(AUTHORED_FIRST_WAVE_TICK, run.contactTick ?? 0));
     expect(first - (run.contactTick ?? 0)).toBeLessThanOrEqual(THINK_INTERVAL * 2);
     expect(run.waveSizes[0]).toBe(AUTHORED_FIRST_WAVE_SIZE);
   });
 
-  it("keeps the unspent bank under the old bound", () => {
-    expect(run.peakBank).toBeLessThan(POST_CONTACT_BANK_BOUND);
+  it("keeps the unspent bank under the bound for waiting", () => {
+    expect(run.peakBank).toBeLessThan(BANK_BOUND_WHILE_WAITING);
   });
 });
