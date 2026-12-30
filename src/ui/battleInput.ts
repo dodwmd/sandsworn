@@ -1,4 +1,4 @@
-import { boxSelect, type ScreenPoint } from "../render/picking";
+import { boxSelect, isDragBox, type ScreenPoint, type ScreenRect } from "../render/picking";
 import { DISMISS_KEY } from "./bindings";
 import { bindCanvasPointer, type PixelPoint, type PointerHandlers } from "./canvasPointer";
 import {
@@ -16,7 +16,7 @@ import { applyPick, type PickModifiers } from "./selection";
 import { bindSelectionAids, type BoundAids, type SelectionAids } from "./selectionAids";
 import { createSelectionBox } from "./selectionBox";
 import { SelectionStore } from "./selectionStore";
-import { withStructureSelection } from "./structurePick";
+import { withStructureSelection, type StructurePickPorts } from "./structurePick";
 import type { UnitChanges } from "./unitChanges";
 
 export interface BattleInputPorts {
@@ -33,7 +33,7 @@ export interface BattleInputPorts {
   readonly aids?: SelectionAids;
   readonly selection?: SelectionStore;
   readonly onOrder?: (command: UnitCommand) => void;
-  readonly ownStructureAt?: (point: PixelPoint) => number | undefined;
+  readonly entityAt?: StructurePickPorts["entityAt"];
 }
 
 export interface BattleInput {
@@ -52,14 +52,9 @@ function withOwnStructures(
   store: SelectionStore,
   ports: BattleInputPorts,
 ): PointerHandlers {
-  const { ownStructureAt } = ports;
-  if (!ownStructureAt) return pointer;
-  const unitPoints = (): readonly ScreenPoint[] => ports.unitPoints();
-  return withStructureSelection(pointer, store, {
-    player: ports.player,
-    unitPoints,
-    ownStructureAt,
-  });
+  const { entityAt } = ports;
+  if (!entityAt) return pointer;
+  return withStructureSelection(pointer, store, { player: ports.player, entityAt });
 }
 
 function orderKeyPorts(
@@ -104,6 +99,14 @@ function sameTypePick(ports: BattleInputPorts, point: PixelPoint): readonly numb
   return ports.aids?.sameType(target.id) ?? [];
 }
 
+function pickedIn(ports: BattleInputPorts, rect: ScreenRect): readonly number[] {
+  if (isDragBox(rect) || !ports.entityAt) {
+    return boxSelect(ports.unitPoints(), rect, { owner: ports.player });
+  }
+  const hit = ports.entityAt({ sx: (rect.x0 + rect.x1) / 2, sy: (rect.y0 + rect.y1) / 2 });
+  return hit?.owner === ports.player && !hit.structure ? [hit.id] : [];
+}
+
 function addsNothing(picked: readonly number[], modifiers: PickModifiers): boolean {
   return picked.length === 0 && (modifiers.shift || modifiers.ctrl);
 }
@@ -135,7 +138,7 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
       else box.hide();
     },
     select: (rect, modifiers) => {
-      const picked = boxSelect(ports.unitPoints(), rect, { owner: ports.player });
+      const picked = pickedIn(ports, rect);
       if (!addsNothing(picked, modifiers)) store.set(applyPick(store.units, picked, modifiers));
     },
     doubleClick: (point, modifiers) => {

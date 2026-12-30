@@ -99,7 +99,7 @@ describe("the mouse tip in a battle", () => {
 
   it("names a structure when the pointer is on its roof, which the ground behind it hides", () => {
     deliverMore([structureRow(ENEMY_YARD, ENEMY, 60, 60), unitRow(OWN_TANK, 0, 48.5, 48.5)]);
-    const [sx, sy] = roofPixel(61.5, 1, 60.2);
+    const [sx, sy] = roofPixel(61.5, 0.85, 60.6);
     const ground = cellAtScreen(harness.engine.scenes[0], { sx, sy }, level01Ground());
     expect(ground?.y).toBeLessThan(60);
     mouse(battle.canvas, "mousemove", [sx, sy]);

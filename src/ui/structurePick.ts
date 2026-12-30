@@ -1,12 +1,17 @@
-import { boxSelect, isDragBox, type ScreenPoint, type ScreenRect } from "../render/picking";
+import { isDragBox, type ScreenRect } from "../render/picking";
 import type { PixelPoint, PointerHandlers } from "./canvasPointer";
 import type { PickModifiers } from "./selection";
 import type { SelectionStore } from "./selectionStore";
 
+export interface PickedEntity {
+  readonly id: number;
+  readonly owner: number;
+  readonly structure: boolean;
+}
+
 export interface StructurePickPorts {
   readonly player: number;
-  unitPoints(): readonly ScreenPoint[];
-  ownStructureAt(point: PixelPoint): number | undefined;
+  entityAt(point: PixelPoint): PickedEntity | undefined;
 }
 
 const centreOf = (rect: ScreenRect): PixelPoint => ({
@@ -23,8 +28,8 @@ function structureClicked(
   modifiers: PickModifiers,
 ): number | undefined {
   if (!isPlainClick(rect, modifiers)) return undefined;
-  const unitsThere = boxSelect(ports.unitPoints(), rect, { owner: ports.player });
-  return unitsThere.length === 0 ? ports.ownStructureAt(centreOf(rect)) : undefined;
+  const picked = ports.entityAt(centreOf(rect));
+  return picked?.structure === true && picked.owner === ports.player ? picked.id : undefined;
 }
 
 export function withStructureSelection(

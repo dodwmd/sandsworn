@@ -1,12 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import type { ScreenPoint } from "../../src/render/picking";
 import type { PointerHandlers } from "../../src/ui/canvasPointer";
 import { SelectionStore } from "../../src/ui/selectionStore";
-import { withStructureSelection } from "../../src/ui/structurePick";
+import { withStructureSelection, type PickedEntity } from "../../src/ui/structurePick";
 
 const PLAYER = 0;
-const UNIT: ScreenPoint = { id: 3, sx: 100, sy: 100, owner: PLAYER };
 const STRUCTURE_ID = 40;
 const NONE = { shift: false, ctrl: false };
 const click = (at: number): { x0: number; y0: number; x1: number; y1: number } => ({
@@ -16,7 +14,9 @@ const click = (at: number): { x0: number; y0: number; x1: number; y1: number } =
   y1: at,
 });
 
-function setup(units: readonly ScreenPoint[] = [UNIT]): {
+const ownStructure: PickedEntity = { id: STRUCTURE_ID, owner: PLAYER, structure: true };
+
+function setup(picked: PickedEntity | undefined = ownStructure): {
   handlers: PointerHandlers;
   base: ReturnType<typeof vi.fn>;
   store: SelectionStore;
@@ -26,8 +26,7 @@ function setup(units: readonly ScreenPoint[] = [UNIT]): {
   const inner: PointerHandlers = { preview: vi.fn(), select: base, order: vi.fn() };
   const handlers = withStructureSelection(inner, store, {
     player: PLAYER,
-    unitPoints: () => units,
-    ownStructureAt: ({ sx }) => (sx >= 200 ? STRUCTURE_ID : undefined),
+    entityAt: ({ sx }) => (sx >= 200 ? picked : undefined),
   });
   return { handlers, base, store };
 }
@@ -41,10 +40,17 @@ describe("selecting an own structure by clicking it", () => {
     expect(base).not.toHaveBeenCalled();
   });
 
-  it("prefers a unit standing near the click", () => {
-    const { handlers, base, store } = setup([{ ...UNIT, sx: 205, sy: 220 }]);
-    handlers.select({ x0: 205, y0: 220, x1: 205, y1: 220 }, NONE);
-    expect(store.units).toEqual([]);
+  it("leaves a click that names a unit to the unit rules", () => {
+    const { handlers, base, store } = setup({ id: 3, owner: PLAYER, structure: false });
+    handlers.select(click(220), NONE);
+    expect(store.structure).toBeUndefined();
+    expect(base).toHaveBeenCalledOnce();
+  });
+
+  it("does not select an enemy structure", () => {
+    const { handlers, base, store } = setup({ ...ownStructure, owner: 1 });
+    handlers.select(click(220), NONE);
+    expect(store.structure).toBeUndefined();
     expect(base).toHaveBeenCalledOnce();
   });
 
@@ -75,7 +81,7 @@ describe("selecting an own structure by clicking it", () => {
     const handlers = withStructureSelection(
       { preview, select: vi.fn(), order },
       new SelectionStore(),
-      { player: PLAYER, unitPoints: () => [], ownStructureAt: () => undefined },
+      { player: PLAYER, entityAt: () => undefined },
     );
     handlers.preview(null);
     handlers.order({ sx: 1, sy: 2 });
