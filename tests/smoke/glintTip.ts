@@ -147,7 +147,7 @@ export async function glintTipProblems(page: Cdp): Promise<string[]> {
   await sendControl(page, { type: "control", action: "pause" });
   try {
     return [
-      ...(await miningProblems(page, level.map)),
+      ...(await miningProblems(page, level.map, level.playerStart)),
       ...(await hiddenProblems(page)),
       ...(await sizedProblems(page, level.playerStart, level.map)),
     ];
