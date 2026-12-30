@@ -27,7 +27,7 @@ export interface RestraintRun {
   readonly defeatTick: number | undefined;
 }
 
-export function playerFighters(sim: Sim): number[] {
+function playerFighters(sim: Sim): number[] {
   const { store } = sim.world;
   return [...store.alive()].filter((id) => {
     const def = defs.unitAt(store.def[id]);
@@ -40,7 +40,7 @@ export function playerFighters(sim: Sim): number[] {
   });
 }
 
-export function attackEnemyBase(sim: Sim, unitIds: number[]): void {
+function attackEnemyBase(sim: Sim, unitIds: number[]): void {
   sim.submit({ type: "attackMove", unitIds, x: 82, y: 14 }, PLAYER_SEAT);
 }
 
