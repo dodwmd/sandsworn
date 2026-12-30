@@ -66,3 +66,24 @@ export function enemySurplus(level: LevelDef, faction: string): PlannedSurplus |
     units: listFor(surplus.units, faction, "no surplus units"),
   };
 }
+
+export interface PlannedRestraint {
+  sightRadius: number;
+  fallbackTick: number;
+  probe?: { tick: number; units: string[] };
+  defence?: { structure: string; max: number };
+}
+
+export function enemyRestraint(level: LevelDef, faction: string): PlannedRestraint | undefined {
+  const restraint = level.enemy.restraint;
+  if (restraint === undefined) return undefined;
+  const { sightRadius, fallbackTick, defence, probe } = restraint;
+  return {
+    sightRadius,
+    fallbackTick,
+    ...(defence === undefined ? {} : { defence }),
+    ...(probe === undefined
+      ? {}
+      : { probe: { tick: probe.tick, units: listFor(probe.units, faction, "no probe units") } }),
+  };
+}

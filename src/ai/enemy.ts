@@ -1,5 +1,8 @@
 import { planBuildOrder, planPlacements } from "./buildOrder";
+import { planDefence } from "./defence";
+import { latchContact } from "./gate";
 import { planHarvesterQueue, planHarvestOrders } from "./harvesting";
+import { planProbe } from "./probe";
 import type { AiCommand, AiMemory, AiPlan, AiSnapshot, EnemyConfig } from "./types";
 import { planSurplusLaunch, planSurplusStocking } from "./surplus";
 import { planWaveLaunch, planWaveStocking } from "./waves";
@@ -18,18 +21,22 @@ export function planEnemyCommands(
   tick: number,
   memory: AiMemory,
 ): AiPlan {
-  const launch = planWaveLaunch(snapshot, config, tick, memory);
+  const probe = planProbe(snapshot, config, tick, latchContact(snapshot, config, tick, memory));
+  const launch = planWaveLaunch(snapshot, config, tick, probe.memory);
   const spending = firstNonEmpty(
     () => planHarvesterQueue(snapshot, config),
     () => planBuildOrder(snapshot, config),
+    () => probe.stocking,
     () => planWaveStocking(snapshot, config, launch),
     () => planSurplusStocking(snapshot, config, launch),
+    () => planDefence(snapshot, config, probe.memory),
   );
   return {
     commands: [
       ...planPlacements(snapshot),
       ...planHarvestOrders(snapshot, config),
       ...spending,
+      ...probe.launch,
       ...launch.commands,
       ...planSurplusLaunch(snapshot, config, tick, launch),
     ],

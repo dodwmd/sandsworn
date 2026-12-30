@@ -87,6 +87,21 @@ function checkIdLists(refs: Refs, lists: IdLists, spec: IdListSpec): void {
   }
 }
 
+function checkRestraintRefs(
+  refs: Refs,
+  level: LevelDef,
+  scope: { path: string; required: readonly string[] },
+): void {
+  const { probe, defence } = level.enemy.restraint ?? {};
+  if (probe !== undefined) {
+    const path = `${scope.path}.enemy.restraint.probe.units`;
+    checkIdLists(refs, probe.units, { path, check: refs.unit, required: scope.required });
+  }
+  if (defence !== undefined) {
+    refs.structure(`${scope.path}.enemy.restraint.defence.structure`, [defence.structure]);
+  }
+}
+
 function checkEnemyRefs(refs: Refs, level: LevelDef, path: string): void {
   const { faction, buildOrder, waves, surplus } = level.enemy;
   const required = faction === OPPOSITE_FACTION ? refs.factionIds : [faction];
@@ -107,6 +122,7 @@ function checkEnemyRefs(refs: Refs, level: LevelDef, path: string): void {
     const surplusPath = `${path}.enemy.surplus.units`;
     checkIdLists(refs, surplus.units, { path: surplusPath, check: refs.unit, required });
   }
+  checkRestraintRefs(refs, level, { path, required });
 }
 
 export function checkLevelRefs(refs: Refs, levels: LevelDef[]): void {

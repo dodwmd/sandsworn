@@ -1,4 +1,5 @@
 import { isBuildOrderDone } from "./buildOrder";
+import { isGateOpen, waveShift } from "./gate";
 import { countById, takeOne } from "./counts";
 import { planUnitQueue } from "./production";
 import { DEFAULT_WAVE_GRACE_TICKS } from "./types";
@@ -26,10 +27,10 @@ function isNonNegativeSafeInteger(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
-function waveGroups(config: EnemyConfig): WaveConfig[] {
+function waveGroups(config: EnemyConfig, shift: number): WaveConfig[] {
   const ticks = [...new Set(config.waves.map((w) => w.tick))].sort((a, b) => a - b);
   return ticks.map((tick) => ({
-    tick,
+    tick: tick + shift,
     units: config.waves.filter((w) => w.tick === tick).flatMap((w) => w.units),
   }));
 }
@@ -41,16 +42,20 @@ interface WaveState {
 
 function currentWave(config: EnemyConfig, memory: AiMemory): WaveState {
   if (!isNonNegativeSafeInteger(memory.launchedWaves)) return { memory, wave: undefined };
-  const groups = waveGroups(config);
+  const groups = waveGroups(config, waveShift(config, memory));
   const found = groups.findIndex((g, i) => i >= memory.launchedWaves && g.units.length > 0);
   const index = found < 0 ? Math.max(groups.length, memory.launchedWaves) : found;
   const wave = groups.at(index);
-  const settled = index === memory.launchedWaves ? memory : { launchedWaves: index };
+  const settled = index === memory.launchedWaves ? memory : { ...memory, launchedWaves: index };
   return { memory: settled, wave };
 }
 
 function graceOf(config: EnemyConfig): number {
   return isNonNegativeSafeInteger(config.graceTicks) ? config.graceTicks : DEFAULT_WAVE_GRACE_TICKS;
+}
+
+export function sentUnitIds(commands: readonly AiCommand[]): Set<number> {
+  return new Set(commands.flatMap((c) => (c.type === "attackMove" ? c.unitIds : [])));
 }
 
 function selectWaveUnits(wantedDefIds: string[], available: OwnedUnit[]): number[] {
@@ -86,13 +91,15 @@ function launchFrom(
   current: WaveState,
 ): WaveLaunch {
   const { wave } = current;
-  if (wave === undefined || tick < wave.tick) return { commands: [], state: current };
+  if (wave === undefined || tick < wave.tick || !isGateOpen(config, current.memory)) {
+    return { commands: [], state: current };
+  }
   const unitIds = selectWaveUnits(wave.units, idleUnits(snapshot));
   if (!isReadyToLaunch(unitIds.length, wave, tick, graceOf(config))) {
     return { commands: [], state: current };
   }
   const target = attackTarget(snapshot, config);
-  const advanced = { launchedWaves: current.memory.launchedWaves + 1 };
+  const advanced = { ...current.memory, launchedWaves: current.memory.launchedWaves + 1 };
   return {
     commands: [{ type: "attackMove", unitIds, x: target.x, y: target.y }],
     state: currentWave(config, advanced),
@@ -115,7 +122,7 @@ export function planWaveStocking(
 ): AiCommand[] {
   const { wave } = launch.state;
   if (wave === undefined || !isBuildOrderDone(snapshot, config)) return [];
-  const sent = new Set(launch.commands.flatMap((c) => (c.type === "attackMove" ? c.unitIds : [])));
+  const sent = sentUnitIds(launch.commands);
   const have = countById([
     ...idleUnits(snapshot)
       .filter((u) => !sent.has(u.id))
