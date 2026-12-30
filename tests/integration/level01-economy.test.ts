@@ -9,7 +9,7 @@ import type { Sim } from "../../src/sim/tick";
 import { buildHud } from "../../src/worker/hudRecord";
 import { createSimFromLevel } from "../../src/worker/simFactory";
 import { requireLevel, withoutStartingStructures, withoutWyrms } from "../unit/support/shippedData";
-import { sendHarvestersToWork } from "../unit/support/harvestOrders";
+import { sendHarvestersToWork, stepUntilPaid } from "../unit/support/harvestOrders";
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
@@ -64,7 +64,7 @@ describe("level-01 economy through the shipped game factory", () => {
     const sim = newGame(quiet, 42);
     sendHarvestersToWork(sim, quiet, defs, PLAYER);
     const before = buildHud(sim.world, PLAYER).supplies;
-    run(sim, DELIVERY_TICKS);
+    stepUntilPaid(sim, PLAYER, DELIVERY_TICKS);
     expect(buildHud(sim.world, PLAYER).supplies).toBeGreaterThan(before);
   });
 

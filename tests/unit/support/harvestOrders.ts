@@ -31,3 +31,10 @@ export function sendHarvestersToWork(
   sim.submit({ type: "harvest", unitIds, x: field.x, y: field.y }, owner);
   return unitIds;
 }
+
+export function stepUntilPaid(sim: Sim, owner: number, limit: number): void {
+  const before = sim.world.players[owner].supplies;
+  for (let tick = 0; tick < limit && sim.world.players[owner].supplies <= before; tick++) {
+    sim.step();
+  }
+}
