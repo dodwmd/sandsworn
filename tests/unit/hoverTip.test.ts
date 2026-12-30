@@ -75,6 +75,17 @@ describe("mountHoverTip", () => {
     expect(node().hidden).toBe(true);
   });
 
+  it("places the tip beside a HUD box instead of over it", () => {
+    const panel = { left: 120, top: 0, right: 400, bottom: 400 };
+    const hud = { ...noHud, boxes: () => [panel] };
+    const { canvas, tip, node } = setup({ hud });
+    Object.defineProperty(node(), "offsetWidth", { value: 100 });
+    Object.defineProperty(node(), "offsetHeight", { value: 40 });
+    mouse(canvas, "mousemove", AT);
+    tip.step();
+    expect(Number.parseFloat(node().style.left) + 100).toBeLessThanOrEqual(panel.left);
+  });
+
   it("hides over the HUD", () => {
     let covered = false;
     const hud = { ...noHud, contains: () => covered };

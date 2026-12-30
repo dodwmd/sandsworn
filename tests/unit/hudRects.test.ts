@@ -61,6 +61,7 @@ describe("mountHudRects", () => {
   it("contains a point on the edge of a box and not one outside every box", () => {
     const hud = mountHudRects(hudRoot());
     expect(hud.contains({ x: 50, y: 60 })).toBe(true);
+    expect(hud.contains({ x: 0, y: 10 })).toBe(true);
     expect(hud.contains({ x: 75, y: 30 })).toBe(false);
     expect(hud.contains({ x: 25, y: 61 })).toBe(false);
     expect(hud.contains({ x: 25, y: 9 })).toBe(false);
