@@ -1,6 +1,6 @@
 import type { PixelPoint } from "./canvasPointer";
 import { element, type Dispose } from "./dom";
-import { isOverCanvas } from "./overCanvas";
+import { overCanvasProbe } from "./overCanvas";
 
 export interface PlacementLabel {
   show(text: string, point: PixelPoint): void;
@@ -9,6 +9,7 @@ export interface PlacementLabel {
 }
 
 const CURSOR_GAP = 10;
+const SAMPLE_STEP = 12;
 
 interface Size {
   readonly w: number;
@@ -37,16 +38,20 @@ function canvasOffset(host: HTMLElement, canvas: HTMLElement): Spot {
   return { left: canvasBounds.left - hostBounds.left, top: canvasBounds.top - hostBounds.top };
 }
 
-function blockedCorners(canvas: HTMLElement, spot: Spot, size: Size): number {
-  const { left, top } = spot;
+function along(start: number, length: number): number[] {
+  const inner = Array.from(
+    { length: Math.ceil((length - 1) / SAMPLE_STEP) },
+    (_, step) => start + step * SAMPLE_STEP,
+  );
+  return [...inner, start + length - 1];
+}
+
+function blockedSamples(canvas: HTMLElement, spot: Spot, size: Size): number {
   const bounds = canvas.getBoundingClientRect();
-  const corners = [
-    [left, top],
-    [left + size.w - 1, top],
-    [left, top + size.h - 1],
-    [left + size.w - 1, top + size.h - 1],
-  ];
-  return corners.filter(([x, y]) => !isOverCanvas(canvas, bounds.left + x, bounds.top + y)).length;
+  const isOver = overCanvasProbe(canvas);
+  const xs = along(spot.left, size.w);
+  const ys = along(spot.top, size.h);
+  return ys.flatMap((y) => xs.filter((x) => !isOver(bounds.left + x, bounds.top + y))).length;
 }
 
 function clampedInside(canvas: HTMLElement, spot: Spot, size: Size): Spot {
@@ -64,7 +69,7 @@ interface Choice {
 function chooseSpot(canvas: HTMLElement, point: PixelPoint, size: Size): Choice {
   const ranked = spotsAround(point, size).map((spot) => ({
     spot,
-    blocked: blockedCorners(canvas, spot, size),
+    blocked: blockedSamples(canvas, spot, size),
   }));
   const best = ranked.reduce(
     (kept, next) => (next.blocked < kept.blocked ? next : kept),

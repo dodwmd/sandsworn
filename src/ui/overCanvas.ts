@@ -4,17 +4,20 @@ function contains(box: DOMRect, x: number, y: number): boolean {
   return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
 }
 
-function underHud(document: Document, x: number, y: number): boolean {
-  return HUD_COVER_SELECTORS.some((selector) =>
-    [...document.querySelectorAll(selector)].some((element) =>
-      contains(element.getBoundingClientRect(), x, y),
-    ),
+function hudBoxes(document: Document): DOMRect[] {
+  return HUD_COVER_SELECTORS.flatMap((selector) =>
+    [...document.querySelectorAll(selector)].map((element) => element.getBoundingClientRect()),
   );
 }
 
+export function overCanvasProbe(
+  canvas: HTMLElement,
+): (clientX: number, clientY: number) => boolean {
+  const canvasBox = canvas.getBoundingClientRect();
+  const hud = hudBoxes(canvas.ownerDocument);
+  return (x, y) => contains(canvasBox, x, y) && !hud.some((box) => contains(box, x, y));
+}
+
 export function isOverCanvas(canvas: HTMLElement, clientX: number, clientY: number): boolean {
-  return (
-    contains(canvas.getBoundingClientRect(), clientX, clientY) &&
-    !underHud(canvas.ownerDocument, clientX, clientY)
-  );
+  return overCanvasProbe(canvas)(clientX, clientY);
 }

@@ -9,7 +9,7 @@ const CANVAS_AT = { left: 15, top: 27 };
 
 let hudFrom = Infinity;
 let hudTop = Infinity;
-let toggleBoxes: { left: number; top: number }[] = [];
+let toggleBoxes: { left: number; top: number; size?: number }[] = [];
 const TOGGLE_SIZE = 1;
 
 function define(target: object, name: string, value: number): void {
@@ -37,7 +37,12 @@ function mountToggle(index: number): void {
     if (!box) return { left: 0, top: 0, right: 0, bottom: 0 } as DOMRect;
     const left = CANVAS_AT.left + box.left;
     const top = CANVAS_AT.top + box.top;
-    return { left, top, right: left + TOGGLE_SIZE, bottom: top + TOGGLE_SIZE } as DOMRect;
+    return {
+      left,
+      top,
+      right: left + (box.size ?? TOGGLE_SIZE),
+      bottom: top + (box.size ?? TOGGLE_SIZE),
+    } as DOMRect;
   };
   document.body.append(toggle);
 }
@@ -162,7 +167,26 @@ describe("placement label", () => {
     expect(placeAt(node)).toEqual(offsetBy(100, 36));
     label.hide();
     label.show("x", { sx: 100, sy: 17 });
-    expect(placeAt(node)).toEqual(offsetBy(100, 0));
+    expect(placeAt(node)).toEqual(offsetBy(100, 36));
+  });
+
+  it("prefers the spot with fewer covered points when two spots are both partly covered", () => {
+    const { label, node } = mounted();
+    hudFrom = 150;
+    label.show("x", { sx: 100, sy: 300 });
+    expect(placeAt(node)).toEqual(offsetBy(0, 300 - 10 - LABEL.h));
+    hudFrom = 120;
+    label.hide();
+    label.show("x", { sx: 100, sy: 300 });
+    expect(placeAt(node)).toEqual(offsetBy(0, 300 - 10 - LABEL.h));
+  });
+
+  it("sees a HUD button that sits between the corners of the label", () => {
+    const { label, node } = mounted();
+    const above = 300 - 10 - LABEL.h;
+    toggleBoxes = [{ left: 100 + LABEL.w / 2, top: above + 4, size: 14 }];
+    label.show("x", { sx: 100, sy: 300 });
+    expect(placeAt(node)).toEqual(offsetBy(100 - LABEL.w, above));
   });
 
   it("looks at the bottom row of the label, not the row under it", () => {
