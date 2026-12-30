@@ -85,6 +85,7 @@ const GOLDEN: Golden[] = [
 const REQUIRED: CueId[] = [
   "click",
   "build-complete",
+  "structure-ready",
   "unit-ready",
   "attack",
   "explosion",

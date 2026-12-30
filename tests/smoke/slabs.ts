@@ -1,7 +1,9 @@
 import type { Cdp } from "./cdp.ts";
 import { saveScreenshot } from "./failureShot.ts";
+import { pressKey } from "./keys.ts";
 import { evaluate, sleep } from "./page.ts";
 
+const KEY_C = 67;
 const SLAB_LABEL = "Concrete Slab";
 const PLANT_LABEL = "Power Plant";
 const SETTLE_MS = 300;
@@ -177,7 +179,7 @@ export async function slabProblems(page: Cdp): Promise<string[]> {
   if ((await evaluate(page, HOOK_WORKERS)) === 0) return ["no sim worker to watch for slabs"];
   const listed = await readButton(page, SLAB_LABEL);
   if (!listed || listed.disabled) return ["the Structures list offers no usable Concrete Slab"];
-  await pressButton(page, SLAB_LABEL);
+  await pressKey(page, "c", "KeyC", KEY_C);
   const first = await firstSlab(page);
   if (!first) return ["no click beside the base placed a slab from the ghost"];
   const corner = await layBlock(page, first);
