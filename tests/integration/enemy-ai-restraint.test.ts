@@ -20,7 +20,7 @@ const RUSH: PlayerScript[] = [{ tick: 1500, act: sendEveryFighter }];
 const SCOUT: PlayerScript[] = [{ tick: 4800, act: sendOneScout }];
 const ARMY: PlayerScript[] = [{ tick: ARMY_SENT_TICK, act: sendEveryFighter }];
 
-/** Wave launches of main (before the restraint block existed) against the same rush, keyed by the player house, no wyrms. Tessarine's third wave is left out: the shut gate let spares build up and it leaves 240 ticks sooner than on main. */
+/** Wave launches of main (before the restraint block existed) against the same rush, keyed by the player house, no wyrms. Only the waves that main launched with both houses' first two groups are pinned; later groups depend on spares and are not. */
 const MAIN_RUSH = {
   meridian: { ticks: [6001, 6421, 7061], sizes: [4, 10, 10] },
   tessarine: { ticks: [6001, 6541], sizes: [4, 10] },
