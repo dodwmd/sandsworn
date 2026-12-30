@@ -42,9 +42,8 @@ class CombatPass {
     const { store } = this.world;
     for (const index of this.indexes) index.clear();
     for (const id of store.alive()) {
-      const index = this.indexes[sideOf(store.owner[id], this.indexes.length)] as
-        SpatialHash | undefined;
-      if (index) indexTarget(index, this.world, this.table, id);
+      const index = this.indexes[sideOf(store.owner[id], this.indexes.length)];
+      indexTarget(index, this.world, this.table, id);
     }
   }
 

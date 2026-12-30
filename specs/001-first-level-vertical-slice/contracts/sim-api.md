@@ -47,7 +47,7 @@ Snapshots are transferred each tick; the renderer interpolates the last two. Hea
 | `wyrmWarning` | P owns the threatened asset (`owner`); `x`,`y` stay only if that tile is visible to P, otherwise only `assetId` and `owner` are sent (a proximity alert: the wyrm is within warning range of that asset, until radar #219 exists) |
 | `unitDied`, `unitDevoured` | P is the `owner`, or the tile `x`,`y` is visible to P |
 | `structureDestroyed` | P is the `owner`, or any tile of the footprint (`x`,`y`, `w`,`h`) is visible to P, as for the entity list |
-| `unitFired` | P is the `owner`, or the tile (floor of `x`,`y`) of the shooter or of the target (`targetX`,`targetY`) is visible to P |
+| `unitFired` | redacted per end, like `wyrmWarning`: the shooter end is seen when P is the `owner` or the tile (floor of `x`,`y`) is visible to P, the target end when the tile (floor of `targetX`,`targetY`) is visible. Both seen: the whole event. Only the shooter end seen: `{type, id, owner, x, y}` (a muzzle flash, no tracer). Only the target end seen: `{type, owner, targetX, targetY}` with no shooter `id` or position (an impact flash, no tracer). Neither: not sent. The client draws a tracer only from a whole event, so nothing is ever drawn on a tile P cannot see, and tracers are tinted by `owner` against the local seat |
 | `unitLifted`, `unitDropped`, `buildComplete`, `harvesterDelivered` | the entity `id` is in P's visible entities (own entities always are) |
 | `structureReady` | `player` is P |
 | `commandRejected` | `player` is P |

@@ -2,12 +2,14 @@ import type { Cdp } from "./cdp.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
 import { scan } from "./screenScan.ts";
 
-const TRACER_RGB = [253, 46, 30];
+const TRACER_RGB = [77, 255, 242];
 const IMPACT_RGB = [251, 248, 172];
 const MIN_PIXELS = 20;
 const ATTEMPTS = 6;
 const SETTLE_MS = 40;
 const RECORD_MS = 400;
+const FADE_POLL_MS = 500;
+const FADE_LIMIT_MS = 15000;
 const SHOT_LENGTH_TILES = 4;
 
 interface Shot {
@@ -63,12 +65,23 @@ async function fireShot(page: Cdp): Promise<boolean> {
   return shot?.ok === true;
 }
 
-async function drawnAfterFiring(page: Cdp, rgb: number[]): Promise<boolean | undefined> {
-  const before = (await scan(page, rgb)).count;
+async function drawnAfterFiring(
+  page: Cdp,
+  rgb: number[],
+  before: number,
+): Promise<boolean | undefined> {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     if (!(await fireShot(page))) return undefined;
     await sleep(SETTLE_MS);
     if ((await scan(page, rgb)).count - before >= MIN_PIXELS) return true;
+  }
+  return false;
+}
+
+async function fadedAway(page: Cdp, rgb: number[], before: number): Promise<boolean> {
+  for (let waited = 0; waited < FADE_LIMIT_MS; waited += FADE_POLL_MS) {
+    await sleep(FADE_POLL_MS);
+    if ((await scan(page, rgb)).count - before < MIN_PIXELS) return true;
   }
   return false;
 }
@@ -83,9 +96,12 @@ export async function fireProblems(page: Cdp): Promise<string[]> {
     ["tracer", TRACER_RGB],
     ["impact flash", IMPACT_RGB],
   ] as const) {
-    const drawn = await drawnAfterFiring(page, [...rgb]);
+    const before = (await scan(page, [...rgb])).count;
+    const drawn = await drawnAfterFiring(page, [...rgb], before);
     if (drawn === undefined) return ["no own unit snapshot to fire a tracer from"];
     if (!drawn) problems.push(`a unitFired event drew no ${name} on the canvas`);
+    else if (!(await fadedAway(page, [...rgb], before)))
+      problems.push(`the ${name} of a unitFired event never left the canvas`);
   }
   return problems;
 }

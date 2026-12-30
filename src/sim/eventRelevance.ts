@@ -9,7 +9,21 @@ export interface EventLens {
 
 type WyrmHint = Readonly<{ type: "wyrmWarning"; assetId: number; owner: number }>;
 
-export type PlayerEvent = SimEvent | WyrmHint;
+type MuzzleOnly = Readonly<{
+  type: "unitFired";
+  id: number;
+  owner: number;
+  x: number;
+  y: number;
+}>;
+type ImpactOnly = Readonly<{
+  type: "unitFired";
+  owner: number;
+  targetX: number;
+  targetY: number;
+}>;
+
+export type PlayerEvent = SimEvent | WyrmHint | MuzzleOnly | ImpactOnly;
 
 type EventOf<T extends SimEvent["type"]> = Extract<SimEvent, { type: T }>;
 type Rule<T extends SimEvent["type"]> = (
@@ -44,12 +58,13 @@ function unitDeathSeen(
   return seen ? event : undefined;
 }
 
-function shotSeen(event: EventOf<"unitFired">, lens: EventLens): SimEvent | undefined {
-  const seen =
-    event.owner === lens.player ||
-    lens.tileVisible(Math.floor(event.x), Math.floor(event.y)) ||
-    lens.tileVisible(Math.floor(event.targetX), Math.floor(event.targetY));
-  return seen ? event : undefined;
+function shotSeen(event: EventOf<"unitFired">, lens: EventLens): PlayerEvent | undefined {
+  const { id, owner, x, y, targetX, targetY } = event;
+  const shooterSeen = owner === lens.player || lens.tileVisible(Math.floor(x), Math.floor(y));
+  const targetSeen = lens.tileVisible(Math.floor(targetX), Math.floor(targetY));
+  if (shooterSeen && targetSeen) return event;
+  if (shooterSeen) return { type: "unitFired", id, owner, x, y };
+  return targetSeen ? { type: "unitFired", owner, targetX, targetY } : undefined;
 }
 
 function structureDeathSeen(

@@ -1,5 +1,11 @@
 import type { Scene } from "@babylonjs/core/scene";
-import { createFireEffects, type FireEffects, type Shot } from "../render/fireEffects";
+import {
+  createFireEffects,
+  type FireEffects,
+  type FireEnd,
+  type Shot,
+} from "../render/fireEffects";
+import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { SnapshotMessage } from "./protocol";
 import type { SnapshotSource } from "./snapshotFeed";
 
@@ -12,12 +18,17 @@ function isCoordinate(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+function endOf(x: unknown, y: unknown): FireEnd | null | undefined {
+  if (x === undefined && y === undefined) return undefined;
+  return isCoordinate(x) && isCoordinate(y) ? { x, y } : null;
+}
+
 export function shotOf(event: SnapshotMessage["events"][number]): Shot | undefined {
-  if (event.type !== "unitFired") return undefined;
-  const { x, y, targetX, targetY } = event;
-  const complete =
-    isCoordinate(x) && isCoordinate(y) && isCoordinate(targetX) && isCoordinate(targetY);
-  return complete ? { fromX: x, fromY: y, toX: targetX, toY: targetY } : undefined;
+  if (event.type !== "unitFired" || typeof event.owner !== "number") return undefined;
+  const from = endOf(event.x, event.y);
+  const to = endOf(event.targetX, event.targetY);
+  if (from === null || to === null || (!from && !to)) return undefined;
+  return { own: event.owner === LOCAL_PLAYER, from, to };
 }
 
 export function playShots(effects: FireEffects, snapshot: SnapshotMessage): void {

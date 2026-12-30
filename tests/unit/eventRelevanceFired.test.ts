@@ -5,6 +5,9 @@ import type { SimEvent } from "../../src/sim/world";
 const ME = 1;
 const THEM = 0;
 const SEEN = { x: 4, y: 7 };
+const HIDDEN = { x: 30.5, y: 12.5 };
+const SEEN_SPOT = { x: SEEN.x + 0.5, y: SEEN.y + 0.25 };
+const OTHER_SEEN_SPOT = { x: SEEN.x + 0.75, y: SEEN.y + 0.5 };
 
 const lens: EventLens = {
   player: ME,
@@ -12,34 +15,51 @@ const lens: EventLens = {
   entityVisible: () => false,
 };
 
-function shot(
-  owner: number,
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-): SimEvent {
-  return { type: "unitFired", id: 1, owner, x: from.x, y: from.y, targetX: to.x, targetY: to.y };
+interface Spot {
+  x: number;
+  y: number;
 }
 
-describe("unitFired", () => {
-  const hidden = { x: 30.5, y: 12.5 };
+function shot(owner: number, from: Spot, to: Spot): SimEvent {
+  return { type: "unitFired", id: 41, owner, x: from.x, y: from.y, targetX: to.x, targetY: to.y };
+}
 
-  it("always reaches the shooter's owner", () => {
-    const event = shot(ME, hidden, hidden);
-    expect(eventsForPlayer([event], lens)).toEqual([event]);
+function sent(event: SimEvent): unknown[] {
+  return eventsForPlayer([event], lens);
+}
+
+describe("unitFired for the shooter's own seat", () => {
+  it("is sent whole when the target tile is visible", () => {
+    const event = shot(ME, HIDDEN, SEEN_SPOT);
+    expect(sent(event)).toEqual([event]);
   });
 
-  it("reaches a player who sees the shooter's tile from a fractional position", () => {
-    const event = shot(THEM, { x: SEEN.x + 0.5, y: SEEN.y + 0.5 }, hidden);
-    expect(eventsForPlayer([event], lens)).toEqual([event]);
+  it("is sent as the muzzle only when the target tile is hidden", () => {
+    expect(sent(shot(ME, SEEN_SPOT, HIDDEN))).toEqual([
+      { type: "unitFired", id: 41, owner: ME, x: SEEN_SPOT.x, y: SEEN_SPOT.y },
+    ]);
+  });
+});
+
+describe("unitFired from another seat", () => {
+  it("is sent whole when both tiles are visible", () => {
+    const event = shot(THEM, SEEN_SPOT, OTHER_SEEN_SPOT);
+    expect(sent(event)).toEqual([event]);
   });
 
-  it("reaches a player who sees only the target's tile", () => {
-    const event = shot(THEM, hidden, { x: SEEN.x + 0.9, y: SEEN.y + 0.1 });
-    expect(eventsForPlayer([event], lens)).toEqual([event]);
+  it("is sent as the muzzle only when only the shooter tile is visible", () => {
+    expect(sent(shot(THEM, SEEN_SPOT, HIDDEN))).toEqual([
+      { type: "unitFired", id: 41, owner: THEM, x: SEEN_SPOT.x, y: SEEN_SPOT.y },
+    ]);
   });
 
-  it("is withheld when neither end is visible and the shooter is another player's", () => {
-    const event = shot(THEM, hidden, { x: SEEN.x + 1.5, y: SEEN.y + 0.5 });
-    expect(eventsForPlayer([event], lens)).toEqual([]);
+  it("is sent as the impact only, with no shooter id or position, when only the target tile is visible", () => {
+    expect(sent(shot(THEM, HIDDEN, OTHER_SEEN_SPOT))).toEqual([
+      { type: "unitFired", owner: THEM, targetX: OTHER_SEEN_SPOT.x, targetY: OTHER_SEEN_SPOT.y },
+    ]);
+  });
+
+  it("is withheld when neither tile is visible", () => {
+    expect(sent(shot(THEM, HIDDEN, { x: SEEN.x + 1.5, y: SEEN.y + 0.5 }))).toEqual([]);
   });
 });
