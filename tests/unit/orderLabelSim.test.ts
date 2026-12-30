@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { orderLabel } from "../../src/game/orderLabel";
 import { HarvestState } from "../../src/sim/harvestState";
 import { Order } from "../../src/sim/orderState";
+import type { Sim } from "../../src/sim/tick";
 import { buildSnapshot } from "../../src/worker/snapshotMessage";
-import { order, scene } from "./helpers/economyFixture";
+import { order, runTicks, scene } from "./helpers/economyFixture";
 
 const RUN_TICKS = 400;
+const ELSEWHERE = { x: 2, y: 12 };
 
 function pairsSeenWhileWorking(): Map<string, [number, number]> {
   const { sim, harvester } = scene();
@@ -19,6 +21,12 @@ function pairsSeenWhileWorking(): Map<string, [number, number]> {
     seen.set(pair.join(":"), pair);
   }
   return seen;
+}
+
+function labelOf(sim: Sim, harvester: number): string {
+  const { entities } = buildSnapshot(sim, [], 0).message;
+  const row = entities.id.indexOf(harvester);
+  return orderLabel(entities.order[row], entities.state[row], true);
 }
 
 describe("order labels for what the sim really produces", () => {
@@ -41,5 +49,29 @@ describe("order labels for what the sim really produces", () => {
     expect(new Set(working.map((entry) => entry.text))).toEqual(
       new Set(["Heading to glint", "Mining glint", "Returning to refinery", "Unloading"]),
     );
+  });
+});
+
+describe("order labels for a harvester that obeys a plain order", () => {
+  it("reads Idle with no order at all", () => {
+    const { sim, harvester } = scene();
+    sim.step();
+    expect(labelOf(sim, harvester)).toBe("Idle");
+  });
+
+  it("reads Moving on the way and Idle once it has arrived", () => {
+    const { sim, harvester } = scene();
+    sim.submit({ type: "move", unitIds: [harvester], ...ELSEWHERE }, 0);
+    sim.step();
+    expect(labelOf(sim, harvester)).toBe("Moving");
+    runTicks(sim, 100);
+    expect(labelOf(sim, harvester)).toBe("Idle");
+  });
+
+  it("reads Holding position after a stop", () => {
+    const { sim, harvester } = scene();
+    sim.submit({ type: "stop", unitIds: [harvester] }, 0);
+    sim.step();
+    expect(labelOf(sim, harvester)).toBe("Holding position");
   });
 });

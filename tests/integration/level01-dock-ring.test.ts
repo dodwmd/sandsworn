@@ -6,6 +6,7 @@ import type { Sim } from "../../src/sim/tick";
 import type { SimEvent } from "../../src/sim/world";
 import { buildHud } from "../../src/worker/hudRecord";
 import { createSimFromLevel } from "../../src/worker/simFactory";
+import { sendHarvestersToWork, stepUntilPaid } from "../unit/support/harvestOrders";
 import { requireLevel, spawnShipped, withoutWyrms } from "../unit/support/shippedData";
 
 const data = loadGameData(rawGameContent);
@@ -128,13 +129,14 @@ describe("a player's structure may not seal its own refinery", () => {
     expect(rejections(placeStructureAt(sim, "power", OPEN_GROUND_AT))).toEqual([]);
   });
 
-  it("keeps the harvesters delivering after the player builds around the refinery", () => {
+  it("keeps the ordered harvesters delivering after the player builds around the refinery", () => {
     const sim = newGame();
+    sendHarvestersToWork(sim, level, defs, PLAYER);
     for (let tick = 0; tick < LEAVE_FIELD_TICKS; tick++) sim.step();
     leaveOnlyTheWestGap(sim);
     placeStructureAt(sim, "power", SEAL_AT);
     const before = buildHud(sim.world, PLAYER).supplies;
-    for (let tick = 0; tick < WATCH_TICKS; tick++) sim.step();
+    stepUntilPaid(sim, PLAYER, WATCH_TICKS);
     expect(buildHud(sim.world, PLAYER).supplies).toBeGreaterThan(before);
   });
 });

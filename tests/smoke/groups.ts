@@ -110,13 +110,15 @@ function scanPoints(): Point[] {
   return points.sort((a, b) => distance(a) - distance(b));
 }
 
-async function findUnit(page: Cdp): Promise<{ at: Point; ids: number[] } | undefined> {
+async function* singleUnits(page: Cdp): AsyncGenerator<{ at: Point; ids: number[] }> {
+  const seen = new Set<number>();
   for (const at of scanPoints()) {
     await click(page, at);
     const ids = await selectionNow(page);
-    if (ids?.length === 1) return { at, ids };
+    if (ids?.length !== 1 || seen.has(ids[0])) continue;
+    seen.add(ids[0]);
+    yield { at, ids };
   }
-  return undefined;
 }
 
 async function frameHash(page: Cdp): Promise<string> {
@@ -175,22 +177,34 @@ interface Roster {
 
 const defOf = (roster: Roster, id: number): number | undefined => roster.def[roster.id.indexOf(id)];
 
-async function doubleClickProblems(page: Cdp): Promise<string[]> {
-  const roster = await evaluate<Roster>(page, "window.__latest");
-  const found = await findUnit(page);
-  if (!roster || !found) return ["no single unit could be clicked near the centre of the view"];
+async function doubleClickedFrom(page: Cdp, found: { at: Point }): Promise<number[]> {
   await click(page, found.at, 2);
-  const similar = (await selectionNow(page)) ?? [];
-  const wanted = defOf(roster, found.ids[0]);
+  return (await selectionNow(page)) ?? [];
+}
+
+function typeProblems(roster: Roster, clicked: number, similar: number[]): string[] {
+  const wanted = defOf(roster, clicked);
   const foreign = similar.filter(
     (id) => defOf(roster, id) !== wanted || roster.owner[roster.id.indexOf(id)] !== 0,
   );
-  if (similar.length <= found.ids.length)
-    return ["double click did not select more than the single click"];
-  if (!similar.includes(found.ids[0])) return ["double click lost the clicked unit"];
+  if (!similar.includes(clicked)) return ["double click lost the clicked unit"];
   return foreign.length > 0
     ? [`double click took units of another type: ${foreign.join(",")}`]
     : [];
+}
+
+async function doubleClickProblems(page: Cdp): Promise<string[]> {
+  const roster = await evaluate<Roster>(page, "window.__latest");
+  if (!roster) return ["no unit roster reached the page"];
+  let clickedAny = false;
+  for await (const found of singleUnits(page)) {
+    clickedAny = true;
+    const similar = await doubleClickedFrom(page, found);
+    if (similar.length > found.ids.length) return typeProblems(roster, found.ids[0], similar);
+  }
+  return clickedAny
+    ? ["double click did not select more than the single click"]
+    : ["no single unit could be clicked near the centre of the view"];
 }
 
 const INJECT_DEATH = (id: number): string => `(() => {
