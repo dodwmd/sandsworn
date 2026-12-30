@@ -57,6 +57,7 @@ function mineAndShow(): number[] {
       faction: requireFaction(data, "meridian"),
       queueLimit: 5,
       slabCost: 20,
+      sellRefundPercent: 50,
       submit: () => undefined,
       placement: new PlacementMode(0),
       ...selectionPorts(),

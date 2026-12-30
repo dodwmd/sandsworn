@@ -267,12 +267,13 @@ describe("combat target filter", () => {
     expect(rig.hp(lifter)).toBe(250);
   });
 
-  it("never targets a sandwyrm, even one owned by an enemy player", () => {
+  it("targets a sandwyrm owned by an enemy player like any ground unit", () => {
     const rig = combatRig();
     rig.spawn("medium-tank", 0, 10, 10);
     const wyrm = rig.spawn("sandwyrm", 1, 12, 11);
+    const before = rig.hp(wyrm);
     rig.run(10);
-    expect(rig.hp(wyrm)).toBe(3000);
+    expect(rig.hp(wyrm)).toBeLessThan(before);
   });
 
   it("does not attack its own side or neutral entities", () => {

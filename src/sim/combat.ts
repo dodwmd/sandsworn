@@ -1,13 +1,16 @@
 import { MAX_HP } from "../data/limits";
 import { Outcome } from "./battle";
+import { ONE } from "./fixed";
 import { centreOf, gapSquared } from "./combatReach";
 import { hitDamage, type CombatTable } from "./combatTable";
 import { isSameEntity, targetRefOf } from "./entityRef";
 import { Order } from "./orderState";
+import { noteEngagement } from "./engagement";
 import { SpatialHash } from "./spatial";
 import { candidatesInReach, indexTarget } from "./targetSearch";
 import type { Sim } from "./tick";
 import { despawnEntity, siteOf, type World } from "./world";
+import { sinkWyrm } from "./wyrmSubmerge";
 import { EntityKind } from "./defs";
 
 const CELL_SIZE = 4;
@@ -15,6 +18,10 @@ const NO_TARGET = -1;
 
 function acquiresOwnTargets(order: number): boolean {
   return order === Order.Idle || order === Order.Hold || order === Order.AttackMove;
+}
+
+function sideOf(owner: number, sides: number): number {
+  return owner < 0 ? sides - 1 : owner;
 }
 
 class CombatPass {
@@ -36,8 +43,7 @@ class CombatPass {
     const { store } = this.world;
     for (const index of this.indexes) index.clear();
     for (const id of store.alive()) {
-      const index = this.indexes[store.owner[id]] as SpatialHash | undefined;
-      if (!index) continue;
+      const index = this.indexes[sideOf(store.owner[id], this.indexes.length)];
       indexTarget(index, this.world, this.table, id);
     }
   }
@@ -53,6 +59,22 @@ class CombatPass {
     const hit = hitDamage(this.table, def, store.def[target]);
     this.pending[target] = Math.min(this.pending[target] + hit, MAX_HP);
     store.cooldown[id] = this.table.cooldown[def];
+    noteEngagement(this.world, id, target);
+    this.announceShot(id, target);
+  }
+
+  private announceShot(shooter: number, target: number): void {
+    const from = centreOf(this.world, this.table, shooter);
+    const to = centreOf(this.world, this.table, target);
+    this.world.events.push({
+      type: "unitFired",
+      id: shooter,
+      owner: this.world.store.owner[shooter],
+      x: from.x / ONE,
+      y: from.y / ONE,
+      targetX: to.x / ONE,
+      targetY: to.y / ONE,
+    });
   }
 
   private targetOf(id: number): number {
@@ -68,10 +90,15 @@ class CombatPass {
 
   private canHit(attacker: number, target: number): boolean {
     const { store } = this.world;
-    if (!store.isAlive(target) || store.owner[target] < 0) return false;
+    if (!store.isAlive(target) || !this.isAttackable(target)) return false;
     if (store.carriedBy[target] >= 0) return false;
     if (store.owner[target] === store.owner[attacker]) return false;
     return hitDamage(this.table, store.def[attacker], store.def[target]) > 0;
+  }
+
+  private isAttackable(target: number): boolean {
+    const { store } = this.world;
+    return store.owner[target] >= 0 || this.table.wyrmSubmergeTicks[store.def[target]] >= 0;
   }
 
   private inReach(attacker: number, target: number): boolean {
@@ -86,7 +113,7 @@ class CombatPass {
     let bestGap = Infinity;
     const owner = this.world.store.owner[attacker];
     this.indexes.forEach((index, side) => {
-      if (side === owner) return;
+      if (side === owner || index.isEmpty) return;
       for (const target of candidatesInReach(index, centre, reach, this.table.slack)) {
         if (!this.canHit(attacker, target)) continue;
         const gap = gapSquared(this.world, this.table, attacker, target);
@@ -116,21 +143,30 @@ class CombatPass {
   }
 
   private destroy(id: number): void {
+    const { store } = this.world;
+    if (store.kind[id] === EntityKind.structure) this.destroyStructure(id);
+    else this.destroyUnit(id);
+  }
+
+  private destroyStructure(id: number): void {
     const { store, events } = this.world;
-    const site = siteOf(this.world, id);
-    if (store.kind[id] === EntityKind.structure) {
-      const { width, height } = this.table;
-      events.push({
-        type: "structureDestroyed",
-        id,
-        w: width[store.def[id]],
-        h: height[store.def[id]],
-        ...site,
-      });
-    } else {
-      events.push({ type: "unitDied", id, ...site });
-    }
+    const { width, height } = this.table;
+    const footprint = { w: width[store.def[id]], h: height[store.def[id]] };
+    events.push({ type: "structureDestroyed", id, ...footprint, ...siteOf(this.world, id) });
     despawnEntity(this.world, id);
+  }
+
+  private destroyUnit(id: number): void {
+    const revival = this.revivalOf(id);
+    this.world.events.push({ type: "unitDied", id, ...siteOf(this.world, id) });
+    if (revival) sinkWyrm(this.world, id, revival);
+    else despawnEntity(this.world, id);
+  }
+
+  private revivalOf(id: number): { hp: number; submergeTicks: number } | undefined {
+    const def = this.world.store.def[id];
+    const submergeTicks = this.table.wyrmSubmergeTicks[def];
+    return submergeTicks < 0 ? undefined : { hp: this.table.maxHp[def], submergeTicks };
   }
 
   private releaseDeadTargets(): void {
@@ -144,7 +180,9 @@ class CombatPass {
 
 export function installCombat(sim: Sim, table: CombatTable): void {
   const { world } = sim;
-  const indexes = world.players.map(
+  const sides = world.players.length + 1;
+  const indexes = Array.from(
+    { length: sides },
     () => new SpatialHash(world.grid.width, world.grid.height, CELL_SIZE),
   );
   const pending = new Int32Array(world.store.capacity);

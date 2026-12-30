@@ -29,6 +29,27 @@ describe("unitChangesOf", () => {
     expect(unitChangesOf(snapshotOfRows(1, rows), OWN).present).toEqual([4, 7]);
   });
 
+  it("lists the player's own structures separately", () => {
+    const rows: Row[] = [
+      unit(4),
+      { id: 6, x: 1, y: 1, owner: OWN, kind: EntityKind.structure },
+      { id: 7, x: 1, y: 1, owner: ENEMY, kind: EntityKind.structure },
+    ];
+    expect(unitChangesOf(snapshotOfRows(1, rows), OWN).structures).toEqual([6]);
+  });
+
+  it("lists the ids named by the player's own sale and destruction events", () => {
+    const snapshot = withEvents(
+      [unit(4)],
+      [
+        { type: "structureSold", id: 3, owner: OWN, x: 0, y: 0, w: 1, h: 1, refund: 5 },
+        { type: "structureDestroyed", id: 5, owner: OWN, x: 0, y: 0, w: 1, h: 1 },
+        { type: "structureDestroyed", id: 6, owner: ENEMY, x: 0, y: 0, w: 1, h: 1 },
+      ],
+    );
+    expect(unitChangesOf(snapshot, OWN).died).toEqual([3, 5]);
+  });
+
   it("lists the ids named by the player's own death and devoured events", () => {
     const snapshot = withEvents(
       [unit(4)],
@@ -45,7 +66,6 @@ describe("unitChangesOf", () => {
       [unit(4)],
       [
         { type: "unitDied", id: 8, owner: ENEMY, x: 0, y: 0 },
-        { type: "structureDestroyed", id: 3, owner: OWN, x: 0, y: 0, w: 1, h: 1 },
         { type: "harvesterDelivered", id: 4, x: 0, y: 0 },
       ],
     );

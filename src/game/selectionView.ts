@@ -19,7 +19,7 @@ function rowOfOwnUnit(snapshot: SnapshotMessage, id: number): number | undefined
   return own && entities.kind[row] === EntityKind.unit ? row : undefined;
 }
 
-export function livingOwnUnits(snapshot: SnapshotMessage, ids: readonly number[]): number[] {
+function livingOwnUnits(snapshot: SnapshotMessage, ids: readonly number[]): number[] {
   return ids.filter((id) => rowOfOwnUnit(snapshot, id) !== undefined);
 }
 

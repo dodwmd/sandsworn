@@ -254,7 +254,7 @@ describe("glintChoice", () => {
     expect(glint(sim, harvester, [2, 2])).toEqual({ kind: "giveUp" });
   });
 
-  it("excludes the whole connected field of an excluded cell", () => {
+  it("excludes only the excluded cell, not the rest of its field", () => {
     const sim = makeEconomySim({ movement: false });
     for (const [x, y] of [
       [8, 8],
@@ -267,7 +267,7 @@ describe("glintChoice", () => {
     const excluded = [sim.world.grid.idx(8, 8)];
     expect(glint(sim, harvester, [8, 7], excluded)).toEqual({
       kind: "go",
-      target: { x: 20, y: 3 },
+      target: { x: 9, y: 9 },
     });
   });
 

@@ -16,6 +16,7 @@ vi.mock("../../src/data/rules.json", () => ({
     queueLimit: 5,
     moveVibration: 9,
     slabCost: 20,
+    sellRefundPercent: 50,
     replacementHarvester: { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" },
   },
 }));

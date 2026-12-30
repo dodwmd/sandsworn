@@ -3,5 +3,6 @@
   "queueLimit": 5,
   "moveVibration": 4,
   "slabCost": 20,
+  "sellRefundPercent": 50,
   "replacementHarvester": { "intervalTicks": 1200, "harvester": "harvester", "lifter": "lifter" }
 }

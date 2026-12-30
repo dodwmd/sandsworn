@@ -485,6 +485,22 @@
   flex: 0 1 28rem;
 }
 
+.ui-side:has(.ui-structure:not([hidden])) {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.ui-side:has(.ui-structure:not([hidden])) > .ui-hud,
+.ui-side:has(.ui-structure:not([hidden])) > .ui-structure {
+  flex-shrink: 0;
+}
+
+.ui-structure .ui-button {
+  margin-top: 0.25rem;
+  padding: 0.2rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
 .ui-speed {
   position: absolute;
   left: 1rem;

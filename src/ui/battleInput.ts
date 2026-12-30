@@ -16,7 +16,8 @@ import { applyPick, type PickModifiers } from "./selection";
 import { bindSelectionAids, type BoundAids, type SelectionAids } from "./selectionAids";
 import { createSelectionBox } from "./selectionBox";
 import { SelectionStore } from "./selectionStore";
-import { stillThere, type UnitChanges } from "./unitChanges";
+import { withStructureSelection } from "./structurePick";
+import type { UnitChanges } from "./unitChanges";
 
 export interface BattleInputPorts {
   readonly player: number;
@@ -32,6 +33,7 @@ export interface BattleInputPorts {
   readonly aids?: SelectionAids;
   readonly selection?: SelectionStore;
   readonly onOrder?: (command: UnitCommand) => void;
+  readonly ownStructureAt?: (point: PixelPoint) => number | undefined;
 }
 
 export interface BattleInput {
@@ -43,6 +45,21 @@ export interface BattleInput {
 function cancelPlacement({ placement, overlayOpen }: BattleInputPorts): void {
   if (overlayOpen?.() === true) return;
   if (placement?.active() === true) placement.cancel();
+}
+
+function withOwnStructures(
+  pointer: PointerHandlers,
+  store: SelectionStore,
+  ports: BattleInputPorts,
+): PointerHandlers {
+  const { ownStructureAt } = ports;
+  if (!ownStructureAt) return pointer;
+  const unitPoints = (): readonly ScreenPoint[] => ports.unitPoints();
+  return withStructureSelection(pointer, store, {
+    player: ports.player,
+    unitPoints,
+    ownStructureAt,
+  });
 }
 
 function orderKeyPorts(
@@ -67,7 +84,7 @@ function bindAids(ports: BattleInputPorts, store: SelectionStore): BoundAids | u
     bindSelectionAids(
       ports.aids,
       {
-        current: () => store.current,
+        current: () => store.units,
         alive: (ids) =>
           resolveSelection(ids, (id) => ports.lookup(id))
             .filter((unit) => unit.owner === ports.player)
@@ -81,21 +98,20 @@ function bindAids(ports: BattleInputPorts, store: SelectionStore): BoundAids | u
   );
 }
 
-function sameTypePick(
-  ports: BattleInputPorts,
-  point: PixelPoint,
-  current: readonly number[],
-  modifiers: PickModifiers,
-): number[] {
+function sameTypePick(ports: BattleInputPorts, point: PixelPoint): readonly number[] {
   const target = ports.targetAt(point);
-  if (target?.kind !== "entity" || target.owner !== ports.player) return [...current];
-  return applyPick(current, ports.aids?.sameType(target.id) ?? [], modifiers);
+  if (target?.kind !== "entity" || target.owner !== ports.player) return [];
+  return ports.aids?.sameType(target.id) ?? [];
+}
+
+function addsNothing(picked: readonly number[], modifiers: PickModifiers): boolean {
+  return picked.length === 0 && (modifiers.shift || modifiers.ctrl);
 }
 
 function liveSelectionOf(ports: BattleInputPorts, store: SelectionStore): () => SelectedUnit[] {
   return () => {
-    const alive = resolveSelection(store.current, (id) => ports.lookup(id));
-    store.set(alive.map((unit) => unit.id));
+    const alive = resolveSelection(store.units, (id) => ports.lookup(id));
+    if (alive.length !== store.units.length) store.set(alive.map((unit) => unit.id));
     return alive;
   };
 }
@@ -120,20 +136,22 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
     },
     select: (rect, modifiers) => {
       const picked = boxSelect(ports.unitPoints(), rect, { owner: ports.player });
-      store.set(applyPick(store.current, picked, modifiers));
+      if (!addsNothing(picked, modifiers)) store.set(applyPick(store.units, picked, modifiers));
     },
     doubleClick: (point, modifiers) => {
-      store.set(sameTypePick(ports, point, store.current, modifiers));
+      const picked = sameTypePick(ports, point);
+      if (picked.length > 0) store.set(applyPick(store.units, picked, modifiers));
     },
     order: (point) => {
       const target = ports.targetAt(point);
       if (target) send(contextOrder(liveSelection(), target, ports.player));
     },
   };
+  const picking = withOwnStructures(pointer, store, ports);
   const orderKeys = bindOrderKeys(orderKeyPorts(ports, liveSelection, send));
   const stopPointer = bindCanvasPointer(
     ports.canvas,
-    orderKeys.route(ports.placement ? routePlacement(pointer, ports.placement) : pointer),
+    orderKeys.route(ports.placement ? routePlacement(picking, ports.placement) : picking),
   );
   const stopHotkeys = bindHotkeys(
     window,
@@ -148,9 +166,9 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
   );
   const stopAids = bindAids(ports, store);
   return {
-    selection: () => store.current,
+    selection: () => store.units,
     observe: (changes) => {
-      store.set(stillThere(store.current, changes));
+      store.observe(changes);
       stopAids?.observe(changes);
     },
     dispose() {

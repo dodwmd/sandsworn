@@ -18,10 +18,20 @@ export type SimEvent =
   | { type: "wyrmWarning"; assetId: number; owner: number; x: number; y: number }
   | ({ type: "unitDevoured"; id: number } & Site)
   | ({ type: "unitDied"; id: number } & Site)
+  | {
+      type: "unitFired";
+      id: number;
+      owner: number;
+      x: number;
+      y: number;
+      targetX: number;
+      targetY: number;
+    }
   | { type: "unitLifted"; id: number; lifterId: number }
   | { type: "unitDropped"; id: number; x: number; y: number }
   | { type: "harvesterDelivered"; id: number; x: number; y: number }
   | ({ type: "structureDestroyed"; id: number; w: number; h: number } & Site)
+  | ({ type: "structureSold"; id: number; w: number; h: number; refund: number } & Site)
   | { type: "buildComplete"; id: number }
   | { type: "structureReady"; itemId: number; player: number }
   | { type: "slabPlaced"; player: number; x: number; y: number }

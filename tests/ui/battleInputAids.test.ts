@@ -112,6 +112,29 @@ describe("double click selects the same type", () => {
 });
 
 describe("control groups", () => {
+  it("never stores a selected structure in a group", () => {
+    input.dispose();
+    const store = new SelectionStore();
+    input = bindBattleInput({
+      player: PLAYER,
+      canvas,
+      host: document.createElement("div"),
+      unitPoints: () => points,
+      lookup: (id) => alive.get(id),
+      targetAt,
+      submit,
+      cursor: { set: () => undefined },
+      selection: store,
+      aids: { sameType, lastBuilt: () => lastBuilt, focus },
+    });
+    store.setStructure(40);
+    press("Digit6", { ctrlKey: true });
+    alive.set(40, unit(40));
+    store.set([12]);
+    press("Digit6", { shiftKey: true });
+    expect(store.units).toEqual([12]);
+  });
+
   it("assigns the selection on Ctrl+digit and recalls it on Shift+digit", () => {
     click(130, 80);
     press("Digit2", { ctrlKey: true });
@@ -173,17 +196,17 @@ describe("ids the sim reuses", () => {
 
   it("does not recall a new own unit that took a dead member's id", () => {
     assignThree();
-    input.observe({ present: [7, 12], died: [] });
-    input.observe({ present: [3, 7, 12], died: [] });
+    input.observe({ present: [7, 12], structures: [], died: [] });
+    input.observe({ present: [3, 7, 12], structures: [], died: [] });
     press("Digit1", { shiftKey: true });
     expect(input.selection()).toEqual([12]);
   });
 
   it("does not recall an enemy unit that took a dead member's id", () => {
     assignThree();
-    input.observe({ present: [7, 12], died: [] });
+    input.observe({ present: [7, 12], structures: [], died: [] });
     alive.set(3, unit(3, ENEMY));
-    input.observe({ present: [7, 12], died: [] });
+    input.observe({ present: [7, 12], structures: [], died: [] });
     press("Digit1", { shiftKey: true });
     expect(input.selection()).toEqual([12]);
   });
@@ -207,14 +230,14 @@ describe("ids the sim reuses", () => {
 
   it("does not recall a member whose death and id reuse arrive in one snapshot", () => {
     assignThree();
-    input.observe({ present: [3, 7, 12], died: [3] });
+    input.observe({ present: [3, 7, 12], structures: [], died: [3] });
     press("Digit1", { shiftKey: true });
     expect(input.selection()).toEqual([12]);
   });
 
   it("keeps members that are still present", () => {
     assignThree();
-    input.observe({ present: [3, 7, 12], died: [] });
+    input.observe({ present: [3, 7, 12], structures: [], died: [] });
     press("Digit1", { shiftKey: true });
     expect(input.selection()).toEqual([3]);
   });
@@ -270,19 +293,19 @@ describe("with a shared selection store", () => {
     press("Digit2", { ctrlKey: true });
     click(300, 40);
     press("Digit2", { shiftKey: true });
-    expect(store.current).toEqual([3]);
+    expect(store.units).toEqual([3]);
   });
 
   it("writes a double click selection into the store", () => {
     click(130, 80);
     click(130, 80, 2);
-    expect(store.current).toEqual(SIMILAR);
+    expect(store.units).toEqual(SIMILAR);
   });
 
   it("writes the last built unit into the store", () => {
     lastBuilt = 12;
     press(LAST_BUILT_KEY);
-    expect(store.current).toEqual([12]);
+    expect(store.units).toEqual([12]);
   });
 
   it("assigns what the store holds", () => {
@@ -290,24 +313,24 @@ describe("with a shared selection store", () => {
     press("Digit2", { ctrlKey: true });
     store.set([]);
     press("Digit2", { shiftKey: true });
-    expect(store.current).toEqual([12]);
+    expect(store.units).toEqual([12]);
   });
 
   it("drops a selected unit whose id was reused by an own unit in the same snapshot", () => {
     store.set([3, 7]);
-    input.observe({ present: [3, 7, 12], died: [3] });
-    expect(store.current).toEqual([7]);
+    input.observe({ present: [3, 7, 12], structures: [], died: [3] });
+    expect(store.units).toEqual([7]);
   });
 
   it("drops a selected unit that is no longer present, and keeps the rest", () => {
     store.set([3, 7]);
-    input.observe({ present: [7, 12], died: [] });
-    expect(store.current).toEqual([7]);
+    input.observe({ present: [7, 12], structures: [], died: [] });
+    expect(store.units).toEqual([7]);
   });
 
   it("leaves the store alone when nobody selected died", () => {
     store.set([3, 7]);
-    input.observe({ present: [3, 7, 12], died: [9] });
-    expect(store.current).toEqual([3, 7]);
+    input.observe({ present: [3, 7, 12], structures: [], died: [9] });
+    expect(store.units).toEqual([3, 7]);
   });
 });
