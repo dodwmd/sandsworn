@@ -90,16 +90,6 @@ describe("combat orders", () => {
     expect(rig.sim.world.store.order[shooter]).toBe(Order.Idle);
   });
 
-  it("drops an attack order aimed at a sandwyrm", () => {
-    const rig = combatRig();
-    const shooter = rig.spawn("infantry", 0, 5, 5);
-    const wyrm = rig.spawn("sandwyrm", 1, 7, 5);
-    rig.sim.submit({ type: "attack", unitIds: [shooter], targetId: wyrm }, 0);
-    rig.run(2);
-    expect(rig.hp(wyrm)).toBe(3000);
-    expect(rig.sim.world.store.order[shooter]).toBe(Order.Idle);
-  });
-
   it.each([
     ["move", Order.Move, 80],
     ["idle", Order.Idle, 73],

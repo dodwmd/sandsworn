@@ -15,22 +15,23 @@ export interface CombatTable {
   readonly defCount: number;
   readonly range: Float64Array;
   readonly cooldown: Int32Array;
+  readonly maxHp: Int32Array;
+  readonly wyrmSubmergeTicks: Int32Array;
   readonly width: Int32Array;
   readonly height: Int32Array;
   readonly hits: Int32Array;
   readonly slack: number;
 }
 
-function categoryOf({ kind, def }: Entry): WeaponTarget | undefined {
+function categoryOf({ kind, def }: Entry): WeaponTarget {
   if (kind === "structure") return "structure";
-  if (def.class === "worm") return undefined;
   return isFlierClass(def.class) ? "air" : "ground";
 }
 
 function hitAgainst(multipliers: DamageMultipliers, attacker: Entry, target: Entry): number {
   const { weapon } = attacker.def;
   const category = categoryOf(target);
-  if (!weapon || !category || !weapon.targets.includes(category)) return 0;
+  if (!weapon?.targets.includes(category)) return 0;
   const multiplier = damageMultiplier(multipliers, weapon.damageType, target.def.armour);
   return scaledDamage(weapon.damage, multiplier);
 }
@@ -62,6 +63,12 @@ function halfDiagonal(entries: readonly Entry[]): number {
   return (fsqrt(fromInt(Math.max(...squares))) >> 1) + 1;
 }
 
+const NOT_A_WYRM = -1;
+
+function wyrmSubmergeTicksOf({ kind, def }: Entry): number {
+  return kind === "unit" ? (def.wyrm?.submergeTicks ?? NOT_A_WYRM) : NOT_A_WYRM;
+}
+
 export function combatTable(
   source: Pick<DefTables, "structures" | "units">,
   multipliers: DamageMultipliers,
@@ -71,6 +78,8 @@ export function combatTable(
     defCount: entries.length,
     range: Float64Array.from(entries, ({ def }) => fixedRange(def.weapon)),
     cooldown: Int32Array.from(entries, ({ def }) => def.weapon?.cooldown ?? 0),
+    maxHp: Int32Array.from(entries, ({ def }) => def.hp),
+    wyrmSubmergeTicks: Int32Array.from(entries, wyrmSubmergeTicksOf),
     width: Int32Array.from(entries, (entry) => footprintOf(entry).w),
     height: Int32Array.from(entries, (entry) => footprintOf(entry).h),
     hits: hitMatrix(multipliers, entries),

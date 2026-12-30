@@ -4,16 +4,24 @@ import { requireWyrmParams, type WyrmParams, type WyrmTable } from "./wyrmParams
 import { farthestRespawnTile } from "./wyrmRespawn";
 import { spawnWildWyrm } from "./wyrmSpawn";
 
-export function submergeWyrm(world: World, id: number, params: WyrmParams): void {
+export function sinkWyrm(
+  world: World,
+  id: number,
+  revival: { readonly hp: number; readonly submergeTicks: number },
+): void {
   const { store } = world;
   world.submerged.push({
     def: store.def[id],
-    hp: store.hp[id],
+    hp: revival.hp,
     tileX: toInt(store.x[id]),
     tileY: toInt(store.y[id]),
-    resurfaceTick: world.tick + params.submergeTicks,
+    resurfaceTick: world.tick + revival.submergeTicks,
   });
   despawnEntity(world, id);
+}
+
+export function submergeWyrm(world: World, id: number, params: WyrmParams): void {
+  sinkWyrm(world, id, { hp: world.store.hp[id], submergeTicks: params.submergeTicks });
 }
 
 function resurface(world: World, wyrm: SubmergedWyrm, params: WyrmParams): void {

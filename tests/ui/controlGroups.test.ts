@@ -41,6 +41,13 @@ describe("control groups", () => {
     expect(groups.recall(1)).toEqual([2]);
   });
 
+  it("forgets a grouped unit whose id comes back as an own structure", () => {
+    const groups = createControlGroups();
+    groups.assign(1, [2, 3]);
+    groups.prune({ present: [2], structures: [3], died: [] });
+    expect(groups.recall(1)).toEqual([2]);
+  });
+
   it("is not changed by later edits to the assigned array", () => {
     const groups = createControlGroups();
     const ids = [1, 2];
