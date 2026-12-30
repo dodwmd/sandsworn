@@ -95,8 +95,22 @@ async function selectNearWorker(page: Cdp, level: Level): Promise<boolean> {
   return true;
 }
 
+const IDLE_HARVESTER_KEY = { code: "Period", key: ".", windowsVirtualKeyCode: 190 };
+
+async function selectIdleHarvester(page: Cdp): Promise<boolean> {
+  await click(page, FAR_CORNER, "left");
+  await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...IDLE_HARVESTER_KEY });
+  await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...IDLE_HARVESTER_KEY });
+  await sleep(SETTLE_MS);
+  return /harvester/i.test(await panelText(page));
+}
+
 async function selectAHarvester(page: Cdp, level: Level): Promise<boolean> {
   await sendControl(page, { type: "control", action: "pause" });
+  if (await selectIdleHarvester(page)) {
+    await centreCameraOn(page, level.glintFields[0], level.map);
+    return true;
+  }
   const [width, height] = (await evaluate(page, `[innerWidth, innerHeight]`)) as number[];
   const middle = { x: width / 2, y: height / 2 };
   for (const tile of await ownWorkingTiles(page)) {
