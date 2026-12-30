@@ -48,7 +48,7 @@ const HOSTILE_COLOUR = new Color4(1, 0.25, 0.9, 1);
 const FLASH_COLOUR = new Color4(1, 1, 0.7, 0.9);
 
 class Pool {
-  readonly ages = new Float32Array(FIRE_POOL_SIZE).fill(Infinity);
+  readonly ages = new Float64Array(FIRE_POOL_SIZE).fill(Infinity);
   readonly tracerSides = new Uint8Array(FIRE_POOL_SIZE);
   readonly lines = new Float32Array(FIRE_POOL_SIZE * 4);
   readonly flashes = new Float32Array(FIRE_POOL_SIZE * 2);
@@ -74,7 +74,7 @@ function record(pool: Pool, shot: Shot): void {
   pool.lines[at + 3] = to.y;
 }
 
-function drawTracers(batch: OverlayBatch, pool: Pool, strip: Strip, side: number): void {
+function drawTracers(batch: OverlayBatch, pool: Pool, strip: Strip, side: number): number {
   let count = 0;
   for (let slot = 0; slot < FIRE_POOL_SIZE; slot++) {
     const age = pool.ages[slot];
@@ -86,9 +86,10 @@ function drawTracers(batch: OverlayBatch, pool: Pool, strip: Strip, side: number
     writeStrip(batch, count++, strip, tracerWidth(age));
   }
   publishInstances(batch, count);
+  return count;
 }
 
-function drawImpacts(batch: OverlayBatch, pool: Pool): void {
+function drawImpacts(batch: OverlayBatch, pool: Pool): number {
   let count = 0;
   for (let slot = 0; slot < FIRE_POOL_SIZE; slot++) {
     const age = pool.ages[slot];
@@ -97,6 +98,7 @@ function drawImpacts(batch: OverlayBatch, pool: Pool): void {
     scaleInstance(batch, count++, impactScale(age));
   }
   publishInstances(batch, count);
+  return count;
 }
 
 function pooledBatch(
@@ -118,20 +120,21 @@ export function createFireEffects(scene: Scene): FireEffects {
   const impacts = pooledBatch(scene, "impacts", "flash", FLASH_COLOUR);
   const pool = new Pool();
   const strip: Strip = { fromX: 0, fromZ: 0, toX: 0, toZ: 0 };
-  let liveSeconds = 0;
+  let showing = false;
   return {
     fire(shot) {
       record(pool, shot);
-      liveSeconds = IMPACT_SECONDS;
+      showing = true;
     },
     step(deltaSeconds) {
-      if (liveSeconds <= 0) return;
+      if (!showing) return;
       const elapsed = Math.min(deltaSeconds, MAX_STEP_SECONDS);
-      liveSeconds -= elapsed;
       for (let slot = 0; slot < FIRE_POOL_SIZE; slot++) pool.ages[slot] += elapsed;
-      drawTracers(own, pool, strip, OWN_TRACER);
-      drawTracers(hostile, pool, strip, HOSTILE_TRACER);
-      drawImpacts(impacts, pool);
+      const drawn =
+        drawTracers(own, pool, strip, OWN_TRACER) +
+        drawTracers(hostile, pool, strip, HOSTILE_TRACER) +
+        drawImpacts(impacts, pool);
+      showing = drawn > 0;
     },
     dispose() {
       for (const batch of [own, hostile, impacts]) disposeOverlayBatch(batch);

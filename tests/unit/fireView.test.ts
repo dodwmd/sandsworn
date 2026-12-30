@@ -62,6 +62,13 @@ describe("shotOf", () => {
     expect(shotOf({ ...FIRED, [field]: Number.NaN })).toBeUndefined();
   });
 
+  it.each(["x", "y", "targetX", "targetY"])(
+    "rejects a shot with %s missing but its pair present",
+    (field) => {
+      expect(shotOf({ ...FIRED, [field]: undefined })).toBeUndefined();
+    },
+  );
+
   it("rejects a shot whose owner is not a number", () => {
     expect(shotOf({ ...FIRED, owner: "0" })).toBeUndefined();
   });

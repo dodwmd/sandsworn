@@ -1,7 +1,9 @@
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
-import { afterEach, describe, expect, it } from "vitest";
+import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
+import { ShaderMaterial as Material } from "@babylonjs/core/Materials/shaderMaterial";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createFireEffects,
   FIRE_POOL_SIZE,
@@ -25,6 +27,7 @@ function newScene(): Scene {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   engines.splice(0).forEach((engine) => {
     engine.dispose();
   });
@@ -39,6 +42,7 @@ function mesh(scene: Scene, name: string): Mesh {
 const counts = (scene: Scene): number[] =>
   ["tracers-own", "tracers-foe", "impacts"].map((name) => mesh(scene, name).thinInstanceCount);
 
+const MAX_FRAMES = 5000;
 const SHOT: Shot = { own: true, from: { x: 2.5, y: 3.5 }, to: { x: 6.5, y: 3.5 } };
 
 function drawn(shot: Shot): { scene: Scene; effects: FireEffects } {
@@ -52,6 +56,39 @@ function drawn(shot: Shot): { scene: Scene; effects: FireEffects } {
 function runFrames(effects: FireEffects, seconds: number): void {
   for (let elapsed = 0; elapsed < seconds; elapsed += MAX_STEP_SECONDS)
     effects.step(MAX_STEP_SECONDS);
+}
+
+function tintsByMesh(scene: Scene): Record<string, number[]> {
+  const spy = vi.spyOn(Material.prototype, "setColor4");
+  createFireEffects(scene);
+  const tints: Record<string, number[]> = {};
+  spy.mock.calls.forEach(([, colour], call) => {
+    const material = spy.mock.contexts[call] as ShaderMaterial;
+    tints[material.name] = [colour.r, colour.g, colour.b];
+  });
+  return tints;
+}
+
+function idleCountAfter(deltas: () => number): number {
+  const scene = newScene();
+  const effects = createFireEffects(scene);
+  effects.fire(SHOT);
+  effects.fire({ own: false, to: { x: 1, y: 1 } });
+  const total = (): number => counts(scene).reduce((sum, count) => sum + count, 0);
+  let frames = 0;
+  do {
+    effects.step(deltas());
+    frames++;
+  } while (total() > 0 && frames < MAX_FRAMES);
+  return total();
+}
+
+function lcg(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return state / 4294967296;
+  };
 }
 
 describe("fire look", () => {
@@ -151,6 +188,44 @@ describe("fire effects", () => {
       .thinInstanceGetWorldMatrices()
       .map((matrix) => matrix.m[12]);
     expect(new Set(starts)).toEqual(new Set([2]));
+  });
+
+  it.each([1 / 120, 1 / 100, 1 / 60, 1 / 144, 1 / 30, 1 / 7])(
+    "goes fully idle at a steady %f s frame",
+    (delta) => {
+      expect(idleCountAfter(() => delta)).toBe(0);
+    },
+  );
+
+  it("goes fully idle for many runs of irregular frame times", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const next = lcg(seed);
+      expect(
+        idleCountAfter(() => 0.001 + next() * 0.03),
+        `seed ${String(seed)}`,
+      ).toBe(0);
+    }
+  });
+
+  it("tints own and hostile tracers with distinct colours", () => {
+    const tints = tintsByMesh(newScene());
+    expect(tints["tracers-own"]).toEqual([expect.closeTo(0.3), 1, expect.closeTo(0.95)]);
+    expect(tints["tracers-foe"]).toEqual([1, expect.closeTo(0.25), expect.closeTo(0.9)]);
+  });
+
+  it("does not redraw an old tracer in a slot that a muzzle-only shot reuses", () => {
+    const scene = newScene();
+    const effects = createFireEffects(scene);
+    for (let n = 0; n < FIRE_POOL_SIZE; n++) effects.fire(SHOT);
+    for (let n = 0; n < FIRE_POOL_SIZE; n++) effects.fire({ own: true, from: { x: 1, y: 1 } });
+    effects.step(0);
+    expect(counts(scene)).toEqual([0, 0, FIRE_POOL_SIZE]);
+  });
+
+  it("writes finite matrices for a zero-length shot", () => {
+    const { scene } = drawn({ own: true, from: { x: 3, y: 3 }, to: { x: 3, y: 3 } });
+    const matrix = mesh(scene, "tracers-own").thinInstanceGetWorldMatrices()[0].m;
+    expect(Array.from(matrix).every(Number.isFinite)).toBe(true);
   });
 
   it("removes its meshes on dispose", () => {
