@@ -43,7 +43,7 @@ async function centreCameraOn(page: Cdp, cell: Point, map: Level["map"]): Promis
 }
 
 const READ_PANEL = 'document.querySelector("#ui .ui-selection")?.textContent';
-const PICK_HALF = { x: 150, y: 120 };
+const PICK_HALF = { x: 70, y: 60 };
 
 async function selectAHarvester(page: Cdp, level: Level): Promise<boolean> {
   const ids = await workingIds(page);
@@ -73,13 +73,17 @@ interface Sighting {
 async function fullGlintSpot(page: Cdp): Promise<Sighting> {
   const { spots } = await scanGlint(page);
   let why = `${String(spots.length)} glint spots on screen`;
+  let poorest: { spot: Point; amount: number } | undefined;
   for (const spot of spots) {
     const tip = await hover(page, spot);
     const colour = await colourAt(page, spot);
-    if ((amountOf(tip) ?? 0) > 0 && !near(colour, SAND_RGB)) return { spot, why };
-    why = `${why}; tip ${String(tip)} colour ${JSON.stringify(colour)} at ${JSON.stringify(spot)}`;
+    const amount = amountOf(tip) ?? 0;
+    if (amount > 0 && !near(colour, SAND_RGB) && amount < (poorest?.amount ?? Infinity))
+      poorest = { spot, amount };
+    else if (amount === 0)
+      why = `${why}; tip ${String(tip)} colour ${JSON.stringify(colour)} at ${JSON.stringify(spot)}`;
   }
-  return { why };
+  return poorest ? { spot: poorest.spot, why } : { why };
 }
 
 async function atFullGlint(page: Cdp): Promise<Sighting> {

@@ -15,7 +15,7 @@ import { amountOf, hover, MINIMAP_SAND_RGB, SAND_RGB, SETTLE_MS } from "./tipPro
 const MINING_SPEED = 4;
 const ORDER_WAIT_MS = 3000;
 const POLL_MS = 250;
-const TICK_BUDGET = 12000;
+const TICK_BUDGET = 4000;
 const WALL_CAP_MS = 240000;
 const SETTLE_TICKS = 100;
 const MINIMAP_WAIT_MS = 8000;
