@@ -31,7 +31,7 @@ describe("retargeting searches from the harvester, not from the failed cell", ()
     expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([3, 10]);
   });
 
-  it("excludes diagonal neighbours of the failed cell", () => {
+  it("excludes only the failed cell and moves on to its neighbour in the same field", () => {
     const sim = makeEconomySim({ movement: false });
     sim.world.grid.setGlint(20, 20, 100);
     sim.world.grid.setGlint(21, 21, 100);
@@ -42,7 +42,7 @@ describe("retargeting searches from the harvester, not from the failed cell", ()
     sim.step();
     sim.world.store.order[harvester] = Order.Idle;
     sim.step();
-    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([3, 21]);
+    expect([sim.world.store.destX[harvester], sim.world.store.destY[harvester]]).toEqual([21, 21]);
   });
 });
 

@@ -1,4 +1,3 @@
-import { connectedGlint } from "./glintField";
 import { squaredDistance } from "./economySearch";
 import type { Point } from "./pathfinding";
 import type { ReachView } from "./reachView";
@@ -60,9 +59,8 @@ export function glintChoice(
 ): Choice {
   const { grid } = world;
   const cells = glintCells(world);
-  const excluded = connectedGlint(grid, failed);
   const now = view.reacher(harvester, "now");
-  const open = cells.filter((cell) => !excluded.has(grid.idx(cell.x, cell.y)));
+  const open = cells.filter((cell) => !failed.includes(grid.idx(cell.x, cell.y)));
   const target = nearestMatching(open, from, (cell) => now(approaches(cell)));
   if (target) return { kind: "go", target };
   const structures = view.reacher(harvester, "structures");
