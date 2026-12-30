@@ -37,6 +37,10 @@ const DIRECTIONS: readonly (readonly [number, number])[] = [
   [-1, -1],
 ];
 
+const KIND_FIRM = 1;
+const KIND_SOFT = 2;
+const KIND_BLOCKED = 3;
+
 const UNREACHABLE: PathResult = { reachable: false, steps: [] };
 
 class AStar {
@@ -44,7 +48,10 @@ class AStar {
   private readonly cost: Int32Array;
   private readonly previous: Int32Array;
   private readonly closed: Uint8Array;
-  private readonly viaSoft: Uint8Array;
+  private readonly viaSoft: Uint8Array | undefined;
+  private readonly height: number;
+  private readonly soft: Walkable | undefined;
+  private readonly kinds: Uint8Array;
   private readonly open = new NodeHeap();
   private nearest = -1;
 
@@ -56,10 +63,13 @@ class AStar {
   ) {
     const size = grid.width * grid.height;
     this.width = grid.width;
+    this.height = grid.height;
+    this.kinds = new Uint8Array(size);
     this.cost = new Int32Array(size).fill(UNSEEN);
     this.previous = new Int32Array(size).fill(-1);
     this.closed = new Uint8Array(size);
-    this.viaSoft = new Uint8Array(size);
+    this.soft = settings.soft;
+    this.viaSoft = settings.soft ? new Uint8Array(size) : undefined;
   }
 
   run(from: Point): PathResult {
@@ -85,7 +95,7 @@ class AStar {
 
   private trackNearest(index: number): void {
     const best = this.nearest;
-    if (this.viaSoft[index] === 1) return;
+    if (this.viaSoft?.[index] === 1) return;
     const closer = best < 0 || this.distanceToGoal(index) < this.distanceToGoal(best);
     if (closer) this.nearest = index;
   }
@@ -113,24 +123,35 @@ class AStar {
   }
 
   private canStep(cx: number, cy: number, dx: number, dy: number): boolean {
-    if (!this.walkable(cx + dx, cy + dy)) return false;
+    if (this.kindAt(cx + dx, cy + dy) === KIND_BLOCKED) return false;
     const diagonal = dx !== 0 && dy !== 0;
-    return !diagonal || (this.isFirm(cx + dx, cy) && this.isFirm(cx, cy + dy));
+    return (
+      !diagonal ||
+      (this.kindAt(cx + dx, cy) === KIND_FIRM && this.kindAt(cx, cy + dy) === KIND_FIRM)
+    );
   }
 
-  private isFirm(x: number, y: number): boolean {
-    return this.walkable(x, y) && !(this.settings.soft?.(x, y) ?? false);
+  private kindAt(x: number, y: number): number {
+    if (x < 0 || y < 0 || x >= this.width || y >= this.height) return KIND_BLOCKED;
+    const index = this.indexOf(x, y);
+    if (this.kinds[index] === 0) this.kinds[index] = this.classify(x, y);
+    return this.kinds[index];
+  }
+
+  private classify(x: number, y: number): number {
+    if (!this.walkable(x, y)) return KIND_BLOCKED;
+    return this.soft?.(x, y) ? KIND_SOFT : KIND_FIRM;
   }
 
   private relax(from: number, nx: number, ny: number, diagonal: boolean): void {
     const next = this.indexOf(nx, ny);
     if (this.closed[next] === 1) return;
-    const isSoft = this.settings.soft?.(nx, ny) ?? false;
+    const isSoft = this.kindAt(nx, ny) === KIND_SOFT;
     const newCost =
       this.cost[from] + (diagonal ? DIAGONAL_COST : ONE) + (isSoft ? SOFT_PENALTY : 0);
     if (newCost >= this.cost[next]) return;
     this.cost[next] = newCost;
-    this.viaSoft[next] = isSoft || this.viaSoft[from] === 1 ? 1 : 0;
+    if (this.viaSoft) this.viaSoft[next] = isSoft || this.viaSoft[from] === 1 ? 1 : 0;
     this.previous[next] = from;
     this.open.push(next, newCost + this.heuristic(nx, ny));
   }
