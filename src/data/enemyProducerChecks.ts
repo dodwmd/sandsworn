@@ -40,10 +40,16 @@ function checkHouse(scope: HouseScope): void {
     const units = idsFor(wave.units, house.id) ?? [];
     checkUnitList({ ...scope, path: `${path}.enemy.waves[${String(w)}].units` }, producible, units);
   });
-  const { surplus } = level.enemy;
-  if (surplus === undefined) return;
-  const units = idsFor(surplus.units, house.id) ?? [];
-  checkUnitList({ ...scope, path: `${path}.enemy.surplus.units` }, producible, units);
+  const { surplus, restraint } = level.enemy;
+  if (surplus !== undefined) {
+    const units = idsFor(surplus.units, house.id) ?? [];
+    checkUnitList({ ...scope, path: `${path}.enemy.surplus.units` }, producible, units);
+  }
+  if (restraint?.probe !== undefined) {
+    const units = idsFor(restraint.probe.units, house.id) ?? [];
+    const probePath = `${path}.enemy.restraint.probe.units`;
+    checkUnitList({ ...scope, path: probePath }, producible, units);
+  }
 }
 
 export function checkEnemyProducers(data: GameData, levels: LevelDef[], report: Report): void {

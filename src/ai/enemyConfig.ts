@@ -1,4 +1,4 @@
-import { enemyBuildOrder, enemySurplus, enemyWaves } from "../data/enemyPlan";
+import { enemyBuildOrder, enemyRestraint, enemySurplus, enemyWaves } from "../data/enemyPlan";
 import type { LevelDef, StructureDef, UnitDef } from "../data/schema";
 import { DEFAULT_WAVE_GRACE_TICKS, NO_SURPLUS } from "./types";
 import type { EnemyConfig } from "./types";
@@ -9,6 +9,7 @@ export function enemyConfigFromLevel(
   units: readonly UnitDef[],
   enemyFaction: string,
 ): EnemyConfig {
+  const restraint = enemyRestraint(level, enemyFaction);
   return {
     buildOrder: enemyBuildOrder(level, enemyFaction),
     waves: enemyWaves(level, enemyFaction),
@@ -23,5 +24,6 @@ export function enemyConfigFromLevel(
     attackTarget: level.playerStart,
     surplus: enemySurplus(level, enemyFaction) ?? NO_SURPLUS,
     graceTicks: level.enemy.waveGraceTicks ?? DEFAULT_WAVE_GRACE_TICKS,
+    ...(restraint === undefined ? {} : { restraint }),
   };
 }
