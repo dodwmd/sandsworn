@@ -68,6 +68,16 @@ describe("fire effects", () => {
     expect([impact[12], impact[14]]).toEqual([6.5, 3.5]);
   });
 
+  it("gives the tracer its width perpendicular to a diagonal shot", () => {
+    const scene = newScene();
+    createFireEffects(scene).fire({ fromX: 0, fromY: 0, toX: 3, toY: 4 });
+    const tracer = mesh(scene, "tracers").thinInstanceGetWorldMatrices()[0].m;
+    const width = tracerWidth(0);
+    expect([tracer[0], tracer[2]]).toEqual([3, 4]);
+    expect(tracer[8]).toBeCloseTo((-4 / 5) * width, 6);
+    expect(tracer[10]).toBeCloseTo((3 / 5) * width, 6);
+  });
+
   it("retires the tracer before the impact and then goes idle", () => {
     const scene = newScene();
     const effects = createFireEffects(scene);
