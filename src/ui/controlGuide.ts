@@ -1,9 +1,12 @@
 import { PAN_KEYS, ROTATE_KEYS } from "../render/cameraKeys";
 import {
+  ATTACK_MOVE_KEY,
   BUILD_MENU_KEY,
   DISMISS_KEY,
   FAST_SPEED_KEY,
   HELP_KEYS,
+  HOLD_KEY,
+  IDLE_HARVESTER_KEY,
   LAST_BUILT_KEY,
   NORMAL_SPEED_KEY,
   PAUSE_KEY,
@@ -24,6 +27,7 @@ export interface GuideSection {
 
 const SPECIAL_LABELS = new Map([
   ["Escape", "Esc"],
+  ["Period", "."],
   ["ArrowUp", "Up arrow"],
   ["ArrowDown", "Down arrow"],
   ["ArrowLeft", "Left arrow"],
@@ -66,6 +70,12 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
         keys: "Right click your refinery with harvesters selected (they unload at once, then return to glint)",
       },
       { action: "Stop", keys: keyLabel(STOP_KEY) },
+      { action: "Hold position", keys: keyLabel(HOLD_KEY) },
+      {
+        action: "Attack-move",
+        keys: `${keyLabel(ATTACK_MOVE_KEY)}, then left click the destination (right click or ${keyLabel(DISMISS_KEY)} cancels)`,
+      },
+      { action: "Select the next idle harvester", keys: keyLabel(IDLE_HARVESTER_KEY) },
       { action: "Select every unit of a type in view", keys: "Double click a unit" },
       { action: "Add every unit of a type in view", keys: "Shift and double click a unit" },
       { action: "Select the newest unit", keys: keyLabel(LAST_BUILT_KEY) },
