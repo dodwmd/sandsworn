@@ -12,7 +12,7 @@ import type {
   RestraintConfig,
 } from "./types";
 
-export const MAX_PROBE_FAILURES = 3;
+const MAX_PROBE_FAILURES = 3;
 
 export interface ProbePlan {
   launch: AiCommand[];
