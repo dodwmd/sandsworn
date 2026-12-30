@@ -90,6 +90,30 @@ export function scaleInstance(batch: OverlayBatch, slot: number, scale: number):
   batch.matrices[base + SCALE_Z] = scale;
 }
 
+export interface Strip {
+  fromX: number;
+  fromZ: number;
+  toX: number;
+  toZ: number;
+}
+
+export function writeStrip(batch: OverlayBatch, slot: number, strip: Strip, width: number): void {
+  const base = slot * MATRIX_STRIDE;
+  const dx = strip.toX - strip.fromX;
+  const dz = strip.toZ - strip.fromZ;
+  const length = Math.hypot(dx, dz) || 1;
+  const m = batch.matrices;
+  m.fill(0, base, base + MATRIX_STRIDE);
+  m[base + SCALE_X] = dx;
+  m[base + SCALE_X + 2] = dz;
+  m[base + SCALE_Y] = 1;
+  m[base + 8] = (-dz / length) * width;
+  m[base + SCALE_Z] = (dx / length) * width;
+  m[base + TRANSLATION_X] = strip.fromX;
+  m[base + TRANSLATION_Z] = strip.fromZ;
+  m[base + HOMOGENEOUS] = 1;
+}
+
 export function isInstanceAt(batch: OverlayBatch, slot: number, x: number, z: number): boolean {
   const base = slot * MATRIX_STRIDE;
   return (
