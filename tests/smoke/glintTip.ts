@@ -121,6 +121,7 @@ async function atFullGlint(page: Cdp): Promise<Sighting> {
 }
 
 async function untilGlintShows(page: Cdp, centre: Point): Promise<Sighting> {
+  await sendControl(page, { type: "control", action: "resume" });
   await sendControl(page, { type: "control", action: "speed", value: REVEAL_SPEED });
   await click(page, centre, "right");
   const start = await simTick(page);
