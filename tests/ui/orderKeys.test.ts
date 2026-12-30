@@ -58,6 +58,11 @@ beforeEach(() => {
   input = bindBattleInput({
     player: PLAYER,
     canvas,
+    cursor: {
+      set: (cursor) => {
+        canvas.style.cursor = cursor;
+      },
+    },
     host,
     unitPoints: () => points,
     lookup: (id) => units.get(id),

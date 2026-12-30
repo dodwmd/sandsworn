@@ -28,7 +28,7 @@ export interface BattleInputPorts {
   submit(commands: readonly UnitCommand[]): void;
   readonly placement?: PlacementPorts;
   readonly overlayOpen?: () => boolean;
-  readonly cursor?: OrderKeyPorts["cursor"];
+  readonly cursor: OrderKeyPorts["cursor"];
   readonly aids?: SelectionAids;
   readonly selection?: SelectionStore;
   readonly onOrder?: (command: UnitCommand) => void;
@@ -51,11 +51,7 @@ function orderKeyPorts(
   send: (command: UnitCommand | undefined) => void,
 ): OrderKeyPorts {
   return {
-    cursor: ports.cursor ?? {
-      set: (cursor) => {
-        ports.canvas.style.cursor = cursor;
-      },
-    },
+    cursor: ports.cursor,
     player: ports.player,
     liveSelection,
     targetAt: (point) => ports.targetAt(point),
