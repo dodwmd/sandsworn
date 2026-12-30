@@ -24,7 +24,7 @@ describe("combatTable", () => {
     if (!tank?.weapon) throw new Error("medium-tank is unarmed");
     const { damage, damageType } = tank.weapon;
     for (const [id, unit] of data.units) {
-      if (unit.class === "worm" || unit.class === "air") continue;
+      if (unit.class === "air") continue;
       const expected = scaledDamage(damage, damageMultiplier(multipliers, damageType, unit.armour));
       expect(hitDamage(table, unitIndex("medium-tank"), unitIndex(id)), id).toBe(expected);
     }
@@ -46,11 +46,12 @@ describe("combatTable", () => {
     expect(hitDamage(table, unitIndex("infantry"), structureIndex("yard"))).toBeGreaterThan(0);
   });
 
-  it("cannot hit a sandwyrm and is unarmed for an unarmed def", () => {
+  it("hits a sandwyrm as ground and is unarmed for an unarmed def", () => {
     const wyrm = unitIndex("sandwyrm");
     for (const id of ["infantry", "medium-tank", "artillery"]) {
-      expect(hitDamage(table, unitIndex(id), wyrm)).toBe(0);
+      expect(hitDamage(table, unitIndex(id), wyrm), id).toBeGreaterThan(0);
     }
+    expect(hitDamage(table, unitIndex("lifter"), wyrm)).toBe(0);
     expect(hitDamage(table, unitIndex("harvester"), unitIndex("infantry"))).toBe(0);
     expect(hitDamage(table, wyrm, unitIndex("infantry"))).toBe(0);
   });

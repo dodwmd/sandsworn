@@ -4,6 +4,7 @@ import { Outcome } from "../../src/sim/battle";
 import { BATTLE_TICKS, runBattle } from "./support/battleReplayScenario";
 
 const SEED = 11;
+const SHOTS_FIRED = 107;
 const PROBES = [0, 30, 60, 100, 150, 200, 300, BATTLE_TICKS - 1];
 
 describe("battle replay through installGameSystems", () => {
@@ -18,6 +19,14 @@ describe("battle replay through installGameSystems", () => {
       structureDestroyed: [72, 150, 450],
       victory: [450],
     });
+  });
+
+  it("announces every shot with distinct tiles for shooter and target", () => {
+    const shots = runBattle(SEED).events.filter((event) => event.type === "unitFired");
+    expect(shots).toHaveLength(SHOTS_FIRED);
+    for (const shot of shots) {
+      expect([shot.x, shot.y]).not.toEqual([shot.targetX, shot.targetY]);
+    }
   });
 
   it("ends in victory for the human player and stays terminal", () => {
