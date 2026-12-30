@@ -1,6 +1,8 @@
 import type { Cdp } from "./cdp.ts";
 import { evaluate, sleep } from "./page.ts";
-import { mouse, placedSlabs, sweepPoints, type Point } from "./slabs.ts";
+import { requireBattle } from "./battleEnded.ts";
+import { recordWire, sentCommands } from "./commandWire.ts";
+import { mouse, sweepPoints, type Point } from "./slabs.ts";
 
 export interface Shape {
   readonly steps: number;
@@ -21,7 +23,8 @@ export const MOVE_SETTLE_MS = 40;
 const ARRIVAL_POLL_MS = 150;
 const STABLE_READS = 4;
 const MAX_ARRIVAL_READS = 30;
-export const MAX_ATTEMPTS = 80;
+export const MAX_SMOOTH_ATTEMPTS = 14;
+export const MAX_FAST_ATTEMPTS = 8;
 export const DOWN: Point = { x: 0, y: 1 };
 const DIRECTIONS: readonly Point[] = [DOWN, { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: -1 }];
 const READ_LABEL = `(() => {
@@ -40,12 +43,16 @@ export async function readLabel(page: Cdp): Promise<string | null> {
   return ((await evaluate(page, READ_LABEL)) as string | null | undefined) ?? null;
 }
 
-async function arrivedSlabCount(page: Cdp): Promise<number> {
+async function sentSlabs(page: Cdp): Promise<number> {
+  return (await sentCommands(page)).filter((command) => command.type === "placeSlab").length;
+}
+
+async function settledSlabCount(page: Cdp): Promise<number> {
   let last = -1;
   let stable = 0;
   for (let read = 0; read < MAX_ARRIVAL_READS && stable < STABLE_READS; read++) {
     await sleep(ARRIVAL_POLL_MS);
-    const count = (await placedSlabs(page)).length;
+    const count = await sentSlabs(page);
     stable = count === last ? stable + 1 : 0;
     last = count;
   }
@@ -58,7 +65,8 @@ export async function dragPath(
   path: readonly Point[],
   settleMs = MOVE_SETTLE_MS,
 ): Promise<Stroke> {
-  const before = (await placedSlabs(page)).length;
+  await recordWire(page);
+  const before = await sentSlabs(page);
   await mouse(page, "mouseMoved", from);
   await mouse(page, "mousePressed", from, { button: "left", clickCount: 1 });
   let readout: string | null = null;
@@ -73,7 +81,7 @@ export async function dragPath(
     readout = seen ?? readout;
   }
   await mouse(page, "mouseReleased", path.at(-1) ?? from, { button: "left", clickCount: 1 });
-  const tiles = (await arrivedSlabCount(page)) - before;
+  const tiles = (await settledSlabCount(page)) - before;
   return { tiles, readout, readouts, labelSpots };
 }
 
@@ -84,14 +92,19 @@ export function pathAlong(from: Point, direction: Point, shape: Shape): Point[] 
   }));
 }
 
-function attemptsInOrder(): { from: Point; direction: Point }[] {
+function attemptsInOrder(limit: number): { from: Point; direction: Point }[] {
   return sweepPoints()
     .flatMap((from) => DIRECTIONS.map((direction) => ({ from, direction })))
-    .slice(0, MAX_ATTEMPTS);
+    .slice(0, limit);
 }
 
-export async function paintOneStroke(page: Cdp, shape: Shape): Promise<Stroke | undefined> {
-  for (const { from, direction } of attemptsInOrder()) {
+export async function paintOneStroke(
+  page: Cdp,
+  shape: Shape,
+  limit: number,
+): Promise<Stroke | undefined> {
+  for (const { from, direction } of attemptsInOrder(limit)) {
+    await requireBattle(page);
     const stroke = await dragPath(page, from, pathAlong(from, direction, shape));
     if (stroke.tiles >= shape.minTiles) return stroke;
   }
