@@ -23,6 +23,11 @@ export function ownStructureCount(snapshot: SnapshotMessage): number {
   return count;
 }
 
+export function defOfEntity(snapshot: SnapshotMessage, id: number): number | undefined {
+  const row = snapshot.entities.id.findIndex((candidate) => candidate === id);
+  return row < 0 ? undefined : snapshot.entities.def[row];
+}
+
 function selectedRow(snapshot: SnapshotMessage, selection: SelectionStore): number | undefined {
   const row = snapshot.entities.id.findIndex((id) => id === selection.structure);
   return row >= 0 && isOwnStructureRow(snapshot, row) ? row : undefined;

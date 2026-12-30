@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Order } from "../../src/sim/orderState";
+import { EntityKind } from "../../src/sim/defs";
+import { spawnEntity } from "../../src/sim/world";
 import type { Sim } from "../../src/sim/tick";
 import {
   addStructure,
@@ -51,9 +53,15 @@ describe("rally point", () => {
       sim.submit({ type: "queueUnit", player: 0, producerId, unitId: "grunt" }, 0);
     }
     stepAll(sim, BUILD_TICKS);
-    const goals = entitiesOfDef(sim, "grunt").map((id) => goalOf(sim, id).join(","));
+    const grunts = entitiesOfDef(sim, "grunt");
+    const goals = grunts.map((id) => goalOf(sim, id).join(","));
     expect(goals).toHaveLength(2);
     expect(new Set(goals).size).toBe(2);
+    for (const id of grunts) {
+      expect(sim.world.store.order[id]).toBe(Order.Move);
+      const [x, y] = goalOf(sim, id);
+      expect(Math.max(Math.abs(x - RALLY.x), Math.abs(y - RALLY.y))).toBeLessThanOrEqual(1);
+    }
   });
 
   it("stops redirecting new units once cleared", () => {
@@ -94,6 +102,22 @@ describe("rally validation", () => {
     expect(send(sim, { type: "setRally", producerId: theirs, ...RALLY })).toEqual(["wrongOwner"]);
     expect(send(sim, { type: "clearRally", producerId: theirs })).toEqual(["wrongOwner"]);
     expect(sim.world.production.rally.size).toBe(0);
+  });
+
+  it("rejects a unit entity even if its def index names a producer", () => {
+    const { sim, works } = withWorks();
+    const impostor = spawnEntity(sim.world, {
+      def: sim.world.store.def[works],
+      kind: EntityKind.unit,
+      owner: 0,
+      x: 0,
+      y: 0,
+      hp: 1,
+    });
+    expect(send(sim, { type: "setRally", producerId: impostor, ...RALLY })).toEqual([
+      "notProducer",
+    ]);
+    expect(send(sim, { type: "clearRally", producerId: impostor })).toEqual(["notProducer"]);
   });
 
   it("rejects a unit and an unknown id", () => {

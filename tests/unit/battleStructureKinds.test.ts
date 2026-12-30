@@ -24,7 +24,6 @@ import {
   rings,
   selectOwnYard,
   spare,
-  YARD_ID,
 } from "./support/structureHost";
 
 startBattleFixture();
@@ -123,15 +122,13 @@ describe("a structure selection is its own kind of selection", () => {
     stillTheYard();
   });
 
-  it("posts only a rally for a right click and no order for X, hold or attack-move", () => {
+  it("posts no order for a right click, X, hold or attack-move key", () => {
     withUnits();
     mouse(battle.canvas, "contextmenu", pixelOf(30.5, 30.5), { button: 2 });
     press("KeyX");
     press("KeyH");
     press("KeyF");
-    expect(commandsPosted()).toEqual([
-      { type: "commands", cmds: [{ type: "setRally", producerId: YARD_ID, x: 30, y: 30 }] },
-    ]);
+    expect(commandsPosted()).toEqual([]);
     stillTheYard();
   });
 

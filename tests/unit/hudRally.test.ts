@@ -38,6 +38,14 @@ describe("hud rally points", () => {
     expect(buildHud(sim.world, 0).rallies).toEqual([]);
   });
 
+  it("does not hand a freed producer's rally to a structure on the same id before the next tick", () => {
+    const { sim, works } = withWorks();
+    send(sim, { type: "setRally", producerId: works, ...SPOT });
+    sim.world.store.free(works);
+    expect(addStructure(sim, "works", 0, [10, 2])).toBe(works);
+    expect(buildHud(sim.world, 0).rallies).toEqual([]);
+  });
+
   it("lists rally points in producer id order", () => {
     const { sim, works } = withWorks();
     const second = addStructure(sim, "works", 0, [14, 2]);
