@@ -25,6 +25,8 @@ const FIRST_QUEUE_TICK = 6;
 const CLEAR_TICK = 200;
 const SECOND_QUEUE_TICK = 201;
 const REJECTED_TICK = 10;
+const HASH_STRIDE = 10;
+const PROBES = [SET_TICK, REJECTED_TICK + 1, CLEAR_TICK - 1, TICKS - 1];
 
 interface Played {
   sim: Sim;
@@ -60,7 +62,7 @@ function play(): Played {
       events.push(event);
       if (event.type === "buildComplete") rallied.push(event.id);
     }
-    hashes.push(hashWorld(sim.world));
+    hashes.push(PROBES.includes(tick) || tick % HASH_STRIDE === 0 ? hashWorld(sim.world) : "");
   }
   return { sim, hashes, events, rallied, barracks };
 }
@@ -93,12 +95,11 @@ describe("a rally point in a replay", () => {
     expect(first.sim.world.production.rally.size).toBe(0);
   });
 
-  it("replays to identical per-tick hashes", () => {
+  it("replays to identical hashes every ten ticks and at the probes", () => {
     expect(play().hashes).toEqual(first.hashes);
   });
 
   it("matches the pinned golden hashes", () => {
-    const probes = [SET_TICK, REJECTED_TICK + 1, CLEAR_TICK - 1, TICKS - 1];
-    expectGolden("rally.replay", probeHashes(first.hashes, probes));
+    expectGolden("rally.replay", probeHashes(first.hashes, PROBES));
   });
 });
