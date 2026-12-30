@@ -13,6 +13,7 @@ import {
   withoutStartingStructures,
   withoutWyrms,
 } from "../unit/support/shippedData";
+import { sendHarvestersToWork } from "../unit/support/harvestOrders";
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
@@ -25,7 +26,9 @@ const REFINERY = defs.structure("refinery")?.index ?? -1;
 const FACTIONS = ["meridian", "tessarine"];
 
 function newGame(seed: number): Sim {
-  return createSimFromInit({ type: "init", level: shipped.id, factions: FACTIONS, seed });
+  const sim = createSimFromInit({ type: "init", level: shipped.id, factions: FACTIONS, seed });
+  sendHarvestersToWork(sim, shipped, defs, PLAYER);
+  return sim;
 }
 
 function ownHarvesters(sim: Sim): number {

@@ -9,6 +9,7 @@ import type { Sim } from "../../src/sim/tick";
 import { buildHud } from "../../src/worker/hudRecord";
 import { createSimFromLevel } from "../../src/worker/simFactory";
 import { requireLevel, withoutStartingStructures, withoutWyrms } from "../unit/support/shippedData";
+import { sendHarvestersToWork } from "../unit/support/harvestOrders";
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
@@ -46,7 +47,7 @@ function run(sim: Sim, ticks: number): Sim {
 describe("level-01 economy through the shipped game factory", () => {
   const quiet = withoutWyrms(shipped);
 
-  it("leaves the starting harvesters idle in the world and puts both seats' to work on the first tick", () => {
+  it("leaves the starting harvesters idle and puts only the enemy seat's to work on the first tick", () => {
     const sim = newGame(quiet, 42);
     const own = harvestersOf(sim, PLAYER);
     const enemy = harvestersOf(sim, ENEMY);
@@ -55,12 +56,13 @@ describe("level-01 economy through the shipped game factory", () => {
     const idle = [HarvestState.Idle, HarvestState.Idle];
     expect(own.map((id) => sim.world.store.state[id])).toEqual(idle);
     expect(enemy.map((id) => sim.world.store.state[id])).toEqual(idle);
-    const started = stepStates(sim, [...own, ...enemy]);
-    expect(started).not.toContain(HarvestState.Idle);
+    expect(stepStates(sim, own)).toEqual(idle);
+    expect(stepStates(sim, enemy)).not.toContain(HarvestState.Idle);
   });
 
-  it("raises the player's supplies when harvesters deliver to the level's starting refinery", () => {
+  it("raises the player's supplies when ordered harvesters deliver to the level's starting refinery", () => {
     const sim = newGame(quiet, 42);
+    sendHarvestersToWork(sim, quiet, defs, PLAYER);
     const before = buildHud(sim.world, PLAYER).supplies;
     run(sim, DELIVERY_TICKS);
     expect(buildHud(sim.world, PLAYER).supplies).toBeGreaterThan(before);
@@ -82,8 +84,10 @@ describe("level-01 economy through the shipped game factory", () => {
 });
 
 describe("level-01 economy with its wyrms", () => {
-  it("leaves no surviving player harvester resting while the wyrms hunt", () => {
-    const sim = run(newGame(shipped, 42), TICKS);
+  it("leaves no surviving ordered player harvester resting while the wyrms hunt", () => {
+    const sim = newGame(shipped, 42);
+    sendHarvestersToWork(sim, shipped, defs, PLAYER);
+    run(sim, TICKS);
     const survivors = harvestersOf(sim, PLAYER);
     expect(survivors.length).toBeGreaterThan(0);
     const states = survivors.map((id) => sim.world.store.state[id]);

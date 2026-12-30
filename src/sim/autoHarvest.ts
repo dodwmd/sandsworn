@@ -9,9 +9,14 @@ import { Order } from "./orderState";
 import type { Sim } from "./tick";
 import type { World } from "./world";
 
+function isComputerSeat(world: World, id: number): boolean {
+  return world.players.some((player) => player.id === world.store.owner[id] && player.isAI);
+}
+
 function isResting(world: World, id: number): boolean {
   const { store } = world;
   return (
+    isComputerSeat(world, id) &&
     store.state[id] === HarvestState.Idle &&
     store.order[id] === Order.Idle &&
     store.carriedBy[id] === NOT_CARRIED

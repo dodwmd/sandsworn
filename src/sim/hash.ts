@@ -50,6 +50,7 @@ function entityColumns(store: EntityStore): Column[] {
     store.state,
     store.timer,
     store.retries,
+    store.loops,
     store.refineryGen,
     store.failedFirst,
     store.failedSecond,

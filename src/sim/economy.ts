@@ -1,7 +1,7 @@
 import type { Command, RejectReason } from "./commands";
 import { dockChoice, touchesFootprint, type DockContext } from "./economyDock";
 import { tileOf } from "./entityTile";
-import { REACH, nearestRefinery, refineryAt, type RefineryTarget } from "./economySearch";
+import { REACH, isWithin, nearestRefinery, refineryAt, type RefineryTarget } from "./economySearch";
 import { harvesterSpecAt, type EconomyTables, type HarvesterSpec } from "./economyTables";
 import type { GroundView } from "./fliers";
 import { footprintAt } from "./footprints";
@@ -16,10 +16,6 @@ import type { Point } from "./pathfinding";
 import { returnCargo } from "./returnCargo";
 import type { CommandHandler, Sim } from "./tick";
 import { MAX_SUPPLIES, type World } from "./world";
-
-function isWithin(a: Point, b: Point, reach: number): boolean {
-  return Math.abs(a.x - b.x) <= reach && Math.abs(a.y - b.y) <= reach;
-}
 
 class Economy {
   private readonly dockContext: DockContext;
@@ -47,12 +43,14 @@ class Economy {
   }
 
   begin(id: number, spec: HarvesterSpec, from: Point): void {
+    this.world.store.loops[id] = 1;
     if (this.world.store.state[id] === HarvestState.Unloading) return;
     if (this.world.store.cargo[id] >= spec.capacity) this.headHome(id);
     else this.seekGlint(id, from);
   }
 
   returnNow(id: number): void {
+    this.world.store.loops[id] = 0;
     if (this.world.store.state[id] !== HarvestState.Unloading) this.headHome(id);
   }
 
@@ -196,6 +194,7 @@ class Economy {
   private idle(id: number): void {
     issueStop(this.world, id);
     this.world.store.state[id] = HarvestState.Idle;
+    this.world.store.loops[id] = 0;
   }
 
   private startMining(id: number): void {
@@ -279,7 +278,12 @@ class Economy {
       MAX_SUPPLIES,
       player.supplies + unloaded * refinery.spec.creditsPerUnit,
     );
-    if (store.cargo[id] === 0) this.seekGlint(id, tileOf(this.world, id));
+    if (store.cargo[id] === 0) this.finishUnload(id);
+  }
+
+  private finishUnload(id: number): void {
+    if (this.world.store.loops[id] === 1) this.seekGlint(id, tileOf(this.world, id));
+    else this.idle(id);
   }
 }
 

@@ -8,7 +8,8 @@ import type { SelectionStore } from "../ui/selectionStore";
 import { createPendingStructures, type PendingStructures } from "./pendingStructures";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
-import { createRejectNotice, wasRejected } from "./rejectNotice";
+import { createHudNotice } from "./hudNotice";
+import { wasRejected } from "./rejectNotice";
 import { selectionView } from "./selectionView";
 import { canAffordSlab, SLAB_ITEM_ID, slabItem } from "./slabItem";
 import { readyStructure, structureFootprint, structureItems } from "./structureItems";
@@ -97,7 +98,7 @@ export function mountBattleHud(
   context: BattleHudContext,
 ): Dispose {
   let latest: SnapshotMessage | undefined;
-  const notice = createRejectNotice(LOCAL_PLAYER);
+  const notice = createHudNotice(LOCAL_PLAYER, context.unitDefOf);
   const pending = createPendingStructures(context);
   const column = element("div", "ui-side");
   root.append(column);

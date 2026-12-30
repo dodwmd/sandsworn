@@ -17,6 +17,8 @@ const RECORD = `(() => {
   window.__wired = true;
   window.__worked = {};
   window.__tiles = {};
+  window.__states = {};
+  window.__owners = {};
   const worker = (window.__simWorkers ?? [])[0];
   const post = worker.postMessage.bind(worker);
   worker.addEventListener("message", (event) => {
@@ -24,6 +26,8 @@ const RECORD = `(() => {
     if (!data || data.type !== "snapshot") return;
     data.entities.id.forEach((id, row) => {
       if (data.entities.state[row] !== 0) window.__worked[id] = true;
+      window.__states[id] = data.entities.state[row];
+      window.__owners[id] = data.entities.owner[row];
       window.__tiles[id] = [Math.floor(data.entities.x[row]), Math.floor(data.entities.y[row])];
     });
   });
@@ -50,7 +54,15 @@ export async function tilesOf(page: Cdp): Promise<Record<string, [number, number
   return ((await evaluate(page, `window.__tiles`)) ?? {}) as Record<string, [number, number]>;
 }
 
-async function waitFor(check: () => Promise<boolean>, limitMs: number): Promise<boolean> {
+export async function statesOf(page: Cdp): Promise<Record<string, number | undefined>> {
+  return ((await evaluate(page, `window.__states`)) ?? {}) as Record<string, number>;
+}
+
+export async function ownersOf(page: Cdp): Promise<Record<string, number | undefined>> {
+  return ((await evaluate(page, `window.__owners`)) ?? {}) as Record<string, number>;
+}
+
+export async function waitFor(check: () => Promise<boolean>, limitMs: number): Promise<boolean> {
   for (let waited = 0; waited < limitMs; waited += POLL_MS) {
     if (await check()) return true;
     await sleep(POLL_MS);
