@@ -1,7 +1,7 @@
 import type { Cdp } from "./cdp.ts";
 
 const SETTLE_MS = 300;
-const KEY_H = 72;
+const KEY_F1 = 112;
 const READ_DIALOG = `(() => {
   const dialog = document.querySelector('#ui [role="dialog"]');
   if (!dialog) return null;
@@ -28,8 +28,8 @@ async function readDialog(page: Cdp): Promise<DialogState | null> {
   return (reply.result as { value?: DialogState | null } | undefined)?.value ?? null;
 }
 
-async function pressH(page: Cdp): Promise<void> {
-  const base = { code: "KeyH", key: "h", windowsVirtualKeyCode: KEY_H };
+async function pressHelpKey(page: Cdp): Promise<void> {
+  const base = { code: "F1", key: "F1", windowsVirtualKeyCode: KEY_F1 };
   await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...base });
   await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
   await sleep(SETTLE_MS);
@@ -39,8 +39,8 @@ export async function helpProblems(page: Cdp): Promise<string[]> {
   const closed = await readDialog(page);
   if (!closed) return ["the battle mounted no how-to-play overlay"];
   if (!closed.hidden) return ["the how-to-play overlay starts open"];
-  await pressH(page);
+  await pressHelpKey(page);
   const open = await readDialog(page);
-  if (!open?.visible) return ["H did not show the how-to-play overlay"];
+  if (!open?.visible) return ["F1 did not show the how-to-play overlay"];
   return open.text.includes("Box select") ? [] : ["the how-to-play overlay lists no controls"];
 }
