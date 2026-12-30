@@ -119,18 +119,15 @@ export function createFireEffects(scene: Scene): FireEffects {
   const pool = new Pool();
   const strip: Strip = { fromX: 0, fromZ: 0, toX: 0, toZ: 0 };
   let liveSeconds = 0;
-  let dirty = false;
   return {
     fire(shot) {
       record(pool, shot);
       liveSeconds = IMPACT_SECONDS;
-      dirty = true;
     },
     step(deltaSeconds) {
-      if (liveSeconds <= 0 && !dirty) return;
+      if (liveSeconds <= 0) return;
       const elapsed = Math.min(deltaSeconds, MAX_STEP_SECONDS);
       liveSeconds -= elapsed;
-      dirty = false;
       for (let slot = 0; slot < FIRE_POOL_SIZE; slot++) pool.ages[slot] += elapsed;
       drawTracers(own, pool, strip, OWN_TRACER);
       drawTracers(hostile, pool, strip, HOSTILE_TRACER);
