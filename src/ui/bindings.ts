@@ -1,6 +1,10 @@
 export const STOP_KEY = "KeyX";
 export const HELP_KEYS: readonly string[] = ["H", "?"];
 export const DISMISS_KEY = "Escape";
+export const LAST_BUILT_KEY = "KeyL";
 export const PAUSE_KEY = "KeyP";
 export const NORMAL_SPEED_KEY = "Digit1";
 export const FAST_SPEED_KEY = "Digit2";
+export const BUILD_MENU_KEY = "KeyB";
+export const PLACE_READY_KEY = "KeyR";
+export const SLAB_KEY = "KeyC";

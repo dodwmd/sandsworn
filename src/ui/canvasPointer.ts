@@ -12,6 +12,7 @@ export interface PointerHandlers {
   preview(rect: ScreenRect | null): void;
   select(rect: ScreenRect, modifiers: PickModifiers): void;
   order(point: PixelPoint): void;
+  doubleClick?(point: PixelPoint, modifiers: PickModifiers): void;
   hover?(point: PixelPoint): void;
   release?(point: PixelPoint, onCanvas: boolean): void;
   drag?(point: PixelPoint, onCanvas: boolean): void;
@@ -20,6 +21,7 @@ export interface PointerHandlers {
 }
 
 const PRIMARY_BUTTON = 0;
+const DOUBLE_CLICK_COUNT = 2;
 
 function localPoint(canvas: HTMLElement, event: MouseEvent): PixelPoint {
   const bounds = canvas.getBoundingClientRect();
@@ -59,7 +61,11 @@ export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers
     const at = localPoint(canvas, event);
     const rect = rectBetween(origin, at);
     cancel();
-    handlers.select(rect, { shift: event.shiftKey, ctrl: event.ctrlKey });
+    const modifiers = { shift: event.shiftKey, ctrl: event.ctrlKey };
+    handlers.select(rect, modifiers);
+    if (event.detail === DOUBLE_CLICK_COUNT && !isDragBox(rect)) {
+      handlers.doubleClick?.(at, modifiers);
+    }
     handlers.release?.(at, isOverCanvas(canvas, event.clientX, event.clientY));
   };
   const onHover = (event: MouseEvent): void => {

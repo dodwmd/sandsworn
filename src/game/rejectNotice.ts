@@ -1,8 +1,6 @@
-import { TICKS_PER_SECOND } from "../shared/tickRate";
 import type { RejectReason } from "../sim/commands";
+import { createHeldNotice, type HeldNotice } from "./heldNotice";
 import type { SnapshotMessage } from "./protocol";
-
-export const NOTICE_TICKS = 3 * TICKS_PER_SECOND;
 
 const REASON_TEXT: Readonly<Record<RejectReason, string>> = {
   unknownUnit: "That unit is gone",
@@ -35,9 +33,7 @@ export function rejectText(reason: RejectReason): string {
   return REASON_TEXT[reason];
 }
 
-export interface RejectNotice {
-  observe(snapshot: SnapshotMessage): string;
-}
+export type RejectNotice = HeldNotice;
 
 function isReason(value: unknown): value is RejectReason {
   return typeof value === "string" && Object.hasOwn(REASON_TEXT, value);
@@ -54,20 +50,7 @@ function rejectionFor(snapshot: SnapshotMessage, player: number): string | undef
 }
 
 export function createRejectNotice(player: number): RejectNotice {
-  let text = "";
-  let shownAt = 0;
-  return {
-    observe(snapshot) {
-      const rejection = rejectionFor(snapshot, player);
-      if (rejection !== undefined) {
-        text = rejection;
-        shownAt = snapshot.tick;
-      } else if (snapshot.tick - shownAt >= NOTICE_TICKS) {
-        text = "";
-      }
-      return text;
-    },
-  };
+  return createHeldNotice((snapshot) => rejectionFor(snapshot, player));
 }
 
 export function wasRejected(

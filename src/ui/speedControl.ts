@@ -1,6 +1,6 @@
 import { FAST_SPEED_KEY, NORMAL_SPEED_KEY, PAUSE_KEY } from "./bindings";
 import { button, element, type Dispose } from "./dom";
-import { bindHotkeys } from "./hotkeys";
+import { bindUnshiftedHotkeys } from "./hotkeys";
 
 export interface SpeedPorts {
   pause(): void;
@@ -85,7 +85,7 @@ export function mountSpeedControl(root: HTMLElement, ports: SpeedPorts): Dispose
   const view = buildButtons(control, lifetime.signal);
   refresh = view.refresh;
   root.append(view.node);
-  const stopKeys = bindHotkeys(
+  const stopKeys = bindUnshiftedHotkeys(
     window,
     new Map([
       [PAUSE_KEY, control.togglePause],

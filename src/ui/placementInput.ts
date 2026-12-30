@@ -28,6 +28,9 @@ export function routePlacement(
     select(rect, modifiers) {
       if (!owns()) handlers.select(rect, modifiers);
     },
+    doubleClick(point, modifiers) {
+      if (!owns()) handlers.doubleClick?.(point, modifiers);
+    },
     release(point, onCanvas) {
       if (owns()) placement.confirm(point, onCanvas);
       ownsGesture = false;

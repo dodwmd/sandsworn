@@ -17,6 +17,7 @@ export const EMPTY_AUDIO_EVENT_STATE: AudioEventState = { lastPlayed: {} };
 export const CUE_MIN_SPACING_TICKS: Readonly<Record<CueId, number>> = {
   click: 3,
   "build-complete": 20,
+  "structure-ready": 20,
   "unit-ready": 20,
   attack: 5,
   explosion: 10,
@@ -28,7 +29,7 @@ const CUE_FOR_EVENT: Readonly<Record<string, CueId>> = {
   wyrmWarning: "wyrm-warning",
   structureDestroyed: "explosion",
   buildComplete: "build-complete",
-  structureReady: "build-complete",
+  structureReady: "structure-ready",
 };
 
 function cueForEvent(event: AudioEvent): CueId | undefined {

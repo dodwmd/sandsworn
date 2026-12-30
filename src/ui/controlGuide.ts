@@ -1,10 +1,14 @@
 import { PAN_KEYS, ROTATE_KEYS } from "../render/cameraKeys";
 import {
+  BUILD_MENU_KEY,
   DISMISS_KEY,
   FAST_SPEED_KEY,
   HELP_KEYS,
+  LAST_BUILT_KEY,
   NORMAL_SPEED_KEY,
   PAUSE_KEY,
+  PLACE_READY_KEY,
+  SLAB_KEY,
   STOP_KEY,
 } from "./bindings";
 
@@ -62,6 +66,12 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
         keys: "Right click your refinery with harvesters selected (they unload at once, then return to glint)",
       },
       { action: "Stop", keys: keyLabel(STOP_KEY) },
+      { action: "Select every unit of a type in view", keys: "Double click a unit" },
+      { action: "Add every unit of a type in view", keys: "Shift and double click a unit" },
+      { action: "Select the newest unit", keys: keyLabel(LAST_BUILT_KEY) },
+      { action: "Assign a control group", keys: "Ctrl and 1 to 9" },
+      { action: "Recall a control group", keys: "Shift and 1 to 9" },
+      { action: "Centre on a control group", keys: "Shift and 1 to 9, twice quickly" },
     ],
   },
   {
@@ -71,6 +81,10 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
         action: "Build a structure",
         keys: "Click it in the Structures list, click again when ready",
       },
+      { action: "Focus build list", keys: `${keyLabel(BUILD_MENU_KEY)} (again for next item)` },
+      { action: "Pick focused item", keys: "Enter or Space" },
+      { action: "Place ready structure", keys: keyLabel(PLACE_READY_KEY) },
+      { action: "Place concrete", keys: keyLabel(SLAB_KEY) },
       { action: "Place the structure", keys: "Left click a green ghost on the slab" },
       { action: "Cancel placing", keys: `Right click or ${keyLabel(DISMISS_KEY)}` },
     ],
