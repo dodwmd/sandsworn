@@ -63,6 +63,7 @@ export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers
     handlers.release?.(at, isOverCanvas(canvas, event.clientX, event.clientY));
   };
   const onHover = (event: MouseEvent): void => {
+    if (!isOverCanvas(canvas, event.clientX, event.clientY)) return;
     handlers.hover?.(localPoint(canvas, event));
   };
   const onContext = (event: MouseEvent): void => {

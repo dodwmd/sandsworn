@@ -148,8 +148,8 @@ async function inspect(holder: PageHolder, url: string): Promise<string[]> {
     problems.push(...(await placementProblems(page)));
     problems.push(...(await selectionProblems(page)));
     problems.push(...(await slabProblems(page)));
-    problems.push(...(await slabPaintProblems(page)));
     problems.push(...(await slabReachProblems(page)));
+    problems.push(...(await slabPaintProblems(page)));
     problems.push(...(await ghostReasonProblems(page)));
     problems.push(...(await cameraProblems(page)));
     problems.push(...(await layoutProblems(page)));

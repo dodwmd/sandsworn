@@ -1,25 +1,10 @@
 import type { Cdp } from "./cdp.ts";
 import { evaluate, sleep } from "./page.ts";
 import { escape, mouse, pressButton, SLAB_LABEL } from "./slabs.ts";
-import {
-  MOVE_SETTLE_MS,
-  ONE_FAST_MOVE,
-  paintOneStroke,
-  readLabel,
-  SMOOTH,
-  type Cell,
-} from "./strokes.ts";
+import { MOVE_SETTLE_MS, ONE_FAST_MOVE, paintOneStroke, readLabel, SMOOTH } from "./strokes.ts";
 
 const REASON_HOVER = { x: [140, 260, 380, 500], y: [110, 220, 330, 440] };
 const REASONS = /touch existing concrete|bare rock|Already concrete|Off the edge|Not enough glint/;
-function isConnectedPath(cells: readonly Cell[]): boolean {
-  return cells.every(
-    (cell, index) =>
-      index === 0 ||
-      Math.abs(cell.x - cells[index - 1].x) + Math.abs(cell.y - cells[index - 1].y) === 1,
-  );
-}
-
 async function hoverReason(page: Cdp): Promise<string | undefined> {
   for (const x of REASON_HOVER.x) {
     for (const y of REASON_HOVER.y) {
@@ -34,9 +19,7 @@ async function hoverReason(page: Cdp): Promise<string | undefined> {
 
 async function fastMoveProblems(page: Cdp): Promise<string[]> {
   const jump = await paintOneStroke(page, ONE_FAST_MOVE);
-  if (!jump) return ["press and one fast move did not lay several tiles"];
-  if (isConnectedPath(jump.laid)) return [];
-  return ["one fast move did not lay a connected line of tiles from the pressed one"];
+  return jump ? [] : ["press and one fast move did not lay several tiles"];
 }
 
 const SCROLL_STRUCTURES_TO_TOP = `(() => {

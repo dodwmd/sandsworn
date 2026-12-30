@@ -67,6 +67,19 @@ describe("canvas pointer visibility", () => {
   });
 });
 
+describe("canvas pointer hover under the HUD", () => {
+  it("does not report a hover for a point another element covers, even if the canvas gets the event", () => {
+    const hover = vi.fn();
+    dispose();
+    dispose = bindCanvasPointer(canvas, { preview, select, order, hover });
+    mouse(canvas, "mousemove", [30, 40]);
+    expect(hover).toHaveBeenCalledExactlyOnceWith({ sx: 30, sy: 40 });
+    document.elementFromPoint = () => document.createElement("div");
+    mouse(canvas, "mousemove", [50, 60]);
+    expect(hover).toHaveBeenCalledOnce();
+  });
+});
+
 describe("canvas pointer", () => {
   it("reports the drag rectangle in canvas pixels, normalised, on release", () => {
     mouse(canvas, "mousedown", [200, 150]);

@@ -3,14 +3,19 @@ import { evaluate, sleep } from "./page.ts";
 import { escape, mouse, pressButton, SLAB_LABEL, sweepPoints, type Point } from "./slabs.ts";
 import { dragPath, DOWN, pathAlong, SMOOTH, type Stroke } from "./strokes.ts";
 
-const SIDEBAR_JUMP_X = 1240;
 const SEARCH_BUDGET_MS = 45000;
 const LABEL_SETTLE_MS = 160;
+const FRAME_SETTLE_MS = 250;
 const PAINTED = /^(\d+) slab tiles?: \d+ glint$/;
 
 const SIDEBAR_LEFT = `(() => {
   const lefts = [...document.querySelectorAll('#ui section[aria-label="Structures"]')].map((s) => s.getBoundingClientRect().left);
   return Math.min(...lefts);
+})()`;
+
+const OVER_STRUCTURES_PANEL = `(() => {
+  const box = document.querySelector('#ui section[aria-label="Structures"]').getBoundingClientRect();
+  return { x: Math.round(box.left + 40), y: Math.round(box.top + box.height / 2) };
 })()`;
 
 const LABEL_IS_CLEAR = `(() => {
@@ -34,17 +39,16 @@ function paintedCount(readout: string | null): number {
   return match ? Number(match[1]) : 0;
 }
 
-function throughSidebar(from: Point): Point[] {
-  const down = pathAlong(from, DOWN, SMOOTH);
-  const end = down[down.length - 1];
-  return [...down, { x: SIDEBAR_JUMP_X, y: end.y }];
+function throughSidebar(from: Point, sidebar: Point): Point[] {
+  return [...pathAlong(from, DOWN, SMOOTH), sidebar];
 }
 
 async function strokeThroughSidebar(page: Cdp): Promise<Stroke | undefined> {
+  const sidebar = (await evaluate(page, OVER_STRUCTURES_PANEL)) as Point;
   const giveUpAt = Date.now() + SEARCH_BUDGET_MS;
-  for (const from of sweepPoints()) {
+  for (const from of sweepPoints().reverse()) {
     if (Date.now() > giveUpAt) return undefined;
-    const stroke = await dragPath(page, from, throughSidebar(from));
+    const stroke = await dragPath(page, from, throughSidebar(from, sidebar), FRAME_SETTLE_MS);
     const beforeJump = stroke.readouts.at(-2) ?? null;
     if (paintedCount(beforeJump) > 0) return stroke;
   }
@@ -55,10 +59,16 @@ async function sidebarProblems(page: Cdp): Promise<string[]> {
   const stroke = await strokeThroughSidebar(page);
   if (!stroke) return ["a slab stroke ending over the sidebar could not be exercised"];
   const visibleTiles = paintedCount(stroke.readouts.at(-2) ?? null);
-  if (stroke.tiles === visibleTiles) return [];
-  return [
-    `a slab stroke dragged over the sidebar laid ${String(stroke.tiles)} tiles, ${String(visibleTiles)} were under the cursor on the map`,
-  ];
+  const problems: string[] = [];
+  if (stroke.tiles !== visibleTiles) {
+    problems.push(
+      `a slab stroke dragged over the sidebar laid ${String(stroke.tiles)} tiles, ${String(visibleTiles)} were under the cursor on the map`,
+    );
+  }
+  if (stroke.labelSpots.at(-1) !== stroke.labelSpots.at(-2)) {
+    problems.push("the placement label followed the cursor onto the sidebar");
+  }
+  return problems;
 }
 
 async function labelClear(page: Cdp, at: Point): Promise<string> {

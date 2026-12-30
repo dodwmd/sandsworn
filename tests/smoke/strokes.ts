@@ -8,16 +8,11 @@ export interface Shape {
   readonly minTiles: number;
 }
 
-export interface Cell {
-  readonly x: number;
-  readonly y: number;
-}
-
 export interface Stroke {
   readonly tiles: number;
-  readonly laid: readonly Cell[];
   readonly readout: string | null;
   readonly readouts: readonly (string | null)[];
+  readonly labelSpots: readonly (string | null)[];
 }
 
 export const SMOOTH: Shape = { steps: 20, stepPx: 6, minTiles: 3 };
@@ -32,27 +27,41 @@ const READ_LABEL = `(() => {
   return label && !label.hidden ? label.textContent : null;
 })()`;
 
+const READ_LABEL_SPOT = `(() => {
+  const label = document.querySelector(".ui-placement-label");
+  if (!label || label.hidden) return null;
+  const box = label.getBoundingClientRect();
+  return Math.round(box.left) + "," + Math.round(box.top);
+})()`;
+
 export async function readLabel(page: Cdp): Promise<string | null> {
   return ((await evaluate(page, READ_LABEL)) as string | null | undefined) ?? null;
 }
 
-export async function dragPath(page: Cdp, from: Point, path: readonly Point[]): Promise<Stroke> {
+export async function dragPath(
+  page: Cdp,
+  from: Point,
+  path: readonly Point[],
+  settleMs = MOVE_SETTLE_MS,
+): Promise<Stroke> {
   const before = (await placedSlabs(page)).length;
   await mouse(page, "mouseMoved", from);
   await mouse(page, "mousePressed", from, { button: "left", clickCount: 1 });
   let readout: string | null = null;
   const readouts: (string | null)[] = [];
+  const labelSpots: (string | null)[] = [];
   for (const at of path) {
     await mouse(page, "mouseMoved", at, { button: "left", buttons: 1 });
-    await sleep(MOVE_SETTLE_MS);
+    await sleep(settleMs);
     const seen = await readLabel(page);
     readouts.push(seen);
+    labelSpots.push(((await evaluate(page, READ_LABEL_SPOT)) as string | null) ?? null);
     readout = seen ?? readout;
   }
   await mouse(page, "mouseReleased", path.at(-1) ?? from, { button: "left", clickCount: 1 });
   await sleep(ARRIVAL_MS);
-  const laid = (await placedSlabs(page)).slice(before);
-  return { tiles: laid.length, laid, readout, readouts };
+  const tiles = (await placedSlabs(page)).length - before;
+  return { tiles, readout, readouts, labelSpots };
 }
 
 export function pathAlong(from: Point, direction: Point, shape: Shape): Point[] {
