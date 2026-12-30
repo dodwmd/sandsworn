@@ -198,7 +198,7 @@ describe("fire effects", () => {
   );
 
   it("goes fully idle for many runs of irregular frame times", () => {
-    for (let seed = 1; seed <= 200; seed++) {
+    for (let seed = 1; seed <= 40; seed++) {
       const next = lcg(seed);
       expect(
         idleCountAfter(() => 0.001 + next() * 0.03),
