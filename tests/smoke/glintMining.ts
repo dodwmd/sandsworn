@@ -38,8 +38,6 @@ export interface MiningMap {
   readonly width: number;
 }
 
-type Outcome = "emptied" | "out of ticks" | "sim stalled";
-
 async function orderedHarvest(page: Cdp, spot: Point): Promise<Command | undefined> {
   await recordWire(page);
   const seen = (await sentCommands(page)).length;
@@ -55,12 +53,15 @@ async function untilMinimapShows(page: Cdp, cell: Point, rgb: number[]): Promise
   return false;
 }
 
-async function untilTileEmpty(page: Cdp, tile: number): Promise<Outcome> {
+async function untilTileEmpty(page: Cdp, tile: number): Promise<string> {
   const start = await simTick(page);
   const began = Date.now();
   while ((await glintAmount(page, tile)) !== 0) {
-    if ((await simTick(page)) - start > TICK_BUDGET) return "out of ticks";
-    if (Date.now() - began > WALL_CAP_MS) return "sim stalled";
+    const ticks = (await simTick(page)) - start;
+    const left = String(await glintAmount(page, tile));
+    if (ticks > TICK_BUDGET) return `out of ticks after ${String(ticks)}, ${left} glint left`;
+    if (Date.now() - began > WALL_CAP_MS)
+      return `sim stalled at ${String(ticks)} ticks in ${String(WALL_CAP_MS)} ms, ${left} glint left`;
     await sleep(POLL_MS);
   }
   return "emptied";
@@ -101,9 +102,16 @@ export async function miningProblems(page: Cdp, spot: Point, map: MiningMap): Pr
   if (order?.x === undefined || order.y === undefined)
     return ["a right click on glint sent no harvest order"];
   const cell = { x: order.x, y: order.y };
-  if (!(await untilMinimapShows(page, cell, MINIMAP_GLINT_RGB)))
-    return ["the minimap did not show the glint tile that was about to be mined"];
+  if (!(await untilMinimapShows(page, cell, MINIMAP_GLINT_RGB))) {
+    const seen = JSON.stringify(await minimapColourAt(page, cell));
+    const tip = await hover(page, spot);
+    const left = String(await glintAmount(page, cell.y * map.width + cell.x));
+    return [
+      `the minimap showed ${seen} at ${JSON.stringify(cell)}, not the glint tile about to be mined (tip ${String(tip)}, ${left} left)`,
+    ];
+  }
   await sendControl(page, { type: "control", action: "speed", value: MINING_SPEED });
+  await sendControl(page, { type: "control", action: "resume" });
   const outcome = await untilTileEmpty(page, cell.y * map.width + cell.x);
   if (outcome !== "emptied")
     return [`the ordered glint tile was not emptied by the sim: ${outcome}`];

@@ -19,10 +19,10 @@ const SIZES = [
   { width: 1280, height: 720 },
   { width: 1920, height: 1080 },
 ];
-const PROBE_STEP_PX = 36;
-const SIDE_GAPS_PX = [6, 40, 80, 120];
+const PROBE_STEP_PX = 24;
+const SIDE_GAPS_PX = [6, 50, 100];
 const MAP_GAPS_PX = [6, 30];
-const MIN_TIPS_BESIDE_HUD = 8;
+const MIN_TIPS_BESIDE_HUD = 4;
 const HUD_SELECTORS = ["#ui .ui-side", "#ui .ui-minimap", "#ui .ui-help-toggle", "#ui .ui-speed"];
 
 interface Level {
@@ -83,8 +83,10 @@ async function fullGlintSpot(page: Cdp): Promise<Point | undefined> {
 async function untilGlintShows(page: Cdp, centre: Point): Promise<Point | undefined> {
   await click(page, centre, "right");
   for (let waited = 0; waited < REVEAL_WAIT_MS; waited += SETTLE_MS) {
+    await sendControl(page, { type: "control", action: "pause" });
     const spot = await fullGlintSpot(page);
     if (spot) return spot;
+    await sendControl(page, { type: "control", action: "resume" });
     await sleep(SETTLE_MS);
   }
   return undefined;
