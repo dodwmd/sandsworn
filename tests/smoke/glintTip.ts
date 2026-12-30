@@ -15,8 +15,7 @@ const REVEAL_WALL_MS = 240000;
 const DRAG_STEP = 40;
 const DRAG_SETTLE_MS = 250;
 const QUICK_HOVER_MS = 100;
-const SHIFT = 8;
-const BOX_HALF = { x: 330, y: 200 };
+const REVEAL_BOX = { x: 150, y: 120 };
 const FAR_CORNER = { x: 40, y: 40 };
 const SIZES = [
   { width: 1280, height: 720 },
@@ -42,36 +41,6 @@ async function centreCameraOn(page: Cdp, cell: Point, map: Level["map"]): Promis
   };
   await click(page, at, "left");
   await sleep(SETTLE_MS);
-}
-
-async function addToSelection(page: Cdp, from: Point, to: Point): Promise<void> {
-  const held = { button: "left", buttons: 1, modifiers: SHIFT, clickCount: 1 };
-  await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...from, ...held });
-  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...to, ...held });
-  await page.send("Input.dispatchMouseEvent", {
-    type: "mouseReleased",
-    ...to,
-    ...held,
-    buttons: 0,
-  });
-  await sleep(SETTLE_MS);
-}
-
-function boxAround(centre: Point): { from: Point; to: Point } {
-  return {
-    from: { x: centre.x - BOX_HALF.x, y: centre.y - BOX_HALF.y },
-    to: { x: centre.x + BOX_HALF.x, y: centre.y + BOX_HALF.y },
-  };
-}
-
-async function selectEveryOwnUnit(page: Cdp, level: Level, centre: Point): Promise<void> {
-  const { from, to } = boxAround(centre);
-  await centreCameraOn(page, level.playerStart, level.map);
-  await click(page, FAR_CORNER, "left");
-  await drag(page, from, to);
-  await sleep(SETTLE_MS);
-  await centreCameraOn(page, level.glintFields[0], level.map);
-  await addToSelection(page, from, to);
 }
 
 const READ_PANEL = 'document.querySelector("#ui .ui-selection")?.textContent';
@@ -107,6 +76,23 @@ async function ownWorkingTiles(page: Cdp): Promise<[number, number][]> {
     .filter((id) => owners[String(id)] === LOCAL_PLAYER)
     .map((id) => tiles[String(id)])
     .filter((tile) => tile !== undefined);
+}
+
+async function selectNearWorker(page: Cdp, level: Level): Promise<boolean> {
+  const tile = (await ownWorkingTiles(page)).at(0);
+  if (!tile) return false;
+  await centreCameraOn(page, { x: tile[0], y: tile[1] }, level.map);
+  const [width, height] = (await evaluate(page, `[innerWidth, innerHeight]`)) as number[];
+  const middle = { x: width / 2, y: height / 2 };
+  await click(page, FAR_CORNER, "left");
+  await drag(
+    page,
+    { x: middle.x - REVEAL_BOX.x, y: middle.y - REVEAL_BOX.y },
+    { x: middle.x + REVEAL_BOX.x, y: middle.y + REVEAL_BOX.y },
+  );
+  await sleep(SETTLE_MS);
+  await centreCameraOn(page, level.glintFields[0], level.map);
+  return true;
 }
 
 async function selectAHarvester(page: Cdp, level: Level): Promise<boolean> {
@@ -266,7 +252,8 @@ async function probeLevel(page: Cdp, level: Level): Promise<string[]> {
   const [width, height] = (await evaluate(page, `[innerWidth, innerHeight]`)) as number[];
   const centre = { x: width * 0.4, y: height * 0.45 };
   await recordWire(page);
-  await selectEveryOwnUnit(page, level, centre);
+  if (!(await selectNearWorker(page, level)))
+    return ["no own unit was working, so none could be sent to scout"];
   const sighting = await untilGlintShows(page, centre);
   if (!sighting.spot) return [`no glint came into sight to hover: ${sighting.why}`];
   if (!(await selectAHarvester(page, level))) return ["no harvester could be selected"];
