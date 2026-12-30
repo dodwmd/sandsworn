@@ -33,5 +33,5 @@ export const MAX_HARVEST_CAPACITY = 1_000_000;
 export const MAX_HARVEST_RATE = 1_000_000;
 export const MAX_SPARE_UNITS = 64;
 export const MAX_RESTRAINT_TICK = 1_000_000;
-export const MAX_RESTRAINT_SIGHT_RADIUS = 1024;
+export const MAX_RESTRAINT_HOME_RADIUS = 1024;
 export const MAX_RESTRAINT_DEFENCES = 16;

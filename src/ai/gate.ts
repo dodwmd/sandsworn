@@ -1,20 +1,7 @@
-import type { AiMemory, AiSnapshot, EnemyConfig, RestraintConfig } from "./types";
+import type { AiMemory, AiSnapshot, EnemyConfig } from "./types";
 
 export function isGateOpen(config: EnemyConfig, memory: AiMemory): boolean {
   return config.restraint === undefined || memory.contactTick !== undefined;
-}
-
-function withinSight(snapshot: AiSnapshot, restraint: RestraintConfig): boolean {
-  return snapshot.visibleHostileUnits.some((hostile) =>
-    snapshot.structures.some(
-      (own) =>
-        Math.max(Math.abs(hostile.x - own.x), Math.abs(hostile.y - own.y)) <= restraint.sightRadius,
-    ),
-  );
-}
-
-function isTriggered(snapshot: AiSnapshot, restraint: RestraintConfig, tick: number): boolean {
-  return snapshot.engaged || tick >= restraint.fallbackTick || withinSight(snapshot, restraint);
 }
 
 export function latchContact(
@@ -25,7 +12,8 @@ export function latchContact(
 ): AiMemory {
   const { restraint } = config;
   if (restraint === undefined || memory.contactTick !== undefined) return memory;
-  return isTriggered(snapshot, restraint, tick) ? { ...memory, contactTick: tick } : memory;
+  const triggered = snapshot.engaged || tick >= restraint.fallbackTick;
+  return triggered ? { ...memory, contactTick: tick } : memory;
 }
 
 export function waveShift(config: EnemyConfig, memory: AiMemory): number {

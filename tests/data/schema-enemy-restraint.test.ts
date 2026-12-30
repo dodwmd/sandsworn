@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_RESTRAINT_DEFENCES,
-  MAX_RESTRAINT_SIGHT_RADIUS,
+  MAX_RESTRAINT_HOME_RADIUS,
   MAX_RESTRAINT_TICK,
 } from "../../src/data/limits";
 import { LevelDefSchema } from "../../src/data/schema";
 import { level } from "./loaderFixtures";
 
 const RESTRAINT = {
-  sightRadius: 12,
+  homeRadius: 12,
   fallbackTick: 14_000,
   probe: { tick: 3000, units: ["scout-buggy"] },
   defence: { structure: "emplacement", max: 2 },
@@ -32,7 +32,7 @@ describe("enemy.restraint", () => {
   });
 
   it("accepts a block with only the gate fields", () => {
-    expect(accepts({ sightRadius: 1, fallbackTick: 0 })).toBe(true);
+    expect(accepts({ homeRadius: 1, fallbackTick: 0 })).toBe(true);
   });
 
   it("accepts a per-house probe unit list", () => {
@@ -42,11 +42,11 @@ describe("enemy.restraint", () => {
   it("rejects unknown keys and missing gate fields", () => {
     expect(accepts({ ...RESTRAINT, extra: 1 })).toBe(false);
     expect(accepts({ fallbackTick: 1 })).toBe(false);
-    expect(accepts({ sightRadius: 1 })).toBe(false);
+    expect(accepts({ homeRadius: 1 })).toBe(false);
   });
 
   it.each([
-    { field: "sightRadius", low: 1, below: 0, high: MAX_RESTRAINT_SIGHT_RADIUS },
+    { field: "homeRadius", low: 1, below: 0, high: MAX_RESTRAINT_HOME_RADIUS },
     { field: "fallbackTick", low: 0, below: -1, high: MAX_RESTRAINT_TICK },
   ])("$field accepts its bounds and rejects one past them", ({ field, low, below, high }) => {
     for (const ok of [low, high]) expect(accepts({ ...RESTRAINT, [field]: ok })).toBe(true);

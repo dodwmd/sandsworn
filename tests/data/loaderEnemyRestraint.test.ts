@@ -19,7 +19,7 @@ function withHauler(data: RawData): void {
   });
 }
 
-const gate = { sightRadius: 8, fallbackTick: 1000 };
+const gate = { homeRadius: 8, fallbackTick: 1000 };
 
 describe("enemy.restraint references", () => {
   it("accepts a probe of a unit the yard produces and a known defence", () => {

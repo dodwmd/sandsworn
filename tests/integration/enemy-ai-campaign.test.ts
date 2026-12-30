@@ -8,6 +8,7 @@ const TEST_TIMEOUT_MS = 120_000;
 const ENEMY = 1;
 const RUSH_TICK = 1500;
 
+/** Wyrms off: the subject is the AI after contact, and a walking rush through wyrm country dies on seed luck. The passive run on the shipped level, wyrms on, is in enemy-ai-spends. */
 function play(factions: string[]): Sim {
   const scripts = [{ tick: RUSH_TICK, act: sendEveryFighter }];
   return playRestraint(factions, 5, { ticks: RUN_TICKS, scripts, wyrms: false }).sim;

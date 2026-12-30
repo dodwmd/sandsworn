@@ -1,19 +1,25 @@
 export const Outcome = { Running: 0, Victory: 1, Defeat: 2 } as const;
 
-export const HOME_RADIUS = 12;
+export const DEFAULT_HOME_RADIUS = 12;
 
 export interface BattleState {
   outcome: number;
   readonly seen: Uint8Array;
-  /** Per seat, latched by a hit at its home: on its structure, or on or by a unit near its structures. Not hashed. */
+  /** Per seat, latched when another seat damages its structure or a unit near its structures. */
   readonly engaged: Uint8Array;
+  /** Tiles, Chebyshev, around a seat's structures that count as its home; level data sets it. */
+  homeRadius: number;
 }
 
-export function createBattleState(playerCount: number): BattleState {
+export function createBattleState(
+  playerCount: number,
+  homeRadius = DEFAULT_HOME_RADIUS,
+): BattleState {
   return {
     outcome: Outcome.Running,
     seen: new Uint8Array(playerCount),
     engaged: new Uint8Array(playerCount),
+    homeRadius,
   };
 }
 

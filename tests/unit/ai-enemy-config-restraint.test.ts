@@ -23,7 +23,7 @@ describe("enemyConfigFromLevel restraint", () => {
     const authored = level.enemy.restraint;
     const { restraint } = enemyConfigFromLevel(level, structures, units, "meridian");
     expect(restraint).toEqual({
-      sightRadius: authored?.sightRadius,
+      homeRadius: authored?.homeRadius,
       fallbackTick: authored?.fallbackTick,
       probe: { tick: authored?.probe?.tick, units: ["scout-buggy"] },
       defence: authored?.defence,
@@ -32,7 +32,7 @@ describe("enemyConfigFromLevel restraint", () => {
 
   it("resolves a per-house probe list to the house that is playing", () => {
     const probe = { tick: 100, units: { meridian: ["infantry"], tessarine: ["scout-buggy"] } };
-    const custom = withRestraint({ sightRadius: 5, fallbackTick: 9, probe });
+    const custom = withRestraint({ homeRadius: 5, fallbackTick: 9, probe });
     expect(
       enemyConfigFromLevel(custom, structures, units, "meridian").restraint?.probe?.units,
     ).toEqual(["infantry"]);
@@ -42,9 +42,9 @@ describe("enemyConfigFromLevel restraint", () => {
   });
 
   it("leaves the probe and the defence out when the level has none", () => {
-    const custom = withRestraint({ sightRadius: 5, fallbackTick: 9 });
+    const custom = withRestraint({ homeRadius: 5, fallbackTick: 9 });
     const { restraint } = enemyConfigFromLevel(custom, structures, units, "meridian");
-    expect(restraint).toEqual({ sightRadius: 5, fallbackTick: 9 });
+    expect(restraint).toEqual({ homeRadius: 5, fallbackTick: 9 });
   });
 
   it("has no restraint at all when the level has none", () => {

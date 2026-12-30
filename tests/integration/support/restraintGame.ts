@@ -2,6 +2,7 @@ import { rawGameContent } from "../../../src/data/content";
 import { loadGameData } from "../../../src/data/loader";
 import { Outcome } from "../../../src/sim/battle";
 import { createDefLookup, EntityKind } from "../../../src/sim/defs";
+import { toInt } from "../../../src/sim/fixed";
 import type { Sim } from "../../../src/sim/tick";
 import { createSimFromInit, createSimFromLevel } from "../../../src/worker/simFactory";
 import { withoutWyrms } from "../../unit/support/shippedData";
@@ -18,6 +19,8 @@ export interface PlayerScript {
 }
 
 export interface RestraintRun {
+  /** Closest any probe unit came to the player's start, Chebyshev tiles; Infinity if none moved. */
+  readonly probeClosest: number;
   readonly sim: Sim;
   readonly probeTick: number | undefined;
   readonly contactTick: number | undefined;
@@ -62,29 +65,59 @@ function enemyLaunches(sim: Sim): { tick: number; size: number }[] {
 function summarise(
   sim: Sim,
   contactTick: number | undefined,
-  peak: number,
-  defeat?: number,
+  extra: { peak: number; defeat?: number; probeClosest: number },
 ): RestraintRun {
   const launches = enemyLaunches(sim);
-  const first = launches.at(0);
-  const hasProbe = first !== undefined && first.size <= PROBE_MAX_SIZE;
-  const waves = hasProbe ? launches.slice(1) : launches;
+  const probes = launches.findIndex((launch) => launch.size > PROBE_MAX_SIZE);
+  const probeCount = probes < 0 ? launches.length : probes;
+  const waves = launches.slice(probeCount);
   return {
     sim,
-    probeTick: hasProbe ? first.tick : undefined,
+    probeTick: launches.at(0) !== undefined && probeCount > 0 ? launches[0].tick : undefined,
     contactTick,
     firstWaveTick: waves.at(0)?.tick,
     waveTicks: waves.map((launch) => launch.tick),
     waveSizes: waves.map((launch) => launch.size),
-    peakBank: peak,
-    defeatTick: defeat,
+    probeClosest: extra.probeClosest,
+    peakBank: extra.peak,
+    defeatTick: extra.defeat,
   };
+}
+
+class ProbeTracker {
+  private readonly ids = new Set<number>();
+  private scanned = 0;
+  closest = Infinity;
+
+  constructor(private readonly target: { x: number; y: number }) {}
+
+  observe(sim: Sim): void {
+    const log = sim.generatedLog;
+    for (; this.scanned < log.length; this.scanned++) {
+      const { command } = log[this.scanned];
+      const small = command.type === "attackMove" && command.unitIds.length <= PROBE_MAX_SIZE;
+      if (small) command.unitIds.forEach((id) => this.ids.add(id));
+    }
+    const { store } = sim.world;
+    for (const id of this.ids) {
+      if (!store.isAlive(id) || store.owner[id] !== ENEMY_SEAT) continue;
+      const dx = Math.abs(toInt(store.x[id]) - this.target.x);
+      const dy = Math.abs(toInt(store.y[id]) - this.target.y);
+      this.closest = Math.min(this.closest, Math.max(dx, dy));
+    }
+  }
 }
 
 export interface RestraintOptions {
   readonly ticks: number;
   readonly scripts?: readonly PlayerScript[];
   readonly wyrms?: boolean;
+}
+
+function playerStart(): { x: number; y: number } {
+  const level = data.levels.get("level-01");
+  if (!level) throw new Error("level-01 missing from shipped data");
+  return level.playerStart;
 }
 
 function createSim(factions: readonly string[], seed: number, wyrms: boolean): Sim {
@@ -102,15 +135,18 @@ export function playRestraint(
 ): RestraintRun {
   const { ticks, scripts = [], wyrms = true } = options;
   const sim = createSim(factions, seed, wyrms);
+  const tracker = new ProbeTracker(playerStart());
   let peakBank = 0;
   let contactTick: number | undefined;
   let defeatTick: number | undefined;
   for (let tick = 0; tick < ticks && defeatTick === undefined; tick++) {
     for (const script of scripts) if (script.tick === tick) script.act(sim);
     sim.step();
+    tracker.observe(sim);
     peakBank = Math.max(peakBank, sim.world.players[ENEMY_SEAT].supplies);
     if (contactTick === undefined && sim.world.battle.engaged[ENEMY_SEAT] === 1) contactTick = tick;
     if (sim.world.battle.outcome === Outcome.Defeat) defeatTick = tick;
   }
-  return summarise(sim, contactTick, peakBank, defeatTick);
+  const extra = { peak: peakBank, defeat: defeatTick, probeClosest: tracker.closest };
+  return summarise(sim, contactTick, extra);
 }

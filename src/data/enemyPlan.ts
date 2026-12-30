@@ -68,7 +68,7 @@ export function enemySurplus(level: LevelDef, faction: string): PlannedSurplus |
 }
 
 export interface PlannedRestraint {
-  sightRadius: number;
+  homeRadius: number;
   fallbackTick: number;
   probe?: { tick: number; units: string[] };
   defence?: { structure: string; max: number };
@@ -77,9 +77,9 @@ export interface PlannedRestraint {
 export function enemyRestraint(level: LevelDef, faction: string): PlannedRestraint | undefined {
   const restraint = level.enemy.restraint;
   if (restraint === undefined) return undefined;
-  const { sightRadius, fallbackTick, defence, probe } = restraint;
+  const { homeRadius, fallbackTick, defence, probe } = restraint;
   return {
-    sightRadius,
+    homeRadius,
     fallbackTick,
     ...(defence === undefined ? {} : { defence }),
     ...(probe === undefined

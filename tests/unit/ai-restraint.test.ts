@@ -3,7 +3,7 @@ import { planEnemyCommands } from "../../src/ai/enemy";
 import type { AiCommand, AiMemory, AiSnapshot, EnemyConfig } from "../../src/ai/types";
 import { built, config, plan, snapshot, unit } from "./support/aiFixtures";
 
-const SIGHT = 10;
+const HOME_RADIUS = 10;
 const FALLBACK = 5000;
 const PROBE_TICK = 300;
 const [firstWave, secondWave] = config.waves;
@@ -16,7 +16,7 @@ const restrained: EnemyConfig = {
   ],
   surplus: { bankThreshold: 500, maxSpareUnits: 1, units: ["infantry"] },
   restraint: {
-    sightRadius: SIGHT,
+    homeRadius: HOME_RADIUS,
     fallbackTick: FALLBACK,
     probe: { tick: PROBE_TICK, units: ["scout-buggy"] },
     defence: { structure: "emplacement", max: 2 },
@@ -26,9 +26,9 @@ const restrained: EnemyConfig = {
 const economy = built("power", "refinery", "barracks", "factory");
 const harvester = unit(46, "harvester", "harvesting");
 const waveForce = [unit(41, "infantry"), unit(42, "infantry"), unit(43, "scout-buggy")];
-const YARD = { x: 83, y: 14 };
 const NO_PROBE_YET = { launchedWaves: 0 };
-const PROBE_DONE = { launchedWaves: 0, probeSent: true };
+const GONE = 999;
+const PROBE_DONE = { launchedWaves: 0, probe: { sent: [GONE], failed: [] } };
 
 function run(
   tick: number,
@@ -46,10 +46,6 @@ function run(
 const attacks = (commands: AiCommand[]): AiCommand[] =>
   commands.filter((c) => c.type === "attackMove");
 
-const sighted = (distance: number): Partial<AiSnapshot> => ({
-  visibleHostileUnits: [{ x: YARD.x + distance, y: YARD.y }],
-});
-
 describe("the first wave is gated on contact", () => {
   it("holds a complete wave at and after its tick while nothing has touched the enemy", () => {
     for (const tick of [firstWave.tick, firstWave.tick + 1, FALLBACK - 1]) {
@@ -66,14 +62,9 @@ describe("the first wave is gated on contact", () => {
     expect(result.memory.contactTick).toBe(700);
   });
 
-  it("opens on a hostile unit sighted exactly the sight radius from a structure", () => {
-    expect(run(700, sighted(SIGHT)).memory.contactTick).toBe(700);
-  });
-
-  it("stays shut for a hostile unit one tile beyond the sight radius", () => {
-    const result = run(700, sighted(SIGHT + 1));
+  it("is not opened by a scout that is merely close to the base", () => {
+    const result = run(700, { units: [harvester, ...waveForce, unit(60, "infantry")] });
     expect(result.memory.contactTick).toBeUndefined();
-    expect(attacks(result.commands)).toEqual([]);
   });
 
   it("opens by the fallback tick and not one tick before", () => {
@@ -100,7 +91,7 @@ describe("the first wave is gated on contact", () => {
 describe("contact survives the memory a wave advance rewrites", () => {
   it("keeps contactTick when an empty wave is skipped", () => {
     const skipping = { ...restrained, waves: [{ tick: 100, units: [] }, secondWave] };
-    const memory = { launchedWaves: 0, probeSent: true, contactTick: 50 };
+    const memory = { ...PROBE_DONE, contactTick: 50 };
     const snap = snapshot({ structures: economy, units: [harvester] });
     const result = planEnemyCommands(snap, skipping, 200, memory);
     expect(result.memory).toEqual({ ...memory, launchedWaves: 1 });
@@ -133,6 +124,31 @@ describe("waves after contact keep today's spacing measured from the trigger", (
   });
 });
 
+const atHome = (id: number, defId: string): ReturnType<typeof unit> => ({
+  ...unit(id, defId),
+  x: 82,
+  y: 19,
+});
+
+describe("the contact latch is stable across thinks", () => {
+  it("keeps the first contact tick while the trigger still holds", () => {
+    const first = run(700, { engaged: true });
+    const second = run(720, { engaged: true }, first.memory);
+    expect(second.memory.contactTick).toBe(700);
+  });
+
+  it("launches authored wave 2 at its tick shifted by the first contact only", () => {
+    const contact = 4000;
+    const shift = contact - firstWave.tick;
+    const tank = { units: [harvester, unit(44, "medium-tank")], engaged: true };
+    const memory = { ...PROBE_DONE, launchedWaves: 1, contactTick: contact };
+    expect(attacks(run(secondWave.tick + shift - 20, tank, memory).commands)).toEqual([]);
+    const launch = run(secondWave.tick + shift, tank, memory);
+    expect(attacks(launch.commands)).toHaveLength(1);
+    expect(launch.memory.contactTick).toBe(contact);
+  });
+});
+
 describe("the probe", () => {
   const idleBuggy = [harvester, ...waveForce];
 
@@ -140,15 +156,40 @@ describe("the probe", () => {
     expect(attacks(run(PROBE_TICK - 1, { units: idleBuggy }, NO_PROBE_YET).commands)).toEqual([]);
   });
 
-  it("sends exactly the listed units at its tick and records it", () => {
+  it("sends exactly the listed units at its tick and records them", () => {
     const result = run(PROBE_TICK, { units: idleBuggy }, NO_PROBE_YET);
     expect(attacks(result.commands)).toEqual([{ type: "attackMove", unitIds: [43], x: 11, y: 57 }]);
-    expect(result.memory.probeSent).toBe(true);
+    expect(result.memory.probe).toEqual({ sent: [43], failed: [] });
   });
 
-  it("goes only once", () => {
-    const sent = { launchedWaves: 0, probeSent: true };
-    expect(attacks(run(PROBE_TICK + 100, { units: idleBuggy }, sent).commands)).toEqual([]);
+  it("goes only once while its unit is away, busy or dead", () => {
+    const away = { ...PROBE_DONE, probe: { sent: [43], failed: [] } };
+    const busy = [harvester, unit(43, "scout-buggy", "busy"), unit(44, "scout-buggy")];
+    for (const units of [idleBuggy, busy, [harvester]]) {
+      expect(attacks(run(PROBE_TICK + 100, { units }, away).commands)).toEqual([]);
+    }
+  });
+
+  it("sends another idle scout when the probe is still idle at home on a later think", () => {
+    const stuck = { launchedWaves: 0, probe: { sent: [43], failed: [] } };
+    const units = [harvester, atHome(43, "scout-buggy"), unit(44, "scout-buggy")];
+    const result = run(PROBE_TICK + 20, { units }, stuck);
+    expect(attacks(result.commands)).toEqual([{ type: "attackMove", unitIds: [44], x: 11, y: 57 }]);
+    expect(result.memory.probe).toEqual({ sent: [44], failed: [43] });
+  });
+
+  it("stocks a replacement instead of reusing the stuck scout", () => {
+    const stuck = { launchedWaves: 0, probe: { sent: [43], failed: [] } };
+    const units = [harvester, atHome(43, "scout-buggy")];
+    const commands = run(PROBE_TICK + 20, { units }, stuck).commands;
+    expect(attacks(commands)).toEqual([]);
+    expect(commands.filter((c) => c.type === "queueUnit")).toHaveLength(1);
+  });
+
+  it("stops trying after three stuck scouts", () => {
+    const spent = { launchedWaves: 0, probe: { sent: [], failed: [1, 2, 3] } };
+    const commands = run(PROBE_TICK + 20, { units: idleBuggy }, spent).commands;
+    expect(attacks(commands)).toEqual([]);
   });
 
   it("stocks the probe unit when none is ready", () => {
@@ -161,10 +202,47 @@ describe("the probe", () => {
     ]);
   });
 
+  it("stocks it even when no wave wants it, and only once", () => {
+    const noWaves = { ...restrained, waves: [] };
+    const idleInfantry = [harvester, unit(41, "infantry")];
+    const queued = (pendingUnits: AiSnapshot["pendingUnits"]): AiCommand[] =>
+      planEnemyCommands(
+        snapshot({ structures: economy, units: idleInfantry, pendingUnits }),
+        noWaves,
+        PROBE_TICK,
+        NO_PROBE_YET,
+      ).commands.filter((c) => c.type === "queueUnit");
+    expect(queued([])).toHaveLength(1);
+    expect(queued([{ defId: "scout-buggy", remaining: 0 }])).toEqual([]);
+  });
+
+  it("does not count a busy scout as ready stock", () => {
+    const units = [harvester, unit(43, "scout-buggy", "busy")];
+    const noWaves = { ...restrained, waves: [] };
+    const snap = snapshot({ structures: economy, units });
+    const commands = planEnemyCommands(snap, noWaves, PROBE_TICK, NO_PROBE_YET).commands;
+    expect(commands.filter((c) => c.type === "queueUnit")).toHaveLength(1);
+  });
+
+  it("sends no partial probe when a listed unit is missing", () => {
+    const pair = {
+      ...restrained,
+      restraint: {
+        ...restrained.restraint,
+        homeRadius: HOME_RADIUS,
+        fallbackTick: FALLBACK,
+        probe: { tick: PROBE_TICK, units: ["scout-buggy", "scout-buggy"] },
+      },
+    };
+    const snap = snapshot({ structures: economy, units: [harvester, ...waveForce] });
+    const commands = planEnemyCommands(snap, pair, PROBE_TICK, NO_PROBE_YET).commands;
+    expect(attacks(commands)).toEqual([]);
+  });
+
   it("is skipped when contact already opened the gate", () => {
     const result = run(PROBE_TICK, { units: idleBuggy, engaged: true }, NO_PROBE_YET);
     expect(attacks(result.commands)).toEqual([]);
-    expect(result.memory.probeSent).toBeUndefined();
+    expect(result.memory.probe).toBeUndefined();
   });
 
   it("is never planned for a config without a restraint block", () => {
@@ -177,7 +255,7 @@ describe("spending while the gate is shut", () => {
   const saturated = [harvester, ...waveForce, unit(44, "infantry")];
   const rich = { supplies: 2000, units: saturated };
   const guardPosts = (commands: AiCommand[]): AiCommand[] =>
-    commands.filter((c) => c.type === "queueStructure");
+    commands.filter((c) => c.type === "queueStructure" && c.structureId === "emplacement");
   const post = { type: "queueStructure", player: 2, structureId: "emplacement" };
 
   it("builds a defence once spare units are full and the bank is above the threshold", () => {
@@ -196,8 +274,42 @@ describe("spending while the gate is shut", () => {
     expect(guardPosts(run(1000, queued).commands)).toEqual([]);
   });
 
-  it("builds none once the gate has opened", () => {
-    const open = { launchedWaves: restrained.waves.length, probeSent: true, contactTick: 100 };
+  it("builds none while the build order is unfinished", () => {
+    const partial = built("power", "refinery");
+    expect(guardPosts(run(1000, { ...rich, structures: partial }).commands)).toEqual([]);
+  });
+
+  it("builds none it cannot afford, even above the surplus threshold", () => {
+    const cheap = { ...restrained, surplus: { ...restrained.surplus, bankThreshold: 0 } };
+    const snap = snapshot({ ...rich, supplies: 199, structures: economy });
+    const commands = planEnemyCommands(snap, cheap, 1000, PROBE_DONE).commands;
+    expect(guardPosts(commands)).toEqual([]);
+  });
+
+  it("builds none while its requirement is missing", () => {
+    const needy = {
+      ...restrained,
+      buildOrder: ["power"],
+      structures: restrained.structures.map((s) =>
+        s.id === "emplacement" ? { ...s, requires: ["factory"] } : s,
+      ),
+    };
+    const snap = snapshot({ ...rich, structures: built("power") });
+    expect(guardPosts(planEnemyCommands(snap, needy, 1000, PROBE_DONE).commands)).toEqual([]);
+  });
+
+  it("builds none that has no free site", () => {
+    const blocked = { ...rich, unplaceableStructures: ["emplacement"] };
+    expect(guardPosts(run(1000, blocked).commands)).toEqual([]);
+  });
+
+  it("builds none once the gate has opened in an earlier think", () => {
+    const open = { ...PROBE_DONE, launchedWaves: restrained.waves.length, contactTick: 100 };
     expect(guardPosts(run(1000, rich, open).commands)).toEqual([]);
+  });
+
+  it("builds none in the very think the gate opens", () => {
+    const sent = { ...PROBE_DONE, launchedWaves: restrained.waves.length };
+    expect(guardPosts(run(1000, { ...rich, engaged: true }, sent).commands)).toEqual([]);
   });
 });

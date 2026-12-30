@@ -212,7 +212,7 @@
     },
     "waveGraceTicks": 900,
     "restraint": {
-      "sightRadius": 14,
+      "homeRadius": 14,
       "fallbackTick": 12000,
       "probe": {
         "tick": 3000,

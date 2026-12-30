@@ -49,17 +49,6 @@ function enemyStructuresOf(view: AiView, player: number): AiSnapshot["visibleEne
   );
 }
 
-function hostileUnitsOf({ world, defs, fog }: AiView, player: number): Point[] {
-  const { store } = world;
-  return [...store.alive()].flatMap((id) => {
-    const owner = store.owner[id];
-    const hostile = store.kind[id] === EntityKind.unit && owner >= 0 && owner !== player;
-    if (!hostile || !defs.unitAt(store.def[id]) || store.carriedBy[id] !== NOT_CARRIED) return [];
-    const at = tileOf(world, id);
-    return (fog?.isVisible(player, at.x, at.y) ?? true) ? [at] : [];
-  });
-}
-
 export function buildAiSnapshot(view: AiView, player: number): AiSnapshot {
   const { world, defs } = view;
   const structures = structuresOf(view, (owner) => owner === player);
@@ -78,7 +67,6 @@ export function buildAiSnapshot(view: AiView, player: number): AiSnapshot {
     unplaceableStructures: placement.unplaceable,
     glintSites: glintSitesOf(view, player),
     visibleEnemyStructures: enemyStructuresOf(view, player),
-    visibleHostileUnits: hostileUnitsOf(view, player),
     engaged: world.battle.engaged[player] === 1,
   };
 }

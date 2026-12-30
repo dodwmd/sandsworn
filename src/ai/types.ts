@@ -42,10 +42,17 @@ export interface PendingItem {
   producerId?: number;
 }
 
+export interface ProbeMemory {
+  /** Units sent as the probe and not yet seen away from home. */
+  readonly sent: readonly number[];
+  /** Units that were ordered out and stayed home. */
+  readonly failed: readonly number[];
+}
+
 export interface AiMemory {
   readonly launchedWaves: number;
   readonly contactTick?: number;
-  readonly probeSent?: boolean;
+  readonly probe?: ProbeMemory;
 }
 
 export const EMPTY_AI_MEMORY: AiMemory = { launchedWaves: 0 };
@@ -67,9 +74,8 @@ export interface AiPlan {
  *   sites that queued and ready structures will take are set aside;
  * - points are whole tile numbers inside the map;
  * - glintSites are already filtered by fog of war;
- * - engaged is true once a hit landed at this seat's home, on its structure or between its units and
- *   another seat's units near its structures (never reset);
- * - visibleHostileUnits lists units of other seats the AI sees, fog included, never carried ones;
+ * - engaged is true once another seat has damaged a structure of this seat or a unit of this seat
+ *   within the home radius of its structures (never reset); damage the AI deals never sets it;
  * - attackMove and harvest make a unit leave the idle activity;
  * - a newly produced unit is idle until it gets an order (a rally point move
  *   must not report it busy, or stocking queues extras forever).
@@ -86,7 +92,6 @@ export interface AiSnapshot {
   unplaceableStructures: string[];
   glintSites: Point[];
   visibleEnemyStructures: VisibleEnemyStructure[];
-  visibleHostileUnits: Point[];
   engaged: boolean;
 }
 
@@ -104,7 +109,7 @@ export interface SurplusConfig {
 export const NO_SURPLUS: SurplusConfig = { bankThreshold: 0, maxSpareUnits: 0, units: [] };
 
 export interface RestraintConfig {
-  sightRadius: number;
+  homeRadius: number;
   fallbackTick: number;
   probe?: { tick: number; units: string[] };
   defence?: { structure: string; max: number };
