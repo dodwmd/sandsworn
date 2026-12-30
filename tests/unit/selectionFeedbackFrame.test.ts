@@ -25,7 +25,8 @@ function setup(selected: readonly number[]): {
   engines.push(engine);
   const scene = new Scene(engine);
   const selection = new SelectionStore();
-  selection.set(selected);
+  if (selected.length === 1) selection.setStructure(selected[0]);
+  else selection.set(selected);
   const snapshot = snapshotOfRows(1, [
     { id: STRUCTURE_ID, x: 20, y: 30, owner: 0, def: BARRACKS, kind: EntityKind.structure },
   ]);
@@ -62,10 +63,11 @@ describe("selection feedback for a structure", () => {
     expect(frameOf(scene)?.isVisible).toBe(false);
   });
 
-  it("drops a selected id that is not an own entity", () => {
-    const { selection, feedback } = setup([999]);
+  it("draws no frame for a unit selection that happens to name a structure id", () => {
+    const { scene, selection, feedback } = setup([]);
+    selection.set([STRUCTURE_ID]);
     feedback.step(0.016);
-    expect(selection.current).toEqual([]);
+    expect(frameOf(scene)?.isVisible).toBe(false);
   });
 
   it("removes its frame when disposed", () => {

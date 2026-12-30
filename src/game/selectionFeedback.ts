@@ -8,7 +8,7 @@ import type { SelectionStore } from "../ui/selectionStore";
 import type { FrameView } from "./interp";
 import type { SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
-import { livingSelection, selectedFootprint } from "./structureSelection";
+import { selectedFootprint } from "./structureSelection";
 
 export interface SelectionFeedbackSource {
   readonly scene: Scene;
@@ -30,21 +30,13 @@ export function mountSelectionFeedback(source: SelectionFeedbackSource): Selecti
   const rings = createSelectionLayer(source.scene);
   const frame = createStructureFrame(source.scene);
   const marker = createDestinationMarker(source.scene);
-  let pruned: SnapshotMessage | undefined;
-  const dropTheDead = (snapshot: SnapshotMessage): void => {
-    if (snapshot === pruned) return;
-    pruned = snapshot;
-    source.selection.set(livingSelection(snapshot, source.selection.current));
-  };
   return {
     step(deltaSeconds) {
       const snapshot = source.latest();
-      if (snapshot) dropTheDead(snapshot);
-      const area =
-        snapshot && selectedFootprint(snapshot, source.selection.current, source.shapeOf);
+      const area = snapshot && selectedFootprint(snapshot, source.selection, source.shapeOf);
       if (area) frame.show(area);
       else frame.hide();
-      const unitIds = area ? [] : source.selection.current;
+      const unitIds = source.selection.isStructure ? [] : source.selection.current;
       rings.sync(unitIds, source.frame()?.positions ?? NO_POSITIONS);
       marker.step(deltaSeconds);
     },

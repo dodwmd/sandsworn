@@ -13,7 +13,6 @@ import { createRejectNotice, wasRejected } from "./rejectNotice";
 import { sellSelected } from "./sellControl";
 import { selectionView } from "./selectionView";
 import { structurePanelView } from "./structureSelection";
-import { createStructureTracker } from "./structureTracking";
 import { canAffordSlab, SLAB_ITEM_ID, slabItem } from "./slabItem";
 import { readyStructure, structureFootprint, structureItems } from "./structureItems";
 import type { SimClient } from "./simClient";
@@ -101,11 +100,10 @@ function structureOf(
   snapshot: SnapshotMessage,
 ): StructurePanelView | undefined {
   const { selection, defs, sellRefundPercent } = context;
-  return structurePanelView(snapshot, selection.current, defs, sellRefundPercent);
+  return structurePanelView(snapshot, selection, defs, sellRefundPercent);
 }
 
 interface SelectionPanels {
-  track(snapshot: SnapshotMessage): void;
   update(snapshot: SnapshotMessage): void;
   dispose: Dispose;
 }
@@ -125,11 +123,7 @@ function mountSelectionPanels(
       },
     });
   });
-  const tracker = createStructureTracker(context.selection);
   return {
-    track(snapshot) {
-      tracker.observe(snapshot);
-    },
     update(snapshot) {
       units.update(panelOf(context, snapshot));
       structure.update(structureOf(context, snapshot));
@@ -176,7 +170,6 @@ export function mountBattleHud(
     panel.update(toView(hud, context));
   };
   const unsubscribeSnapshot = source.onSnapshot((snapshot) => {
-    selection.track(snapshot);
     latest = snapshot;
     pending.observe(snapshot);
     keepPlacementHonest(context, snapshot);

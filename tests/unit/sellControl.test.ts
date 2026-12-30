@@ -9,7 +9,7 @@ const own = (id: number, x: number): Row => ({ id, x, y: 5, owner: 0, kind: Enti
 function sellWith(rows: Row[]): { submit: ReturnType<typeof vi.fn>; selection: SelectionStore } {
   const submit = vi.fn();
   const selection = new SelectionStore();
-  selection.set([30]);
+  selection.setStructure(30);
   const snapshot = snapshotOfRows(1, rows);
   sellSelected({ selection, latest: () => snapshot, submit });
   return { submit, selection };

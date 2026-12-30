@@ -1,6 +1,6 @@
 import type { Dispose } from "./dom";
 
-function isTyping(target: EventTarget | null): boolean {
+export function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
 }
 
@@ -29,6 +29,15 @@ function listenToKeys(target: Window, onKey: (event: KeyboardEvent) => void): Di
 export function bindHotkeys(target: Window, bindings: ReadonlyMap<string, () => void>): Dispose {
   return listenToKeys(target, (event) => {
     bindings.get(event.code)?.();
+  });
+}
+
+export function bindUnshiftedHotkeys(
+  target: Window,
+  bindings: ReadonlyMap<string, () => void>,
+): Dispose {
+  return listenToKeys(target, (event) => {
+    if (!event.shiftKey) bindings.get(event.code)?.();
   });
 }
 

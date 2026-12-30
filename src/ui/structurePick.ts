@@ -37,7 +37,7 @@ export function withStructureSelection(
     select(rect, modifiers) {
       const structure = structureClicked(ports, rect, modifiers);
       if (structure === undefined) handlers.select(rect, modifiers);
-      else store.set([structure]);
+      else store.setStructure(structure);
     },
   };
 }

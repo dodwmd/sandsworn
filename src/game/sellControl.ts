@@ -13,7 +13,7 @@ export interface SellPorts {
 
 export function sellSelected({ selection, latest, submit }: SellPorts): void {
   const snapshot = latest();
-  const structureId = snapshot && selectedStructureId(snapshot, selection.current);
+  const structureId = snapshot && selectedStructureId(snapshot, selection);
   if (!snapshot || structureId === undefined || ownStructureCount(snapshot) <= 1) return;
   submit([{ type: "sell", structureId }]);
   selection.set([]);

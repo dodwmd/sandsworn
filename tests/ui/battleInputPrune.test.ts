@@ -12,7 +12,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function bind(store: SelectionStore, isStructure: (id: number) => boolean): void {
+function bind(store: SelectionStore): void {
   canvas = createCanvas();
   input = bindBattleInput({
     player: 0,
@@ -23,7 +23,6 @@ function bind(store: SelectionStore, isStructure: (id: number) => boolean): void
     targetAt: () => ({ kind: "ground", x: 1, y: 1 }),
     submit: () => undefined,
     selection: store,
-    isStructure,
   });
 }
 
@@ -35,16 +34,17 @@ describe("pruning the selection when ordering", () => {
   it("drops ids that no longer resolve to a unit", () => {
     const store = new SelectionStore();
     store.set([9]);
-    bind(store, () => false);
+    bind(store);
     rightClick();
     expect(store.current).toEqual([]);
   });
 
   it("keeps a selected structure that is not a unit", () => {
     const store = new SelectionStore();
-    store.set([9]);
-    bind(store, (id) => id === 9);
+    store.setStructure(9);
+    bind(store);
     rightClick();
     expect(store.current).toEqual([9]);
+    expect(store.isStructure).toBe(true);
   });
 });

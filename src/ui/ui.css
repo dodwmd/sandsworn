@@ -408,9 +408,17 @@
   flex: 0 1 28rem;
 }
 
+.ui-side:has(.ui-structure:not([hidden])) .ui-hud {
+  min-height: 6.4rem;
+}
+
+.ui-side:has(.ui-structure:not([hidden])) .ui-production {
+  min-height: 4.6rem;
+}
+
 .ui-structure .ui-button {
-  margin-top: 0.4rem;
-  padding: 0.35rem 0.75rem;
+  margin-top: 0.25rem;
+  padding: 0.2rem 0.75rem;
   font-size: 0.8125rem;
 }
 

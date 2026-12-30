@@ -20,7 +20,6 @@ import {
 const sell = (sim: Sim, structureId: number, player = 0): string[] =>
   send(sim, { type: "sell", structureId }, player);
 
-const plantFootprint = DEFS.structure("plant")?.def.footprint ?? { w: 0, h: 0 };
 const refundFor = (structureId: string): number =>
   Math.floor(((DEFS.structure(structureId)?.def.cost ?? 0) * RULES.sellRefundPercent) / 100);
 
@@ -70,20 +69,21 @@ describe("sell", () => {
   });
 
   it("emits one structureSold event naming the id, footprint, site and refund", () => {
-    const { sim } = withWorks();
-    const [plant] = entitiesOfDef(sim, "plant");
-    sim.submit({ type: "sell", structureId: plant }, 0);
+    const { sim, works } = withWorks();
+    const footprint = DEFS.structure("works")?.def.footprint ?? { w: 0, h: 0 };
+    expect(footprint.w).not.toBe(footprint.h);
+    sim.submit({ type: "sell", structureId: works }, 0);
     const events = sim.step();
     expect(events.filter((event) => event.type === "structureSold")).toEqual([
       {
         type: "structureSold",
-        id: plant,
+        id: works,
         owner: 0,
-        x: 6,
+        x: 10,
         y: 2,
-        w: plantFootprint.w,
-        h: plantFootprint.h,
-        refund: refundFor("plant"),
+        w: footprint.w,
+        h: footprint.h,
+        refund: refundFor("works"),
       },
     ]);
     expect(soldEvents(sim)).toEqual([]);

@@ -5,16 +5,28 @@ const sameIds = (a: readonly number[], b: readonly number[]): boolean =>
 
 export class SelectionStore {
   private ids: readonly number[] = [];
+  private structure = false;
   private readonly listeners = new Set<() => void>();
 
   get current(): readonly number[] {
     return this.ids;
   }
 
+  get isStructure(): boolean {
+    return this.structure;
+  }
+
   set(ids: readonly number[]): void {
-    if (sameIds(this.ids, ids)) return;
-    this.ids = ids;
-    for (const listener of this.listeners) listener();
+    this.replace(ids, false);
+  }
+
+  setStructure(id: number): void {
+    this.replace([id], true);
+  }
+
+  retain(keep: (ids: readonly number[]) => readonly number[]): void {
+    const kept = keep(this.ids);
+    this.replace(kept, this.structure && kept.length > 0);
   }
 
   subscribe(listener: () => void): Dispose {
@@ -22,5 +34,12 @@ export class SelectionStore {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+
+  private replace(ids: readonly number[], structure: boolean): void {
+    if (sameIds(this.ids, ids) && this.structure === structure) return;
+    this.ids = ids;
+    this.structure = structure;
+    for (const listener of this.listeners) listener();
   }
 }

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { describe, expect, it } from "vitest";
+import type { SnapshotMessage } from "../../src/game/protocol";
 import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
 import { mouse, press, typeKey } from "../ui/support/pointerFixture";
 import {
@@ -79,6 +80,18 @@ describe("selecting your own structure", () => {
     harness.frame();
     expect(panel()?.hidden).toBe(true);
     expect(frame()?.isVisible).toBe(false);
+  });
+
+  it("holds no selection after clicking an enemy structure, even when its id turns own", () => {
+    deliverMore([ownYard(), enemyYard()]);
+    click(61.5, 41.5);
+    battle.transport.deliver(
+      snapshotOfRows(3, [ownYard(), structureRow(ENEMY_YARD_ID, OWN, 60, 40)]),
+    );
+    harness.frame();
+    expect(panel()?.hidden).toBe(true);
+    press("Delete");
+    expect(commandsPosted()).toEqual([]);
   });
 
   it("is replaced by a unit click, and a box select picks units only", () => {
@@ -237,5 +250,53 @@ describe("selling the selected structure", () => {
     press("Delete");
     kept?.click();
     expect(commandsPosted()).toEqual([]);
+  });
+});
+
+describe("a selection never turns into a structure by itself", () => {
+  const died = (id: number): object => ({ type: "unitDied", id, owner: OWN, x: 48, y: 48 });
+  const reusedAsYard = (tick: number, events: object[] = []): SnapshotMessage => ({
+    ...snapshotOfRows(tick, [structureRow(OWN_TANK, OWN, 40, 40), spare(), enemyYard()]),
+    events: events as never,
+  });
+
+  it("does not sell a yard that took the id of a selected tank that died", () => {
+    deliverMore([spare()]);
+    click(48.5, 48.5);
+    battle.transport.deliver(reusedAsYard(3, [died(OWN_TANK)]));
+    harness.frame();
+    expect(panel()?.hidden).toBe(true);
+    expect(rings()?.thinInstanceCount).toBe(0);
+    press("Delete");
+    expect(commandsPosted()).toEqual([]);
+  });
+
+  it("does the same when the tank vanished in one snapshot and the id came back in the next", () => {
+    deliverMore([spare()]);
+    click(48.5, 48.5);
+    battle.transport.deliver(snapshotOfRows(3, [spare()]));
+    battle.transport.deliver(reusedAsYard(4));
+    harness.frame();
+    expect(panel()?.hidden).toBe(true);
+    press("Delete");
+    expect(commandsPosted()).toEqual([]);
+  });
+
+  it("offers no sale even if a unit selection meets an own structure under the same id", () => {
+    deliverMore([spare()]);
+    click(48.5, 48.5);
+    battle.transport.deliver(reusedAsYard(3));
+    harness.frame();
+    expect(panel()?.hidden).toBe(true);
+    press("Delete");
+    expect(commandsPosted()).toEqual([]);
+  });
+
+  it("keeps a selected structure across a later snapshot that does not mention it", () => {
+    selectOwnYard();
+    battle.transport.deliver(snapshotOfRows(3, [ownYard(), spare(), enemyYard()]));
+    harness.frame();
+    expect(panel()?.hidden).toBe(false);
+    expect(frame()?.isVisible).toBe(true);
   });
 });

@@ -2,59 +2,47 @@ import { LOCAL_PLAYER } from "../shared/localPlayer";
 import { EntityKind, type DefLookup } from "../sim/defs";
 import type { FrameArea } from "../render/structureFrame";
 import { percentText } from "../ui/percent";
+import type { SelectionStore } from "../ui/selectionStore";
 import type { StructurePanelView } from "../ui/structurePanel";
 import { ownerFromWire, type HudQueueEntry, type SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
-import { livingOwnUnits } from "./selectionView";
 
 const PERCENT = 100;
 const LAST_STRUCTURE_REASON = "Keep at least one structure";
 
-function rowOfOwnStructure(snapshot: SnapshotMessage, id: number): number | undefined {
-  const { entities } = snapshot;
-  const row = entities.id.indexOf(id);
-  const own = row >= 0 && ownerFromWire(entities.owner[row]) === LOCAL_PLAYER;
-  return own && entities.kind[row] === EntityKind.structure ? row : undefined;
+function isOwnStructureRow(snapshot: SnapshotMessage, row: number): boolean {
+  const { owner, kind } = snapshot.entities;
+  return ownerFromWire(owner[row]) === LOCAL_PLAYER && kind[row] === EntityKind.structure;
 }
 
 export function ownStructureCount(snapshot: SnapshotMessage): number {
-  const { id } = snapshot.entities;
-  return Array.from(id).filter((entity) => rowOfOwnStructure(snapshot, entity) !== undefined)
-    .length;
+  let count = 0;
+  for (let row = 0; row < snapshot.entities.id.length; row++) {
+    if (isOwnStructureRow(snapshot, row)) count++;
+  }
+  return count;
 }
 
-function firstOwnStructure(snapshot: SnapshotMessage, ids: readonly number[]): number | undefined {
-  return ids.find((id) => rowOfOwnStructure(snapshot, id) !== undefined);
-}
-
-export function livingSelection(snapshot: SnapshotMessage, ids: readonly number[]): number[] {
-  const units = livingOwnUnits(snapshot, ids);
-  if (units.length > 0) return units;
-  const structure = firstOwnStructure(snapshot, ids);
-  return structure === undefined ? [] : [structure];
-}
-
-function selectedRow(snapshot: SnapshotMessage, ids: readonly number[]): number | undefined {
-  const rows = livingSelection(snapshot, ids).flatMap(
-    (id) => rowOfOwnStructure(snapshot, id) ?? [],
-  );
-  return rows.at(0);
+function selectedRow(snapshot: SnapshotMessage, selection: SelectionStore): number | undefined {
+  if (!selection.isStructure) return undefined;
+  const row = snapshot.entities.id.indexOf(selection.current[0]);
+  return row >= 0 && isOwnStructureRow(snapshot, row) ? row : undefined;
 }
 
 export function selectedStructureId(
   snapshot: SnapshotMessage,
-  ids: readonly number[],
+  selection: SelectionStore,
 ): number | undefined {
-  const row = selectedRow(snapshot, ids);
+  const row = selectedRow(snapshot, selection);
   return row === undefined ? undefined : snapshot.entities.id[row];
 }
 
 export function selectedFootprint(
   snapshot: SnapshotMessage,
-  ids: readonly number[],
+  selection: SelectionStore,
   shapeOf: ShapeResolver,
 ): FrameArea | undefined {
-  const row = selectedRow(snapshot, ids);
+  const row = selectedRow(snapshot, selection);
   if (row === undefined) return undefined;
   const { x, y, def, kind } = snapshot.entities;
   const footprint = shapeOf(def[row], kind[row]).footprint;
@@ -68,11 +56,11 @@ function queueLine(defs: DefLookup, entry: HudQueueEntry): string {
 
 export function structurePanelView(
   snapshot: SnapshotMessage,
-  ids: readonly number[],
+  selection: SelectionStore,
   defs: DefLookup,
   refundPercent: number,
 ): StructurePanelView | undefined {
-  const row = selectedRow(snapshot, ids);
+  const row = selectedRow(snapshot, selection);
   const def = row === undefined ? undefined : defs.structureAt(snapshot.entities.def[row]);
   if (row === undefined || !def) return undefined;
   const id = snapshot.entities.id[row];

@@ -37,6 +37,7 @@ describe("selecting an own structure by clicking it", () => {
     const { handlers, base, store } = setup();
     handlers.select(click(220), NONE);
     expect(store.current).toEqual([STRUCTURE_ID]);
+    expect(store.isStructure).toBe(true);
     expect(base).not.toHaveBeenCalled();
   });
 
