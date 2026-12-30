@@ -3,6 +3,7 @@ import {
   glintPairs,
   presentOwnIds,
   sendCommands,
+  simTick,
   statesOf,
   unitReport,
   waitTicks,
@@ -36,20 +37,37 @@ function emptiedSince(before: Pairs, now: Pairs): number | undefined {
   return tile === undefined ? undefined : Number(tile);
 }
 
-async function idleHarvesters(page: Cdp, tried: ReadonlySet<number>): Promise<number[]> {
-  const [states, worked, present] = [
-    await statesOf(page),
-    await workingIds(page),
-    await presentOwnIds(page, LOCAL_PLAYER),
-  ];
+interface Attempts {
+  count: number;
+  tick: number;
+}
+
+const RETRY_TICKS = 150;
+const UNPROVEN_ATTEMPTS = 8;
+
+function mayRetry(tried: Attempts | undefined, now: number, worked: boolean): boolean {
+  if (!tried) return true;
+  return now - tried.tick >= RETRY_TICKS && (worked || tried.count < UNPROVEN_ATTEMPTS);
+}
+
+async function toOrder(page: Cdp, tried: ReadonlyMap<number, Attempts>): Promise<number[]> {
+  const states = await statesOf(page);
+  const worked = await workingIds(page);
+  const now = await simTick(page);
+  const present = await presentOwnIds(page, LOCAL_PLAYER);
   return present.filter(
-    (id) => !tried.has(id) || (worked.includes(id) && (states[String(id)] ?? 0) === 0),
+    (id) => (states[String(id)] ?? 0) === 0 && mayRetry(tried.get(id), now, worked.includes(id)),
   );
 }
 
-async function orderHarvesters(page: Cdp, tried: Set<number>, target: Candidate): Promise<void> {
-  const ids = await idleHarvesters(page, tried);
-  for (const id of ids) tried.add(id);
+async function orderHarvesters(
+  page: Cdp,
+  tried: Map<number, Attempts>,
+  target: Candidate,
+): Promise<void> {
+  const ids = await toOrder(page, tried);
+  const now = await simTick(page);
+  for (const id of ids) tried.set(id, { count: (tried.get(id)?.count ?? 0) + 1, tick: now });
   const { x, y } = target.cell;
   await sendCommands(
     page,
@@ -62,7 +80,7 @@ export async function mineUntilATileEmpties(
   target: Candidate,
   before: Pairs,
 ): Promise<Mined> {
-  const tried = new Set<number>();
+  const tried = new Map<number, Attempts>();
   let tile: number | undefined;
   await resumeAtMiningSpeed(page);
   const waited = await waitTicks(page, EMPTY_BUDGET, async () => {
@@ -70,6 +88,6 @@ export async function mineUntilATileEmpties(
     tile = emptiedSince(before, await glintPairs(page));
     return tile !== undefined;
   });
-  const report = await unitReport(page, [...tried]);
+  const report = await unitReport(page, [...tried.keys()]);
   return { ...waited, tile, report };
 }
