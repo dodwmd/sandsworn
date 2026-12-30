@@ -116,7 +116,11 @@ class AStar {
   private canStep(cx: number, cy: number, dx: number, dy: number): boolean {
     if (!this.walkable(cx + dx, cy + dy)) return false;
     const diagonal = dx !== 0 && dy !== 0;
-    return !diagonal || (this.walkable(cx + dx, cy) && this.walkable(cx, cy + dy));
+    return !diagonal || (this.isFirm(cx + dx, cy) && this.isFirm(cx, cy + dy));
+  }
+
+  private isFirm(x: number, y: number): boolean {
+    return this.walkable(x, y) && !(this.soft?.(x, y) ?? false);
   }
 
   private relax(from: number, nx: number, ny: number, diagonal: boolean): void {

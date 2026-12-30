@@ -132,7 +132,7 @@ describe("moving through idle units of the same seat", () => {
     expect(tile(sim, mover)).toEqual([3, CORRIDOR_ROW]);
   });
 
-  it("steps diagonally between two idle friends", () => {
+  it("reaches a tile diagonally behind two idle friends", () => {
     const sim = makeSim(undefined, SIZE);
     const mover = unit(sim, 0, 0);
     unit(sim, 1, 0);

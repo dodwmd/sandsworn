@@ -163,7 +163,7 @@ class Mover {
   private obstacleOnStep(id: number, next: Point): Point | null {
     if (!this.occupancy.isFreeFor(id, next.x, next.y)) return next;
     const from = this.tileOf(id);
-    const parked = this.solidBlockers(id);
+    const parked = this.occupancy.parkedBlockers(id);
     const sides = [
       { x: next.x, y: from.y },
       { x: from.x, y: next.y },
