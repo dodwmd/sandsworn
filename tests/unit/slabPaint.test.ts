@@ -77,11 +77,11 @@ describe("slab paint", () => {
 
   it("explains a refusal outside a stroke and prices a stroke inside it", () => {
     const paint = createSlabPaint(level(), COST);
-    expect(paint.describe("notAdjacent")).toBe("Slabs must touch existing concrete");
-    expect(paint.describe(undefined)).toBe("Concrete slab: 20 glint");
-    paint.lay(1, 0, 1);
-    expect(paint.describe(undefined)).toBe("1 slab tile: 20 glint");
-    paint.endStroke();
-    expect(paint.describe(undefined)).toBe("Concrete slab: 20 glint");
+    expect(paint.describe("notAdjacent", 0)).toBe("Slabs must touch existing concrete");
+    expect(paint.describe(undefined, 0)).toBe("Concrete slab: 20 glint");
+    expect(paint.describe(undefined, 1)).toBe("1 slab tile: 20 glint");
+    expect(paint.describe(undefined, 3)).toBe("3 slab tiles: 60 glint");
+    expect(paint.describe("notAdjacent", 3)).toBe("3 slab tiles: 60 glint");
+    expect(paint.describe("notEnoughSupplies", 3)).toBe("Not enough glint");
   });
 });

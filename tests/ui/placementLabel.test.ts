@@ -1,61 +1,151 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createPlacementLabel } from "../../src/ui/placementLabel";
 
-function mounted(): {
+const CANVAS = { w: 800, h: 600 };
+const LABEL = { w: 100, h: 24 };
+const HOST_AT = { left: 5, top: 7 };
+const CANVAS_AT = { left: 15, top: 27 };
+
+let hudFrom = Infinity;
+let hudTop = Infinity;
+
+function define(target: object, name: string, value: number): void {
+  Object.defineProperty(target, name, { value, configurable: true });
+}
+
+function mounted(canvasHeight = CANVAS.h): {
   label: ReturnType<typeof createPlacementLabel>;
   node: HTMLElement;
-  canvas: HTMLCanvasElement;
 } {
   const host = document.createElement("div");
   const canvas = document.createElement("canvas");
   host.append(canvas);
   document.body.append(host);
+  host.getBoundingClientRect = () => ({ ...HOST_AT }) as DOMRect;
+  canvas.getBoundingClientRect = () => ({ ...CANVAS_AT }) as DOMRect;
+  define(canvas, "clientWidth", CANVAS.w);
+  define(canvas, "clientHeight", canvasHeight);
+  const hud = document.createElement("aside");
+  document.elementFromPoint = (x, y) =>
+    x >= CANVAS_AT.left + hudFrom || y >= CANVAS_AT.top + hudTop ? hud : canvas;
   const label = createPlacementLabel(host, canvas);
   const node = host.querySelector<HTMLElement>(".ui-placement-label");
   if (!node) throw new Error("label not mounted");
-  return { label, node, canvas };
+  define(node, "offsetWidth", LABEL.w);
+  define(node, "offsetHeight", LABEL.h);
+  return { label, node };
 }
 
+const placeAt = (node: HTMLElement): [string, string] => [node.style.left, node.style.top];
+const offsetBy = (left: number, top: number): [string, string] => [
+  `${String(HOST_ADJUST.left + left)}px`,
+  `${String(HOST_ADJUST.top + top)}px`,
+];
+const HOST_ADJUST = {
+  left: CANVAS_AT.left - HOST_AT.left,
+  top: CANVAS_AT.top - HOST_AT.top,
+};
+
+beforeEach(() => {
+  hudFrom = Infinity;
+  hudTop = Infinity;
+  document.body.replaceChildren();
+});
+
 describe("placement label", () => {
-  it("starts hidden and shows its text above the cursor", () => {
+  it("starts hidden and shows its text above and to the right of the cursor", () => {
     const { label, node } = mounted();
     expect(node.hidden).toBe(true);
     label.show("Needs concrete", { sx: 100, sy: 200 });
     expect(node.hidden).toBe(false);
     expect(node.textContent).toBe("Needs concrete");
-    expect(node.style.transform).toBe("translateY(-100%)");
-    expect(node.style.left).toBe("100px");
+    expect(placeAt(node)).toEqual(offsetBy(100, 200 - 10 - LABEL.h));
   });
 
-  it("sits a fixed gap above the cursor and a fixed gap below it when flipped", () => {
+  it("moves with the canvas offset inside the host", () => {
     const { label, node } = mounted();
-    label.show("x", { sx: 0, sy: 200 });
-    expect(node.style.top).toBe("190px");
-    label.show("x", { sx: 0, sy: 40 });
-    expect(node.style.transform).toBe("translateY(-100%)");
-    label.show("x", { sx: 0, sy: 39 });
-    expect(node.style.transform).toBe("none");
-    expect(node.style.top).toBe("59px");
+    label.show("x", { sx: 0, sy: 300 });
+    expect(node.style.left).toBe("10px");
+    expect(node.style.top).toBe("20px".replace("20", String(HOST_ADJUST.top + 300 - 10 - LABEL.h)));
   });
 
-  it("keeps the label on the canvas when the cursor is at the right edge", () => {
-    const { label, node, canvas } = mounted();
-    Object.defineProperty(canvas, "clientWidth", { value: 1280, configurable: true });
-    Object.defineProperty(node, "offsetWidth", { value: 74, configurable: true });
-    label.show("x", { sx: 1276, sy: 200 });
-    expect(node.style.left).toBe("1206px");
-    label.show("x", { sx: 600, sy: 200 });
-    expect(node.style.left).toBe("600px");
-    Object.defineProperty(node, "offsetWidth", { value: 2000, configurable: true });
-    label.show("x", { sx: 600, sy: 200 });
-    expect(node.style.left).toBe("0px");
-  });
-
-  it("drops below the cursor when there is no room above", () => {
+  it("flips to the left of the cursor near the right edge, and fits exactly at the edge", () => {
     const { label, node } = mounted();
-    label.show("Needs concrete", { sx: 100, sy: 5 });
-    expect(node.style.transform).toBe("none");
+    label.show("x", { sx: CANVAS.w - LABEL.w, sy: 300 });
+    expect(placeAt(node)).toEqual(offsetBy(CANVAS.w - LABEL.w, 300 - 10 - LABEL.h));
+    label.show("x", { sx: CANVAS.w - LABEL.w + 1, sy: 300 });
+    expect(placeAt(node)).toEqual(offsetBy(CANVAS.w - LABEL.w + 1 - LABEL.w, 300 - 10 - LABEL.h));
+  });
+
+  it("drops below the cursor when there is no room above, and fits exactly at the top", () => {
+    const { label, node } = mounted();
+    label.show("x", { sx: 100, sy: 10 + LABEL.h });
+    expect(placeAt(node)).toEqual(offsetBy(100, 0));
+    label.show("x", { sx: 100, sy: 10 + LABEL.h - 1 });
+    expect(placeAt(node)).toEqual(offsetBy(100, 10 + LABEL.h - 1 + 20));
+  });
+
+  it("goes below and to the left in the top right corner", () => {
+    const { label, node } = mounted();
+    label.show("x", { sx: CANVAS.w - 4, sy: 4 });
+    expect(placeAt(node)).toEqual(offsetBy(CANVAS.w - 4 - LABEL.w, 24));
+  });
+
+  it("stays above the bottom edge by flipping above the cursor", () => {
+    const { label, node } = mounted();
+    label.show("x", { sx: 100, sy: CANVAS.h - 5 });
+    expect(placeAt(node)).toEqual(offsetBy(100, CANVAS.h - 5 - 10 - LABEL.h));
+  });
+
+  it("keeps out from under a HUD element drawn over the canvas", () => {
+    const { label, node } = mounted();
+    hudFrom = 600;
+    label.show("x", { sx: 550, sy: 300 });
+    expect(placeAt(node)).toEqual(offsetBy(550 - LABEL.w, 300 - 10 - LABEL.h));
+  });
+
+  it("checks every corner of the label against the HUD", () => {
+    const { label, node } = mounted();
+    hudFrom = 100 + LABEL.w - 1;
+    label.show("x", { sx: 100, sy: 300 });
+    expect(placeAt(node)).toEqual(offsetBy(0, 300 - 10 - LABEL.h));
+    hudFrom = 100 + LABEL.w;
+    label.show("x", { sx: 100, sy: 300 });
+    expect(placeAt(node)).toEqual(offsetBy(100, 300 - 10 - LABEL.h));
+  });
+
+  it("does not hang the label off the left edge when only the right side is covered", () => {
+    const { label, node } = mounted();
+    hudFrom = 100;
+    label.show("x", { sx: 50, sy: 300 });
+    expect(placeAt(node)).toEqual(offsetBy(50, 300 - 10 - LABEL.h));
+  });
+
+  it("fits below the cursor exactly to the bottom edge of the canvas", () => {
+    const { label, node } = mounted(60);
+    label.show("x", { sx: 100, sy: 16 });
+    expect(placeAt(node)).toEqual(offsetBy(100, 36));
+    label.show("x", { sx: 100, sy: 17 });
+    expect(placeAt(node)).toEqual(offsetBy(100, 0));
+  });
+
+  it("looks at the bottom row of the label, not the row under it", () => {
+    const { label, node } = mounted();
+    hudTop = 290;
+    label.show("x", { sx: 790, sy: 300 });
+    expect(placeAt(node)).toEqual(offsetBy(690, 300 - 10 - LABEL.h));
+  });
+
+  it("pulls the label inside the canvas when no spot is clear", () => {
+    const { label, node } = mounted();
+    hudFrom = 0;
+    label.show("x", { sx: 790, sy: 595 });
+    expect(placeAt(node)).toEqual(offsetBy(CANVAS.w - LABEL.w, 595 - 10 - LABEL.h));
+    label.show("x", { sx: 900, sy: 900 });
+    expect(placeAt(node)).toEqual(offsetBy(CANVAS.w - LABEL.w, CANVAS.h - LABEL.h));
+    label.show("x", { sx: -50, sy: -50 });
+    expect(placeAt(node)).toEqual(offsetBy(0, 0));
   });
 
   it("hides and disposes", () => {

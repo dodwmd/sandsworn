@@ -12,8 +12,7 @@ export interface SlabPaint {
   areaFor(snapshot: SnapshotMessage): PlacementArea;
   isLaid(x: number, y: number): boolean;
   lay(x: number, y: number, tick: number): void;
-  endStroke(): void;
-  describe(reason: string | undefined): string;
+  describe(reason: string | undefined, laidInStroke: number): string;
 }
 
 function forgetSettled(level: LevelTerrain, pending: Map<number, number>, tick: number): void {
@@ -29,7 +28,6 @@ function tilesAffordable(snapshot: SnapshotMessage, slabCost: number, inFlight: 
 
 export function createSlabPaint(level: LevelTerrain, slabCost: number): SlabPaint {
   const pending = new Map<number, number>();
-  let stroke = 0;
   return {
     areaFor(snapshot) {
       forgetSettled(level, pending, snapshot.tick);
@@ -51,12 +49,8 @@ export function createSlabPaint(level: LevelTerrain, slabCost: number): SlabPain
     isLaid: (x, y) => pending.has(y * level.width + x),
     lay(x, y, tick) {
       pending.set(y * level.width + x, tick);
-      stroke++;
     },
-    endStroke() {
-      stroke = 0;
-    },
-    describe(reason) {
+    describe(reason, stroke) {
       if (reason !== undefined && (stroke === 0 || reason === "notEnoughSupplies")) {
         return placementReasonText(reason);
       }

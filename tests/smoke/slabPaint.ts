@@ -1,84 +1,17 @@
 import type { Cdp } from "./cdp.ts";
 import { evaluate, sleep } from "./page.ts";
+import { escape, mouse, pressButton, SLAB_LABEL } from "./slabs.ts";
 import {
-  escape,
-  mouse,
-  placedSlabs,
-  pressButton,
-  SLAB_LABEL,
-  sweepPoints,
-  type Point,
-} from "./slabs.ts";
+  MOVE_SETTLE_MS,
+  ONE_FAST_MOVE,
+  paintOneStroke,
+  readLabel,
+  SMOOTH,
+  type Cell,
+} from "./strokes.ts";
 
-interface Shape {
-  readonly steps: number;
-  readonly stepPx: number;
-  readonly minTiles: number;
-}
-
-const SMOOTH: Shape = { steps: 20, stepPx: 6, minTiles: 3 };
-const ONE_FAST_MOVE: Shape = { steps: 1, stepPx: 200, minTiles: 4 };
-const MOVE_SETTLE_MS = 40;
-const ARRIVAL_MS = 400;
-const DIRECTIONS: readonly Point[] = [
-  { x: 0, y: 1 },
-  { x: 1, y: 0 },
-  { x: -1, y: 0 },
-  { x: 0, y: -1 },
-];
 const REASON_HOVER = { x: [140, 260, 380, 500], y: [110, 220, 330, 440] };
 const REASONS = /touch existing concrete|bare rock|Already concrete|Off the edge|Not enough glint/;
-const READ_LABEL = `(() => {
-  const label = document.querySelector(".ui-placement-label");
-  return label && !label.hidden ? label.textContent : null;
-})()`;
-
-interface Cell {
-  readonly x: number;
-  readonly y: number;
-}
-
-interface Stroke {
-  readonly tiles: number;
-  readonly laid: readonly Cell[];
-  readonly readout: string | null;
-}
-
-async function readLabel(page: Cdp): Promise<string | null> {
-  return ((await evaluate(page, READ_LABEL)) as string | null | undefined) ?? null;
-}
-
-async function dragStroke(page: Cdp, from: Point, direction: Point, shape: Shape): Promise<Stroke> {
-  const before = (await placedSlabs(page)).length;
-  await mouse(page, "mouseMoved", from);
-  await mouse(page, "mousePressed", from, { button: "left", clickCount: 1 });
-  let readout: string | null = null;
-  let at = from;
-  for (let step = 1; step <= shape.steps; step++) {
-    at = {
-      x: from.x + direction.x * step * shape.stepPx,
-      y: from.y + direction.y * step * shape.stepPx,
-    };
-    await mouse(page, "mouseMoved", at, { button: "left", buttons: 1 });
-    await sleep(MOVE_SETTLE_MS);
-    readout = (await readLabel(page)) ?? readout;
-  }
-  await mouse(page, "mouseReleased", at, { button: "left", clickCount: 1 });
-  await sleep(ARRIVAL_MS);
-  const laid = (await placedSlabs(page)).slice(before);
-  return { tiles: laid.length, laid, readout };
-}
-
-async function paintOneStroke(page: Cdp, shape: Shape): Promise<Stroke | undefined> {
-  for (const from of sweepPoints()) {
-    for (const direction of DIRECTIONS) {
-      const stroke = await dragStroke(page, from, direction, shape);
-      if (stroke.tiles >= shape.minTiles) return stroke;
-    }
-  }
-  return undefined;
-}
-
 function isConnectedPath(cells: readonly Cell[]): boolean {
   return cells.every(
     (cell, index) =>

@@ -10,7 +10,16 @@ export function sizedElement<K extends "canvas" | "div">(
   element.getBoundingClientRect = () =>
     ({ left: CANVAS_LEFT, top: CANVAS_TOP, width, height }) as DOMRect;
   document.body.append(element);
+  if (tag === "canvas") showOnlyWithin(element, width, height);
   return element;
+}
+
+function showOnlyWithin(element: HTMLElement, width: number, height: number): void {
+  document.elementFromPoint = (x, y) => {
+    const inside =
+      x >= CANVAS_LEFT && x < CANVAS_LEFT + width && y >= CANVAS_TOP && y < CANVAS_TOP + height;
+    return inside ? element : null;
+  };
 }
 
 export function createCanvas(): HTMLCanvasElement {

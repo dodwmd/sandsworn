@@ -4,7 +4,6 @@ import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { PixelPoint } from "../ui/canvasPointer";
 import type { PlacementMode } from "../ui/placement";
 import type { PlacementPorts } from "../ui/placementInput";
-import { cellsAlong } from "./cellLine";
 import type { LevelTerrain } from "./levelTerrain";
 import { placementAreaOf, type OccupancyView } from "./placementArea";
 import {
@@ -37,8 +36,6 @@ class PlacementController implements PlacementControl {
   private readonly presenter: PlacementPresenter;
   private pointer: PixelPoint | undefined;
   private lastKey = "";
-  private strokeAt: Cell | undefined;
-  private pressCell: Cell | undefined;
 
   constructor(private readonly deps: PlacementControlDeps) {
     this.paint = createSlabPaint(deps.level, deps.slabCost);
@@ -58,45 +55,35 @@ class PlacementController implements PlacementControl {
   }
 
   press(point: PixelPoint): void {
+    this.deps.mode.beginStroke(this.deps.cellAt(point) ?? undefined);
+  }
+
+  drag(point: PixelPoint, onCanvas: boolean): void {
+    const { stroke } = this.deps.mode;
+    if (!stroke) return;
+    if (onCanvas) this.pointer = point;
+    this.layAll(stroke.reach(this.deps.cellAt(point), onCanvas));
+  }
+
+  confirm(point: PixelPoint, onCanvas: boolean): void {
     const { mode } = this.deps;
-    if (mode.state.kind !== "placingSlab") return;
-    mode.beginStroke();
-    this.pressCell = this.deps.cellAt(point) ?? undefined;
-  }
-
-  drag(point: PixelPoint): void {
-    this.pointer = point;
-    const cell = this.deps.mode.stroking ? this.deps.cellAt(point) : null;
-    if (cell) this.paintTo(cell);
-  }
-
-  confirm(point: PixelPoint): void {
     const cell = this.deps.cellAt(point);
-    if (cell && this.deps.mode.stroking) this.paintTo(cell);
-    else if (cell) this.confirmCell(cell);
-    this.resetStroke();
+    if (mode.stroke) this.layAll(mode.stroke.reach(cell, onCanvas));
+    else if (cell && onCanvas) this.confirmCell(cell);
+    mode.endStroke();
   }
 
   cancel(): void {
     this.deps.mode.cancel();
-    this.resetStroke();
   }
 
   abort(): void {
-    this.resetStroke();
+    this.deps.mode.endStroke();
   }
 
   step(): void {
-    if (!this.deps.mode.stroking) this.resetStroke();
     if (this.active()) this.refresh();
     this.presenter.present(this.pointer);
-  }
-
-  private resetStroke(): void {
-    this.deps.mode.endStroke();
-    this.strokeAt = undefined;
-    this.pressCell = undefined;
-    this.paint.endStroke();
   }
 
   private areaNow(): PlacementArea | undefined {
@@ -126,7 +113,8 @@ class PlacementController implements PlacementControl {
   private describe(): string | undefined {
     const { mode } = this.deps;
     if (mode.ghost.length === 0) return undefined;
-    if (mode.state.kind === "placingSlab") return this.paint.describe(mode.reason);
+    if (mode.state.kind === "placingSlab")
+      return this.paint.describe(mode.reason, mode.stroke?.laid ?? 0);
     return mode.reason === undefined ? undefined : placementReasonText(mode.reason);
   }
 
@@ -139,15 +127,13 @@ class PlacementController implements PlacementControl {
     if (!command) return;
     if (command.type === "placeSlab") {
       this.paint.lay(command.x, command.y, this.deps.view()?.snapshot.tick ?? 0);
+      this.deps.mode.stroke?.record();
     }
     this.deps.submit([command]);
   }
 
-  private paintTo(cell: Cell): void {
-    const from = this.strokeAt ?? this.pressCell ?? cell;
-    const path = this.strokeAt ? [] : [from];
-    this.strokeAt = cell;
-    for (const step of [...path, ...cellsAlong(from, cell)]) this.confirmCell(step);
+  private layAll(cells: readonly Cell[]): void {
+    for (const cell of cells) this.confirmCell(cell);
   }
 }
 

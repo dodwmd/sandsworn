@@ -1,6 +1,7 @@
 import { isDragBox, normalizeRect, type ScreenRect } from "../render/picking";
 import type { PickModifiers } from "./selection";
 import type { Dispose } from "./dom";
+import { isOverCanvas } from "./overCanvas";
 
 export interface PixelPoint {
   readonly sx: number;
@@ -12,8 +13,8 @@ export interface PointerHandlers {
   select(rect: ScreenRect, modifiers: PickModifiers): void;
   order(point: PixelPoint): void;
   hover?(point: PixelPoint): void;
-  release?(point: PixelPoint): void;
-  drag?(point: PixelPoint): void;
+  release?(point: PixelPoint, onCanvas: boolean): void;
+  drag?(point: PixelPoint, onCanvas: boolean): void;
   press?(point: PixelPoint): void;
   abort?(): void;
 }
@@ -50,7 +51,7 @@ export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers
     if (!origin) return;
     const at = localPoint(canvas, event);
     const rect = rectBetween(origin, at);
-    handlers.drag?.(at);
+    handlers.drag?.(at, isOverCanvas(canvas, event.clientX, event.clientY));
     handlers.preview(isDragBox(rect) ? rect : null);
   };
   const onUp = (event: MouseEvent): void => {
@@ -59,7 +60,7 @@ export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers
     const rect = rectBetween(origin, at);
     cancel();
     handlers.select(rect, { shift: event.shiftKey, ctrl: event.ctrlKey });
-    handlers.release?.(at);
+    handlers.release?.(at, isOverCanvas(canvas, event.clientX, event.clientY));
   };
   const onHover = (event: MouseEvent): void => {
     handlers.hover?.(localPoint(canvas, event));

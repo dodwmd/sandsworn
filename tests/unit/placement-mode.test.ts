@@ -258,18 +258,18 @@ describe("PlacementMode stroke", () => {
   it("only strokes while placing slabs and forgets the stroke on cancel or re-entry", () => {
     const mode = new PlacementMode(3);
     mode.beginStroke();
-    expect(mode.stroking).toBe(false);
+    expect(mode.stroke).toBeUndefined();
     mode.enterSlab();
     mode.beginStroke();
-    expect(mode.stroking).toBe(true);
+    expect(mode.stroke).toBeDefined();
     mode.enterSlab();
-    expect(mode.stroking).toBe(false);
+    expect(mode.stroke).toBeUndefined();
     mode.beginStroke();
     mode.cancel();
-    expect(mode.stroking).toBe(false);
+    expect(mode.stroke).toBeUndefined();
     mode.enterSlab();
     mode.beginStroke();
     mode.endStroke();
-    expect(mode.stroking).toBe(false);
+    expect(mode.stroke).toBeUndefined();
   });
 });

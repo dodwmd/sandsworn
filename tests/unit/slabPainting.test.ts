@@ -33,10 +33,10 @@ beforeEach(() => {
       defs,
       unitDefOf: createUnitDefLookup(data),
     }),
-    cellAt: ({ sx, sy }) => ({
-      x: Math.floor(sx / PIXELS_PER_CELL),
-      y: Math.floor(sy / PIXELS_PER_CELL),
-    }),
+    cellAt: ({ sx, sy }) =>
+      sx < 0 || sy < 0
+        ? null
+        : { x: Math.floor(sx / PIXELS_PER_CELL), y: Math.floor(sy / PIXELS_PER_CELL) },
     submit,
   });
 });
@@ -57,13 +57,17 @@ function press(at: Spot): void {
 function moveTo(...spots: Spot[]): void {
   for (const at of spots) {
     hoverCell(...at);
-    control.drag(over(...at));
+    control.drag(over(...at), true);
   }
+}
+
+function moveOffCanvas(...spots: Spot[]): void {
+  for (const at of spots) control.drag(over(...at), false);
 }
 
 function release(at: Spot): void {
   hoverCell(...at);
-  control.confirm(over(...at));
+  control.confirm(over(...at), true);
 }
 
 function stroke(from: Spot, ...through: Spot[]): void {
@@ -128,7 +132,7 @@ describe("slab painting in the browser's event order", () => {
     press([6, 3]);
     moveTo([7, 3], [8, 3], [9, 3]);
     expect(slabCommands()).toEqual([placeSlabAt(6, 3), placeSlabAt(7, 3)]);
-    expect(mode.stroking).toBe(true);
+    expect(mode.stroke).toBeDefined();
     control.step();
     expect(showLabel).toHaveBeenLastCalledWith("Not enough glint", over(9, 3));
   });
@@ -160,7 +164,7 @@ describe("slab painting in the browser's event order", () => {
 
   it("ends the stroke on release so the next one starts fresh", () => {
     stroke([6, 3], [7, 3]);
-    expect(mode.stroking).toBe(false);
+    expect(mode.stroke).toBeUndefined();
     hoverCell(8, 3);
     control.step();
     expect(showLabel).toHaveBeenLastCalledWith("Concrete slab: 20 glint", over(8, 3));
@@ -188,10 +192,70 @@ describe("slab painting in the browser's event order", () => {
     press([6, 3]);
     moveTo([7, 3]);
     control.abort();
-    expect(mode.stroking).toBe(false);
+    expect(mode.stroke).toBeUndefined();
     submit.mockClear();
     stroke([6, 5], [6, 4]);
     expect(slabCommands()).toEqual([placeSlabAt(6, 5), placeSlabAt(6, 4)]);
+  });
+
+  it("lays nothing while the cursor is off the play area and does not walk through those cells", () => {
+    press([6, 3]);
+    moveTo([7, 3]);
+    moveOffCanvas([8, 3], [9, 3], [10, 3]);
+    expect(slabCommands()).toEqual([placeSlabAt(6, 3), placeSlabAt(7, 3)]);
+  });
+
+  it("restarts the walk from the first visible cell when the cursor comes back", () => {
+    press([6, 3]);
+    moveTo([7, 3]);
+    moveOffCanvas([8, 3]);
+    moveTo([6, 5]);
+    moveTo([6, 6]);
+    expect(slabCommands()).toEqual([
+      placeSlabAt(6, 3),
+      placeSlabAt(7, 3),
+      placeSlabAt(6, 5),
+      placeSlabAt(6, 6),
+    ]);
+  });
+
+  it("lays nothing when the release is off the play area", () => {
+    press([6, 3]);
+    control.confirm(over(7, 3), false);
+    expect(slabCommands()).toEqual([]);
+    expect(mode.stroke).toBeUndefined();
+  });
+
+  it("lays the pressed tile once the cursor first reaches the play area after starting off it", () => {
+    press([6, 3]);
+    moveOffCanvas([7, 3]);
+    moveTo([6, 3]);
+    expect(slabCommands()).toEqual([placeSlabAt(6, 3)]);
+  });
+
+  it("leaves the label where it was while the cursor is off the play area", () => {
+    press([6, 3]);
+    moveTo([7, 3]);
+    moveOffCanvas([9, 3]);
+    control.step();
+    expect(showLabel).toHaveBeenLastCalledWith("2 slab tiles: 40 glint", over(7, 3));
+  });
+
+  it("shows no readout while the pointer is off the map", () => {
+    mode.enterSlab();
+    control.hover({ sx: -50, sy: -50 });
+    control.step();
+    expect(showLabel).not.toHaveBeenCalled();
+  });
+
+  it("keeps the stroke across frames and drops it when the mode is left", () => {
+    press([6, 3]);
+    moveTo([7, 3]);
+    control.step();
+    control.step();
+    expect(mode.stroke?.laid).toBe(2);
+    mode.cancel();
+    expect(mode.stroke).toBeUndefined();
   });
 
   it("lays nothing for a drag that was never pressed in slab mode", () => {

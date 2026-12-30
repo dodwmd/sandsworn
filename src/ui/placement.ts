@@ -1,4 +1,6 @@
 import { ghostIsValid, ghostOf } from "../render/ghost";
+import { SlabStroke } from "../game/slabStroke";
+import type { Cell } from "../render/picking";
 import type { GhostCell, GhostFootprint, PlacementArea } from "../render/ghost";
 
 export type PlacementCommand =
@@ -40,7 +42,7 @@ export class PlacementMode {
   private footprint: GhostFootprint = SLAB_FOOTPRINT;
   private hovered: Hover | undefined;
   private placed: string | undefined;
-  private painting = false;
+  private paint: SlabStroke | undefined;
 
   constructor(private readonly player: number) {}
 
@@ -56,16 +58,16 @@ export class PlacementMode {
     return this.hovered?.reason;
   }
 
-  get stroking(): boolean {
-    return this.painting;
+  get stroke(): SlabStroke | undefined {
+    return this.paint;
   }
 
-  beginStroke(): void {
-    this.painting = this.current.kind === "placingSlab";
+  beginStroke(pressed?: Cell): void {
+    this.paint = this.current.kind === "placingSlab" ? new SlabStroke(pressed) : undefined;
   }
 
   endStroke(): void {
-    this.painting = false;
+    this.paint = undefined;
   }
 
   get lastPlaced(): string | undefined {
@@ -99,7 +101,7 @@ export class PlacementMode {
     this.current = IDLE;
     this.hovered = undefined;
     this.placed = undefined;
-    this.painting = false;
+    this.paint = undefined;
   }
 
   private commitIfPlaceable(): PlacementCommand | undefined {
@@ -141,7 +143,7 @@ export class PlacementMode {
 
   private begin(state: PlacementState, footprint: GhostFootprint): void {
     this.placed = undefined;
-    this.painting = false;
+    this.paint = undefined;
     this.current = state;
     this.footprint = footprint;
     this.hovered = undefined;

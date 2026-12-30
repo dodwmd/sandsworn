@@ -4,8 +4,8 @@ export interface PlacementPorts {
   readonly active: () => boolean;
   readonly hover: (point: PixelPoint) => void;
   readonly press: (point: PixelPoint) => void;
-  readonly drag: (point: PixelPoint) => void;
-  readonly confirm: (point: PixelPoint) => void;
+  readonly drag: (point: PixelPoint, onCanvas: boolean) => void;
+  readonly confirm: (point: PixelPoint, onCanvas: boolean) => void;
   readonly cancel: () => void;
   readonly abort: () => void;
 }
@@ -28,10 +28,10 @@ export function routePlacement(
     select(rect, modifiers) {
       if (!owns()) handlers.select(rect, modifiers);
     },
-    release(point) {
-      if (owns()) placement.confirm(point);
+    release(point, onCanvas) {
+      if (owns()) placement.confirm(point, onCanvas);
       ownsGesture = false;
-      handlers.release?.(point);
+      handlers.release?.(point, onCanvas);
     },
     abort() {
       if (owns()) placement.abort();
@@ -42,9 +42,9 @@ export function routePlacement(
       if (placement.active()) placement.cancel();
       else handlers.order(point);
     },
-    drag(point) {
-      if (owns()) placement.drag(point);
-      handlers.drag?.(point);
+    drag(point, onCanvas) {
+      if (owns()) placement.drag(point, onCanvas);
+      handlers.drag?.(point, onCanvas);
     },
     hover(point) {
       if (placement.active()) placement.hover(point);

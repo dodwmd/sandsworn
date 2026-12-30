@@ -122,7 +122,7 @@ describe("placement control", () => {
   it("places at the cell that was clicked, not at the last hovered one", () => {
     startPlacing();
     hoverCell(3, 3);
-    control.confirm(over(4, 2));
+    control.confirm(over(4, 2), true);
     expect(submit).toHaveBeenCalledExactlyOnceWith([
       { type: "placeStructure", player: 0, structureId: "power", x: 4, y: 2 },
     ]);
@@ -131,21 +131,29 @@ describe("placement control", () => {
 
   it("places without any earlier hover", () => {
     startPlacing();
-    control.confirm(over(3, 3));
+    control.confirm(over(3, 3), true);
     expect(submit).toHaveBeenCalledOnce();
   });
 
   it("sends nothing and stays placing when the click is off the map", () => {
     startPlacing();
     hoverCell(3, 3);
-    control.confirm({ sx: -5, sy: 4 });
+    control.confirm({ sx: -5, sy: 4 }, true);
+    expect(submit).not.toHaveBeenCalled();
+    expect(control.active()).toBe(true);
+  });
+
+  it("sends nothing and stays placing when the click lands under the HUD", () => {
+    startPlacing();
+    hoverCell(3, 3);
+    control.confirm(over(3, 3), false);
     expect(submit).not.toHaveBeenCalled();
     expect(control.active()).toBe(true);
   });
 
   it("sends nothing and stays placing when the clicked ghost is invalid", () => {
     startPlacing();
-    control.confirm(over(5, 5));
+    control.confirm(over(5, 5), true);
     expect(submit).not.toHaveBeenCalled();
     expect(control.active()).toBe(true);
   });
@@ -217,7 +225,7 @@ describe("placement control", () => {
     });
     startPlacing();
     blind.hover(over(3, 3));
-    blind.confirm(over(3, 3));
+    blind.confirm(over(3, 3), true);
     blind.step();
     expect(submit).not.toHaveBeenCalled();
   });
@@ -247,8 +255,8 @@ describe("placement control in slab mode", () => {
   });
 
   it("places the clicked slab and stays in slab mode for the next one", () => {
-    control.confirm(over(6, 3));
-    control.confirm(over(6, 4));
+    control.confirm(over(6, 3), true);
+    control.confirm(over(6, 4), true);
     expect(submit.mock.calls).toEqual([
       [[{ type: "placeSlab", player: 0, x: 6, y: 3 }]],
       [[{ type: "placeSlab", player: 0, x: 6, y: 4 }]],
@@ -257,7 +265,7 @@ describe("placement control in slab mode", () => {
   });
 
   it("sends nothing for a click on an invalid tile", () => {
-    control.confirm(over(8, 8));
+    control.confirm(over(8, 8), true);
     expect(submit).not.toHaveBeenCalled();
   });
 });

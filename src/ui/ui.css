@@ -114,13 +114,16 @@
 
 .ui-placement-label {
   position: absolute;
-  max-width: 260px;
   padding: 2px 8px;
+  white-space: nowrap;
   border: 1px solid #d94f4f;
   border-radius: 3px;
   background: rgb(30 12 12 / 90%);
   color: #ffd9d9;
   font-size: 13px;
+}
+
+#ui > .ui-placement-label {
   pointer-events: none;
 }
 

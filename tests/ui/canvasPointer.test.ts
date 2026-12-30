@@ -32,11 +32,38 @@ describe("canvas pointer gesture reports", () => {
     mouse(canvas, "mousedown", [10, 20]);
     expect(press).toHaveBeenCalledExactlyOnceWith({ sx: 10, sy: 20 });
     mouse(window, "mousemove", [30, 40]);
-    expect(drag).toHaveBeenCalledExactlyOnceWith({ sx: 30, sy: 40 });
+    expect(drag).toHaveBeenCalledExactlyOnceWith({ sx: 30, sy: 40 }, true);
     window.dispatchEvent(new Event("blur"));
     expect(abort).toHaveBeenCalledOnce();
     mouse(window, "mousemove", [50, 60]);
     expect(drag).toHaveBeenCalledOnce();
+  });
+});
+
+describe("canvas pointer visibility", () => {
+  it("tells the drag and the release whether the point is over the canvas itself", () => {
+    const drag = vi.fn();
+    const release = vi.fn();
+    dispose();
+    dispose = bindCanvasPointer(canvas, { preview, select, order, drag, release });
+    mouse(canvas, "mousedown", [10, 20]);
+    mouse(canvas, "mousemove", [30, 40]);
+    mouse(canvas, "mousemove", [900, 40]);
+    mouse(canvas, "mousemove", [30, -30]);
+    expect(drag.mock.calls.map((call: unknown[]) => call[1])).toEqual([true, false, false]);
+    mouse(canvas, "mouseup", [900, 40]);
+    expect(release).toHaveBeenCalledExactlyOnceWith({ sx: 900, sy: 40 }, false);
+  });
+
+  it("treats a point under another element as off the canvas", () => {
+    const drag = vi.fn();
+    dispose();
+    dispose = bindCanvasPointer(canvas, { preview, select, order, drag });
+    const hud = document.createElement("div");
+    document.elementFromPoint = () => hud;
+    mouse(canvas, "mousedown", [10, 20]);
+    mouse(canvas, "mousemove", [30, 40]);
+    expect(drag).toHaveBeenCalledExactlyOnceWith({ sx: 30, sy: 40 }, false);
   });
 });
 
