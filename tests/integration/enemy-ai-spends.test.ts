@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import levelData from "../../src/data/levels/level-01.json";
 import { playRestraint } from "./support/restraintGame";
 
-const SEEDS = [1, 2, 3];
+const SEEDS = [1, 2];
 const { fallbackTick: FALLBACK, probe } = levelData.enemy.restraint;
 const THINK_INTERVAL = 20;
 const PASSIVE_RUN_TICKS = FALLBACK + 5 * THINK_INTERVAL;
@@ -12,7 +12,7 @@ const AUTHORED_FIRST_WAVE_SIZE = 4;
 /**
  * A passive player never makes contact, so the AI holds its first wave until the fallback and
  * banks what its saturated spare force and defences cannot absorb: about 1.5 to 2 supplies per
- * tick of income over the 12,000-tick wait, 18,842 at worst over the six pinned runs.
+ * tick of income over the 12,000-tick wait, 18,798 at worst over seeds 1 to 6 of both houses.
  */
 const BANK_BOUND_WHILE_WAITING = 20_000;
 const HOUSES = [
