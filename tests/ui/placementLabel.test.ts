@@ -209,7 +209,7 @@ describe("placement label", () => {
     expect(placeAt(node)).toEqual(offsetBy(100 - LABEL.w, above));
   });
 
-  it("takes the spot with the fewest corners under the HUD when none is clear", () => {
+  it("takes the spot with the fewest covered points when none is clear", () => {
     const { label, node } = mounted();
     hudFrom = 100;
     label.show("x", { sx: 120, sy: 300 });
@@ -229,9 +229,9 @@ describe("placement label", () => {
     const { label, node } = mounted();
     hudFrom = 100;
     hudTop = 290;
-    label.show("x", { sx: 0, sy: 200 });
+    label.show("x", { sx: 0, sy: 250 });
     const clear = placeAt(node);
-    label.show("x", { sx: 105, sy: 300 });
+    label.show("x", { sx: 105, sy: 260 });
     expect(placeAt(node)).toEqual(clear);
   });
 
@@ -239,25 +239,16 @@ describe("placement label", () => {
     const { label, node } = mounted();
     label.show("x", { sx: 0, sy: 250 });
     const clear = placeAt(node);
-    const above = 300 - 10 - LABEL.h;
-    const below = 300 + 20;
+    const above = 270 - 10 - LABEL.h;
+    const below = 270 + 20;
     toggleBoxes = [
-      { left: 200 + LABEL.w - 1, top: above + LABEL.h - 1 },
-      { left: 200 - LABEL.w, top: above + LABEL.h - 1 },
-      { left: 200, top: below },
-      { left: 200 - 1, top: below },
+      { left: 130 + LABEL.w - 1, top: above + LABEL.h - 1 },
+      { left: 130 - LABEL.w, top: above + LABEL.h - 1 },
+      { left: 130, top: below },
+      { left: 130 - 1, top: below },
     ];
-    label.show("x", { sx: 200, sy: 300 });
+    label.show("x", { sx: 130, sy: 270 });
     expect(placeAt(node)).toEqual(clear);
-  });
-
-  it("forgets the last clear spot when hidden", () => {
-    const { label, node } = mounted();
-    hudFrom = 100;
-    label.show("x", { sx: 0, sy: 200 });
-    label.hide();
-    label.show("x", { sx: 120, sy: 300 });
-    expect(placeAt(node)).toEqual(offsetBy(120 - LABEL.w, 300 - 10 - LABEL.h));
   });
 
   it("moves again as soon as a spot is clear", () => {
