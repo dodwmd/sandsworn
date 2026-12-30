@@ -9,7 +9,7 @@ import { fromInt, toInt } from "../../src/sim/fixed";
 import { installGameSystems } from "../../src/sim/gameSystems";
 import { Sim } from "../../src/sim/tick";
 import { PlacementMode } from "../../src/ui/placement";
-import { selectionPorts } from "../unit/support/selectionPorts";
+import { SelectionStore } from "../../src/ui/selectionStore";
 import { createWorld, spawnEntity } from "../../src/sim/world";
 import { buildSnapshot } from "../../src/worker/snapshotMessage";
 import { requireFaction, requireLevel } from "../unit/support/shippedData";
@@ -19,7 +19,7 @@ const defs = createDefLookup(data);
 const TICK_LIMIT = 600;
 const BARRACKS_AT = { x: 8, y: 8 };
 
-function buildSim(): Sim {
+function buildSim(): { sim: Sim; barracksId: number } {
   const players = ["meridian", "tessarine"].map((factionId, id) => ({
     id,
     factionId,
@@ -32,7 +32,7 @@ function buildSim(): Sim {
   installGameSystems(sim, data, requireLevel(data, "level-01"));
   const barracks = defs.structure("barracks");
   if (!barracks) throw new Error("barracks missing from shipped data");
-  spawnEntity(sim.world, {
+  const barracksId = spawnEntity(sim.world, {
     def: barracks.index,
     kind: EntityKind.structure,
     owner: 0,
@@ -40,7 +40,7 @@ function buildSim(): Sim {
     x: fromInt(BARRACKS_AT.x),
     y: fromInt(BARRACKS_AT.y),
   });
-  return sim;
+  return { sim, barracksId };
 }
 
 function subscribe<T>(listeners: T[], listener: T): () => void {
@@ -48,7 +48,9 @@ function subscribe<T>(listeners: T[], listener: T): () => void {
   return () => undefined;
 }
 
-function mountOn(sim: Sim): { root: HTMLElement; feed: () => void } {
+function mountOn(sim: Sim, barracksId: number): { root: HTMLElement; feed: () => void } {
+  const selection = new SelectionStore();
+  selection.setStructure(barracksId);
   const root = document.createElement("div");
   const listeners: ((snapshot: SnapshotMessage) => void)[] = [];
   const hudListeners: ((hud: HudRecord) => void)[] = [];
@@ -66,7 +68,8 @@ function mountOn(sim: Sim): { root: HTMLElement; feed: () => void } {
       slabCost: 20,
       sellRefundPercent: 50,
       placement: new PlacementMode(0),
-      ...selectionPorts(),
+      selection,
+      unitDefOf: () => undefined,
       submit: (commands) => {
         for (const command of commands) sim.submit(command, 0);
       },
@@ -93,8 +96,8 @@ function trained(sim: Sim): number | undefined {
 
 describe("unit production buttons against the sim", () => {
   it("queues a unit from the button and it spawns next to the producing structure", () => {
-    const sim = buildSim();
-    const { root, feed } = mountOn(sim);
+    const { sim, barracksId } = buildSim();
+    const { root, feed } = mountOn(sim, barracksId);
     feed();
     const button = [...root.querySelectorAll("button")].find((b) =>
       b.textContent.startsWith("Rifle Squad"),
@@ -116,15 +119,15 @@ describe("unit production buttons against the sim", () => {
   });
 
   it("refunds a cancelled item's spend and empties the queue readout", () => {
-    const sim = buildSim();
-    const { root, feed } = mountOn(sim);
+    const { sim, barracksId } = buildSim();
+    const { root, feed } = mountOn(sim, barracksId);
     feed();
     [...root.querySelectorAll("button")]
       .find((b) => b.textContent.startsWith("Rifle Squad"))
       ?.click();
     for (let tick = 0; tick < 5; tick++) sim.step();
     feed();
-    root.querySelector<HTMLButtonElement>(".ui-hud-queue button")?.click();
+    root.querySelector<HTMLButtonElement>(".ui-structure-queue button")?.click();
     sim.step();
     expect(sim.world.production.items).toHaveLength(0);
     expect(sim.world.players[0].supplies).toBe(1000);
