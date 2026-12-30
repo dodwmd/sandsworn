@@ -251,7 +251,7 @@ describe("startBattleView", () => {
     stop();
     stop();
     expect(listeners.size).toBe(0);
-    expect(unsubscribed).toHaveBeenCalledTimes(4);
+    expect(unsubscribed).toHaveBeenCalledTimes(5);
   });
 
   it("redraws the terrain colours when a slab is placed during play", () => {
