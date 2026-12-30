@@ -18,12 +18,12 @@ const level = {
   ...withoutWyrms(requireLevel(data, "level-01")),
   startingUnits: { player: [], enemy: [] },
 };
-const RALLY = { x: 30, y: 60 };
-const TICKS = 700;
+const RALLY = { x: 30, y: 75 };
+const TICKS = 340;
 const SET_TICK = 5;
 const FIRST_QUEUE_TICK = 6;
-const CLEAR_TICK = 400;
-const SECOND_QUEUE_TICK = 401;
+const CLEAR_TICK = 200;
+const SECOND_QUEUE_TICK = 201;
 const REJECTED_TICK = 10;
 
 interface Played {
