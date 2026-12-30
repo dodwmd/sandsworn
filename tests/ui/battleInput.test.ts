@@ -260,6 +260,19 @@ describe("click selection through the shared pixel picker", () => {
     expect(input.selection()).toEqual([3, 7]);
   });
 
+  it("asks the picker at the centre of a click-sized rect that moved a little", () => {
+    const entityAt = vi.fn(() => undefined);
+    bindWith(entityAt);
+    drag([100, 200], [102, 203]);
+    expect(entityAt).toHaveBeenLastCalledWith({ sx: 101, sy: 201.5 });
+  });
+
+  it("does not put an own structure into the unit selection with shift", () => {
+    bindWith(() => ({ id: 40, owner: PLAYER, structure: true }));
+    click(100, 200, { shiftKey: true });
+    expect(input.selection()).toEqual([]);
+  });
+
   it("adds the named unit with shift", () => {
     bindWith(({ sx }) => ({ id: sx > 200 ? 12 : 7, owner: PLAYER, structure: false }));
     click(100, 200);

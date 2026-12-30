@@ -171,6 +171,16 @@ describe("entityRowAt on units", () => {
     expect(rowId(v, entityRowAt(v, alongX(8, 0.3, 16.5), OFF_SCREEN))).toBe(5);
   });
 
+  it("names the first listed of two entities drawn at the same distance", () => {
+    const first = unit(4, 12, 16);
+    const second = unit(9, 12, 16);
+    const ray = alongX(8, 0.3, 16);
+    const forward = view([first, second]);
+    expect(rowId(forward, entityRowAt(forward, ray, OFF_SCREEN))).toBe(4);
+    const backward = view([second, first]);
+    expect(rowId(backward, entityRowAt(backward, ray, OFF_SCREEN))).toBe(9);
+  });
+
   it("picks the nearer of two units whichever is listed first", () => {
     const near = unit(4, 12, 16);
     const far = unit(9, 18, 16);
@@ -197,7 +207,7 @@ describe("entityRowAt on units", () => {
     const miss = { origin: { x: 0, y: 9, z: 0 }, direction: { x: 0, y: -1, z: 0 } };
     const v = view(rows);
     expect(rowId(v, entityRowAt(v, miss, { sx: at.sx + 3, sy: at.sy + NEAR_MISS_PX - 3 }))).toBe(4);
-    expect(entityRowAt(v, miss, { sx: at.sx, sy: at.sy + NEAR_MISS_PX + 40 })).toBeUndefined();
+    expect(entityRowAt(v, miss, { sx: at.sx, sy: at.sy + NEAR_MISS_PX + 8 })).toBeUndefined();
   });
 
   it("prefers a drawn hit over a unit that is only near", () => {

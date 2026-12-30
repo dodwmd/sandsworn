@@ -14,7 +14,7 @@ import { createShapeResolver } from "../../src/game/shapeResolver";
 import { createUnitDefLookup } from "../../src/game/unitDefLookup";
 import { createRtsCamera } from "../../src/render/camera";
 import { createRenderScene } from "../../src/render/renderScene";
-import { createProjector } from "../../src/render/scenePicking";
+import { cellAtScreen, createProjector } from "../../src/render/scenePicking";
 import { EntityKind } from "../../src/sim/defs";
 import { defIndexOf } from "./support/defIndex";
 import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
@@ -83,6 +83,27 @@ function sweep(): { sx: number; sy: number }[] {
 
 const entityIdOf = (target: { kind: string; id?: number } | null): number | undefined =>
   target?.kind === "entity" ? target.id : undefined;
+
+describe("order targets from a pixel", () => {
+  it("carries the clicked cell for a structure and a ground target on bare ground", () => {
+    let structureChecked = false;
+    let groundChecked = false;
+    for (const pixel of sweep()) {
+      const target = clickTargetAt(targeting, pixel);
+      const cell = cellAtScreen(scene, pixel, targeting.level);
+      if (target?.kind === "entity" && cell && target.id === 1) {
+        expect(target).toMatchObject({ x: cell.x, y: cell.y });
+        structureChecked = true;
+      }
+      if (target?.kind === "ground") {
+        expect(target).toMatchObject({ x: cell?.x, y: cell?.y });
+        groundChecked = true;
+      }
+    }
+    expect(structureChecked).toBe(true);
+    expect(groundChecked).toBe(true);
+  });
+});
 
 describe("what is under a pixel", () => {
   it("is the same entity for the tip, the order click and the selecting click at every pixel", () => {

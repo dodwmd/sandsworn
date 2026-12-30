@@ -22,6 +22,12 @@ describe("placeTip", () => {
     expect(placed({ x: 200, y: 100 })).toEqual({ x: 200 + TIP_OFFSET, y: 100 + TIP_OFFSET });
   });
 
+  it("keeps the usual spot when the tip ends exactly on the edge of the area", () => {
+    const pointer = AREA.right - SIZE.width - TIP_OFFSET;
+    expect(placed({ x: pointer, y: 100 }).x).toBe(pointer + TIP_OFFSET);
+    expect(placed({ x: pointer + 1, y: 100 }).x).toBe(pointer + 1 - TIP_OFFSET - SIZE.width);
+  });
+
   it("flips to the left of the pointer at the right edge, a gap from the cursor", () => {
     const at = placed({ x: 490, y: 100 });
     expect(at.x + SIZE.width).toBeLessThanOrEqual(AREA.right);
