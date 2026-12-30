@@ -3,7 +3,7 @@ import type { Cdp } from "./cdp.ts";
 import { ownersOf, recordWire, sentCommands, simTick, tilesOf, workingIds } from "./commandWire.ts";
 import { miningProblems } from "./glintMining.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
-import { click, scan, type Point } from "./screenScan.ts";
+import { click, drag, scan, type Point } from "./screenScan.ts";
 import { colourAt, near, scanGlint } from "./glintPixels.ts";
 import { amountOf, hover, readTip, rect, SAND_RGB, SETTLE_MS } from "./tipProbe.ts";
 
@@ -15,6 +15,8 @@ const REVEAL_WALL_MS = 240000;
 const DRAG_STEP = 40;
 const DRAG_SETTLE_MS = 250;
 const QUICK_HOVER_MS = 100;
+const SHIFT = 8;
+const BOX_HALF = { x: 330, y: 200 };
 const FAR_CORNER = { x: 40, y: 40 };
 const SIZES = [
   { width: 1280, height: 720 },
@@ -40,6 +42,36 @@ async function centreCameraOn(page: Cdp, cell: Point, map: Level["map"]): Promis
   };
   await click(page, at, "left");
   await sleep(SETTLE_MS);
+}
+
+async function addToSelection(page: Cdp, from: Point, to: Point): Promise<void> {
+  const held = { button: "left", buttons: 1, modifiers: SHIFT, clickCount: 1 };
+  await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...from, ...held });
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...to, ...held });
+  await page.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    ...to,
+    ...held,
+    buttons: 0,
+  });
+  await sleep(SETTLE_MS);
+}
+
+function boxAround(centre: Point): { from: Point; to: Point } {
+  return {
+    from: { x: centre.x - BOX_HALF.x, y: centre.y - BOX_HALF.y },
+    to: { x: centre.x + BOX_HALF.x, y: centre.y + BOX_HALF.y },
+  };
+}
+
+async function selectEveryOwnUnit(page: Cdp, level: Level, centre: Point): Promise<void> {
+  const { from, to } = boxAround(centre);
+  await centreCameraOn(page, level.playerStart, level.map);
+  await click(page, FAR_CORNER, "left");
+  await drag(page, from, to);
+  await sleep(SETTLE_MS);
+  await centreCameraOn(page, level.glintFields[0], level.map);
+  await addToSelection(page, from, to);
 }
 
 const READ_PANEL = 'document.querySelector("#ui .ui-selection")?.textContent';
@@ -234,9 +266,10 @@ async function probeLevel(page: Cdp, level: Level): Promise<string[]> {
   const [width, height] = (await evaluate(page, `[innerWidth, innerHeight]`)) as number[];
   const centre = { x: width * 0.4, y: height * 0.45 };
   await recordWire(page);
-  if (!(await selectAHarvester(page, level))) return ["no harvester could be selected"];
+  await selectEveryOwnUnit(page, level, centre);
   const sighting = await untilGlintShows(page, centre);
   if (!sighting.spot) return [`no glint came into sight to hover: ${sighting.why}`];
+  if (!(await selectAHarvester(page, level))) return ["no harvester could be selected"];
   const problems = await miningProblems(page, sighting.spot, level.map);
   problems.push(...(await hiddenProblems(page, centre)));
   problems.push(...(await sizedProblems(page)));
