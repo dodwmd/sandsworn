@@ -52,8 +52,7 @@ class AStar {
     grid: Grid,
     private readonly goal: Point,
     private readonly walkable: Walkable,
-    private readonly settleForClosest: boolean,
-    private readonly soft: Walkable | undefined,
+    private readonly settings: { closest: boolean; soft: Walkable | undefined },
   ) {
     const size = grid.width * grid.height;
     this.width = grid.width;
@@ -80,7 +79,7 @@ class AStar {
   }
 
   private closestOrUnreachable(start: number): PathResult {
-    if (!this.settleForClosest || this.nearest === start) return UNREACHABLE;
+    if (!this.settings.closest || this.nearest === start) return UNREACHABLE;
     return { reachable: true, steps: this.buildPath(start, this.nearest) };
   }
 
@@ -120,13 +119,13 @@ class AStar {
   }
 
   private isFirm(x: number, y: number): boolean {
-    return this.walkable(x, y) && !(this.soft?.(x, y) ?? false);
+    return this.walkable(x, y) && !(this.settings.soft?.(x, y) ?? false);
   }
 
   private relax(from: number, nx: number, ny: number, diagonal: boolean): void {
     const next = this.indexOf(nx, ny);
     if (this.closed[next] === 1) return;
-    const isSoft = this.soft?.(nx, ny) ?? false;
+    const isSoft = this.settings.soft?.(nx, ny) ?? false;
     const newCost =
       this.cost[from] + (diagonal ? DIAGONAL_COST : ONE) + (isSoft ? SOFT_PENALTY : 0);
     if (newCost >= this.cost[next]) return;
@@ -160,5 +159,8 @@ export function findPath(
   if (from.x === to.x && from.y === to.y) return { reachable: true, steps: [] };
   const walkable = walkability(grid, options);
   if (!options.closest && !walkable(to.x, to.y)) return UNREACHABLE;
-  return new AStar(grid, to, walkable, options.closest ?? false, options.soft).run(from);
+  return new AStar(grid, to, walkable, {
+    closest: options.closest ?? false,
+    soft: options.soft,
+  }).run(from);
 }

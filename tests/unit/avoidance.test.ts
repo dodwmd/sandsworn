@@ -203,7 +203,7 @@ describe("Occupancy", () => {
     });
 
     it("leaves shovable friends out of the solid blockers", () => {
-      const { world, mover, other } = pair();
+      const { world, mover } = pair();
       const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
       expect(occupancy.solidBlockers(mover, () => true)(2, 1)).toBe(false);
       expect(occupancy.solidBlockers(mover, () => false)(2, 1)).toBe(true);

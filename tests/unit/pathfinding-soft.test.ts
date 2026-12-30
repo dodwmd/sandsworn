@@ -31,7 +31,7 @@ describe("findPath with soft tiles", () => {
 
   it("does not settle on or beyond a soft tile when the goal is out of reach", () => {
     const grid = new Grid(10, 3);
-    const soft = (x: number, y: number): boolean => x === 4;
+    const soft = (x: number): boolean => x === 4;
     const blocked = (x: number): boolean => x === 7;
     const route = findPath(grid, { x: 0, y: 1 }, { x: 9, y: 1 }, { blocked, soft, closest: true });
     expect(route.steps.at(-1)?.x).toBe(3);
