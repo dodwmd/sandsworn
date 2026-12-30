@@ -14,6 +14,9 @@ function holdHarvesters(world: World, tables: EconomyTables, unitIds: readonly n
 }
 
 export function endHarvestLoops(world: World, tables: EconomyTables, command: UnitCommand): void {
-  for (const id of command.unitIds) world.store.state[id] = HarvestState.Idle;
+  for (const id of command.unitIds) {
+    world.store.state[id] = HarvestState.Idle;
+    world.store.loops[id] = 0;
+  }
   if (command.type === "stop") holdHarvesters(world, tables, command.unitIds);
 }

@@ -1,7 +1,6 @@
 import type { Cdp } from "./cdp.ts";
-import { evaluate, sleep } from "./page.ts";
+import { evaluate } from "./page.ts";
 
-const MOVE_WAIT_MS = 3000;
 const MIN_OWN_PIXELS = 300;
 const MIN_MINIMAP_OWN = 8;
 const MIN_MINIMAP_OUTLINE = 20;
@@ -115,21 +114,22 @@ function minimapProblems(scan: Scan): string[] {
   return problems;
 }
 
-async function markersMoveProblems(page: Cdp, first: Scan): Promise<string[]> {
-  await sleep(MOVE_WAIT_MS);
-  const later = await scanScreen(page);
-  if (later.minimapSignature === first.minimapSignature) {
-    return ["the minimap's own markers did not move while the starting harvesters drove"];
-  }
-  return [];
+export async function minimapSignature(page: Cdp): Promise<number> {
+  return (await scanScreen(page)).minimapSignature;
+}
+
+export function markersMoveProblems(before: number, after: number): string[] {
+  if (before !== after) return [];
+  return ["the minimap's own markers did not move while the harvesters drove to glint"];
+}
+
+export function markersStillProblems(before: number, after: number): string[] {
+  if (before === after) return [];
+  return ["the minimap's own markers moved although no unit was given an order"];
 }
 
 export async function readabilityProblems(page: Cdp): Promise<string[]> {
   const scan = await scanScreen(page);
   if (scan.missing) return ["the battle view has no side column or minimap to scan"];
-  return [
-    ...framingProblems(scan),
-    ...minimapProblems(scan),
-    ...(await markersMoveProblems(page, scan)),
-  ];
+  return [...framingProblems(scan), ...minimapProblems(scan)];
 }

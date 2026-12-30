@@ -18,6 +18,7 @@ export class EntityStore {
   readonly state: Uint8Array;
   readonly timer: Int32Array;
   readonly retries: Uint8Array;
+  readonly loops: Uint8Array;
   readonly refineryGen: Uint16Array;
   readonly failedFirst: Int32Array;
   readonly failedSecond: Int32Array;
@@ -50,6 +51,7 @@ export class EntityStore {
     this.state = new Uint8Array(capacity);
     this.timer = new Int32Array(capacity);
     this.retries = new Uint8Array(capacity);
+    this.loops = new Uint8Array(capacity);
     this.refineryGen = new Uint16Array(capacity);
     this.failedFirst = new Int32Array(capacity);
     this.failedSecond = new Int32Array(capacity);
@@ -74,6 +76,7 @@ export class EntityStore {
       this.state,
       this.timer,
       this.retries,
+      this.loops,
       this.refineryGen,
       this.failedFirst,
       this.failedSecond,

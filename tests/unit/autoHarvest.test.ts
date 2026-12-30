@@ -19,8 +19,8 @@ const level = {
 const PLAYER = 0;
 const ENEMY = 1;
 const HOME = { x: 16, y: 78 };
-const DECOY = { x: 6, y: 76 };
 const ENEMY_HOME = { x: 80, y: 16 };
+const ENEMY_DECOY = { x: 90, y: 18 };
 
 function newSim(): Sim {
   const sim = createSimFromLevel(
@@ -40,45 +40,46 @@ function stepUntilPoll(sim: Sim): void {
   sim.step();
 }
 
-describe("auto-harvest of every seat", () => {
-  it("puts an idle harvester to work at the next poll, not before", () => {
+describe("auto-harvest of the computer player's seat only", () => {
+  it("puts an idle enemy harvester to work at the next poll, not before", () => {
     const sim = newSim();
-    const id = harvesterFor(sim, PLAYER);
+    const id = harvesterFor(sim, ENEMY, ENEMY_HOME);
     sim.step();
     expect(sim.world.store.state[id]).toBe(HarvestState.Idle);
     stepUntilPoll(sim);
     expect(sim.world.store.state[id]).toBe(HarvestState.ToGlint);
   });
 
-  it("searches for glint from the harvester's own tile", () => {
+  it("never starts the player's idle harvester, however long it waits", () => {
+    const sim = newSim();
+    const id = harvesterFor(sim, PLAYER);
+    for (let poll = 0; poll < 5; poll++) stepUntilPoll(sim);
+    expect(sim.world.store.state[id]).toBe(HarvestState.Idle);
+    expect(sim.world.store.order[id]).toBe(Order.Idle);
+  });
+
+  it("searches for glint from the enemy harvester's own tile", () => {
     const sim = newSim();
     sim.world.grid.glints.fill(0);
-    sim.world.grid.setGlint(HOME.x + 2, HOME.y, 100);
-    sim.world.grid.setGlint(DECOY.x, DECOY.y, 100);
-    const id = harvesterFor(sim, PLAYER);
-    stepUntilPoll(sim);
-    const { destX, destY } = sim.world.store;
-    expect([destX[id], destY[id]]).toEqual([HOME.x + 2, HOME.y]);
-  });
-
-  it("puts the AI seat's idle harvester to work by the same rule", () => {
-    const sim = newSim();
+    sim.world.grid.setGlint(ENEMY_HOME.x + 2, ENEMY_HOME.y, 100);
+    sim.world.grid.setGlint(ENEMY_DECOY.x, ENEMY_DECOY.y, 100);
     const id = harvesterFor(sim, ENEMY, ENEMY_HOME);
     stepUntilPoll(sim);
-    expect(sim.world.store.state[id]).toBe(HarvestState.ToGlint);
+    const { destX, destY } = sim.world.store;
+    expect([destX[id], destY[id]]).toEqual([ENEMY_HOME.x + 2, ENEMY_HOME.y]);
   });
 
-  it("does not take over a harvester that has a move order", () => {
+  it("does not take over an enemy harvester that has a move order", () => {
     const sim = newSim();
-    const id = harvesterFor(sim, PLAYER);
+    const id = harvesterFor(sim, ENEMY, ENEMY_HOME);
     sim.world.store.order[id] = Order.Move;
     stepUntilPoll(sim);
     expect(sim.world.store.state[id]).toBe(HarvestState.Idle);
   });
 
-  it("does not start a harvester a lifter carries", () => {
+  it("does not start an enemy harvester a lifter carries", () => {
     const sim = newSim();
-    const id = harvesterFor(sim, PLAYER);
+    const id = harvesterFor(sim, ENEMY, ENEMY_HOME);
     sim.world.store.carriedBy[id] = 0;
     stepUntilPoll(sim);
     expect(sim.world.store.state[id]).toBe(HarvestState.Idle);
@@ -108,17 +109,26 @@ describe("auto-harvest of every seat", () => {
     },
   );
 
-  it.each([
-    ["harvest", { type: "harvest", x: HOME.x, y: HOME.y }],
-    ["returnCargo", { type: "returnCargo" }],
-  ] as const)("a %s order puts a held harvester back to work", (_name, order) => {
+  it("a harvest order puts a held harvester back to work", () => {
     const sim = newSim();
     const [id] = stoppedTogether(sim, "stop");
-    sim.submit({ ...order, unitIds: [id] }, PLAYER);
+    sim.submit({ type: "harvest", unitIds: [id], x: HOME.x, y: HOME.y }, PLAYER);
     sim.step();
     expect(sim.world.store.order[id]).not.toBe(Order.Hold);
     for (let tick = 0; tick < 60; tick++) sim.step();
     expect(sim.world.store.state[id]).not.toBe(HarvestState.Idle);
+  });
+
+  it("a returnCargo order frees a held harvester, which unloads and then idles", () => {
+    const sim = newSim();
+    const [id] = stoppedTogether(sim, "stop");
+    sim.submit({ type: "returnCargo", unitIds: [id] }, PLAYER);
+    sim.step();
+    expect(sim.world.store.order[id]).not.toBe(Order.Hold);
+    expect(sim.world.store.state[id]).toBe(HarvestState.ToRefinery);
+    for (let tick = 0; tick < 200; tick++) sim.step();
+    expect(sim.world.store.state[id]).toBe(HarvestState.Idle);
+    expect(sim.world.store.order[id]).toBe(Order.Idle);
   });
 
   it.each([
@@ -152,12 +162,14 @@ describe("auto-harvest of every seat", () => {
     expect(sim.world.store.state[theirs]).not.toBe(HarvestState.Idle);
   });
 
-  it("starts a harvester built after another was stopped", () => {
+  it("starts an enemy harvester built after another was stopped, and not a player's", () => {
     const sim = newSim();
     sim.submit({ type: "stop", unitIds: [harvesterFor(sim, PLAYER)] }, PLAYER);
-    const fresh = harvesterFor(sim, PLAYER, { x: HOME.x, y: HOME.y + 4 });
+    const mine = harvesterFor(sim, PLAYER, { x: HOME.x, y: HOME.y + 4 });
+    const theirs = harvesterFor(sim, ENEMY, ENEMY_HOME);
     stepUntilPoll(sim);
-    expect(sim.world.store.state[fresh]).toBe(HarvestState.ToGlint);
+    expect(sim.world.store.state[mine]).toBe(HarvestState.Idle);
+    expect(sim.world.store.state[theirs]).toBe(HarvestState.ToGlint);
   });
 
   it("hashes the order of a held harvester", () => {
