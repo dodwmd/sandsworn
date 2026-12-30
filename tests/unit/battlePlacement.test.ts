@@ -162,7 +162,7 @@ describe("placing a finished structure through the battle host", () => {
   it("lets Escape close the help overlay first and cancels placement on the next press", () => {
     chooseReadyPower();
     mouse(canvas, "mousemove", overCell(ON_SLAB));
-    typeKey("h");
+    typeKey("?");
     typeKey("Escape", "Escape");
     step();
     expect(ghostCount("ghost-valid")).toBe(1);
