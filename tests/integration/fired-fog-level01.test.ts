@@ -76,14 +76,25 @@ describe("unitFired through buildSnapshot on level-01", () => {
 
   it("gives the seat that sees only the impact no shooter id or position", () => {
     for (const event of delivered.human) {
-      expect(Object.keys(event).sort()).toEqual(["owner", "targetX", "targetY", "type"]);
+      expect(Object.keys(event).sort((a, b) => a.localeCompare(b))).toEqual([
+        "owner",
+        "targetX",
+        "targetY",
+        "type",
+      ]);
       expect(event.owner).toBe(ENEMY);
     }
   });
 
   it("gives the artillery's seat only the muzzle when the target is out of its sight", () => {
     for (const event of delivered.enemy) {
-      expect(Object.keys(event).sort()).toEqual(["id", "owner", "type", "x", "y"]);
+      expect(Object.keys(event).sort((a, b) => a.localeCompare(b))).toEqual([
+        "id",
+        "owner",
+        "type",
+        "x",
+        "y",
+      ]);
       expect(event.owner).toBe(ENEMY);
     }
   });
