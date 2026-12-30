@@ -49,17 +49,16 @@ describe("returnCargo", () => {
     runTicks(sim, Math.ceil(carried / UNLOAD_RATE) + 1);
     expect(cargoOf(sim, harvester)).toBe(0);
     expect(suppliesOf(sim)).toBe(before + carried * CREDITS_PER_UNIT);
-    expect(stateOf(sim, harvester)).toBe(HarvestState.ToGlint);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
   });
 
-  it("docks an empty harvester and resumes under the normal rules", () => {
+  it("docks an empty harvester and leaves it idle", () => {
     const { sim, harvester } = scene();
     sim.submit(returnCargo([harvester]), 0);
     sim.step();
     expect(stateOf(sim, harvester)).toBe(HarvestState.ToRefinery);
     runTicks(sim, 60);
-    expect(stateOf(sim, harvester)).not.toBe(HarvestState.ToRefinery);
-    expect(stateOf(sim, harvester)).not.toBe(HarvestState.Idle);
+    expect(stateOf(sim, harvester)).toBe(HarvestState.Idle);
   });
 
   it("leaves a harvester that is already unloading to finish", () => {

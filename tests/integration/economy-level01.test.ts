@@ -165,7 +165,7 @@ describe("returnCargo on the shipped level-01 geometry", () => {
     expect(credited).toBe(carried.reduce((sum, cargo) => sum + cargo, 0) * CREDITS_PER_UNIT);
   });
 
-  it("sends each harvester back to mining and replays to the same hash", () => {
+  it("leaves each harvester idle once it has unloaded and replays to the same hash", () => {
     const run = (): Scene => {
       const { setup } = loadedScene();
       unloadAfterReturn(setup);
@@ -174,7 +174,9 @@ describe("returnCargo on the shipped level-01 geometry", () => {
     };
     const { sim, ids } = run();
     const { store } = sim.world;
-    expect(ids.every((id) => store.cargo[id] > 0)).toBe(true);
+    expect(ids.every((id) => store.cargo[id] === 0)).toBe(true);
+    expect(ids.map((id) => store.state[id])).toEqual(ids.map(() => HarvestState.Idle));
+    expect(ids.map((id) => store.order[id])).toEqual(ids.map(() => Order.Idle));
     expect(hashWorld(run().sim.world)).toBe(hashWorld(sim.world));
   });
 });
