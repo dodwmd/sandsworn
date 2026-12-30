@@ -1,5 +1,6 @@
 import type { Cdp } from "./cdp.ts";
 import { saveScreenshot } from "./failureShot.ts";
+import { pressPlaceReadyKey, readyCueProblems } from "./readyCue.ts";
 
 const POLL_MS = 250;
 const BUILD_WAIT_MS = 60000;
@@ -108,8 +109,8 @@ export async function placementProblems(page: Cdp): Promise<string[]> {
   }
   await pressPowerButton(page);
   if (!(await waitForReady(page))) return ["the queued Power Plant never became ready to place"];
-  await pressPowerButton(page);
-  return (await placeSomewhereOnTheSlab(page))
-    ? []
-    : ["no click on the slab placed the Power Plant from its ghost"];
+  const cue = await readyCueProblems(page);
+  await pressPlaceReadyKey(page);
+  const placed = await placeSomewhereOnTheSlab(page);
+  return placed ? cue : [...cue, "no click on the slab placed the Power Plant from its ghost"];
 }
