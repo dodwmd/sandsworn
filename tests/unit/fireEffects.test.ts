@@ -1,4 +1,4 @@
-import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
@@ -226,6 +226,24 @@ describe("fire effects", () => {
     const { scene } = drawn({ own: true, from: { x: 3, y: 3 }, to: { x: 3, y: 3 } });
     const matrix = mesh(scene, "tracers-own").thinInstanceGetWorldMatrices()[0].m;
     expect(Array.from(matrix).every(Number.isFinite)).toBe(true);
+  });
+
+  it("does no work while nothing is showing and resumes on the next shot", () => {
+    const scene = newScene();
+    const effects = createFireEffects(scene);
+    const uploads = vi.spyOn(Mesh.prototype, "thinInstanceBufferUpdated");
+    effects.step(0.01);
+    expect(uploads).not.toHaveBeenCalled();
+    effects.fire(SHOT);
+    effects.step(0.01);
+    expect(uploads).toHaveBeenCalledTimes(3);
+    for (let frame = 0; frame < 20; frame++) effects.step(MAX_STEP_SECONDS);
+    uploads.mockClear();
+    effects.step(0.01);
+    expect(uploads).not.toHaveBeenCalled();
+    effects.fire(SHOT);
+    effects.step(0);
+    expect(counts(scene)).toEqual([1, 0, 1]);
   });
 
   it("removes its meshes on dispose", () => {

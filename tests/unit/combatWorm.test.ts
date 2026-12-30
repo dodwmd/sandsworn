@@ -71,10 +71,18 @@ describe("combat against a sandwyrm", () => {
 
   it("reports each shot with both centres in tiles", () => {
     const rig = combatRig();
-    const tank = rig.spawn("medium-tank", 0, 4, 4);
-    rig.spawn("sandwyrm", -1, 7, 4);
+    const tank = rig.spawn("medium-tank", 0, 4, 6);
+    rig.spawn("sandwyrm", -1, 6, 3);
     expect(eventsOf(rig.run(1), "unitFired")).toEqual([
-      { type: "unitFired", id: tank, owner: 0, x: 4.5, y: 4.5, targetX: 7.5, targetY: 4.5 },
+      { type: "unitFired", id: tank, owner: 0, x: 4.5, y: 6.5, targetX: 6.5, targetY: 3.5 },
     ]);
+  });
+
+  it("lets the second seat hit a wyrm too", () => {
+    const rig = combatRig();
+    rig.spawn("medium-tank", 1, 4, 4);
+    const wyrm = rig.spawn("sandwyrm", -1, 7, 4);
+    rig.run(1);
+    expect(rig.hp(wyrm)).toBe(WYRM_HP - TANK_HIT);
   });
 });
