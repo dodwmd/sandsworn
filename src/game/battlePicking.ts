@@ -2,7 +2,7 @@ import { shapeCentre } from "../render/entityShape";
 import { clickSelect, type Cell, type ScreenPoint } from "../render/picking";
 import type { GroundProjector } from "../render/scenePicking";
 import { EntityKind } from "../sim/defs";
-import { GLINT_CODE } from "../sim/terrain";
+import { GLINT_CODE } from "../shared/terrainCodes";
 import type { PixelPoint } from "../ui/canvasPointer";
 import { selectedUnitFromDef, type ClickTarget, type SelectedUnit } from "../ui/commands";
 import type { LevelTerrain } from "./levelTerrain";

@@ -1,13 +1,12 @@
 import { VISIBLE } from "../shared/fogState";
+import { UNKNOWN_GLINT } from "../shared/terrainCodes";
 import type { Grid } from "../sim/terrain";
-
-const UNKNOWN = -1;
 
 export class GlintMemory {
   private known: Int32Array | undefined;
 
   changes(grid: Grid, vis: Uint8Array): Int32Array<ArrayBuffer> {
-    const known = (this.known ??= new Int32Array(grid.glints.length).fill(UNKNOWN));
+    const known = (this.known ??= new Int32Array(grid.glints.length).fill(UNKNOWN_GLINT));
     const seesAll = vis.length === 0;
     const changed: number[] = [];
     for (let tile = 0; tile < known.length; tile++) {

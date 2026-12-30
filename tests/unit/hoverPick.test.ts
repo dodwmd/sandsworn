@@ -41,9 +41,11 @@ describe("entityUnderRay", () => {
   });
 
   it("picks the nearest of two things on one ray", () => {
-    const rows = [structure(9, 10, 12), unit(4, 11.5, 9.5)];
+    const nearer = unit(4, 11.5, 9.5);
+    const farther = structure(9, 10, 12);
     const ray = { origin: { x: 11.5, y: 0.5, z: 0 }, direction: { x: 0, y: 0, z: 1 } };
-    expect(entityUnderRay(view(rows), ray)).toBe(4);
+    expect(entityUnderRay(view([farther, nearer]), ray)).toBe(4);
+    expect(entityUnderRay(view([nearer, farther]), ray)).toBe(4);
   });
 
   it("returns nothing for an empty snapshot", () => {

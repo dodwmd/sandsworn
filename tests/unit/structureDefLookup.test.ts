@@ -29,4 +29,12 @@ describe("createStructureDefLookup", () => {
     expect(lookup(-1, EntityKind.structure)).toBeUndefined();
     expect(lookup(100000, EntityKind.structure)).toBeUndefined();
   });
+
+  it("never wraps a negative index round to the last def", () => {
+    const structuresOnly = createStructureDefLookup({
+      structures: data.structures,
+      units: new Map(),
+    });
+    expect(structuresOnly(-1, EntityKind.structure)).toBeUndefined();
+  });
 });

@@ -1,12 +1,10 @@
 import type { LevelDef } from "../data/schema";
 import { seedGlintFields } from "../sim/glintSeeding";
-import { GLINT_CODE } from "../sim/terrain";
+import { GLINT_CODE, SAND_CODE, UNKNOWN_GLINT } from "../shared/terrainCodes";
 import type { Dispose } from "../ui/dom";
 import { levelGrid, type LevelTerrain } from "./levelTerrain";
 import type { SnapshotSource } from "./snapshotFeed";
 
-export const UNKNOWN_GLINT = -1;
-const SAND_CODE = 0;
 const PAIR = 2;
 
 export interface GlintLedger {

@@ -1,9 +1,9 @@
 import type { FactionDef, StructureDef, UnitDef } from "../data/schema";
 import { EXPLORED, HIDDEN } from "../shared/fogState";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
-import { GLINT_CODE } from "../sim/terrain";
+import { GLINT_CODE, ROCK_CODE, UNKNOWN_GLINT } from "../shared/terrainCodes";
 import { panelLines } from "../ui/selectionPanel";
-import { glintAt, UNKNOWN_GLINT, type GlintLedger } from "./glintLedger";
+import { glintAt, type GlintLedger } from "./glintLedger";
 import type { LevelTerrain } from "./levelTerrain";
 import { ownerFromWire, type SnapshotMessage } from "./protocol";
 import { unitPanel } from "./selectionView";
@@ -24,8 +24,6 @@ export type TipLines = readonly string[];
 export type HoverTarget =
   | { readonly kind: "entity"; readonly id: number }
   | { readonly kind: "cell"; readonly x: number; readonly y: number };
-
-const ROCK_CODE = 1;
 
 function terrainName(level: LevelTerrain, index: number): string {
   if (level.slab[index] === 1) return "Slab";

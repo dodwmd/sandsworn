@@ -1,7 +1,8 @@
+import { GLINT_CODE, ROCK_CODE, SAND_CODE } from "../shared/terrainCodes";
+
 export type Terrain = "sand" | "rock" | "glint";
 const NAMES: Terrain[] = ["sand", "rock", "glint"];
-const CODE: Record<Terrain, number> = { sand: 0, rock: 1, glint: 2 };
-export const GLINT_CODE = CODE.glint;
+const CODE: Record<Terrain, number> = { sand: SAND_CODE, rock: ROCK_CODE, glint: GLINT_CODE };
 
 export class Grid {
   readonly terrains: Uint8Array;

@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
+import type { HudRects } from "../../src/game/hudRects";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mountHoverTip, type HoverTip, type HoverTipDeps } from "../../src/game/hoverTip";
 import type { TipSources } from "../../src/game/tipContent";
 import type { HoverTarget } from "../../src/game/tipContent";
 import { mouse, sizedElement } from "../ui/support/pointerFixture";
 
+const noHud: HudRects = { boxes: () => [], contains: () => false, dispose: () => undefined };
 const AT: [number, number] = [100, 80];
 
 interface Setup {
@@ -29,7 +31,7 @@ function setup(overrides: Partial<HoverTipDeps> = {}): Setup {
     describe: () => state.lines,
     targetAt,
     suppressed: () => false,
-    coveredAt: () => false,
+    hud: noHud,
     ...overrides,
   };
   const tip = mountHoverTip(deps);
@@ -75,7 +77,8 @@ describe("mountHoverTip", () => {
 
   it("hides over the HUD", () => {
     let covered = false;
-    const { canvas, tip, node } = setup({ coveredAt: () => covered });
+    const hud = { ...noHud, contains: () => covered };
+    const { canvas, tip, node } = setup({ hud });
     mouse(canvas, "mousemove", AT);
     tip.step();
     covered = true;

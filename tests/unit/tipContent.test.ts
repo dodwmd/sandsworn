@@ -36,6 +36,7 @@ const WYRM = defIndexOf(data, "sandwyrm");
 const REFINERY = defIndexOf(data, "refinery");
 const POWER = defIndexOf(data, "power");
 const BARRACKS = defIndexOf(data, "barracks");
+const YARD = defIndexOf(data, "yard");
 const FULL = new Int32Array(WIDTH * HEIGHT).fill(100);
 
 function level(): LevelTerrain {
@@ -134,6 +135,13 @@ describe("terrain", () => {
     expect(tipFor(ground(1, 1), sources())).toEqual(["Slab"]);
   });
 
+  it("names a slab laid over glint as a slab", () => {
+    const base = sources();
+    const slab = Uint8Array.of(0, 0, 1, 0, 0, 0, 0, 0, 0, 0);
+    const source = { ...base, level: { ...base.level, slab } };
+    expect(tipFor(ground(2, 0), source)).toEqual(["Slab"]);
+  });
+
   it("still names terrain when the sim sends no fog grid at all", () => {
     const source = { ...sources(), snapshot: { ...sources().snapshot, vis: new Uint8Array(0) } };
     expect(tipFor(ground(0, 0), source)).toEqual(["Sand"]);
@@ -142,6 +150,13 @@ describe("terrain", () => {
   it("shows nothing for a cell outside the map", () => {
     expect(tipFor(ground(WIDTH, 0), sources())).toBeUndefined();
     expect(tipFor(ground(0, -1), sources())).toBeUndefined();
+  });
+});
+
+describe("units without a faction", () => {
+  it("still names the unit", () => {
+    const source = { ...sources({ rows: [unit(TANK, OWN)] }), factionOf: () => undefined };
+    expect(tipFor(entity(7), source)).toEqual(["Medium Tank"]);
   });
 });
 
@@ -189,6 +204,11 @@ describe("units", () => {
 });
 
 describe("structures", () => {
+  it("lists no power line for a structure that neither makes nor uses power", () => {
+    const lines = tipFor(entity(9), sources({ rows: [structure(YARD, OWN)] }));
+    expect(lines?.some((line) => line.startsWith("Power"))).toBe(false);
+  });
+
   it("gives an own refinery its name, side, health and power", () => {
     const lines = tipFor(entity(9), sources({ rows: [structure(REFINERY, OWN, { hp: 600 })] }));
     expect(lines).toEqual([

@@ -23,7 +23,7 @@ export function createTerrainMesh(scene: Scene, geometry: TerrainGeometry): Mesh
   return mesh;
 }
 
-export function updateSlabs(
+export function updateGround(
   mesh: Mesh,
   terrain: Uint8Array,
   slab: Uint8Array,

@@ -33,7 +33,7 @@ import type { FrameView } from "./interp";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { GlintLedger } from "./glintLedger";
 import type { LevelTerrain } from "./levelTerrain";
-import { HUD_COVER_SELECTORS } from "./hudCover";
+import { mountHudRects, type HudBox, type HudRects } from "./hudRects";
 import { createLastBuilt, type LastBuilt } from "./lastBuilt";
 import { mountSelectionFeedback, type SelectionFeedback } from "./selectionFeedback";
 import { hoverTargetAt } from "./hoverTarget";
@@ -130,21 +130,18 @@ function mountIdleHarvesterKey(deps: ControlsDeps): Dispose {
   });
 }
 
-function visibleArea(deps: ControlsDeps): Viewport {
+function visibleArea(deps: ControlsDeps, hud: HudRects): Viewport {
   const canvas = deps.canvas.getBoundingClientRect();
-  const covering = HUD_COVER_SELECTORS.flatMap((selector) => [
-    ...deps.root.querySelectorAll(selector),
-  ]);
   return {
     left: 0,
     top: 0,
     right: canvas.width,
     bottom: canvas.height,
-    covered: covering.map((element) => boundsOf(element.getBoundingClientRect(), canvas)),
+    covered: hud.boxes().map((box) => boundsOf(box, canvas)),
   };
 }
 
-function boundsOf(box: DOMRect, origin: DOMRect): ScreenBounds {
+function boundsOf(box: HudBox, origin: DOMRect): ScreenBounds {
   return {
     left: box.left - origin.left,
     top: box.top - origin.top,
@@ -153,11 +150,15 @@ function boundsOf(box: DOMRect, origin: DOMRect): ScreenBounds {
   };
 }
 
-export function selectionAids(deps: ControlsDeps, lastBuilt: LastBuilt): SelectionAids {
+export function selectionAids(
+  deps: ControlsDeps,
+  lastBuilt: LastBuilt,
+  hud: HudRects,
+): SelectionAids {
   return {
     sameType(id) {
       const view = viewOf(deps);
-      return view ? sameTypeOnScreen(view, id, visibleArea(deps), LOCAL_PLAYER) : [];
+      return view ? sameTypeOnScreen(view, id, visibleArea(deps, hud), LOCAL_PLAYER) : [];
     },
     lastBuilt: () => lastBuilt.latest(),
     focus(ids) {
@@ -172,10 +173,11 @@ interface InputParts {
   readonly placement: { readonly control: PlacementControl };
   readonly lastBuilt: LastBuilt;
   readonly feedback: SelectionFeedback;
+  readonly hud: HudRects;
 }
 
 function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
-  const { placement, lastBuilt, feedback } = parts;
+  const { placement, lastBuilt, feedback, hud } = parts;
   return bindBattleInput({
     player: LOCAL_PLAYER,
     canvas: deps.canvas,
@@ -195,7 +197,7 @@ function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
     placement: placement.control,
     overlayOpen: () => helpIsOpen(deps.root),
     cursor: createSceneCursor(deps.game.scene, deps.canvas),
-    aids: selectionAids(deps, lastBuilt),
+    aids: selectionAids(deps, lastBuilt, hud),
     selection: deps.selection,
     onOrder: (command) => {
       feedback.ordered(command);
@@ -226,13 +228,15 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const placement = mountPlacement(deps);
   const lastBuilt = createLastBuilt();
   const feedback = mountSelectionFeedback({ ...deps, scene: deps.game.scene });
-  const input = bindInput(deps, { placement, lastBuilt, feedback });
+  const hud = mountHudRects(deps.root);
+  const input = bindInput(deps, { placement, lastBuilt, feedback, hud });
   const stopIdleKey = mountIdleHarvesterKey(deps);
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   const stopWatch = watchOwnUnits(deps, lastBuilt, input);
   const tip = mountTip({
     ...deps.tip,
     ...deps,
+    hud,
     targetAt: (pixel) =>
       hoverTargetAt({ scene: deps.game.scene, level: deps.level, view: () => viewOf(deps) }, pixel),
     overlayOpen: () => helpIsOpen(deps.root),
@@ -249,6 +253,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
     dispose() {
       stopWatch();
       tip.dispose();
+      hud.dispose();
       stopHelp();
       stopIdleKey();
       input.dispose();

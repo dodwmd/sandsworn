@@ -4,7 +4,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { createRenderScene } from "../../src/render/renderScene";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { buildTerrainGeometry, SLAB_COLOR, TERRAIN_COLORS } from "../../src/render/terrainData";
-import { createTerrainMesh, updateSlabs } from "../../src/render/terrain";
+import { createTerrainMesh, updateGround } from "../../src/render/terrain";
 
 const FLOATS_PER_TILE_COLOR = 16;
 const engines: NullEngine[] = [];
@@ -35,12 +35,12 @@ describe("terrain mesh", () => {
     for (let i = 1; i < normals.length; i += 3) expect(normals[i]).toBeCloseTo(1);
   });
 
-  it("refreshes colours in place on updateSlabs", () => {
+  it("refreshes colours in place on updateGround", () => {
     const scene = makeScene();
     const mesh = createTerrainMesh(scene, buildTerrainGeometry(3, 2, terrain, new Uint8Array(6)));
     const bufferBefore = mesh.getVertexBuffer(VertexBuffer.ColorKind);
     const positionsBefore = mesh.getVerticesData(VertexBuffer.PositionKind);
-    updateSlabs(mesh, terrain, new Uint8Array([0, 0, 0, 0, 1, 0]));
+    updateGround(mesh, terrain, new Uint8Array([0, 0, 0, 0, 1, 0]));
     const colors = mesh.getVerticesData(VertexBuffer.ColorKind) ?? [];
     const start = 4 * FLOATS_PER_TILE_COLOR;
     expect(Array.from(colors.slice(start, start + 4))).toEqual(Array.from(SLAB_COLOR));
@@ -56,7 +56,7 @@ describe("terrain mesh", () => {
     );
     mesh.removeVerticesData(VertexBuffer.ColorKind);
     expect(() => {
-      updateSlabs(mesh, terrain, new Uint8Array(6));
+      updateGround(mesh, terrain, new Uint8Array(6));
     }).toThrow("no colour buffer");
   });
 
@@ -69,13 +69,13 @@ describe("terrain mesh", () => {
     const firstColor = (): number[] =>
       Array.from((mesh.getVerticesData(VertexBuffer.ColorKind) ?? []).slice(0, 4));
     const full = firstColor();
-    updateSlabs(mesh, glint, new Uint8Array(6), {
+    updateGround(mesh, glint, new Uint8Array(6), {
       amounts: Int32Array.of(5, 0, 0, 0, 0, 0),
       full: new Int32Array(6).fill(10),
     });
     const half = firstColor();
     expect(half).not.toEqual(full);
-    updateSlabs(mesh, glint, new Uint8Array(6), {
+    updateGround(mesh, glint, new Uint8Array(6), {
       amounts: new Int32Array(6),
       full: new Int32Array(6).fill(10),
     });
@@ -88,10 +88,10 @@ describe("terrain mesh", () => {
       buildTerrainGeometry(3, 2, terrain, new Uint8Array(6)),
     );
     expect(() => {
-      updateSlabs(mesh, new Uint8Array(5), new Uint8Array(5));
+      updateGround(mesh, new Uint8Array(5), new Uint8Array(5));
     }).toThrow(RangeError);
     expect(() => {
-      updateSlabs(mesh, new Uint8Array(7), new Uint8Array(7));
+      updateGround(mesh, new Uint8Array(7), new Uint8Array(7));
     }).toThrow(RangeError);
   });
 });

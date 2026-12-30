@@ -1,62 +1,34 @@
 import { readFileSync } from "node:fs";
 import type { Cdp } from "./cdp.ts";
-import { commandAfter, recordWire, sentCommands, type Command } from "./commandWire.ts";
-import { colourAt, minimapColourAt, near } from "./glintPixels.ts";
+import { miningProblems } from "./glintMining.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
 import { click, drag, scan, type Point } from "./screenScan.ts";
+import { colourAt, near } from "./glintPixels.ts";
+import { amountOf, GLINT_RGB, hover, readTip, rect, SETTLE_MS } from "./tipProbe.ts";
 
 const LEVEL = "src/data/levels/level-01.json";
-const GLINT_RGB = [223, 128, 32];
-const SAND_RGB = [217, 186, 124];
-const MINIMAP_GLINT_RGB = [232, 120, 40];
-const MINIMAP_SAND_RGB = [214, 183, 118];
 const FOG_RGB = [0, 0, 0];
-const MINING_SPEED = 4;
-const SETTLE_MS = 500;
-const HOVER_MS = 250;
-const ORDER_WAIT_MS = 3000;
 const REVEAL_WAIT_MS = 20000;
-const MINING_WAIT_MS = 60000;
-const LEAVE_WAIT_MS = 8000;
 const SHIFT = 8;
 const BOX_HALF = { x: 330, y: 200 };
 const DRAG_STEP = 40;
+const DRAG_SETTLE_MS = 250;
+const QUICK_HOVER_MS = 100;
 const FAR_CORNER = { x: 40, y: 40 };
-const TIP_AMOUNT = /^Glint: (\d+)$/;
+const SIZES = [
+  { width: 1280, height: 720 },
+  { width: 1920, height: 1080 },
+];
+const PROBE_STEP_PX = 36;
+const SIDE_GAPS_PX = [6, 40, 80, 120];
+const MAP_GAPS_PX = [6, 30];
+const MIN_TIPS_BESIDE_HUD = 8;
+const HUD_SELECTORS = ["#ui .ui-side", "#ui .ui-minimap", "#ui .ui-help-toggle", "#ui .ui-speed"];
 
 interface Level {
   playerStart: Point;
   glintFields: Point[];
   map: { width: number; height: number };
-}
-
-const READ_TIP = `(() => {
-  const tip = document.querySelector('#ui [role="tooltip"]');
-  return tip && !tip.hidden ? tip.textContent : null;
-})()`;
-
-const rectOf = (selector: string): string => `(() => {
-  const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
-  return [r.left, r.top, r.width, r.height];
-})()`;
-
-async function rect(page: Cdp, selector: string): Promise<number[]> {
-  return ((await evaluate(page, rectOf(selector))) as number[] | undefined) ?? [0, 0, 0, 0];
-}
-
-async function readTip(page: Cdp): Promise<string | null> {
-  return ((await evaluate(page, READ_TIP)) as string | null | undefined) ?? null;
-}
-
-async function hover(page: Cdp, at: Point): Promise<string | null> {
-  await page.send("Input.dispatchMouseEvent", {
-    type: "mouseMoved",
-    ...at,
-    button: "none",
-    buttons: 0,
-  });
-  await sleep(HOVER_MS);
-  return readTip(page);
 }
 
 async function centreCameraOn(page: Cdp, cell: Point, map: Level["map"]): Promise<void> {
@@ -99,80 +71,23 @@ async function selectEveryOwnUnit(page: Cdp, level: Level, centre: Point): Promi
   await addToSelection(page, from, to);
 }
 
-async function untilGlintShows(page: Cdp, centre: Point): Promise<Point | undefined> {
-  await click(page, centre, "right");
-  for (let waited = 0; waited < REVEAL_WAIT_MS; waited += SETTLE_MS) {
-    const { spots } = await scan(page, GLINT_RGB);
-    if (spots.length > 0) return spots[0];
-    await sleep(SETTLE_MS);
+async function fullGlintSpot(page: Cdp): Promise<Point | undefined> {
+  const { spots } = await scan(page, GLINT_RGB);
+  for (const spot of spots) {
+    const shown = amountOf(await hover(page, spot)) ?? 0;
+    if (shown > 0 && near(await colourAt(page, spot), GLINT_RGB)) return spot;
   }
   return undefined;
 }
 
-function amountOf(tip: string | null): number | undefined {
-  const amount = TIP_AMOUNT.exec(tip ?? "")?.[1];
-  return amount === undefined ? undefined : Number(amount);
-}
-
-async function untilTileEmpties(page: Cdp, spot: Point, first: number): Promise<number[]> {
-  const seen = [first];
-  for (let waited = 0; waited < MINING_WAIT_MS; waited += HOVER_MS) {
-    const tip = await hover(page, spot);
-    const amount = amountOf(tip);
-    if (amount !== undefined && amount !== seen.at(-1)) seen.push(amount);
-    if (tip === "Sand") return [...seen, 0];
-  }
-  return seen;
-}
-
-async function orderedHarvest(page: Cdp, spot: Point): Promise<Command | undefined> {
-  await recordWire(page);
-  const seen = (await sentCommands(page)).length;
-  await click(page, spot, "right");
-  return commandAfter(page, seen, "harvest", ORDER_WAIT_MS);
-}
-
-async function untilDrawnAsSand(page: Cdp, spot: Point): Promise<boolean> {
-  for (let waited = 0; waited < LEAVE_WAIT_MS; waited += SETTLE_MS) {
-    if (near(await colourAt(page, spot), SAND_RGB)) return true;
+async function untilGlintShows(page: Cdp, centre: Point): Promise<Point | undefined> {
+  await click(page, centre, "right");
+  for (let waited = 0; waited < REVEAL_WAIT_MS; waited += SETTLE_MS) {
+    const spot = await fullGlintSpot(page);
+    if (spot) return spot;
     await sleep(SETTLE_MS);
   }
-  return false;
-}
-
-async function untilMinimapShows(page: Cdp, cell: Point, rgb: number[]): Promise<boolean> {
-  for (let waited = 0; waited < LEAVE_WAIT_MS; waited += SETTLE_MS) {
-    if (near(await minimapColourAt(page, cell), rgb)) return true;
-    await sleep(SETTLE_MS);
-  }
-  return false;
-}
-
-async function emptiedProblems(page: Cdp, spot: Point, cell: Point): Promise<string[]> {
-  const problems: string[] = [];
-  if (!(await untilDrawnAsSand(page, spot)))
-    problems.push("a mined-out glint tile was not drawn as sand");
-  if (!(await untilMinimapShows(page, cell, MINIMAP_SAND_RGB)))
-    problems.push("the minimap still showed the mined-out glint tile");
-  return problems;
-}
-
-async function miningProblems(page: Cdp, spot: Point): Promise<string[]> {
-  const first = amountOf(await hover(page, spot));
-  if (first === undefined || first <= 0) return ["the tip over glint did not read 'Glint: N'"];
-  if (!near(await colourAt(page, spot), GLINT_RGB))
-    return ["a full glint tile was not drawn in the glint colour"];
-  const order = await orderedHarvest(page, spot);
-  if (order?.x === undefined || order.y === undefined)
-    return ["a right click on glint sent no harvest order"];
-  const cell = { x: order.x, y: order.y };
-  if (!(await untilMinimapShows(page, cell, MINIMAP_GLINT_RGB)))
-    return ["the minimap did not show the glint tile that was about to be mined"];
-  await sendControl(page, { type: "control", action: "speed", value: MINING_SPEED });
-  const seen = await untilTileEmpties(page, spot, first);
-  if (seen.length < 2) return ["the glint amount under the pointer never changed while mined"];
-  if (seen.at(-1) !== 0) return ["the mined tile never became sand"];
-  return emptiedProblems(page, spot, cell);
+  return undefined;
 }
 
 async function dragFrom(page: Cdp, at: Point): Promise<void> {
@@ -184,7 +99,7 @@ async function dragFrom(page: Cdp, at: Point): Promise<void> {
     y: at.y + DRAG_STEP,
     ...held,
   });
-  await sleep(HOVER_MS);
+  await sleep(DRAG_SETTLE_MS);
 }
 
 async function hiddenProblems(page: Cdp, centre: Point): Promise<string[]> {
@@ -201,15 +116,89 @@ async function hiddenProblems(page: Cdp, centre: Point): Promise<string[]> {
   return problems;
 }
 
-export async function glintTipProblems(page: Cdp): Promise<string[]> {
-  const level = JSON.parse(readFileSync(LEVEL, "utf8")) as Level;
+const HUD_BOXES = `(() => {
+  const boxes = ${JSON.stringify(HUD_SELECTORS)}.map((s) => document.querySelector(s))
+    .filter(Boolean).map((n) => n.getBoundingClientRect());
+  const tip = document.querySelector('#ui [role="tooltip"]');
+  const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  const shown = tip && !tip.hidden ? tip.getBoundingClientRect() : null;
+  return shown ? boxes.some((b) => hit(shown, b)) : null;
+})()`;
+
+async function probeBesideHud(page: Cdp, at: Point): Promise<boolean | null> {
+  await hover(page, at, QUICK_HOVER_MS);
+  return (await evaluate(page, HUD_BOXES)) as boolean | null;
+}
+
+async function beside(page: Cdp): Promise<Point[]> {
+  const [sideLeft] = await rect(page, "#ui .ui-side");
+  const [mapLeft, mapTop, mapWidth] = await rect(page, "#ui .ui-minimap");
+  const screenHeight = (await evaluate(page, "innerHeight")) as number;
+  const points: Point[] = [];
+  for (const gap of SIDE_GAPS_PX)
+    for (let y = PROBE_STEP_PX; y < screenHeight - PROBE_STEP_PX; y += PROBE_STEP_PX)
+      points.push({ x: sideLeft - gap, y });
+  for (const gap of MAP_GAPS_PX)
+    for (let x = mapLeft; x < mapLeft + mapWidth + PROBE_STEP_PX; x += PROBE_STEP_PX)
+      points.push({ x, y: mapTop - gap });
+  return points;
+}
+
+async function clearOfHudProblems(page: Cdp, label: string): Promise<string[]> {
+  let shown = 0;
+  for (const at of await beside(page)) {
+    const overlaps = await probeBesideHud(page, at);
+    if (overlaps === null) continue;
+    shown += 1;
+    if (overlaps)
+      return [`${label}: the tip was drawn over a HUD element near ${JSON.stringify(at)}`];
+  }
+  return shown < MIN_TIPS_BESIDE_HUD
+    ? [`${label}: only ${String(shown)} tips showed beside the HUD, too few to check`]
+    : [];
+}
+
+async function sizedProblems(page: Cdp): Promise<string[]> {
+  const problems: string[] = [];
+  for (const { width, height } of SIZES) {
+    await page.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await sleep(SETTLE_MS);
+    problems.push(...(await clearOfHudProblems(page, `${String(width)}x${String(height)}`)));
+  }
+  await page.send("Emulation.clearDeviceMetricsOverride", {});
+  await sleep(SETTLE_MS);
+  return problems;
+}
+
+async function restoreBattle(page: Cdp): Promise<void> {
+  await sendControl(page, { type: "control", action: "speed", value: 1 });
+  await sendControl(page, { type: "control", action: "resume" });
+  await click(page, FAR_CORNER, "left");
+}
+
+async function probeLevel(page: Cdp, level: Level): Promise<string[]> {
   const [width, height] = (await evaluate(page, `[innerWidth, innerHeight]`)) as number[];
   const centre = { x: width * 0.4, y: height * 0.45 };
-  await sendControl(page, { type: "control", action: "resume" });
   await selectEveryOwnUnit(page, level, centre);
   const spot = await untilGlintShows(page, centre);
-  const problems = spot ? await miningProblems(page, spot) : ["no glint came into sight to hover"];
+  if (!spot) return ["no glint came into sight to hover"];
+  const problems = await miningProblems(page, spot, level.map);
   problems.push(...(await hiddenProblems(page, centre)));
-  await sendControl(page, { type: "control", action: "speed", value: 1 });
+  problems.push(...(await sizedProblems(page)));
   return problems;
+}
+
+export async function glintTipProblems(page: Cdp): Promise<string[]> {
+  const level = JSON.parse(readFileSync(LEVEL, "utf8")) as Level;
+  await sendControl(page, { type: "control", action: "resume" });
+  try {
+    return await probeLevel(page, level);
+  } finally {
+    await restoreBattle(page);
+  }
 }

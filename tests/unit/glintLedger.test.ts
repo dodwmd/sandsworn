@@ -6,8 +6,8 @@ import {
   glintAt,
   type GlintLedger,
   mountGlintView,
-  UNKNOWN_GLINT,
 } from "../../src/game/glintLedger";
+import { UNKNOWN_GLINT } from "../../src/shared/terrainCodes";
 import type { LevelTerrain } from "../../src/game/levelTerrain";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import { snapshotOfRows } from "./support/snapshotFixtures";

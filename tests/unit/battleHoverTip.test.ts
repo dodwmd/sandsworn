@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { levelTerrain } from "../../src/game/levelTerrain";
 import type { SnapshotMessage } from "../../src/game/protocol";
-import { GLINT_CODE } from "../../src/sim/terrain";
+import { GLINT_CODE } from "../../src/shared/terrainCodes";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { cellAtScreen } from "../../src/render/scenePicking";
 import { mouse } from "../ui/support/pointerFixture";
@@ -24,6 +24,7 @@ startBattleFixture();
 
 const ENEMY_YARD = 31;
 const HOVER_TICK = 5;
+const NEAR_MISS_PX = 10;
 
 function tipText(): string | undefined {
   const tip = battle.root.querySelector<HTMLElement>('[role="tooltip"]');
@@ -76,6 +77,13 @@ describe("the mouse tip in a battle", () => {
   it("names an own unit with its health and order", () => {
     hover(48.5, 48.5);
     expect(tipText()).toMatch(/^Medium TankYoursHealth 1 \/ \d+Order: Idle$/);
+  });
+
+  it("names a unit when the pointer is a few pixels off its body, as a click would select it", () => {
+    const [sx, sy] = pixelOf(48.5, 48.5);
+    mouse(battle.canvas, "mousemove", [sx, sy + NEAR_MISS_PX]);
+    harness.frame();
+    expect(tipText()).toMatch(/^Medium TankYours/);
   });
 
   it("names an enemy unit without its order", () => {

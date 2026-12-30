@@ -17,11 +17,15 @@ const RECORD = `(() => {
   window.__wired = true;
   window.__worked = {};
   window.__tiles = {};
+  window.__glint = {};
+  window.__tick = 0;
   const worker = (window.__simWorkers ?? [])[0];
   const post = worker.postMessage.bind(worker);
   worker.addEventListener("message", (event) => {
     const data = event.data;
     if (!data || data.type !== "snapshot") return;
+    window.__tick = data.tick;
+    for (let i = 0; i < data.glint.length; i += 2) window.__glint[data.glint[i]] = data.glint[i + 1];
     data.entities.id.forEach((id, row) => {
       if (data.entities.state[row] !== 0) window.__worked[id] = true;
       window.__tiles[id] = [Math.floor(data.entities.x[row]), Math.floor(data.entities.y[row])];
@@ -39,6 +43,14 @@ export async function recordWire(page: Cdp): Promise<void> {
 
 export async function sentCommands(page: Cdp): Promise<Command[]> {
   return ((await evaluate(page, `window.__sentCommands`)) as Command[] | undefined) ?? [];
+}
+
+export async function glintAmount(page: Cdp, tile: number): Promise<number | undefined> {
+  return (await evaluate(page, `window.__glint[${String(tile)}]`)) as number | undefined;
+}
+
+export async function simTick(page: Cdp): Promise<number> {
+  return ((await evaluate(page, `window.__tick`)) as number | undefined) ?? 0;
 }
 
 export async function workingIds(page: Cdp): Promise<number[]> {

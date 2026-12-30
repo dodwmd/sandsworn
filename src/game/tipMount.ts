@@ -1,7 +1,7 @@
 import type { FactionDef } from "../data/schema";
 import type { PixelPoint } from "../ui/canvasPointer";
 import type { PlacementMode } from "../ui/placement";
-import { HUD_COVER_SELECTORS } from "./hudCover";
+import type { HudRects } from "./hudRects";
 import type { GlintLedger } from "./glintLedger";
 import { mountHoverTip, type HoverTip } from "./hoverTip";
 import type { LevelTerrain } from "./levelTerrain";
@@ -22,6 +22,7 @@ export interface TipMountDeps extends TipHooks {
   readonly glint: GlintLedger;
   readonly unitDefOf: UnitDefLookup;
   readonly placement: PlacementMode;
+  readonly hud: HudRects;
   latest(): SnapshotMessage | undefined;
   targetAt(pixel: PixelPoint): HoverTarget | null;
   overlayOpen(): boolean;
@@ -40,20 +41,6 @@ function sourcesCache(deps: TipMountDeps): () => TipSources | undefined {
   };
 }
 
-function coveredBy(root: HTMLElement, client: { x: number; y: number }): boolean {
-  return HUD_COVER_SELECTORS.some((selector) =>
-    [...root.querySelectorAll(selector)].some((node) => {
-      const box = node.getBoundingClientRect();
-      return (
-        client.x >= box.left &&
-        client.x <= box.right &&
-        client.y >= box.top &&
-        client.y <= box.bottom
-      );
-    }),
-  );
-}
-
 export function mountTip(deps: TipMountDeps): HoverTip {
   return mountHoverTip({
     host: deps.root,
@@ -62,6 +49,6 @@ export function mountTip(deps: TipMountDeps): HoverTip {
     describe: tipFor,
     targetAt: (pixel) => deps.targetAt(pixel),
     suppressed: () => deps.placement.state.kind !== "idle" || deps.overlayOpen(),
-    coveredAt: (client) => coveredBy(deps.root, client),
+    hud: deps.hud,
   });
 }

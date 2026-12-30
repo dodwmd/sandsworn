@@ -11,14 +11,14 @@ export interface GroundView {
 }
 
 export function mountGroundView(
-  game: Pick<GameScene, "setSlabs">,
+  game: Pick<GameScene, "setGround">,
   level: LevelTerrain,
   source: SnapshotSource,
   glintFull: Int32Array,
 ): GroundView {
   const glint = createGlintLedger(level, glintFull);
   const redraw = (): void => {
-    game.setSlabs(level.terrain, level.slab, glint);
+    game.setGround(level.terrain, level.slab, glint);
   };
   const stopSlabs = mountSlabView(source, level, { setSlabs: redraw });
   const stopGlint = mountGlintView(source, { ledger: glint, level }, redraw);

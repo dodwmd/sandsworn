@@ -1,6 +1,7 @@
 import type { PixelPoint } from "../ui/canvasPointer";
 import type { Dispose } from "../ui/dom";
 import { mountMouseTip, type MouseTip } from "../ui/mouseTip";
+import type { HudRects } from "./hudRects";
 import type { HoverTarget, TipLines, TipSources } from "./tipContent";
 
 export interface HoverTipDeps {
@@ -10,7 +11,7 @@ export interface HoverTipDeps {
   describe(target: HoverTarget, sources: TipSources): TipLines | undefined;
   targetAt(pixel: PixelPoint): HoverTarget | null;
   suppressed(): boolean;
-  coveredAt(client: { readonly x: number; readonly y: number }): boolean;
+  readonly hud: HudRects;
 }
 
 export interface HoverTip {
@@ -73,7 +74,7 @@ class HoverTipController implements HoverTip {
       right: box.left + box.width,
       bottom: box.top + box.height,
     };
-    this.tip.moveTo(this.pointer, area);
+    this.tip.moveTo(this.pointer, area, this.deps.hud.boxes());
   }
 
   private listen(): void {
@@ -111,7 +112,7 @@ class HoverTipController implements HoverTip {
   private pointerMoved(event: MouseEvent): void {
     this.pointer.x = event.clientX;
     this.pointer.y = event.clientY;
-    this.inside = !this.deps.coveredAt(this.pointer);
+    this.inside = !this.deps.hud.contains(this.pointer);
     this.moved = true;
     if (event.buttons !== 0) this.pressed = true;
   }

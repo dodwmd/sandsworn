@@ -1,0 +1,77 @@
+import type { Dispose } from "../ui/dom";
+import { HUD_COVER_SELECTORS } from "./hudCover";
+
+export interface HudBox {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+export interface HudRects {
+  boxes(): readonly HudBox[];
+  contains(point: { readonly x: number; readonly y: number }): boolean;
+  dispose: Dispose;
+}
+
+function boxOf(node: Element): HudBox {
+  const { left, top, right, bottom } = node.getBoundingClientRect();
+  return { left, top, right, bottom };
+}
+
+function coverNodes(root: HTMLElement): Element[][] {
+  return HUD_COVER_SELECTORS.map((selector) => [...root.querySelectorAll(selector)]);
+}
+
+class CachedHudRects implements HudRects {
+  private cached: HudBox[] = [];
+  private stale = true;
+  private readonly lifetime = new AbortController();
+  private readonly resizes = new ResizeObserver(() => {
+    this.stale = true;
+  });
+
+  constructor(private readonly root: HTMLElement) {
+    window.addEventListener(
+      "resize",
+      () => {
+        this.stale = true;
+      },
+      { signal: this.lifetime.signal },
+    );
+    this.resizes.observe(root);
+  }
+
+  boxes(): readonly HudBox[] {
+    if (this.stale) this.refresh();
+    return this.cached;
+  }
+
+  contains(point: { readonly x: number; readonly y: number }): boolean {
+    return this.boxes().some(
+      (box) =>
+        point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom,
+    );
+  }
+
+  dispose(): void {
+    this.lifetime.abort();
+    this.resizes.disconnect();
+  }
+
+  private refresh(): void {
+    const groups = coverNodes(this.root);
+    const nodes = groups.flat();
+    this.resizes.disconnect();
+    this.resizes.observe(this.root);
+    nodes.forEach((node) => {
+      this.resizes.observe(node);
+    });
+    this.cached = nodes.map(boxOf);
+    this.stale = groups.some((group) => group.length === 0);
+  }
+}
+
+export function mountHudRects(root: HTMLElement): HudRects {
+  return new CachedHudRects(root);
+}

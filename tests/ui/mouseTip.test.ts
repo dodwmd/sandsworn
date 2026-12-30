@@ -27,7 +27,7 @@ describe("mountMouseTip", () => {
   it("shows its lines, one row each, at the placed position", () => {
     const { tip, node } = mounted();
     tip.show(["Glint: 12", "Last seen"]);
-    tip.moveTo({ x: 100, y: 80 }, AREA);
+    tip.moveTo({ x: 100, y: 80 }, AREA, []);
     expect(node.hidden).toBe(false);
     expect(Array.from(node.children, (row) => row.textContent)).toEqual(["Glint: 12", "Last seen"]);
     expect(node.style.left).toBe("116px");

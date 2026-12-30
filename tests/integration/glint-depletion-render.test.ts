@@ -14,7 +14,7 @@ import { VISIBLE } from "../../src/shared/fogState";
 import { GlintMemory } from "../../src/worker/glintMemory";
 import type { Sim } from "../../src/sim/tick";
 import { createDefLookup } from "../../src/sim/defs";
-import { GLINT_CODE } from "../../src/sim/terrain";
+import { GLINT_CODE } from "../../src/shared/terrainCodes";
 import { createSimFromLevel } from "../../src/worker/simFactory";
 import { buildSnapshot } from "../../src/worker/snapshotMessage";
 import { requireLevel, spawnShipped, withoutWyrms } from "../unit/support/shippedData";
