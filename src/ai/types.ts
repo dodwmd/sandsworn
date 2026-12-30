@@ -42,10 +42,18 @@ export interface PendingItem {
   producerId?: number;
 }
 
+export interface ProbeUnit {
+  readonly id: number;
+  readonly defId: string;
+}
+
+/** Moves forward only: not sent, sent (waiting for the next think), then left or failed. */
 export interface ProbeMemory {
-  /** Units sent as the probe and not yet seen away from home. */
-  readonly sent: readonly number[];
-  /** Units that were ordered out and stayed home. */
+  /** Set once the sent unit was seen away, busy or gone; the probe is never looked at again. */
+  readonly left: boolean;
+  /** Units ordered out on the last launch, checked once on the next think. */
+  readonly sent: readonly ProbeUnit[];
+  /** Ids of units that were ordered out and stayed home. */
   readonly failed: readonly number[];
 }
 

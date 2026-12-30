@@ -103,6 +103,7 @@ const atHome = (
   activity: OwnedUnit["activity"] = "idle",
 ): ReturnType<typeof unit> => ({ ...unit(id, defId, activity), x: 82, y: 19 });
 
+const BUGGY_43 = { id: 43, defId: "scout-buggy" };
 const YARD_X = 83;
 const YARD_Y = 14;
 const at = (id: number, dx: number, dy = 0): OwnedUnit => ({
@@ -140,11 +141,11 @@ describe("the probe", () => {
   it("sends exactly the listed units at its tick and records them", () => {
     const result = run(PROBE_TICK, { units: idleBuggy }, NO_PROBE_YET);
     expect(attacks(result.commands)).toEqual([{ type: "attackMove", unitIds: [43], x: 11, y: 57 }]);
-    expect(result.memory.probe).toEqual({ sent: [43], failed: [] });
+    expect(result.memory.probe).toEqual({ left: false, sent: [BUGGY_43], failed: [] });
   });
 
   it("goes only once while its unit is away, busy or dead", () => {
-    const away = { ...PROBE_DONE, probe: { sent: [43], failed: [] } };
+    const away = { ...PROBE_DONE, probe: { left: false, sent: [BUGGY_43], failed: [] } };
     const busy = [harvester, unit(43, "scout-buggy", "busy"), unit(44, "scout-buggy")];
     for (const units of [idleBuggy, busy, [harvester]]) {
       expect(attacks(run(PROBE_TICK + 100, { units }, away).commands)).toEqual([]);
@@ -152,58 +153,91 @@ describe("the probe", () => {
   });
 
   it("sends another idle scout when the probe is still idle at home on a later think", () => {
-    const stuck = { launchedWaves: 0, probe: { sent: [43], failed: [] } };
+    const stuck = { launchedWaves: 0, probe: { left: false, sent: [BUGGY_43], failed: [] } };
     const units = [harvester, atHome(43, "scout-buggy"), unit(44, "scout-buggy")];
     const result = run(PROBE_TICK + 20, { units }, stuck);
     expect(attacks(result.commands)).toEqual([{ type: "attackMove", unitIds: [44], x: 11, y: 57 }]);
-    expect(result.memory.probe).toEqual({ sent: [44], failed: [43] });
+    expect(result.memory.probe).toEqual({
+      left: false,
+      sent: [{ id: 44, defId: "scout-buggy" }],
+      failed: [43],
+    });
   });
 
   it("stocks a replacement instead of reusing the stuck scout, and remembers it failed", () => {
-    const stuck = { launchedWaves: 0, probe: { sent: [43], failed: [] } };
+    const stuck = { launchedWaves: 0, probe: { left: false, sent: [BUGGY_43], failed: [] } };
     const units = [harvester, atHome(43, "scout-buggy")];
     const result = run(PROBE_TICK + 20, { units }, stuck);
     expect(attacks(result.commands)).toEqual([]);
     expect(buggiesQueued(result.commands)).toHaveLength(1);
-    expect(result.memory.probe).toEqual({ sent: [], failed: [43] });
+    expect(result.memory.probe).toEqual({ left: false, sent: [], failed: [43] });
   });
 
   it("does not call a sent scout stalled while it is busy at home", () => {
-    const stuck = { launchedWaves: 0, probe: { sent: [43], failed: [] } };
+    const stuck = { launchedWaves: 0, probe: { left: false, sent: [BUGGY_43], failed: [] } };
     const units = [harvester, atHome(43, "scout-buggy", "busy"), unit(44, "scout-buggy")];
     const result = run(PROBE_TICK + 20, { units }, stuck);
     expect(attacks(result.commands)).toEqual([]);
-    expect(result.memory.probe).toEqual({ sent: [43], failed: [] });
+    expect(result.memory.probe).toEqual({ left: true, sent: [], failed: [] });
   });
 
   it("measures the stall radius as Chebyshev distance, on the y axis too", () => {
-    const stuck = { launchedWaves: 0, probe: { sent: [43], failed: [] } };
+    const stuck = { launchedWaves: 0, probe: { left: false, sent: [BUGGY_43], failed: [] } };
     const stalled = (unitAt: OwnedUnit): readonly number[] | undefined =>
       run(PROBE_TICK + 20, { units: [harvester, unitAt] }, stuck).memory.probe?.failed;
     expect(stalled(at(43, 0, -HOME_RADIUS))).toEqual([43]);
     expect(stalled(at(43, 0, -HOME_RADIUS - 1))).toEqual([]);
   });
 
+  it("never re-reads a probe once it was seen away, even if its id comes back at home", () => {
+    const sent = { launchedWaves: 0, probe: { left: false, sent: [BUGGY_43], failed: [] } };
+    const away = run(
+      PROBE_TICK + 20,
+      { units: [harvester, atHome(43, "scout-buggy", "busy")] },
+      sent,
+    );
+    expect(away.memory.probe).toEqual({ left: true, sent: [], failed: [] });
+    const reused = [harvester, atHome(43, "infantry"), unit(44, "scout-buggy")];
+    const later = run(PROBE_TICK + 400, { units: reused }, away.memory);
+    expect(attacks(later.commands)).toEqual([]);
+    expect(buggiesQueued(later.commands)).toEqual([]);
+    expect(later.memory.probe).toEqual({ left: true, sent: [], failed: [] });
+  });
+
+  it("does not take a different unit type under the sent id for the stalled probe", () => {
+    const sent = { launchedWaves: 0, probe: { left: false, sent: [BUGGY_43], failed: [] } };
+    const other = [harvester, atHome(43, "infantry"), unit(44, "scout-buggy")];
+    const result = run(PROBE_TICK + 20, { units: other }, sent);
+    expect(attacks(result.commands)).toEqual([]);
+    expect(result.memory.probe).toEqual({ left: true, sent: [], failed: [] });
+  });
+
+  it("counts a probe that is gone as having left", () => {
+    const sent = { launchedWaves: 0, probe: { left: false, sent: [BUGGY_43], failed: [] } };
+    const result = run(PROBE_TICK + 20, { units: [harvester] }, sent);
+    expect(result.memory.probe).toEqual({ left: true, sent: [], failed: [] });
+  });
+
   it("still sends a replacement after two failures and stops at the third", () => {
-    const twice = { launchedWaves: 0, probe: { sent: [], failed: [1, 2] } };
+    const twice = { launchedWaves: 0, probe: { left: false, sent: [], failed: [1, 2] } };
     const units = [harvester, unit(44, "scout-buggy")];
     expect(attacks(run(PROBE_TICK + 20, { units }, twice).commands)).toHaveLength(1);
-    const stuck = { launchedWaves: 0, probe: { sent: [43], failed: [1, 2] } };
+    const stuck = { launchedWaves: 0, probe: { left: false, sent: [BUGGY_43], failed: [1, 2] } };
     const third = run(PROBE_TICK + 20, { units: [harvester, atHome(43, "scout-buggy")] }, stuck);
     expect(attacks(third.commands)).toEqual([]);
     expect(buggiesQueued(third.commands)).toEqual([]);
   });
 
   it("calls an idle sent scout stalled at exactly the home radius, not one tile beyond", () => {
-    const stuck = { launchedWaves: 0, probe: { sent: [43], failed: [] } };
+    const stuck = { launchedWaves: 0, probe: { left: false, sent: [BUGGY_43], failed: [] } };
     const edge = run(PROBE_TICK + 20, { units: [harvester, at(43, HOME_RADIUS)] }, stuck);
     expect(edge.memory.probe?.failed).toEqual([43]);
     const beyond = run(PROBE_TICK + 20, { units: [harvester, at(43, HOME_RADIUS + 1)] }, stuck);
-    expect(beyond.memory.probe).toEqual({ sent: [43], failed: [] });
+    expect(beyond.memory.probe).toEqual({ left: true, sent: [], failed: [] });
   });
 
   it("stops trying after three stuck scouts", () => {
-    const spent = { launchedWaves: 0, probe: { sent: [], failed: [1, 2, 3] } };
+    const spent = { launchedWaves: 0, probe: { left: false, sent: [], failed: [1, 2, 3] } };
     const commands = run(PROBE_TICK + 20, { units: idleBuggy }, spent).commands;
     expect(attacks(commands)).toEqual([]);
   });

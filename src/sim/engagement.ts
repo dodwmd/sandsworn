@@ -29,6 +29,7 @@ export function noteEngagement(world: World, attacker: number, victim: number): 
   const attackerSeat = store.owner[attacker];
   const victimSeat = store.owner[victim];
   if (!isHostileRealSeatPair(attackerSeat, victimSeat)) return;
+  if (battle.engaged[victimSeat] === 1) return;
   if (isInsideHomeOf(world, attackerSeat, victim)) return;
   battle.engaged[victimSeat] = 1;
 }

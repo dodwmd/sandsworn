@@ -26,8 +26,7 @@ export const economy = built("power", "refinery", "barracks", "factory");
 export const harvester = unit(46, "harvester", "harvesting");
 export const waveForce = [unit(41, "infantry"), unit(42, "infantry"), unit(43, "scout-buggy")];
 export const NO_PROBE_YET = { launchedWaves: 0 };
-const GONE = 999;
-export const PROBE_DONE = { launchedWaves: 0, probe: { sent: [GONE], failed: [] } };
+export const PROBE_DONE = { launchedWaves: 0, probe: { left: true, sent: [], failed: [] } };
 
 export function run(
   tick: number,

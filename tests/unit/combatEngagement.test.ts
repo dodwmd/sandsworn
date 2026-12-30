@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_HOME_RADIUS, createBattleState } from "../../src/sim/battle";
 import { noteEngagement } from "../../src/sim/engagement";
 import { combatRig } from "./support/combatFixture";
@@ -143,6 +143,21 @@ function engagedAfter(row: Row): number[] {
 describe("noteEngagement", () => {
   it.each(ROWS)("$name", (row) => {
     expect(engagedAfter(row)).toEqual(row.engaged);
+  });
+});
+
+describe("noteEngagement cost", () => {
+  it("scans no entities once the victim seat is latched", () => {
+    const rig = combatRig();
+    rig.sim.world.battle.homeRadius = HOME;
+    rig.spawn("yard", PLAYER, ...PLAYER_YARD);
+    const attacker = rig.spawn("infantry", PLAYER, 12, 20);
+    const victim = rig.spawn("infantry", AI, 15, 15);
+    noteEngagement(rig.sim.world, attacker, victim);
+    expect(rig.sim.world.battle.engaged[AI]).toBe(1);
+    const scan = vi.spyOn(rig.sim.world.store, "alive");
+    noteEngagement(rig.sim.world, attacker, victim);
+    expect(scan).not.toHaveBeenCalled();
   });
 });
 

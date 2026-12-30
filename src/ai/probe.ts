@@ -9,6 +9,7 @@ import type {
   EnemyConfig,
   OwnedUnit,
   ProbeMemory,
+  ProbeUnit,
   RestraintConfig,
 } from "./types";
 
@@ -28,24 +29,31 @@ function isNearOwnStructure(snapshot: AiSnapshot, unit: OwnedUnit, radius: numbe
 
 function stalledAtHome(
   snapshot: AiSnapshot,
-  sent: readonly number[],
+  sent: readonly ProbeUnit[],
   restraint: RestraintConfig,
 ): number[] {
-  return snapshot.units
-    .filter((u) => sent.includes(u.id) && u.activity === "idle")
-    .filter((u) => isNearOwnStructure(snapshot, u, restraint.homeRadius))
-    .map((u) => u.id);
+  return sent
+    .filter((probe) =>
+      snapshot.units.some(
+        (u) =>
+          u.id === probe.id &&
+          u.defId === probe.defId &&
+          u.activity === "idle" &&
+          isNearOwnStructure(snapshot, u, restraint.homeRadius),
+      ),
+    )
+    .map((probe) => probe.id);
 }
 
-function pickReady(wanted: readonly string[], idle: readonly OwnedUnit[]): number[] | undefined {
+function pickReady(wanted: readonly string[], idle: readonly OwnedUnit[]): ProbeUnit[] | undefined {
   const pool = [...idle];
-  const ids: number[] = [];
+  const picked: ProbeUnit[] = [];
   for (const defId of wanted) {
     const index = pool.findIndex((u) => u.defId === defId);
     if (index < 0) return undefined;
-    ids.push(...pool.splice(index, 1).map((u) => u.id));
+    picked.push(...pool.splice(index, 1).map((u) => ({ id: u.id, defId: u.defId })));
   }
-  return ids;
+  return picked;
 }
 
 function stockMissing(
@@ -62,17 +70,18 @@ function stockMissing(
   return missing === undefined ? [] : planUnitQueue(snapshot, config, missing);
 }
 
+const NOT_SENT: ProbeMemory = { left: false, sent: [], failed: [] };
+
+/** Moves forward only: once the probe left or died it is never re-read, so a reused id is harmless. */
 function settle(
   snapshot: AiSnapshot,
   restraint: RestraintConfig,
-  previous: ProbeMemory | undefined,
-): { away: boolean; failed: readonly number[] } {
-  const sent = previous?.sent ?? [];
-  const stalled = stalledAtHome(snapshot, sent, restraint);
-  return {
-    away: sent.length > 0 && stalled.length === 0,
-    failed: [...(previous?.failed ?? []), ...stalled],
-  };
+  previous: ProbeMemory = NOT_SENT,
+): ProbeMemory {
+  if (previous.left || previous.sent.length === 0) return previous;
+  const stalled = stalledAtHome(snapshot, previous.sent, restraint);
+  if (stalled.length === 0) return { left: true, sent: [], failed: previous.failed };
+  return { left: false, sent: [], failed: [...previous.failed, ...stalled] };
 }
 
 export function planProbe(
@@ -87,21 +96,19 @@ export function planProbe(
   if (restraint === undefined || probe === undefined || tick < probe.tick) return nothing;
   if (isGateOpen(config, memory)) return nothing;
   const state = settle(snapshot, restraint, memory.probe);
-  if (state.away || state.failed.length >= MAX_PROBE_FAILURES) return nothing;
+  const settled = { ...memory, probe: state };
+  if (state.left || state.failed.length >= MAX_PROBE_FAILURES)
+    return { ...nothing, memory: settled };
   const idle = snapshot.units.filter((u) => u.activity === "idle" && !state.failed.includes(u.id));
   const ready = pickReady(probe.units, idle);
   if (ready === undefined) {
     const stocking = stockMissing(snapshot, config, probe.units, idle);
-    return {
-      launch: [],
-      stocking,
-      memory: { ...memory, probe: { sent: [], failed: state.failed } },
-    };
+    return { launch: [], stocking, memory: settled };
   }
   const target = attackTarget(snapshot, config);
   return {
-    launch: [{ type: "attackMove", unitIds: ready, x: target.x, y: target.y }],
+    launch: [{ type: "attackMove", unitIds: ready.map((u) => u.id), x: target.x, y: target.y }],
     stocking: [],
-    memory: { ...memory, probe: { sent: ready, failed: state.failed } },
+    memory: { ...memory, probe: { ...state, sent: ready } },
   };
 }

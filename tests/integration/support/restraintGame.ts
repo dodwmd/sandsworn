@@ -21,6 +21,8 @@ export interface PlayerScript {
 export interface RestraintRun {
   /** Closest any probe unit came to the player's start, Chebyshev tiles; Infinity if none moved. */
   readonly probeClosest: number;
+  /** Ticks at which a probe-sized attack-move left, before the first wave. */
+  readonly probeLaunchTicks: readonly number[];
   readonly sim: Sim;
   readonly probeTick: number | undefined;
   readonly contactTick: number | undefined;
@@ -79,6 +81,7 @@ function summarise(
     waveTicks: waves.map((launch) => launch.tick),
     waveSizes: waves.map((launch) => launch.size),
     probeClosest: extra.probeClosest,
+    probeLaunchTicks: launches.slice(0, probeCount).map((launch) => launch.tick),
     peakBank: extra.peak,
     defeatTick: extra.defeat,
   };
