@@ -4,7 +4,7 @@ import { evaluate, sleep } from "./page.ts";
 import { escape, mouse, pressButton, SLAB_LABEL, sweepPoints, type Point } from "./slabs.ts";
 import { dragPath, DOWN, pathAlong, SMOOTH, type Stroke } from "./strokes.ts";
 
-export const MAX_REACH_ATTEMPTS = 8;
+const MAX_REACH_ATTEMPTS = 8;
 const LABEL_SETTLE_MS = 160;
 const FRAME_SETTLE_MS = 250;
 const PAINTED = /^(\d+) slab tiles?: \d+ glint$/;

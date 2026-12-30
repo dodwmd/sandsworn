@@ -3,7 +3,7 @@ import { evaluate, sendControl } from "./page.ts";
 
 const STRUCTURES_PANEL = `document.querySelector('#ui section[aria-label="Structures"]') !== null`;
 
-export class BattleEndedError extends Error {
+class BattleEndedError extends Error {
   constructor() {
     super("the battle HUD was gone during the slab stroke search (Defeat or an error screen)");
   }

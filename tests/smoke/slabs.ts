@@ -84,7 +84,7 @@ export async function pressButton(page: Cdp, label: string): Promise<boolean> {
   return true;
 }
 
-export async function placedSlabs(page: Cdp): Promise<Cell[]> {
+async function placedSlabs(page: Cdp): Promise<Cell[]> {
   return ((await evaluate(page, "window.__slabEvents")) as Cell[] | undefined) ?? [];
 }
 
