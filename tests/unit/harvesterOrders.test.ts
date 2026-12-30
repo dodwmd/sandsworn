@@ -110,6 +110,34 @@ describe("the harvest order", () => {
   });
 });
 
+describe("the harvest loop flag", () => {
+  it("is set by the harvest order and cleared by every other order to the harvester", () => {
+    const { sim, harvester } = loopingScene();
+    const { loops } = sim.world.store;
+    sim.step();
+    expect(loops[harvester]).toBe(1);
+    for (const command of [
+      { type: "move", x: 2, y: 12 },
+      { type: "attackMove", x: 2, y: 12 },
+      { type: "stop" },
+      { type: "holdPosition" },
+    ] as const) {
+      order(sim, [harvester]);
+      sim.step();
+      sim.submit({ ...command, unitIds: [harvester] }, PLAYER);
+      sim.step();
+      expect(loops[harvester]).toBe(0);
+    }
+  });
+
+  it("is cleared when a loop ends by itself on an exhausted field", () => {
+    const made = scene(30);
+    order(made.sim, [made.harvester]);
+    runTicks(made.sim, 300);
+    expect(made.sim.world.store.loops[made.harvester]).toBe(0);
+  });
+});
+
 describe("returnCargo", () => {
   it("unloads a part-loaded miner and then leaves it idle at the refinery", () => {
     const made = loopingScene();
