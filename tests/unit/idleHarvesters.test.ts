@@ -128,12 +128,20 @@ describe("the idle harvester key", () => {
   let selection: SelectionStore;
   const centre = vi.fn();
   let stop: () => void;
+  let overlay = false;
 
   beforeEach(() => {
     vi.resetAllMocks();
     selection = new SelectionStore();
     latest = snapshot([{ id: 2 }, { id: 3, state: HarvestState.Mining }, { id: 5 }]);
-    stop = bindIdleHarvesterKey({ latest: () => latest, unitDefOf, selection, centre });
+    overlay = false;
+    stop = bindIdleHarvesterKey({
+      latest: () => latest,
+      unitDefOf,
+      selection,
+      centre,
+      overlayOpen: () => overlay,
+    });
   });
 
   afterEach(() => {
@@ -163,6 +171,16 @@ describe("the idle harvester key", () => {
     press(IDLE_HARVESTER_KEY);
     expect(selection.current).toEqual([5]);
     expect(centre).not.toHaveBeenCalled();
+  });
+
+  it("does nothing while the help overlay is open", () => {
+    overlay = true;
+    press(IDLE_HARVESTER_KEY);
+    expect(selection.current).toEqual([]);
+    expect(centre).not.toHaveBeenCalled();
+    overlay = false;
+    press(IDLE_HARVESTER_KEY);
+    expect(selection.current).toEqual([2]);
   });
 
   it("stops listening when disposed", () => {

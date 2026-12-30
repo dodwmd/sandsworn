@@ -9,7 +9,7 @@ import { bindHotkeys } from "./hotkeys";
 const ARMED_CURSOR = "crosshair";
 
 export interface OrderKeyPorts {
-  readonly canvas: HTMLElement;
+  readonly cursor: { set(cursor: string): void };
   readonly player: number;
   liveSelection(): SelectedUnit[];
   targetAt(point: PixelPoint): ClickTarget | null;
@@ -34,7 +34,7 @@ function createAttackMoveMode(ports: OrderKeyPorts): AttackMoveMode {
   let armed = false;
   const set = (value: boolean): void => {
     armed = value;
-    ports.canvas.style.cursor = value ? ARMED_CURSOR : "";
+    ports.cursor.set(value ? ARMED_CURSOR : "");
   };
   return {
     isArmed() {

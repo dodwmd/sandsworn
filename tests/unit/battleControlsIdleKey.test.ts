@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { EntityKind } from "../../src/sim/defs";
 import { IDLE_HARVESTER_KEY } from "../../src/ui/bindings";
-import { press } from "../ui/support/pointerFixture";
+import { press, typeKey } from "../ui/support/pointerFixture";
 import {
   battle,
   deliverMore,
@@ -54,6 +54,15 @@ describe("the idle harvester key in the battle", () => {
     const base = snapshotOfRows(2, [{ ...harvesterRow(HARVESTER_ID, 30.5, 20.5), order: 1 }]);
     battle.transport.deliver(base);
     const before = cameraTarget();
+    press(IDLE_HARVESTER_KEY);
+    expect(cameraTarget()).toEqual(before);
+    expect(panel()).not.toContain("Glint Harvester");
+  });
+
+  it("does nothing while the help overlay is open", () => {
+    deliverMore([harvesterRow(HARVESTER_ID, 30.5, 20.5)]);
+    const before = cameraTarget();
+    typeKey("?");
     press(IDLE_HARVESTER_KEY);
     expect(cameraTarget()).toEqual(before);
     expect(panel()).not.toContain("Glint Harvester");

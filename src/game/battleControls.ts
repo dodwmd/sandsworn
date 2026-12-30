@@ -3,6 +3,7 @@ import { centerCamera } from "../render/camera";
 import { cellAtScreen, createProjector } from "../render/scenePicking";
 import type { GameScene } from "../render/scene";
 import { createGhostLayer } from "../render/ghostLayer";
+import { createSceneCursor } from "../render/sceneCursor";
 import { bindBattleInput, type BattleInput } from "../ui/battleInput";
 import type { PixelPoint } from "../ui/canvasPointer";
 import type { SelectionAids } from "../ui/selectionAids";
@@ -120,6 +121,7 @@ function mountIdleHarvesterKey(deps: ControlsDeps): Dispose {
     selection: deps.selection,
     unitDefOf: deps.unitDefOf,
     latest: () => deps.latest(),
+    overlayOpen: () => helpIsOpen(deps.root),
     centre: (position) => {
       centerCamera(deps.game.rts, { x: position.x - HALF_CELL, y: position.y - HALF_CELL });
     },
@@ -190,6 +192,7 @@ function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
     },
     placement: placement.control,
     overlayOpen: () => helpIsOpen(deps.root),
+    cursor: createSceneCursor(deps.game.scene, deps.canvas),
     aids: selectionAids(deps, lastBuilt),
     selection: deps.selection,
     onOrder: (command) => {

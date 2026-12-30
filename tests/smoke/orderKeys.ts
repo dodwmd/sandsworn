@@ -75,10 +75,17 @@ function attackMoveWire(order: Command | undefined, held: number[]): string[] {
 async function attackMoveProblems(page: Cdp, held: number[]): Promise<string[]> {
   const seen = (await sentCommands(page)).length;
   await press(page, KEYS.attackMove);
-  const armedCursor = await evaluate(page, 'document.querySelector("canvas")?.style.cursor');
-  await click(page, await viewportPoint(page, ATTACK_TARGET), "left");
+  const target = await viewportPoint(page, ATTACK_TARGET);
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...target });
+  await sleep(SETTLE_MS);
+  const armedCursor = await evaluate(
+    page,
+    'getComputedStyle(document.querySelector("canvas")).cursor',
+  );
+  await click(page, target, "left");
   const problems = attackMoveWire(await commandAfter(page, seen, "attackMove", WIRE_WAIT_MS), held);
-  if (armedCursor !== "crosshair") problems.push("F did not show the attack-move crosshair");
+  if (armedCursor !== "crosshair")
+    problems.push("the attack-move crosshair was not shown over the canvas after the mouse moved");
   const after = (await sentCommands(page)).length;
   await clickGround(page);
   await sleep(SETTLE_MS);

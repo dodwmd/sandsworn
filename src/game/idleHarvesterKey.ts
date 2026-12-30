@@ -10,12 +10,14 @@ export interface IdleHarvesterKeyPorts {
   readonly selection: SelectionStore;
   readonly unitDefOf: UnitDefLookup;
   latest(): SnapshotMessage | undefined;
+  overlayOpen(): boolean;
   centre(position: { readonly x: number; readonly y: number }): void;
 }
 
 export function bindIdleHarvesterKey(ports: IdleHarvesterKeyPorts): Dispose {
   let lastPicked: number | undefined;
   const pickNext = (): void => {
+    if (ports.overlayOpen()) return;
     const snapshot = ports.latest();
     if (!snapshot) return;
     const id = nextIdleHarvester(idleHarvesterIds(snapshot, ports.unitDefOf), lastPicked);
