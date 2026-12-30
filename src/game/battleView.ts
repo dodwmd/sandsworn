@@ -59,6 +59,7 @@ export function startBattleView(
       game,
       level,
       shapeOf: hooks.shapeOf,
+      snapshots: hooks.snapshots,
       latest: () => feed.latest(),
       frame: () => feed.frame(),
     },
