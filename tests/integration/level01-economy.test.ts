@@ -16,7 +16,7 @@ const defs = createDefLookup(data);
 const shipped = requireLevel(data, "level-01");
 const PLAYER = 0;
 const ENEMY = 1;
-const DELIVERY_TICKS = 1000;
+const DELIVERY_TICKS = 800;
 const TICKS = 300;
 const HARVESTER = defs.unit("harvester")?.index ?? -1;
 
@@ -77,6 +77,7 @@ describe("level-01 economy through the shipped game factory", () => {
   it("does not pay a player whose refinery is missing", () => {
     const bare = withoutStartingStructures(quiet);
     const sim = newGame(bare, 42);
+    sendHarvestersToWork(sim, bare, defs, PLAYER);
     const before = buildHud(sim.world, PLAYER).supplies;
     run(sim, DELIVERY_TICKS);
     expect(buildHud(sim.world, PLAYER).supplies).toBe(before);

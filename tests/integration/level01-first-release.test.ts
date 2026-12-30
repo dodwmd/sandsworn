@@ -94,6 +94,7 @@ describe("level-01 first release with its wyrms on", () => {
       { type: "init", level: level.id, factions: FACTIONS, seed: SEEDS[0] },
       level,
     );
+    sendHarvestersToWork(sim, level, defs, PLAYER);
     const start = buildHud(sim.world, PLAYER).supplies;
     for (let tick = 0; tick < FIRST_RELEASE_TICKS; tick++) sim.step();
     expect(buildHud(sim.world, PLAYER).supplies).toBe(start);
