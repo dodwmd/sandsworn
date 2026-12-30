@@ -44,6 +44,14 @@ function unitDeathSeen(
   return seen ? event : undefined;
 }
 
+function shotSeen(event: EventOf<"unitFired">, lens: EventLens): SimEvent | undefined {
+  const seen =
+    event.owner === lens.player ||
+    lens.tileVisible(Math.floor(event.x), Math.floor(event.y)) ||
+    lens.tileVisible(Math.floor(event.targetX), Math.floor(event.targetY));
+  return seen ? event : undefined;
+}
+
 function structureDeathSeen(
   event: EventOf<"structureDestroyed">,
   lens: EventLens,
@@ -65,6 +73,7 @@ const RULES: Rules = {
   unitDevoured: unitDeathSeen,
   unitDied: unitDeathSeen,
   structureDestroyed: structureDeathSeen,
+  unitFired: shotSeen,
   unitLifted: aboutVisibleEntity,
   unitDropped: aboutVisibleEntity,
   buildComplete: aboutVisibleEntity,
