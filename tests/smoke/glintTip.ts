@@ -46,7 +46,7 @@ async function centreCameraOn(page: Cdp, cell: Point, map: Level["map"]): Promis
 const READ_PANEL = 'document.querySelector("#ui .ui-selection")?.textContent';
 const LOCAL_PLAYER = 0;
 const CLICK_STEP = 14;
-const CLICK_REACH = 3;
+const CLICK_REACH = 4;
 const CLICK_SETTLE_MS = 60;
 
 async function panelText(page: Cdp): Promise<string> {
