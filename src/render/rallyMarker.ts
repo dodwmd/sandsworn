@@ -14,7 +14,7 @@ export interface RallyMarker {
   dispose(): void;
 }
 
-const FLAG_COLOUR = new Color4(0.35, 0.9, 1, 1);
+const FLAG_COLOUR = new Color4(0.95, 0.2, 0.85, 1);
 const CELL_CENTRE = 0.5;
 const POLE_HEIGHT = 1.3;
 const POLE_HALF_WIDTH = 0.04;
