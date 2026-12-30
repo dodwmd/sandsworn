@@ -12,6 +12,7 @@ import {
 } from "./battleControls";
 import { mountGroundView } from "./groundView";
 import type { LevelTerrain } from "./levelTerrain";
+import { mountFireView } from "./fireView";
 import { mountFogView } from "./fogView";
 import type { ShapeResolver } from "./shapeResolver";
 import { createSnapshotFeed, type SnapshotSource } from "./snapshotFeed";
@@ -47,7 +48,9 @@ export function startBattleView(
   const layer = createEntityLayer(game.scene);
   const feed = createSnapshotFeed(hooks.snapshots, layer, secondsNow, hooks.shapeOf);
   const ground = mountGroundView(game, level, hooks.snapshots, hooks.glintFull);
+  const fire = mountFireView(hooks.snapshots, game.scene);
   const release = (): void => {
+    fire.dispose();
     ground.dispose();
     feed.dispose();
     game.dispose();
@@ -74,6 +77,7 @@ export function startBattleView(
       onFrame: (seconds) => {
         game.step(seconds);
         feed.step();
+        fire.step(seconds);
         controls.step(seconds);
         fog.step();
       },

@@ -85,7 +85,9 @@ export function runBattle(seed: number): BattleRun {
     }
     const stepped = sim.step();
     events.push(...stepped);
-    for (const { type } of stepped) eventTicks[type] = [...(eventTicks[type] ?? []), tick];
+    for (const { type } of stepped) {
+      if (type !== "unitFired") eventTicks[type] = [...(eventTicks[type] ?? []), tick];
+    }
     hashes.push(hashWorld(sim.world));
   }
   return { sim, ids, hashes, eventTicks, events };

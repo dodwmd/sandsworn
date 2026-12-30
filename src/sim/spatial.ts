@@ -10,6 +10,7 @@ export class SpatialHash {
   private readonly cols: number;
   private readonly rows: number;
   private readonly cells: Entry[][];
+  private entryCount = 0;
 
   constructor(
     width: number,
@@ -21,12 +22,18 @@ export class SpatialHash {
     this.cells = Array.from({ length: this.cols * this.rows }, () => []);
   }
 
+  get isEmpty(): boolean {
+    return this.entryCount === 0;
+  }
+
   clear(): void {
+    this.entryCount = 0;
     for (const cell of this.cells) cell.length = 0;
   }
 
   insert(id: number, x: number, y: number): void {
     this.cellAt(this.column(x), this.row(y)).push({ id, x, y });
+    this.entryCount++;
   }
 
   query(x: number, y: number, radius: number): number[] {

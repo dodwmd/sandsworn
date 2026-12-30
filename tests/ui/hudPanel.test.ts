@@ -188,6 +188,22 @@ describe("hud panel", () => {
     expect(notice?.hidden).toBe(true);
   });
 
+  it("shows guidance apart from the notice, hides it when cleared and writes nothing when it repeats", () => {
+    panel.update(view());
+    const hint = root.querySelector<HTMLElement>(".ui-hud-hint");
+    const notice = root.querySelector<HTMLElement>(".ui-hud-notice");
+    expect(hint?.hidden).toBe(true);
+    panel.hint("Right-click glint");
+    expect(hint?.textContent).toBe("Right-click glint");
+    expect(hint?.hidden).toBe(false);
+    expect(notice?.hidden).toBe(true);
+    panel.notify("Queue is full");
+    expect(hint?.textContent).toBe("Right-click glint");
+    panel.hint("");
+    expect(hint?.hidden).toBe(true);
+    expect(notice?.textContent).toBe("Queue is full");
+  });
+
   it("leaves no DOM after dispose", () => {
     panel.dispose();
     expect(root.children).toHaveLength(0);

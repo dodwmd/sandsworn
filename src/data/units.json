@@ -118,7 +118,7 @@
     "class": "worm",
     "cost": 0,
     "buildTime": 0,
-    "hp": 3000,
+    "hp": 150000,
     "armour": "heavy",
     "speed": 0,
     "sight": 20000,

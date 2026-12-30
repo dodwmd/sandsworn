@@ -10,6 +10,10 @@ export interface RefineryTarget {
   readonly spec: RefinerySpec;
 }
 
+export function isWithin(a: Point, b: Point, reach: number): boolean {
+  return Math.abs(a.x - b.x) <= reach && Math.abs(a.y - b.y) <= reach;
+}
+
 export function squaredDistance(a: Point, b: Point): number {
   return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 }
