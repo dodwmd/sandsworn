@@ -5,7 +5,7 @@ export const PROBE_STRUCTURE_LAYOUT = `(async () => {
   const queue = document.querySelector(".ui-hud-queue");
   if (!panel || !hud || !side || !queue) return ["the battle mounted no structure panel"];
   const lines = panel.querySelector(".ui-structure-lines");
-  const sell = panel.querySelector("button");
+  const sell = panel.querySelector(".ui-structure-sell");
   const added = [];
   const addTo = (parent, node) => {
     parent.append(node);
@@ -26,8 +26,49 @@ export const PROBE_STRUCTURE_LAYOUT = `(async () => {
   cancel.className = "ui-hud-cancel";
   row.append(label, cancel);
   addTo(queue, row);
-  const saved = { hidden: panel.hidden, queueHidden: queue.hidden, text: sell.textContent, off: sell.disabled };
+  const unitsBox = panel.querySelector(".ui-structure-units");
+  const unitsMenu = unitsBox && unitsBox.querySelector(".ui-production");
+  const unitsQueue = panel.querySelector(".ui-structure-queue");
+  if (!unitsMenu || !unitsQueue) return ["the structure panel mounted no unit list or queue"];
+  const unitButtons = [];
+  for (let n = 0; n < 5; n++) {
+    const unit = document.createElement("button");
+    unit.className = "ui-production-item";
+    const unitLabel = document.createElement("span");
+    unitLabel.className = "ui-production-label";
+    unitLabel.textContent = "Medium Tank (600)";
+    const unitStatus = document.createElement("span");
+    unitStatus.className = "ui-production-status";
+    unitStatus.textContent = "x5 100%";
+    const unitReason = document.createElement("span");
+    unitReason.className = "ui-production-reason";
+    unitReason.textContent = "Not enough glint";
+    unit.append(unitLabel, unitStatus, unitReason);
+    addTo(unitsMenu, unit);
+    unitButtons.push(unit);
+  }
+  const queueCancels = [];
+  for (let n = 0; n < 5; n++) {
+    const entry = document.createElement("li");
+    entry.className = "ui-hud-entry";
+    const entryLabel = document.createElement("span");
+    entryLabel.className = "ui-hud-entry-label";
+    entryLabel.textContent = "Medium Tank 100%";
+    const entryCancel = document.createElement("button");
+    entryCancel.className = "ui-hud-cancel";
+    entryCancel.textContent = "x";
+    entry.append(entryLabel, entryCancel);
+    addTo(unitsQueue, entry);
+    queueCancels.push(entryCancel);
+  }
+  const saved = {
+    unitsHidden: unitsBox.hidden,
+    menuHidden: unitsMenu.hidden,
+    queueListHidden: unitsQueue.hidden, hidden: panel.hidden, queueHidden: queue.hidden, text: sell.textContent, off: sell.disabled };
   queue.hidden = false;
+  unitsBox.hidden = false;
+  unitsMenu.hidden = false;
+  unitsQueue.hidden = false;
   panel.hidden = false;
   sell.textContent = "Keep at least one structure";
   sell.disabled = true;
@@ -39,15 +80,31 @@ export const PROBE_STRUCTURE_LAYOUT = `(async () => {
     return box.top >= 0 && box.bottom <= innerHeight && hit !== null && node.contains(hit);
   };
   const problems = [];
-  const lastStatusLine = [...hud.querySelectorAll("p:not([hidden])")].at(-1);
+  const lastStatusLine = [...hud.querySelectorAll("p:not([hidden]):not(.ui-hud-hint):not(.ui-hud-notice)")].at(-1);
   const hudBox = hud.getBoundingClientRect();
   const lineBox = lastStatusLine && lastStatusLine.getBoundingClientRect();
-  if (lineBox && lineBox.bottom > hudBox.bottom) problems.push("the Battle status loses lines");
+  if (lineBox && lineBox.bottom > hudBox.bottom) problems.push("the Battle status loses lines ");
+  if (lineBox && lineBox.bottom > innerHeight) problems.push("the Battle status runs below the screen");
   if (!visible(cancel)) problems.push("the queue cancel button cannot be reached");
   const cancelBox = cancel.getBoundingClientRect();
   if (cancelBox.bottom > hud.getBoundingClientRect().bottom) problems.push("the queue row spills out of the Battle status");
-  if (!visible(panel)) problems.push("the structure panel cannot be reached");
+  if (!visible(lines)) problems.push("the structure panel name and health cannot be reached");
+  if (!unitButtons.every(visible)) problems.push("a unit button of a producer cannot be reached");
+  if (!queueCancels.every(visible)) problems.push("a producer queue cancel button cannot be reached");
+  if (!visible(sell)) problems.push("the Sell button cannot be reached below a full producer panel");
+  const panelBox = panel.getBoundingClientRect();
+  const unitsOutside = unitButtons.filter((node) => {
+    const box = node.getBoundingClientRect();
+    return box.left < panelBox.left || box.right > panelBox.right;
+  });
+  if (unitsOutside.length > 0) problems.push("a unit button spills sideways out of the panel");
+  if (hud.getBoundingClientRect().bottom > panel.getBoundingClientRect().top + 1) {
+    problems.push("the producer panel overlaps the Battle status");
+  }
   panel.hidden = saved.hidden;
+  unitsBox.hidden = saved.unitsHidden;
+  unitsMenu.hidden = saved.menuHidden;
+  unitsQueue.hidden = saved.queueListHidden;
   queue.hidden = saved.queueHidden;
   sell.textContent = saved.text;
   sell.disabled = saved.off;

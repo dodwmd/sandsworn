@@ -4,7 +4,7 @@ const TALL_VIEWPORT = 700;
 export const PROBE_LAYOUT = `(async () => {
   const queue = document.querySelector(".ui-hud-queue");
   const hud = document.querySelector(".ui-hud");
-  const menus = [...document.querySelectorAll(".ui-production")];
+  const menus = [...document.querySelectorAll(".ui-side > .ui-production")];
   const menu = menus[0];
   const lastMenu = menus[menus.length - 1];
   const structures = document.querySelector(".ui-structures");

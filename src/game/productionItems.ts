@@ -1,9 +1,9 @@
-import type { FactionDef, UnitDef } from "../data/schema";
+import type { FactionDef, StructureDef, UnitDef } from "../data/schema";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
-import { EntityKind, type DefLookup } from "../sim/defs";
+import type { DefLookup } from "../sim/defs";
 import { modifierOf, scaled } from "../sim/production-math";
 import type { ProductionItemView } from "../ui/productionMenu";
-import type { HudQueueEntry, HudRecord, SnapshotMessage } from "./protocol";
+import type { GameCommand, HudQueueEntry, HudRecord } from "./protocol";
 
 export interface ProductionContext {
   readonly defs: DefLookup;
@@ -11,89 +11,87 @@ export interface ProductionContext {
   readonly queueLimit: number;
 }
 
-interface Plan {
-  readonly producerId?: number;
-  readonly reason?: string;
-}
-
-function ownProducers(
-  context: ProductionContext,
-  snapshot: SnapshotMessage,
-  unit: UnitDef,
-): number[] {
-  const { entities } = snapshot;
-  const producers: number[] = [];
-  entities.id.forEach((id, row) => {
-    if (entities.owner[row] !== LOCAL_PLAYER || entities.kind[row] !== EntityKind.structure) return;
-    if (context.defs.structureAt(entities.def[row])?.produces.includes(unit.id)) producers.push(id);
-  });
-  return producers;
-}
-
-function queueLengthOf(hud: HudRecord, producerId: number): number {
-  return hud.queue.filter((entry) => entry.producer === producerId).length;
-}
-
-function missingProducerReason(context: ProductionContext, unit: UnitDef): string {
-  const names = unit.producedBy.map((id) => context.defs.structure(id)?.def.name ?? id);
-  return `Needs ${names.join(" or ")}`;
-}
-
-function planFor(
-  context: ProductionContext,
-  hud: HudRecord,
-  snapshot: SnapshotMessage,
-  unit: UnitDef,
-): Plan {
-  const producers = ownProducers(context, snapshot, unit);
-  if (producers.length === 0) return { reason: missingProducerReason(context, unit) };
-  const [shortest] = producers
-    .map((id) => ({ id, length: queueLengthOf(hud, id) }))
-    .sort((a, b) => a.length - b.length || a.id - b.id);
-  if (shortest.length >= context.queueLimit) return { reason: "Queue full" };
-  if (hud.supplies - hud.committed < costOf(context, unit)) return { reason: "Not enough glint" };
-  return { producerId: shortest.id };
+export interface QueueUnitRequest {
+  readonly producerId: number;
+  readonly structure: StructureDef;
+  readonly unitId: string;
+  readonly copies: number;
 }
 
 function costOf(context: ProductionContext, unit: UnitDef): number {
   return scaled(unit.cost, modifierOf(context.faction, "unitCost"));
 }
 
+function availableGlint(hud: HudRecord): number {
+  return hud.supplies - hud.committed;
+}
+
+function producerQueue(hud: HudRecord, producerId: number): HudQueueEntry[] {
+  return hud.queue.filter((entry) => entry.producer === producerId);
+}
+
 function isQueuedUnit(context: ProductionContext, entry: HudQueueEntry, unit: UnitDef): boolean {
   return entry.kind === "unit" && context.defs.unitAt(entry.def)?.id === unit.id;
+}
+
+function refusal(
+  context: ProductionContext,
+  hud: HudRecord,
+  queueLength: number,
+  unit: UnitDef,
+): string | undefined {
+  if (queueLength >= context.queueLimit) return "Queue full";
+  if (availableGlint(hud) < costOf(context, unit)) return "Not enough glint";
+  return undefined;
 }
 
 function itemFor(
   context: ProductionContext,
   hud: HudRecord,
-  snapshot: SnapshotMessage,
+  producerId: number,
   unit: UnitDef,
 ): ProductionItemView {
-  const queued = hud.queue.filter((entry) => isQueuedUnit(context, entry, unit));
-  const { reason } = planFor(context, hud, snapshot, unit);
-  const base = { id: unit.id, name: unit.name, cost: costOf(context, unit), queued: queued.length };
-  const withProgress = queued.length > 0 ? { ...base, progress: queued[0].progress } : base;
+  const queue = producerQueue(hud, producerId);
+  const copies = queue.filter((entry) => isQueuedUnit(context, entry, unit));
+  const reason = refusal(context, hud, queue.length, unit);
+  const base = { id: unit.id, name: unit.name, cost: costOf(context, unit), queued: copies.length };
+  const withProgress = copies.length > 0 ? { ...base, progress: copies[0].progress } : base;
   return reason === undefined ? withProgress : { ...withProgress, reason };
 }
 
-function rosterUnits(context: ProductionContext): UnitDef[] {
-  return context.faction.units.flatMap((id) => context.defs.unit(id)?.def ?? []);
+function trainableUnits(context: ProductionContext, structure: StructureDef): UnitDef[] {
+  return structure.produces
+    .filter((id) => context.faction.units.includes(id))
+    .flatMap((id) => context.defs.unit(id)?.def ?? []);
 }
 
-export function productionItems(
+export function producerItems(
   context: ProductionContext,
   hud: HudRecord,
-  snapshot: SnapshotMessage,
+  producerId: number,
+  structure: StructureDef,
 ): ProductionItemView[] {
-  return rosterUnits(context).map((unit) => itemFor(context, hud, snapshot, unit));
+  return trainableUnits(context, structure).map((unit) => itemFor(context, hud, producerId, unit));
 }
 
-export function producerFor(
+function affordableCopies(context: ProductionContext, hud: HudRecord, unit: UnitDef): number {
+  const cost = costOf(context, unit);
+  return cost > 0 ? Math.floor(availableGlint(hud) / cost) : Number.POSITIVE_INFINITY;
+}
+
+export function queueUnitCommands(
   context: ProductionContext,
   hud: HudRecord,
-  snapshot: SnapshotMessage,
-  unitId: string,
-): number | undefined {
-  const unit = rosterUnits(context).find((candidate) => candidate.id === unitId);
-  return unit && planFor(context, hud, snapshot, unit).producerId;
+  { producerId, structure, unitId, copies }: QueueUnitRequest,
+): GameCommand[] {
+  const unit = trainableUnits(context, structure).find((candidate) => candidate.id === unitId);
+  if (!unit) return [];
+  const room = context.queueLimit - producerQueue(hud, producerId).length;
+  const count = Math.min(copies, room, affordableCopies(context, hud, unit));
+  return Array.from({ length: Math.max(count, 0) }, () => ({
+    type: "queueUnit",
+    player: LOCAL_PLAYER,
+    producerId,
+    unitId,
+  }));
 }

@@ -5,11 +5,16 @@ import type { SnapshotMessage } from "../../src/game/protocol";
 import { selectedRally, structurePanelView } from "../../src/game/structureSelection";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { SelectionStore } from "../../src/ui/selectionStore";
+import { requireFaction } from "./support/shippedData";
 import { defIndexOf } from "./support/defIndex";
 import { EMPTY_HUD, snapshotOfRows, type Row } from "./support/snapshotFixtures";
 
 const data = loadGameData(rawGameContent);
-const defs = createDefLookup(data);
+const context = {
+  defs: createDefLookup(data),
+  faction: requireFaction(data, "meridian"),
+  queueLimit: 5,
+};
 const BARRACKS = defIndexOf(data, "barracks");
 const POWER = defIndexOf(data, "power");
 const OWN_BARRACKS = 30;
@@ -57,18 +62,23 @@ describe("the selected producer's rally", () => {
 
 describe("the panel view of a producer", () => {
   it("offers the rally and shows its cell once set", () => {
-    const view = structurePanelView(snapshot([BARRACKS_RALLY]), selected(OWN_BARRACKS), defs, 50);
+    const view = structurePanelView(
+      snapshot([BARRACKS_RALLY]),
+      selected(OWN_BARRACKS),
+      context,
+      50,
+    );
     expect(view).toMatchObject({ canRally: true, rally: { x: 12, y: 9 } });
   });
 
   it("offers the rally with no cell while none is set", () => {
-    const view = structurePanelView(snapshot([]), selected(OWN_BARRACKS), defs, 50);
+    const view = structurePanelView(snapshot([]), selected(OWN_BARRACKS), context, 50);
     expect(view?.canRally).toBe(true);
     expect(view?.rally).toBeUndefined();
   });
 
   it("does not offer a rally on a structure that trains nothing", () => {
-    const view = structurePanelView(snapshot([]), selected(OWN_POWER), defs, 50);
+    const view = structurePanelView(snapshot([]), selected(OWN_POWER), context, 50);
     expect(view?.canRally).toBeFalsy();
   });
 });

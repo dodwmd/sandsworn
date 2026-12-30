@@ -11,6 +11,7 @@ const producer: StructurePanelView = {
   name: "Barracks",
   hp: 120,
   maxHp: 300,
+  units: [],
   queue: [],
   refund: 75,
   canRally: true,
@@ -25,7 +26,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   root = document.createElement("div");
   document.body.append(root);
-  panel = mountStructurePanel(root, onSell, onClearRally);
+  panel = mountStructurePanel(root, { onSell, onQueue: vi.fn(), onCancel: vi.fn(), onClearRally });
 });
 
 afterEach(() => {
