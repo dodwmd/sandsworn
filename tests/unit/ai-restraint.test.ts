@@ -97,6 +97,16 @@ describe("the first wave is gated on contact", () => {
   });
 });
 
+describe("contact survives the memory a wave advance rewrites", () => {
+  it("keeps contactTick when an empty wave is skipped", () => {
+    const skipping = { ...restrained, waves: [{ tick: 100, units: [] }, secondWave] };
+    const memory = { launchedWaves: 0, probeSent: true, contactTick: 50 };
+    const snap = snapshot({ structures: economy, units: [harvester] });
+    const result = planEnemyCommands(snap, skipping, 200, memory);
+    expect(result.memory).toEqual({ ...memory, launchedWaves: 1 });
+  });
+});
+
 describe("waves after contact keep today's spacing measured from the trigger", () => {
   const spacing = secondWave.tick - firstWave.tick;
   const trigger = 4000;
@@ -187,6 +197,7 @@ describe("spending while the gate is shut", () => {
   });
 
   it("builds none once the gate has opened", () => {
-    expect(guardPosts(run(1000, { ...rich, engaged: true }).commands)).toEqual([]);
+    const open = { launchedWaves: restrained.waves.length, probeSent: true, contactTick: 100 };
+    expect(guardPosts(run(1000, rich, open).commands)).toEqual([]);
   });
 });

@@ -21,14 +21,13 @@ function latch(world: World, seat: number, isHome: () => boolean): void {
 }
 
 /**
- * Latches both seats of a hit that lands at home: on a structure of the victim, or within
- * HOME_RADIUS of a structure of the victim or of the attacker.
+ * Latches each seat whose home the hit lands at: the victim's when the target is within
+ * HOME_RADIUS of one of its structures (a structure always is), the attacker's likewise.
  */
 export function noteEngagement(world: World, attacker: number, victim: number): void {
   const { store } = world;
   const victimSeat = store.owner[victim];
   const attackerSeat = store.owner[attacker];
-  const onStructure = store.kind[victim] === EntityKind.structure;
-  latch(world, victimSeat, () => onStructure || isNearStructureOf(world, victimSeat, victim));
+  latch(world, victimSeat, () => isNearStructureOf(world, victimSeat, victim));
   latch(world, attackerSeat, () => isNearStructureOf(world, attackerSeat, victim));
 }
