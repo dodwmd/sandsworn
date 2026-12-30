@@ -117,3 +117,11 @@ export function queuedStructureCount(
   const structure = context.defs.structure(structureId)?.def;
   return structure === undefined ? 0 : queuedCopies(context, hud, structure).length;
 }
+
+export function firstReadyStructureId(
+  context: ProductionContext,
+  hud: HudRecord,
+): string | undefined {
+  const entry = structureEntries(hud).find((queued) => queued.ready);
+  return entry && context.defs.structureAt(entry.def)?.id;
+}
