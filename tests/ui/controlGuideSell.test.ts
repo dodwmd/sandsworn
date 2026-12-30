@@ -17,7 +17,7 @@ describe("the guide for structures", () => {
   });
 
   it("keeps sell keys clear of the stop, help and dismiss keys", () => {
-    const taken = ["KeyX", "KeyH", "Escape"];
+    const taken = ["KeyX", "KeyH", "KeyF", "Period", "Escape"];
     for (const code of SELL_KEYS) expect(taken).not.toContain(code);
   });
 });

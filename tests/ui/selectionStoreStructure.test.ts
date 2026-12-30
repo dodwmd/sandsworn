@@ -1,18 +1,29 @@
 import { describe, expect, it, vi } from "vitest";
 import { SelectionStore } from "../../src/ui/selectionStore";
+import type { UnitChanges } from "../../src/ui/unitChanges";
 
-describe("a structure selection", () => {
-  it("exists only after setStructure and ends with any other set", () => {
+const changes = (part: Partial<UnitChanges>): UnitChanges => ({
+  present: [],
+  structures: [],
+  died: [],
+  ...part,
+});
+
+describe("the two kinds of selection", () => {
+  it("holds units or one structure, never both", () => {
     const store = new SelectionStore();
-    expect(store.isStructure).toBe(false);
+    store.set([1, 2]);
+    expect(store.units).toEqual([1, 2]);
+    expect(store.structure).toBeUndefined();
     store.setStructure(40);
-    expect(store.current).toEqual([40]);
-    expect(store.isStructure).toBe(true);
+    expect(store.units).toEqual([]);
+    expect(store.structure).toBe(40);
     store.set([40]);
-    expect(store.isStructure).toBe(false);
+    expect(store.units).toEqual([40]);
+    expect(store.structure).toBeUndefined();
   });
 
-  it("tells subscribers when the same id changes from units to a structure", () => {
+  it("tells subscribers when the same id changes kind", () => {
     const store = new SelectionStore();
     const listener = vi.fn();
     store.set([40]);
@@ -21,22 +32,31 @@ describe("a structure selection", () => {
     expect(listener).toHaveBeenCalledOnce();
   });
 
-  it("retain keeps the structure flag while the id stays, and clears it when it goes", () => {
+  it("keeps units only as own units and a structure only as an own structure", () => {
     const store = new SelectionStore();
+    store.set([40]);
+    store.observe(changes({ structures: [40] }));
+    expect(store.units).toEqual([]);
     store.setStructure(40);
-    store.retain((ids) => ids);
-    expect(store.isStructure).toBe(true);
-    store.retain(() => []);
-    expect(store.current).toEqual([]);
-    expect(store.isStructure).toBe(false);
+    store.observe(changes({ present: [40] }));
+    expect(store.structure).toBeUndefined();
   });
 
-  it("retain does not notify when nothing changed", () => {
+  it("keeps a structure that is still there and drops one that was sold or destroyed", () => {
+    const store = new SelectionStore();
+    store.setStructure(40);
+    store.observe(changes({ structures: [40] }));
+    expect(store.structure).toBe(40);
+    store.observe(changes({ structures: [40], died: [40] }));
+    expect(store.structure).toBeUndefined();
+  });
+
+  it("does not notify when an observation changes nothing", () => {
     const store = new SelectionStore();
     store.set([1, 2]);
     const listener = vi.fn();
     store.subscribe(listener);
-    store.retain((ids) => ids);
+    store.observe(changes({ present: [1, 2] }));
     expect(listener).not.toHaveBeenCalled();
   });
 });

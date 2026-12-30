@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createRejectNotice, NOTICE_TICKS, wasRejected } from "../../src/game/rejectNotice";
+import { NOTICE_TICKS } from "../../src/game/heldNotice";
+import { createRejectNotice, wasRejected } from "../../src/game/rejectNotice";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import { snapshotOfRows } from "./support/snapshotFixtures";
 

@@ -24,8 +24,7 @@ export function ownStructureCount(snapshot: SnapshotMessage): number {
 }
 
 function selectedRow(snapshot: SnapshotMessage, selection: SelectionStore): number | undefined {
-  if (!selection.isStructure) return undefined;
-  const row = snapshot.entities.id.indexOf(selection.current[0]);
+  const row = snapshot.entities.id.findIndex((id) => id === selection.structure);
   return row >= 0 && isOwnStructureRow(snapshot, row) ? row : undefined;
 }
 

@@ -19,12 +19,12 @@ describe("sellSelected", () => {
   it("sends the sale and clears the selection at once", () => {
     const { submit, selection } = sellWith([own(30, 5), own(31, 20)]);
     expect(submit).toHaveBeenCalledWith([{ type: "sell", structureId: 30 }]);
-    expect(selection.current).toEqual([]);
+    expect(selection.structure).toBeUndefined();
   });
 
   it("sends nothing and keeps the selection for the seat's last structure", () => {
     const { submit, selection } = sellWith([own(30, 5)]);
     expect(submit).not.toHaveBeenCalled();
-    expect(selection.current).toEqual([30]);
+    expect(selection.structure).toBe(30);
   });
 });

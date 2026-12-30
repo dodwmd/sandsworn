@@ -18,7 +18,7 @@ describe("cuesForEvents mapping", () => {
     [wyrmWarning, "wyrm-warning"],
     [structureDestroyed, "explosion"],
     [buildComplete, "build-complete"],
-    [structureReady, "build-complete"],
+    [structureReady, "structure-ready"],
   ])("maps %j to %s", (event, cue) => {
     expect(cuesForEvents([event], EMPTY_AUDIO_EVENT_STATE, 100).cues).toEqual([cue]);
   });
@@ -45,6 +45,7 @@ const EVENT_FOR_CUE: Readonly<Record<CueId, AudioEvent | undefined>> = {
   "wyrm-warning": wyrmWarning,
   explosion: structureDestroyed,
   "build-complete": buildComplete,
+  "structure-ready": structureReady,
   click: undefined,
   "unit-ready": undefined,
   attack: undefined,
@@ -59,7 +60,7 @@ const CUE_FOR_SIM_EVENT = {
   wyrmWarning: "wyrm-warning",
   structureDestroyed: "explosion",
   buildComplete: "build-complete",
-  structureReady: "build-complete",
+  structureReady: "structure-ready",
   slabPlaced: undefined,
   structureSold: undefined,
   unitDevoured: undefined,
@@ -86,6 +87,7 @@ describe("cue spacing table", () => {
     expect(CUE_MIN_SPACING_TICKS).toEqual({
       click: 3,
       "build-complete": 20,
+      "structure-ready": 20,
       "unit-ready": 20,
       attack: 5,
       explosion: 10,

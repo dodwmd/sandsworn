@@ -56,6 +56,7 @@ beforeEach(() => {
   input = bindBattleInput({
     player: PLAYER,
     canvas,
+    cursor: { set: () => undefined },
     host: document.body,
     unitPoints,
     lookup: (id) => (worldCells.some((c) => c.id === id) ? selectedUnit(id) : undefined),

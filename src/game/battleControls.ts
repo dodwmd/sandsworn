@@ -3,6 +3,7 @@ import { centerCamera } from "../render/camera";
 import { cellAtScreen, createProjector } from "../render/scenePicking";
 import type { GameScene } from "../render/scene";
 import { createGhostLayer } from "../render/ghostLayer";
+import { createSceneCursor } from "../render/sceneCursor";
 import { bindBattleInput, type BattleInput, type BattleInputPorts } from "../ui/battleInput";
 import type { PixelPoint } from "../ui/canvasPointer";
 import type { SelectionAids } from "../ui/selectionAids";
@@ -10,6 +11,7 @@ import type { ClickTarget } from "../ui/commands";
 import { CONTROL_GUIDE } from "../ui/controlGuide";
 import type { Dispose } from "../ui/dom";
 import { mountHelpOverlay } from "../ui/helpOverlay";
+import { helpIsOpen } from "../ui/helpState";
 import type { PlacementMode } from "../ui/placement";
 import type { SelectionStore } from "../ui/selectionStore";
 import {
@@ -26,6 +28,7 @@ import {
   type Viewport,
 } from "./battlePicking";
 import { mountBattleMinimap } from "./battleMinimap";
+import { bindIdleHarvesterKey } from "./idleHarvesterKey";
 import { createViewReporter } from "./minimapViewReporter";
 import type { FrameView } from "./interp";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
@@ -40,6 +43,8 @@ import type { ShapeResolver } from "./shapeResolver";
 import type { SnapshotSource } from "./snapshotFeed";
 import { unitChangesOf } from "./unitChanges";
 import type { UnitDefLookup } from "./unitDefLookup";
+
+const HALF_CELL = 0.5;
 
 interface CommandSink {
   submit(commands: readonly GameCommand[]): void;
@@ -88,18 +93,19 @@ function targetAt(deps: ControlsDeps, pixel: PixelPoint): ClickTarget | null {
 
 function ownStructureAt(deps: ControlsDeps, pixel: PixelPoint): number | undefined {
   const view = viewOf(deps);
-  const cell = view ? cellAtScreen(deps.game.scene, pixel, deps.level) : null;
-  return view && cell ? ownStructureIdAt(view, cell, LOCAL_PLAYER) : undefined;
+  const ray = deps.game.scene.createPickingRay(
+    pixel.sx,
+    pixel.sy,
+    null,
+    deps.game.scene.activeCamera,
+  );
+  return view && ownStructureIdAt(view, ray, LOCAL_PLAYER);
 }
 
 function structurePorts(deps: ControlsDeps): Pick<BattleInputPorts, "ownStructureAt"> {
   return {
     ownStructureAt: (pixel) => ownStructureAt(deps, pixel),
   };
-}
-
-function helpIsOpen(root: HTMLElement): boolean {
-  return root.querySelector<HTMLElement>('[role="dialog"]')?.hidden === false;
 }
 
 function mountSellKeys(deps: ControlsDeps): Dispose {
@@ -137,6 +143,18 @@ function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispos
       ghost.dispose();
     },
   };
+}
+
+function mountIdleHarvesterKey(deps: ControlsDeps): Dispose {
+  return bindIdleHarvesterKey({
+    selection: deps.selection,
+    unitDefOf: deps.unitDefOf,
+    latest: () => deps.latest(),
+    overlayOpen: () => helpIsOpen(deps.root),
+    centre: (position) => {
+      centerCamera(deps.game.rts, { x: position.x - HALF_CELL, y: position.y - HALF_CELL });
+    },
+  });
 }
 
 function visibleArea(deps: ControlsDeps): Viewport {
@@ -203,6 +221,7 @@ function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
     },
     placement: placement.control,
     overlayOpen: () => helpIsOpen(deps.root),
+    cursor: createSceneCursor(deps.game.scene, deps.canvas),
     aids: selectionAids(deps, lastBuilt),
     selection: deps.selection,
     onOrder: (command) => {
@@ -237,6 +256,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const feedback = mountSelectionFeedback({ ...deps, scene: deps.game.scene });
   const input = bindInput(deps, { placement, lastBuilt, feedback });
   const stopSell = mountSellKeys(deps);
+  const stopIdleKey = mountIdleHarvesterKey(deps);
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   const stopWatch = watchOwnUnits(deps, lastBuilt, input);
   return {
@@ -251,6 +271,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       stopWatch();
       stopHelp();
       stopSell();
+      stopIdleKey();
       input.dispose();
       feedback.dispose();
       placement.dispose();

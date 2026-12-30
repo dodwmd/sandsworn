@@ -21,7 +21,8 @@ export function createControlGroups(): ControlGroups {
     },
     recall: (slot) => groups.get(slot) ?? [],
     prune(changes) {
-      for (const [slot, ids] of groups) groups.set(slot, stillThere(ids, changes));
+      for (const [slot, ids] of groups)
+        groups.set(slot, stillThere(ids, changes.present, changes.died));
     },
   };
 }

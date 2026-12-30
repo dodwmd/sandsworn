@@ -6,9 +6,10 @@ export interface UnitChanges {
 
 export function stillThere(
   ids: readonly number[],
-  { present, structures, died }: UnitChanges,
+  alive: readonly number[],
+  died: readonly number[],
 ): number[] {
-  const alive = new Set([...present, ...structures]);
-  for (const id of died) alive.delete(id);
-  return ids.filter((id) => alive.has(id));
+  const living = new Set(alive);
+  for (const id of died) living.delete(id);
+  return ids.filter((id) => living.has(id));
 }

@@ -1,4 +1,6 @@
-import { shapeCentre } from "../render/entityShape";
+import { rayBoxDistance, type Box, type Ray } from "../render/boxRay";
+import { shapeCentre, type EntityShape } from "../render/entityShape";
+import { boundingBox, meshSpec } from "../render/meshes";
 import { clickSelect, type Cell, type ScreenPoint } from "../render/picking";
 import type { GroundProjector } from "../render/scenePicking";
 import { EntityKind } from "../sim/defs";
@@ -83,13 +85,31 @@ export function structureTargetAt(view: PickingView, cell: Cell): ClickTarget | 
   };
 }
 
-export function ownStructureIdAt(
-  view: PickingView,
-  cell: Cell,
-  player: number,
-): number | undefined {
-  const target = structureTargetAt(view, cell);
-  return target?.kind === "entity" && target.owner === player ? target.id : undefined;
+function bodyHeight({ mesh, footprint }: EntityShape): number {
+  return boundingBox(meshSpec(mesh, footprint).positions).max[1];
+}
+
+function bodyBox(view: PickingView, row: number): Box {
+  const { x, y, def, kind } = view.snapshot.entities;
+  const shape = view.shapeOf(def[row], kind[row]);
+  const { w, h } = shape.footprint ?? { w: 0, h: 0 };
+  return {
+    min: { x: x[row], y: 0, z: y[row] },
+    max: { x: x[row] + w, y: bodyHeight(shape), z: y[row] + h },
+  };
+}
+
+export function ownStructureIdAt(view: PickingView, ray: Ray, player: number): number | undefined {
+  let nearest: { row: number; distance: number } | undefined;
+  for (const row of rowsOfKind(view, EntityKind.structure)) {
+    const distance = rayBoxDistance(ray.origin, ray.direction, bodyBox(view, row));
+    if (distance !== undefined && (!nearest || distance < nearest.distance)) {
+      nearest = { row, distance };
+    }
+  }
+  if (!nearest) return undefined;
+  const { id, owner } = view.snapshot.entities;
+  return ownerFromWire(owner[nearest.row]) === player ? id[nearest.row] : undefined;
 }
 
 export function groundTargetAt(level: LevelTerrain, cell: Cell): ClickTarget {

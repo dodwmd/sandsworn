@@ -6,7 +6,10 @@ import type { Point } from "./screenScan.ts";
 
 const SOLD = "Power Plant";
 const SWEEP = { x: [480, 860], y: [220, 380], step: 14 };
+const FULL_HD = { width: 1920, height: 1080 };
+const GRID = { x: [600, 1300], y: [380, 520], step: 12 };
 const SETTLE_MS = 60;
+const RESIZE_MS = 3000;
 const POLL_MS = 100;
 const WAIT_MS = 5000;
 const DELETE_KEY = { code: "Delete", key: "Delete", windowsVirtualKeyCode: 46 };
@@ -135,10 +138,37 @@ async function sellWith(page: Cdp, label: string, press: () => Promise<void>): P
   return problems;
 }
 
+async function gridClicksSelectingPlant(page: Cdp): Promise<number> {
+  let found = 0;
+  for (let y = GRID.y[0]; y <= GRID.y[1]; y += GRID.step) {
+    for (let x = GRID.x[0]; x <= GRID.x[1]; x += GRID.step) {
+      await leftClick(page, { x, y });
+      if ((await readPanel(page))?.text.includes(SOLD) === true) found++;
+    }
+  }
+  return found;
+}
+
+async function gridProblems(page: Cdp): Promise<string[]> {
+  await page.send("Emulation.setDeviceMetricsOverride", {
+    ...FULL_HD,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await sleep(RESIZE_MS);
+  const found = await gridClicksSelectingPlant(page);
+  await page.send("Emulation.clearDeviceMetricsOverride");
+  await sleep(RESIZE_MS);
+  return found > 0
+    ? []
+    : [`no click of a ${String(GRID.step)} px grid at 1920x1080 selected a ${SOLD}`];
+}
+
 export async function sellProblems(page: Cdp): Promise<string[]> {
   await recordWire(page);
   await evaluate(page, RECORD_SALES);
-  const problems = await sellWith(page, "the Sell button", () => pressSellButton(page));
+  const problems = await gridProblems(page);
+  problems.push(...(await sellWith(page, "the Sell button", () => pressSellButton(page))));
   problems.push(...(await sellWith(page, "the Delete key", () => pressDelete(page))));
   return problems;
 }

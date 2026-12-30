@@ -1,11 +1,18 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bindBattleInput, type BattleInput } from "../../src/ui/battleInput";
 import { SelectionStore } from "../../src/ui/selectionStore";
-import { createCanvas, mouse } from "./support/pointerFixture";
+import { createCanvas, mouse, press } from "./support/pointerFixture";
 
 let input: BattleInput | undefined;
 let canvas: HTMLCanvasElement;
+let resolveNine = false;
+const submit = vi.fn();
+
+beforeEach(() => {
+  resolveNine = false;
+  submit.mockReset();
+});
 
 afterEach(() => {
   input?.dispose();
@@ -19,9 +26,13 @@ function bind(store: SelectionStore): void {
     canvas,
     host: document.body,
     unitPoints: () => [],
-    lookup: () => undefined,
+    lookup: (id) =>
+      id === 9 && resolveNine
+        ? { id, owner: 0, armed: true, lifts: false, harvests: false }
+        : undefined,
     targetAt: () => ({ kind: "ground", x: 1, y: 1 }),
-    submit: () => undefined,
+    submit,
+    cursor: { set: () => undefined },
     selection: store,
   });
 }
@@ -36,15 +47,27 @@ describe("pruning the selection when ordering", () => {
     store.set([9]);
     bind(store);
     rightClick();
-    expect(store.current).toEqual([]);
+    expect(store.units).toEqual([]);
   });
 
-  it("keeps a selected structure that is not a unit", () => {
+  it("keeps a selected structure and orders nothing for it", () => {
     const store = new SelectionStore();
     store.setStructure(9);
     bind(store);
     rightClick();
-    expect(store.current).toEqual([9]);
-    expect(store.isStructure).toBe(true);
+    press("KeyX");
+    expect(store.structure).toBe(9);
+    expect(store.units).toEqual([]);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("never orders a unit that takes a selected structure's id", () => {
+    const store = new SelectionStore();
+    store.setStructure(9);
+    resolveNine = true;
+    bind(store);
+    rightClick();
+    press("KeyX");
+    expect(submit).not.toHaveBeenCalled();
   });
 });

@@ -36,22 +36,22 @@ describe("selecting an own structure by clicking it", () => {
   it("selects the structure without involving the unit rules", () => {
     const { handlers, base, store } = setup();
     handlers.select(click(220), NONE);
-    expect(store.current).toEqual([STRUCTURE_ID]);
-    expect(store.isStructure).toBe(true);
+    expect(store.units).toEqual([]);
+    expect(store.structure).toBe(STRUCTURE_ID);
     expect(base).not.toHaveBeenCalled();
   });
 
   it("prefers a unit standing near the click", () => {
     const { handlers, base, store } = setup([{ ...UNIT, sx: 205, sy: 220 }]);
     handlers.select({ x0: 205, y0: 220, x1: 205, y1: 220 }, NONE);
-    expect(store.current).toEqual([]);
+    expect(store.units).toEqual([]);
     expect(base).toHaveBeenCalledOnce();
   });
 
   it("does not select a structure with a drag box", () => {
     const { handlers, base, store } = setup();
     handlers.select({ x0: 200, y0: 200, x1: 260, y1: 260 }, NONE);
-    expect(store.current).toEqual([]);
+    expect(store.units).toEqual([]);
     expect(base).toHaveBeenCalledOnce();
   });
 
@@ -59,7 +59,7 @@ describe("selecting an own structure by clicking it", () => {
     const { handlers, base, store } = setup();
     handlers.select(click(220), { shift: true, ctrl: false });
     handlers.select(click(220), { shift: false, ctrl: true });
-    expect(store.current).toEqual([]);
+    expect(store.units).toEqual([]);
     expect(base).toHaveBeenCalledTimes(2);
   });
 

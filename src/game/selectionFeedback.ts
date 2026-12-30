@@ -36,7 +36,7 @@ export function mountSelectionFeedback(source: SelectionFeedbackSource): Selecti
       const area = snapshot && selectedFootprint(snapshot, source.selection, source.shapeOf);
       if (area) frame.show(area);
       else frame.hide();
-      const unitIds = source.selection.isStructure ? [] : source.selection.current;
+      const unitIds = source.selection.units;
       rings.sync(unitIds, source.frame()?.positions ?? NO_POSITIONS);
       marker.step(deltaSeconds);
     },

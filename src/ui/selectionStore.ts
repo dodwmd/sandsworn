@@ -1,32 +1,34 @@
 import type { Dispose } from "./dom";
+import { stillThere, type UnitChanges } from "./unitChanges";
 
 const sameIds = (a: readonly number[], b: readonly number[]): boolean =>
   a.length === b.length && a.every((id, index) => id === b[index]);
 
 export class SelectionStore {
-  private ids: readonly number[] = [];
-  private structure = false;
+  private unitIds: readonly number[] = [];
+  private structureId: number | undefined;
   private readonly listeners = new Set<() => void>();
 
-  get current(): readonly number[] {
-    return this.ids;
+  get units(): readonly number[] {
+    return this.unitIds;
   }
 
-  get isStructure(): boolean {
-    return this.structure;
+  get structure(): number | undefined {
+    return this.structureId;
   }
 
   set(ids: readonly number[]): void {
-    this.replace(ids, false);
+    this.replace(ids, undefined);
   }
 
   setStructure(id: number): void {
-    this.replace([id], true);
+    this.replace([], id);
   }
 
-  retain(keep: (ids: readonly number[]) => readonly number[]): void {
-    const kept = keep(this.ids);
-    this.replace(kept, this.structure && kept.length > 0);
+  observe({ present, structures, died }: UnitChanges): void {
+    const held = this.structureId;
+    const structure = held === undefined ? [] : stillThere([held], structures, died);
+    this.replace(stillThere(this.unitIds, present, died), structure[0]);
   }
 
   subscribe(listener: () => void): Dispose {
@@ -36,10 +38,10 @@ export class SelectionStore {
     };
   }
 
-  private replace(ids: readonly number[], structure: boolean): void {
-    if (sameIds(this.ids, ids) && this.structure === structure) return;
-    this.ids = ids;
-    this.structure = structure;
+  private replace(ids: readonly number[], structure: number | undefined): void {
+    if (sameIds(this.unitIds, ids) && this.structureId === structure) return;
+    this.unitIds = ids;
+    this.structureId = structure;
     for (const listener of this.listeners) listener();
   }
 }
