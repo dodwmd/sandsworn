@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { STRUCTURE_QUEUE } from "../../src/sim/production-state";
 import type { Sim } from "../../src/sim/tick";
-import { createSimFromInit } from "../../src/worker/simFactory";
+import { playRestraint } from "./support/restraintGame";
 
-const RUN_TICKS = 9000;
+const RUN_TICKS = 12_500;
+const FALLBACK_TICK = 12_000;
 const TEST_TIMEOUT_MS = 120_000;
 const ENEMY = 1;
 
 function play(factions: string[]): Sim {
-  const sim = createSimFromInit({ type: "init", level: "level-01", factions, seed: 5 });
-  for (let tick = 0; tick < RUN_TICKS; tick++) sim.step();
-  return sim;
+  return playRestraint(factions, 5, { ticks: RUN_TICKS }).sim;
 }
 
 function commandsOfType(sim: Sim, type: string): Sim["generatedLog"] {
@@ -24,15 +23,16 @@ describe.each([
   const sim = play(factions);
 
   it(
-    "trains units and launches an attack wave",
+    "trains units, probes early and launches its first wave at the fallback",
     () => {
       expect(commandsOfType(sim, "queueUnit").length).toBeGreaterThanOrEqual(1);
       const attacks = commandsOfType(sim, "attackMove");
-      expect(attacks.length).toBeGreaterThanOrEqual(1);
-      expect(attacks[0].tick).toBeGreaterThan(6000);
-      const [first] = attacks.map(({ command }) =>
+      const [probe, first] = attacks.map(({ command }) =>
         command.type === "attackMove" ? command : null,
       );
+      expect(probe?.unitIds).toHaveLength(1);
+      expect(attacks[0].tick).toBeLessThan(FALLBACK_TICK);
+      expect(attacks[1].tick).toBeGreaterThanOrEqual(FALLBACK_TICK);
       expect(first?.unitIds.length).toBeGreaterThanOrEqual(2);
     },
     TEST_TIMEOUT_MS,

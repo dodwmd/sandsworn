@@ -18,6 +18,7 @@ export interface PlayerScript {
 }
 
 export interface RestraintRun {
+  readonly sim: Sim;
   readonly probeTick: number | undefined;
   readonly contactTick: number | undefined;
   readonly firstWaveTick: number | undefined;
@@ -69,6 +70,7 @@ function summarise(
   const hasProbe = first !== undefined && first.size <= PROBE_MAX_SIZE;
   const waves = hasProbe ? launches.slice(1) : launches;
   return {
+    sim,
     probeTick: hasProbe ? first.tick : undefined,
     contactTick,
     firstWaveTick: waves.at(0)?.tick,

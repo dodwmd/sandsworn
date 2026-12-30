@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Sim } from "../../src/sim/tick";
-import { createSimFromInit } from "../../src/worker/simFactory";
+import { playRestraint, sendEveryFighter } from "./support/restraintGame";
 
 const RUN_TICKS = 7000;
 const SEED = 42;
+const RUSH_TICK = 1500;
 
 interface Expectation {
   readonly player: string;
@@ -31,9 +32,8 @@ const EXPECTED: readonly Expectation[] = [
 ];
 
 function play(factions: string[]): Sim {
-  const sim = createSimFromInit({ type: "init", level: "level-01", factions, seed: SEED });
-  for (let tick = 0; tick < RUN_TICKS; tick++) sim.step();
-  return sim;
+  const scripts = [{ tick: RUSH_TICK, act: sendEveryFighter }];
+  return playRestraint(factions, SEED, { ticks: RUN_TICKS, scripts, wyrms: false }).sim;
 }
 
 function placedIds(sim: Sim): string[] {
@@ -58,7 +58,7 @@ describe.each(EXPECTED)(
       expect(placedIds(sim)).toEqual(expect.arrayContaining([...producers]));
     });
 
-    it("sends its authored first wave at the first wave tick", () => {
+    it("sends its authored first wave at the first wave tick once the player has rushed it", () => {
       const wave = firstWave(sim);
       expect(wave?.units).toBeGreaterThanOrEqual(firstWaveUnits);
       expect(wave?.tick).toBeLessThanOrEqual(firstWaveBy);
