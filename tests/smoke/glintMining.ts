@@ -75,6 +75,21 @@ async function untilTicksPass(page: Cdp, ticks: number): Promise<void> {
   while ((await simTick(page)) < target && Date.now() - began < WALL_CAP_MS) await sleep(POLL_MS);
 }
 
+const FREE_TRIES = 12;
+const FREE_TICKS = 60;
+
+async function untilSpotFree(page: Cdp, spot: Point): Promise<string | null> {
+  let tip: string | null = null;
+  for (let tries = 0; tries < FREE_TRIES; tries++) {
+    await sendControl(page, { type: "control", action: "pause" });
+    tip = await hover(page, spot);
+    if (tip === "Sand" || amountOf(tip) !== undefined) return tip;
+    await sendControl(page, { type: "control", action: "resume" });
+    await untilTicksPass(page, FREE_TICKS);
+  }
+  return tip;
+}
+
 async function sandProbes(page: Cdp, spot: Point): Promise<Point[]> {
   const found: Point[] = [];
   for (const offset of PROBE_OFFSETS) {
@@ -93,12 +108,12 @@ async function emptiedProblems(page: Cdp, spot: Point, cell: Point): Promise<str
   const problems: string[] = [];
   if (!(await untilMinimapShows(page, cell, MINIMAP_SAND_RGB)))
     problems.push("the minimap still showed the mined-out glint tile");
-  await sendControl(page, { type: "control", action: "pause" });
-  if (amountOf(await hover(page, spot)) !== undefined)
+  const tip = await untilSpotFree(page, spot);
+  if (amountOf(tip) !== undefined)
     problems.push("the tip still gave a glint amount over a mined-out tile");
-  const sand = await sandProbes(page, spot);
-  if (sand.length === 0) problems.push("the tip never read Sand over the mined-out tile");
-  else if (!(await anyDrawnAsSand(page, sand)))
+  else if (tip !== "Sand")
+    problems.push(`the tip over the mined-out tile read ${String(tip)}, not Sand`);
+  else if (!(await anyDrawnAsSand(page, await sandProbes(page, spot))))
     problems.push("a mined-out glint tile was not drawn as sand");
   return problems;
 }

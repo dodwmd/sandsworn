@@ -10,9 +10,9 @@ import {
   workingIds,
   type Command,
 } from "./commandWire.ts";
-import { click, scan } from "./screenScan.ts";
+import { scanGlint } from "./glintPixels.ts";
+import { click } from "./screenScan.ts";
 
-const GLINT_RGB = [223, 128, 32];
 const ORDER_WAIT_MS = 3000;
 const GROUND = { x: 1000, y: 540 };
 const LEVEL = "src/data/levels/level-01.json";
@@ -66,7 +66,7 @@ function wireProblems(
 }
 
 export async function harvestOrderProblems(page: Cdp): Promise<string[]> {
-  const { spots } = await scan(page, GLINT_RGB);
+  const { spots } = await scanGlint(page);
   if (spots.length === 0) return ["no glint tile was visible to right-click"];
   await recordWire(page);
   if (!(await waitForWorkers(page)))

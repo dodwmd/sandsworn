@@ -1,6 +1,6 @@
 import type { Cdp } from "./cdp.ts";
 import { evaluate } from "./page.ts";
-import type { Point } from "./screenScan.ts";
+import { scan, type Point, type Scan } from "./screenScan.ts";
 
 const COLOUR_TOLERANCE = 12;
 
@@ -35,3 +35,18 @@ export async function colourAt(page: Cdp, at: Point): Promise<number[]> {
 
 export const near = (colour: number[], want: number[]): boolean =>
   colour.length === 3 && want.every((value, i) => Math.abs(colour[i] - value) <= COLOUR_TOLERANCE);
+
+const SAND_LIT = [217, 186, 124];
+const GLINT_LIT = [223, 128, 32];
+const SHARES = [1, 0.85, 0.7, 0.55, 0.4];
+
+const shade = (share: number): number[] =>
+  SAND_LIT.map((sand, channel) => Math.round(sand + (GLINT_LIT[channel] - sand) * share));
+
+export async function scanGlint(page: Cdp): Promise<Scan> {
+  for (const share of SHARES) {
+    const found = await scan(page, shade(share));
+    if (found.spots.length > 0) return found;
+  }
+  return { count: 0, spots: [] };
+}

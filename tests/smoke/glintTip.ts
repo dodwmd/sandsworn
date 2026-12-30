@@ -4,8 +4,8 @@ import { simTick, recordWire } from "./commandWire.ts";
 import { miningProblems } from "./glintMining.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
 import { click, drag, scan, type Point } from "./screenScan.ts";
-import { colourAt, near } from "./glintPixels.ts";
-import { amountOf, GLINT_RGB, hover, readTip, rect, SETTLE_MS } from "./tipProbe.ts";
+import { colourAt, near, scanGlint } from "./glintPixels.ts";
+import { amountOf, hover, readTip, rect, SAND_RGB, SETTLE_MS } from "./tipProbe.ts";
 
 const LEVEL = "src/data/levels/level-01.json";
 const FOG_RGB = [0, 0, 0];
@@ -75,16 +75,16 @@ async function selectEveryOwnUnit(page: Cdp, level: Level, centre: Point): Promi
 }
 
 async function fullGlintSpot(page: Cdp): Promise<Point | undefined> {
-  const { spots } = await scan(page, GLINT_RGB);
+  const { spots } = await scanGlint(page);
   for (const spot of spots) {
     const shown = amountOf(await hover(page, spot)) ?? 0;
-    if (shown > 0 && near(await colourAt(page, spot), GLINT_RGB)) return spot;
+    if (shown > 0 && !near(await colourAt(page, spot), SAND_RGB)) return spot;
   }
   return undefined;
 }
 
 async function atFullGlint(page: Cdp): Promise<Point | undefined> {
-  if ((await scan(page, GLINT_RGB)).spots.length === 0) return undefined;
+  if ((await scanGlint(page)).spots.length === 0) return undefined;
   await sendControl(page, { type: "control", action: "pause" });
   const spot = await fullGlintSpot(page);
   if (!spot) await sendControl(page, { type: "control", action: "resume" });
