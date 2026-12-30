@@ -91,19 +91,27 @@ function sameTypePick(
   return applyPick(current, ports.aids?.sameType(target.id) ?? [], modifiers);
 }
 
-export function bindBattleInput(ports: BattleInputPorts): BattleInput {
-  const store = ports.selection ?? new SelectionStore();
-  const box = createSelectionBox(ports.host, ports.canvas);
-  const liveSelection = (): SelectedUnit[] => {
+function liveSelectionOf(ports: BattleInputPorts, store: SelectionStore): () => SelectedUnit[] {
+  return () => {
     const alive = resolveSelection(store.current, (id) => ports.lookup(id));
     store.set(alive.map((unit) => unit.id));
     return alive;
   };
-  const send = (command: UnitCommand | undefined): void => {
+}
+
+function sender(ports: BattleInputPorts): (command: UnitCommand | undefined) => void {
+  return (command) => {
     if (!command) return;
     ports.submit([command]);
     ports.onOrder?.(command);
   };
+}
+
+export function bindBattleInput(ports: BattleInputPorts): BattleInput {
+  const store = ports.selection ?? new SelectionStore();
+  const box = createSelectionBox(ports.host, ports.canvas);
+  const liveSelection = liveSelectionOf(ports, store);
+  const send = sender(ports);
   const pointer: PointerHandlers = {
     preview: (rect) => {
       if (rect) box.show(rect);
