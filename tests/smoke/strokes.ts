@@ -18,7 +18,9 @@ export interface Stroke {
 export const SMOOTH: Shape = { steps: 20, stepPx: 6, minTiles: 3 };
 export const ONE_FAST_MOVE: Shape = { steps: 1, stepPx: 200, minTiles: 4 };
 export const MOVE_SETTLE_MS = 40;
-const ARRIVAL_MS = 400;
+const ARRIVAL_POLL_MS = 150;
+const STABLE_READS = 4;
+const MAX_ARRIVAL_READS = 30;
 export const MAX_ATTEMPTS = 80;
 export const DOWN: Point = { x: 0, y: 1 };
 const DIRECTIONS: readonly Point[] = [DOWN, { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: -1 }];
@@ -36,6 +38,18 @@ const READ_LABEL_SPOT = `(() => {
 
 export async function readLabel(page: Cdp): Promise<string | null> {
   return ((await evaluate(page, READ_LABEL)) as string | null | undefined) ?? null;
+}
+
+async function arrivedSlabCount(page: Cdp): Promise<number> {
+  let last = -1;
+  let stable = 0;
+  for (let read = 0; read < MAX_ARRIVAL_READS && stable < STABLE_READS; read++) {
+    await sleep(ARRIVAL_POLL_MS);
+    const count = (await placedSlabs(page)).length;
+    stable = count === last ? stable + 1 : 0;
+    last = count;
+  }
+  return last;
 }
 
 export async function dragPath(
@@ -59,8 +73,7 @@ export async function dragPath(
     readout = seen ?? readout;
   }
   await mouse(page, "mouseReleased", path.at(-1) ?? from, { button: "left", clickCount: 1 });
-  await sleep(ARRIVAL_MS);
-  const tiles = (await placedSlabs(page)).length - before;
+  const tiles = (await arrivedSlabCount(page)) - before;
   return { tiles, readout, readouts, labelSpots };
 }
 
