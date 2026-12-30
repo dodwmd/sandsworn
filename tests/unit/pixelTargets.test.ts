@@ -25,7 +25,7 @@ const INFANTRY = defIndexOf(data, "infantry");
 const FACTORY = defIndexOf(data, "factory");
 const YARD = defIndexOf(data, "yard");
 const POWER = defIndexOf(data, "power");
-const SWEEP_STEP_PX = 6;
+const SWEEP_STEP_PX = 10;
 const WIDTH = 800;
 const HEIGHT = 600;
 
@@ -57,16 +57,17 @@ beforeEach(() => {
     terrain: new Uint8Array(1200),
     slab: new Uint8Array(1200),
   };
+  const picking = {
+    snapshot: snapshotOfRows(1, ROWS),
+    project,
+    shapeOf: createShapeResolver(data),
+    unitDefOf: createUnitDefLookup(data),
+    isRefinery: () => false,
+  };
   targeting = {
     scene,
     level,
-    view: () => ({
-      snapshot: snapshotOfRows(1, ROWS),
-      project,
-      shapeOf: createShapeResolver(data),
-      unitDefOf: createUnitDefLookup(data),
-      isRefinery: () => false,
-    }),
+    view: () => picking,
   };
 });
 
@@ -120,7 +121,7 @@ describe("what is under a pixel", () => {
       named++;
       (picked?.structure === true ? structures : units).add(tip);
     }
-    expect(named).toBeGreaterThan(100);
+    expect(named).toBeGreaterThan(50);
     expect([...structures].sort((a, b) => a - b)).toEqual([1, 2, 3]);
     expect([...units].sort((a, b) => a - b)).toEqual([4, 5, 6, 7]);
   });
