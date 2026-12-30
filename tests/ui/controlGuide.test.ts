@@ -35,6 +35,26 @@ describe("refinery order in the guide", () => {
   it("says harvesters unload at once at the refinery", () => {
     expect(keysOf("Unload harvesters")).toMatch(/refinery.*unload at once/);
   });
+
+  it("says harvesters then stand idle rather than return to glint", () => {
+    expect(keysOf("Unload harvesters")).toMatch(/then stand idle/);
+    expect(keysOf("Unload harvesters")).not.toMatch(/return to glint/);
+  });
+});
+
+describe("harvester orders in the guide", () => {
+  it("says a harvester only mines on the harvest order and loops until given another order", () => {
+    expect(keysOf("Harvest glint")).toMatch(/until you give another order/);
+  });
+
+  it("says a move leaves a harvester idle and never promises a move onto glint", () => {
+    expect(keysOf("Move or attack")).toMatch(/harvesters stop there and stay idle/);
+    expect(keysOf("Move or attack")).not.toMatch(/glint/);
+  });
+
+  it("says a harvester does nothing until it is ordered", () => {
+    expect(keysOf("Harvest glint")).toMatch(/idle until ordered/);
+  });
 });
 
 describe("keyLabel", () => {

@@ -1,7 +1,7 @@
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import { element, type Dispose } from "../ui/dom";
 import { helpIsOpen } from "../ui/helpState";
-import { mountHudPanel, type HudView } from "../ui/hudPanel";
+import { mountHudPanel, type HudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu, type ProductionMenu } from "../ui/productionMenu";
 import { mountSelectionPanel, type SelectionPanelView } from "../ui/selectionPanel";
@@ -12,8 +12,9 @@ import { bindBuildHotkeys } from "./buildHotkeys";
 import { createPendingStructures, type PendingStructures } from "./pendingStructures";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
+import { createHudNotice, type HudNoticeText } from "./hudNotice";
 import { createReadyNotice } from "./readyNotice";
-import { createRejectNotice, wasRejected } from "./rejectNotice";
+import { wasRejected } from "./rejectNotice";
 import { sellSelected } from "./sellControl";
 import { selectionView } from "./selectionView";
 import { structurePanelView } from "./structureSelection";
@@ -198,13 +199,18 @@ function mountSelectionPanels(
   };
 }
 
+function showNotices(panel: HudPanel, { refusal, guidance }: HudNoticeText): void {
+  panel.notify(refusal);
+  panel.hint(guidance);
+}
+
 export function mountBattleHud(
   root: HTMLElement,
   source: HudSource,
   context: BattleHudContext,
 ): Dispose {
   let latest: SnapshotMessage | undefined;
-  const refusals = createRejectNotice(LOCAL_PLAYER);
+  const notice = createHudNotice(LOCAL_PLAYER, context.unitDefOf);
   const readiness = createReadyNotice(context.defs, LOCAL_PLAYER);
   const pending = createPendingStructures(context);
   const column = element("div", "ui-side");
@@ -236,7 +242,7 @@ export function mountBattleHud(
       ...structureItems(context, snapshot.hud, snapshot),
       slabItem(context.slabCost, snapshot.hud),
     ]);
-    panel.notify(refusals.observe(snapshot));
+    showNotices(panel, notice.observe(snapshot));
     toast.show(readiness.observe(snapshot));
     showSelection();
   });
