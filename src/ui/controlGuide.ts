@@ -63,11 +63,17 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
       { action: "Box select", keys: "Drag with the left button" },
       { action: "Add to selection", keys: "Shift and click or drag" },
       { action: "Toggle in selection", keys: "Ctrl and click" },
-      { action: "Move or attack", keys: "Right click ground or an enemy" },
-      { action: "Harvest glint", keys: "Right click glint ground with harvesters selected" },
+      {
+        action: "Move or attack",
+        keys: "Right click ground or an enemy (harvesters stop there and stay idle)",
+      },
+      {
+        action: "Harvest glint",
+        keys: "Right click glint ground with harvesters selected: they mine, unload and return to the field until you give another order (harvesters are idle until ordered)",
+      },
       {
         action: "Unload harvesters",
-        keys: "Right click your refinery with harvesters selected (they unload at once, then return to glint)",
+        keys: "Right click your refinery with harvesters selected (they unload at once, then stand idle)",
       },
       { action: "Stop", keys: keyLabel(STOP_KEY) },
       { action: "Hold position", keys: keyLabel(HOLD_KEY) },

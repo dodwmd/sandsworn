@@ -5,10 +5,13 @@ import { loadRules } from "../../src/data/rules";
 import rulesJson from "../../src/data/rules.json";
 import { createDefLookup } from "../../src/sim/defs";
 import { hashWorld } from "../../src/sim/hash";
+import { HarvestState } from "../../src/sim/harvestState";
+import { Order } from "../../src/sim/orderState";
 import type { Sim } from "../../src/sim/tick";
 import { buildHud } from "../../src/worker/hudRecord";
 import { createSimFromLevel } from "../../src/worker/simFactory";
 import { requireLevel, withoutWyrms } from "../unit/support/shippedData";
+import { sendHarvestersToWork } from "../unit/support/harvestOrders";
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
@@ -26,6 +29,7 @@ interface Run {
   readonly lostTick: number;
   readonly deliveredTick: number;
   readonly suppliesAtDelivery: number;
+  readonly idleOnArrival: boolean;
   readonly hashAtDeliveredBy: string;
 }
 
@@ -36,12 +40,26 @@ function harvestersOf(sim: Sim): number {
   ).length;
 }
 
+function arrivedIdle(sim: Sim): boolean {
+  const { store } = sim.world;
+  return [...store.alive()]
+    .filter((id) => store.def[id] === HARVESTER && store.owner[id] === PLAYER)
+    .every((id) => store.state[id] === HarvestState.Idle && store.order[id] === Order.Idle);
+}
+
 function play(from: typeof level, ticks: number): Run {
   const sim = createSimFromLevel(
     { type: "init", level: from.id, factions: ["meridian", "tessarine"], seed: SEED },
     from,
   );
-  const run = { lostTick: -1, deliveredTick: -1, suppliesAtDelivery: 0, hashAtDeliveredBy: "" };
+  sendHarvestersToWork(sim, from, defs, PLAYER);
+  const run = {
+    lostTick: -1,
+    deliveredTick: -1,
+    suppliesAtDelivery: 0,
+    idleOnArrival: false,
+    hashAtDeliveredBy: "",
+  };
   while (sim.world.tick < ticks) {
     const events = sim.step();
     const { tick } = sim.world;
@@ -49,6 +67,8 @@ function play(from: typeof level, ticks: number): Run {
     if (run.deliveredTick < 0 && events.some((event) => event.type === "harvesterDelivered")) {
       run.deliveredTick = tick;
       run.suppliesAtDelivery = buildHud(sim.world, PLAYER).supplies;
+      run.idleOnArrival = arrivedIdle(sim);
+      sendHarvestersToWork(sim, from, defs, PLAYER);
     }
     if (tick === DELIVERED_BY) run.hashAtDeliveredBy = hashWorld(sim.world);
   }
@@ -72,7 +92,11 @@ describe("replacement harvester on level-01 with its wyrms", () => {
     expect(hunted.deliveredTick).toBeLessThanOrEqual(DELIVERED_BY);
   });
 
-  it("keeps the seat earning from the replacements", () => {
+  it("sets the replacement down idle for the player to order", () => {
+    expect(hunted.idleOnArrival).toBe(true);
+  });
+
+  it("keeps the seat earning once the replacement is ordered to harvest", () => {
     expect(buildHud(hunted.sim.world, PLAYER).supplies).toBeGreaterThan(hunted.suppliesAtDelivery);
   });
 

@@ -255,8 +255,24 @@
   display: none;
 }
 
-.ui-hud-notice[hidden] {
+.ui-hud-notice[hidden],
+.ui-hud-hint[hidden] {
   display: none;
+}
+
+.ui-hud-hint {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  max-width: 24rem;
+  margin: 0;
+  padding: 0.4rem 1rem;
+  transform: translateX(-50%);
+  color: #f2e6cf;
+  background: rgb(43 33 22 / 90%);
+  border-radius: 0.25rem;
+  text-align: center;
+  pointer-events: none;
 }
 
 .ui-production {
