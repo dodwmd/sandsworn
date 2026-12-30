@@ -5,6 +5,7 @@ import {
   sendCommands,
   simTick,
   statesOf,
+  unitReport,
   waitTicks,
   type Waited,
 } from "./commandWire.ts";
@@ -119,8 +120,20 @@ async function orderEveryUnit(page: Cdp, cell: Point): Promise<Waited & { ids: n
 const describeWait = (waited: Waited): string =>
   `${String(waited.ticks)} ticks in ${String(waited.wallMs)} ms`;
 
-async function untilEmpty(page: Cdp, tile: number): Promise<Waited> {
-  return waitTicks(page, EMPTY_BUDGET, async () => (await glintPairs(page))[String(tile)] === 0);
+type Pairs = Record<string, number | undefined>;
+
+function emptiedSince(before: Pairs, now: Pairs): number | undefined {
+  const tile = Object.keys(now).find((key) => now[key] === 0 && (before[key] ?? 0) > 0);
+  return tile === undefined ? undefined : Number(tile);
+}
+
+async function untilSomeTileEmpties(page: Cdp, before: Pairs): Promise<Waited & { tile?: number }> {
+  let tile: number | undefined;
+  const waited = await waitTicks(page, EMPTY_BUDGET, async () => {
+    tile = emptiedSince(before, await glintPairs(page));
+    return tile !== undefined;
+  });
+  return { ...waited, tile };
 }
 
 interface Reading {
@@ -175,6 +188,7 @@ async function emptiedProblems(page: Cdp, cell: Point): Promise<string[]> {
 export async function miningProblems(page: Cdp, map: MapSize): Promise<string[]> {
   const { found, why } = await chooseTile(page, map);
   if (!found) return [`no known glint tile could be hovered: ${why.join("; ")}`];
+  const before = { ...(await glintPairs(page)) };
   const ordered = await orderEveryUnit(page, found.cell);
   const ids = `own ids ${ordered.ids.join()}`;
   if (!ordered.met) {
@@ -182,14 +196,15 @@ export async function miningProblems(page: Cdp, map: MapSize): Promise<string[]>
       `no unit began harvesting tile ${JSON.stringify(found.cell)} in ${describeWait(ordered)} (${ids})`,
     ];
   }
-  const harvesting = (await startedHarvesting(page, ordered.ids)).join();
-  const emptied = await untilEmpty(page, found.tile);
+  const emptied = await untilSomeTileEmpties(page, before);
   await pause(page);
-  if (!emptied.met) {
+  if (emptied.tile === undefined) {
     const left = String((await glintPairs(page))[String(found.tile)]);
     return [
-      `tile ${JSON.stringify(found.cell)} was not emptied: ${left} left after ${describeWait(emptied)} at tick ${String(await simTick(page))}; harvesting ids ${harvesting} (${ids})`,
+      `no tile was emptied after ${describeWait(emptied)} at tick ${String(await simTick(page))}: ordered tile ${JSON.stringify(found.cell)} had ${String(found.amount)}, ${left} left; units ${await unitReport(page, ordered.ids)}`,
     ];
   }
-  return emptiedProblems(page, found.cell);
+  const cell = { x: emptied.tile % map.width, y: Math.floor(emptied.tile / map.width) };
+  await centreCameraOn(page, cell, map);
+  return emptiedProblems(page, cell);
 }

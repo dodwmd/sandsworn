@@ -22,6 +22,7 @@ const RECORD = `(() => {
   window.__states = {};
   window.__owners = {};
   window.__present = [];
+  window.__cargo = {};
   const worker = (window.__simWorkers ?? [])[0];
   const post = worker.postMessage.bind(worker);
   worker.addEventListener("message", (event) => {
@@ -33,6 +34,7 @@ const RECORD = `(() => {
     data.entities.id.forEach((id, row) => {
       if (data.entities.state[row] !== 0) window.__worked[id] = true;
       window.__states[id] = data.entities.state[row];
+      window.__cargo[id] = data.entities.cargo[row];
       window.__owners[id] = data.entities.owner[row];
       window.__tiles[id] = [Math.floor(data.entities.x[row]), Math.floor(data.entities.y[row])];
     });
@@ -143,4 +145,12 @@ export async function waitTicks(
     if (ticks >= budget.ticks || wallMs >= budget.wallMs) return { met: false, ticks, wallMs };
     await sleep(WAIT_POLL_MS);
   }
+}
+
+export async function unitReport(page: Cdp, ids: readonly number[]): Promise<string> {
+  const script = `${JSON.stringify(ids)}.map((id) => {
+    const live = window.__present.includes(id) ? "live" : "gone";
+    return id + ":" + live + ":state" + window.__states[id] + ":cargo" + window.__cargo[id] + "@" + window.__tiles[id];
+  }).join(" ")`;
+  return ((await evaluate(page, script)) as string | undefined) ?? "";
 }
