@@ -4,20 +4,29 @@ import { helpIsOpen } from "../ui/helpState";
 import { mountHudPanel, type HudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu, type ProductionMenu } from "../ui/productionMenu";
-import { mountSelectionPanel, type SelectionPanelView } from "../ui/selectionPanel";
-import { mountStructurePanel, type StructurePanelView } from "../ui/structurePanel";
+import {
+  mountSelectionPanel,
+  type SelectionPanel,
+  type SelectionPanelView,
+} from "../ui/selectionPanel";
+import {
+  mountStructurePanel,
+  type StructurePanel,
+  type StructurePanelView,
+} from "../ui/structurePanel";
 import type { SelectionStore } from "../ui/selectionStore";
 import { mountToast } from "../ui/toast";
 import { bindBuildHotkeys } from "./buildHotkeys";
 import { createPendingStructures, type PendingStructures } from "./pendingStructures";
-import { producerFor, productionItems, type ProductionContext } from "./productionItems";
+import { cancelQueued, queueOnSelected } from "./producerControl";
+import type { ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
 import { createHudNotice, type HudNoticeText } from "./hudNotice";
 import { createReadyNotice } from "./readyNotice";
 import { wasRejected } from "./rejectNotice";
 import { sellSelected } from "./sellControl";
 import { selectionView } from "./selectionView";
-import { structurePanelView } from "./structureSelection";
+import { selectedStructureId, structurePanelView } from "./structureSelection";
 import { canAffordSlab, SLAB_ITEM_ID, slabItem } from "./slabItem";
 import {
   firstReadyStructureId,
@@ -44,13 +53,15 @@ function nameOf(context: ProductionContext, def: number): string {
   return (defs.structureAt(def) ?? defs.unitAt(def))?.name ?? "Unknown";
 }
 
-function toView(hud: HudRecord, context: ProductionContext): HudView {
-  const queue = hud.queue.map((entry) => ({
-    id: entry.id,
-    name: nameOf(context, entry.def),
-    progress: entry.progress,
-    ready: entry.ready,
-  }));
+function toView(hud: HudRecord, context: ProductionContext, shownElsewhere?: number): HudView {
+  const queue = hud.queue
+    .filter((entry) => entry.producer !== shownElsewhere)
+    .map((entry) => ({
+      id: entry.id,
+      name: nameOf(context, entry.def),
+      progress: entry.progress,
+      ready: entry.ready,
+    }));
   return { ...hud, queue };
 }
 
@@ -119,15 +130,19 @@ interface HudKeyParts {
   readonly context: BattleHudContext;
   readonly pending: PendingStructures;
   readonly structures: ProductionMenu;
+  readonly structure: StructurePanel;
   readonly root: HTMLElement;
   readonly hud: () => HudRecord | undefined;
 }
 
-function bindHudKeys({ context, pending, structures, root, hud }: HudKeyParts): Dispose {
+function bindHudKeys({ context, pending, structures, structure, root, hud }: HudKeyParts): Dispose {
   return bindBuildHotkeys(
     {
       focusList: () => {
         structures.focusNext();
+      },
+      focusUnits: () => {
+        structure.focusUnits();
       },
       placeReady: () => {
         placeFirstReady(context, pending, hud());
@@ -165,45 +180,62 @@ function structureOf(
   context: BattleHudContext,
   snapshot: SnapshotMessage,
 ): StructurePanelView | undefined {
-  const { selection, defs, sellRefundPercent } = context;
-  return structurePanelView(snapshot, selection, defs, sellRefundPercent);
+  return structurePanelView(snapshot, context.selection, context, context.sellRefundPercent);
 }
 
-interface SelectionPanels {
-  update(snapshot: SnapshotMessage): void;
-  dispose: Dispose;
-}
-
-function mountSelectionPanels(
+function mountStructureControls(
   column: HTMLElement,
   context: BattleHudContext,
   latest: () => SnapshotMessage | undefined,
-): SelectionPanels {
-  const units = mountSelectionPanel(column);
-  const structure = mountStructurePanel(column, () => {
-    sellSelected({
-      selection: context.selection,
-      latest,
-      submit: (commands) => {
-        context.submit(commands);
-      },
-    });
-  });
-  return {
-    update(snapshot) {
-      units.update(panelOf(context, snapshot));
-      structure.update(structureOf(context, snapshot));
-    },
-    dispose() {
-      units.dispose();
-      structure.dispose();
-    },
+): StructurePanel {
+  const submit = (commands: readonly GameCommand[]): void => {
+    context.submit(commands);
   };
+  const ports = { context, selection: context.selection, latest, submit };
+  return mountStructurePanel(column, {
+    onSell: () => {
+      sellSelected(ports);
+    },
+    onQueue: (unitId, _clickDetail, shiftKey) => {
+      queueOnSelected(ports, unitId, shiftKey);
+    },
+    onCancel: (itemId) => {
+      cancelQueued(submit, itemId);
+    },
+  });
 }
 
 function showNotices(panel: HudPanel, { refusal, guidance }: HudNoticeText): void {
   panel.notify(refusal);
   panel.hint(guidance);
+}
+
+interface Panes {
+  readonly units: SelectionPanel;
+  readonly structure: StructurePanel;
+  readonly panel: HudPanel;
+}
+
+function createRefresh(
+  context: BattleHudContext,
+  { units, structure, panel }: Panes,
+  latest: () => SnapshotMessage | undefined,
+): { show: (hud: HudRecord) => void; showSelection: () => void } {
+  let latestHud: HudRecord | undefined;
+  const show = (hud: HudRecord): void => {
+    latestHud = hud;
+    const snapshot = latest();
+    const producerId = snapshot && selectedStructureId(snapshot, context.selection);
+    panel.update(toView(hud, context, producerId));
+  };
+  const showSelection = (): void => {
+    const snapshot = latest();
+    if (!snapshot) return;
+    units.update(panelOf(context, snapshot));
+    structure.update(structureOf(context, snapshot));
+    if (latestHud) show(latestHud);
+  };
+  return { show, showSelection };
 }
 
 export function mountBattleHud(
@@ -218,28 +250,20 @@ export function mountBattleHud(
   const column = element("div", "ui-side");
   root.append(column);
   const toast = mountToast(root);
-  const selection = mountSelectionPanels(column, context, () => latest);
+  const units = mountSelectionPanel(column);
   const panel = mountHudPanel(column, (itemId) => {
-    context.submit([{ type: "cancelQueue", player: LOCAL_PLAYER, itemId }]);
+    cancelQueued((commands) => {
+      context.submit(commands);
+    }, itemId);
   });
-  const menu = mountProductionMenu(column, (unitId) => {
-    const producerId = latest && producerFor(context, latest.hud, latest, unitId);
-    if (producerId === undefined) return;
-    context.submit([{ type: "queueUnit", player: LOCAL_PLAYER, producerId, unitId }]);
-  });
+  const structure = mountStructureControls(column, context, () => latest);
   const structures = mountStructureMenu(column, context, pending, () => latest?.hud);
-  const showSelection = (): void => {
-    if (latest) selection.update(latest);
-  };
+  const { show, showSelection } = createRefresh(context, { units, structure, panel }, () => latest);
   const stopSelection = context.selection.subscribe(showSelection);
-  const show = (hud: HudRecord): void => {
-    panel.update(toView(hud, context));
-  };
   const unsubscribeSnapshot = source.onSnapshot((snapshot) => {
     latest = snapshot;
     pending.observe(snapshot);
     keepPlacementHonest(context, snapshot);
-    menu.update(productionItems(context, snapshot.hud, snapshot));
     structures.update([
       ...structureItems(context, snapshot.hud, snapshot),
       slabItem(context.slabCost, snapshot.hud),
@@ -248,7 +272,14 @@ export function mountBattleHud(
     toast.show(readiness.observe(snapshot));
     showSelection();
   });
-  const stopKeys = bindHudKeys({ context, pending, structures, root, hud: () => latest?.hud });
+  const stopKeys = bindHudKeys({
+    context,
+    pending,
+    structures,
+    structure,
+    root,
+    hud: () => latest?.hud,
+  });
   if (source.hud) show(source.hud);
   const unsubscribe = source.onHud(show);
   return () => {
@@ -256,8 +287,8 @@ export function mountBattleHud(
     unsubscribeSnapshot();
     stopKeys();
     stopSelection();
-    selection.dispose();
-    menu.dispose();
+    units.dispose();
+    structure.dispose();
     structures.dispose();
     panel.dispose();
     toast.dispose();

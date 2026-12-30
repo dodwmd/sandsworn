@@ -12,3 +12,4 @@ export const FAST_SPEED_KEY = "Digit2";
 export const BUILD_MENU_KEY = "KeyB";
 export const PLACE_READY_KEY = "KeyR";
 export const SLAB_KEY = "KeyC";
+export const UNIT_MENU_KEY = "KeyU";
