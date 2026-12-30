@@ -53,10 +53,6 @@ export async function sentCommands(page: Cdp): Promise<Command[]> {
   return ((await evaluate(page, `window.__sentCommands`)) as Command[] | undefined) ?? [];
 }
 
-export async function glintAmount(page: Cdp, tile: number): Promise<number | undefined> {
-  return (await evaluate(page, `window.__glint[${String(tile)}]`)) as number | undefined;
-}
-
 export async function simTick(page: Cdp): Promise<number> {
   return ((await evaluate(page, `window.__tick`)) as number | undefined) ?? 0;
 }
