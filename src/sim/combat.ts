@@ -5,6 +5,7 @@ import { centreOf, gapSquared } from "./combatReach";
 import { hitDamage, type CombatTable } from "./combatTable";
 import { isSameEntity, targetRefOf } from "./entityRef";
 import { Order } from "./orderState";
+import { noteEngagement } from "./engagement";
 import { SpatialHash } from "./spatial";
 import { candidatesInReach, indexTarget } from "./targetSearch";
 import type { Sim } from "./tick";
@@ -58,6 +59,7 @@ class CombatPass {
     const hit = hitDamage(this.table, def, store.def[target]);
     this.pending[target] = Math.min(this.pending[target] + hit, MAX_HP);
     store.cooldown[id] = this.table.cooldown[def];
+    noteEngagement(this.world, id, target);
     this.announceShot(id, target);
   }
 

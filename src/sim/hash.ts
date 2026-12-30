@@ -115,6 +115,7 @@ function mixVibration(hash: Fnv1a, vibration: Vibration): void {
 function mixBattle(hash: Fnv1a, battle: BattleState): void {
   hash.int(battle.outcome);
   mixColumn(hash, battle.seen, battle.seen.length);
+  mixColumn(hash, battle.engaged, battle.engaged.length);
 }
 
 function mixSubmerged(hash: Fnv1a, submerged: readonly SubmergedWyrm[]): void {
