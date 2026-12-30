@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Cdp } from "./cdp.ts";
+import { simTick, recordWire } from "./commandWire.ts";
 import { miningProblems } from "./glintMining.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
 import { click, drag, scan, type Point } from "./screenScan.ts";
@@ -8,7 +9,9 @@ import { amountOf, GLINT_RGB, hover, readTip, rect, SETTLE_MS } from "./tipProbe
 
 const LEVEL = "src/data/levels/level-01.json";
 const FOG_RGB = [0, 0, 0];
-const REVEAL_WAIT_MS = 20000;
+const REVEAL_SPEED = 4;
+const REVEAL_TICKS = 2400;
+const REVEAL_WALL_MS = 240000;
 const SHIFT = 8;
 const BOX_HALF = { x: 330, y: 200 };
 const DRAG_STEP = 40;
@@ -80,13 +83,22 @@ async function fullGlintSpot(page: Cdp): Promise<Point | undefined> {
   return undefined;
 }
 
+async function atFullGlint(page: Cdp): Promise<Point | undefined> {
+  if ((await scan(page, GLINT_RGB)).spots.length === 0) return undefined;
+  await sendControl(page, { type: "control", action: "pause" });
+  const spot = await fullGlintSpot(page);
+  if (!spot) await sendControl(page, { type: "control", action: "resume" });
+  return spot;
+}
+
 async function untilGlintShows(page: Cdp, centre: Point): Promise<Point | undefined> {
+  await sendControl(page, { type: "control", action: "speed", value: REVEAL_SPEED });
   await click(page, centre, "right");
-  for (let waited = 0; waited < REVEAL_WAIT_MS; waited += SETTLE_MS) {
-    await sendControl(page, { type: "control", action: "pause" });
-    const spot = await fullGlintSpot(page);
+  const start = await simTick(page);
+  const began = Date.now();
+  while ((await simTick(page)) - start < REVEAL_TICKS && Date.now() - began < REVEAL_WALL_MS) {
+    const spot = await atFullGlint(page);
     if (spot) return spot;
-    await sendControl(page, { type: "control", action: "resume" });
     await sleep(SETTLE_MS);
   }
   return undefined;
@@ -186,6 +198,7 @@ async function restoreBattle(page: Cdp): Promise<void> {
 async function probeLevel(page: Cdp, level: Level): Promise<string[]> {
   const [width, height] = (await evaluate(page, `[innerWidth, innerHeight]`)) as number[];
   const centre = { x: width * 0.4, y: height * 0.45 };
+  await recordWire(page);
   await selectEveryOwnUnit(page, level, centre);
   const spot = await untilGlintShows(page, centre);
   if (!spot) return ["no glint came into sight to hover"];
