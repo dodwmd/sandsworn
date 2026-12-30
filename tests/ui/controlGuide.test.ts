@@ -67,7 +67,7 @@ describe("control guide", () => {
 
   it("pins the current bindings so a change must be reviewed here", () => {
     expect(STOP_KEY).toBe("KeyX");
-    expect([...HELP_KEYS]).toEqual(["H", "?"]);
+    expect([...HELP_KEYS]).toEqual(["?", "F1"]);
     expect(keysOf("Pan forward")).toBe("W, Up arrow");
     expect(keysOf("Pan back")).toBe("S, Down arrow");
     expect(keysOf("Pan left")).toBe("A, Left arrow");

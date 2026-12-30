@@ -57,6 +57,7 @@ beforeEach(() => {
   input = bindBattleInput({
     player: PLAYER,
     canvas,
+    cursor: { set: () => undefined },
     host: document.createElement("div"),
     unitPoints: () => points,
     lookup: (id) => alive.get(id),
@@ -253,6 +254,7 @@ describe("with a shared selection store", () => {
     input = bindBattleInput({
       player: PLAYER,
       canvas,
+      cursor: { set: () => undefined },
       host: document.createElement("div"),
       unitPoints: () => points,
       lookup: (id) => alive.get(id),

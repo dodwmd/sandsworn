@@ -3,6 +3,7 @@ import { centerCamera } from "../render/camera";
 import { cellAtScreen, createProjector } from "../render/scenePicking";
 import type { GameScene } from "../render/scene";
 import { createGhostLayer } from "../render/ghostLayer";
+import { createSceneCursor } from "../render/sceneCursor";
 import { bindBattleInput, type BattleInput } from "../ui/battleInput";
 import type { PixelPoint } from "../ui/canvasPointer";
 import type { SelectionAids } from "../ui/selectionAids";
@@ -26,6 +27,7 @@ import {
   type Viewport,
 } from "./battlePicking";
 import { mountBattleMinimap } from "./battleMinimap";
+import { bindIdleHarvesterKey } from "./idleHarvesterKey";
 import { createViewReporter } from "./minimapViewReporter";
 import type { FrameView } from "./interp";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
@@ -42,6 +44,8 @@ import type { ShapeResolver } from "./shapeResolver";
 import type { SnapshotSource } from "./snapshotFeed";
 import { unitChangesOf } from "./unitChanges";
 import type { UnitDefLookup } from "./unitDefLookup";
+
+const HALF_CELL = 0.5;
 
 interface CommandSink {
   submit(commands: readonly GameCommand[]): void;
@@ -114,6 +118,18 @@ function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispos
   };
 }
 
+function mountIdleHarvesterKey(deps: ControlsDeps): Dispose {
+  return bindIdleHarvesterKey({
+    selection: deps.selection,
+    unitDefOf: deps.unitDefOf,
+    latest: () => deps.latest(),
+    overlayOpen: () => helpIsOpen(deps.root),
+    centre: (position) => {
+      centerCamera(deps.game.rts, { x: position.x - HALF_CELL, y: position.y - HALF_CELL });
+    },
+  });
+}
+
 function visibleArea(deps: ControlsDeps): Viewport {
   const canvas = deps.canvas.getBoundingClientRect();
   const covering = HUD_COVER_SELECTORS.flatMap((selector) => [
@@ -178,6 +194,7 @@ function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
     },
     placement: placement.control,
     overlayOpen: () => helpIsOpen(deps.root),
+    cursor: createSceneCursor(deps.game.scene, deps.canvas),
     aids: selectionAids(deps, lastBuilt),
     selection: deps.selection,
     onOrder: (command) => {
@@ -210,6 +227,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const lastBuilt = createLastBuilt();
   const feedback = mountSelectionFeedback({ ...deps, scene: deps.game.scene });
   const input = bindInput(deps, { placement, lastBuilt, feedback });
+  const stopIdleKey = mountIdleHarvesterKey(deps);
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   const stopWatch = watchOwnUnits(deps, lastBuilt, input);
   const tip = mountTip({
@@ -232,6 +250,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       stopWatch();
       tip.dispose();
       stopHelp();
+      stopIdleKey();
       input.dispose();
       feedback.dispose();
       placement.dispose();

@@ -133,6 +133,7 @@ describe("battle input with placement", () => {
     input = bindBattleInput({
       player: PLAYER,
       canvas,
+      cursor: { set: () => undefined },
       host,
       unitPoints: () => [{ id: 3, sx: 130, sy: 80, owner: PLAYER }],
       lookup: () => undefined,
