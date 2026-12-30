@@ -118,7 +118,7 @@ class Mover {
 
   private arrivesAt(id: number, route: PathResult, goal: Point): boolean {
     const end = route.steps.at(-1) ?? this.tileOf(id);
-    return route.reachable && end.x === goal.x && end.y === goal.y;
+    return end.x === goal.x && end.y === goal.y;
   }
 
   private canShove(id: number, other: number): boolean {

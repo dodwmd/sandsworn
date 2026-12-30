@@ -72,4 +72,40 @@ describe("moving through idle units of the same seat", () => {
     expect(tile(sim, stranger)).toEqual([4, CORRIDOR_ROW]);
     expect(tile(sim, mover)[0]).toBeLessThan(4);
   });
+
+  it("shoves a friend that blocks a one-tile corridor running north to south", () => {
+    const sim = makeSim(undefined, SIZE);
+    for (const column of [4, 6]) {
+      for (let y = 0; y < SIZE; y++) {
+        const wall = unit(sim, column, y);
+        order(sim, { type: "holdPosition", unitIds: [wall] });
+      }
+    }
+    const mover = unit(sim, 5, 1);
+    unit(sim, 5, 3);
+    order(sim, { type: "move", unitIds: [mover], x: 5, y: 8 });
+    runUntilIdle(sim, mover);
+    expect(tile(sim, mover)).toEqual([5, 8]);
+  });
+
+  it("leaves idle friends alone when the goal stays out of reach anyway", () => {
+    const sim = corridor();
+    const mover = unit(sim, 1, CORRIDOR_ROW);
+    unit(sim, 4, CORRIDOR_ROW);
+    const plug = unit(sim, 7, CORRIDOR_ROW);
+    order(sim, { type: "holdPosition", unitIds: [plug] });
+    order(sim, { type: "move", unitIds: [mover], x: GOAL.x, y: GOAL.y });
+    runUntilIdle(sim, mover);
+    expect(tile(sim, mover)).toEqual([3, CORRIDOR_ROW]);
+  });
+
+  it("steps diagonally between two idle friends", () => {
+    const sim = makeSim(undefined, SIZE);
+    const mover = unit(sim, 0, 0);
+    unit(sim, 1, 0);
+    unit(sim, 0, 1);
+    order(sim, { type: "move", unitIds: [mover], x: 1, y: 1 });
+    runUntilIdle(sim, mover);
+    expect(tile(sim, mover)).toEqual([1, 1]);
+  });
 });

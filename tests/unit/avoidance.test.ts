@@ -150,4 +150,54 @@ describe("Occupancy", () => {
     world.store.stepping[stepper] = Stepping.Moving;
     expect(Occupancy.from(world, NO_STRUCTURES, NO_FLIERS).parkedBlockers(a)(2, 1)).toBe(false);
   });
+
+  describe("idle friends", () => {
+    function pair(): { world: World; mover: number; other: number } {
+      const world = makeWorld();
+      const mover = spawnAt(world, fromInt(1), fromInt(1));
+      const other = spawnAt(world, fromInt(2), fromInt(1));
+      return { world, mover, other };
+    }
+    const friendOf = (world: World, mover: number, other: number): boolean =>
+      Occupancy.from(world, footprintsOf({ w: 1, h: 1 }), NO_FLIERS).isIdleFriend(mover, other);
+
+    it("is a parked unit of the same seat with no order", () => {
+      const { world, mover, other } = pair();
+      expect(friendOf(world, mover, other)).toBe(true);
+    });
+
+    it("is not a unit of another seat", () => {
+      const { world, mover, other } = pair();
+      world.store.owner[other] = 1;
+      expect(friendOf(world, mover, other)).toBe(false);
+    });
+
+    it("is not a structure of the same seat", () => {
+      const { world, mover, other } = pair();
+      world.store.kind[other] = EntityKind.structure;
+      world.store.def[other] = STRUCTURE_DEF;
+      expect(friendOf(world, mover, other)).toBe(false);
+    });
+
+    it("is not a unit holding position", () => {
+      const { world, mover, other } = pair();
+      world.store.order[other] = Order.Hold;
+      expect(friendOf(world, mover, other)).toBe(false);
+    });
+
+    it("is not a unit that is mid-step after a stop", () => {
+      const { world, mover, other } = pair();
+      world.paths.assign(other, [{ x: 3, y: 1 }]);
+      world.store.stepping[other] = Stepping.Moving;
+      expect(friendOf(world, mover, other)).toBe(false);
+    });
+
+    it("leaves shovable friends out of the solid blockers", () => {
+      const { world, mover, other } = pair();
+      const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
+      expect(occupancy.solidBlockers(mover, () => true)(2, 1)).toBe(false);
+      expect(occupancy.solidBlockers(mover, () => false)(2, 1)).toBe(true);
+      expect(other).not.toBe(mover);
+    });
+  });
 });
