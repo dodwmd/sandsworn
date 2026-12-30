@@ -44,3 +44,12 @@ describe("right click with a producer structure selected", () => {
     ]);
   });
 });
+
+describe("right click when the selected structure is not in the latest snapshot", () => {
+  it("sends nothing after the structure leaves the snapshot", () => {
+    selectOwnBarracks();
+    deliverMore([]);
+    mouse(battle.canvas, "contextmenu", pixelOf(30.5, 30.5), { button: 2 });
+    expect(commandsPosted()).toEqual([]);
+  });
+});

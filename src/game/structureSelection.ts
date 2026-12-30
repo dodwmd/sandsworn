@@ -1,6 +1,7 @@
 import type { StructureDef } from "../data/schema";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import { EntityKind, type DefLookup } from "../sim/defs";
+import { trainsUnits } from "../sim/trainsUnits";
 import type { FrameArea } from "../render/structureFrame";
 import { percentText } from "../ui/percent";
 import type { QueueRowView } from "../ui/queueRows";
@@ -99,7 +100,7 @@ export function structurePanelView(
     queue: snapshot.hud.queue
       .filter((entry) => entry.producer === id)
       .map((entry) => queueRow(context.defs, entry)),
-    canRally: def.produces.length > 0,
+    canRally: trainsUnits(def),
     ...(rally ? { rally: { x: rally.x, y: rally.y } } : {}),
     refund: Math.floor((def.cost * refundPercent) / PERCENT),
     ...(ownStructureCount(snapshot) <= 1 ? { sellBlocked: LAST_STRUCTURE_REASON } : {}),

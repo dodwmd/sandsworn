@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import type { SnapshotMessage } from "../../src/game/protocol";
-import { selectedRally, structurePanelView } from "../../src/game/structureSelection";
+import { defOfEntity, selectedRally, structurePanelView } from "../../src/game/structureSelection";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { SelectionStore } from "../../src/ui/selectionStore";
 import { requireFaction } from "./support/shippedData";
@@ -80,5 +80,15 @@ describe("the panel view of a producer", () => {
   it("does not offer a rally on a structure that trains nothing", () => {
     const view = structurePanelView(snapshot([]), selected(OWN_POWER), context, 50);
     expect(view?.canRally).toBeFalsy();
+  });
+});
+
+describe("the def of an entity", () => {
+  it("is its def index when the snapshot holds it", () => {
+    expect(defOfEntity(snapshot([]), OWN_POWER)).toBe(POWER);
+  });
+
+  it("is absent when the snapshot does not hold it", () => {
+    expect(defOfEntity(snapshot([]), 999)).toBeUndefined();
   });
 });

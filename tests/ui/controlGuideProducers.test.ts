@@ -30,4 +30,11 @@ describe("the guide for training units", () => {
     const camera = [...PAN_KEYS.keys(), ...ROTATE_KEYS.keys()];
     expect([...others, ...camera]).not.toContain(bindings.UNIT_MENU_KEY);
   });
+
+  it("binds no key to the rally actions, so the unit list key stays free", () => {
+    const rally = [keysOf("Set a rally point"), keysOf("Clear the rally point")].join(" ");
+    expect(rally).toMatch(/right click/i);
+    expect(rally).not.toContain(keyLabel(bindings.UNIT_MENU_KEY));
+    expect(Object.keys(bindings).filter((name) => /RALLY/i.test(name))).toEqual([]);
+  });
 });

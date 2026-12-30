@@ -1,9 +1,10 @@
 import type { RejectReason } from "./commands";
 import { EntityKind } from "./defs";
 import { NEAREST_FREE_RADIUS } from "./goals";
-import { findNearestFree } from "./nearestFree";
+import { claimNearestFree } from "./nearestFree";
 import { issueMove } from "./orders";
 import type { ProductionContext } from "./production-context";
+import { trainsUnits } from "./trainsUnits";
 import type { Cell } from "./production-state";
 import { isCurrentProducer } from "./production-sweep";
 import type { World } from "./world";
@@ -16,7 +17,7 @@ function producesUnits(ctx: ProductionContext, producerId: number): boolean {
     store.kind[producerId] === EntityKind.structure
       ? ctx.defs.structureAt(store.def[producerId])
       : undefined;
-  return def !== undefined && def.produces.length > 0;
+  return def !== undefined && trainsUnits(def);
 }
 
 export function setRally(
@@ -50,15 +51,8 @@ export function sendToRally(
 ): void {
   const rally = rallyOf(ctx.world, producerId);
   if (!rally) return;
-  const { grid } = ctx.world;
-  const goal = findNearestFree(
-    grid,
-    rally,
-    (x, y) => occupied.has(grid.idx(x, y)),
-    NEAREST_FREE_RADIUS,
-  );
+  const goal = claimNearestFree(ctx.world.grid, rally, occupied, NEAREST_FREE_RADIUS);
   if (!goal) return;
-  occupied.add(grid.idx(goal.x, goal.y));
   issueMove(ctx.world, unitId, goal.x, goal.y);
 }
 

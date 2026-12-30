@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { Order } from "../../src/sim/orderState";
 import { EntityKind } from "../../src/sim/defs";
+import { fromInt } from "../../src/sim/fixed";
+import { NEAREST_FREE_RADIUS } from "../../src/sim/goals";
 import { spawnEntity } from "../../src/sim/world";
 import type { Sim } from "../../src/sim/tick";
 import {
   addStructure,
   entitiesOfDef,
+  DEFS,
   queueUnit,
   send,
   stepAll,
@@ -13,6 +16,7 @@ import {
   withWorks,
 } from "./support/productionFixture";
 
+const HAULER = DEFS.unit("hauler")?.index ?? -1;
 const RALLY = { x: 18, y: 12 } as const;
 const BUILD_TICKS = 40;
 
@@ -21,6 +25,21 @@ function trainGrunt(sim: Sim, works: number): number {
   stepAll(sim, BUILD_TICKS);
   const [grunt] = entitiesOfDef(sim, "grunt");
   return grunt;
+}
+
+function fillAround(sim: Sim, centre: { x: number; y: number }): void {
+  for (let y = centre.y - NEAREST_FREE_RADIUS; y <= centre.y; y++) {
+    for (let x = 0; x <= centre.x + NEAREST_FREE_RADIUS; x++) {
+      spawnEntity(sim.world, {
+        def: HAULER,
+        kind: EntityKind.unit,
+        owner: 1,
+        x: fromInt(x),
+        y: fromInt(y),
+        hp: 1,
+      });
+    }
+  }
 }
 
 const goalOf = (sim: Sim, id: number): [number, number] => [
@@ -62,6 +81,16 @@ describe("rally point", () => {
       const [x, y] = goalOf(sim, id);
       expect(Math.max(Math.abs(x - RALLY.x), Math.abs(y - RALLY.y))).toBeLessThanOrEqual(1);
     }
+  });
+
+  it("leaves the unit idle at the exit when every cell near the rally is occupied", () => {
+    const { sim, works } = withWorks();
+    const corner = { x: 0, y: 23 };
+    send(sim, { type: "setRally", producerId: works, ...corner });
+    fillAround(sim, corner);
+    const grunt = trainGrunt(sim, works);
+    expect(tileOf(sim, grunt)).toEqual([10, 4]);
+    expect(sim.world.store.order[grunt]).toBe(Order.Idle);
   });
 
   it("stops redirecting new units once cleared", () => {

@@ -1,7 +1,7 @@
 import { EntityKind } from "./defs";
 import { fromInt, toInt } from "./fixed";
 import { entityFootprint } from "./footprints";
-import { findNearestFree } from "./nearestFree";
+import { claimNearestFree } from "./nearestFree";
 import type { ProductionContext } from "./production-context";
 import { sendToRally } from "./production-rally";
 import type { Cell, QueueItem } from "./production-state";
@@ -22,14 +22,13 @@ export function spawnUnit(
   const { world } = ctx;
   const { grid } = world;
   if (!world.store.hasRoom()) return null;
-  const spot = findNearestFree(
+  const spot = claimNearestFree(
     grid,
     exitCell(ctx, item.producerId),
-    (x, y) => occupied.has(grid.idx(x, y)),
+    occupied,
     Math.max(grid.width, grid.height),
   );
   if (!spot) return null;
-  occupied.add(grid.idx(spot.x, spot.y));
   const id = spawnEntity(world, {
     def: item.index,
     kind: EntityKind.unit,
