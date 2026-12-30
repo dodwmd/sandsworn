@@ -5,6 +5,7 @@ import { mountHudPanel, type HudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu, type ProductionMenu } from "../ui/productionMenu";
 import { mountSelectionPanel, type SelectionPanelView } from "../ui/selectionPanel";
+import { mountStructurePanel, type StructurePanelView } from "../ui/structurePanel";
 import type { SelectionStore } from "../ui/selectionStore";
 import { mountToast } from "../ui/toast";
 import { bindBuildHotkeys } from "./buildHotkeys";
@@ -14,7 +15,9 @@ import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
 import { createHudNotice, type HudNoticeText } from "./hudNotice";
 import { createReadyNotice } from "./readyNotice";
 import { wasRejected } from "./rejectNotice";
+import { sellSelected } from "./sellControl";
 import { selectionView } from "./selectionView";
+import { structurePanelView } from "./structureSelection";
 import { canAffordSlab, SLAB_ITEM_ID, slabItem } from "./slabItem";
 import {
   firstReadyStructureId,
@@ -32,6 +35,7 @@ export interface BattleHudContext extends ProductionContext {
   readonly selection: SelectionStore;
   readonly unitDefOf: UnitDefLookup;
   readonly slabCost: number;
+  readonly sellRefundPercent: number;
   submit(commands: readonly GameCommand[]): void;
 }
 
@@ -152,7 +156,47 @@ function mountStructureMenu(
 
 function panelOf(context: BattleHudContext, snapshot: SnapshotMessage): SelectionPanelView {
   const { selection, unitDefOf, faction } = context;
-  return selectionView(snapshot, selection.current, unitDefOf, faction).panel;
+  return selectionView(snapshot, selection.units, unitDefOf, faction).panel;
+}
+
+function structureOf(
+  context: BattleHudContext,
+  snapshot: SnapshotMessage,
+): StructurePanelView | undefined {
+  const { selection, defs, sellRefundPercent } = context;
+  return structurePanelView(snapshot, selection, defs, sellRefundPercent);
+}
+
+interface SelectionPanels {
+  update(snapshot: SnapshotMessage): void;
+  dispose: Dispose;
+}
+
+function mountSelectionPanels(
+  column: HTMLElement,
+  context: BattleHudContext,
+  latest: () => SnapshotMessage | undefined,
+): SelectionPanels {
+  const units = mountSelectionPanel(column);
+  const structure = mountStructurePanel(column, () => {
+    sellSelected({
+      selection: context.selection,
+      latest,
+      submit: (commands) => {
+        context.submit(commands);
+      },
+    });
+  });
+  return {
+    update(snapshot) {
+      units.update(panelOf(context, snapshot));
+      structure.update(structureOf(context, snapshot));
+    },
+    dispose() {
+      units.dispose();
+      structure.dispose();
+    },
+  };
 }
 
 function showNotices(panel: HudPanel, { refusal, guidance }: HudNoticeText): void {
@@ -172,7 +216,7 @@ export function mountBattleHud(
   const column = element("div", "ui-side");
   root.append(column);
   const toast = mountToast(root);
-  const selected = mountSelectionPanel(column);
+  const selection = mountSelectionPanels(column, context, () => latest);
   const panel = mountHudPanel(column, (itemId) => {
     context.submit([{ type: "cancelQueue", player: LOCAL_PLAYER, itemId }]);
   });
@@ -183,7 +227,7 @@ export function mountBattleHud(
   });
   const structures = mountStructureMenu(column, context, pending, () => latest?.hud);
   const showSelection = (): void => {
-    if (latest) selected.update(panelOf(context, latest));
+    if (latest) selection.update(latest);
   };
   const stopSelection = context.selection.subscribe(showSelection);
   const show = (hud: HudRecord): void => {
@@ -210,7 +254,7 @@ export function mountBattleHud(
     unsubscribeSnapshot();
     stopKeys();
     stopSelection();
-    selected.dispose();
+    selection.dispose();
     menu.dispose();
     structures.dispose();
     panel.dispose();

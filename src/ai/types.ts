@@ -42,8 +42,25 @@ export interface PendingItem {
   producerId?: number;
 }
 
+export interface ProbeUnit {
+  readonly id: number;
+  readonly defId: string;
+}
+
+/** Moves forward only: not sent, sent (waiting for the next think), then left or failed. */
+export interface ProbeMemory {
+  /** Set once the sent unit was seen away, busy or gone; the probe is never looked at again. */
+  readonly left: boolean;
+  /** Units ordered out on the last launch, checked once on the next think. */
+  readonly sent: readonly ProbeUnit[];
+  /** Ids of units that were ordered out and stayed home. */
+  readonly failed: readonly number[];
+}
+
 export interface AiMemory {
   readonly launchedWaves: number;
+  readonly contactTick?: number;
+  readonly probe?: ProbeMemory;
 }
 
 export const EMPTY_AI_MEMORY: AiMemory = { launchedWaves: 0 };
@@ -65,6 +82,8 @@ export interface AiPlan {
  *   sites that queued and ready structures will take are set aside;
  * - points are whole tile numbers inside the map;
  * - glintSites are already filtered by fog of war;
+ * - engaged is true once another real seat has damaged a structure or unit of this seat anywhere
+ *   except inside that seat's own home radius (never reset); damage the AI itself deals never sets it;
  * - attackMove and harvest make a unit leave the idle activity;
  * - a newly produced unit is idle until it gets an order (a rally point move
  *   must not report it busy, or stocking queues extras forever).
@@ -81,6 +100,7 @@ export interface AiSnapshot {
   unplaceableStructures: string[];
   glintSites: Point[];
   visibleEnemyStructures: VisibleEnemyStructure[];
+  engaged: boolean;
 }
 
 export interface WaveConfig {
@@ -96,6 +116,13 @@ export interface SurplusConfig {
 
 export const NO_SURPLUS: SurplusConfig = { bankThreshold: 0, maxSpareUnits: 0, units: [] };
 
+export interface RestraintConfig {
+  homeRadius: number;
+  fallbackTick: number;
+  probe?: { tick: number; units: string[] };
+  defence?: { structure: string; max: number };
+}
+
 export interface EnemyConfig {
   buildOrder: string[];
   waves: WaveConfig[];
@@ -109,6 +136,8 @@ export interface EnemyConfig {
    * DEFAULT_WAVE_GRACE_TICKS.
    */
   readonly graceTicks: number;
+  /** Absent means the first wave is not gated and no probe is sent. */
+  readonly restraint?: RestraintConfig;
 }
 
 export const DEFAULT_WAVE_GRACE_TICKS = 600;

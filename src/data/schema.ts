@@ -9,6 +9,9 @@
  * - cooldown, buildTime, warnTicks, startTick, durationTicks, wave tick, waveGraceTicks:
  *                       simulation ticks, TICKS_PER_SECOND (src/shared/tickRate.ts) per second
  * - enemy.surplus:      bankThreshold in supplies; maxSpareUnits in units (1 to MAX_SPARE_UNITS)
+ * - enemy.restraint:    homeRadius in whole tiles (1 to MAX_RESTRAINT_HOME_RADIUS), fallbackTick and
+ *                       probe.tick in ticks (0 to MAX_RESTRAINT_TICK), defence.max in structures
+ *                       (1 to MAX_RESTRAINT_DEFENCES)
  * - harvest.rate:       resource units per tick; harvest.capacity, lift.capacity,
  *                       glintFields.amount: whole resource units / carried units
  * - harvest.capacity, harvest.rate, refine.unloadRate, refine.creditsPerUnit have the ceilings in limits.ts
@@ -30,6 +33,9 @@ import { STRUCTURE_MESH_KINDS, UNIT_MESH_KINDS } from "./meshKinds";
 import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
 import {
   MAX_BUILD_TIME,
+  MAX_RESTRAINT_DEFENCES,
+  MAX_RESTRAINT_HOME_RADIUS,
+  MAX_RESTRAINT_TICK,
   MAX_SPARE_UNITS,
   MAX_COST,
   MAX_GLINT_FIELD_AMOUNT,
@@ -224,6 +230,20 @@ const SurplusDefSchema = z.strictObject({
   units: idListPerFaction,
 });
 
+const RestraintDefSchema = z.strictObject({
+  homeRadius: positive.max(MAX_RESTRAINT_HOME_RADIUS),
+  fallbackTick: count.max(MAX_RESTRAINT_TICK),
+  probe: z
+    .strictObject({
+      tick: count.max(MAX_RESTRAINT_TICK),
+      units: z.union([idList.min(1), z.record(DefIdSchema, idList.min(1))]),
+    })
+    .optional(),
+  defence: z
+    .strictObject({ structure: DefIdSchema, max: positive.max(MAX_RESTRAINT_DEFENCES) })
+    .optional(),
+});
+
 const EnemyDefSchema = z.strictObject({
   faction: DefIdSchema,
   start: point,
@@ -231,6 +251,7 @@ const EnemyDefSchema = z.strictObject({
   waves: z.array(z.strictObject({ tick: count, units: idListPerFaction })),
   waveGraceTicks: count.optional(),
   surplus: SurplusDefSchema.optional(),
+  restraint: RestraintDefSchema.optional(),
 });
 
 const SlabSchema = z.strictObject({ x: count, y: count, w: positive, h: positive });

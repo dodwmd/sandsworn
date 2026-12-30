@@ -64,6 +64,7 @@ function mountOn(sim: Sim): { root: HTMLElement; feed: () => void } {
       faction: requireFaction(data, "meridian"),
       queueLimit: 5,
       slabCost: 20,
+      sellRefundPercent: 50,
       placement: new PlacementMode(0),
       ...selectionPorts(),
       submit: (commands) => {

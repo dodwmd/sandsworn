@@ -40,6 +40,7 @@ function setup(): {
     faction,
     queueLimit: 5,
     slabCost: 20,
+    sellRefundPercent: 50,
     submit,
     placement: new PlacementMode(0),
     ...selectionPorts(),

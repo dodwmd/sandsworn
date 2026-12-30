@@ -4,7 +4,7 @@ import { cellAtScreen, createProjector } from "../render/scenePicking";
 import type { GameScene } from "../render/scene";
 import { createGhostLayer } from "../render/ghostLayer";
 import { createSceneCursor } from "../render/sceneCursor";
-import { bindBattleInput, type BattleInput } from "../ui/battleInput";
+import { bindBattleInput, type BattleInput, type BattleInputPorts } from "../ui/battleInput";
 import type { PixelPoint } from "../ui/canvasPointer";
 import type { SelectionAids } from "../ui/selectionAids";
 import type { ClickTarget } from "../ui/commands";
@@ -17,6 +17,7 @@ import type { SelectionStore } from "../ui/selectionStore";
 import {
   groundTargetAt,
   groupCentre,
+  ownStructureIdAt,
   sameTypeOnScreen,
   selectedUnitById,
   structureTargetAt,
@@ -35,6 +36,7 @@ import type { GlintLedger } from "./glintLedger";
 import type { LevelTerrain } from "./levelTerrain";
 import { mountHudRects, type HudBox, type HudRects } from "./hudRects";
 import { createLastBuilt, type LastBuilt } from "./lastBuilt";
+import { bindSellKeys } from "./sellControl";
 import { mountSelectionFeedback, type SelectionFeedback } from "./selectionFeedback";
 import { hoverTargetAt } from "./hoverTarget";
 import { mountTip, type TipHooks } from "./tipMount";
@@ -92,6 +94,36 @@ function targetAt(deps: ControlsDeps, pixel: PixelPoint): ClickTarget | null {
   const cell = cellAtScreen(deps.game.scene, pixel, deps.level);
   if (!cell) return null;
   return (view && structureTargetAt(view, cell)) ?? groundTargetAt(deps.level, cell);
+}
+
+function ownStructureAt(deps: ControlsDeps, pixel: PixelPoint): number | undefined {
+  const view = viewOf(deps);
+  const ray = deps.game.scene.createPickingRay(
+    pixel.sx,
+    pixel.sy,
+    null,
+    deps.game.scene.activeCamera,
+  );
+  return view && ownStructureIdAt(view, ray, LOCAL_PLAYER);
+}
+
+function structurePorts(deps: ControlsDeps): Pick<BattleInputPorts, "ownStructureAt"> {
+  return {
+    ownStructureAt: (pixel) => ownStructureAt(deps, pixel),
+  };
+}
+
+function mountSellKeys(deps: ControlsDeps): Dispose {
+  return bindSellKeys(
+    {
+      selection: deps.selection,
+      latest: () => deps.latest(),
+      submit: (commands) => {
+        deps.commands.submit(commands);
+      },
+    },
+    () => helpIsOpen(deps.root),
+  );
 }
 
 function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispose: Dispose } {
@@ -202,6 +234,7 @@ function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
     onOrder: (command) => {
       feedback.ordered(command);
     },
+    ...structurePorts(deps),
   });
 }
 
@@ -230,6 +263,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const feedback = mountSelectionFeedback({ ...deps, scene: deps.game.scene });
   const hud = mountHudRects(deps.root);
   const input = bindInput(deps, { placement, lastBuilt, feedback, hud });
+  const stopSell = mountSellKeys(deps);
   const stopIdleKey = mountIdleHarvesterKey(deps);
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   const stopWatch = watchOwnUnits(deps, lastBuilt, input);
@@ -255,6 +289,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       tip.dispose();
       hud.dispose();
       stopHelp();
+      stopSell();
       stopIdleKey();
       input.dispose();
       feedback.dispose();

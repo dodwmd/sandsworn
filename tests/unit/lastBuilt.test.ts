@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createLastBuilt } from "../../src/game/lastBuilt";
 
-const seen = (...present: number[]): { present: number[]; died: number[] } => ({
+const seen = (
+  ...present: number[]
+): {
+  present: number[];
+  structures: number[];
+  died: number[];
+} => ({
   present,
+  structures: [],
   died: [],
 });
 
@@ -78,10 +85,10 @@ describe("last built unit", () => {
     const tracker = createLastBuilt();
     tracker.observe(seen(5));
     tracker.observe(seen(5, 9));
-    tracker.observe({ present: [5, 9, 3], died: [9] });
+    tracker.observe({ present: [5, 9, 3], structures: [], died: [9] });
     expect(tracker.latest()).toBe(9);
     tracker.observe(seen(5, 9, 3));
-    tracker.observe({ present: [5, 9, 3], died: [3] });
+    tracker.observe({ present: [5, 9, 3], structures: [], died: [3] });
     expect(tracker.latest()).toBe(3);
   });
 
@@ -89,7 +96,7 @@ describe("last built unit", () => {
     const tracker = createLastBuilt();
     tracker.observe(seen(5));
     tracker.observe(seen(5, 9));
-    tracker.observe({ present: [5], died: [9] });
+    tracker.observe({ present: [5], structures: [], died: [9] });
     expect(tracker.latest()).toBeUndefined();
   });
 });

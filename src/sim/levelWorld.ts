@@ -8,6 +8,7 @@ import { spawnStartingStructures } from "./startingStructureSpawn";
 import { spawnStartingUnits } from "./startingUnitSpawn";
 import { spawnSeatStructure } from "./structureSpawn";
 import { spawnLevelWyrms } from "./wyrmSpawn";
+import { DEFAULT_HOME_RADIUS } from "./battle";
 import { createWorld, type Player, type World } from "./world";
 import type { YardSite } from "./yardSite";
 
@@ -83,6 +84,7 @@ export function createLevelWorld(data: GameData, level: LevelDef, init: LevelIni
     players: playersFor(init, level),
     tiles: map.tiles,
   });
+  world.battle.homeRadius = level.enemy.restraint?.homeRadius ?? DEFAULT_HOME_RADIUS;
   layStartingSlabs(world.grid, level.startingSlabs);
   seedGlintFields(world.grid, level.glintFields);
   const source = { data, defs: createDefLookup(data) };
