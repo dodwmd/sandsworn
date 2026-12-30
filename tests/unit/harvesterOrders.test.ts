@@ -30,7 +30,7 @@ function deliveriesWithin(made: Scene, ticks: number): number {
   let before = cargoOf(sim, harvester);
   for (let tick = 0; tick < ticks; tick++) {
     sim.step();
-    if (cargoOf(sim, harvester) < before) deliveries++;
+    if (before > 0 && cargoOf(sim, harvester) === 0) deliveries++;
     before = cargoOf(sim, harvester);
   }
   return deliveries;
@@ -40,6 +40,11 @@ function loopingScene(): Scene {
   const made = scene();
   order(made.sim, [made.harvester]);
   return made;
+}
+
+function stepUntilState(made: Scene, state: number): void {
+  for (let i = 0; i < 100 && stateOf(made.sim, made.harvester) !== state; i++) made.sim.step();
+  expect(stateOf(made.sim, made.harvester)).toBe(state);
 }
 
 function minedSome(made: Scene): void {
@@ -138,6 +143,22 @@ describe("the harvest loop flag", () => {
   });
 });
 
+describe("a looping harvester a lifter carries", () => {
+  const LIFTER_SLOT = 0;
+
+  it("is set down, unloads, and returns to the field", () => {
+    const made = loopingScene();
+    const { store } = made.sim.world;
+    stepUntilState(made, HarvestState.ToGlint);
+    store.carriedBy[made.harvester] = LIFTER_SLOT;
+    made.sim.step();
+    expect(stateOf(made.sim, made.harvester)).toBe(HarvestState.LiftedToGlint);
+    store.carriedBy[made.harvester] = -1;
+    expect(deliveriesWithin(made, 400)).toBeGreaterThanOrEqual(2);
+    expect(store.loops[made.harvester]).toBe(1);
+  });
+});
+
 describe("returnCargo", () => {
   it("unloads a part-loaded miner and then leaves it idle at the refinery", () => {
     const made = loopingScene();
@@ -173,6 +194,15 @@ describe("returnCargo", () => {
     made.sim.world.store.cargo[made.harvester] = CAPACITY;
     made.sim.submit({ type: "returnCargo", unitIds: [made.harvester] }, PLAYER);
     runTicks(made.sim, 3);
+    order(made.sim, [made.harvester]);
+    expect(deliveriesWithin(made, 400)).toBeGreaterThanOrEqual(2);
+  });
+
+  it("is overridden by a harvest order given while the harvester is unloading", () => {
+    const made = scene();
+    made.sim.world.store.cargo[made.harvester] = CAPACITY;
+    made.sim.submit({ type: "returnCargo", unitIds: [made.harvester] }, PLAYER);
+    stepUntilState(made, HarvestState.Unloading);
     order(made.sim, [made.harvester]);
     expect(deliveriesWithin(made, 400)).toBeGreaterThanOrEqual(2);
   });

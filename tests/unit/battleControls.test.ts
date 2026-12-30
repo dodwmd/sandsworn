@@ -29,14 +29,14 @@ const MINIMAP_CSS = 192;
 startBattleFixture();
 
 describe("battle controls mounted by the battle.host", () => {
-  it("mounts the help overlay, toggles it with H and releases it when the battle ends", () => {
+  it("mounts the help overlay, toggles it with ? and releases it when the battle ends", () => {
     const dialog = (): HTMLElement | null => battle.root.querySelector('[role="dialog"]');
     expect(dialog()?.hidden).toBe(true);
-    typeKey("h");
+    typeKey("?");
     expect(dialog()?.hidden).toBe(false);
     battle.host.end();
     expect(dialog()).toBeNull();
-    typeKey("h");
+    typeKey("?");
     expect(battle.root.querySelector(".ui-help-toggle")).toBeNull();
   });
 
