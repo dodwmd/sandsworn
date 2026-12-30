@@ -77,14 +77,19 @@ describe("help overlay", () => {
   });
 
   it.each([
-    ["h", "KeyH", {}],
-    ["H", "KeyH", { shiftKey: true }],
     ["?", "Minus", { shiftKey: true }],
+    ["F1", "F1", {}],
   ])("typing %s (code %s) opens and closes it", (key, code, options) => {
     typeKey(key, code, options);
     expect(dialog().hidden).toBe(false);
     expect(toggle().getAttribute("aria-expanded")).toBe("true");
     typeKey(key, code, options);
+    expect(dialog().hidden).toBe(true);
+  });
+
+  it("leaves H to the hold order", () => {
+    typeKey("h", "KeyH");
+    typeKey("H", "KeyH", { shiftKey: true });
     expect(dialog().hidden).toBe(true);
   });
 
@@ -98,7 +103,7 @@ describe("help overlay", () => {
     typeKey("Escape");
     expect(dialog().hidden).toBe(true);
     expect(document.activeElement).not.toBe(toggle());
-    typeKey("h");
+    typeKey("?");
     typeKey("Escape");
     expect(dialog().hidden).toBe(true);
     expect(document.activeElement).toBe(toggle());
@@ -118,7 +123,7 @@ describe("help overlay", () => {
     const detachedToggle = toggle();
     dispose();
     expect(root.children).toHaveLength(0);
-    typeKey("h");
+    typeKey("?");
     expect(detachedDialog.hidden).toBe(true);
     detachedToggle.click();
     expect(detachedDialog.hidden).toBe(true);
