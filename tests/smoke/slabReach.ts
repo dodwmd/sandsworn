@@ -1,9 +1,8 @@
 import type { Cdp } from "./cdp.ts";
 import { evaluate, sleep } from "./page.ts";
 import { escape, mouse, pressButton, SLAB_LABEL, sweepPoints, type Point } from "./slabs.ts";
-import { dragPath, DOWN, pathAlong, SMOOTH, type Stroke } from "./strokes.ts";
+import { dragPath, DOWN, MAX_ATTEMPTS, pathAlong, SMOOTH, type Stroke } from "./strokes.ts";
 
-const SEARCH_BUDGET_MS = 45000;
 const LABEL_SETTLE_MS = 160;
 const FRAME_SETTLE_MS = 250;
 const PAINTED = /^(\d+) slab tiles?: \d+ glint$/;
@@ -45,9 +44,7 @@ function throughSidebar(from: Point, sidebar: Point): Point[] {
 
 async function strokeThroughSidebar(page: Cdp): Promise<Stroke | undefined> {
   const sidebar = (await evaluate(page, OVER_STRUCTURES_PANEL)) as Point;
-  const giveUpAt = Date.now() + SEARCH_BUDGET_MS;
-  for (const from of sweepPoints().reverse()) {
-    if (Date.now() > giveUpAt) return undefined;
+  for (const from of sweepPoints().reverse().slice(0, MAX_ATTEMPTS)) {
     const stroke = await dragPath(page, from, throughSidebar(from, sidebar), FRAME_SETTLE_MS);
     const beforeJump = stroke.readouts.at(-2) ?? null;
     if (paintedCount(beforeJump) > 0) return stroke;

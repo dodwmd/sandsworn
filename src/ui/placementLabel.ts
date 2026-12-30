@@ -37,9 +37,8 @@ function canvasOffset(host: HTMLElement, canvas: HTMLElement): Spot {
   return { left: canvasBounds.left - hostBounds.left, top: canvasBounds.top - hostBounds.top };
 }
 
-function fitsInside(canvas: HTMLElement, spot: Spot, size: Size): boolean {
+function blockedCorners(canvas: HTMLElement, spot: Spot, size: Size): number {
   const { left, top } = spot;
-  if (left + size.w > canvas.clientWidth || top + size.h > canvas.clientHeight) return false;
   const bounds = canvas.getBoundingClientRect();
   const corners = [
     [left, top],
@@ -47,7 +46,7 @@ function fitsInside(canvas: HTMLElement, spot: Spot, size: Size): boolean {
     [left, top + size.h - 1],
     [left + size.w - 1, top + size.h - 1],
   ];
-  return corners.every(([x, y]) => isOverCanvas(canvas, bounds.left + x, bounds.top + y));
+  return corners.filter(([x, y]) => !isOverCanvas(canvas, bounds.left + x, bounds.top + y)).length;
 }
 
 function clampedInside(canvas: HTMLElement, spot: Spot, size: Size): Spot {
@@ -58,10 +57,12 @@ function clampedInside(canvas: HTMLElement, spot: Spot, size: Size): Spot {
 }
 
 function chooseSpot(canvas: HTMLElement, point: PixelPoint, size: Size): Spot {
-  const spots = spotsAround(point, size);
-  return (
-    spots.find((spot) => fitsInside(canvas, spot, size)) ?? clampedInside(canvas, spots[0], size)
-  );
+  const ranked = spotsAround(point, size).map((spot) => ({
+    spot,
+    blocked: blockedCorners(canvas, spot, size),
+  }));
+  const best = ranked.reduce((kept, next) => (next.blocked < kept.blocked ? next : kept));
+  return clampedInside(canvas, best.spot, size);
 }
 
 export function createPlacementLabel(host: HTMLElement, canvas: HTMLElement): PlacementLabel {
