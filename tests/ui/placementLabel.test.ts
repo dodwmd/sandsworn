@@ -14,6 +14,19 @@ function define(target: object, name: string, value: number): void {
   Object.defineProperty(target, name, { value, configurable: true });
 }
 
+function mountHud(className: string, from: () => { left: number; top: number }): void {
+  const hud = document.createElement("div");
+  hud.className = className;
+  hud.getBoundingClientRect = () => {
+    const { left, top } = from();
+    const empty = !Number.isFinite(left + top);
+    return (
+      empty ? { left: 0, top: 0, right: 0, bottom: 0 } : { left, top, right: 5000, bottom: 5000 }
+    ) as DOMRect;
+  };
+  document.body.append(hud);
+}
+
 function mounted(canvasHeight = CANVAS.h): {
   label: ReturnType<typeof createPlacementLabel>;
   node: HTMLElement;
@@ -23,12 +36,16 @@ function mounted(canvasHeight = CANVAS.h): {
   host.append(canvas);
   document.body.append(host);
   host.getBoundingClientRect = () => ({ ...HOST_AT }) as DOMRect;
-  canvas.getBoundingClientRect = () => ({ ...CANVAS_AT }) as DOMRect;
+  canvas.getBoundingClientRect = () =>
+    ({
+      ...CANVAS_AT,
+      right: CANVAS_AT.left + CANVAS.w,
+      bottom: CANVAS_AT.top + canvasHeight,
+    }) as DOMRect;
   define(canvas, "clientWidth", CANVAS.w);
   define(canvas, "clientHeight", canvasHeight);
-  const hud = document.createElement("aside");
-  document.elementFromPoint = (x, y) =>
-    x >= CANVAS_AT.left + hudFrom || y >= CANVAS_AT.top + hudTop ? hud : canvas;
+  mountHud("ui-side", () => ({ left: CANVAS_AT.left + hudFrom, top: -1000 }));
+  mountHud("ui-minimap", () => ({ left: -1000, top: CANVAS_AT.top + hudTop }));
   const label = createPlacementLabel(host, canvas);
   const node = host.querySelector<HTMLElement>(".ui-placement-label");
   if (!node) throw new Error("label not mounted");

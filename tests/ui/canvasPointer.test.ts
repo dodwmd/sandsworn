@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bindCanvasPointer } from "../../src/ui/canvasPointer";
-import { createCanvas, mouse } from "./support/pointerFixture";
+import { coverWithHud, createCanvas, mouse } from "./support/pointerFixture";
 
 let canvas: HTMLCanvasElement;
 let dispose: () => void;
@@ -59,8 +59,7 @@ describe("canvas pointer visibility", () => {
     const drag = vi.fn();
     dispose();
     dispose = bindCanvasPointer(canvas, { preview, select, order, drag });
-    const hud = document.createElement("div");
-    document.elementFromPoint = () => hud;
+    coverWithHud(20, 40, 100, 100);
     mouse(canvas, "mousedown", [10, 20]);
     mouse(canvas, "mousemove", [30, 40]);
     expect(drag).toHaveBeenCalledExactlyOnceWith({ sx: 30, sy: 40 }, false);
@@ -74,7 +73,7 @@ describe("canvas pointer hover under the HUD", () => {
     dispose = bindCanvasPointer(canvas, { preview, select, order, hover });
     mouse(canvas, "mousemove", [30, 40]);
     expect(hover).toHaveBeenCalledExactlyOnceWith({ sx: 30, sy: 40 });
-    document.elementFromPoint = () => document.createElement("div");
+    coverWithHud(20, 40, 100, 100);
     mouse(canvas, "mousemove", [50, 60]);
     expect(hover).toHaveBeenCalledOnce();
   });

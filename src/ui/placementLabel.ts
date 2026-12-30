@@ -39,7 +39,6 @@ function canvasOffset(host: HTMLElement, canvas: HTMLElement): Spot {
 
 function fitsInside(canvas: HTMLElement, spot: Spot, size: Size): boolean {
   const { left, top } = spot;
-  if (left < 0 || top < 0) return false;
   if (left + size.w > canvas.clientWidth || top + size.h > canvas.clientHeight) return false;
   const bounds = canvas.getBoundingClientRect();
   const corners = [
