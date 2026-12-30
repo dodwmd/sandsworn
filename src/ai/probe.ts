@@ -78,7 +78,7 @@ function settle(
   restraint: RestraintConfig,
   previous: ProbeMemory = NOT_SENT,
 ): ProbeMemory {
-  if (previous.left || previous.sent.length === 0) return previous;
+  if (previous.sent.length === 0) return previous;
   const stalled = stalledAtHome(snapshot, previous.sent, restraint);
   if (stalled.length === 0) return { left: true, sent: [], failed: previous.failed };
   return { left: false, sent: [], failed: [...previous.failed, ...stalled] };

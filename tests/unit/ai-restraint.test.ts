@@ -212,6 +212,14 @@ describe("the probe", () => {
     expect(result.memory.probe).toEqual({ left: true, sent: [], failed: [] });
   });
 
+  it("does not take another idle scout at home for the sent one that left", () => {
+    const sent = { launchedWaves: 0, probe: { left: false, sent: [BUGGY_43], failed: [] } };
+    const units = [harvester, unit(43, "scout-buggy", "busy"), atHome(44, "scout-buggy")];
+    const result = run(PROBE_TICK + 20, { units }, sent);
+    expect(attacks(result.commands)).toEqual([]);
+    expect(result.memory.probe).toEqual({ left: true, sent: [], failed: [] });
+  });
+
   it("counts a probe that is gone as having left", () => {
     const sent = { launchedWaves: 0, probe: { left: false, sent: [BUGGY_43], failed: [] } };
     const result = run(PROBE_TICK + 20, { units: [harvester] }, sent);
