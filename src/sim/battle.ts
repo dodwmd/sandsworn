@@ -5,21 +5,18 @@ export const DEFAULT_HOME_RADIUS = 12;
 export interface BattleState {
   outcome: number;
   readonly seen: Uint8Array;
-  /** Per seat, latched when another seat damages its structure or a unit near its structures. */
+  /** Per seat, latched when another real seat damages it outside that seat's own home. */
   readonly engaged: Uint8Array;
   /** Tiles, Chebyshev, around a seat's structures that count as its home; level data sets it. */
   homeRadius: number;
 }
 
-export function createBattleState(
-  playerCount: number,
-  homeRadius = DEFAULT_HOME_RADIUS,
-): BattleState {
+export function createBattleState(playerCount: number): BattleState {
   return {
     outcome: Outcome.Running,
     seen: new Uint8Array(playerCount),
     engaged: new Uint8Array(playerCount),
-    homeRadius,
+    homeRadius: DEFAULT_HOME_RADIUS,
   };
 }
 

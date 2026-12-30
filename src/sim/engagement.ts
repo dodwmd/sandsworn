@@ -2,7 +2,7 @@ import { EntityKind } from "./defs";
 import { tileOf } from "./entityTile";
 import type { World } from "./world";
 
-function isAtHomeOf(world: World, seat: number, entity: number): boolean {
+function isInsideHomeOf(world: World, seat: number, entity: number): boolean {
   const { store, battle } = world;
   const at = tileOf(world, entity);
   for (const id of store.alive()) {
@@ -15,16 +15,20 @@ function isAtHomeOf(world: World, seat: number, entity: number): boolean {
   return false;
 }
 
+function isHostileRealSeatPair(attackerSeat: number, victimSeat: number): boolean {
+  return attackerSeat >= 0 && victimSeat >= 0 && attackerSeat !== victimSeat;
+}
+
 /**
- * Latches the victim's seat when another seat deals damage at its home: to one of its structures
- * or to one of its units within the home radius of its structures. Neutral parties and damage
- * taken by the attacker's side never latch.
+ * Latches the victim's seat when another real seat damages it anywhere, except where the damage
+ * lands inside the attacker's own home: raiders and scouts shot at the other side's base do not
+ * count as the other side attacking. Neutral parties never latch.
  */
 export function noteEngagement(world: World, attacker: number, victim: number): void {
   const { store, battle } = world;
   const attackerSeat = store.owner[attacker];
   const victimSeat = store.owner[victim];
-  const hostile = attackerSeat >= 0 && attackerSeat !== victimSeat;
-  const unlatched = battle.engaged[victimSeat] === 0;
-  if (hostile && unlatched && isAtHomeOf(world, victimSeat, victim)) battle.engaged[victimSeat] = 1;
+  if (!isHostileRealSeatPair(attackerSeat, victimSeat)) return;
+  if (isInsideHomeOf(world, attackerSeat, victim)) return;
+  battle.engaged[victimSeat] = 1;
 }

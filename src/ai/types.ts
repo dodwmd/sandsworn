@@ -74,8 +74,8 @@ export interface AiPlan {
  *   sites that queued and ready structures will take are set aside;
  * - points are whole tile numbers inside the map;
  * - glintSites are already filtered by fog of war;
- * - engaged is true once another seat has damaged a structure of this seat or a unit of this seat
- *   within the home radius of its structures (never reset); damage the AI deals never sets it;
+ * - engaged is true once another real seat has damaged a structure or unit of this seat anywhere
+ *   except inside that seat's own home radius (never reset); damage the AI itself deals never sets it;
  * - attackMove and harvest make a unit leave the idle activity;
  * - a newly produced unit is idle until it gets an order (a rally point move
  *   must not report it busy, or stocking queues extras forever).

@@ -35,6 +35,17 @@ describe("enemy.restraint", () => {
     expect(accepts({ homeRadius: 1, fallbackTick: 0 })).toBe(true);
   });
 
+  it("pins the documented limits", () => {
+    expect(MAX_RESTRAINT_TICK).toBe(1_000_000);
+    expect(MAX_RESTRAINT_HOME_RADIUS).toBe(1024);
+    expect(MAX_RESTRAINT_DEFENCES).toBe(16);
+  });
+
+  it("rejects an empty probe list for a house, which would send an empty attack", () => {
+    expect(accepts({ ...RESTRAINT, probe: { tick: 1, units: { meridian: [] } } })).toBe(false);
+    expect(accepts({ ...RESTRAINT, probe: { tick: 1, units: [] } })).toBe(false);
+  });
+
   it("accepts a per-house probe unit list", () => {
     expect(accepts({ ...RESTRAINT, probe: { tick: 0, units: { a: ["x"], b: ["y"] } } })).toBe(true);
   });

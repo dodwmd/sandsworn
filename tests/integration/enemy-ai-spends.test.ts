@@ -14,7 +14,7 @@ const AUTHORED_FIRST_WAVE_SIZE = 4;
 /**
  * A passive player never makes contact, so the AI holds its first wave until the fallback and
  * banks what its saturated spare force and defences cannot absorb: about 1.5 to 2 supplies per
- * tick of income over the 12,000-tick wait, 18,798 at worst over seeds 1 to 6 of both houses. These runs keep the shipped level's wyrms on.
+ * tick of income over the 12,000-tick wait, 18,439 at worst over seeds 1 to 6 of both houses. These runs keep the shipped level's wyrms on.
  */
 const BANK_BOUND_WHILE_WAITING = 20_000;
 const HOUSES = [

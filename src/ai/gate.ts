@@ -18,6 +18,6 @@ export function latchContact(
 
 export function waveShift(config: EnemyConfig, memory: AiMemory): number {
   if (config.restraint === undefined || memory.contactTick === undefined) return 0;
-  const firstTick = config.waves.length === 0 ? 0 : Math.min(...config.waves.map((w) => w.tick));
+  const firstTick = Math.min(...config.waves.map((w) => w.tick));
   return Math.max(0, memory.contactTick - firstTick);
 }
