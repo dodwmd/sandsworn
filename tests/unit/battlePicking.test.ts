@@ -5,6 +5,7 @@ import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import {
   groundTargetAt,
+  ownStructureIdAt,
   selectedUnitById,
   structureTargetAt,
   targetNear,
@@ -15,6 +16,8 @@ import { createShapeResolver } from "../../src/game/shapeResolver";
 import { createUnitDefLookup } from "../../src/game/unitDefLookup";
 import { createRtsCamera } from "../../src/render/camera";
 import { createRenderScene } from "../../src/render/renderScene";
+import type { Ray } from "../../src/render/boxRay";
+import { boundingBox, meshSpec } from "../../src/render/meshes";
 import { createProjector } from "../../src/render/scenePicking";
 import { EntityKind } from "../../src/sim/defs";
 import { defIndexOf } from "./support/defIndex";
@@ -168,6 +171,50 @@ describe("structureTargetAt", () => {
     const shifted = { ...row, x: 20.6 };
     expect(structureTargetAt(view([shifted]), { x: 20, y: 15 })).toMatchObject({ id: 5 });
     expect(structureTargetAt(view([unit(4, OWN)]), { x: 20, y: 15 })).toBeUndefined();
+  });
+});
+
+describe("ownStructureIdAt", () => {
+  const own: Row = { id: 5, x: 20, y: 15, owner: OWN, def: FACTORY, kind: EntityKind.structure };
+  const factory = data.structures.get("factory");
+  if (!factory?.mesh) throw new Error("shipped data lacks the factory");
+  const bodyHeight = boundingBox(meshSpec(factory.mesh, factory.footprint).positions).max[1];
+  const rayThrough = (x: number, y: number, z: number, lean = 0): Ray => ({
+    origin: { x: x - lean * 8, y: y + 8, z },
+    direction: { x: lean, y: -1, z: 0 },
+  });
+
+  it("names the own structure a ray through its ground cells hits", () => {
+    expect(ownStructureIdAt(view([own]), rayThrough(21.5, 0, 16), OWN)).toBe(5);
+  });
+
+  it("names it from a ray that only crosses its drawn body, beside the ground footprint", () => {
+    const edge = own.x + factory.footprint.w - 0.2;
+    const roof = rayThrough(edge, bodyHeight * 0.9, 16, 1);
+    const groundX = edge + bodyHeight * 0.9;
+    expect(groundX).toBeGreaterThan(own.x + factory.footprint.w);
+    expect(ownStructureIdAt(view([own]), roof, OWN)).toBe(5);
+  });
+
+  it("uses the footprint's depth, not its width, along the ground z axis", () => {
+    expect(factory.footprint.w).toBeGreaterThan(factory.footprint.h);
+    const past = own.y + factory.footprint.h + 0.5;
+    expect(ownStructureIdAt(view([own]), rayThrough(21.5, 0, past), OWN)).toBeUndefined();
+  });
+
+  it("is blocked by an enemy structure drawn in front of it", () => {
+    const front: Row = { ...own, id: 6, x: 14, owner: ENEMY };
+    const ray: Ray = { origin: { x: 8, y: 0.2, z: 16 }, direction: { x: 1, y: 0, z: 0 } };
+    expect(ownStructureIdAt(view([own, front]), ray, OWN)).toBeUndefined();
+    expect(ownStructureIdAt(view([own]), ray, OWN)).toBe(5);
+  });
+
+  it("ignores an enemy structure, a unit and bare ground", () => {
+    const enemy = view([{ ...own, owner: ENEMY }]);
+    expect(ownStructureIdAt(enemy, rayThrough(21.5, 0, 16), OWN)).toBeUndefined();
+    const lone = view([unit(4, OWN)]);
+    expect(ownStructureIdAt(lone, rayThrough(20.5, 0, 15.5), OWN)).toBeUndefined();
+    expect(ownStructureIdAt(view([own]), rayThrough(5, 0, 5), OWN)).toBeUndefined();
   });
 });
 

@@ -26,6 +26,7 @@ const context = {
   submit: vi.fn(),
   placement: new PlacementMode(0),
   selection: selectionPorts().selection,
+  sellRefundPercent: 50,
   unitDefOf: createUnitDefLookup(data),
 };
 

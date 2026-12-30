@@ -55,6 +55,7 @@ function hudContext(data: GameData, houseId: string, ports: SharedPorts): Battle
     faction: requireFaction(data, houseId),
     queueLimit: rules.queueLimit,
     slabCost: rules.slabCost,
+    sellRefundPercent: rules.sellRefundPercent,
   };
 }
 

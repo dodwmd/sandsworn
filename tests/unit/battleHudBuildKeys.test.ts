@@ -55,6 +55,7 @@ function setup(): {
     faction,
     queueLimit: 5,
     slabCost: 20,
+    sellRefundPercent: 50,
     submit: vi.fn(),
     placement,
     ...selectionPorts(),

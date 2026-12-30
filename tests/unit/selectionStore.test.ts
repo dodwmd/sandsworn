@@ -6,9 +6,9 @@ describe("selection store", () => {
     const store = new SelectionStore();
     const heard = vi.fn();
     store.subscribe(heard);
-    expect(store.current).toEqual([]);
+    expect(store.units).toEqual([]);
     store.set([2, 5]);
-    expect(store.current).toEqual([2, 5]);
+    expect(store.units).toEqual([2, 5]);
     expect(heard).toHaveBeenCalledTimes(1);
   });
 

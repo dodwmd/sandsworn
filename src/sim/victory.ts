@@ -1,19 +1,7 @@
 import { Outcome } from "./battle";
-import { EntityKind } from "./defs";
+import { structureCounts } from "./structureCounts";
 import type { Sim } from "./tick";
 import type { Player, World } from "./world";
-
-function structureCounts(world: World): Int32Array {
-  const { store, players } = world;
-  const counts = new Int32Array(players.length);
-  for (const id of store.alive()) {
-    const owner = store.owner[id];
-    if (store.kind[id] === EntityKind.structure && owner >= 0 && owner < counts.length) {
-      counts[owner]++;
-    }
-  }
-  return counts;
-}
 
 function isBeaten(world: World, counts: Int32Array, ai: boolean): boolean {
   const side = world.players.filter((player) => player.isAI === ai);

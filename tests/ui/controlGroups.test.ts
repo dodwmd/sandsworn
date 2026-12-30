@@ -29,7 +29,7 @@ describe("control groups", () => {
     const groups = createControlGroups();
     groups.assign(1, [2, 3]);
     groups.assign(2, [3, 4]);
-    groups.prune({ present: [2, 4], died: [] });
+    groups.prune({ present: [2, 4], structures: [], died: [] });
     expect(groups.recall(1)).toEqual([2]);
     expect(groups.recall(2)).toEqual([4]);
   });
@@ -37,7 +37,14 @@ describe("control groups", () => {
   it("forgets members that died even when their id is present again", () => {
     const groups = createControlGroups();
     groups.assign(1, [2, 3]);
-    groups.prune({ present: [2, 3], died: [3] });
+    groups.prune({ present: [2, 3], structures: [], died: [3] });
+    expect(groups.recall(1)).toEqual([2]);
+  });
+
+  it("forgets a grouped unit whose id comes back as an own structure", () => {
+    const groups = createControlGroups();
+    groups.assign(1, [2, 3]);
+    groups.prune({ present: [2], structures: [3], died: [] });
     expect(groups.recall(1)).toEqual([2]);
   });
 

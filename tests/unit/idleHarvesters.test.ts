@@ -150,17 +150,17 @@ describe("the idle harvester key", () => {
 
   it("selects the first idle harvester and centres on where it stands", () => {
     press(IDLE_HARVESTER_KEY);
-    expect(selection.current).toEqual([2]);
+    expect(selection.units).toEqual([2]);
     expect(centre).toHaveBeenCalledWith({ x: 4, y: 6 });
   });
 
   it("selects the next idle harvester on repeat and wraps", () => {
     press(IDLE_HARVESTER_KEY);
     press(IDLE_HARVESTER_KEY);
-    expect(selection.current).toEqual([5]);
+    expect(selection.units).toEqual([5]);
     expect(centre).toHaveBeenLastCalledWith({ x: 10, y: 15 });
     press(IDLE_HARVESTER_KEY);
-    expect(selection.current).toEqual([2]);
+    expect(selection.units).toEqual([2]);
   });
 
   it("changes nothing when no harvester is idle or no snapshot has arrived", () => {
@@ -169,23 +169,23 @@ describe("the idle harvester key", () => {
     press(IDLE_HARVESTER_KEY);
     latest = undefined;
     press(IDLE_HARVESTER_KEY);
-    expect(selection.current).toEqual([5]);
+    expect(selection.units).toEqual([5]);
     expect(centre).not.toHaveBeenCalled();
   });
 
   it("does nothing while the help overlay is open", () => {
     overlay = true;
     press(IDLE_HARVESTER_KEY);
-    expect(selection.current).toEqual([]);
+    expect(selection.units).toEqual([]);
     expect(centre).not.toHaveBeenCalled();
     overlay = false;
     press(IDLE_HARVESTER_KEY);
-    expect(selection.current).toEqual([2]);
+    expect(selection.units).toEqual([2]);
   });
 
   it("stops listening when disposed", () => {
     stop();
     press(IDLE_HARVESTER_KEY);
-    expect(selection.current).toEqual([]);
+    expect(selection.units).toEqual([]);
   });
 });

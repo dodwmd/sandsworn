@@ -10,6 +10,7 @@ import {
   LAST_BUILT_KEY,
   NORMAL_SPEED_KEY,
   PAUSE_KEY,
+  SELL_KEYS,
   PLACE_READY_KEY,
   SLAB_KEY,
   STOP_KEY,
@@ -88,6 +89,16 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
       { action: "Assign a control group", keys: "Ctrl and 1 to 9" },
       { action: "Recall a control group", keys: "Shift and 1 to 9" },
       { action: "Centre on a control group", keys: "Shift and 1 to 9, twice quickly" },
+    ],
+  },
+  {
+    title: "Structures",
+    rows: [
+      { action: "Select a structure", keys: "Left click one of your structures" },
+      {
+        action: "Sell the selected structure",
+        keys: `${joinKeys(SELL_KEYS)}, or the Sell button in the selection panel (it shows the refund, and selling is immediate)`,
+      },
     ],
   },
   {

@@ -1,5 +1,6 @@
 import type { Cdp } from "./cdp.ts";
 import { PROBE_LAYOUT } from "./layoutProbe.ts";
+import { PROBE_STRUCTURE_LAYOUT } from "./structureLayoutProbe.ts";
 interface Probe {
   roomyListsScroll: number;
   missing?: boolean;
@@ -165,6 +166,19 @@ async function resize(page: Cdp, width: number, height: number): Promise<void> {
   await page.send("Runtime.evaluate", { expression: NEXT_FRAMES, awaitPromise: true });
 }
 
+const STRUCTURE_VIEWPORT = { width: 1280, height: 434 };
+
+async function structureProblems(page: Cdp): Promise<string[]> {
+  await resize(page, STRUCTURE_VIEWPORT.width, STRUCTURE_VIEWPORT.height);
+  const reply = await page.send("Runtime.evaluate", {
+    expression: PROBE_STRUCTURE_LAYOUT,
+    returnByValue: true,
+    awaitPromise: true,
+  });
+  const found = (reply.result as { value?: string[] } | undefined)?.value ?? ["no structure probe"];
+  return found.map((problem) => `1280x434 with a structure selected: ${problem}`);
+}
+
 export async function layoutProblems(page: Cdp): Promise<string[]> {
   const problems: string[] = [];
   for (const { width, height } of VIEWPORTS) {
@@ -172,6 +186,7 @@ export async function layoutProblems(page: Cdp): Promise<string[]> {
     const label = `${String(width)}x${String(height)}`;
     for (const problem of await probeViewport(page)) problems.push(`${label}: ${problem}`);
   }
+  problems.push(...(await structureProblems(page)));
   await page.send("Emulation.clearDeviceMetricsOverride");
   return problems;
 }

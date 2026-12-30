@@ -53,6 +53,24 @@ describe("structureDestroyed", () => {
   });
 });
 
+describe("structureSold", () => {
+  const base = { type: "structureSold", id: 1, w: 3, h: 2, refund: 75 } as const;
+
+  it("reaches the owner wherever it happened", () => {
+    const event = { ...base, owner: ME, ...HIDDEN };
+    expect(relevant(event)).toEqual([event]);
+  });
+
+  it("reaches a player who sees any tile of the footprint", () => {
+    const event = { ...base, owner: THEM, x: SEEN.x - 2, y: SEEN.y - 1 };
+    expect(relevant(event)).toEqual([event]);
+  });
+
+  it("is withheld when no footprint tile is visible", () => {
+    expect(relevant({ ...base, owner: THEM, x: SEEN.x + 1, y: SEEN.y })).toEqual([]);
+  });
+});
+
 describe("structureReady", () => {
   it("reaches only the player whose queue finished it, whatever the item id", () => {
     const mine: SimEvent = { type: "structureReady", itemId: 0, player: ME };

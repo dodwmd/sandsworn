@@ -11,7 +11,12 @@ import { defIndexOf } from "./defIndex";
 import { Sim } from "../../../src/sim/tick";
 import { createWorld, spawnEntity, type Player, type SimEvent } from "../../../src/sim/world";
 
-export const RULES: ProductionRules = { lowPowerBuildSpeed: 500, queueLimit: 3, slabCost: 20 };
+export const RULES: ProductionRules = {
+  lowPowerBuildSpeed: 500,
+  queueLimit: 3,
+  slabCost: 20,
+  sellRefundPercent: 50,
+};
 
 const faction = (id: string, modifiers: Record<string, number>, extra: string[]): FactionDef => ({
   id,
