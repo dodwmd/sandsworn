@@ -2,7 +2,8 @@ import { availableSupplies } from "./budget";
 import { isBuildOrderDone } from "./buildOrder";
 import { countById } from "./counts";
 import { planUnitQueue } from "./production";
-import { attackTarget, type WaveLaunch } from "./waves";
+import { isGateOpen } from "./gate";
+import { attackTarget, sentUnitIds, type WaveLaunch } from "./waves";
 import type { AiCommand, AiSnapshot, EnemyConfig, OwnedUnit, WaveConfig } from "./types";
 
 interface SpareForce {
@@ -15,10 +16,6 @@ function removeFirst<T>(items: T[], matches: (item: T) => boolean): void {
   if (index >= 0) items.splice(index, 1);
 }
 
-function sentIds(launch: WaveLaunch): Set<number> {
-  return new Set(launch.commands.flatMap((c) => (c.type === "attackMove" ? c.unitIds : [])));
-}
-
 function setAsideForWave(force: SpareForce, wave: WaveConfig | undefined): void {
   for (const defId of wave?.units ?? []) {
     const idleHit = force.idle.some((u) => u.defId === defId);
@@ -29,7 +26,7 @@ function setAsideForWave(force: SpareForce, wave: WaveConfig | undefined): void 
 
 function spareForce(snapshot: AiSnapshot, config: EnemyConfig, launch: WaveLaunch): SpareForce {
   const { units } = config.surplus;
-  const sent = sentIds(launch);
+  const sent = sentUnitIds(launch.commands);
   const force = {
     idle: snapshot.units.filter(
       (u) => u.activity === "idle" && !sent.has(u.id) && units.includes(u.defId),
@@ -83,7 +80,8 @@ export function planSurplusLaunch(
 ): AiCommand[] {
   const { idle } = spareForce(snapshot, config, launch);
   const isFull = config.surplus.maxSpareUnits > 0 && idle.length >= config.surplus.maxSpareUnits;
-  if (!isFull || tick < firstWaveTick(config)) return [];
+  const held = !isGateOpen(config, launch.state.memory);
+  if (!isFull || held || tick < firstWaveTick(config)) return [];
   const target = attackTarget(snapshot, config);
   return [{ type: "attackMove", unitIds: idle.map((u) => u.id), x: target.x, y: target.y }];
 }

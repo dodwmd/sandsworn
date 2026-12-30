@@ -67,5 +67,6 @@ export function buildAiSnapshot(view: AiView, player: number): AiSnapshot {
     unplaceableStructures: placement.unplaceable,
     glintSites: glintSitesOf(view, player),
     visibleEnemyStructures: enemyStructuresOf(view, player),
+    engaged: world.battle.engaged[player] === 1,
   };
 }

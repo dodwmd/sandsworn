@@ -211,6 +211,18 @@
       ]
     },
     "waveGraceTicks": 900,
+    "restraint": {
+      "homeRadius": 14,
+      "fallbackTick": 12000,
+      "probe": {
+        "tick": 3000,
+        "units": ["scout-buggy"]
+      },
+      "defence": {
+        "structure": "emplacement",
+        "max": 3
+      }
+    },
     "surplus": {
       "bankThreshold": 1500,
       "maxSpareUnits": 10,

@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { STRUCTURE_QUEUE } from "../../src/sim/production-state";
 import type { Sim } from "../../src/sim/tick";
-import { createSimFromInit } from "../../src/worker/simFactory";
+import { playRestraint, sendEveryFighter } from "./support/restraintGame";
 
 const RUN_TICKS = 9000;
 const TEST_TIMEOUT_MS = 120_000;
 const ENEMY = 1;
+const RUSH_TICK = 1500;
 
+/** Wyrms off: the subject is the AI after contact, and a walking rush through wyrm country dies on seed luck. The passive run on the shipped level, wyrms on, is in enemy-ai-spends. */
 function play(factions: string[]): Sim {
-  const sim = createSimFromInit({ type: "init", level: "level-01", factions, seed: 5 });
-  for (let tick = 0; tick < RUN_TICKS; tick++) sim.step();
-  return sim;
+  const scripts = [{ tick: RUSH_TICK, act: sendEveryFighter }];
+  return playRestraint(factions, 5, { ticks: RUN_TICKS, scripts, wyrms: false }).sim;
 }
 
 function commandsOfType(sim: Sim, type: string): Sim["generatedLog"] {
