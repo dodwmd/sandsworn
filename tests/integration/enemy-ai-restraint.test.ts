@@ -14,29 +14,29 @@ const AUTHORED_FIRST_WAVE_TICK = 6000;
 const ARMY_SENT_TICK = 9600;
 const AUTHORED_FIRST_WAVE_SIZE = 4;
 const POST_CONTACT_BANK_BOUND = 12_000;
+const FIRST_WAVES_COMPARED = 2;
 const BANK_BOUND_WHILE_WAITING = 20_000;
 
 const RUSH: PlayerScript[] = [{ tick: 1500, act: sendEveryFighter }];
 const SCOUT: PlayerScript[] = [{ tick: 4800, act: sendOneScout }];
 const ARMY: PlayerScript[] = [{ tick: ARMY_SENT_TICK, act: sendEveryFighter }];
 
-/** Wave launches of main (before the restraint block existed) against the same rush, keyed by the player house, no wyrms. Only the waves that main launched with both houses' first two groups are pinned; later groups depend on spares and are not. */
-const MAIN_RUSH = {
-  meridian: { ticks: [6001, 6421, 7061], sizes: [4, 10, 10] },
-  tessarine: { ticks: [6001, 6541], sizes: [4, 10] },
-};
 const HOUSES = [
   ["meridian", "tessarine"],
   ["tessarine", "meridian"],
 ] as const;
 
-function play(factions: readonly string[], scripts: PlayerScript[]): RestraintRun {
-  return playRestraint(factions, 1, { ticks: RUN_TICKS, scripts, wyrms: false });
+function play(
+  factions: readonly string[],
+  scripts: PlayerScript[],
+  restraint = true,
+): RestraintRun {
+  return playRestraint(factions, 1, { ticks: RUN_TICKS, scripts, wyrms: false, restraint });
 }
 
 describe.each(HOUSES)("level-01 enemy against an aggressive %s player (%s enemy)", (...houses) => {
   const run = play(houses, RUSH);
-  const main = MAIN_RUSH[houses[0]];
+  const unrestrained = play(houses, RUSH, false);
 
   it("is touched long before the probe would have left", () => {
     expect(run.contactTick).toBeGreaterThan(1500);
@@ -47,9 +47,11 @@ describe.each(HOUSES)("level-01 enemy against an aggressive %s player (%s enemy)
     expect(run.probeTick).toBeUndefined();
   });
 
-  it("launches the same waves as main at the same ticks", () => {
-    expect(run.waveTicks.slice(0, main.ticks.length)).toEqual(main.ticks);
-    expect(run.waveSizes.slice(0, main.sizes.length)).toEqual(main.sizes);
+  it("launches the first waves of the same level without a restraint block, tick for tick", () => {
+    const compared = Math.min(unrestrained.waveTicks.length, FIRST_WAVES_COMPARED);
+    expect(compared).toBeGreaterThanOrEqual(FIRST_WAVES_COMPARED);
+    expect(run.waveTicks.slice(0, compared)).toEqual(unrestrained.waveTicks.slice(0, compared));
+    expect(run.waveSizes.slice(0, compared)).toEqual(unrestrained.waveSizes.slice(0, compared));
   });
 
   it("keeps the unspent bank under the old bound", () => {

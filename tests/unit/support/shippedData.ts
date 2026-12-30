@@ -21,6 +21,11 @@ export function withoutWyrms(level: LevelDef): LevelDef {
   return { ...level, wyrms: { ...level.wyrms, count: 0, spawn: [] } };
 }
 
+export function withoutRestraint(level: LevelDef): LevelDef {
+  const entries = Object.entries(level.enemy).filter(([key]) => key !== "restraint");
+  return { ...level, enemy: Object.fromEntries(entries) as LevelDef["enemy"] };
+}
+
 export function withoutStartingStructures(level: LevelDef): LevelDef {
   return { ...level, startingStructures: { player: [], enemy: [] } };
 }

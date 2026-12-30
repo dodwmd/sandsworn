@@ -8,6 +8,7 @@ import { findNearestFree } from "./nearestFree";
 import { findPath, type PathResult, type Point } from "./pathfinding";
 import { Order, Stepping, isMovingOrder } from "./orderState";
 import { applyOrder } from "./orders";
+import { swapPlaces } from "./swapPlaces";
 import type { Sim } from "./tick";
 import type { World } from "./world";
 
@@ -97,8 +98,39 @@ class Mover {
   }
 
   private route(id: number, goal: Point): PathResult {
-    const blocked = this.occupancy.parkedBlockers(id);
+    const direct = this.routeAround(id, goal, this.occupancy.parkedBlockers(id));
+    if (this.arrivesAt(id, direct, goal)) return direct;
+    const shoving = this.routeAround(
+      id,
+      goal,
+      this.occupancy.solidBlockers(id, (other) => this.canShove(id, other)),
+    );
+    return this.arrivesAt(id, shoving, goal) ? this.shoveFirstStep(id, shoving) : direct;
+  }
+
+  private routeAround(
+    id: number,
+    goal: Point,
+    blocked: (x: number, y: number) => boolean,
+  ): PathResult {
     return findPath(this.world.grid, this.tileOf(id), goal, { blocked, closest: true });
+  }
+
+  private arrivesAt(id: number, route: PathResult, goal: Point): boolean {
+    const end = route.steps.at(-1) ?? this.tileOf(id);
+    return route.reachable && end.x === goal.x && end.y === goal.y;
+  }
+
+  private canShove(id: number, other: number): boolean {
+    return this.occupancy.isIdleFriend(id, other) && this.speedOf(other) > 0;
+  }
+
+  private shoveFirstStep(id: number, route: PathResult): PathResult {
+    const [first, ...rest] = route.steps;
+    const other = this.occupancy.ownerAt(first.x, first.y);
+    if (other < 0 || !this.canShove(id, other)) return route;
+    swapPlaces(this.world, this.occupancy, id, other);
+    return { reachable: true, steps: rest };
   }
 
   private beginStep(id: number): boolean {
@@ -115,7 +147,7 @@ class Mover {
   private obstacleOnStep(id: number, next: Point): Point | null {
     if (!this.occupancy.isFreeFor(id, next.x, next.y)) return next;
     const from = this.tileOf(id);
-    const parked = this.occupancy.parkedBlockers(id);
+    const parked = this.occupancy.solidBlockers(id, (other) => this.canShove(id, other));
     const sides = [
       { x: next.x, y: from.y },
       { x: from.x, y: next.y },

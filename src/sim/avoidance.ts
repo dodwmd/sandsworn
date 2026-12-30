@@ -3,7 +3,7 @@ import { fromInt, toInt } from "./fixed";
 import { isGroundBody, type FlierLookup } from "./fliers";
 import { tilesOfEntity, type Footprint } from "./footprints";
 import type { Point } from "./pathfinding";
-import { Stepping, isMovingOrder } from "./orderState";
+import { Order, Stepping, isMovingOrder } from "./orderState";
 import type { World } from "./world";
 
 export const FREE = -1;
@@ -53,6 +53,24 @@ export class Occupancy {
 
   parkedBlockers(id: number): (x: number, y: number) => boolean {
     return (x, y) => !this.isFreeFor(id, x, y) && this.isParked(this.owners[this.grid.idx(x, y)]);
+  }
+
+  solidBlockers(
+    id: number,
+    isShovable: (other: number) => boolean,
+  ): (x: number, y: number) => boolean {
+    const parked = this.parkedBlockers(id);
+    return (x, y) => parked(x, y) && !isShovable(this.ownerAt(x, y));
+  }
+
+  isIdleFriend(mover: number, other: number): boolean {
+    const { store } = this.world;
+    return (
+      store.kind[other] === EntityKind.unit &&
+      store.owner[other] === store.owner[mover] &&
+      store.order[other] === Order.Idle &&
+      this.isParked(other)
+    );
   }
 
   ownerAt(x: number, y: number): number {
