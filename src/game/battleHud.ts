@@ -1,5 +1,6 @@
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import { element, type Dispose } from "../ui/dom";
+import { helpIsOpen } from "../ui/helpState";
 import { mountHudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu, type ProductionMenu } from "../ui/productionMenu";
@@ -107,23 +108,29 @@ function placeSlab(context: BattleHudContext, hud: HudRecord | undefined): void 
   if (hud && canAffordSlab(context.slabCost, hud)) context.placement.enterSlab();
 }
 
-function bindHudKeys(
-  context: BattleHudContext,
-  pending: PendingStructures,
-  structures: ProductionMenu,
-  hud: () => HudRecord | undefined,
-): Dispose {
-  return bindBuildHotkeys({
-    focusList: () => {
-      structures.focusNext();
+interface HudKeyParts {
+  readonly context: BattleHudContext;
+  readonly pending: PendingStructures;
+  readonly structures: ProductionMenu;
+  readonly root: HTMLElement;
+  readonly hud: () => HudRecord | undefined;
+}
+
+function bindHudKeys({ context, pending, structures, root, hud }: HudKeyParts): Dispose {
+  return bindBuildHotkeys(
+    {
+      focusList: () => {
+        structures.focusNext();
+      },
+      placeReady: () => {
+        placeFirstReady(context, pending, hud());
+      },
+      placeSlab: () => {
+        placeSlab(context, hud());
+      },
     },
-    placeReady: () => {
-      placeFirstReady(context, pending, hud());
-    },
-    placeSlab: () => {
-      placeSlab(context, hud());
-    },
-  });
+    () => helpIsOpen(root),
+  );
 }
 
 function mountStructureMenu(
@@ -189,7 +196,7 @@ export function mountBattleHud(
     toast.show(readiness.observe(snapshot));
     showSelection();
   });
-  const stopKeys = bindHudKeys(context, pending, structures, () => latest?.hud);
+  const stopKeys = bindHudKeys({ context, pending, structures, root, hud: () => latest?.hud });
   if (source.hud) show(source.hud);
   const unsubscribe = source.onHud(show);
   return () => {

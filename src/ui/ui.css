@@ -375,7 +375,7 @@
 
 .ui-help-rows {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: minmax(0, max-content) minmax(8rem, 1fr);
   gap: 0.25rem 1rem;
   margin: 0;
 }

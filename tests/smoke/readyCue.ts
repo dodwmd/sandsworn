@@ -1,7 +1,7 @@
 import type { Cdp } from "./cdp.ts";
-import { evaluate, sleep } from "./page.ts";
+import { pressKey } from "./keys.ts";
+import { evaluate } from "./page.ts";
 
-const SETTLE_MS = 150;
 const KEY_B = 66;
 const KEY_R = 82;
 const READY_CLASS = "ui-production-ready";
@@ -14,7 +14,7 @@ const READ_CUE = `(() => {
     marked: power.classList.contains(${JSON.stringify(READY_CLASS)}),
     animation: getComputedStyle(power).animationName,
     notice: notice && !notice.hidden ? notice.textContent : null,
-    focusedInList: panel.contains(document.activeElement) && document.activeElement.tagName === "BUTTON" && !document.activeElement.disabled,
+    focusedPower: document.activeElement === power,
   };
 })()`;
 
@@ -22,14 +22,7 @@ interface CueState {
   marked: boolean;
   animation: string;
   notice: string | null;
-  focusedInList: boolean;
-}
-
-async function pressKey(page: Cdp, key: string, code: string, keyCode: number): Promise<void> {
-  const base = { code, key, windowsVirtualKeyCode: keyCode };
-  await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...base });
-  await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
-  await sleep(SETTLE_MS);
+  focusedPower: boolean;
 }
 
 export const pressPlaceReadyKey = (page: Cdp): Promise<void> => pressKey(page, "r", "KeyR", KEY_R);
@@ -50,8 +43,9 @@ function noticeProblems(state: CueState | undefined): string[] {
 
 export async function readyCueProblems(page: Cdp): Promise<string[]> {
   const before = (await evaluate(page, READ_CUE)) as CueState | undefined;
+  await evaluate(page, "document.activeElement?.blur()");
   await pressKey(page, "b", "KeyB", KEY_B);
   const after = (await evaluate(page, READ_CUE)) as CueState | undefined;
-  const focus = after?.focusedInList ? [] : ["B did not focus an item of the build list"];
+  const focus = after?.focusedPower ? [] : ["B did not focus the ready Power Plant"];
   return [...markProblems(before), ...noticeProblems(before), ...focus];
 }

@@ -90,6 +90,7 @@ describe("ready cue in the battle hud", () => {
     deliver({ queue }, { events: [{ type: "structureReady", itemId: 3, player: 0 }] });
     expect(toast(root)?.textContent).toBe("Power Plant ready: click to place");
     expect(toast(root)?.hidden).toBe(false);
+    expect(toast(root)?.getAttribute("role")).toBe("status");
     expect(toast(root)?.parentElement).toBe(root);
   });
 
@@ -180,6 +181,21 @@ describe("build menu hotkeys", () => {
     deliver({ supplies: 19 });
     press("KeyC");
     expect(placement.state.kind).toBe("idle");
+  });
+
+  it.each(["KeyB", "KeyR", "KeyC"])("%s does nothing while the help dialog is open", (code) => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    root.append(dialog);
+    deliver({ queue: [queueEntry("power", 3, true)] });
+    press(code);
+    expect(placement.state.kind).toBe("idle");
+    expect(structureButtons(root)).not.toContain(document.activeElement);
+    dialog.hidden = true;
+    press("KeyC");
+    expect(placement.state.kind).toBe("placingSlab");
   });
 
   it("stops listening once the hud is unmounted", () => {

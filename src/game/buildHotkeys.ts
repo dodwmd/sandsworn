@@ -8,27 +8,33 @@ export interface BuildKeyActions {
   placeSlab(): void;
 }
 
-export function bindBuildHotkeys(actions: BuildKeyActions): Dispose {
+function unlessBlocked(blocked: () => boolean, action: () => void): () => void {
+  return () => {
+    if (!blocked()) action();
+  };
+}
+
+export function bindBuildHotkeys(actions: BuildKeyActions, blocked: () => boolean): Dispose {
   return bindHotkeys(
     window,
     new Map([
       [
         BUILD_MENU_KEY,
-        () => {
+        unlessBlocked(blocked, () => {
           actions.focusList();
-        },
+        }),
       ],
       [
         PLACE_READY_KEY,
-        () => {
+        unlessBlocked(blocked, () => {
           actions.placeReady();
-        },
+        }),
       ],
       [
         SLAB_KEY,
-        () => {
+        unlessBlocked(blocked, () => {
           actions.placeSlab();
-        },
+        }),
       ],
     ]),
   );

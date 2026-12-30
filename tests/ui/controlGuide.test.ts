@@ -84,12 +84,16 @@ describe("control guide", () => {
 
   it("documents the build menu keys from the binding table", () => {
     expect([BUILD_MENU_KEY, PLACE_READY_KEY, SLAB_KEY]).toEqual(["KeyB", "KeyR", "KeyC"]);
-    expect(keysOf("Focus the Structures list, again for the next item")).toBe(
-      keyLabel(BUILD_MENU_KEY),
-    );
-    expect(keysOf("Place the first ready structure")).toBe(keyLabel(PLACE_READY_KEY));
+    expect(keysOf("Focus build list")).toBe(`${keyLabel(BUILD_MENU_KEY)} (again for next item)`);
+    expect(keysOf("Place ready structure")).toBe(keyLabel(PLACE_READY_KEY));
     expect(keysOf("Place concrete")).toBe(keyLabel(SLAB_KEY));
-    expect(keysOf("Pick the focused item")).toBe("Enter or Space");
+    expect(keysOf("Pick focused item")).toBe("Enter or Space");
+  });
+
+  it("keeps every Building action label short enough for the help grid", () => {
+    const building = CONTROL_GUIDE.find((section) => section.title === "Building");
+    const longest = Math.max(...(building?.rows ?? []).map((row) => row.action.length));
+    expect(longest).toBeLessThanOrEqual(24);
   });
 
   it("covers selecting, ordering, camera and the minimap", () => {

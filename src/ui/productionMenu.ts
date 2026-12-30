@@ -75,6 +75,10 @@ function updateRow(row: ItemRow, item: ProductionItemView): void {
   setHidden(row.reason, !unavailable);
 }
 
+function keepArrowsFromScrolling(event: KeyboardEvent): void {
+  if (event.code === "ArrowUp" || event.code === "ArrowDown") event.preventDefault();
+}
+
 function pickable(buttons: readonly HTMLButtonElement[]): HTMLButtonElement[] {
   return buttons.filter((button) => !button.disabled);
 }
@@ -103,6 +107,7 @@ export function mountProductionMenu(
     update: updateRow,
     nodeOf: (row) => row.button,
   };
+  panel.addEventListener("keydown", keepArrowsFromScrolling);
   root.append(panel);
   const cue = attachScrollCue(panel);
   return {

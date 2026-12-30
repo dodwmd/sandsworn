@@ -70,3 +70,26 @@ describe("focusing the list from the keyboard", () => {
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+describe("arrow keys on a focused list item", () => {
+  it("do not scroll the list but still reach the window for camera pan", () => {
+    menu.update([item("a"), item("b")]);
+    const reached = vi.fn();
+    window.addEventListener("keydown", reached, { once: true });
+    const event = new KeyboardEvent("keydown", {
+      code: "ArrowDown",
+      bubbles: true,
+      cancelable: true,
+    });
+    buttons()[0].dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(reached).toHaveBeenCalledTimes(1);
+  });
+
+  it("leave other keys alone", () => {
+    menu.update([item("a")]);
+    const event = new KeyboardEvent("keydown", { code: "KeyW", bubbles: true, cancelable: true });
+    buttons()[0].dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+});
