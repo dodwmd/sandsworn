@@ -236,8 +236,13 @@
   color: #ff6b5c;
 }
 
-.ui-hud-notice[hidden] {
+.ui-hud-notice[hidden],
+.ui-hud-hint[hidden] {
   display: none;
+}
+
+.ui-hud-hint {
+  color: #d9c38a;
 }
 
 .ui-production {

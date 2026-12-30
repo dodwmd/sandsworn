@@ -2,7 +2,7 @@ import { TICKS_PER_SECOND } from "../shared/tickRate";
 import { HarvestState } from "../sim/harvestState";
 import { ownerFromWire, type SnapshotMessage } from "./protocol";
 
-export const MINING_HINT = "Right-click glint to start mining";
+export const MINING_HINT = "Right-click glint to start mining (scout to find it)";
 export const DELIVERY_TEXT = "Replacement harvester arrived: right-click glint to start mining";
 export const DELIVERY_NOTICE_TICKS = 8 * TICKS_PER_SECOND;
 

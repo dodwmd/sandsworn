@@ -4,8 +4,13 @@ import type { SnapshotMessage } from "./protocol";
 import { createRejectNotice } from "./rejectNotice";
 import type { UnitDefLookup } from "./unitDefLookup";
 
+export interface HudNoticeText {
+  readonly refusal: string;
+  readonly guidance: string;
+}
+
 export interface HudNotice {
-  observe(snapshot: SnapshotMessage): string;
+  observe(snapshot: SnapshotMessage): HudNoticeText;
 }
 
 export function createHudNotice(player: number, unitDefOf: UnitDefLookup): HudNotice {
@@ -16,9 +21,7 @@ export function createHudNotice(player: number, unitDefOf: UnitDefLookup): HudNo
   );
   return {
     observe(snapshot) {
-      const refused = rejection.observe(snapshot);
-      const guidance = mining.observe(snapshot);
-      return refused === "" ? guidance : refused;
+      return { refusal: rejection.observe(snapshot), guidance: mining.observe(snapshot) };
     },
   };
 }

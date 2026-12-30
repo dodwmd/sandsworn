@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MINING_HINT as SHIPPED_HINT } from "../../src/game/miningNotice";
 import { moveIdleProblems, type MoveReport } from "../smoke/moveIdle.ts";
 import {
   idleStartProblems,
@@ -33,6 +34,12 @@ describe("idle start verdicts", () => {
 
   it("reads the level's starting glint", () => {
     expect(startingGlint()).toBeGreaterThan(0);
+  });
+});
+
+describe("the smoke's copy of the hint", () => {
+  it("is the text the HUD really shows", () => {
+    expect(MINING_HINT).toBe(SHIPPED_HINT);
   });
 });
 

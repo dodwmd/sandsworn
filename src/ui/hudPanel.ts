@@ -22,6 +22,7 @@ export interface HudView {
 export interface HudPanel {
   update(view: HudView): void;
   notify(message: string): void;
+  hint(message: string): void;
   dispose: Dispose;
 }
 
@@ -73,9 +74,12 @@ export function mountHudPanel(root: HTMLElement, onCancel: (id: number) => void)
   const notice = element("p", "ui-hud-notice");
   notice.setAttribute("role", "status");
   notice.hidden = true;
+  const hint = element("p", "ui-hud-hint");
+  hint.setAttribute("role", "status");
+  hint.hidden = true;
   const rows = new Map<number, QueueRow>();
   const spec = queueRows(onCancel);
-  panel.append(glint, available, power, queue, notice);
+  panel.append(glint, available, power, queue, notice, hint);
   root.append(panel);
   const cue = attachScrollCue(queue);
   return {
@@ -91,6 +95,10 @@ export function mountHudPanel(root: HTMLElement, onCancel: (id: number) => void)
     notify(message) {
       setText(notice, message);
       setHidden(notice, message === "");
+    },
+    hint(message) {
+      setText(hint, message);
+      setHidden(hint, message === "");
     },
     dispose() {
       cue.dispose();

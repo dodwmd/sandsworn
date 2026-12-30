@@ -28,18 +28,24 @@ function snapshotAt(
 }
 
 describe("the HUD notice line", () => {
-  it("guides the player to glint until a harvest order, with a refusal on top for its few seconds", () => {
+  it("keeps guidance until a harvest order and a refusal beside it for its few seconds", () => {
     const notice = createHudNotice(PLAYER, createUnitDefLookup(data));
-    expect(notice.observe(snapshotAt(1))).toBe(MINING_HINT);
+    expect(notice.observe(snapshotAt(1))).toEqual({ refusal: "", guidance: MINING_HINT });
     const refusal = [{ type: "commandRejected", reason: "noRefinery", player: PLAYER }];
-    expect(notice.observe(snapshotAt(2, [harvester], refusal))).toBe("You have no refinery");
-    expect(notice.observe(snapshotAt(3))).toBe("You have no refinery");
-    expect(notice.observe(snapshotAt(2 + NOTICE_TICKS))).toBe(MINING_HINT);
+    expect(notice.observe(snapshotAt(2, [harvester], refusal))).toEqual({
+      refusal: "You have no refinery",
+      guidance: MINING_HINT,
+    });
+    expect(notice.observe(snapshotAt(3)).refusal).toBe("You have no refinery");
+    expect(notice.observe(snapshotAt(2 + NOTICE_TICKS))).toEqual({
+      refusal: "",
+      guidance: MINING_HINT,
+    });
   });
 
   it("stays empty when the player has only a non-harvester unit", () => {
     const tank = { ...harvester, def: createDefLookup(data).unit("trooper")?.index ?? -1 };
     const notice = createHudNotice(PLAYER, createUnitDefLookup(data));
-    expect(notice.observe(snapshotAt(1, [tank]))).toBe("");
+    expect(notice.observe(snapshotAt(1, [tank]))).toEqual({ refusal: "", guidance: "" });
   });
 });

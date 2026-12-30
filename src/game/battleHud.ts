@@ -1,6 +1,6 @@
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import { element, type Dispose } from "../ui/dom";
-import { mountHudPanel, type HudView } from "../ui/hudPanel";
+import { mountHudPanel, type HudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu } from "../ui/productionMenu";
 import { mountSelectionPanel, type SelectionPanelView } from "../ui/selectionPanel";
@@ -8,7 +8,7 @@ import type { SelectionStore } from "../ui/selectionStore";
 import { createPendingStructures, type PendingStructures } from "./pendingStructures";
 import { producerFor, productionItems, type ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
-import { createHudNotice } from "./hudNotice";
+import { createHudNotice, type HudNoticeText } from "./hudNotice";
 import { wasRejected } from "./rejectNotice";
 import { selectionView } from "./selectionView";
 import { canAffordSlab, SLAB_ITEM_ID, slabItem } from "./slabItem";
@@ -92,6 +92,11 @@ function panelOf(context: BattleHudContext, snapshot: SnapshotMessage): Selectio
   return selectionView(snapshot, selection.current, unitDefOf, faction).panel;
 }
 
+function showNotices(panel: HudPanel, { refusal, guidance }: HudNoticeText): void {
+  panel.notify(refusal);
+  panel.hint(guidance);
+}
+
 export function mountBattleHud(
   root: HTMLElement,
   source: HudSource,
@@ -135,7 +140,7 @@ export function mountBattleHud(
       ...structureItems(context, snapshot.hud, snapshot),
       slabItem(context.slabCost, snapshot.hud),
     ]);
-    panel.notify(notice.observe(snapshot));
+    showNotices(panel, notice.observe(snapshot));
     showSelection();
   });
   if (source.hud) show(source.hud);
