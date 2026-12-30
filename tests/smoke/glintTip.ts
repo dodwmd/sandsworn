@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Cdp } from "./cdp.ts";
-import { simTick, recordWire } from "./commandWire.ts";
+import { recordWire, sentCommands, simTick, tilesOf, workingIds } from "./commandWire.ts";
 import { miningProblems } from "./glintMining.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
 import { click, drag, scan, type Point } from "./screenScan.ts";
@@ -12,8 +12,6 @@ const FOG_RGB = [0, 0, 0];
 const REVEAL_SPEED = 4;
 const REVEAL_TICKS = 2400;
 const REVEAL_WALL_MS = 240000;
-const SHIFT = 8;
-const BOX_HALF = { x: 330, y: 200 };
 const DRAG_STEP = 40;
 const DRAG_SETTLE_MS = 250;
 const QUICK_HOVER_MS = 100;
@@ -44,64 +42,70 @@ async function centreCameraOn(page: Cdp, cell: Point, map: Level["map"]): Promis
   await sleep(SETTLE_MS);
 }
 
-async function addToSelection(page: Cdp, from: Point, to: Point): Promise<void> {
-  const held = { button: "left", buttons: 1, modifiers: SHIFT, clickCount: 1 };
-  await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...from, ...held });
-  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...to, ...held });
-  await page.send("Input.dispatchMouseEvent", {
-    type: "mouseReleased",
-    ...to,
-    ...held,
-    buttons: 0,
-  });
-  await sleep(SETTLE_MS);
-}
+const READ_PANEL = 'document.querySelector("#ui .ui-selection")?.textContent';
+const PICK_HALF = { x: 150, y: 120 };
 
-function boxAround(centre: Point): { from: Point; to: Point } {
-  return {
-    from: { x: centre.x - BOX_HALF.x, y: centre.y - BOX_HALF.y },
-    to: { x: centre.x + BOX_HALF.x, y: centre.y + BOX_HALF.y },
-  };
-}
-
-async function selectEveryOwnUnit(page: Cdp, level: Level, centre: Point): Promise<void> {
-  const { from, to } = boxAround(centre);
-  await centreCameraOn(page, level.playerStart, level.map);
+async function selectAHarvester(page: Cdp, level: Level): Promise<boolean> {
+  const ids = await workingIds(page);
+  const tiles = await tilesOf(page);
+  const tile = ids.map((id) => tiles[String(id)]).find((found) => found !== undefined);
+  if (!tile) return false;
+  await centreCameraOn(page, { x: tile[0], y: tile[1] }, level.map);
+  const [width, height] = (await evaluate(page, `[innerWidth, innerHeight]`)) as number[];
+  const middle = { x: width / 2, y: height / 2 };
   await click(page, FAR_CORNER, "left");
-  await drag(page, from, to);
+  await drag(
+    page,
+    { x: middle.x - PICK_HALF.x, y: middle.y - PICK_HALF.y },
+    { x: middle.x + PICK_HALF.x, y: middle.y + PICK_HALF.y },
+  );
   await sleep(SETTLE_MS);
+  const panel = (await evaluate(page, READ_PANEL)) as string | null | undefined;
   await centreCameraOn(page, level.glintFields[0], level.map);
-  await addToSelection(page, from, to);
+  return typeof panel === "string" && panel.length > 0;
 }
 
-async function fullGlintSpot(page: Cdp): Promise<Point | undefined> {
+interface Sighting {
+  spot?: Point;
+  why: string;
+}
+
+async function fullGlintSpot(page: Cdp): Promise<Sighting> {
   const { spots } = await scanGlint(page);
+  let why = `${String(spots.length)} glint spots on screen`;
   for (const spot of spots) {
-    const shown = amountOf(await hover(page, spot)) ?? 0;
-    if (shown > 0 && !near(await colourAt(page, spot), SAND_RGB)) return spot;
+    const tip = await hover(page, spot);
+    const colour = await colourAt(page, spot);
+    if ((amountOf(tip) ?? 0) > 0 && !near(colour, SAND_RGB)) return { spot, why };
+    why = `${why}; tip ${String(tip)} colour ${JSON.stringify(colour)} at ${JSON.stringify(spot)}`;
   }
-  return undefined;
+  return { why };
 }
 
-async function atFullGlint(page: Cdp): Promise<Point | undefined> {
-  if ((await scanGlint(page)).spots.length === 0) return undefined;
+async function atFullGlint(page: Cdp): Promise<Sighting> {
+  if ((await scanGlint(page)).spots.length === 0) return { why: "no glint colour on screen" };
   await sendControl(page, { type: "control", action: "pause" });
-  const spot = await fullGlintSpot(page);
-  if (!spot) await sendControl(page, { type: "control", action: "resume" });
-  return spot;
+  const sighting = await fullGlintSpot(page);
+  if (!sighting.spot) await sendControl(page, { type: "control", action: "resume" });
+  return sighting;
 }
 
-async function untilGlintShows(page: Cdp, centre: Point): Promise<Point | undefined> {
+async function untilGlintShows(page: Cdp, centre: Point): Promise<Sighting> {
   await sendControl(page, { type: "control", action: "speed", value: REVEAL_SPEED });
   await click(page, centre, "right");
   const start = await simTick(page);
   const began = Date.now();
+  let last: Sighting = { why: "never looked" };
   while ((await simTick(page)) - start < REVEAL_TICKS && Date.now() - began < REVEAL_WALL_MS) {
-    const spot = await atFullGlint(page);
-    if (spot) return spot;
+    last = await atFullGlint(page);
+    if (last.spot) return last;
     await sleep(SETTLE_MS);
   }
-  return undefined;
+  const panel = await evaluate(page, 'document.querySelector("#ui .ui-selection")?.textContent');
+  const sent = (await sentCommands(page)).map((command) => command.type).join();
+  return {
+    why: `${last.why} after ${String((await simTick(page)) - start)} ticks; selection ${String(panel)}; sent ${sent}`,
+  };
 }
 
 async function dragFrom(page: Cdp, at: Point): Promise<void> {
@@ -199,10 +203,10 @@ async function probeLevel(page: Cdp, level: Level): Promise<string[]> {
   const [width, height] = (await evaluate(page, `[innerWidth, innerHeight]`)) as number[];
   const centre = { x: width * 0.4, y: height * 0.45 };
   await recordWire(page);
-  await selectEveryOwnUnit(page, level, centre);
-  const spot = await untilGlintShows(page, centre);
-  if (!spot) return ["no glint came into sight to hover"];
-  const problems = await miningProblems(page, spot, level.map);
+  if (!(await selectAHarvester(page, level))) return ["no harvester could be selected"];
+  const sighting = await untilGlintShows(page, centre);
+  if (!sighting.spot) return [`no glint came into sight to hover: ${sighting.why}`];
+  const problems = await miningProblems(page, sighting.spot, level.map);
   problems.push(...(await hiddenProblems(page, centre)));
   problems.push(...(await sizedProblems(page)));
   return problems;
