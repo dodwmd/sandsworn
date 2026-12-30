@@ -47,4 +47,29 @@ describe("findPath with soft tiles", () => {
       { x: 1, y: 1 },
     ]);
   });
+
+  it("stays on the edge column and wraps to the next row without reading past the width", () => {
+    const grid = new Grid(5, 2);
+    const route = findPath(grid, { x: 4, y: 0 }, { x: 0, y: 1 });
+    expect(route.reachable).toBe(true);
+    expect(route.steps.at(-1)).toEqual({ x: 0, y: 1 });
+  });
+
+  describe.each([
+    { wallColumn: 3, extraTiles: 31.66, crosses: false },
+    { wallColumn: 2, extraTiles: 32.83, crosses: true },
+  ])("a detour of $extraTiles extra tiles", ({ wallColumn, crosses }) => {
+    it(`${crosses ? "crosses" : "avoids"} the soft tile`, () => {
+      const row = 30;
+      const gapRow = row - 17;
+      const grid = new Grid(2 * wallColumn + 1, 60);
+      const soft = (x: number, y: number): boolean => x === wallColumn && y === row;
+      const blocked = (x: number, y: number): boolean =>
+        x === wallColumn && y !== gapRow && !soft(x, y);
+      const start = { x: 0, y: row };
+      const goal = { x: 2 * wallColumn, y: row };
+      const route = findPath(grid, start, goal, { blocked, soft });
+      expect(route.steps.some(({ x, y }) => x === wallColumn && y === row)).toBe(crosses);
+    });
+  });
 });

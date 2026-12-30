@@ -8,7 +8,7 @@ import { findNearestFree } from "./nearestFree";
 import { findPath, type PathResult, type Point } from "./pathfinding";
 import { Order, Stepping, isMovingOrder } from "./orderState";
 import { applyOrder } from "./orders";
-import { swapPlaces } from "./swapPlaces";
+import { sendFriendTo } from "./shove";
 import type { Sim } from "./tick";
 import type { World } from "./world";
 
@@ -86,7 +86,12 @@ class Mover {
     const goal = this.goalOf(id);
     const route = goal ? this.routeThroughFriends(id, goal) : null;
     if (!route?.reachable) return this.finish(id);
-    this.world.paths.assign(id, route.steps);
+    const parked = this.occupancy.parkedBlockers(id);
+    this.world.paths.assign(
+      id,
+      route.steps,
+      route.steps.filter(({ x, y }) => parked(x, y)),
+    );
     return true;
   }
 
@@ -113,25 +118,19 @@ class Mover {
     return this.occupancy.isIdleFriend(id, other) && this.speedOf(other) > 0;
   }
 
-  private shoveThrough(id: number, next: Point): boolean {
-    const other = this.occupancy.ownerAt(next.x, next.y);
-    if (!this.canShove(id, other) || !this.needsShove(id, next)) return false;
-    swapPlaces(this.world, this.occupancy, id, other);
-    this.world.paths.advance(id);
+  private shoveFriendOn(id: number, next: Point): boolean {
+    const friend = this.occupancy.ownerAt(next.x, next.y);
+    const planned = this.world.paths.isPlannedThroughFriend(id, next);
+    if (!planned || !this.canShove(id, friend)) return false;
+    sendFriendTo(this.world, friend, this.tileOf(id));
     return true;
-  }
-
-  private needsShove(id: number, next: Point): boolean {
-    const goal = this.goalOf(id);
-    const first = goal ? this.routeThroughFriends(id, goal).steps.at(0) : undefined;
-    return first?.x === next.x && first.y === next.y;
   }
 
   private beginStep(id: number): boolean {
     const { store, paths } = this.world;
     const next = paths.next(id);
-    const obstacle = this.obstacleOnStep(id, next);
-    if (obstacle) return this.shoveThrough(id, next) ? false : this.onBlocked(id, obstacle);
+    const obstacle = this.shoveFriendOn(id, next) ? null : this.obstacleOnStep(id, next);
+    if (obstacle) return this.onBlocked(id, obstacle);
     this.occupancy.claim(id, next.x, next.y);
     store.stepping[id] = Stepping.Moving;
     store.blockedTicks[id] = 0;

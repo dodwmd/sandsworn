@@ -15,6 +15,8 @@ const SIZE = 10;
 const LONG_SIZE = 20;
 const WALL_ROWS = [4, 6];
 const CORRIDOR_ROW = 5;
+const LATE_HOLD_TICKS = 60;
+const QUEUE_TICKS = 150;
 const GOAL = { x: 8, y: CORRIDOR_ROW };
 
 function corridor(): Sim {
@@ -140,5 +142,29 @@ describe("moving through idle units of the same seat", () => {
     order(sim, { type: "move", unitIds: [mover], x: 1, y: 1 });
     runUntilIdle(sim, mover);
     expect(tile(sim, mover)).toEqual([1, 1]);
+  });
+
+  it("does not shove a friend that was ordered to hold after the route was planned", () => {
+    const sim = corridor();
+    const mover = unit(sim, 1, CORRIDOR_ROW);
+    const friend = unit(sim, 3, CORRIDOR_ROW);
+    order(sim, { type: "move", unitIds: [mover], x: GOAL.x, y: GOAL.y });
+    sim.step();
+    order(sim, { type: "holdPosition", unitIds: [friend] });
+    for (let tick = 0; tick < LATE_HOLD_TICKS; tick++) sim.step();
+    expect(tile(sim, friend)).toEqual([3, CORRIDOR_ROW]);
+    expect(tile(sim, mover)[0]).toBeLessThan(3);
+  });
+
+  it("keeps a unit queued behind the mover off the tile the shoved friend walks into", () => {
+    const sim = corridor();
+    const queued = unit(sim, 0, CORRIDOR_ROW);
+    const mover = unit(sim, 1, CORRIDOR_ROW);
+    const friend = unit(sim, 2, CORRIDOR_ROW);
+    order(sim, { type: "move", unitIds: [queued, mover], x: GOAL.x, y: GOAL.y });
+    for (let tick = 0; tick < QUEUE_TICKS; tick++) {
+      sim.step();
+      assertNoSharedTiles(sim, [queued, mover, friend]);
+    }
   });
 });
