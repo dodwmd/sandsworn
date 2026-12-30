@@ -16,6 +16,7 @@ export interface ProductionItemView {
 
 export interface ProductionMenu {
   update(items: readonly ProductionItemView[]): void;
+  focusNext(): void;
   dispose: Dispose;
 }
 
@@ -65,9 +66,28 @@ function updateRow(row: ItemRow, item: ProductionItemView): void {
   setText(row.label, `${item.name} (${String(item.cost)})`);
   setText(row.status, statusText(item));
   setText(row.reason, item.reason ?? "");
+  const ready = item.ready === true;
+  if (row.button.classList.contains("ui-production-ready") !== ready) {
+    row.button.classList.toggle("ui-production-ready", ready);
+  }
   if (row.button.title !== powerText(item.power)) row.button.title = powerText(item.power);
   setHidden(row.status, statusText(item) === "");
   setHidden(row.reason, !unavailable);
+}
+
+function keepArrowsFromScrolling(event: KeyboardEvent): void {
+  if (event.code === "ArrowUp" || event.code === "ArrowDown") event.preventDefault();
+}
+
+function pickable(buttons: readonly HTMLButtonElement[]): HTMLButtonElement[] {
+  return buttons.filter((button) => !button.disabled);
+}
+
+function nextToFocus(panel: HTMLElement): HTMLButtonElement | undefined {
+  const choices = pickable([...panel.querySelectorAll("button")]);
+  const focused = choices.indexOf(document.activeElement as HTMLButtonElement);
+  if (focused >= 0) return choices[(focused + 1) % choices.length];
+  return choices.find((button) => button.classList.contains("ui-production-ready")) ?? choices[0];
 }
 
 export function mountProductionMenu(
@@ -87,6 +107,7 @@ export function mountProductionMenu(
     update: updateRow,
     nodeOf: (row) => row.button,
   };
+  panel.addEventListener("keydown", keepArrowsFromScrolling);
   root.append(panel);
   const cue = attachScrollCue(panel);
   return {
@@ -94,6 +115,9 @@ export function mountProductionMenu(
       setHidden(panel, false);
       syncKeyedRows(panel, rows, items, spec);
       cue.refresh();
+    },
+    focusNext() {
+      nextToFocus(panel)?.focus();
     },
     dispose() {
       cue.dispose();
