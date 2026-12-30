@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import type { Cdp } from "./cdp.ts";
-import { recordWire, sentCommands, simTick, tilesOf, workingIds } from "./commandWire.ts";
+import { ownersOf, recordWire, sentCommands, simTick, tilesOf, workingIds } from "./commandWire.ts";
 import { miningProblems } from "./glintMining.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
-import { click, drag, scan, type Point } from "./screenScan.ts";
+import { click, scan, type Point } from "./screenScan.ts";
 import { colourAt, near, scanGlint } from "./glintPixels.ts";
 import { amountOf, hover, readTip, rect, SAND_RGB, SETTLE_MS } from "./tipProbe.ts";
 
@@ -43,26 +43,52 @@ async function centreCameraOn(page: Cdp, cell: Point, map: Level["map"]): Promis
 }
 
 const READ_PANEL = 'document.querySelector("#ui .ui-selection")?.textContent';
-const PICK_HALF = { x: 70, y: 60 };
+const LOCAL_PLAYER = 0;
+const CLICK_STEP = 14;
+const CLICK_REACH = 3;
+const CLICK_SETTLE_MS = 60;
+
+async function panelText(page: Cdp): Promise<string> {
+  const text = (await evaluate(page, READ_PANEL)) as string | null | undefined;
+  return text ?? "";
+}
+
+async function clickHarvesterNear(page: Cdp, middle: Point): Promise<boolean> {
+  for (let row = -CLICK_REACH; row <= CLICK_REACH; row++) {
+    for (let column = -CLICK_REACH; column <= CLICK_REACH; column++) {
+      await click(
+        page,
+        { x: middle.x + column * CLICK_STEP, y: middle.y + row * CLICK_STEP },
+        "left",
+      );
+      await sleep(CLICK_SETTLE_MS);
+      if (/harvester/i.test(await panelText(page))) return true;
+    }
+  }
+  return false;
+}
+
+async function ownWorkingTiles(page: Cdp): Promise<[number, number][]> {
+  const owners = await ownersOf(page);
+  const tiles = await tilesOf(page);
+  return (await workingIds(page))
+    .filter((id) => owners[String(id)] === LOCAL_PLAYER)
+    .map((id) => tiles[String(id)])
+    .filter((tile) => tile !== undefined);
+}
 
 async function selectAHarvester(page: Cdp, level: Level): Promise<boolean> {
-  const ids = await workingIds(page);
-  const tiles = await tilesOf(page);
-  const tile = ids.map((id) => tiles[String(id)]).find((found) => found !== undefined);
-  if (!tile) return false;
-  await centreCameraOn(page, { x: tile[0], y: tile[1] }, level.map);
+  await sendControl(page, { type: "control", action: "pause" });
   const [width, height] = (await evaluate(page, `[innerWidth, innerHeight]`)) as number[];
   const middle = { x: width / 2, y: height / 2 };
-  await click(page, FAR_CORNER, "left");
-  await drag(
-    page,
-    { x: middle.x - PICK_HALF.x, y: middle.y - PICK_HALF.y },
-    { x: middle.x + PICK_HALF.x, y: middle.y + PICK_HALF.y },
-  );
-  await sleep(SETTLE_MS);
-  const panel = (await evaluate(page, READ_PANEL)) as string | null | undefined;
-  await centreCameraOn(page, level.glintFields[0], level.map);
-  return typeof panel === "string" && panel.length > 0;
+  for (const tile of await ownWorkingTiles(page)) {
+    await centreCameraOn(page, { x: tile[0], y: tile[1] }, level.map);
+    if (await clickHarvesterNear(page, middle)) {
+      await centreCameraOn(page, level.glintFields[0], level.map);
+      return true;
+    }
+  }
+  return false;
 }
 
 interface Sighting {

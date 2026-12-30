@@ -8,7 +8,7 @@ import {
   type Command,
 } from "./commandWire.ts";
 import { colourAt, minimapColourAt, near } from "./glintPixels.ts";
-import { sendControl, sleep } from "./page.ts";
+import { evaluate, sendControl, sleep } from "./page.ts";
 import { click, type Point } from "./screenScan.ts";
 import { amountOf, hover, MINIMAP_SAND_RGB, SAND_RGB, SETTLE_MS } from "./tipProbe.ts";
 
@@ -113,8 +113,13 @@ async function emptiedProblems(page: Cdp, spot: Point, cell: Point): Promise<str
 
 export async function miningProblems(page: Cdp, spot: Point, map: MiningMap): Promise<string[]> {
   const order = await orderedHarvest(page, spot);
-  if (order?.x === undefined || order.y === undefined)
-    return ["a right click on glint sent no harvest order"];
+  if (order?.x === undefined || order.y === undefined) {
+    const panel = await evaluate(page, 'document.querySelector("#ui .ui-selection")?.textContent');
+    const sent = (await sentCommands(page)).map(({ type }) => type).join();
+    return [
+      `a right click on glint sent no harvest order (selection ${String(panel)}, sent ${sent})`,
+    ];
+  }
   const cell = { x: order.x, y: order.y };
   if (near(await minimapColourAt(page, cell), MINIMAP_SAND_RGB))
     return ["the minimap showed sand where the glint tile about to be mined lies"];
