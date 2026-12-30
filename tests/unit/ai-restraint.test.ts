@@ -1,52 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { planEnemyCommands } from "../../src/ai/enemy";
-import type { AiCommand, AiMemory, AiSnapshot, EnemyConfig, OwnedUnit } from "../../src/ai/types";
-import { built, config, plan, snapshot, unit } from "./support/aiFixtures";
-
-const HOME_RADIUS = 10;
-const FALLBACK = 5000;
-const PROBE_TICK = 300;
-const [firstWave, secondWave] = config.waves;
-
-const restrained: EnemyConfig = {
-  ...config,
-  structures: [
-    ...config.structures,
-    { id: "emplacement", cost: 200, requires: ["barracks"], function: "turret", produces: [] },
-  ],
-  surplus: { bankThreshold: 500, maxSpareUnits: 1, units: ["infantry"] },
-  restraint: {
-    homeRadius: HOME_RADIUS,
-    fallbackTick: FALLBACK,
-    probe: { tick: PROBE_TICK, units: ["scout-buggy"] },
-    defence: { structure: "emplacement", max: 2 },
-  },
-};
-
-const economy = built("power", "refinery", "barracks", "factory");
-const harvester = unit(46, "harvester", "harvesting");
-const waveForce = [unit(41, "infantry"), unit(42, "infantry"), unit(43, "scout-buggy")];
-const NO_PROBE_YET = { launchedWaves: 0 };
-const GONE = 999;
-const PROBE_DONE = { launchedWaves: 0, probe: { sent: [GONE], failed: [] } };
-
-function run(
-  tick: number,
-  overrides: Partial<AiSnapshot> = {},
-  memory?: AiMemory,
-): ReturnType<typeof planEnemyCommands> {
-  const snap = snapshot({
-    structures: economy,
-    units: [harvester, ...waveForce],
-    ...overrides,
-  });
-  return planEnemyCommands(snap, restrained, tick, memory ?? PROBE_DONE);
-}
-
-const attacks = (commands: AiCommand[]): AiCommand[] =>
-  commands.filter((c) => c.type === "attackMove");
-const buggiesQueued = (commands: AiCommand[]): AiCommand[] =>
-  commands.filter((c) => c.type === "queueUnit" && c.unitId === "scout-buggy");
+import type { AiCommand, AiSnapshot, OwnedUnit } from "../../src/ai/types";
+import { config, plan, snapshot, unit } from "./support/aiFixtures";
+import {
+  HOME_RADIUS,
+  PROBE_DONE,
+  PROBE_TICK,
+  NO_PROBE_YET,
+  attacks,
+  buggiesQueued,
+  economy,
+  firstWave,
+  harvester,
+  restrained,
+  run,
+  secondWave,
+  waveForce,
+  FALLBACK,
+} from "./support/restraintFixtures";
 
 describe("the first wave is gated on contact", () => {
   it("holds a complete wave at and after its tick while nothing has touched the enemy", () => {
@@ -277,75 +248,5 @@ describe("the probe", () => {
   it("is never planned for a config without a restraint block", () => {
     const snap = snapshot({ structures: economy, units: idleBuggy });
     expect(attacks(plan(snap, config, PROBE_TICK))).toEqual([]);
-  });
-});
-
-describe("spending while the gate is shut", () => {
-  const saturated = [harvester, ...waveForce, unit(44, "infantry")];
-  const rich = { supplies: 2000, units: saturated };
-  const guardPosts = (commands: AiCommand[]): AiCommand[] =>
-    commands.filter((c) => c.type === "queueStructure" && c.structureId === "emplacement");
-  const post = { type: "queueStructure", player: 2, structureId: "emplacement" };
-
-  it("builds a defence once spare units are full and the bank is above the threshold", () => {
-    expect(guardPosts(run(1000, rich).commands)).toEqual([post]);
-  });
-
-  it("builds none while the bank is at the threshold", () => {
-    expect(guardPosts(run(1000, { ...rich, supplies: 500 }).commands)).toEqual([]);
-  });
-
-  it("stops at the configured maximum, counting queued and owned ones", () => {
-    const owned = built("power", "refinery", "barracks", "factory", "emplacement");
-    const full = { ...rich, structures: owned };
-    expect(guardPosts(run(1000, full).commands)).toEqual([post]);
-    const queued = { ...full, pendingStructures: [{ defId: "emplacement", remaining: 0 }] };
-    expect(guardPosts(run(1000, queued).commands)).toEqual([]);
-  });
-
-  it("builds none while the build order is unfinished", () => {
-    const dear = restrained.structures.map((x) => (x.id === "factory" ? { ...x, cost: 5000 } : x));
-    const longer = {
-      ...restrained,
-      structures: dear,
-      buildOrder: [...restrained.buildOrder, "factory"],
-    };
-    const snap = snapshot({ ...rich, structures: built("power", "refinery", "barracks") });
-    const commands = planEnemyCommands(snap, longer, 1000, PROBE_DONE).commands;
-    expect(guardPosts(commands)).toEqual([]);
-  });
-
-  it("builds none it cannot afford, even above the surplus threshold", () => {
-    const cheap = { ...restrained, surplus: { ...restrained.surplus, bankThreshold: 0 } };
-    const snap = snapshot({ ...rich, supplies: 199, structures: economy });
-    const commands = planEnemyCommands(snap, cheap, 1000, PROBE_DONE).commands;
-    expect(guardPosts(commands)).toEqual([]);
-  });
-
-  it("builds none while its requirement is missing", () => {
-    const needy = {
-      ...restrained,
-      buildOrder: ["power"],
-      structures: restrained.structures.map((s) =>
-        s.id === "emplacement" ? { ...s, requires: ["factory"] } : s,
-      ),
-    };
-    const snap = snapshot({ ...rich, structures: built("power") });
-    expect(guardPosts(planEnemyCommands(snap, needy, 1000, PROBE_DONE).commands)).toEqual([]);
-  });
-
-  it("builds none that has no free site", () => {
-    const blocked = { ...rich, unplaceableStructures: ["emplacement"] };
-    expect(guardPosts(run(1000, blocked).commands)).toEqual([]);
-  });
-
-  it("builds none once the gate has opened in an earlier think", () => {
-    const open = { ...PROBE_DONE, launchedWaves: restrained.waves.length, contactTick: 100 };
-    expect(guardPosts(run(1000, rich, open).commands)).toEqual([]);
-  });
-
-  it("builds none in the very think the gate opens", () => {
-    const sent = { ...PROBE_DONE, launchedWaves: restrained.waves.length };
-    expect(guardPosts(run(1000, { ...rich, engaged: true }, sent).commands)).toEqual([]);
   });
 });
