@@ -7,7 +7,7 @@ import type { Point } from "./screenScan.ts";
 const SOLD = "Power Plant";
 const SWEEP = { x: [480, 860], y: [220, 380], step: 14 };
 const FULL_HD = { width: 1920, height: 1080 };
-const GRID = { x: [600, 1300], y: [380, 520], step: 12 };
+const GRID = { x: [600, 760], y: [380, 460], step: 12 };
 const SETTLE_MS = 60;
 const RESIZE_MS = 3000;
 const POLL_MS = 100;
