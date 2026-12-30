@@ -3,7 +3,7 @@ import { resolveEnemyFaction } from "../data/enemyPlan";
 import type { GameData } from "../data/loader";
 import { loadRules } from "../data/rules";
 import rulesJson from "../data/rules.json";
-import type { FactionDef } from "../data/schema";
+import type { FactionDef, LevelDef } from "../data/schema";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { Dispose } from "../ui/dom";
 import { PlacementMode } from "../ui/placement";
@@ -12,7 +12,10 @@ import { SelectionStore } from "../ui/selectionStore";
 import type { Outcome } from "../ui/outcome";
 import { createDefLookup } from "../sim/defs";
 import { mountBattleHud, type BattleHudContext } from "./battleHud";
-import { startBattleView } from "./battleView";
+import type { ControlsHooks } from "./battleControls";
+import { startBattleView, type BattleHooks } from "./battleView";
+import { fullGlintOf } from "./glintLedger";
+import { createStructureDefLookup } from "./structureDefLookup";
 import { levelTerrain } from "./levelTerrain";
 import { createRefineryLookup } from "./refineryLookup";
 import { createOutcomeWatch } from "./outcomeWatch";
@@ -45,6 +48,14 @@ function requireFaction(data: GameData, houseId: string): FactionDef {
   return faction;
 }
 
+function seatFactions(
+  data: GameData,
+  ids: readonly string[],
+): (owner: number) => FactionDef | undefined {
+  const seats = ids.map((id) => requireFaction(data, id));
+  return (owner) => seats[owner];
+}
+
 type SharedPorts = Pick<BattleHudContext, "submit" | "placement" | "selection" | "unitDefOf">;
 
 function hudContext(data: GameData, houseId: string, ports: SharedPorts): BattleHudContext {
@@ -55,6 +66,33 @@ function hudContext(data: GameData, houseId: string, ports: SharedPorts): Battle
     faction: requireFaction(data, houseId),
     queueLimit: rules.queueLimit,
     slabCost: rules.slabCost,
+  };
+}
+
+interface Wiring {
+  readonly client: SimClient;
+  readonly enemy: string;
+  readonly houseId: string;
+  readonly ports: Pick<ControlsHooks, "commands" | "placement" | "selection" | "unitDefOf">;
+}
+
+function battleHooks(env: BattleEnvironment, level: LevelDef, wiring: Wiring): BattleHooks {
+  const { client, enemy, houseId, ports } = wiring;
+  return {
+    glintFull: fullGlintOf(level),
+    focus: level.playerStart,
+    onFrameError: env.onError,
+    snapshots: client,
+    shapeOf: createShapeResolver(env.data),
+    controls: {
+      ...ports,
+      root: env.root,
+      isRefinery: createRefineryLookup(env.data),
+      tip: {
+        structureDefOf: createStructureDefLookup(env.data),
+        factionOf: seatFactions(env.data, [houseId, enemy]),
+      },
+    },
   };
 }
 
@@ -80,7 +118,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
     transport.close();
   };
   try {
-    const { engine, canvas, onError } = env;
+    const { engine, canvas } = env;
     const submit = (commands: readonly GameCommand[]): void => {
       client.submit(commands);
       client.flush();
@@ -94,20 +132,17 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
       hudContext(env.data, houseId, { submit, placement, selection, unitDefOf }),
     );
     stopSpeed = mountSpeedControl(env.root, client);
-    stopView = startBattleView(engine, canvas, levelTerrain(level), {
-      focus: level.playerStart,
-      onFrameError: onError,
-      snapshots: client,
-      shapeOf: createShapeResolver(env.data),
-      controls: {
-        root: env.root,
-        unitDefOf,
-        selection,
-        isRefinery: createRefineryLookup(env.data),
-        commands: { submit },
-        placement,
-      },
-    });
+    stopView = startBattleView(
+      engine,
+      canvas,
+      levelTerrain(level),
+      battleHooks(env, level, {
+        client,
+        enemy,
+        houseId,
+        ports: { commands: { submit }, placement, selection, unitDefOf },
+      }),
+    );
     stopOutcome = client.onSnapshot(createOutcomeWatch(LOCAL_PLAYER, env.onOutcome));
     client.init({ level: levelId, factions: [houseId, enemy], seed: BATTLE_SEED });
   } catch (error) {

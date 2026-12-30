@@ -10,15 +10,16 @@ import {
   type ControlsDeps,
   type ControlsHooks,
 } from "./battleControls";
+import { mountGroundView } from "./groundView";
 import type { LevelTerrain } from "./levelTerrain";
 import { mountFogView } from "./fogView";
-import { mountSlabView } from "./slabLedger";
 import type { ShapeResolver } from "./shapeResolver";
 import { createSnapshotFeed, type SnapshotSource } from "./snapshotFeed";
 
 const secondsNow = (): number => performance.now() / 1000;
 
 export interface BattleHooks {
+  readonly glintFull: Int32Array;
   readonly focus: { readonly x: number; readonly y: number };
   readonly onFrameError: (error: unknown) => void;
   readonly snapshots: SnapshotSource;
@@ -45,9 +46,9 @@ export function startBattleView(
   frameCamera(game.rts, hooks.focus);
   const layer = createEntityLayer(game.scene);
   const feed = createSnapshotFeed(hooks.snapshots, layer, secondsNow, hooks.shapeOf);
-  const stopSlabs = mountSlabView(hooks.snapshots, level, game);
+  const ground = mountGroundView(game, level, hooks.snapshots, hooks.glintFull);
   const release = (): void => {
-    stopSlabs();
+    ground.dispose();
     feed.dispose();
     game.dispose();
   };
@@ -58,6 +59,7 @@ export function startBattleView(
       canvas,
       game,
       level,
+      glint: ground.glint,
       shapeOf: hooks.shapeOf,
       snapshots: hooks.snapshots,
       latest: () => feed.latest(),

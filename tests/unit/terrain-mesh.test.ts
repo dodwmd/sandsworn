@@ -3,7 +3,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import type { Scene } from "@babylonjs/core/scene";
 import { createRenderScene } from "../../src/render/renderScene";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
-import { buildTerrainGeometry, SLAB_COLOR } from "../../src/render/terrainData";
+import { buildTerrainGeometry, SLAB_COLOR, TERRAIN_COLORS } from "../../src/render/terrainData";
 import { createTerrainMesh, updateSlabs } from "../../src/render/terrain";
 
 const FLOATS_PER_TILE_COLOR = 16;
@@ -47,6 +47,39 @@ describe("terrain mesh", () => {
     expect(mesh.getVerticesData(VertexBuffer.PositionKind)).toEqual(positionsBefore);
     expect(mesh.getVertexBuffer(VertexBuffer.ColorKind)).toBe(bufferBefore);
     expect(scene.meshes).toHaveLength(1);
+  });
+
+  it("refuses to refresh a mesh that has no colour buffer", () => {
+    const mesh = createTerrainMesh(
+      makeScene(),
+      buildTerrainGeometry(3, 2, terrain, new Uint8Array(6)),
+    );
+    mesh.removeVerticesData(VertexBuffer.ColorKind);
+    expect(() => {
+      updateSlabs(mesh, terrain, new Uint8Array(6));
+    }).toThrow("no colour buffer");
+  });
+
+  it("draws a shaded glint tile on the mesh and returns it to sand when emptied", () => {
+    const glint = new Uint8Array([2, 0, 0, 0, 0, 0]);
+    const mesh = createTerrainMesh(
+      makeScene(),
+      buildTerrainGeometry(3, 2, glint, new Uint8Array(6)),
+    );
+    const firstColor = (): number[] =>
+      Array.from((mesh.getVerticesData(VertexBuffer.ColorKind) ?? []).slice(0, 4));
+    const full = firstColor();
+    updateSlabs(mesh, glint, new Uint8Array(6), {
+      amounts: Int32Array.of(5, 0, 0, 0, 0, 0),
+      full: new Int32Array(6).fill(10),
+    });
+    const half = firstColor();
+    expect(half).not.toEqual(full);
+    updateSlabs(mesh, glint, new Uint8Array(6), {
+      amounts: new Int32Array(6),
+      full: new Int32Array(6).fill(10),
+    });
+    expect(firstColor()).toEqual(Array.from(TERRAIN_COLORS[0]));
   });
 
   it("rejects a terrain array that does not match the mesh", () => {

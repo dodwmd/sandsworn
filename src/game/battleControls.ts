@@ -28,10 +28,13 @@ import { mountBattleMinimap } from "./battleMinimap";
 import { createViewReporter } from "./minimapViewReporter";
 import type { FrameView } from "./interp";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
+import type { GlintLedger } from "./glintLedger";
 import type { LevelTerrain } from "./levelTerrain";
 import { HUD_COVER_SELECTORS } from "./hudCover";
 import { createLastBuilt, type LastBuilt } from "./lastBuilt";
 import { mountSelectionFeedback, type SelectionFeedback } from "./selectionFeedback";
+import { hoverTargetAt } from "./hoverTarget";
+import { mountTip, type TipHooks } from "./tipMount";
 import { createPlacementControl, type PlacementControl } from "./placementControl";
 import type { GameCommand, SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
@@ -50,6 +53,7 @@ export interface ControlsHooks {
   readonly unitDefOf: UnitDefLookup;
   readonly selection: SelectionStore;
   readonly isRefinery: (def: number) => boolean;
+  readonly tip: TipHooks;
 }
 
 export interface ControlsDeps extends ControlsHooks {
@@ -57,6 +61,7 @@ export interface ControlsDeps extends ControlsHooks {
   readonly canvas: HTMLCanvasElement;
   readonly game: GameScene;
   readonly level: LevelTerrain;
+  readonly glint: GlintLedger;
   readonly shapeOf: ShapeResolver;
   readonly snapshots: SnapshotSource;
   latest(): SnapshotMessage | undefined;
@@ -210,6 +215,13 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const input = bindInput(deps, { placement, lastBuilt, feedback });
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   const stopWatch = watchOwnUnits(deps, lastBuilt, input);
+  const tip = mountTip({
+    ...deps.tip,
+    ...deps,
+    targetAt: (pixel) =>
+      hoverTargetAt({ scene: deps.game.scene, level: deps.level, view: () => viewOf(deps) }, pixel),
+    overlayOpen: () => helpIsOpen(deps.root),
+  });
   return {
     step(deltaSeconds) {
       const snapshot = deps.latest();
@@ -217,9 +229,11 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       reportView();
       placement.control.step();
       feedback.step(deltaSeconds);
+      tip.step();
     },
     dispose() {
       stopWatch();
+      tip.dispose();
       stopHelp();
       input.dispose();
       feedback.dispose();

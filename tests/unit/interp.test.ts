@@ -23,6 +23,7 @@ function snapshot(tick: number, entities: readonly [number, number, number][]): 
     },
     events: [],
     vis: new Uint8Array(count),
+    glint: new Int32Array(0),
     hud: EMPTY_HUD,
   };
 }

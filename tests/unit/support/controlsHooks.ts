@@ -22,5 +22,6 @@ export function idleControls(): ControlsHooks {
     placement: new PlacementMode(0),
     ...selectionPorts(),
     isRefinery: () => false,
+    tip: { structureDefOf: () => undefined, factionOf: () => undefined },
   };
 }

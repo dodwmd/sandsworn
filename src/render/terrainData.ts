@@ -5,6 +5,7 @@ export const INDICES_PER_TILE = 6;
 const POSITION_SIZE = 3;
 const COLOR_SIZE = 4;
 
+const GLINT_TERRAIN_CODE = 2;
 const SAND_COLOR: Rgba = [0.875, 0.75, 0.5, 1];
 const ROCK_COLOR: Rgba = [0.375, 0.34375, 0.3125, 1];
 const GLINT_COLOR: Rgba = [0.875, 0.5, 0.125, 1];
@@ -33,26 +34,75 @@ function assertSizes(width: number, height: number, terrain: Uint8Array, slab: U
   }
 }
 
-function tileColor(terrainCode: number, slabCode: number): Rgba {
-  if (slabCode > 1) throw new RangeError(`unknown slab code ${String(slabCode)}`);
-  if (slabCode === 1) return SLAB_COLOR;
-  if (terrainCode >= TERRAIN_COLORS.length) {
-    throw new RangeError(`unknown terrain code ${String(terrainCode)}`);
-  }
-  return TERRAIN_COLORS[terrainCode];
+export interface GlintShade {
+  readonly amounts: Int32Array;
+  readonly full: Int32Array;
 }
 
-export function buildTerrainColors(terrain: Uint8Array, slab: Uint8Array): Float32Array {
+const MIN_GLINT_SHARE = 0.3;
+const UNKNOWN_AMOUNT = -1;
+
+function glintShare(amount: number, full: number | undefined): number {
+  if (amount === UNKNOWN_AMOUNT || full === undefined || amount >= full) return 1;
+  return MIN_GLINT_SHARE + ((1 - MIN_GLINT_SHARE) * amount) / full;
+}
+
+function writeColor(out: Float32Array, tile: number, color: Rgba): void {
+  for (let v = 0; v < VERTICES_PER_TILE; v++) {
+    out.set(color, (tile * VERTICES_PER_TILE + v) * COLOR_SIZE);
+  }
+}
+
+function writeGlint(out: Float32Array, tile: number, share: number): void {
+  for (let v = 0; v < VERTICES_PER_TILE; v++) {
+    const offset = (tile * VERTICES_PER_TILE + v) * COLOR_SIZE;
+    for (let channel = 0; channel < COLOR_SIZE; channel++) {
+      const from = SAND_COLOR[channel];
+      out[offset + channel] = from + (GLINT_COLOR[channel] - from) * share;
+    }
+  }
+}
+
+function writeTile(out: Float32Array, tile: number, codes: TileCodes, shade?: GlintShade): void {
+  const { terrain, slab } = codes;
+  const slabCode = slab[tile];
+  const code = terrain[tile];
+  if (slabCode > 1) throw new RangeError(`unknown slab code ${String(slabCode)}`);
+  if (code >= TERRAIN_COLORS.length) throw new RangeError(`unknown terrain code ${String(code)}`);
+  if (slabCode === 1) writeColor(out, tile, SLAB_COLOR);
+  else if (code !== GLINT_TERRAIN_CODE || shade === undefined)
+    writeColor(out, tile, TERRAIN_COLORS[code]);
+  else if (shade.amounts[tile] === 0) writeColor(out, tile, SAND_COLOR);
+  else writeGlint(out, tile, glintShare(shade.amounts[tile], shade.full[tile]));
+}
+
+interface TileCodes {
+  readonly terrain: Uint8Array;
+  readonly slab: Uint8Array;
+}
+
+export function fillTerrainColors(
+  out: Float32Array,
+  terrain: Uint8Array,
+  slab: Uint8Array,
+  shade?: GlintShade,
+): void {
   if (slab.length !== terrain.length) {
     throw new RangeError("terrain and slab must be the same length");
   }
+  if (out.length !== terrain.length * VERTICES_PER_TILE * COLOR_SIZE) {
+    throw new RangeError("the colour buffer does not match the tile count");
+  }
+  for (let tile = 0; tile < terrain.length; tile++) writeTile(out, tile, { terrain, slab }, shade);
+}
+
+export function buildTerrainColors(
+  terrain: Uint8Array,
+  slab: Uint8Array,
+  shade?: GlintShade,
+): Float32Array {
   const colors = new Float32Array(terrain.length * VERTICES_PER_TILE * COLOR_SIZE);
-  terrain.forEach((code, tile) => {
-    const color = tileColor(code, slab[tile]);
-    for (let v = 0; v < VERTICES_PER_TILE; v++) {
-      colors.set(color, (tile * VERTICES_PER_TILE + v) * COLOR_SIZE);
-    }
-  });
+  fillTerrainColors(colors, terrain, slab, shade);
   return colors;
 }
 

@@ -62,6 +62,7 @@ export interface SnapshotMessage {
   readonly entities: EntityColumns;
   readonly events: readonly GameEvent[];
   readonly vis: Uint8Array;
+  readonly glint: Int32Array;
   readonly hud: HudRecord;
 }
 
