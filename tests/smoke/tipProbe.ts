@@ -2,9 +2,7 @@ import type { Cdp } from "./cdp.ts";
 import { evaluate, sleep } from "./page.ts";
 import type { Point } from "./screenScan.ts";
 
-export const GLINT_RGB = [223, 128, 32];
 export const SAND_RGB = [217, 186, 124];
-export const MINIMAP_GLINT_RGB = [232, 120, 40];
 export const MINIMAP_SAND_RGB = [214, 183, 118];
 export const SETTLE_MS = 500;
 

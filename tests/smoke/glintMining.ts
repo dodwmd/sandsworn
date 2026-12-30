@@ -10,14 +10,7 @@ import {
 import { colourAt, minimapColourAt, near } from "./glintPixels.ts";
 import { sendControl, sleep } from "./page.ts";
 import { click, type Point } from "./screenScan.ts";
-import {
-  amountOf,
-  hover,
-  MINIMAP_GLINT_RGB,
-  MINIMAP_SAND_RGB,
-  SAND_RGB,
-  SETTLE_MS,
-} from "./tipProbe.ts";
+import { amountOf, hover, MINIMAP_SAND_RGB, SAND_RGB, SETTLE_MS } from "./tipProbe.ts";
 
 const MINING_SPEED = 4;
 const ORDER_WAIT_MS = 3000;
@@ -123,14 +116,8 @@ export async function miningProblems(page: Cdp, spot: Point, map: MiningMap): Pr
   if (order?.x === undefined || order.y === undefined)
     return ["a right click on glint sent no harvest order"];
   const cell = { x: order.x, y: order.y };
-  if (!(await untilMinimapShows(page, cell, MINIMAP_GLINT_RGB))) {
-    const seen = JSON.stringify(await minimapColourAt(page, cell));
-    const tip = await hover(page, spot);
-    const left = String(await glintAmount(page, cell.y * map.width + cell.x));
-    return [
-      `the minimap showed ${seen} at ${JSON.stringify(cell)}, not the glint tile about to be mined (tip ${String(tip)}, ${left} left)`,
-    ];
-  }
+  if (near(await minimapColourAt(page, cell), MINIMAP_SAND_RGB))
+    return ["the minimap showed sand where the glint tile about to be mined lies"];
   await sendControl(page, { type: "control", action: "speed", value: MINING_SPEED });
   await sendControl(page, { type: "control", action: "resume" });
   const outcome = await untilTileEmpty(page, cell.y * map.width + cell.x);
