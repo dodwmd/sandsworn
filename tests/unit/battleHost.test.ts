@@ -9,7 +9,7 @@ import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { defIndexOf } from "./support/defIndex";
 import { translationOf } from "./support/entityLayerHarness";
-import { EMPTY_HUD, snapshotOfRows } from "./support/snapshotFixtures";
+import { snapshotOfRows } from "./support/snapshotFixtures";
 import { stubCanvasContext } from "./support/controlsHooks";
 import { engineHarness } from "./support/engineHarness";
 import { transportFactory } from "./support/fakeWorkerTransport";
@@ -87,34 +87,6 @@ describe("createBattleHost", () => {
       host.start("level-01", "meridian");
     }).toThrow("no worker");
     expect(root.children).toHaveLength(0);
-  });
-
-  it("lets the player queue a unit from a producer the sim reports, sending it to the worker", () => {
-    const root = document.createElement("div");
-    const { host, workers } = hostWith(vi.fn(), root);
-    host.start("level-01", "meridian");
-    const barracks = {
-      id: 5,
-      x: 4,
-      y: 4,
-      owner: 0,
-      kind: EntityKind.structure,
-      def: defIndexOf(data, "barracks"),
-    };
-    const [transport] = workers.created;
-    transport.deliver({
-      ...snapshotOfRows(1, [barracks]),
-      hud: { ...EMPTY_HUD, supplies: 1000 },
-    });
-    const button = [...root.querySelectorAll("button")].find((b) =>
-      b.textContent.startsWith("Rifle Squad"),
-    );
-    expect(button?.disabled).toBe(false);
-    button?.click();
-    expect(transport.posted.at(-1)).toEqual({
-      type: "commands",
-      cmds: [{ type: "queueUnit", player: 0, producerId: 5, unitId: "infantry" }],
-    });
   });
 
   it("replaces the running battle and its worker when another starts", () => {

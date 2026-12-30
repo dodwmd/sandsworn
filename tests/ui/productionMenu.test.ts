@@ -58,7 +58,13 @@ describe("production menu", () => {
   it("emits the unit id when an enabled button is clicked", () => {
     menu.update([item(), item({ id: "grunt", name: "Grunt" })]);
     buttons()[1].click();
-    expect(onQueue).toHaveBeenCalledExactlyOnceWith("grunt", 0);
+    expect(onQueue).toHaveBeenCalledExactlyOnceWith("grunt", 0, false);
+  });
+
+  it("tells the callback when the click held shift", () => {
+    menu.update([item()]);
+    buttons()[0].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    expect(onQueue).toHaveBeenCalledExactlyOnceWith("skiff", 0, true);
   });
 
   it("disables a button and shows the reason when the item is unavailable", () => {

@@ -1,7 +1,8 @@
 import { element, setHidden, setText, type Dispose } from "./dom";
-import { syncKeyedRows, type RowSpec } from "./keyedRows";
+import { syncKeyedRows } from "./keyedRows";
 import { percentText } from "./percent";
 import { showPower } from "./powerReadout";
+import { queueRowSpec, type QueueRow, type QueueRowView } from "./queueRows";
 import { attachScrollCue } from "./scrollCue";
 
 export interface HudQueueView {
@@ -31,36 +32,8 @@ function queueText(entry: HudQueueView): string {
   return `${entry.name} ${percentText(entry.progress)}`;
 }
 
-interface QueueRow {
-  readonly item: HTMLLIElement;
-  readonly label: HTMLSpanElement;
-  readonly cancel: HTMLButtonElement;
-}
-
-function createQueueRow(entry: HudQueueView, onCancel: (id: number) => void): QueueRow {
-  const item = element("li", "ui-hud-entry");
-  const label = element("span", "ui-hud-entry-label");
-  const cancel = element("button", "ui-hud-cancel", "x");
-  cancel.addEventListener("click", () => {
-    onCancel(entry.id);
-  });
-  item.append(label, cancel);
-  return { item, label, cancel };
-}
-
-function queueRows(onCancel: (id: number) => void): RowSpec<number, HudQueueView, QueueRow> {
-  return {
-    keyOf: (entry) => entry.id,
-    create: (entry) => createQueueRow(entry, onCancel),
-    update: (row, entry) => {
-      setText(row.label, queueText(entry));
-      const cancelLabel = `Cancel ${entry.name}`;
-      if (row.cancel.getAttribute("aria-label") !== cancelLabel) {
-        row.cancel.setAttribute("aria-label", cancelLabel);
-      }
-    },
-    nodeOf: (row) => row.item,
-  };
+function queueRowOf(entry: HudQueueView): QueueRowView {
+  return { id: entry.id, label: queueText(entry), cancelLabel: `Cancel ${entry.name}` };
 }
 
 export function mountHudPanel(root: HTMLElement, onCancel: (id: number) => void): HudPanel {
@@ -78,7 +51,7 @@ export function mountHudPanel(root: HTMLElement, onCancel: (id: number) => void)
   hint.setAttribute("role", "status");
   hint.hidden = true;
   const rows = new Map<number, QueueRow>();
-  const spec = queueRows(onCancel);
+  const spec = queueRowSpec(onCancel);
   panel.append(glint, available, power, queue, notice, hint);
   root.append(panel);
   const cue = attachScrollCue(queue);
@@ -88,7 +61,7 @@ export function mountHudPanel(root: HTMLElement, onCancel: (id: number) => void)
       setText(glint, `Glint ${String(view.supplies)}`);
       setText(available, `Available ${String(view.supplies - view.committed)}`);
       showPower(power, view);
-      syncKeyedRows(queue, rows, view.queue, spec);
+      syncKeyedRows(queue, rows, view.queue.map(queueRowOf), spec);
       setHidden(queue, view.queue.length === 0);
       cue.refresh();
     },

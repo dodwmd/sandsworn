@@ -1,9 +1,10 @@
-import { BUILD_MENU_KEY, PLACE_READY_KEY, SLAB_KEY } from "../ui/bindings";
+import { BUILD_MENU_KEY, PLACE_READY_KEY, SLAB_KEY, UNIT_MENU_KEY } from "../ui/bindings";
 import type { Dispose } from "../ui/dom";
 import { bindHotkeys } from "../ui/hotkeys";
 
 export interface BuildKeyActions {
   focusList(): void;
+  focusUnits(): void;
   placeReady(): void;
   placeSlab(): void;
 }
@@ -22,6 +23,12 @@ export function bindBuildHotkeys(actions: BuildKeyActions, blocked: () => boolea
         BUILD_MENU_KEY,
         unlessBlocked(blocked, () => {
           actions.focusList();
+        }),
+      ],
+      [
+        UNIT_MENU_KEY,
+        unlessBlocked(blocked, () => {
+          actions.focusUnits();
         }),
       ],
       [
