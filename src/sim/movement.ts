@@ -98,27 +98,24 @@ class Mover {
   }
 
   private route(id: number, goal: Point): PathResult {
-    const direct = this.routeAround(id, goal, this.occupancy.parkedBlockers(id));
-    if (this.arrivesAt(id, direct, goal)) return direct;
-    const shoving = this.routeAround(
-      id,
-      goal,
-      this.occupancy.solidBlockers(id, (other) => this.canShove(id, other)),
-    );
-    return this.arrivesAt(id, shoving, goal) ? this.shoveFirstStep(id, shoving) : direct;
+    return this.shoveFirstStep(id, this.routeThroughFriends(id, goal));
   }
 
-  private routeAround(
-    id: number,
-    goal: Point,
-    blocked: (x: number, y: number) => boolean,
-  ): PathResult {
-    return findPath(this.world.grid, this.tileOf(id), goal, { blocked, closest: true });
+  private solidBlockers(id: number): (x: number, y: number) => boolean {
+    return this.occupancy.solidBlockers(id, (other) => this.canShove(id, other));
   }
 
-  private arrivesAt(id: number, route: PathResult, goal: Point): boolean {
-    const end = route.steps.at(-1) ?? this.tileOf(id);
-    return end.x === goal.x && end.y === goal.y;
+  private shovableFriends(id: number): (x: number, y: number) => boolean {
+    const parked = this.occupancy.parkedBlockers(id);
+    return (x, y) => parked(x, y) && this.canShove(id, this.occupancy.ownerAt(x, y));
+  }
+
+  private routeThroughFriends(id: number, goal: Point): PathResult {
+    return findPath(this.world.grid, this.tileOf(id), goal, {
+      blocked: this.solidBlockers(id),
+      soft: this.shovableFriends(id),
+      closest: true,
+    });
   }
 
   private canShove(id: number, other: number): boolean {
@@ -127,17 +124,36 @@ class Mover {
 
   private shoveFirstStep(id: number, route: PathResult): PathResult {
     const [first, ...rest] = route.steps;
+    if (first === undefined) return route;
     const other = this.occupancy.ownerAt(first.x, first.y);
     if (other < 0 || !this.canShove(id, other)) return route;
     swapPlaces(this.world, this.occupancy, id, other);
     return { reachable: true, steps: rest };
   }
 
+  private shoveThrough(id: number, next: Point, obstacle: Point): boolean {
+    const other = this.occupancy.ownerAt(next.x, next.y);
+    const isNext = obstacle.x === next.x && obstacle.y === next.y;
+    if (!isNext || other < 0 || !this.canShove(id, other) || !this.needsShove(id, next))
+      return false;
+    swapPlaces(this.world, this.occupancy, id, other);
+    this.world.paths.advance(id);
+    if (this.reachedGoal(id)) this.finish(id);
+    return true;
+  }
+
+  private needsShove(id: number, next: Point): boolean {
+    const goal = this.goalOf(id);
+    const first = goal ? this.routeThroughFriends(id, goal).steps.at(0) : undefined;
+    return first?.x === next.x && first.y === next.y;
+  }
+
   private beginStep(id: number): boolean {
     const { store, paths } = this.world;
     const next = paths.next(id);
     const obstacle = this.obstacleOnStep(id, next);
-    if (obstacle) return this.onBlocked(id, obstacle);
+    if (obstacle)
+      return this.shoveThrough(id, next, obstacle) ? false : this.onBlocked(id, obstacle);
     this.occupancy.claim(id, next.x, next.y);
     store.stepping[id] = Stepping.Moving;
     store.blockedTicks[id] = 0;
@@ -147,7 +163,7 @@ class Mover {
   private obstacleOnStep(id: number, next: Point): Point | null {
     if (!this.occupancy.isFreeFor(id, next.x, next.y)) return next;
     const from = this.tileOf(id);
-    const parked = this.occupancy.solidBlockers(id, (other) => this.canShove(id, other));
+    const parked = this.solidBlockers(id);
     const sides = [
       { x: next.x, y: from.y },
       { x: from.x, y: next.y },

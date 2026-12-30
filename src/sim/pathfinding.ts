@@ -16,11 +16,14 @@ export interface PathOptions {
   blocked?: (x: number, y: number) => boolean;
   safeOnly?: boolean;
   closest?: boolean;
+  /** Passable at a penalty; a closest-point fallback never ends on or beyond one. */
+  soft?: (x: number, y: number) => boolean;
 }
 
 type Walkable = (x: number, y: number) => boolean;
 
 const DIAGONAL_COST = fsqrt(fromInt(2));
+const SOFT_PENALTY = 32 * ONE;
 const UNSEEN = 0x7fffffff;
 
 const DIRECTIONS: readonly (readonly [number, number])[] = [
@@ -41,6 +44,7 @@ class AStar {
   private readonly cost: Int32Array;
   private readonly previous: Int32Array;
   private readonly closed: Uint8Array;
+  private readonly viaSoft: Uint8Array;
   private readonly open = new NodeHeap();
   private nearest = -1;
 
@@ -49,12 +53,14 @@ class AStar {
     private readonly goal: Point,
     private readonly walkable: Walkable,
     private readonly settleForClosest: boolean,
+    private readonly soft: Walkable | undefined,
   ) {
     const size = grid.width * grid.height;
     this.width = grid.width;
     this.cost = new Int32Array(size).fill(UNSEEN);
     this.previous = new Int32Array(size).fill(-1);
     this.closed = new Uint8Array(size);
+    this.viaSoft = new Uint8Array(size);
   }
 
   run(from: Point): PathResult {
@@ -80,6 +86,7 @@ class AStar {
 
   private trackNearest(index: number): void {
     const best = this.nearest;
+    if (this.viaSoft[index] === 1) return;
     const closer = best < 0 || this.distanceToGoal(index) < this.distanceToGoal(best);
     if (closer) this.nearest = index;
   }
@@ -115,9 +122,12 @@ class AStar {
   private relax(from: number, nx: number, ny: number, diagonal: boolean): void {
     const next = this.indexOf(nx, ny);
     if (this.closed[next] === 1) return;
-    const newCost = this.cost[from] + (diagonal ? DIAGONAL_COST : ONE);
+    const isSoft = this.soft?.(nx, ny) ?? false;
+    const newCost =
+      this.cost[from] + (diagonal ? DIAGONAL_COST : ONE) + (isSoft ? SOFT_PENALTY : 0);
     if (newCost >= this.cost[next]) return;
     this.cost[next] = newCost;
+    this.viaSoft[next] = isSoft || this.viaSoft[from] === 1 ? 1 : 0;
     this.previous[next] = from;
     this.open.push(next, newCost + this.heuristic(nx, ny));
   }
@@ -146,5 +156,5 @@ export function findPath(
   if (from.x === to.x && from.y === to.y) return { reachable: true, steps: [] };
   const walkable = walkability(grid, options);
   if (!options.closest && !walkable(to.x, to.y)) return UNREACHABLE;
-  return new AStar(grid, to, walkable, options.closest ?? false).run(from);
+  return new AStar(grid, to, walkable, options.closest ?? false, options.soft).run(from);
 }

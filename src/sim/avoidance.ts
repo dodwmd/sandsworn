@@ -3,6 +3,7 @@ import { fromInt, toInt } from "./fixed";
 import { isGroundBody, type FlierLookup } from "./fliers";
 import { tilesOfEntity, type Footprint } from "./footprints";
 import type { Point } from "./pathfinding";
+import { HarvestState } from "./harvestState";
 import { Order, Stepping, isMovingOrder } from "./orderState";
 import type { World } from "./world";
 
@@ -69,6 +70,7 @@ export class Occupancy {
       store.kind[other] === EntityKind.unit &&
       store.owner[other] === store.owner[mover] &&
       store.order[other] === Order.Idle &&
+      store.state[other] === HarvestState.Idle &&
       this.isParked(other)
     );
   }

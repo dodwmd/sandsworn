@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HarvestState } from "../../src/sim/harvestState";
 import { Order } from "../../src/sim/orderState";
 import type { Sim } from "../../src/sim/tick";
 import {
@@ -11,6 +12,7 @@ import {
 } from "./support/orderFixture";
 
 const SIZE = 10;
+const LONG_SIZE = 20;
 const WALL_ROWS = [4, 6];
 const CORRIDOR_ROW = 5;
 const GOAL = { x: 8, y: CORRIDOR_ROW };
@@ -42,14 +44,45 @@ describe("moving through idle units of the same seat", () => {
     assertNoSharedTiles(sim, [mover, friend]);
   });
 
-  it("shoves past a line of idle friends one after another", () => {
+  it.each([3, 5, 8, 12])("shoves past a line of %i idle friends one after another", (count) => {
+    const sim = makeSim(undefined, LONG_SIZE);
+    for (const row of WALL_ROWS) {
+      for (let x = 0; x < LONG_SIZE; x++) {
+        order(sim, { type: "holdPosition", unitIds: [unit(sim, x, row)] });
+      }
+    }
+    const mover = unit(sim, 0, CORRIDOR_ROW);
+    const friends = Array.from({ length: count }, (_, i) => unit(sim, 2 + i, CORRIDOR_ROW));
+    const goal = { x: LONG_SIZE - 1, y: CORRIDOR_ROW };
+    order(sim, { type: "move", unitIds: [mover], x: goal.x, y: goal.y });
+    runUntilIdle(sim, mover);
+    expect(tile(sim, mover)).toEqual([goal.x, goal.y]);
+    for (const friend of friends) expect(sim.world.store.order[friend]).toBe(Order.Idle);
+    assertNoSharedTiles(sim, [mover, ...friends]);
+  });
+
+  it("does not move a harvester that is unloading", () => {
     const sim = corridor();
     const mover = unit(sim, 1, CORRIDOR_ROW);
-    const friends = [4, 5, 6].map((x) => unit(sim, x, CORRIDOR_ROW));
+    const harvester = unit(sim, 4, CORRIDOR_ROW);
+    sim.world.store.state[harvester] = HarvestState.Unloading;
     order(sim, { type: "move", unitIds: [mover], x: GOAL.x, y: GOAL.y });
     runUntilIdle(sim, mover);
-    expect(tile(sim, mover)).toEqual([GOAL.x, GOAL.y]);
-    assertNoSharedTiles(sim, [mover, ...friends]);
+    expect(tile(sim, harvester)).toEqual([4, CORRIDOR_ROW]);
+    expect(tile(sim, mover)[0]).toBeLessThan(4);
+  });
+
+  it("does not swap with a unit that is about to move off the first tile", () => {
+    const sim = corridor();
+    const mover = unit(sim, 1, CORRIDOR_ROW);
+    const leaving = unit(sim, 2, CORRIDOR_ROW);
+    unit(sim, 3, CORRIDOR_ROW);
+    sim.world.store.order[leaving] = Order.Move;
+    sim.world.store.destX[leaving] = 2;
+    sim.world.store.destY[leaving] = CORRIDOR_ROW;
+    order(sim, { type: "move", unitIds: [mover], x: GOAL.x, y: GOAL.y });
+    sim.step();
+    expect(tile(sim, mover)).toEqual([1, CORRIDOR_ROW]);
   });
 
   it("does not shove a friend that holds position", () => {

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Occupancy, stepOrigin } from "../../src/sim/avoidance";
 import { Order, Stepping } from "../../src/sim/orderState";
 import { ONE, fromInt } from "../../src/sim/fixed";
+import { HarvestState } from "../../src/sim/harvestState";
 import { EntityKind } from "../../src/sim/defs";
 import type { Footprint } from "../../src/sim/footprints";
 import { createWorld, spawnEntity, type World } from "../../src/sim/world";
@@ -179,6 +180,15 @@ describe("Occupancy", () => {
       expect(friendOf(world, mover, other)).toBe(false);
     });
 
+    it.each(Object.entries(HarvestState).filter(([, state]) => state !== HarvestState.Idle))(
+      "is not a harvester in the %s state",
+      (_name, state) => {
+        const { world, mover, other } = pair();
+        world.store.state[other] = state;
+        expect(friendOf(world, mover, other)).toBe(false);
+      },
+    );
+
     it("is not a unit holding position", () => {
       const { world, mover, other } = pair();
       world.store.order[other] = Order.Hold;
@@ -197,7 +207,6 @@ describe("Occupancy", () => {
       const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
       expect(occupancy.solidBlockers(mover, () => true)(2, 1)).toBe(false);
       expect(occupancy.solidBlockers(mover, () => false)(2, 1)).toBe(true);
-      expect(other).not.toBe(mover);
     });
   });
 });
