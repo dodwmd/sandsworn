@@ -19,7 +19,7 @@ export const SMOOTH: Shape = { steps: 20, stepPx: 6, minTiles: 3 };
 export const ONE_FAST_MOVE: Shape = { steps: 1, stepPx: 200, minTiles: 4 };
 export const MOVE_SETTLE_MS = 40;
 const ARRIVAL_MS = 400;
-export const MAX_ATTEMPTS = 40;
+export const MAX_ATTEMPTS = 80;
 export const DOWN: Point = { x: 0, y: 1 };
 const DIRECTIONS: readonly Point[] = [DOWN, { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: -1 }];
 const READ_LABEL = `(() => {
