@@ -1,7 +1,13 @@
 import { Color4 } from "@babylonjs/core/Maths/math.color";
 import type { Scene } from "@babylonjs/core/scene";
 import { flashGeometry, tracerGeometry } from "./fireGeometry";
-import { IMPACT_SECONDS, TRACER_SECONDS, impactScale, tracerWidth } from "./fireLook";
+import {
+  IMPACT_SECONDS,
+  MAX_STEP_SECONDS,
+  TRACER_SECONDS,
+  impactScale,
+  tracerWidth,
+} from "./fireLook";
 import {
   createOverlayBatch,
   disposeOverlayBatch,
@@ -68,14 +74,9 @@ export function createFireEffects(scene: Scene): FireEffects {
     scene,
     "tracers",
     tracerGeometry(),
-    new Color4(1, 0.88, 0.45, 0.95),
+    new Color4(1, 0.15, 0.1, 0.95),
   );
-  const impacts = createOverlayBatch(
-    scene,
-    "impacts",
-    flashGeometry(),
-    new Color4(1, 0.55, 0.2, 0.85),
-  );
+  const impacts = createOverlayBatch(scene, "impacts", flashGeometry(), new Color4(1, 1, 0.7, 0.9));
   reserveInstances(tracers, FIRE_POOL_SIZE);
   reserveInstances(impacts, FIRE_POOL_SIZE);
   const pool = new Pool();
@@ -99,8 +100,9 @@ export function createFireEffects(scene: Scene): FireEffects {
     },
     step(deltaSeconds) {
       if (liveSeconds <= 0) return;
-      liveSeconds -= deltaSeconds;
-      for (let slot = 0; slot < FIRE_POOL_SIZE; slot++) pool.ages[slot] += deltaSeconds;
+      const elapsed = Math.min(deltaSeconds, MAX_STEP_SECONDS);
+      liveSeconds -= elapsed;
+      for (let slot = 0; slot < FIRE_POOL_SIZE; slot++) pool.ages[slot] += elapsed;
       redraw();
     },
     dispose() {

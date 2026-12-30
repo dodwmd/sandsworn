@@ -74,6 +74,15 @@ describe("fire effects", () => {
     expect(mesh(scene, "impacts").isVisible).toBe(false);
   });
 
+  it("caps a long frame so a shot is still drawn after a stall", () => {
+    const scene = newScene();
+    const effects = createFireEffects(scene);
+    effects.fire(SHOT);
+    effects.step(5);
+    expect(mesh(scene, "tracers").thinInstanceCount).toBe(1);
+    expect(mesh(scene, "impacts").thinInstanceCount).toBe(1);
+  });
+
   it("reuses its fixed pool instead of growing", () => {
     const scene = newScene();
     const effects = createFireEffects(scene);

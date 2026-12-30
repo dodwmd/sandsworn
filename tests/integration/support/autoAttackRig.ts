@@ -8,9 +8,9 @@ import { createSimFromLevel } from "../../../src/worker/simFactory";
 import { requireLevel, spawnShipped, withoutWyrms } from "../../unit/support/shippedData";
 
 export const data = loadGameData(rawGameContent);
-export const defs = createDefLookup(data);
+const defs = createDefLookup(data);
 export const HUMAN = 0;
-export const ENEMY = 1;
+const ENEMY = 1;
 export const SPOT = { x: 40, y: 40 };
 export { Order };
 

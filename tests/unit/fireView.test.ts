@@ -1,3 +1,4 @@
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -60,8 +61,8 @@ describe("mountFireView", () => {
     deliver(tick);
     deliver(tick);
     deliver({ ...tick, tick: 4 });
-    expect(scene.getMeshByName("tracers")?.thinInstanceCount).toBe(1);
-    expect(scene.getMeshByName("impacts")?.thinInstanceCount).toBe(1);
+    expect((scene.getMeshByName("tracers") as Mesh | null)?.thinInstanceCount).toBe(1);
+    expect((scene.getMeshByName("impacts") as Mesh | null)?.thinInstanceCount).toBe(1);
   });
 });
 
