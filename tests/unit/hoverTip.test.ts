@@ -86,6 +86,37 @@ describe("mountHoverTip", () => {
     expect(Number.parseFloat(node().style.left) + 100).toBeLessThanOrEqual(panel.left);
   });
 
+  it("hides in a gutter where every placement would cover a HUD box", () => {
+    const gutter = [
+      { left: 0, top: 0, right: 100, bottom: 600 },
+      { left: 112, top: 0, right: 800, bottom: 600 },
+    ];
+    const hud = { ...noHud, boxes: () => gutter };
+    const { canvas, tip, node } = setup({ hud });
+    Object.defineProperty(node(), "offsetWidth", { value: 100 });
+    Object.defineProperty(node(), "offsetHeight", { value: 40 });
+    mouse(canvas, "mousemove", [104, 80]);
+    tip.step();
+    expect(node().hidden).toBe(true);
+  });
+
+  it("shows again when the pointer leaves the gutter for open ground", () => {
+    let boxes = [
+      { left: 0, top: 0, right: 100, bottom: 600 },
+      { left: 112, top: 0, right: 800, bottom: 600 },
+    ];
+    const hud = { ...noHud, boxes: () => boxes };
+    const { canvas, tip, node } = setup({ hud });
+    Object.defineProperty(node(), "offsetWidth", { value: 100 });
+    Object.defineProperty(node(), "offsetHeight", { value: 40 });
+    mouse(canvas, "mousemove", [104, 80]);
+    tip.step();
+    boxes = [];
+    mouse(canvas, "mousemove", [106, 80]);
+    tip.step();
+    expect(node().hidden).toBe(false);
+  });
+
   it("hides over the HUD", () => {
     let covered = false;
     const hud = { ...noHud, contains: () => covered };

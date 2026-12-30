@@ -34,6 +34,10 @@ export function mountMouseTip(host: HTMLElement): MouseTip {
         area,
         covered,
       );
+      if (!at) {
+        setHidden(node, true);
+        return;
+      }
       node.style.left = `${String(at.x)}px`;
       node.style.top = `${String(at.y)}px`;
     },

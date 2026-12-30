@@ -43,10 +43,9 @@ export function placeTip(
   size: TipSize,
   area: TipArea,
   covered: readonly TipArea[],
-): TipPoint {
+): TipPoint | undefined {
   const xs = options(pointer.x, size.width, area.left, area.right);
   const ys = options(pointer.y, size.height, area.top, area.bottom);
   const candidates = ys.flatMap((y) => xs.map((x) => ({ x, y })));
-  const costs = candidates.map((at) => covering(at, size, covered));
-  return candidates[costs.indexOf(Math.min(...costs))];
+  return candidates.find((at) => covering(at, size, covered) === 0);
 }
