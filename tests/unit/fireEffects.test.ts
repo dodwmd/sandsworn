@@ -2,9 +2,10 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it } from "vitest";
-import { createFireEffects, FIRE_POOL_SIZE } from "../../src/render/fireEffects";
+import { createFireEffects, FIRE_POOL_SIZE, type FireEffects } from "../../src/render/fireEffects";
 import {
   IMPACT_SECONDS,
+  MAX_STEP_SECONDS,
   TRACER_SECONDS,
   impactScale,
   tracerWidth,
@@ -31,6 +32,11 @@ function mesh(scene: Scene, name: string): Mesh {
 }
 
 const SHOT = { fromX: 2.5, fromY: 3.5, toX: 6.5, toY: 3.5 };
+
+function runFrames(effects: FireEffects, seconds: number): void {
+  for (let elapsed = 0; elapsed < seconds; elapsed += MAX_STEP_SECONDS)
+    effects.step(MAX_STEP_SECONDS);
+}
 
 describe("fire look", () => {
   it("thins the tracer to nothing over its lifetime", () => {
@@ -66,10 +72,10 @@ describe("fire effects", () => {
     const scene = newScene();
     const effects = createFireEffects(scene);
     effects.fire(SHOT);
-    effects.step(TRACER_SECONDS + 0.01);
+    runFrames(effects, TRACER_SECONDS + 0.01);
     expect(mesh(scene, "tracers").thinInstanceCount).toBe(0);
     expect(mesh(scene, "impacts").thinInstanceCount).toBe(1);
-    effects.step(IMPACT_SECONDS);
+    runFrames(effects, IMPACT_SECONDS);
     expect(mesh(scene, "impacts").thinInstanceCount).toBe(0);
     expect(mesh(scene, "impacts").isVisible).toBe(false);
   });

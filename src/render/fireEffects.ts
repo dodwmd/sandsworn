@@ -37,7 +37,7 @@ export const FIRE_POOL_SIZE = 128;
 const VALUES_PER_SHOT = 4;
 
 class Pool {
-  readonly ages = new Float32Array(FIRE_POOL_SIZE).fill(IMPACT_SECONDS);
+  readonly ages = new Float32Array(FIRE_POOL_SIZE).fill(Infinity);
   readonly shots = new Float32Array(FIRE_POOL_SIZE * VALUES_PER_SHOT);
   cursor = 0;
 }
