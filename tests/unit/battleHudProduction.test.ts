@@ -175,6 +175,17 @@ describe("battle hud unit production lives on the selected producer", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
+  it("sends nothing when a click arrives for a unit the glint no longer covers", () => {
+    const { root, submit, selection, stop, deliver } = setup();
+    stopAll = stop;
+    selection.setStructure(BARRACKS_ID);
+    deliver({ hud: { ...EMPTY_HUD, supplies: 50 } });
+    const button = trainButton(root, infantryName);
+    if (button) button.disabled = false;
+    button?.click();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it("shows this producer's queue with progress and cancels the clicked item", () => {
     const { root, submit, selection, stop, deliver } = setup();
     stopAll = stop;
