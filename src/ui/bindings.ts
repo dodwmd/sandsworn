@@ -4,6 +4,7 @@ export const ATTACK_MOVE_KEY = "KeyF";
 export const IDLE_HARVESTER_KEY = "Period";
 export const HELP_KEYS: readonly string[] = ["?", "F1"];
 export const DISMISS_KEY = "Escape";
+export const LAST_BUILT_KEY = "KeyL";
 export const PAUSE_KEY = "KeyP";
 export const NORMAL_SPEED_KEY = "Digit1";
 export const FAST_SPEED_KEY = "Digit2";
