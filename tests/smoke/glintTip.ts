@@ -140,11 +140,19 @@ async function untilDrawnAsSand(page: Cdp, spot: Point): Promise<boolean> {
   return false;
 }
 
+async function untilMinimapShows(page: Cdp, cell: Point, rgb: number[]): Promise<boolean> {
+  for (let waited = 0; waited < LEAVE_WAIT_MS; waited += SETTLE_MS) {
+    if (near(await minimapColourAt(page, cell), rgb)) return true;
+    await sleep(SETTLE_MS);
+  }
+  return false;
+}
+
 async function emptiedProblems(page: Cdp, spot: Point, cell: Point): Promise<string[]> {
   const problems: string[] = [];
   if (!(await untilDrawnAsSand(page, spot)))
     problems.push("a mined-out glint tile was not drawn as sand");
-  if (!near(await minimapColourAt(page, cell), MINIMAP_SAND_RGB))
+  if (!(await untilMinimapShows(page, cell, MINIMAP_SAND_RGB)))
     problems.push("the minimap still showed the mined-out glint tile");
   return problems;
 }
@@ -158,7 +166,7 @@ async function miningProblems(page: Cdp, spot: Point): Promise<string[]> {
   if (order?.x === undefined || order.y === undefined)
     return ["a right click on glint sent no harvest order"];
   const cell = { x: order.x, y: order.y };
-  if (!near(await minimapColourAt(page, cell), MINIMAP_GLINT_RGB))
+  if (!(await untilMinimapShows(page, cell, MINIMAP_GLINT_RGB)))
     return ["the minimap did not show the glint tile that was about to be mined"];
   await sendControl(page, { type: "control", action: "speed", value: MINING_SPEED });
   const seen = await untilTileEmpties(page, spot, first);
