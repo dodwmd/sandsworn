@@ -3,6 +3,8 @@ import { evaluate } from "./page.ts";
 import { scan, type Point, type Scan } from "./screenScan.ts";
 
 const COLOUR_TOLERANCE = 12;
+const MIN_SHADE = 0.3;
+const MAX_SHADE = 1.1;
 
 const minimapPixelAt = (cell: Point): string => `(() => {
   const canvas = document.querySelector("#ui canvas.ui-minimap");
@@ -35,6 +37,13 @@ export async function colourAt(page: Cdp, at: Point): Promise<number[]> {
 
 export const near = (colour: number[], want: number[]): boolean =>
   colour.length === 3 && want.every((value, i) => Math.abs(colour[i] - value) <= COLOUR_TOLERANCE);
+
+export function nearShadeOf(colour: number[], want: number[]): boolean {
+  if (colour.length !== 3) return false;
+  const level = colour[1] / want[1];
+  if (level < MIN_SHADE || level > MAX_SHADE) return false;
+  return want.every((value, i) => Math.abs(colour[i] - value * level) <= COLOUR_TOLERANCE);
+}
 
 const SAND_LIT = [217, 186, 124];
 const GLINT_LIT = [223, 128, 32];

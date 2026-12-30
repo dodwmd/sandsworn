@@ -1,6 +1,6 @@
 import type { Cdp } from "./cdp.ts";
 import { waitTicks } from "./commandWire.ts";
-import { colourAt, minimapColourAt, near } from "./glintPixels.ts";
+import { colourAt, minimapColourAt, nearShadeOf } from "./glintPixels.ts";
 import { pause, resumeAtMiningSpeed } from "./glintHarvest.ts";
 import type { Point } from "./screenScan.ts";
 import { centrePixel, hover, MINIMAP_SAND_RGB, SAND_RGB } from "./tipProbe.ts";
@@ -39,7 +39,7 @@ async function sandTippedProbes(
 }
 
 async function anyDrawnAsSand(page: Cdp, points: readonly Point[]): Promise<boolean> {
-  for (const point of points) if (near(await colourAt(page, point), SAND_RGB)) return true;
+  for (const point of points) if (nearShadeOf(await colourAt(page, point), SAND_RGB)) return true;
   return false;
 }
 
@@ -55,7 +55,7 @@ async function read(page: Cdp, centre: Point, cell: Point): Promise<Reading> {
 const settled = (reading: Reading): boolean =>
   reading.tips.some((tip) => tip.endsWith(":Sand")) &&
   reading.sandColours &&
-  near(reading.minimap, MINIMAP_SAND_RGB);
+  nearShadeOf(reading.minimap, MINIMAP_SAND_RGB);
 
 function describeReading(cell: Point, reading: Reading): string {
   return `the mined-out tile ${JSON.stringify(cell)} did not settle as sand: tips [${reading.tips.join(" ")}], sand colour at a sand-tipped probe ${String(reading.sandColours)}, minimap ${JSON.stringify(reading.minimap)}`;
