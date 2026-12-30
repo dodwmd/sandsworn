@@ -1,11 +1,14 @@
 import { PAN_KEYS, ROTATE_KEYS } from "../render/cameraKeys";
 import {
+  BUILD_MENU_KEY,
   DISMISS_KEY,
   FAST_SPEED_KEY,
   HELP_KEYS,
   LAST_BUILT_KEY,
   NORMAL_SPEED_KEY,
   PAUSE_KEY,
+  PLACE_READY_KEY,
+  SLAB_KEY,
   STOP_KEY,
 } from "./bindings";
 
@@ -84,6 +87,10 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
         action: "Build a structure",
         keys: "Click it in the Structures list, click again when ready",
       },
+      { action: "Focus build list", keys: `${keyLabel(BUILD_MENU_KEY)} (again for next item)` },
+      { action: "Pick focused item", keys: "Enter or Space" },
+      { action: "Place ready structure", keys: keyLabel(PLACE_READY_KEY) },
+      { action: "Place concrete", keys: keyLabel(SLAB_KEY) },
       { action: "Place the structure", keys: "Left click a green ghost on the slab" },
       { action: "Cancel placing", keys: `Right click or ${keyLabel(DISMISS_KEY)}` },
     ],

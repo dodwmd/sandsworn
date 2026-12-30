@@ -4,7 +4,7 @@ import { loadGameData } from "../../src/data/loader";
 import { createHudNotice } from "../../src/game/hudNotice";
 import { MINING_HINT } from "../../src/game/miningNotice";
 import type { SnapshotMessage } from "../../src/game/protocol";
-import { NOTICE_TICKS } from "../../src/game/rejectNotice";
+import { NOTICE_TICKS } from "../../src/game/heldNotice";
 import { createUnitDefLookup } from "../../src/game/unitDefLookup";
 import { createDefLookup } from "../../src/sim/defs";
 import { snapshotOfRows } from "./support/snapshotFixtures";

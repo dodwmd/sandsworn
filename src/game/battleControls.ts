@@ -10,6 +10,7 @@ import type { ClickTarget } from "../ui/commands";
 import { CONTROL_GUIDE } from "../ui/controlGuide";
 import type { Dispose } from "../ui/dom";
 import { mountHelpOverlay } from "../ui/helpOverlay";
+import { helpIsOpen } from "../ui/helpState";
 import type { PlacementMode } from "../ui/placement";
 import type { SelectionStore } from "../ui/selectionStore";
 import {
@@ -82,10 +83,6 @@ function targetAt(deps: ControlsDeps, pixel: PixelPoint): ClickTarget | null {
   const cell = cellAtScreen(deps.game.scene, pixel, deps.level);
   if (!cell) return null;
   return (view && structureTargetAt(view, cell)) ?? groundTargetAt(deps.level, cell);
-}
-
-function helpIsOpen(root: HTMLElement): boolean {
-  return root.querySelector<HTMLElement>('[role="dialog"]')?.hidden === false;
 }
 
 function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispose: Dispose } {
