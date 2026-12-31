@@ -100,15 +100,16 @@ describe("Occupancy", () => {
     expect(stepOrigin(world, id)).toEqual({ x: 1, y: 1 });
   });
 
-  it("releases a tile only for the unit that holds it", () => {
+  it("frees a tile only when no step covers it any more", () => {
     const world = makeWorld();
     const id = spawnAt(world, fromInt(2), fromInt(2));
     const other = spawnAt(world, fromInt(5), fromInt(5));
     const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
-    occupancy.release(other, 2, 2);
-    expect(occupancy.isFreeFor(other, 2, 2)).toBe(false);
-    occupancy.release(id, 2, 2);
-    expect(occupancy.isFreeFor(other, 2, 2)).toBe(true);
+    occupancy.enter(other, 2, 2);
+    occupancy.leave(2, 2);
+    expect(occupancy.isFreeFor(id, 2, 2)).toBe(false);
+    occupancy.leave(2, 2);
+    expect(occupancy.isFreeFor(id, 2, 2)).toBe(true);
   });
 
   it("ignores claims and releases outside the grid", () => {
@@ -118,7 +119,8 @@ describe("Occupancy", () => {
     const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
     occupancy.claim(id, -1, 0);
     occupancy.claim(id, 6, 0);
-    occupancy.release(id, 0, 6);
+    occupancy.leave(0, 6);
+    occupancy.enter(id, 0, 6);
     expect(occupancy.isFreeFor(id, 0, 0)).toBe(true);
     expect(occupancy.isFreeFor(other, 0, 1)).toBe(true);
   });

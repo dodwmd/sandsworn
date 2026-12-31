@@ -20,6 +20,7 @@ export function stepOrigin(world: World, id: number): Point {
 
 export class Occupancy {
   private readonly owners: Int32Array;
+  private readonly covers: Uint8Array;
   private readonly grid: World["grid"];
 
   private constructor(
@@ -29,11 +30,16 @@ export class Occupancy {
   ) {
     this.grid = world.grid;
     this.owners = new Int32Array(this.grid.width * this.grid.height).fill(FREE);
+    this.covers = new Uint8Array(this.owners.length);
   }
 
   static from(world: World, footprints: readonly Footprint[], isFlier: FlierLookup): Occupancy {
     const occupancy = new Occupancy(world, footprints, isFlier);
-    for (const id of world.store.alive()) occupancy.claimBody(world, id);
+    const bodies = [...world.store.alive()].filter((id) => isGroundBody(world.store, isFlier, id));
+    const walkers = bodies.filter((id) => occupancy.isWalking(id));
+    for (const id of walkers) occupancy.enterTile(id, stepOrigin(world, id));
+    for (const id of walkers) occupancy.enterTile(id, world.paths.next(id));
+    for (const id of bodies) if (!occupancy.isWalking(id)) occupancy.claimStanding(id);
     return occupancy;
   }
 
@@ -41,10 +47,19 @@ export class Occupancy {
     if (this.grid.inBounds(x, y)) this.owners[this.grid.idx(x, y)] = id;
   }
 
-  release(id: number, x: number, y: number): void {
-    if (this.grid.inBounds(x, y) && this.owners[this.grid.idx(x, y)] === id) {
-      this.owners[this.grid.idx(x, y)] = FREE;
-    }
+  /** A unit's step now covers this tile, besides owning it. */
+  enter(id: number, x: number, y: number): void {
+    if (!this.grid.inBounds(x, y)) return;
+    this.claim(id, x, y);
+    this.covers[this.grid.idx(x, y)]++;
+  }
+
+  /** A tile is freed only when no live body's step still covers it. */
+  leave(x: number, y: number): void {
+    if (!this.grid.inBounds(x, y)) return;
+    const index = this.grid.idx(x, y);
+    if (this.covers[index] > 0) this.covers[index]--;
+    if (this.covers[index] === 0) this.owners[index] = FREE;
   }
 
   isFreeFor(id: number, x: number, y: number): boolean {
@@ -84,21 +99,19 @@ export class Occupancy {
     return stepping[owner] === Stepping.Idle && !isMovingOrder(order[owner]);
   }
 
-  private claimBody(world: World, id: number): void {
-    const { store, paths } = world;
-    if (!isGroundBody(store, this.isFlier, id)) return;
-    if (store.kind[id] === EntityKind.structure) {
-      this.claimFootprint(id);
-      return;
-    }
-    if (store.stepping[id] === Stepping.Idle) {
-      this.claim(id, toInt(store.x[id]), toInt(store.y[id]));
-      return;
-    }
-    const origin = stepOrigin(world, id);
-    const target = paths.next(id);
-    this.claim(id, origin.x, origin.y);
-    this.claim(id, target.x, target.y);
+  private isWalking(id: number): boolean {
+    const { store } = this.world;
+    return store.kind[id] !== EntityKind.structure && store.stepping[id] !== Stepping.Idle;
+  }
+
+  private enterTile(id: number, tile: { x: number; y: number }): void {
+    this.enter(id, tile.x, tile.y);
+  }
+
+  private claimStanding(id: number): void {
+    const { store } = this.world;
+    if (store.kind[id] === EntityKind.structure) this.claimFootprint(id);
+    else this.enter(id, toInt(store.x[id]), toInt(store.y[id]));
   }
 
   private claimFootprint(id: number): void {

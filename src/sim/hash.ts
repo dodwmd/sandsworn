@@ -76,7 +76,17 @@ function mixPaths(hash: Fnv1a, paths: PathStore, highWater: number): void {
     hash.int(id);
     hash.int(tiles.length);
     mixColumn(hash, tiles, tiles.length);
+    mixShoveState(hash, paths, id);
   }
+}
+
+function mixShoveState(hash: Fnv1a, paths: PathStore, id: number): void {
+  const friendTiles = paths.friendTilesOf(id);
+  const partner = paths.partnerOf(id);
+  if (friendTiles.length === 0 && partner < 0) return;
+  hash.int(friendTiles.length);
+  for (const tile of friendTiles) hash.int(tile);
+  hash.int(partner);
 }
 
 function mixQueueItem(hash: Fnv1a, item: QueueItem): void {

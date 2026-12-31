@@ -1,5 +1,6 @@
 import { Occupancy, stepOrigin } from "./avoidance";
 import { BlockPolicy, Verdict } from "./blocking";
+import { Crossing } from "./crossing";
 import { ONE, fmul, fromInt, fsqrt, toInt } from "./fixed";
 import type { FlierLookup } from "./fliers";
 import type { Footprint } from "./footprints";
@@ -8,17 +9,18 @@ import { findNearestFree } from "./nearestFree";
 import { findPath, type PathResult, type Point } from "./pathfinding";
 import { Order, Stepping, isMovingOrder } from "./orderState";
 import { applyOrder } from "./orders";
-import { sendFriendTo } from "./shove";
 import type { Sim } from "./tick";
 import type { World } from "./world";
 
 const SQRT_TWO = fsqrt(fromInt(2));
 const SQRT_HALF = fsqrt(ONE >> 1);
 export const PLANS_PER_TICK = 8;
+const NO_FRIEND = -1;
 
 class Mover {
   private plansLeft = PLANS_PER_TICK;
   private readonly policy: BlockPolicy;
+  private readonly crossing: Crossing;
 
   constructor(
     private readonly world: World,
@@ -27,6 +29,7 @@ class Mover {
     private readonly isFlier: FlierLookup,
   ) {
     this.policy = new BlockPolicy(world, occupancy);
+    this.crossing = new Crossing(world, occupancy);
   }
 
   update(id: number): void {
@@ -118,34 +121,35 @@ class Mover {
     return this.occupancy.isIdleFriend(id, other) && this.speedOf(other) > 0;
   }
 
-  private shoveFriendOn(id: number, next: Point): boolean {
+  private friendOn(id: number, next: Point): number {
     const friend = this.occupancy.ownerAt(next.x, next.y);
     const planned = this.world.paths.isPlannedThroughFriend(id, next);
-    if (!planned || !this.canShove(id, friend)) return false;
-    sendFriendTo(this.world, friend, this.tileOf(id));
-    return true;
+    return planned && this.canShove(id, friend) ? friend : NO_FRIEND;
   }
 
   private beginStep(id: number): boolean {
     const { store, paths } = this.world;
     const next = paths.next(id);
-    const obstacle = this.shoveFriendOn(id, next) ? null : this.obstacleOnStep(id, next);
+    const friend = this.friendOn(id, next);
+    const obstacle = this.obstacleOnStep(id, next, friend !== NO_FRIEND);
     if (obstacle) return this.onBlocked(id, obstacle);
-    this.occupancy.claim(id, next.x, next.y);
+    if (friend !== NO_FRIEND) this.crossing.begin(id, friend, this.tileOf(id));
+    this.occupancy.enter(id, next.x, next.y);
     store.stepping[id] = Stepping.Moving;
     store.blockedTicks[id] = 0;
     return true;
   }
 
-  private obstacleOnStep(id: number, next: Point): Point | null {
-    if (!this.occupancy.isFreeFor(id, next.x, next.y)) return next;
+  private obstacleOnStep(id: number, next: Point, crossing: boolean): Point | null {
+    if (!crossing && !this.occupancy.isFreeFor(id, next.x, next.y)) return next;
     const from = this.tileOf(id);
     const parked = this.occupancy.parkedBlockers(id);
     const sides = [
       { x: next.x, y: from.y },
       { x: from.x, y: next.y },
     ];
-    return sides.find(({ x, y }) => parked(x, y)) ?? null;
+    const isSide = ({ x, y }: Point): boolean => (x !== next.x || y !== next.y) && parked(x, y);
+    return sides.find(isSide) ?? null;
   }
 
   private onBlocked(id: number, obstacle: Point): boolean {
@@ -174,7 +178,8 @@ class Mover {
     const origin = stepOrigin(this.world, id);
     store.x[id] = fromInt(target.x);
     store.y[id] = fromInt(target.y);
-    this.occupancy.release(id, origin.x, origin.y);
+    this.crossing.settle(id, origin, target);
+    this.occupancy.leave(origin.x, origin.y);
     paths.advance(id);
     if (store.stepping[id] === Stepping.ThenReplan) paths.clear(id);
     store.stepping[id] = Stepping.Idle;
