@@ -2,7 +2,7 @@
 """Write <id>-anim.json (walk and fire clips) next to the committed infantry GLBs.
 
 nix-shell -p python3Packages.numpy --run "python3 assets/src/meridian/figure_clip_write.py public/models/meridian/units"
-The hip bob is derived from the wear 100 leg vertices of the GLB so that the lowest foot touches z 0 in every frame.
+The layout is what `pnpm exec prettier --check` accepts. The hip bob is derived from the wear 100 leg vertices of the GLB so that the lowest foot touches z 0 in every frame.
 """
 
 import json
@@ -39,13 +39,16 @@ def leg_points(path, model):
 
 
 def compact(value, depth=0):
-    """JSON with objects on separate lines and number lists on one line."""
-    pad = " " * (depth + 1)
+    """JSON laid out as Prettier prints it: objects and lists of lists broken over lines, number lists on one line."""
+    pad, outer = "  " * (depth + 1), "  " * depth
     if isinstance(value, dict) and not value:
         return "{}"
     if isinstance(value, dict):
         rows = [f"{pad}{json.dumps(key)}: {compact(item, depth + 1)}" for key, item in sorted(value.items())]
-        return "{\n" + ",\n".join(rows) + "\n" + " " * depth + "}"
+        return "{\n" + ",\n".join(rows) + "\n" + outer + "}"
+    if value and isinstance(value, list) and all(isinstance(item, list) for item in value):
+        rows = [pad + compact(item, depth + 1) for item in value]
+        return "[\n" + ",\n".join(rows) + "\n" + outer + "]"
     return json.dumps(value, separators=(", ", ": "))
 
 
