@@ -308,6 +308,14 @@ describe("placeLabel keeping the previous spot", () => {
     expect(kept).not.toEqual(previous);
   });
 
+  it("shows a label whose bottom edge is the row of the cursor", () => {
+    const shelf: PlayArea = { width: 1000, height: 600, visible: (_x, y) => y < 40 };
+    expect(placeLabel({ sx: 500, sy: SHORT.h }, SHORT, shelf, undefined)).toEqual({
+      left: 500,
+      top: 0,
+    });
+  });
+
   it("does not need a previous spot", () => {
     expect(placeLabel({ sx: 500, sy: 140 }, SHORT, strip, undefined)).not.toEqual(previous);
   });
