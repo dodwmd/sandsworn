@@ -6,7 +6,6 @@ ORM). Vertex colour: R = TEAM mask, G = wear, B = 0. Heavy-vehicle class, +Y for
 
 Parameters (globals before exec, or environment):
   WEAR  SANDSWORN_WEAR  100 / 60 / 25 / 0 (0 = wreck)
-  SEAT  SANDSWORN_SEAT  player | enemy  preview tint of the TEAM zone (never in the exported material)
 Run standalone with `blender -b --python medium_tank.py`, or via assets/tools/run.sh.
 """
 
@@ -21,13 +20,11 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import harvester_uv as uvstore
 import medium_tank_geo as geo
+from harvester_geo import hsh
 
 WEAR = int(globals().get("WEAR", os.environ.get("SANDSWORN_WEAR", "100")))
-SEAT = str(globals().get("SEAT", os.environ.get("SANDSWORN_SEAT", "player")))
 PREFIX = "medium_tank"
 MAPS = os.path.join(HERE, "medium_tank_maps")
-TEX = 512
-EXPORTING = any("export_glb" in a for a in sys.argv)
 
 
 def purge(prefix=PREFIX):
@@ -63,7 +60,7 @@ def paint_vertex_colour(mesh, wear):
         r = 1.0 if team[poly.index].value > 0.5 else 0.0
         for li in poly.loop_indices:
             co = mesh.vertices[mesh.loops[li].vertex_index].co
-            noise = geo.hsh(round(co.x, 2), round(co.y, 2), round(co.z, 2))
+            noise = hsh(round(co.x, 2), round(co.y, 2), round(co.z, 2))
             base = (1.0 - wear / 100.0) * 0.55 + 0.30 + 0.25 * noise - 0.12 * co.z
             g = max(0.0, min(1.0, base - (0.10 if r else 0.0)))
             data.append((r, g, 0.0, 1.0))

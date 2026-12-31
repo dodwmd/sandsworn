@@ -1,7 +1,7 @@
 """Cycles preview renders of the medium tank (CPU, denoised, warm low sun, sand ground, seat tint via TEAM mask).
 
 blender -b --factory-startup --python medium_tank_render.py -- <outdir> [samples] [only=name,name]
-Outputs: hero_3q, contact_sheet, rts*, rts_far*, wear_sheet, glint_stages, hp_reference in <outdir>.
+Outputs: hero_3q, contact_sheet, rts*, rts_far*, wear_sheet, hp_reference in <outdir>.
 The seat tint exists only in this preview material; the exported GLB keeps the neutral grey TEAM zone.
 """
 
@@ -26,6 +26,7 @@ import medium_tank_geo as geo
 import medium_tank_paint as paint
 
 SEAT = "3F9BFF"
+FLASH_DEPTH = 0.34
 MAPS = os.path.join(HERE, "medium_tank_maps")
 RTS_ELEV = math.radians(30)
 RTS_FOV = 0.8
@@ -270,13 +271,13 @@ def set_pose(objs, fired):
     bpy.context.view_layer.update()
     muzzle = bpy.data.objects["anchor_muzzle"].matrix_world.translation.copy()
     bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.05, radius2=0.004, depth=0.34)
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.05, radius2=0.004, depth=FLASH_DEPTH)
     mesh = bpy.data.meshes.new("medium_tank_flash")
     bm.to_mesh(mesh)
     bm.free()
     flash = bpy.data.objects.new("medium_tank_flash", mesh)
     flash.rotation_euler = (math.radians(-90), 0, 0)
-    flash.location = muzzle + Vector((0, 0.2, 0))
+    flash.location = muzzle + Vector((0, FLASH_DEPTH / 2, 0))
     mat = bpy.data.materials.new("medium_tank_flash_mat")
     mat.use_nodes = True
     nodes = mat.node_tree.nodes

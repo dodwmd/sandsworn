@@ -3,7 +3,7 @@
 `build(hp, wear)` returns named Parts (bmesh in world space, +Y forward, z up, tiles) and effect anchors.
 `hp=True` adds bevels, panel gaps, bolts, road wheels, grille slots and thin limewash decals on top of the
 SAME large forms. Face layers: region (palette id), team (TEAM mask), part (index).
-Hull is 1.3 long (y -0.65..0.65), the gun adds 0.5 (muzzle at y 1.15). Wear 100/60/25/0 (0 = wreck).
+Hull is 1.3 long (y -0.65..0.65), the gun adds 0.5 (muzzle brake tip at y 1.15). Wear 100/60/25/0 (0 = wreck).
 """
 
 import math
@@ -11,11 +11,11 @@ import os
 import sys
 
 import bmesh
-from mathutils import Matrix, Vector
+from mathutils import Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harvester_geo import (  # noqa: E402
-    CHALK, FACES, GAUGE, GLASS, IRON, LIME, ORE, OXIDE, RUBBER, SCORCH, SLAB, SLAG, STEEL, TEAM, V, Part, box_pts, hsh, lerp, rect_pts, tri_count,
+    CHALK, GLASS, IRON, LIME, OXIDE, RUBBER, SLAG, STEEL, V, Part, box_pts, rect_pts,
 )
 
 C_TURRET = V(0.0, 0.04, 0.44)
@@ -26,6 +26,9 @@ TRACK_OUT = [(-0.55, 0.0), (0.50, 0.0), (0.62, 0.10), (0.645, 0.19), (0.57, 0.31
 
 HULL = rect_pts((-0.40, 0.40, -0.62, 0.64), 0.12, (-0.33, 0.33, -0.42, 0.34), 0.44)
 ROOF_Z = 0.60
+BARREL_RINGS = ((0.18, 0.050), (0.30, 0.050), (0.31, 0.040), (0.70, 0.036), (0.72, 0.047), (0.84, 0.047), (0.85, 0.034), (1.00, 0.032))
+BRAKE_RINGS = ((1.01, 0.052), (1.15, 0.052))
+GUN_PITCH = {100: 0, 60: 0, 25: -3.5, 0: -7}
 SWING = {(60, 1, 3): 7, (25, 1, 3): 15, (25, 1, 2): 9, (0, 1, 3): 24}
 
 
@@ -83,9 +86,9 @@ def lathe_y(P, rings, cx, cz, steps, region_of, rot=0.0):
     return fs
 
 
-def road_wheel(P, side, y, hp_detail=True, segs=24):
+def road_wheel(P, side, y, segs=24):
     """Wheel on the track outer face (x 0.435..0.475 times side)."""
-    cx, cz, r = side * 0.455, 0.115, 0.105
+    cz, r = 0.115, 0.105
     x_in, x_out = side * 0.432, side * 0.478
     bm = P.bm
     prof = [(x_in, 0.0), (x_in, r * 0.96), (side * 0.445, r), (side * 0.463, r), (x_out, r * 0.92), (x_out, 0.62 * r), (side * 0.484, 0.58 * r), (side * 0.484, 0.0)]
@@ -172,7 +175,7 @@ def hull_part(hp, wear):
         if hp:
             for y in (-0.46, -0.36, -0.26):
                 P.cyl(V(s * 0.432, y - 0.007, 0.418), V(s * 0.432, y + 0.007, 0.418), 0.0545, segs=16, region=IRON)
-    shelf = slab_xy(P, shelf_points(wear), 0.31, 0.365, IRON, IRON, 0.02)
+    slab_xy(P, shelf_points(wear), 0.31, 0.365, IRON, IRON, 0.02)
     for s in (-1, 1):
         xs = (0.31, 0.50) if s > 0 else (-0.50, -0.31)
         if not ((wear <= 25 and s > 0) or (wear == 0 and s < 0)):
@@ -192,9 +195,8 @@ def hull_part(hp, wear):
         for k, c in cells.items():
             if k != (1, 1):
                 P.bolt_ring(c, 0.07, 0.008)
-        decals(P, wear)
+        decals(P)
     return P
-
 
 
 def chevron_quads(face, u0, u1, v_top, drop, w):
@@ -205,7 +207,7 @@ def chevron_quads(face, u0, u1, v_top, drop, w):
     return left, right
 
 
-def decals(P, wear):
+def decals(P):
     hints = {"F": V(0, 1, 0.5), "K": V(0, -1, 0.5)}
     for face, specs in (("F", ((0.14, 0.50, 0.88), (0.50, 0.86, 0.88), (0.14, 0.50, 0.62), (0.50, 0.86, 0.62))), ("K", ((0.18, 0.50, 0.88), (0.50, 0.82, 0.88)))):
         for u0, u1, vt in specs:
@@ -224,7 +226,6 @@ def glacis_plate(hp, wear):
             P.plate([p + n * 0.026 for p in q], 0.003, LIME, V(0, 1, 0.5), ch=0.0)
     n = (hull_pt("F", 1, 0.5) - hull_pt("F", 0, 0.5)).cross(hull_pt("F", 0.5, 1) - hull_pt("F", 0.5, 0)).normalized()
     n = n if n.y > 0 else -n
-    t = (hull_pt("F", 0.5, 1) - hull_pt("F", 0.5, 0)).normalized()
     if wear == 60:
         P.rotate_axis(V(1, 0, 0), 5, hull_pt("F", 0.5, 0.0))
         P.shift(n * 0.006)
@@ -267,27 +268,37 @@ def missing_skirts(wear, side):
     return set()
 
 
+def absorb(target, source):
+    """Copy every face of `source` into `target` in face order, keeping the face layers."""
+    source.bm.verts.index_update()
+    copies = [target.bm.verts.new(v.co) for v in source.bm.verts]
+    for f in source.bm.faces:
+        corners = [copies[v.index] for v in f.verts]
+        nf = target.bm.faces.new(corners)
+        nf[target.reg], nf[target.team] = f[source.reg], f[source.team]
+
+
+def skirt_segment(hp, side, wear, k):
+    y0, y1 = SKIRT_SEGS[k]
+    seg = Part("skirt_segment", hp)
+    xa, xb = (0.47, 0.50) if side > 0 else (-0.50, -0.47)
+    xc, xd = (0.46, 0.485) if side > 0 else (-0.485, -0.46)
+    pts = rect_pts((xa, xb, y0, y1), 0.13, (xc, xd, y0, y1), 0.31)
+    roles = {"B": IRON, "T": IRON, "K": IRON if hp else SLAG, "F": IRON if hp else SLAG, "L": SLAG, "R": SLAG}
+    seg.hexa(pts, SLAG, roles=roles, ch=0.012, panel=0.0, bolts=0.08, flat_bottom=False)
+    swing = SWING.get((wear, 1 if side > 0 else 0, k))
+    if swing:
+        seg.rotate_axis(V(1, 0, 0), swing, V(0, y1, 0.31))
+    return seg
+
+
 def skirt_part(hp, side, wear):
     tag = "L" if side < 0 else "R"
     P = Part(f"skirt_{tag}", hp, (side * 0.485, 0.0, 0.31))
     gone = missing_skirts(wear, side)
-    for k, (y0, y1) in enumerate(SKIRT_SEGS):
-        if k in gone:
-            continue
-        xa, xb = (0.47, 0.50) if side > 0 else (-0.50, -0.47)
-        xc, xd = (0.46, 0.485) if side > 0 else (-0.485, -0.46)
-        pts = rect_pts((xa, xb, y0, y1), 0.13, (xc, xd, y0, y1), 0.31)
-        roles = {"B": IRON, "T": IRON, "K": SLAG, "F": SLAG, "L": SLAG, "R": SLAG}
-        if hp:
-            roles = {"B": IRON, "T": IRON, "K": IRON, "F": IRON, "L": SLAG, "R": SLAG}
-        before = {id(f) for f in P.bm.faces}
-        P.hexa(pts, SLAG, roles=roles, ch=0.012 if not hp else 0.012, panel=0.0, bolts=0.08, flat_bottom=False)
-        new = [f for f in P.bm.faces if id(f) not in before]
-        swing = SWING.get((wear, 1 if side > 0 else 0, k))
-        if swing:
-            ring = [f for f in new if f.is_valid]
-            verts = list(dict.fromkeys(v for f in ring for v in f.verts))
-            bmesh.ops.transform(P.bm, matrix=Matrix.Translation(V(0, y1, 0.31)) @ Matrix.Rotation(math.radians(swing), 4, "X") @ Matrix.Translation(V(0, -y1, -0.31)), verts=verts)
+    for k in range(len(SKIRT_SEGS)):
+        if k not in gone:
+            absorb(P, skirt_segment(hp, side, wear, k))
     return P
 
 
@@ -385,30 +396,20 @@ def hatch_part(hp, name, centre, size, wear):
 def barrel_part(hp, wear):
     P = Part("barrel", hp, C_GUN)
     steps = 24 if hp else 8
-    long = [(0.18, 0.050), (0.30, 0.050), (0.31, 0.040), (0.70, 0.036), (0.72, 0.047), (0.84, 0.047), (0.85, 0.034), (1.00, 0.032)]
-    brake = [(1.00, 0.032), (1.01, 0.052), (1.15, 0.052)]
-    if wear == 25:
-        brake = []
-        long = long[:-1] + [(1.00, 0.032)]
-    rings = long + brake[1:] if brake else long
+    rings = list(BARREL_RINGS)
+    has_brake = wear > 25
+    if has_brake:
+        rings += BRAKE_RINGS
 
-    def region(a, b, ra, rb):
-        if b > 1.005 and brake:
-            return IRON, False
-        return (STEEL if hp and ra < 0.04 and b > 0.31 and False else IRON), False
-
-    fs = lathe_y(P, rings, 0.0, C_GUN.z, steps, region, rot=math.pi / steps)
-    if hp and brake:
+    lathe_y(P, rings, 0.0, C_GUN.z, steps, lambda a, b, ra, rb: (IRON, False), rot=math.pi / steps)
+    if hp and has_brake:
         for k in range(4):
             y = 1.03 + k * 0.03
             for a in range(0, steps, 2):
                 ang = a * 2 * math.pi / steps + math.pi / steps
                 p = V(0.052 * math.cos(ang), y, C_GUN.z + 0.052 * math.sin(ang))
                 P.cyl(p, p + V(0.006 * math.cos(ang), 0, 0.006 * math.sin(ang)), 0.008, 0.006, 6, STEEL)
-    if wear == 25:
-        P.rotate_axis(V(1, 0, 0), -3.5, C_GUN)
-    if wear == 0:
-        P.rotate_axis(V(1, 0, 0), -7, C_GUN)
+    P.rotate_axis(V(1, 0, 0), GUN_PITCH[wear], C_GUN)
     return P
 
 
@@ -444,8 +445,8 @@ def build(hp, wear):
     parts += [p for p in turret if len(p.bm.faces)]
     for i, p in enumerate(parts):
         p.finish(i)
-    muzzle = V(0, 1.15 if wear < 25 else 1.0, C_GUN.z)
-    gun_end = Matrix.Translation(C_GUN) @ Matrix.Rotation(math.radians({100: 0, 60: 0, 25: -3.5, 0: -7}[wear]), 4, "X") @ Matrix.Translation(-C_GUN)
+    muzzle = V(0, BARREL_RINGS[-1][0] if wear <= 25 else BRAKE_RINGS[-1][0], C_GUN.z)
+    gun_end = Matrix.Translation(C_GUN) @ Matrix.Rotation(math.radians(GUN_PITCH[wear]), 4, "X") @ Matrix.Translation(-C_GUN)
     anchors = {"anchor_muzzle": matrix @ gun_end @ muzzle, "anchor_dust_L": V(-0.52, -0.55, 0.05), "anchor_dust_R": V(0.52, -0.55, 0.05),
                "anchor_exhaust_L": V(-0.21, -0.63, 0.29), "anchor_exhaust_R": V(0.21, -0.63, 0.29)}
     if wear == 25:

@@ -22,6 +22,7 @@ MAPS = os.path.join(HERE, "medium_tank_maps")
 
 import medium_tank_geo as geo
 import medium_tank_paint as paint
+from harvester_geo import tri_count
 
 ns = {"__file__": os.path.join(HERE, "medium_tank.py"), "WEAR": WEAR, "BUILD": False}
 exec(open(ns["__file__"]).read(), ns)
@@ -53,7 +54,7 @@ def hp_objects(material):
     for part in parts:
         mesh = bpy.data.meshes.new(f"hp_{part.name}")
         part.bm.to_mesh(mesh)
-        tris += geo.tri_count(part)
+        tris += tri_count(part)
         obj = bpy.data.objects.new(f"hp_{part.name}", mesh)
         mesh.materials.append(material)
         coll.objects.link(obj)
@@ -112,7 +113,7 @@ def main():
     material = paint.build_material(WEAR)
     hps = hp_objects(material)
     low, parts, _ = ns["joined_low"](WEAR)
-    print(f"LOWPOLY triangles={sum(geo.tri_count(p) for p in parts)}")
+    print(f"LOWPOLY triangles={sum(tri_count(p) for p in parts)}")
     nodes = material.node_tree.nodes
     rough_node, metal_node = nodes["bake_rough"], nodes["bake_metal"]
     rough_node.outputs[0].default_value = metal_node.outputs[0].default_value = 0.0
@@ -129,12 +130,9 @@ def main():
     metal_node.outputs[0].default_value = 1.0
     metal = bake(low, hps, "EMIT", new_image("m", "Non-Color"))
 
-    metal_node.outputs[0].default_value = 0.0
-    nodes["bake_mask"].outputs[0].default_value = 1.0
-    ore = np.clip(bake(low, hps, "EMIT", new_image("k", "Non-Color"))[..., 0], 0, 1)
     occ = np.clip(ao[..., 0], 0, 1)
     base = colour.copy()
-    base[..., :3] *= (1.0 - 0.45 * (1.0 - 0.75 * ore) * (1.0 - occ))[..., None]
+    base[..., :3] *= (1.0 - 0.45 * (1.0 - occ))[..., None]
     orm = np.stack([occ, np.clip(rough[..., 0], 0, 1), np.clip(metal[..., 0], 0, 1), np.ones_like(occ)], axis=-1)
     save(base, "base", "sRGB")
     save(normal, "normal", "Non-Color")
