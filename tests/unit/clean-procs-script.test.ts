@@ -1,5 +1,5 @@
-import { spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,17 +7,20 @@ import { afterAll, describe, expect, it } from "vitest";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = resolve(HERE, "../../scripts/clean-procs.sh");
-const FIXTURE = resolve(HERE, "fixtures/orphan.sh");
+const FIXTURE = resolve(HERE, "fixtures/fake-procs.sh");
 const dir = mkdtempSync(join(tmpdir(), "procs-"));
 const started: number[] = [];
-afterAll(() => {
-  for (const pid of started) {
-    try {
-      process.kill(pid, "SIGKILL");
-    } catch {
-      // already stopped
-    }
+
+const stop = (pid: number): void => {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    // already gone
   }
+};
+
+afterAll(() => {
+  started.forEach(stop);
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -30,46 +33,51 @@ const alive = (pid: number): boolean => {
   }
 };
 
-const startOrphan = (cwd: string, name: string): number => {
-  const pid = Number(spawnSync(FIXTURE, [cwd, name], { encoding: "utf8" }).stdout.trim());
-  started.push(pid);
-  return pid;
+const start = (scope: string, kind: string): number => {
+  const out = spawnSync(FIXTURE, [join(dir, "fakes"), scope, kind], { encoding: "utf8" });
+  const pids = out.stdout.trim().split("\n").map(Number);
+  started.push(...pids);
+  return pids[0] ?? 0;
 };
 
 const clean = (...args: string[]): SpawnSyncReturns<string> =>
   spawnSync(SCRIPT, args, { encoding: "utf8" });
 
 describe("scripts/clean-procs.sh", () => {
-  it("lists a vitest worker and a smoke browser whose launcher exited, without stopping them", () => {
+  it("lists only workers and browsers whose launcher is gone, without stopping them", () => {
     const scope = join(dir, "list");
-    const worker = startOrphan(scope, "node /x/vitest/dist/workers/forks.js");
-    const browser = startOrphan(scope, "chromium --headless=new --user-data-dir=/tmp/ssw-test");
+    const worker = start(scope, "worker-orphan");
+    const browser = start(scope, "browser-orphan");
     const result = clean(scope);
-    expect(result.stdout).toContain(`vitest-worker pid ${String(worker)},`);
-    expect(result.stdout).toContain(`smoke-browser pid ${String(browser)},`);
-    expect(result.stdout).toContain("clean-procs: 2 orphaned");
+    expect(result.stdout).toBe(
+      [
+        `vitest-worker pid ${String(worker)}, cwd ${scope}`,
+        `smoke-browser pid ${String(browser)}, cwd ${scope}`,
+        "clean-procs: 2 orphaned; run 'make clean-procs ARGS=--yes' to stop them",
+        "",
+      ].join("\n"),
+    );
     expect(alive(worker) && alive(browser)).toBe(true);
   });
 
-  it("ignores live workers, processes outside the directory and processes that only look similar", () => {
-    const scope = join(dir, "scoped");
-    startOrphan(join(dir, "elsewhere"), "node /x/vitest/dist/workers/forks.js");
-    startOrphan(scope, "chromium --type=renderer --user-data-dir=/tmp/ssw-test");
-    startOrphan(scope, "node vitest run");
-    const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], {
-      argv0: "node /x/vitest/dist/workers/forks.js",
-      cwd: scope,
-      stdio: "ignore",
-    });
-    started.push(child.pid ?? 0);
-    expect(clean(scope).stdout).toBe("clean-procs: no orphaned smoke browsers or vitest workers\n");
+  it("ignores live children, renderers, other directories and processes that only mention the paths", () => {
+    const scope = join(dir, "ignored");
+    start(join(dir, "elsewhere"), "worker-orphan");
+    const kinds = ["worker-live", "browser-live", "browser-renderer", "decoy-editor"];
+    const pids = [...kinds, "decoy-shell", "decoy-node-arg"].map((kind) => start(scope, kind));
+    expect(clean("--yes", scope).stdout).toBe(
+      "clean-procs: no orphaned smoke browsers or vitest workers\n",
+    );
+    expect(pids.every(alive)).toBe(true);
   });
 
-  it("stops the orphans in the directory with --yes", () => {
+  it("stops orphans with --yes, group leader or not, and removes the browser profile", () => {
     const scope = join(dir, "stop");
-    const worker = startOrphan(scope, "node /x/vitest/dist/workers/forks.js");
-    const result = clean("--yes", scope);
-    expect(result.stdout).toContain("clean-procs: stopped 1");
-    expect(alive(worker)).toBe(false);
+    const pids = ["worker-orphan", "browser-orphan", "browser-leader"].map((kind) =>
+      start(scope, kind),
+    );
+    expect(clean("--yes", scope).stdout).toContain("clean-procs: stopped 3\n");
+    expect(pids.some(alive)).toBe(false);
+    expect(existsSync(join(dir, "fakes/profiles/ssw-AbC123"))).toBe(false);
   });
 });

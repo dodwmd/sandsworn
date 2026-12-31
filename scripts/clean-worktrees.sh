@@ -2,9 +2,12 @@
 set -euo pipefail
 # Usage: clean-worktrees.sh [--yes]
 # Lists, and with --yes removes, worktrees under .claude/worktrees and local branches that hold
-# nothing new: their commit is on origin/main or on a pull request head, no origin branch other
-# than main still contains it, and the worktree is clean, unlocked, not in use and untouched for
-# an hour.
+# nothing new: their commit is on origin/main or on a pull request head (open, merged or closed),
+# no origin branch other than main still contains it, and the worktree is clean (gitignored files
+# do not count and are deleted with it), unlocked, not in use, and neither its HEAD, its index nor
+# any file outside node_modules changed in the last hour.
+# Both modes first run `git fetch --prune origin` and mirror every refs/pull/*/head into
+# refs/sandsworn/pull/*; only --yes removes worktrees or branches.
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 root="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 remove=0
@@ -33,14 +36,20 @@ in_use() {
   return 1
 }
 
+recent() {
+  local dir="$1" log index
+  log="$(git -C "$dir" rev-parse --path-format=absolute --git-path logs/HEAD)"
+  index="$(git -C "$dir" rev-parse --path-format=absolute --git-path index)"
+  [[ -n "$(find "$log" "$index" "$dir" -path "$dir/node_modules" -prune -o -mmin -60 -print -quit 2>/dev/null)" ]]
+}
+
 worktree_blocker() {
-  local dir="$1" sha="$2" locked="$3" log
+  local dir="$1" sha="$2" locked="$3"
   [[ -d "$dir" ]] || { echo "directory is gone; git worktree prune drops it"; return; }
   [[ -z "$locked" ]] || { echo "locked"; return; }
   in_use "$dir" && { echo "a process is running in it"; return; }
-  [[ -z "$(git -C "$dir" status --porcelain 2>/dev/null)" ]] || { echo "uncommitted changes"; return; }
-  log="$(git -C "$dir" rev-parse --path-format=absolute --git-path logs/HEAD)"
-  [[ -z "$(find "$log" -mmin -60 2>/dev/null)" ]] || { echo "used in the last hour"; return; }
+  [[ -z "$(git --no-optional-locks -C "$dir" status --porcelain 2>/dev/null)" ]] || { echo "uncommitted changes"; return; }
+  recent "$dir" && { echo "used in the last hour"; return; }
   published "$sha" || true
 }
 

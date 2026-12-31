@@ -51,14 +51,50 @@ describe("scripts/slot.sh", () => {
     await started(log);
     const second = spawn(SCRIPT, ["t-wait", "1", "bash", "-c", `echo b >> ${log}`], { env: env() });
     const waitNote = await new Promise<string>((done) => {
+      let text = "";
       second.stderr.on("data", (chunk: Buffer) => {
-        done(chunk.toString());
+        text += chunk.toString();
+        if (/since .*\n$/.test(text)) done(text);
       });
     });
     writeFileSync(release, "");
     await Promise.all([finished(first), finished(second)]);
-    expect(waitNote).toBe("t-wait: all 1 slots are busy with runs from other worktrees; waiting\n");
+    expect(waitNote).toMatch(
+      new RegExp(
+        `^t-wait: all 1 slots are busy; waiting up to 3600 s \\(SANDSWORN_SLOT_WAIT_S\\)\\. Holders:\\npid ${String(first.pid)} in ${process.cwd()} since \\d\\d:\\d\\d:\\d\\d\\n$`,
+      ),
+    );
     expect(readFileSync(log, "utf8")).toBe("a-start\na-end\nb\n");
+  });
+
+  it("rejects a slot count below 1", () => {
+    const result = runSlot(["t-zero", "0", "echo", "ran"]);
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      "t-zero: the slot count must be a whole number of at least 1, got '0'\n",
+    );
+  });
+
+  it("gives up with exit 75 after SANDSWORN_SLOT_WAIT_S", async () => {
+    const ready = join(dir, "bounded-ready");
+    const hold = `touch ${ready}; sleep 30`;
+    const holder = spawn(SCRIPT, ["t-bound", "1", "bash", "-c", hold], {
+      env: env(),
+      detached: true,
+    });
+    await started(ready);
+    const result = spawnSync(SCRIPT, ["t-bound", "1", "echo", "ran"], {
+      env: { ...env(), SANDSWORN_SLOT_WAIT_S: "0" },
+      encoding: "utf8",
+    });
+    process.kill(-(holder.pid ?? 0));
+    await finished(holder);
+    expect(result.status).toBe(75);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      "t-bound: no slot came free in 0 s (SANDSWORN_SLOT_WAIT_S); giving up\n",
+    );
   });
 
   it("does not let a process the command leaves behind hold the slot", () => {

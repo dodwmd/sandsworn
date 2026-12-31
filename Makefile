@@ -8,6 +8,9 @@ TARGETS := setup run preview build smoke test bench coverage typecheck lint form
 help:
 	@echo "Targets: $(TARGETS)"
 	@echo "Example: make test build run"
+	@echo "make clean-procs [ARGS=\"--yes [dir]\"]: list, or stop, orphaned smoke browsers and vitest workers"
+	@echo "make clean-worktrees [ARGS=--yes]: list, or remove, worktrees and branches already on GitHub"
+	@echo "Full test, coverage and smoke runs queue for machine-wide slots: SANDSWORN_VITEST_SLOTS (2), SANDSWORN_SMOKE_SLOTS (1), SANDSWORN_SLOT_WAIT_S (3600)"
 
 $(TARGETS):
 	@./scripts/$@.sh $(ARGS)
