@@ -196,6 +196,7 @@ export async function glintTipProblems(page: Cdp): Promise<string[]> {
     playerStart: Point;
   };
   await recordWire(page);
+  await sendControl(page, { type: "control", action: "resume" });
   if (!(await recordLastSnapshot(page)))
     return ["no snapshot reached the page to base the glint step on"];
   await sendControl(page, { type: "control", action: "pause" });
