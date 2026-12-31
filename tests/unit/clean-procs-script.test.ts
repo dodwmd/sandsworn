@@ -52,7 +52,7 @@ const start = async (cwd: string, kind: string): Promise<number> => {
     out += chunk.toString();
   });
   await new Promise((done) => fixture.on("close", done));
-  const [pid = 0, ...helpers] = out.trim().split("\n").map(Number);
+  const [pid = 0, ...helpers] = out.split("\n").filter(Boolean).map(Number);
   started.push(pid, ...helpers);
   return pid;
 };
@@ -88,9 +88,8 @@ describe("scripts/clean-procs.sh", () => {
     ["a live agent session and a renderer", "worker-agent-session", "browser-renderer"],
     ["processes that only look similar", "decoy-editor", "decoy-node-arg"],
   ])("keeps %s", async (_, first, second) => {
-    const cwd = join(trees, first);
-    const pids = await startAll(cwd, [first, second]);
-    expect(clean("--yes", cwd).stdout).toBe(NOTHING);
+    const pids = await Promise.all([first, second].map((kind) => start(join(trees, kind), kind)));
+    expect(clean("--yes", trees).stdout).toBe(NOTHING);
     expect(pids.every(alive)).toBe(true);
   });
 
