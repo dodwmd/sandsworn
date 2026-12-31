@@ -19,6 +19,18 @@ const dir = mkdtempSync(join(tmpdir(), "dist-"));
 const repo = join(dir, "repo");
 const log = join(dir, "log");
 const MAX_TMPDIR = 51;
+const HASH_INPUTS = [
+  "src/main.ts",
+  "src/nested/deep.ts",
+  "public/logo.svg",
+  "public/nested/icon.png",
+  "index.html",
+  "vite.config.ts",
+  "pnpm-lock.yaml",
+  "tests/workerHeap.ts",
+  "tsconfig.json",
+  "package.json",
+];
 
 const writeExecutable = (path: string, body: string): void => {
   writeFileSync(path, `#!/usr/bin/env bash\n${body}\n`);
@@ -72,7 +84,10 @@ beforeEach(() => {
   mkdirSync(join(repo, "scripts"), { recursive: true });
   mkdirSync(join(repo, "src"), { recursive: true });
   writeFileSync(join(repo, "src/main.ts"), "one");
-  writeFileSync(join(repo, "index.html"), "page");
+  for (const path of HASH_INPUTS) {
+    mkdirSync(dirname(join(repo, path)), { recursive: true });
+    writeFileSync(join(repo, path), "original");
+  }
   for (const name of ["smoke.sh", "source-hash.sh", "bundle.sh", "build.sh", "ci.sh"]) {
     copyScript(name);
   }
@@ -92,13 +107,41 @@ afterAll(() => {
 });
 
 describe("source hash", () => {
-  it("changes when a build input changes and ignores other files", () => {
+  it("is a sha256 and ignores unrelated files", () => {
     const before = hashOf();
     expect(before).toMatch(/^[0-9a-f]{64}$/);
     writeFileSync(join(repo, "README.md"), "unrelated");
     expect(hashOf()).toBe(before);
-    writeFileSync(join(repo, "src/main.ts"), "two");
+  });
+
+  it.each(HASH_INPUTS)("changes when %s changes", (path) => {
+    const before = hashOf();
+    writeFileSync(join(repo, path), "changed");
     expect(hashOf()).not.toBe(before);
+  });
+
+  it("changes when a file is added under src", () => {
+    const before = hashOf();
+    writeFileSync(join(repo, "src/added.ts"), "new");
+    expect(hashOf()).not.toBe(before);
+  });
+
+  it("does not depend on the order find lists files in", () => {
+    const before = hashOf();
+    const reversed = join(dir, "reversed");
+    mkdirSync(reversed, { recursive: true });
+    writeExecutable(join(reversed, "find"), 'PATH="${PATH#*:}" find "$@" | LC_ALL=C sort -z -r');
+    const result = run("source-hash.sh", {
+      PATH: `${reversed}:${join(dir, "bin")}:${process.env.PATH ?? ""}`,
+    });
+    expect(result.stdout).toBe(before);
+  });
+
+  it("does not depend on the locale", () => {
+    writeFileSync(join(repo, "src/B.ts"), "upper");
+    writeFileSync(join(repo, "src/a.ts"), "lower");
+    const before = hashOf();
+    expect(run("source-hash.sh", { LC_ALL: "en_US.UTF-8" }).stdout).toBe(before);
   });
 });
 
@@ -107,6 +150,21 @@ describe("bundle and build", () => {
     expect(run("bundle.sh").status).toBe(0);
     expect(logged()).toEqual(["pnpm exec vite build"]);
     expect(readFileSync(join(repo, "dist.source-hash"), "utf8").trim()).toBe(hashOf());
+  });
+
+  it("leaves no stamp when the build fails, and the next smoke rebuilds", () => {
+    expect(run("bundle.sh").status).toBe(0);
+    writeExecutable(
+      join(dir, "bin/pnpm"),
+      `echo "pnpm $*" >>${log}\nmkdir -p dist; : >dist/index.html\nexit 1`,
+    );
+    expect(run("bundle.sh").status).not.toBe(0);
+    expect(existsSync(join(repo, "dist.source-hash"))).toBe(false);
+    rmSync(log, { force: true });
+    expect(run("smoke.sh", { CI: "true" }).status).toBe(1);
+    expect(logged()).toEqual([]);
+    expect(run("smoke.sh").status).not.toBe(0);
+    expect(logged()[0]).toBe("typecheck");
   });
 
   it("build typechecks once, then bundles", () => {
@@ -134,6 +192,21 @@ describe("smoke", () => {
     expect(logged()).toContain("pnpm exec vite build");
   });
 
+  it("rebuilds locally when the stamp matches but dist/index.html is missing", () => {
+    buildDist(hashOf());
+    rmSync(join(repo, "dist/index.html"));
+    expect(run("smoke.sh").status).toBe(0);
+    expect(logged()).toContain("pnpm exec vite build");
+    expect(run("smoke.sh", { CI: "true" }).status).toBe(0);
+  });
+
+  it("fails in CI when the stamp matches but dist/index.html is missing", () => {
+    buildDist(hashOf());
+    rmSync(join(repo, "dist/index.html"));
+    expect(run("smoke.sh", { CI: "true" }).status).toBe(1);
+    expect(logged()).toEqual([]);
+  });
+
   it("fails in CI when dist is absent, without building", () => {
     const result = run("smoke.sh", { CI: "true" });
     expect(result.status).not.toBe(0);
@@ -153,9 +226,9 @@ describe("smoke", () => {
   });
 
   it("refuses a TMPDIR longer than 51 characters before doing anything", () => {
-    buildDist(hashOf());
+    buildDist("old");
     const result = run("smoke.sh", { TMPDIR: "/".padEnd(MAX_TMPDIR + 1, "t") });
-    expect(result.status).not.toBe(0);
+    expect(result.status).toBe(2);
     expect(result.stderr).toMatch(/TMPDIR.*at most 51/);
     expect(logged()).toEqual([]);
   });
