@@ -247,8 +247,10 @@ describe("Occupancy", () => {
     occupancy.leave(bodies[2], 2, 1);
     expect(occupancy.holdCount(2, 1)).toBe(6);
     expect(occupancy.ownerAt(2, 1)).toBe(bodies[6]);
-    occupancy.leave(bodies[6], 2, 1);
     occupancy.leave(bodies[5], 2, 1);
+    expect(occupancy.holdCount(2, 1)).toBe(5);
+    expect(occupancy.ownerAt(2, 1)).toBe(bodies[6]);
+    occupancy.leave(bodies[6], 2, 1);
     expect(occupancy.ownerAt(2, 1)).toBe(bodies[4]);
     occupancy.leave(bodies[4], 2, 1);
     occupancy.leave(bodies[3], 2, 1);
@@ -268,13 +270,15 @@ describe("Occupancy", () => {
 
   it("lets a body that already left leave again without losing a live hold", () => {
     const world = makeWorld();
-    const first = spawnAt(world, fromInt(0), fromInt(0));
+    const stranger = spawnAt(world, fromInt(0), fromInt(0));
+    const first = spawnAt(world, fromInt(1), fromInt(0));
     const second = spawnAt(world, fromInt(5), fromInt(5));
     const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
     occupancy.enter(first, 3, 3);
     occupancy.enter(second, 3, 3);
     occupancy.leave(second, 3, 3);
     occupancy.leave(second, 3, 3);
+    occupancy.leave(stranger, 3, 3);
     expect(occupancy.holdCount(3, 3)).toBe(1);
     expect(occupancy.ownerAt(3, 3)).toBe(first);
   });
@@ -283,10 +287,12 @@ describe("Occupancy", () => {
     const world = makeWorld();
     const id = spawnAt(world, fromInt(0), fromInt(0));
     const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
+    occupancy.enter(id, 0, 1);
     occupancy.leave(id, 6, 0);
     occupancy.leave(id, 0, 6);
     occupancy.leave(id, -1, 0);
     expect(occupancy.holdCount(0, 0)).toBe(1);
+    expect(occupancy.holdCount(0, 1)).toBe(1);
   });
 
   it("names a tile after the standing body, not the walker leaving or entering it", () => {

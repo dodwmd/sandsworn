@@ -39,7 +39,6 @@ export class HoldList {
     const at = spilled?.lastIndexOf(id) ?? -1;
     if (!spilled || at < 0) return false;
     spilled.splice(at, 1);
-    if (spilled.length === 0) this.spill.delete(tile);
     return true;
   }
 
@@ -59,7 +58,6 @@ export class HoldList {
     const next = spilled?.shift();
     if (!spilled || next === undefined) return;
     this.inline[this.slot(tile, INLINE_SLOTS - 1)] = next;
-    if (spilled.length === 0) this.spill.delete(tile);
   }
 
   private spillOf(tile: number): number[] {
