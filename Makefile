@@ -10,4 +10,4 @@ help:
 	@echo "Example: make test build run"
 
 $(TARGETS):
-	@./scripts/$@.sh $(ARGS)
+	@./scripts/run-target.sh $@ $(ARGS)

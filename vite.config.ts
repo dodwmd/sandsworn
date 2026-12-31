@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { TEST_WORKER_HEAP_MB } from "./tests/workerHeap";
 
 export default defineConfig({
   base: "./",
@@ -21,6 +22,7 @@ export default defineConfig({
   worker: { format: "es" },
   test: {
     include: ["tests/**/*.test.ts"],
+    execArgv: [`--max-old-space-size=${String(TEST_WORKER_HEAP_MB)}`],
     environment: "node",
     coverage: {
       provider: "v8",
