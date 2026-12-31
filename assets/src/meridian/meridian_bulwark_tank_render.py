@@ -1,0 +1,479 @@
+"""Cycles preview renders of the Bulwark Tank (CPU, denoised, warm low sun, sand ground, seat tint via TEAM mask).
+
+blender -b --factory-startup --python meridian_bulwark_tank_render.py -- <outdir> [samples] [only=name,name]
+Outputs: hero_3q, contact_sheet, rts*, rts_far*, pose_sheet, wear_sheet, hp_reference in <outdir>.
+The seat tint exists only in this preview material; the exported GLB keeps the neutral grey TEAM zone.
+"""
+
+import math
+import os
+import sys
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+OUT = os.path.abspath(args[0]) if args else "/tmp/bulwark_renders"
+SAMPLES = int(args[1]) if len(args) > 1 else 96
+ONLY = set(args[2].split("=")[1].split(",")) if len(args) > 2 and args[2].startswith("only=") else None
+os.makedirs(OUT, exist_ok=True)
+
+import meridian_bulwark_tank_geo as geo
+import meridian_bulwark_tank_paint as paint
+
+SEAT = "3F9BFF"
+MAPS = os.path.join(HERE, "meridian_bulwark_tank_maps")
+RTS_ELEV = math.radians(30)
+RTS_FOV = 0.8
+TILE_M = 5.0
+THREADS = 6
+RECOIL = 0.12
+
+
+def setup_scene():
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    scene = bpy.context.scene
+    scene.unit_settings.system = "METRIC"
+    scene.unit_settings.scale_length = TILE_M
+    scene.render.engine = "CYCLES"
+    cyc = scene.cycles
+    cyc.device = "CPU"
+    scene.render.threads_mode = "FIXED"
+    scene.render.threads = THREADS
+    cyc.samples = SAMPLES
+    cyc.use_denoising = True
+    cyc.seed = 3
+    cyc.use_animated_seed = False
+    cyc.max_bounces = 6
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Punchy" if "AgX - Punchy" in [i.identifier for i in bpy.types.ColorManagedViewSettings.bl_rna.properties["look"].enum_items] else "None"
+    scene.view_settings.exposure = -0.6
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGB"
+    scene.render.image_settings.compression = 100
+    world = bpy.data.worlds.new("preview_sky")
+    world.use_nodes = True
+    nodes = world.node_tree.nodes
+    nodes.clear()
+    sky = nodes.new("ShaderNodeTexSky")
+    sky.sky_type = "MULTIPLE_SCATTERING"
+    sky.sun_disc = False
+    sky.sun_elevation = math.radians(22)
+    sky.sun_rotation = math.radians(210)
+    sky.air_density = 1.0
+    sky.aerosol_density = 2.2
+    bg = nodes.new("ShaderNodeBackground")
+    bg.inputs["Strength"].default_value = 0.30
+    out = nodes.new("ShaderNodeOutputWorld")
+    warm = nodes.new("ShaderNodeMix")
+    warm.data_type = "RGBA"
+    warm.blend_type = "MULTIPLY"
+    warm.inputs[0].default_value = 1.0
+    warm.inputs[7].default_value = (1.0, 0.86, 0.68, 1.0)
+    world.node_tree.links.new(sky.outputs["Color"], warm.inputs[6])
+    world.node_tree.links.new(warm.outputs[2], bg.inputs["Color"])
+    world.node_tree.links.new(bg.outputs["Background"], out.inputs["Surface"])
+    scene.world = world
+    sun = bpy.data.lights.new("key_sun", "SUN")
+    sun.energy = 4.4
+    sun.color = (1.0, 0.78, 0.52)
+    sun.angle = math.radians(1.2)
+    obj = bpy.data.objects.new("key_sun", sun)
+    obj.rotation_euler = (math.radians(90 - 23), 0, math.radians(-34))
+    scene.collection.objects.link(obj)
+    fill = bpy.data.lights.new("fill_sun", "SUN")
+    fill.energy = 0.5
+    fill.color = (1.0, 0.93, 0.82)
+    fobj = bpy.data.objects.new("fill_sun", fill)
+    fobj.rotation_euler = (math.radians(90 - 50), 0, math.radians(140))
+    scene.collection.objects.link(fobj)
+    ground()
+
+
+def ground():
+    mesh = bpy.data.meshes.new("ground")
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=2, y_segments=2, size=120.0)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new("ground", mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    mat = bpy.data.materials.new("sand")
+    mat.use_nodes = True
+    t = mat.node_tree
+    bsdf = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
+    coord = t.nodes.new("ShaderNodeTexCoord")
+    nz = t.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 3.0
+    nz.inputs["Detail"].default_value = 6.0
+    grain = t.nodes.new("ShaderNodeTexNoise")
+    grain.inputs["Scale"].default_value = 700.0
+    grain.inputs["Detail"].default_value = 2.0
+    wave = t.nodes.new("ShaderNodeTexWave")
+    wave.inputs["Scale"].default_value = 5.5
+    wave.inputs["Distortion"].default_value = 6.0
+    wave.inputs["Detail"].default_value = 2.0
+    ramp = t.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (*paint.lin("9A7A50"), 1)
+    ramp.color_ramp.elements[1].color = (*paint.lin("C2A070"), 1)
+    mixv = t.nodes.new("ShaderNodeMath")
+    mixv.operation = "ADD"
+    bump = t.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.5
+    bump.inputs["Distance"].default_value = 0.02
+    mul = t.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY_ADD"
+    mul.inputs[1].default_value = 0.5
+    mul.inputs[2].default_value = 0.0
+    L = t.links.new
+    L(coord.outputs["Object"], nz.inputs["Vector"])
+    L(coord.outputs["Object"], grain.inputs["Vector"])
+    L(coord.outputs["Object"], wave.inputs["Vector"])
+    L(nz.outputs["Fac"], ramp.inputs["Fac"])
+    L(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    L(grain.outputs["Fac"], mixv.inputs[0])
+    L(wave.outputs["Fac"], mul.inputs[0])
+    L(mul.outputs[0], mixv.inputs[1])
+    L(mixv.outputs[0], bump.inputs["Height"])
+    L(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    bsdf.inputs["Roughness"].default_value = 0.95
+    mesh.materials.append(mat)
+
+
+def preview_material(maps_prefix, tint=True):
+    mat = bpy.data.materials.new(f"bulwark_preview_{maps_prefix}_{int(tint)}")
+    mat.use_nodes = True
+    t = mat.node_tree
+    t.nodes.clear()
+    n, L = t.nodes.new, t.links.new
+    out, bsdf = n("ShaderNodeOutputMaterial"), n("ShaderNodeBsdfPrincipled")
+    L(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    def tex(name, colour):
+        node = n("ShaderNodeTexImage")
+        img = bpy.data.images.load(os.path.join(MAPS, f"{maps_prefix}_{name}.png"), check_existing=True)
+        img.colorspace_settings.name = "sRGB" if colour else "Non-Color"
+        node.image = img
+        node.interpolation = "Linear"
+        return node
+
+    base, nrm, orm = tex("base", True), tex("normal", False), tex("orm", False)
+    nmap, sep = n("ShaderNodeNormalMap"), n("ShaderNodeSeparateColor")
+    L(nrm.outputs["Color"], nmap.inputs["Color"])
+    L(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    L(orm.outputs["Color"], sep.inputs["Color"])
+    L(sep.outputs["Green"], bsdf.inputs["Roughness"])
+    L(sep.outputs["Blue"], bsdf.inputs["Metallic"])
+    colour = base.outputs["Color"]
+    if tint:
+        vc = n("ShaderNodeVertexColor")
+        vc.layer_name = "Color"
+        vsep = n("ShaderNodeSeparateColor")
+        L(vc.outputs["Color"], vsep.inputs["Color"])
+        bw = n("ShaderNodeRGBToBW")
+        L(base.outputs["Color"], bw.inputs["Color"])
+        div = n("ShaderNodeMath")
+        div.operation = "DIVIDE"
+        L(bw.outputs["Val"], div.inputs[0])
+        div.inputs[1].default_value = 0.6
+        seat = n("ShaderNodeMix")
+        seat.data_type = "RGBA"
+        seat.blend_type = "MULTIPLY"
+        seat.inputs[0].default_value = 1.0
+        seat.inputs[6].default_value = (*paint.lin(SEAT), 1.0)
+        L(div.outputs[0], seat.inputs[7])
+        fin = n("ShaderNodeMix")
+        fin.data_type = "RGBA"
+        L(vsep.outputs["Red"], fin.inputs[0])
+        L(base.outputs["Color"], fin.inputs[6])
+        L(seat.outputs[2], fin.inputs[7])
+        colour = fin.outputs[2]
+    L(colour, bsdf.inputs["Base Color"])
+    return mat
+
+
+def load_model(wear):
+    ns = {"__file__": os.path.join(HERE, "meridian_bulwark_tank.py"), "WEAR": wear, "BUILD": False}
+    exec(open(ns["__file__"]).read(), ns)
+    objs = ns["build"](wear)
+    mat = preview_material(f"wear{wear}")
+    for o in objs:
+        o.data.materials.clear()
+        o.data.materials.append(mat)
+    return objs
+
+
+def clear_model():
+    for o in list(bpy.data.objects):
+        if o.name.startswith(("bulwark_", "smoke_", "anchor_", "hp_", "fx_")):
+            bpy.data.objects.remove(o, do_unlink=True)
+
+
+def camera(name, location, target, fov):
+    data = bpy.data.cameras.new(name)
+    data.sensor_fit = "VERTICAL"
+    data.angle_y = fov
+    data.clip_end = 400
+    obj = bpy.data.objects.new(name, data)
+    obj.location = location
+    obj.rotation_euler = (Vector(target) - Vector(location)).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def render(cam, path, w, h, samples=None):
+    scene = bpy.context.scene
+    scene.camera = cam
+    scene.render.resolution_x, scene.render.resolution_y = w, h
+    scene.render.resolution_percentage = 100
+    scene.cycles.samples = samples or SAMPLES
+    scene.render.filepath = os.path.join(OUT, path)
+    bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(cam, do_unlink=True)
+    print("RENDERED", path)
+
+
+def orbit(az, el, dist, target=(0, 0, 0.3), fov=0.5):
+    a, e = math.radians(az), math.radians(el)
+    off = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))) * dist
+    return camera("cam", Vector(target) + off, target, fov)
+
+
+def rts(path, distance, az=0.0):
+    w, h = 640, 360
+    crop_fov = 2 * math.atan(math.tan(RTS_FOV / 2) * h / 1080)
+    a = math.radians(az)
+    off = Vector((math.sin(a) * math.cos(RTS_ELEV), -math.cos(a) * math.cos(RTS_ELEV), math.sin(RTS_ELEV))) * distance
+    render(camera("cam", off, (0, 0, 0.2), crop_fov), path, w, h, max(48, SAMPLES // 2))
+    zoom_crop(path)
+
+
+def zoom_crop(path, half=(70, 50), factor=6):
+    """Nearest-neighbour 6x crop of the RTS frame centre, for judging the unit at its real pixel size."""
+    im = bpy.data.images.load(os.path.join(OUT, path))
+    w, h = im.size
+    buf = np.empty(w * h * 4, np.float32)
+    im.pixels.foreach_get(buf)
+    bpy.data.images.remove(im)
+    buf = buf.reshape(h, w, 4)
+    cx, cy = w // 2, h // 2
+    crop = buf[cy - half[1] : cy + half[1], cx - half[0] : cx + half[0]]
+    big = np.repeat(np.repeat(crop, factor, axis=0), factor, axis=1)
+    out = bpy.data.images.new("zoom", big.shape[1], big.shape[0], alpha=True)
+    out.pixels.foreach_set(big.ravel())
+    out.filepath_raw = os.path.join(OUT, "zoom_" + path)
+    out.file_format = "PNG"
+    out.save()
+    bpy.data.images.remove(out)
+
+
+def tile_images(paths, cols, out, scale=1):
+    imgs = []
+    for p in paths:
+        im = bpy.data.images.load(os.path.join(OUT, p))
+        w, h = im.size
+        buf = np.empty(w * h * 4, np.float32)
+        im.pixels.foreach_get(buf)
+        imgs.append(buf.reshape(h, w, 4))
+        bpy.data.images.remove(im)
+    rows = [np.concatenate(imgs[i : i + cols], axis=1) for i in range(0, len(imgs), cols)]
+    sheet = np.concatenate(rows[::-1], axis=0)
+    img = bpy.data.images.new("sheet", sheet.shape[1], sheet.shape[0], alpha=False)
+    img.pixels.foreach_set(sheet.ravel())
+    save_unmapped(img, os.path.join(OUT, out))
+    bpy.data.images.remove(img)
+
+
+def save_unmapped(img, path):
+    """Write the image with the scene PNG settings and no view transform, so tiles keep their colours."""
+    view = bpy.context.scene.view_settings
+    saved = view.view_transform, view.look
+    view.view_transform, view.look = "Standard", "None"
+    img.save_render(path, scene=bpy.context.scene)
+    view.view_transform, view.look = saved
+
+
+def want(name):
+    return ONLY is None or name in ONLY or (name == "wear" and any(o.startswith("wear") for o in ONLY))
+
+
+def fire_pose(objs, on):
+    """Recoil the barrel node along its own axis; the muzzle anchor is its child and follows."""
+    barrel = next(o for o in objs if o.name == "bulwark_barrel")
+    barrel.matrix_basis = barrel.matrix_basis @ Matrix.Translation((0.0, -RECOIL if on else RECOIL, 0.0))
+    bpy.context.view_layer.update()
+
+
+def add_fx():
+    """Preview-only muzzle flash and dust ring for the FIRED pose."""
+    muzzle = next(o for o in bpy.data.objects if o.name == "anchor_muzzle").matrix_world.translation
+    mat = bpy.data.materials.new("fx_flash")
+    mat.use_nodes = True
+    t = mat.node_tree
+    t.nodes.clear()
+    em = t.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (1.0, 0.8, 0.45, 1.0)
+    em.inputs["Strength"].default_value = 9.0
+    out = t.nodes.new("ShaderNodeOutputMaterial")
+    t.links.new(em.outputs[0], out.inputs[0])
+    for scale, off in (((0.07, 0.17, 0.07), 0.07), ((0.04, 0.08, 0.04), 0.05)):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=1.0, location=(muzzle.x, muzzle.y + off, muzzle.z))
+        o = bpy.context.active_object
+        o.name = "fx_flash"
+        o.scale = scale
+        o.data.materials.append(mat)
+    dust = bpy.data.materials.new("fx_dust")
+    dust.use_nodes = True
+    b = next(n for n in dust.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value = (*paint.lin("A08A66"), 1.0)
+    b.inputs["Roughness"].default_value = 1.0
+    b.inputs["Alpha"].default_value = 0.35
+    for k in range(9):
+        a = k * 2 * math.pi / 9
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=6, radius=0.05, location=(muzzle.x + 0.2 * math.cos(a), muzzle.y + 0.08 + 0.2 * math.sin(a), 0.03))
+        o = bpy.context.active_object
+        o.name = "fx_dust"
+        o.scale = (1.4, 1.4, 0.55)
+        o.data.materials.append(dust)
+
+
+def mask_material():
+    mat = bpy.data.materials.new("bulwark_mask")
+    mat.use_nodes = True
+    t = mat.node_tree
+    t.nodes.clear()
+    vc = t.nodes.new("ShaderNodeVertexColor")
+    vc.layer_name = "Color"
+    sep = t.nodes.new("ShaderNodeSeparateColor")
+    em = t.nodes.new("ShaderNodeEmission")
+    out = t.nodes.new("ShaderNodeOutputMaterial")
+    t.links.new(vc.outputs["Color"], sep.inputs["Color"])
+    t.links.new(sep.outputs["Red"], em.inputs["Color"])
+    t.links.new(em.outputs[0], out.inputs[0])
+    return mat
+
+
+def measure_team(wear):
+    """TEAM share of the model's pixels from the RTS camera at several azimuths (flat emission mask render)."""
+    scene = bpy.context.scene
+    objs = load_model(wear)
+    mm = mask_material()
+    for o in objs:
+        o.data.materials.clear()
+        o.data.materials.append(mm)
+    old = (scene.view_settings.view_transform, scene.view_settings.look, scene.render.film_transparent, scene.cycles.use_denoising)
+    scene.view_settings.view_transform, scene.view_settings.look = "Standard", "None"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.film_transparent = True
+    scene.cycles.use_denoising = False
+    for o in bpy.data.objects:
+        if o.name in ("ground",):
+            o.hide_render = True
+    shares = {}
+    for az in (0, 45, 90, 135, 180, 225, 270, 315):
+        a = math.radians(az)
+        off = Vector((math.sin(a) * math.cos(RTS_ELEV), -math.cos(a) * math.cos(RTS_ELEV), math.sin(RTS_ELEV))) * 22.0
+        cam = camera("cam", off, (0, 0, 0.25), RTS_FOV)
+        path = f"_mask_{az}.png"
+        render(cam, path, 1920, 1080, 4)
+        im = bpy.data.images.load(os.path.join(OUT, path))
+        buf = np.empty(1920 * 1080 * 4, np.float32)
+        im.pixels.foreach_get(buf)
+        bpy.data.images.remove(im)
+        buf = buf.reshape(1080, 1920, 4)
+        solid = buf[..., 3] > 0.5
+        team = solid & (buf[..., 0] > 0.5)
+        shares[az] = (float(team.sum()) / max(1, int(solid.sum())), int(solid.sum()))
+        if az in (0, 90):
+            os.replace(os.path.join(OUT, path), os.path.join(OUT, f"team_mask_{az}.png"))
+        else:
+            os.remove(os.path.join(OUT, path))
+    for o in bpy.data.objects:
+        if o.name == "ground":
+            o.hide_render = False
+    scene.view_settings.view_transform, scene.view_settings.look = old[0], old[1]
+    scene.render.image_settings.color_mode = "RGB"
+    scene.render.film_transparent, scene.cycles.use_denoising = old[2], old[3]
+    clear_model()
+    line = " ".join(f"az{az}={v[0] * 100:.1f}%" for az, v in shares.items())
+    mean = sum(v[0] for v in shares.values()) / len(shares)
+    print(f"TEAM_SHARE wear={wear} {line} mean={mean * 100:.1f}% model_px_az0={shares[0][1]}")
+
+
+def main():
+    setup_scene()
+    states = {100: "wear100", 60: "wear60", 25: "wear25", 0: "wreck"}
+    if want("hero") or want("contact") or want("rts") or want("fired"):
+        objs = load_model(100)
+        if want("hero"):
+            render(orbit(150, 26, 3.5, target=(0, 0.05, 0.28)), "hero_3q.png", 1600, 1000, SAMPLES * 2)
+            render(orbit(-28, 26, 3.5, target=(0, 0.05, 0.28)), "hero_rear.png", 1600, 1000, SAMPLES * 2)
+        if want("contact"):
+            names = []
+            for tag, (az, el) in {"front": (180, 12), "side": (90, 12), "rear": (0, 12), "three_quarter": (150, 28)}.items():
+                render(orbit(az, el, 3.7, target=(0, 0.05, 0.28), fov=0.5), f"_c_{tag}.png", 640, 640)
+                names.append(f"_c_{tag}.png")
+            tile_images([names[2], names[3], names[0], names[1]], 2, "contact_sheet.png")
+            for nme in names:
+                os.remove(os.path.join(OUT, nme))
+        if want("rts"):
+            rts("rts.png", 22.0)
+            rts("rts_far.png", 48.0)
+            rts("rts_rot135.png", 22.0, 135)
+            rts("rts_rot90.png", 22.0, 90)
+        if want("fired"):
+            names = []
+            for pose in (False, True):
+                if pose:
+                    fire_pose(objs, True)
+                    add_fx()
+                tag = "fired" if pose else "rest"
+                render(orbit(120, 18, 3.6, target=(0, 0.15, 0.3), fov=0.5), f"_p_{tag}.png", 960, 640)
+                rts(f"rts_{tag}.png", 22.0, 160)
+                names.append(f"_p_{tag}.png")
+            tile_images(names, 2, "pose_sheet.png")
+            for nme in names:
+                os.remove(os.path.join(OUT, nme))
+            fire_pose(objs, False)
+        clear_model()
+    if want("hp"):
+        for wear in [int(w) for w in os.environ.get("HP_WEARS", "100").split(",")]:
+            material = paint.build_material(wear, shaded=True, seat=SEAT)
+            parts, _ = geo.build(True, wear)
+            for part in parts:
+                mesh = bpy.data.meshes.new(f"hp_{part.name}")
+                part.bm.to_mesh(mesh)
+                obj = bpy.data.objects.new(f"hp_{part.name}", mesh)
+                mesh.materials.append(material)
+                bpy.context.scene.collection.objects.link(obj)
+            w, h = (int(v) for v in os.environ.get("HP_RES", "1600x1000").split("x"))
+            name = "hp_reference.png" if wear == 100 else f"hp_wear{wear}.png"
+            render(orbit(150, 26, 3.5, target=(0, 0.05, 0.28)), name, w, h, SAMPLES * 2)
+            clear_model()
+    if want("wear"):
+        sheet = []
+        for wear, tag in states.items():
+            if ONLY is not None and "wear" not in ONLY and f"wear{wear}" not in ONLY:
+                continue
+            load_model(wear)
+            rts(f"rts_{tag}.png", 22.0)
+            rts(f"rts_far_{tag}.png", 48.0)
+            rts(f"rts_rear_{tag}.png", 22.0, 20)
+            render(orbit(150, 26, 3.5, target=(0, 0.05, 0.28), fov=0.5), f"wear_{tag}.png", 640, 640)
+            sheet.append(f"wear_{tag}.png")
+            clear_model()
+        if len(sheet) == 4:
+            tile_images(sheet, 2, "wear_sheet.png")
+    if want("team"):
+        for wear in [int(w) for w in os.environ.get("TEAM_WEARS", "100,60,25,0").split(",")]:
+            measure_team(wear)
+    print("RENDER_DONE")
+
+
+if __name__ == "__main__":
+    main()
