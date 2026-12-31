@@ -9,7 +9,7 @@ import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { Sim } from "../sim/tick";
 import { parseClientMessage } from "./messages";
 import { GlintMemory } from "./glintMemory";
-import { buildSnapshot } from "./snapshotMessage";
+import { joinDeltas, snapshotWith, stepDelta, type StepDelta } from "./snapshotMessage";
 
 export interface HostPort {
   postMessage(message: ServerMessage, transfer: ArrayBuffer[]): void;
@@ -31,6 +31,7 @@ export class SimHost {
   private disposed = false;
   private glintMemory = new GlintMemory();
   private loop: LoopControl | undefined;
+  private pending: StepDelta[] = [];
 
   constructor(
     private readonly port: HostPort,
@@ -48,15 +49,27 @@ export class SimHost {
     this.loop = loop;
   }
 
-  tick(): void {
+  step(): void {
     const { sim } = this;
     if (!sim) return;
     try {
-      const { message, transfer } = buildSnapshot(sim, sim.step(), LOCAL_PLAYER, this.glintMemory);
+      const delta = stepDelta(sim, sim.step(), LOCAL_PLAYER, this.glintMemory);
+      this.pending.push(delta);
+    } catch (error) {
+      this.abandon(`step failed: ${describe(error)}`);
+    }
+  }
+
+  publish(): void {
+    const { sim } = this;
+    if (!sim) return;
+    const deltas = this.pending;
+    this.pending = [];
+    try {
+      const { message, transfer } = snapshotWith(sim, LOCAL_PLAYER, joinDeltas(deltas));
       this.port.postMessage(message, transfer);
     } catch (error) {
-      this.sim = undefined;
-      this.fail(`step failed: ${describe(error)}`);
+      this.abandon(`snapshot failed: ${describe(error)}`);
     }
   }
 
@@ -87,6 +100,7 @@ export class SimHost {
   private initialise(init: InitMessage): void {
     try {
       this.sim = this.createSim(init);
+      this.pending = [];
       this.glintMemory = new GlintMemory();
     } catch (error) {
       this.sim = undefined;
@@ -101,6 +115,11 @@ export class SimHost {
       return;
     }
     for (const command of cmds) sim.submit(command, LOCAL_PLAYER);
+  }
+
+  private abandon(message: string): void {
+    this.sim = undefined;
+    this.fail(message);
   }
 
   private fail(message: string): void {
