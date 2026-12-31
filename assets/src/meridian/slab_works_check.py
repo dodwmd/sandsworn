@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Checks on the four exported slab-works GLBs, in plain Python with numpy (no Blender).
 
-nix-shell -p python3Packages.numpy --run "python3 -I assets/src/meridian/slab_works_check.py public/models/meridian/structures"
+nix-shell -p 'python3.withPackages (p: [p.numpy])' --run "python3 -I assets/src/meridian/slab_works_check.py public/models/meridian/structures"
 
 Per GLB: one material, COLOR_0 only, three 512 px maps, triangle cap, the 3.0 x 2.0 x 1.6 box (never over on X or Y, at most
 5% under; the wreck is a ruin at about half height), base at z 0, gate bay south and stack east, node tree (door on the frame,
 carriage on the rail, vents on their panel), anchors under their host part and on its geometry, pivots on their joints (a rigid
 part keeps its pivot distance to every vertex, a reshaped part keeps the pivot on it), the door and carriage node transforms equal
-to the damage table, vertex wear (G) in each state's band with the TEAM zone at least 0.10 lower, at most 3 TEAM islands (standing states; the wreck's greyed pieces are scattered).
-Across the GLBs: the damage table only grows, parts only disappear, wall tops only fall.
+to the damage table, vertex wear (G) in each state's band with the TEAM zone at least 0.10 lower, at most 3 TEAM islands in every state (the gate jamb pair counts as one).
+No ray from the RTS camera sees the inside of the model (slab_works_seal), and the door (0.3 tile) and the gantry carriage
+(0.4 tile) have room for their full travel in every state (slab_works_travel). Across the GLBs: the damage table only grows, parts only disappear, wall tops only fall.
 Prints CHECK_PASS and exits 0, or one FAIL line per problem and exits 1. glTF axes: x width, y up, -z forward; sources use
 x width, y forward, z up, so points are converted first.
 """
@@ -23,7 +24,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
 sys.path.insert(0, HERE)
 import lifter_wear as wearing
+import slab_works_seal as seal
 import slab_works_states as states
+import slab_works_travel as travel
 from compare_glb import accessor, read_glb, world_matrices
 
 FILES = {100: "slab-works.glb", 60: "slab-works-wear60.glb", 25: "slab-works-wear25.glb", 0: "slab-works-wreck.glb"}
@@ -36,12 +39,12 @@ OVER, UNDER_SHARE = 0.002, 0.05
 RUIN_HEIGHT = (0.40, 0.65)
 TOLERANCE = 0.001
 MAX_ISLANDS = 3
-ROOF_SLAB = 0.06 + TOLERANCE
+JAMB_PAIR = ("gate_frame",)
 RESHAPED = ("roof_", "walls", "gate_frame", "stack", "buttress_")
 SPAWNED = ("rubble_",)
-REACH = {"anchor_gate_dust": 0.12, "anchor_stack_dust": 0.03, "anchor_gantry_hook": 0.03, "smoke_hall": 0.30}
+REACH = {"anchor_gate_dust": 0.12, "anchor_stack_dust": 0.03, "anchor_gantry_hook": 0.03, "smoke_hall": 0.30, "smoke_break": 0.30, "smoke_roof": 0.30}
 SAMPLE_SPACING = 0.03
-JOINT_AXES = {"gate_frame": (0, 1, 0), "gate_door": (0, 1, 0), "gantry_rail": (1, 0, 0)}
+JOINT_AXES = {"gantry_rail": (1, 0, 0)}
 
 
 def to_blender(points):
@@ -70,6 +73,28 @@ class Model:
         if self.doc["accessors"][index].get("normalized"):
             values = values / np.iinfo(accessor(self.doc, self.bin, index).dtype).max
         return values
+
+    def triangles_by_part(self):
+        """Each part's triangles as a (count, 3, 3) array of world points in source axes, in glTF winding."""
+        out = {}
+        for name, node in self.parts.items():
+            points = self.corner_data(node)[0]
+            prims = self.doc["meshes"][self.doc["nodes"][node]["mesh"]]["primitives"]
+            out[name] = np.concatenate([points[accessor(self.doc, self.bin, p["indices"]).ravel().reshape(-1, 3)] for p in prims])
+        return out
+
+    def world_triangles(self):
+        return np.concatenate(list(self.triangles_by_part().values()))
+
+    def local_verts(self, name):
+        """The part's vertices around its node origin, in source axes."""
+        prims = self.doc["meshes"][self.doc["nodes"][self.parts[name]]["mesh"]]["primitives"]
+        return to_blender(np.vstack([accessor(self.doc, self.bin, p["attributes"]["POSITION"]).astype(np.float64) for p in prims]))
+
+    def source_matrix(self, name):
+        """World matrix of the part's node, in source axes (maps local source points to world source points)."""
+        convert = np.array([[1.0, 0, 0, 0], [0, 0, -1.0, 0], [0, 1.0, 0, 0], [0, 0, 0, 1.0]])
+        return convert @ self.matrices[self.parts[name]] @ np.linalg.inv(convert)
 
     def verts(self, name):
         return self.corner_data(self.parts[name])[0]
@@ -159,7 +184,7 @@ def check_anchors(model):
         low, high = model.verts(host).min(axis=0) - reach, model.verts(host).max(axis=0) + reach
         if np.any(point < low) or np.any(point > high):
             problems.append(f"{anchor}: {near:.3f} from the vertices of {host}, outside its box by more than {reach}")
-    expected = {"smoke_hall": model.wear in (25, 0)}
+    expected = {"smoke_hall": model.wear in (25, 0), "smoke_break": model.wear in (25, 0), "smoke_roof": model.wear == 25}
     for anchor, wanted in expected.items():
         if (anchor in model.index) != wanted:
             problems.append(f"{anchor}: present={anchor in model.index}, expected {wanted}")
@@ -178,8 +203,6 @@ def check_pivots(model, rest):
             continue
         if name.startswith(RESHAPED) or name not in rest.parts:
             low, high = points.min(axis=0) - TOLERANCE, points.max(axis=0) + TOLERANCE
-            if name.startswith("roof_"):
-                low[2] -= ROOF_SLAB
             if np.any(pivot < low) or np.any(pivot > high):
                 problems.append(f"{name}: pivot outside the part")
             continue
@@ -197,8 +220,8 @@ def check_rest_joints(rest):
         low, high = points.min(axis=0), points.max(axis=0)
         if name == "gate_door" and np.abs(pivot - (low + high) / 2).max() > 2 * TOLERANCE:
             problems.append("gate_door: pivot is not the door centre")
-        if name.startswith("roof_") and not (abs(pivot[1] - low[1]) < TOLERANCE and 0 < high[2] - pivot[2] <= ROOF_SLAB):
-            problems.append(f"{name}: hinge is not on the south edge inside the slab")
+        if name.startswith("roof_") and not (abs(pivot[1] - low[1]) < TOLERANCE and abs(pivot[2] - high[2]) < TOLERANCE):
+            problems.append(f"{name}: hinge is not on the south top edge")
         if name in ("stack", "gate_frame") and abs(pivot[2] - low[2]) > TOLERANCE:
             problems.append(f"{name}: pivot is not at the base")
         if name == "gantry_rail" and not (abs(pivot[2] - high[2]) < TOLERANCE and abs(pivot[1] - high[1]) < 0.15):
@@ -260,7 +283,7 @@ def check_wear(model):
 
 
 def team_islands(model):
-    """Connected components of TEAM triangles (shared corner positions)."""
+    """Connected components of TEAM triangles (shared corner positions); the two gate jambs count as one island."""
     parent = {}
 
     def find(key):
@@ -269,13 +292,14 @@ def team_islands(model):
             key = parent[key]
         return key
 
-    for node in model.parts.values():
+    for name, node in model.parts.items():
         prim = model.doc["meshes"][model.doc["nodes"][node]["mesh"]]["primitives"][0]
         points, colours = model.corner_data(node)
         order = accessor(model.doc, model.bin, prim["indices"]).ravel().reshape(-1, 3)
         for tri in order:
             if np.all(colours[tri, 0] > 0.5):
                 keys = [tuple(np.round(points[i], 3)) for i in tri]
+                keys += [JAMB_PAIR] if name == "gate_frame" else []
                 for other in keys[1:]:
                     parent[find(other)] = find(keys[0])
     return len({find(key) for key in list(parent)})
@@ -307,7 +331,8 @@ def main(folder):
         box, size = check_box(model)
         wear_problems, mean = check_wear(model)
         islands = team_islands(model)
-        found += box + wear_problems + ([f"{islands} TEAM islands, at most {MAX_ISLANDS}"] if wear and islands > MAX_ISLANDS else [])
+        found += seal.seal_problems(model.world_triangles()) + travel.travel_problems(model)
+        found += box + wear_problems + ([f"{islands} TEAM islands, at most {MAX_ISLANDS}"] if islands > MAX_ISLANDS else [])
         means.append(mean)
         problems += [f"wear {wear}: {p}" for p in found]
         print(f"MODEL wear={wear} parts={len(model.parts)} tris={model.triangles()} size={size['x']:.3f}x{size['y']:.3f}x{size['z']:.3f} team_islands={islands}")

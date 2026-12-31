@@ -17,11 +17,15 @@ PALETTE = {
     geo.SLAB: ("8A857B", 0.90, 0.0),
     kit.FOOTING: ("6B7178", 0.88, 0.0),
     kit.PAD: ("2E2B28", 0.92, 0.0),
+    kit.GROOVE: ("4D4943", 0.95, 0.0),
+    kit.BOARD_B: ("7D786E", 0.90, 0.0),
+    kit.BOARD_C: ("968F82", 0.90, 0.0),
     geo.SCORCH: ("26272A", 0.90, 0.0),
     geo.TEAM: (None, 0.55, 0.0),
     geo.STEEL: ("8C8A86", 0.40, 0.85),
     geo.GLASS: ("0C0B0A", 0.42, 0.0),
 }
+CONCRETE = (geo.SLAB, kit.FOOTING, kit.GROOVE, kit.BOARD_B, kit.BOARD_C)
 WEAR_STRENGTH = {100: 0.34, 60: 0.55, 25: 0.78, 0: 0.94}
 STACK_TOP = (0.75, 0.12, 1.58)
 SCORCH_FANS = {
@@ -63,7 +67,9 @@ def build_material(wear, shaded=False, seat=None):
 
     is_team, is_glass = (g.is_region(region, k) for k in (geo.TEAM, geo.GLASS))
     is_pad = g.is_region(region, kit.PAD)
-    concrete = g.math("ADD", g.is_region(region, geo.SLAB), g.is_region(region, kit.FOOTING), clamp=True)
+    concrete = g.is_region(region, CONCRETE[0])
+    for key in CONCRETE[1:]:
+        concrete = g.math("ADD", concrete, g.is_region(region, key), clamp=True)
     plain = g.math("SUBTRACT", 1.0, is_glass, clamp=True)
     metalish = g.math("SUBTRACT", 1.0, g.math("MAXIMUM", concrete, is_pad), clamp=True)
 
@@ -81,6 +87,7 @@ def build_material(wear, shaded=False, seat=None):
         metal = g.mix(mask, metal, m, "FLOAT")
 
     col = g.vmath("MULTIPLY", col, g.math("MULTIPLY_ADD", n_mid, 0.45, 0.80)).outputs[0]
+    col = g.vmath("MULTIPLY", col, board_grain(g, pos, up, concrete)).outputs[0]
 
     void = g.math("SUBTRACT", 1.0, g.ramp(pits, 0.035, 0.085))
     void = g.math("MULTIPLY", g.math("MULTIPLY", void, concrete), g.ramp(n_coarse, 0.42, 0.58))
@@ -152,6 +159,18 @@ def build_material(wear, shaded=False, seat=None):
         g.l.new(grey, grey_col.inputs[name])
     col = g.mix(is_team, col, grey_col.outputs["Color"])
     return finish_material(g, mat, col, rough, metal, is_team, shaded, seat)
+
+
+def board_grain(g, pos, up, concrete):
+    """Multiplier near 1: wave grain along the boards of board-formed concrete, on vertical faces only."""
+    wave = g.node("ShaderNodeTexWave", wave_type="BANDS", bands_direction="Z", wave_profile="SIN")
+    wave.inputs["Scale"].default_value = 150.0
+    wave.inputs["Distortion"].default_value = 3.0
+    wave.inputs["Detail"].default_value = 2.0
+    g.l.new(pos, wave.inputs["Vector"])
+    vertical = g.math("SUBTRACT", 1.0, g.ramp(g.math("ABSOLUTE", up), 0.3, 0.6))
+    strength = g.math("MULTIPLY", vertical, concrete)
+    return g.math("ADD", 1.0, g.math("MULTIPLY", g.math("MULTIPLY_ADD", wave.outputs["Fac"], 0.24, -0.12), strength))
 
 
 def finish_material(g, mat, col, rough, metal, is_team, shaded, seat):

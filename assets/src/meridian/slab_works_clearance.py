@@ -1,9 +1,9 @@
 """Bake-cage clearance of the slab-works low poly in every wear state.
 
-blender -b --factory-startup --python slab_works_clearance.py [-- verbose]
+blender -b --factory-startup --python-exit-code 1 --python slab_works_clearance.py [-- verbose]
 Two defects are reported. GAP: a face whose outward ray meets another face closer than the bake cage extrusion (0.035 tile),
 so the cage of one face samples the other. CONTACT: a face with another part's surface within 2 mm behind it, a hidden contact
-face that was not deleted. Prints CLEARANCE_OK, or one line per (part, other part) pair with the nearest distance and the face
+face that was not deleted. The door and the gantry carriage are checked in their damaged pose (their node transform). Prints CLEARANCE_OK, or one line per (part, other part) pair with the nearest distance and the face
 count, and exits non-zero. `verbose` adds the face centre of every finding.
 """
 
@@ -81,6 +81,9 @@ def contacts(parts, bm, wear, found):
 
 def findings(wear):
     parts, _ = geo.build(False, wear)
+    for part in parts:
+        if part.node_matrix is not None:
+            part.transform(part.node_matrix)
     bm = combined(parts)
     found = {}
     gaps(parts, bm, wear, found)

@@ -18,7 +18,7 @@ FOOTPRINT = (-1.5, 1.5, -1.0, 1.0)
 HALL = (-1.08, 1.08, -0.40, 0.64)
 WALL_THICKNESS = 0.14
 GATE = (-0.55, 0.35)
-GATE_TOP = 0.84
+GATE_TOP = 0.68
 PLINTH_OUTSETS = (0.18, 0.08)
 FLOOR = 0.30
 WALL_TOP = 1.00
@@ -27,14 +27,17 @@ BAND_TOP = WALL_TOP + BAND_RISE
 ROOF = kit.inset_rect(HALL, BAND_DEPTH)
 ROOF_COLUMNS = 3
 STACK_CENTRE, STACK_SIZE, STACK_TOP = (0.75, 0.12), 0.34, 1.58
+GUY_SITES = ((0.46, 0.12), (0.75, 0.42), (0.75, -0.18))
 RAIL_X, RAIL_Z = -0.35, 0.66
-SETTLED_DEGREES = 5.0
 X_AXIS, Y_AXIS, Z_AXIS = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
 
 STATIONS = [
     (0.35, -0.40), (0.715, -0.40), (1.08, -0.40), (1.08, 0.12), (1.08, 0.64), (0.37, 0.64), (0.0, 0.64), (-0.37, 0.64),
     (-1.08, 0.64), (-1.08, 0.12), (-1.08, -0.40), (-0.815, -0.40), (-0.55, -0.40),
 ]
+BAND_SIDE_RUNS = {
+    "K": ("band_S0", "band_S1", "band_S2"), "F": ("band_N0", "band_N1", "band_N2"), "L": ("band_W",), "R": ("band_E",),
+}
 BAND_RUNS = {
     "band_S0": (10, 12, True, False), "band_S1": (12, 0, False, False), "band_S2": (0, 2, False, True),
     "band_E": (2, 4, True, True), "band_N2": (4, 5, True, False), "band_N1": (5, 7, False, False),
@@ -42,11 +45,11 @@ BAND_RUNS = {
 }
 NODE_PARTS, PARENT, ANCHOR_HOSTS = states.NODE_PARTS, states.PARENT, states.ANCHOR_HOSTS
 BUTTRESS_SITES = {"buttress_S0": (-0.815, -1), "buttress_S1": (0.715, -1), "buttress_N0": (-0.60, 1), "buttress_N1": (0.60, 1)}
-FIXED_AXES = {"gate_door": Y_AXIS, "gate_frame": Y_AXIS, "stack": Y_AXIS, "gantry_rail": X_AXIS, "stockpile": Z_AXIS}
+FIXED_AXES = {"gantry_rail": X_AXIS, "stockpile": Z_AXIS}
 RUBBLE = (
-    ("rubble_0", (0.75, 0.12), (0.28, 0.26, 0.24), 12.0, SLAB, FLOOR),
+    ("rubble_0", (0.70, 0.12), (0.20, 0.20, 0.18), 12.0, SLAB, FLOOR),
     ("rubble_1", (0.15, 0.20), (0.50, 0.34, 0.16), 24.0, SLAB, FLOOR),
-    ("rubble_2", (-0.72, 0.02), (0.34, 0.28, 0.16), -18.0, SLAB, FLOOR),
+    ("rubble_2", (-0.68, 0.02), (0.34, 0.28, 0.16), -18.0, SLAB, FLOOR),
     ("rubble_3", (0.55, -0.72), (0.26, 0.20, 0.10), 31.0, SLAB, kit.DECK_HEIGHT),
     ("rubble_4", (0.10, 0.02), (0.60, 0.07, 0.07), 55.0, IRON, FLOOR + 0.20),
 )
@@ -73,12 +76,23 @@ def plinth(hp, wear):
 
 
 def covered_strips(wear, heights):
-    """Wall strips whose top is hidden under a roof band run that is present and still in place."""
-    hidden = []
+    """Wall strips whose outer part is hidden under a roof band run that is present and still in place."""
+    covered = {}
     for name, (first, last, _, _) in BAND_RUNS.items():
         strips = range(first, last) if first < last else ()
-        hidden += [i for i in strips if is_settled(name, wear) and heights[i] == WALL_TOP and heights[i + 1] == WALL_TOP]
-    return hidden
+        covered.update({i: BAND_DEPTH / WALL_THICKNESS for i in strips if is_settled(name, wear) and heights[i] == WALL_TOP and heights[i + 1] == WALL_TOP})
+    return covered
+
+
+def expanded_covered(covered, spans):
+    """Logical strip shares on the chamfered runs. A corner cut is covered when both strips around it are, up to the line
+    through the inner mitre points of the two bands (they cover a square of BAND_DEPTH at the hall corner)."""
+    out = {spans[i][1]: share for i, share in covered.items()}
+    corner_share = (2 * BAND_DEPTH - kit.CORNER_CHAMFER) / (2 * WALL_THICKNESS)
+    for k, (first, last) in enumerate(spans):
+        if first != last and k - 1 in covered and k in covered:
+            out[first] = corner_share
+    return out
 
 
 def walls(hp, wear):
@@ -87,16 +101,25 @@ def walls(hp, wear):
     heights = states.wall_heights(wear)
     header = not states.is_gone(wear, "wall_header")
     caps = (min(heights[0], GATE_TOP), min(heights[-1], GATE_TOP)) if header else None
-    hidden = covered_strips(wear, heights)
-    kit.wall_chain(part, [p[0] for p in pairs], [p[1] for p in pairs], FLOOR, heights, cap_heights=caps, hidden_tops=hidden, relief=0.36)
+    outer, inner, spans = kit.chamfer_corners([p[0] for p in pairs], [p[1] for p in pairs], kit.CORNER_CHAMFER)
+    stretched = [h for h, (first, last) in zip(heights, spans) for _ in range(last - first + 1)]
+    covered = expanded_covered(covered_strips(wear, heights), spans)
+    kit.wall_chain(part, outer, inner, FLOOR, stretched, cap_heights=caps, covered_tops=covered, relief=0.36)
     part.markers["smoke_hall"] = V(0.0, 0.18, FLOOR + 0.2)
+    part.markers["smoke_break"] = V(0.0, HALL[3] - 0.07, FLOOR + 0.15)
     return part
+
+
+def header_covered(wear):
+    """The header top is hidden only while the band over it and both roof panels beside it are in place."""
+    return all(is_settled(name, wear) for name in ("band_S1", "roof_0", "roof_1"))
 
 
 def wall_header(hp, wear):
     part = StructPart("wall_header", hp, pivot=((GATE[0] + GATE[1]) / 2, HALL[2] + WALL_THICKNESS / 2, GATE_TOP))
     y0 = HALL[2]
-    part.box(box_pts(GATE[0], GATE[1], y0, y0 + WALL_THICKNESS, GATE_TOP, WALL_TOP), SLAB, drop=("L", "R", "T"), ch=0.0, relief=0.36)
+    drop = ("L", "R", "B") + (("T",) if header_covered(wear) else ())
+    part.box(box_pts(GATE[0], GATE[1], y0, y0 + WALL_THICKNESS, GATE_TOP, WALL_TOP), SLAB, drop=drop, ch=0.0, relief=0.36)
     return part
 
 
@@ -112,9 +135,9 @@ def band_ends(name):
 
 
 def is_settled(name, wear):
-    """Present and at most slightly turned (no shift): its contact faces with a settled neighbour stay hidden."""
+    """Present and not moved at all: its contact faces with a settled neighbour stay hidden."""
     state = states.STATE[wear]
-    return not states.is_gone(wear, name) and name not in state.get("shift", {}) and abs(state.get("hinge", {}).get(name, 0.0)) <= SETTLED_DEGREES
+    return not states.is_gone(wear, name) and name not in state.get("shift", {}) and not state.get("hinge", {}).get(name)
 
 
 def band_end_hidden(name, wear, at_start):
@@ -140,30 +163,63 @@ def band_segment(hp, wear, name):
     if part.hp:
         part.bolt_ring(face, 0.12, inset=0.03)
     part.face([d, c, f, e][::-1], SLAB)
+    if not is_settled(name, wear):
+        part.face([a, d, c, b], SLAB)
     if not band_end_hidden(name, wear, True):
         part.face([a, e, d], SLAB)
     if not band_end_hidden(name, wear, False):
-        part.face([b, c, f][::-1], SLAB)
+        part.face([b, c, f], SLAB)
     return part
 
 
+def roof_side_covered(index, side, wear):
+    """True when whatever stands against the L or R side of the panel is in place, so the side is a hidden contact face."""
+    x0, x1, _, _ = ROOF
+    other = index - 1 if side == "L" else index + 1
+    if 0 <= other < ROOF_COLUMNS:
+        return is_settled(f"roof_{other}", wear)
+    return is_settled(BAND_SIDE_RUNS[side][0], wear)
+
+
+def uncovered_spans(side, low, high, wear):
+    """X intervals of the K or F end of a panel (low to high) that no settled band run stands against."""
+    spans = [(low, high)]
+    for name in BAND_SIDE_RUNS[side]:
+        if not is_settled(name, wear):
+            continue
+        (start, end), _, _ = band_ends(name)
+        cut_low, cut_high = sorted((start.x, end.x))
+        spans = [piece for a, b in spans for piece in ((a, min(b, cut_low)), (max(a, cut_high), b)) if piece[1] - piece[0] > 1e-6]
+    return spans
+
+
 def roof_panel_drops(index, wear):
-    """Contact faces of a panel: sides toward the band and toward a neighbour that is still in place are hidden."""
+    """Contact faces of a panel: its K and F ends (rebuilt where no band stands) and the L and R sides against a settled neighbour."""
     if not is_settled(f"roof_{index}", wear):
-        return ("K",)
-    open_sides = []
-    for side, other in (("L", index - 1), ("R", index + 1)):
-        if 0 <= other < ROOF_COLUMNS and not is_settled(f"roof_{other}", wear):
-            open_sides.append(side)
-    return ("B", "K", "F") + tuple(side for side in ("L", "R") if side not in open_sides)
+        return ("K", "F")
+    sides = [side for side in "LR" if roof_side_covered(index, side, wear)]
+    return ("B", "K", "F") + tuple(sides)
+
+
+def roof_end_faces(part, index, wear, a, b):
+    """The K and F end faces on the x spans where no band covers them."""
+    x0, x1, y0, y1 = ROOF
+    z0 = BAND_TOP - 0.06
+    for side, y, flip in (("K", y0, True), ("F", y1, False)):
+        for low, high in uncovered_spans(side, a, b, wear):
+            quad = [V(low, y, z0), V(high, y, z0), V(high, y, BAND_TOP), V(low, y, BAND_TOP)]
+            part.face(quad if flip else quad[::-1], SLAB)
 
 
 def roof_panel(hp, wear, index):
     x0, x1, y0, y1 = ROOF
     width = (x1 - x0) / ROOF_COLUMNS
     a, b = x0 + index * width, x0 + (index + 1) * width
-    part = StructPart(f"roof_{index}", hp, pivot=((a + b) / 2, y0, BAND_TOP - 0.06))
+    part = StructPart(f"roof_{index}", hp, pivot=((a + b) / 2, y0, BAND_TOP))
     part.box(box_pts(a, b, y0, y1, BAND_TOP - 0.06, BAND_TOP), SLAB, drop=roof_panel_drops(index, wear), ch=0.0, relief=0.3)
+    roof_end_faces(part, index, wear, a, b)
+    if index == 1:
+        part.markers["smoke_roof"] = V((a + b) / 2, (y0 + y1) / 2, BAND_TOP)
     return part
 
 
@@ -171,7 +227,7 @@ def skylight_rib(hp, wear, index):
     y = (-0.06, 0.20)[index]
     part = StructPart(f"rib_{index}", hp, pivot=(-0.20, y, BAND_TOP))
     pts = rect_pts((-0.80, 0.40, y - 0.06, y + 0.06), BAND_TOP, (-0.80, 0.40, y - 0.04, y + 0.04), BAND_TOP + 0.06)
-    part.box(pts, SLAB, drop=("B", "L", "R"), roles={"T": GLASS}, ch=0.0)
+    part.box(pts, SLAB, drop=("B",), roles={"T": GLASS}, ch=0.0)
     return part
 
 
@@ -209,15 +265,15 @@ def gate_door(hp, wear):
 
 def gantry_rail(hp, wear):
     part = StructPart("gantry_rail", hp, pivot=(RAIL_X, HALL[3] - WALL_THICKNESS, RAIL_Z + 0.07))
-    pts = box_pts(RAIL_X - 0.035, RAIL_X + 0.035, HALL[2] + 0.10, HALL[3] - 0.10, RAIL_Z, RAIL_Z + 0.07)
-    part.box(pts, IRON, drop=("K", "F"), ch=0.0, bolts=0.1)
+    pts = box_pts(RAIL_X - 0.035, RAIL_X + 0.035, HALL[2] + WALL_THICKNESS - 0.005, HALL[3] - WALL_THICKNESS + 0.02, RAIL_Z, RAIL_Z + 0.07)
+    part.box(pts, IRON, drop=("B",), ch=0.0, bolts=0.1)
     return part
 
 
 def gantry(hp, wear):
     y = HALL[2] + WALL_THICKNESS + 0.20
     part = StructPart("gantry", hp, pivot=(RAIL_X, y, RAIL_Z))
-    part.box(box_pts(RAIL_X - 0.07, RAIL_X + 0.07, y - 0.08, y + 0.08, RAIL_Z - 0.12, RAIL_Z), IRON, drop=("T",), ch=0.0, bolts=0.06)
+    part.box(box_pts(RAIL_X - 0.07, RAIL_X + 0.07, y - 0.08, y + 0.08, RAIL_Z - 0.12, RAIL_Z), IRON, drop=("B",), ch=0.0, bolts=0.06)
     part.markers["anchor_gantry_hook"] = V(RAIL_X, y, RAIL_Z - 0.12)
     return part
 
@@ -225,6 +281,10 @@ def gantry(hp, wear):
 def stack(hp, wear):
     top = states.STATE[wear].get("stack_top")
     return kit.stub_stack(hp, STACK_CENTRE, BAND_TOP, STACK_SIZE, top or STACK_TOP, cap=top is None)
+
+
+def guy_anchors(hp, wear):
+    return kit.guy_anchors(hp, GUY_SITES, BAND_TOP)
 
 
 def stockpile(hp, wear):
@@ -280,7 +340,7 @@ def effective_transforms(parts, wear):
 
 
 def rest_parts(hp, wear):
-    parts = [footing(hp, wear), plinth(hp, wear), walls(hp, wear), gate_frame(hp, wear), gate_door(hp, wear), gantry_rail(hp, wear), gantry(hp, wear), stack(hp, wear), stockpile(hp, wear)]
+    parts = [footing(hp, wear), plinth(hp, wear), walls(hp, wear), gate_frame(hp, wear), gate_door(hp, wear), gantry_rail(hp, wear), gantry(hp, wear), stack(hp, wear), guy_anchors(hp, wear), stockpile(hp, wear)]
     parts += [wall_header(hp, wear)]
     parts += [band_segment(hp, wear, name) for name in BAND_RUNS]
     parts += [roof_panel(hp, wear, i) for i in range(ROOF_COLUMNS)]
@@ -306,7 +366,7 @@ def build(hp, wear):
     for part in parts:
         anchors.update(part.markers)
     if not states.STATE[wear].get("smoke"):
-        anchors.pop("smoke_hall", None)
+        anchors = {name: pos for name, pos in anchors.items() if not name.startswith("smoke_")}
     return parts, anchors
 
 

@@ -4,7 +4,7 @@ wall chain, and joint and board-mark relief.
 Pure geometry on top of harvester_geo.Part (bmesh in world space, tiles, +Y forward, z 0 at the slab underside). A
 structure is authored at its footprint (centre 0, 0); the gate bay faces south (-Y), the leeward stack stands east.
 Every function takes `hp` and builds the same large forms in the low and the high poly. Hidden contact faces are
-deleted, never left coincident, and no two visible faces face each other closer than the bake cage (`MIN_GAP`).
+deleted, never left coincident, and no two visible faces face each other closer than the bake cage (0.035 tile).
 """
 
 import math
@@ -12,17 +12,19 @@ import math
 import bmesh
 from mathutils import Matrix, Vector
 
-from harvester_geo import IRON, SLAB, TEAM, Part, V, box_pts
+from harvester_geo import IRON, SCORCH, SLAB, TEAM, Part, V, box_pts
 
-FOOTING, PAD = 13, 14
+FOOTING, PAD, GROOVE, BOARD_B, BOARD_C = 13, 14, 15, 16, 17
+BOARD_TONES = (SLAB, BOARD_B, BOARD_C)
 DECK_HEIGHT, RING_WIDTH, RING_HEIGHT = 0.10, 0.12, 0.08
 BOLT_RADIUS, BOLT_HEIGHT, BOLT_PITCH = 0.015, 0.012, 0.5
 PAD_ALONG, PAD_ACROSS, PAD_HEIGHT, PAD_INSET = 0.15, 0.08, 0.06, 0.02
-MIN_GAP = 0.05
+DOOR_SETBACK = 0.045
 LOW_CHAMFER_MIN = 0.019
-SEAM_DEPTH, SEAM_WIDTH, TIE_PITCH, TIE_INSET = 0.0045, 0.0042, 0.08, 0.016
-BOARD, BOARD_GROOVE, BOARD_DEPTH = 0.12, 0.007, 0.003
-SOUTH = -1
+SEAM_DEPTH, SEAM_WIDTH = 0.014, 0.02
+TIE_RADIUS, TIE_HEIGHT = 0.011, 0.003
+BOARD, BOARD_GROOVE, BOARD_DEPTH, BOARD_SLOPE = 0.12, 0.04, 0.014, 0.014
+CORNER_CHAMFER = 0.04
 
 
 class StructPart(Part):
@@ -64,7 +66,7 @@ class StructPart(Part):
                 self.bolt_ring(face, bolts)
 
     def panelize(self, face, cell):
-        """Cast joints: recessed panels with a ring of tie bolts, and board marks on vertical panels."""
+        """Cast joints: recessed panels with a flush plug at each tie hole, and board marks on vertical panels."""
         if len(face.verts) != 4:
             return
         a, b = (face.verts[0].co - face.verts[1].co).length, (face.verts[0].co - face.verts[3].co).length
@@ -72,8 +74,16 @@ class StructPart(Part):
         cells = self.split_grid(face, [i / nu for i in range(nu + 1)], [j / nv for j in range(nv + 1)])
         self.recess(list(cells.values()), SEAM_DEPTH, SEAM_WIDTH)
         for panel in list(cells.values()):
-            self.bolt_ring(panel, TIE_PITCH, inset=TIE_INSET)
+            self.tie_plugs(panel)
             self.board_marks(panel)
+
+    def tie_plugs(self, face):
+        """Two dark flush plugs closing the formwork tie holes, at a quarter and three quarters of the panel width."""
+        corners = [vert.co.copy() for vert in face.verts]
+        normal = face.normal.copy()
+        for u in (0.25, 0.75):
+            point = corners[0].lerp(corners[1], u).lerp(corners[3].lerp(corners[2], u), 0.5)
+            self.bolt(point, normal, TIE_RADIUS, TIE_HEIGHT, SCORCH)
 
     def board_marks(self, face, board=BOARD):
         """Horizontal formwork grooves on a vertical quad: thin recessed strips between boards."""
@@ -93,10 +103,11 @@ class StructPart(Part):
         cuts.append(1.0)
         grid = self.split_grid(face, [0.0, 1.0], cuts) if vertical else self.split_grid(face, cuts, [0.0, 1.0])
         grooves = [cell for (i, j), cell in grid.items() if (j if vertical else i) % 2 == 1]
-        self.recess(grooves, BOARD_DEPTH, 0.0)
-
-    def bolt_ring(self, face, spacing, inset=0.02, r=0.0075):
-        super().bolt_ring(face, spacing, inset, r)
+        for (i, j), cell in grid.items():
+            index = j if vertical else i
+            if index % 2 == 0:
+                cell[self.reg] = float(BOARD_TONES[(index // 2) % len(BOARD_TONES)])
+        self.recess(grooves, BOARD_DEPTH, BOARD_SLOPE, GROOVE)
 
     def hex_bolt(self, point, normal=(0.0, 0.0, 1.0)):
         self.bolt(Vector(point), Vector(normal), BOLT_RADIUS, BOLT_HEIGHT)
@@ -191,16 +202,16 @@ def pad(part, x, y, size_x, size_y, base_z):
 def plinth_steps(hp, hall, gate, wall_thickness, name="plinth", rises=(0.10, 0.10), outsets=(0.18, 0.08), run=0.34):
     """Two plinth step rings around the hall rectangle, the hall floor, and a ramp with a landing up to the gate (south).
 
-    `gate` is (x0, x1) of the opening. Each step is at least 0.05 tile wide. The steps are rings of treads and risers
-    only: everything under the treads is a void, so no hidden face exists. The second step top is the hall floor."""
+    `gate` is (x0, x1) of the opening; `outsets` run from the outer step to the inner one. Ring k spans outsets[k + 1] to
+    outsets[k] (the last ring ends at the hall wall) and each step is at least 0.05 tile wide. The steps are rings of treads and
+    risers only: everything under the treads is a void, so no hidden face exists. The last step top is the hall floor."""
     part = StructPart(name, hp, pivot=(0.0, 0.0, DECK_HEIGHT))
     z0 = DECK_HEIGHT
-    inner = hall
-    for rise, outset in zip(rises, outsets):
-        outer = outset_rect(hall, outset)
+    outlines = [outset_rect(hall, outset) for outset in outsets] + [hall]
+    for rise, outer, inner in zip(rises, outlines, outlines[1:]):
         for a, b, c, d, drop in ring_pieces(outer, inner, gate, hide_inner=True):
             part.box(box_pts(a, b, c, d, z0, z0 + rise), SLAB, drop=drop, ch=0.0)
-        inner, z0 = outer, z0 + rise
+        z0 += rise
     floor = z0
     hall_floor(part, hall, gate, wall_thickness, floor)
     landing = hall[2] - outsets[1]
@@ -208,11 +219,23 @@ def plinth_steps(hp, hall, gate, wall_thickness, name="plinth", rises=(0.10, 0.1
     return part
 
 
-def hall_floor(part, hall, gate, wall_thickness, z):
-    """Floor inside the walls plus the threshold strip across the gate."""
+def hall_floor(part, hall, gate, wall_thickness, z, cut=CORNER_CHAMFER):
+    """Floor inside the walls (corners cut like the wall's inner face), the cut-off corners of the hall outline, and the threshold."""
     x0, x1, y0, y1 = inset_rect(hall, wall_thickness)
-    part.face([V(x0, y0, z), V(x1, y0, z), V(x1, y1, z), V(x0, y1, z)], SLAB)
+    part.face(_cut_corner_outline((x0, x1, y0, y1), cut, z), SLAB)
+    hx0, hx1, hy0, hy1 = hall
+    for sx, sy, cx, cy in ((hx0, hy0, 1, 1), (hx1, hy0, -1, 1), (hx1, hy1, -1, -1), (hx0, hy1, 1, -1)):
+        corner, along_x, along_y = V(sx, sy, z), V(sx + cx * cut, sy, z), V(sx, sy + cy * cut, z)
+        part.face([corner, along_x, along_y] if cx * cy > 0 else [corner, along_y, along_x], SLAB)
     part.face([V(gate[0], hall[2], z), V(gate[1], hall[2], z), V(gate[1], y0, z), V(gate[0], y0, z)], SLAB)
+
+
+def _cut_corner_outline(rect, cut, z):
+    x0, x1, y0, y1 = rect
+    return [
+        V(x0 + cut, y0, z), V(x1 - cut, y0, z), V(x1, y0 + cut, z), V(x1, y1 - cut, z),
+        V(x1 - cut, y1, z), V(x0 + cut, y1, z), V(x0, y1 - cut, z), V(x0, y0 + cut, z),
+    ]
 
 
 def ramp(part, gate, y_start, y_landing, y_wall, z_low, z_high):
@@ -226,21 +249,52 @@ def ramp(part, gate, y_start, y_landing, y_wall, z_low, z_high):
     part.box(box_pts(gate[0], gate[1], y_landing, y_wall, z_low, z_high), SLAB, drop=("B", "K", "F"), ch=0.0, roles={"T": FOOTING})
 
 
-def wall_chain(part, outer, inner, floor, heights, cap_heights=None, hidden_tops=(), region=SLAB, relief=0.0):
+def wall_chain(part, outer, inner, floor, heights, cap_heights=None, covered_tops=None, region=SLAB, relief=0.0):
     """An open run of wall between matching outer and inner plan points, counter-clockwise, top height per station.
 
     Outer and inner quads, the top strip and both end caps are built; there is no bottom and no face between stations of
-    the same wall. `hidden_tops` lists the strips whose top is covered by another part, so no hidden contact face is built."""
+    the same wall. `covered_tops` maps a strip index to the share of the wall thickness, from the outer face, that another
+    part covers: that share has no top face (it would be a hidden contact face), the rest is still closed."""
     count = len(outer)
+    covered_tops = covered_tops or {}
     for i in range(count - 1):
         wall_quad(part, outer[i], outer[i + 1], floor, heights[i], heights[i + 1], region, relief, flip=False)
         wall_quad(part, inner[i], inner[i + 1], floor, heights[i], heights[i + 1], region, relief, flip=True)
-        if i not in hidden_tops:
-            top = [V(*outer[i], heights[i]), V(*outer[i + 1], heights[i + 1]), V(*inner[i + 1], heights[i + 1]), V(*inner[i], heights[i])]
+        start, end = (_toward(outer[i], inner[i], covered_tops.get(i, 0.0)), _toward(outer[i + 1], inner[i + 1], covered_tops.get(i, 0.0)))
+        if covered_tops.get(i, 0.0) < 1.0:
+            top = [V(*start, heights[i]), V(*end, heights[i + 1]), V(*inner[i + 1], heights[i + 1]), V(*inner[i], heights[i])]
             planar_faces(part, top, region)
     first, last = cap_heights or (heights[0], heights[-1])
     cap(part, outer[0], inner[0], floor, first, region, start=True)
     cap(part, outer[-1], inner[-1], floor, last, region, start=False)
+
+
+def chamfer_corners(outer, inner, size):
+    """Cut every turning station of a wall run by `size` along both runs; returns the new runs and each station's span in them."""
+    new_outer, new_inner, spans = [], [], []
+    for k in range(len(outer)):
+        if 0 < k < len(outer) - 1 and _turns(outer[k - 1], outer[k], outer[k + 1]):
+            spans.append((len(new_outer), len(new_outer) + 1))
+            for points, cut in ((outer, new_outer), (inner, new_inner)):
+                cut += [_step(points[k], points[k - 1], size), _step(points[k], points[k + 1], size)]
+        else:
+            spans.append((len(new_outer), len(new_outer)))
+            new_outer.append(outer[k])
+            new_inner.append(inner[k])
+    return new_outer, new_inner, spans
+
+
+def _turns(a, b, c):
+    return abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) > 1e-9
+
+
+def _step(point, towards, size):
+    length = math.hypot(towards[0] - point[0], towards[1] - point[1])
+    return (point[0] + (towards[0] - point[0]) * size / length, point[1] + (towards[1] - point[1]) * size / length)
+
+
+def _toward(point, target, share):
+    return (point[0] + (target[0] - point[0]) * share, point[1] + (target[1] - point[1]) * share)
 
 
 def planar_faces(part, quad, region):
@@ -282,9 +336,9 @@ def gate_frame(hp, wall_y, gate, z0, z1, width=0.10, proud=0.04, jamb_top=None, 
 
 
 def slab_door(hp, wall_y, gate, z0, z1, thickness=0.05, name="gate_door"):
-    """A sliding slab door recessed in the reveal; it rises into the header."""
-    part = StructPart(name, hp, pivot=((gate[0] + gate[1]) / 2, wall_y + 0.07 + thickness / 2, (z0 + z1) / 2))
-    y0 = wall_y + 0.07
+    """A sliding slab door in the middle of the wall thickness; it rises into the header pocket above the opening."""
+    y0 = wall_y + DOOR_SETBACK
+    part = StructPart(name, hp, pivot=((gate[0] + gate[1]) / 2, y0 + thickness / 2, (z0 + z1) / 2))
     faces = part.box(box_pts(gate[0], gate[1], y0, y0 + thickness, z0, z1), IRON, drop=("B", "T", "L", "R"), ch=0.0, bolts=0.12)
     if part.hp and "K" in faces and faces["K"].is_valid:
         cells = part.split_grid(faces["K"], [0, 0.08, 0.92, 1], [0, 0.1, 0.9, 1])
@@ -305,6 +359,15 @@ def stub_stack(hp, centre, base_z, size, shaft_top, cap=True, name="stack"):
     if cap:
         part.box(_frustum(cx, cy, upper * 1.12, upper * 1.12, taper_top, shaft_top), IRON, drop=("B",), ch=0.01)
     part.markers["anchor_stack_dust"] = V(cx, cy, shaft_top)
+    return part
+
+
+def guy_anchors(hp, sites, base_z, name="guy_anchors"):
+    """Steel anchor plates with an eye lug set into the roof slab, one per (x, y) site, for the stack guy lines."""
+    part = StructPart(name, hp, pivot=(sites[0][0], sites[0][1], base_z))
+    for x, y in sites:
+        part.box(box_pts(x - 0.04, x + 0.04, y - 0.04, y + 0.04, base_z, base_z + 0.014), IRON, ch=0.004, bolts=0.05)
+        part.box(box_pts(x - 0.012, x + 0.012, y - 0.03, y + 0.03, base_z + 0.014, base_z + 0.05), IRON, ch=0.004)
     return part
 
 

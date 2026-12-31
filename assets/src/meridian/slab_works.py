@@ -11,7 +11,7 @@ around their pivot and their damage is the node transform; every other part carr
 
 Parameters (globals before exec, or environment):
   WEAR  SANDSWORN_WEAR  100 / 60 / 25 / 0 (0 = wreck)
-Run standalone with `blender -b --python slab_works.py`, or via assets/tools/run.sh.
+Run standalone with `blender -b --python-exit-code 1 --python slab_works.py`, or via assets/tools/run.sh.
 """
 
 import os
@@ -29,12 +29,11 @@ MAPS = os.path.join(HERE, "slab_works_maps")
 uvstore = export.uvstore
 
 
-def merged_mesh(parts, name):
-    return export.merged_mesh(parts, name)
+merged_mesh = export.merged_mesh
 
 
 def bake_command(wear):
-    return f"blender -b --factory-startup --threads 6 --python assets/src/meridian/slab_works_bake.py -- {wear}"
+    return f"blender -b --factory-startup --threads 6 --python-exit-code 1 --python assets/src/meridian/slab_works_bake.py -- {wear}"
 
 
 def joined_low(wear=None):

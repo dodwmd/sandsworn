@@ -1,6 +1,6 @@
 """Cycles preview renders of the slab-works (CPU, denoised, warm low sun, sand ground, seat tint via TEAM mask).
 
-blender -b --factory-startup --threads 6 --python slab_works_render.py -- <outdir> [samples] [only=name,name]
+blender -b --factory-startup --threads 6 --python-exit-code 1 --python slab_works_render.py -- <outdir> [samples] [only=name,name]
 only picks from hero, contact, rts, pose, team, hp, wear (default all). Outputs in <outdir>:
   hero_3q, hero_rear, contact_sheet, rts, rts_far, rts_zoom, rts_rot135, pose_rest, pose_working, pose_sheet, team_mask_rts,
   hp_reference, wear_<state>, wear_rear_<state>, rts*_<state>, wear_sheet.

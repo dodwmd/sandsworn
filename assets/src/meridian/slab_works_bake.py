@@ -1,6 +1,6 @@
 """Bake the slab-works high poly onto the low poly atlas (512 px base colour, tangent normal, ORM).
 
-blender -b --factory-startup --threads 6 --python slab_works_bake.py -- <wear: 100|60|25|0> [samples]
+blender -b --factory-startup --threads 6 --python-exit-code 1 --python slab_works_bake.py -- <wear: 100|60|25|0> [samples]
 Writes slab_works_maps/wear<N>_{base,normal,orm}.png; run once per wear state (see structure_bake).
 """
 

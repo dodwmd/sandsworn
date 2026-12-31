@@ -6,7 +6,7 @@ heights only fall; part names in `gone` stay gone.
 
 Keys: gone (part names removed), hinge {part: degrees}, shift {part: (x, y, z)}, wall {station: top height},
 buttress {name: top height}, frame_top (jamb height, head removed when set), stack_top (shaft height, cap removed when set),
-smoke (hall smoke anchor), rubble (fallen pieces present).
+smoke (smoke anchors present), rubble (fallen pieces present).
 """
 
 ORDER = (100, 60, 25, 0)
@@ -14,35 +14,37 @@ STATION_COUNT = 13
 INTACT_WALL = 1.00
 NODE_PARTS = ("gate_door", "gantry")
 PARENT = {"gate_door": "gate_frame", "gantry": "gantry_rail", "vent_0": "roof_1", "vent_1": "roof_1"}
-ANCHOR_HOSTS = {"anchor_gantry_hook": "gantry", "anchor_gate_dust": "gate_frame", "anchor_stack_dust": "stack", "smoke_hall": "walls"}
+ANCHOR_HOSTS = {
+    "anchor_gantry_hook": "gantry", "anchor_gate_dust": "gate_frame", "anchor_stack_dust": "stack", "smoke_hall": "walls",
+    "smoke_break": "walls", "smoke_roof": "roof_1",
+}
 
 DELTAS = {
     100: {},
     60: {
-        "hinge": {"roof_1": 3, "vent_1": 6, "gate_door": 1.5, "stack": 2, "band_N0": 1.5, "stockpile": 2},
+        "hinge": {"vent_1": 6, "stack": 2, "stockpile": 2},
         "shift": {"gate_door": (0.0, 0.0, 0.02), "gantry": (0.0, 0.05, 0.0)},
         "wall": {3: 0.97, 6: 0.95, 11: 0.98},
         "buttress": {"buttress_N1": 0.80},
     },
     25: {
         "gone": ("roof_0", "band_S2", "band_N1", "rib_0", "rib_1", "buttress_N1"),
-        "hinge": {"roof_1": 12, "vent_1": 14, "vent_0": 5, "gate_door": 5, "stack": 8, "band_S0": 3, "band_W": 4, "band_N0": 3,
-                  "gantry_rail": 5, "gate_frame": 2, "stockpile": 5},
+        "hinge": {"roof_1": -9, "vent_1": 14, "vent_0": 5, "stack": 8, "gantry_rail": 5, "stockpile": 5},
         "shift": {"gate_door": (0.0, 0.0, 0.10), "gantry": (0.0, 0.15, 0.0)},
         "wall": {1: 0.62, 3: 0.86, 6: 0.46},
         "buttress": {"buttress_S1": 0.60},
         "smoke": True,
     },
     0: {
-        "gone": ("roof_1", "roof_2", "vent_0", "vent_1", "gate_door", "gantry", "wall_header", "band_E", "band_N2",
+        "gone": ("roof_1", "roof_2", "guy_anchors", "vent_0", "vent_1", "gate_door", "gantry", "wall_header", "band_E", "band_N2",
                  "band_S1", "band_S0", "buttress_S1", "buttress_S0"),
-        "hinge": {"band_W": 24, "band_N0": 32, "gantry_rail": 22, "stack": 14, "stockpile": 9, "gate_frame": 4},
-        "shift": {"band_W": (-0.06, 0.0, -0.44), "band_N0": (0.0, 0.10, -0.62),
-                  "stack": (0.10, 0.0, -0.60)},
+        "hinge": {"band_W": 24, "band_N0": 32, "gantry_rail": 22, "stack": 14, "stockpile": 9},
+        "shift": {"band_W": (-0.06, 0.0, -0.44), "band_N0": (0.0, 0.16, -0.62),
+                  "stack": (-0.05, 0.0, -0.66)},
         "wall": {0: 0.52, 1: 0.40, 2: 0.58, 3: 0.46, 4: 0.66, 5: 0.44, 6: 0.34, 7: 0.50, 8: 0.62, 9: 0.42, 10: 0.55, 11: 0.38,
                  12: 0.48},
         "buttress": {"buttress_N0": 0.45},
-        "frame_top": 0.62,
+        "frame_top": 0.40,
         "stack_top": 1.40,
         "rubble": True,
     },
@@ -55,7 +57,7 @@ def merged(base, extra):
         old = out.get(key)
         if isinstance(value, dict) and isinstance(old, dict):
             out[key] = merged(old, value)
-        elif isinstance(value, tuple) and isinstance(old, tuple):
+        elif key == "gone" and isinstance(old, tuple):
             out[key] = tuple(dict.fromkeys(old + value))
         else:
             out[key] = value
