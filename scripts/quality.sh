@@ -4,12 +4,18 @@ set -euo pipefail
 # V8 heap cap applies to each step and MemoryMax to all of them together. Each step's output is
 # buffered and printed whole, in step order, only when the step fails.
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-steps=(${SANDSWORN_QUALITY_STEPS:-typecheck lint format-check deps dead dup})
+read -ra steps <<<"${SANDSWORN_QUALITY_STEPS:-typecheck lint format-check deps dead dup}"
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 pids=()
+stop_steps() {
+  kill -TERM -- "${pids[@]/#/-}" 2>/dev/null || true
+  exit "$1"
+}
+trap 'stop_steps 130' INT
+trap 'stop_steps 143' TERM
 for step in "${steps[@]}"; do
-  "./scripts/$step.sh" >"$logs/$step" 2>&1 &
+  setsid "./scripts/$step.sh" >"$logs/$step" 2>&1 &
   pids+=($!)
 done
 failed=()

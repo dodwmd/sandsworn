@@ -24,10 +24,6 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - uses: actions/cache@v4
-        with:
-          path: node_modules/.cache/eslint
-          key: eslint-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'tsconfig.json', 'src/**', 'tests/**') }}
       - run: make setup
       - run: make typecheck
       - run: make lint
