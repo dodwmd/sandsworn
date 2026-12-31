@@ -31,7 +31,7 @@ function holdAt(sim: Sim, x: number, y: number): void {
 }
 
 function tilesFreedWhileHeld(sim: Sim): string[] {
-  const rebuilt = Occupancy.from(sim.world, NO_STRUCTURES, NO_FLIERS);
+  const rebuilt = build(sim.world, NO_STRUCTURES, NO_FLIERS);
   const drift: string[] = [];
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
