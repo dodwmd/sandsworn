@@ -54,7 +54,7 @@ NO_SHIFT = (0.0, 0.0, 0.0)
 WOUND_ANCHOR_PLATE = 4
 PARENT = {"mandible_L": "head", "mandible_R": "head", "scoop": "head"}
 GONE_PLATES = {100: (), 60: (), 25: (4, 8), 0: (1, 4, 8, 9)}
-CHIPS = {"plate_06": (-1, {60: 0.10, 25: 0.12, 0: 0.14})}
+CHIPS = {"plate_05": (1, {60: 0.10, 25: 0.12, 0: 0.14})}
 MANDIBLE_CUT = {"mandible_L": {100: 0, 60: 0, 25: 0, 0: 1}, "mandible_R": {100: 0, 60: 1, 25: 2, 0: 4}}
 LOW_BLADE_INTERVALS = 6
 
