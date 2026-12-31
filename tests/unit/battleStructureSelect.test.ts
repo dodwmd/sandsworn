@@ -40,7 +40,7 @@ function boxSelect(from: [number, number], to: [number, number]): void {
 }
 
 const sellButton = (): HTMLButtonElement | null =>
-  battle.root.querySelector<HTMLButtonElement>(".ui-structure button");
+  battle.root.querySelector<HTMLButtonElement>(".ui-structure-sell");
 
 describe("selecting your own structure", () => {
   it("shows its name, health and sell refund, and frames the footprint", () => {

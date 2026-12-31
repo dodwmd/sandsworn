@@ -16,6 +16,11 @@ describe("the guide for structures", () => {
     expect(sell).toMatch(/Sell button/);
   });
 
+  it("says how to set and clear a rally point", () => {
+    expect(keysOf("Set a rally point")).toMatch(/right click ground/i);
+    expect(keysOf("Clear the rally point")).toMatch(/Clear rally button/);
+  });
+
   it("keeps sell keys clear of the stop, help and dismiss keys", () => {
     const taken = ["KeyX", "KeyH", "KeyF", "Period", "Escape"];
     for (const code of SELL_KEYS) expect(taken).not.toContain(code);

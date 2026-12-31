@@ -7,7 +7,8 @@ import { owedAt, scaled } from "./production-math";
 import { placeStructure } from "./production-place";
 import { placeSlab } from "./production-slab";
 import { sellStructure } from "./production-sell";
-import { cancelQueue, queueStructure, queueUnit, setRally } from "./production-queue";
+import { cancelQueue, queueStructure, queueUnit } from "./production-queue";
+import { clearRally, setRally } from "./production-rally";
 import { spawnUnit } from "./production-spawn";
 import { sweepOrphans } from "./production-sweep";
 import { occupiedTiles } from "./occupancy";
@@ -104,6 +105,8 @@ function dispatch(ctx: ProductionContext, playerId: number, command: Command): R
       return forPlayer(ctx, playerId, (p) => sellStructure(ctx, p, command.structureId));
     case "setRally":
       return setRally(ctx, command.producerId, command.x, command.y);
+    case "clearRally":
+      return clearRally(ctx, command.producerId);
     default:
       return null;
   }

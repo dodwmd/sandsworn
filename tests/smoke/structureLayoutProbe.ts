@@ -6,6 +6,8 @@ export const PROBE_STRUCTURE_LAYOUT = `(async () => {
   if (!panel || !hud || !side || !queue) return ["the battle mounted no structure panel"];
   const lines = panel.querySelector(".ui-structure-lines");
   const sell = panel.querySelector(".ui-structure-sell");
+  const clearRally = panel.querySelector(".ui-structure-rally-clear");
+  if (!clearRally) return ["the structure panel mounted no Clear rally button"];
   const added = [];
   const addTo = (parent, node) => {
     parent.append(node);
@@ -64,11 +66,12 @@ export const PROBE_STRUCTURE_LAYOUT = `(async () => {
   const saved = {
     unitsHidden: unitsBox.hidden,
     menuHidden: unitsMenu.hidden,
-    queueListHidden: unitsQueue.hidden, hidden: panel.hidden, queueHidden: queue.hidden, text: sell.textContent, off: sell.disabled };
+    clearHidden: clearRally.hidden, queueListHidden: unitsQueue.hidden, hidden: panel.hidden, queueHidden: queue.hidden, text: sell.textContent, off: sell.disabled };
   queue.hidden = false;
   unitsBox.hidden = false;
   unitsMenu.hidden = false;
   unitsQueue.hidden = false;
+  clearRally.hidden = false;
   panel.hidden = false;
   sell.textContent = "Keep at least one structure";
   sell.disabled = true;
@@ -91,6 +94,7 @@ export const PROBE_STRUCTURE_LAYOUT = `(async () => {
   if (!visible(lines)) problems.push("the structure panel name and health cannot be reached");
   if (!unitButtons.every(visible)) problems.push("a unit button of a producer cannot be reached");
   if (!queueCancels.every(visible)) problems.push("a producer queue cancel button cannot be reached");
+  if (!visible(clearRally)) problems.push("the Clear rally button cannot be reached below a full producer panel");
   if (!visible(sell)) problems.push("the Sell button cannot be reached below a full producer panel");
   const panelBox = panel.getBoundingClientRect();
   const unitsOutside = unitButtons.filter((node) => {
@@ -105,6 +109,7 @@ export const PROBE_STRUCTURE_LAYOUT = `(async () => {
   unitsBox.hidden = saved.unitsHidden;
   unitsMenu.hidden = saved.menuHidden;
   unitsQueue.hidden = saved.queueListHidden;
+  clearRally.hidden = saved.clearHidden;
   queue.hidden = saved.queueHidden;
   sell.textContent = saved.text;
   sell.disabled = saved.off;

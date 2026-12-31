@@ -24,6 +24,7 @@ import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
 import { createHudNotice, type HudNoticeText } from "./hudNotice";
 import { createReadyNotice } from "./readyNotice";
 import { wasRejected } from "./rejectNotice";
+import { clearSelectedRally } from "./rallyControl";
 import { sellSelected } from "./sellControl";
 import { selectionView } from "./selectionView";
 import { selectedStructureId, structurePanelView } from "./structureSelection";
@@ -201,6 +202,9 @@ function mountStructureControls(
     },
     onCancel: (itemId) => {
       cancelQueued(submit, itemId);
+    },
+    onClearRally: () => {
+      clearSelectedRally(ports);
     },
   });
 }

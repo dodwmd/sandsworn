@@ -27,5 +27,6 @@ export function idleControls(): ControlsHooks {
     isRefinery: () => false,
     defs: createDefLookup(loadGameData(rawGameContent)),
     slabCost: 20,
+    producesUnits: () => false,
   };
 }
