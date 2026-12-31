@@ -20,7 +20,10 @@ Decided: TEAM share is the pixel share at the RTS camera (#388); the area-share 
 Open, owner decision pending:
 
 - Scout buggy: wear 100 mean 14.5% and wear 60 mean 15.5% above the 10-14% band, rear view 8.5% and 9.1% below it.
-- Medium tank: 7.5% at 48 tiles and the six-azimuth figures above (#391).
+- Medium tank: the six measured azimuths are inside 8-12%. Open: the 8-azimuth mean (not measured) and the 48-tile 7.5% (not a 2.3 gate) (#391).
+- Island rule deviations (#412): harvester 4 islands, medium tank 4 islands (limit is main area plus two further islands).
+- Scout buggy wear gap 0.09 at wear 100 and 60, under the 0.10 rule (#412).
+- Judgement calls: the island rule (main area plus at most two further islands, a mirrored or symmetric set is one), and gating the wear 60 mean as well (the owner named only the rear view and the azimuth mean).
 - Light vehicle texture size 512 px (P).
 - Flier altitude is the pad-sole height with no offset (P).
 

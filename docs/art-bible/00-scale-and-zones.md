@@ -97,7 +97,7 @@ A model may be up to 5% under a target on any axis, never over the footprint on 
 
 ### 2.1 Mechanism: vertex-colour mask, one material
 
-Choice: the red channel of the mesh vertex colour (`COLOR_0`) is the TEAM mask (1 = recolourable, 0 = not). Green channel is reserved for a wear/damage mask (rules 2.5). Blue is unused (keep 0).
+Choice: the red channel of the mesh vertex colour (`COLOR_0`) is the TEAM mask (1 = recolourable, 0 = not). Green channel is reserved for a wear/damage mask (rules 2.4). Blue is unused (keep 0).
 
 Why not the alternatives:
 
@@ -226,7 +226,7 @@ Code note: each faction ships its own GLB per id under `public/models/<faction>/
 - Recoil moves the barrel node along its local -Y (glTF local +Z). The node is turned so its local axis is the barrel axis (within 1 degree). Fire poses are node transforms, never exported geometry. Turret turns by node rotation and sweeps 360 degrees clear of the hull.
 - Other nodes keep identity rotation except nodes that carry the geometry's own tilt (the shared export gate measures the box of a rotated node).
 
-Shipped exceptions (committed GLBs, PR #410 QA round 1). The scout buggy follows the rule. Anchors (`anchor_*`) and smoke anchors (`smoke_*`) sit at the scene root, not under their part, in the medium tank, the artillery (follow-up #408), the Bulwark, the lifter and the harvester; the harvester node tree is completely flat. Retrofit for the medium tank, Bulwark, lifter and harvester: #411. Scout buggy contact faces and barrel axis: #409.
+Shipped exceptions (committed GLBs, PR #410 QA rounds 1 and 2). The scout buggy follows the rule. Anchors at the scene root, not under their part: medium tank `anchor_dust_L/R`, `anchor_exhaust_L/R`, `smoke_engine`, `smoke_track`, `smoke_turret`; Bulwark `anchor_dust_L/R`, `anchor_exhaust_L/R`, `smoke_engine`, `smoke_glacis`; artillery `anchor_exhaust`, `anchor_spade_dust`, `smoke_bin`, `smoke_cradle`, `smoke_hull`. `anchor_muzzle` is a child of the barrel in the medium tank, the Bulwark and the artillery (artillery wreck: it hangs under `artillery_barrel_tip` at the root, #408). The Bulwark `smoke_turret` is a child of the turret. The harvester and lifter trees are completely flat in every state (no node has children), so all their anchors sit at the root. Retrofit for the medium tank, Bulwark, lifter and harvester: #411. Scout buggy contact faces and barrel axis: #409.
 
 ### 2.8 Originality guard for the setting
 
