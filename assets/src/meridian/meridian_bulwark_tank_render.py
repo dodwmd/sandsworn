@@ -54,6 +54,8 @@ def setup_scene():
     scene.view_settings.look = "AgX - Punchy" if "AgX - Punchy" in [i.identifier for i in bpy.types.ColorManagedViewSettings.bl_rna.properties["look"].enum_items] else "None"
     scene.view_settings.exposure = -0.6
     scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGB"
+    scene.render.image_settings.compression = 100
     world = bpy.data.worlds.new("preview_sky")
     world.use_nodes = True
     nodes = world.node_tree.nodes
@@ -281,11 +283,19 @@ def tile_images(paths, cols, out, scale=1):
         bpy.data.images.remove(im)
     rows = [np.concatenate(imgs[i : i + cols], axis=1) for i in range(0, len(imgs), cols)]
     sheet = np.concatenate(rows[::-1], axis=0)
-    img = bpy.data.images.new("sheet", sheet.shape[1], sheet.shape[0], alpha=True)
+    img = bpy.data.images.new("sheet", sheet.shape[1], sheet.shape[0], alpha=False)
     img.pixels.foreach_set(sheet.ravel())
-    img.filepath_raw = os.path.join(OUT, out)
-    img.file_format = "PNG"
-    img.save()
+    save_unmapped(img, os.path.join(OUT, out))
+    bpy.data.images.remove(img)
+
+
+def save_unmapped(img, path):
+    """Write the image with the scene PNG settings and no view transform, so tiles keep their colours."""
+    view = bpy.context.scene.view_settings
+    saved = view.view_transform, view.look
+    view.view_transform, view.look = "Standard", "None"
+    img.save_render(path, scene=bpy.context.scene)
+    view.view_transform, view.look = saved
 
 
 def want(name):
@@ -358,6 +368,7 @@ def measure_team(wear):
         o.data.materials.append(mm)
     old = (scene.view_settings.view_transform, scene.view_settings.look, scene.render.film_transparent, scene.cycles.use_denoising)
     scene.view_settings.view_transform, scene.view_settings.look = "Standard", "None"
+    scene.render.image_settings.color_mode = "RGBA"
     scene.render.film_transparent = True
     scene.cycles.use_denoising = False
     for o in bpy.data.objects:
@@ -386,6 +397,7 @@ def measure_team(wear):
         if o.name == "ground":
             o.hide_render = False
     scene.view_settings.view_transform, scene.view_settings.look = old[0], old[1]
+    scene.render.image_settings.color_mode = "RGB"
     scene.render.film_transparent, scene.cycles.use_denoising = old[2], old[3]
     clear_model()
     line = " ".join(f"az{az}={v[0] * 100:.1f}%" for az, v in shares.items())
@@ -452,7 +464,7 @@ def main():
             rts(f"rts_{tag}.png", 22.0)
             rts(f"rts_far_{tag}.png", 48.0)
             rts(f"rts_rear_{tag}.png", 22.0, 20)
-            render(orbit(150, 26, 3.5, target=(0, 0.05, 0.28), fov=0.5), f"wear_{tag}.png", 800, 800)
+            render(orbit(150, 26, 3.5, target=(0, 0.05, 0.28), fov=0.5), f"wear_{tag}.png", 640, 640)
             sheet.append(f"wear_{tag}.png")
             clear_model()
         if len(sheet) == 4:

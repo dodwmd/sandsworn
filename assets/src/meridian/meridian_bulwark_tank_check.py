@@ -1,6 +1,10 @@
 """Check the exported Bulwark Tank GLBs: asset rules, node tree, turret swing clearance and barrel recoil.
 
-python3 meridian_bulwark_tank_check.py <glb> [<glb> ...]     (needs numpy only; no Blender)
+python3 meridian_bulwark_tank_check.py <glb> [<glb> ...]            (needs numpy only; no Blender)
+python3 meridian_bulwark_tank_check.py --team <glb> [<glb> ...]     TEAM pixel share table instead of the checks
+
+The TEAM table rasterises the GLB triangles (z-buffer, pixel centres, COLOR_0 R above 0.5 is TEAM) from the RTS camera:
+30 degrees elevation, 0.8 rad vertical field of view, distance 22 tiles, 1920 x 1080, azimuth 0 = from the rear.
 
 Prints one CHECK line per rule and per GLB, then CHECK_OK or CHECK_FAILED. Coordinates are converted from glTF
 (Y up) back to the model frame (Z up, +Y forward). The turret group (turret node and its mesh descendants) is
@@ -26,7 +30,14 @@ GLTF_TO_MODEL = np.array([[1.0, 0, 0, 0], [0, 0, -1.0, 0], [0, 1.0, 0, 0], [0, 0
 TURRET_NODE = "bulwark_turret"
 BARREL_NODE = "bulwark_barrel"
 MUZZLE_NODE = "anchor_muzzle"
-COMPONENT_DTYPE = {5126: np.float32, 5123: np.uint16, 5125: np.uint32}
+COMPONENT_DTYPE = {5126: np.float32, 5121: np.uint8, 5123: np.uint16, 5125: np.uint32}
+NORMALISE = {5121: 255.0, 5123: 65535.0}
+RTS_ELEVATION = np.radians(30)
+RTS_FOV = 0.8
+RTS_DISTANCE = 22.0
+RTS_TARGET = np.array([0.0, 0.0, 0.25])
+RTS_SIZE = (1920, 1080)
+AZIMUTHS = (0, 45, 90, 135, 180, 225, 270, 315)
 COMPONENT_COUNT = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
 
@@ -49,7 +60,8 @@ class Glb:
         stride = view.get("byteStride", width * dtype.itemsize)
         base = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
         raw = np.frombuffer(self.blob, np.uint8, count=stride * acc["count"], offset=base).reshape(acc["count"], stride)
-        return raw[:, : width * dtype.itemsize].copy().view(dtype).reshape(acc["count"], width)
+        values = raw[:, : width * dtype.itemsize].copy().view(dtype).reshape(acc["count"], width)
+        return values / NORMALISE[acc["componentType"]] if acc.get("normalized") else values
 
     def local_matrix(self, index):
         node = self.nodes[index]
@@ -250,6 +262,75 @@ def check_anchors_clear(glb, report):
         report(f"{name} outside every mesh volume", inside_solids(point, solids) == 0)
 
 
+def camera_pixels(points, azimuth):
+    a = np.radians(azimuth)
+    position = RTS_TARGET + RTS_DISTANCE * np.array([np.sin(a) * np.cos(RTS_ELEVATION), -np.cos(a) * np.cos(RTS_ELEVATION), np.sin(RTS_ELEVATION)])
+    forward = (RTS_TARGET - position) / np.linalg.norm(RTS_TARGET - position)
+    right = np.cross(forward, [0.0, 0.0, 1.0])
+    right /= np.linalg.norm(right)
+    up = np.cross(right, forward)
+    rel = points - position
+    depth = rel @ forward
+    scale = np.tan(RTS_FOV / 2)
+    width, height = RTS_SIZE
+    px = ((rel @ right) / depth / (scale * width / height) + 1) / 2 * width
+    py = (1 - (rel @ up) / depth / scale) / 2 * height
+    return px, py, depth
+
+
+def raster_team(triangles, is_team, azimuth):
+    """Visible pixels and TEAM pixels of the model from the RTS camera at one azimuth."""
+    width, height = RTS_SIZE
+    px, py, depth = camera_pixels(triangles.reshape(-1, 3), azimuth)
+    px, py, depth = px.reshape(-1, 3), py.reshape(-1, 3), depth.reshape(-1, 3)
+    nearest = np.full((height, width), np.inf)
+    team = np.zeros((height, width), bool)
+    for k in range(len(px)):
+        x0, x1 = int(np.floor(px[k].min())), int(np.ceil(px[k].max()))
+        y0, y1 = int(np.floor(py[k].min())), int(np.ceil(py[k].max()))
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        det = (px[k, 1] - px[k, 0]) * (py[k, 2] - py[k, 0]) - (px[k, 2] - px[k, 0]) * (py[k, 1] - py[k, 0])
+        if abs(det) < 1e-9:
+            continue
+        u = ((gx - px[k, 0]) * (py[k, 2] - py[k, 0]) - (px[k, 2] - px[k, 0]) * (gy - py[k, 0])) / det
+        v = ((px[k, 1] - px[k, 0]) * (gy - py[k, 0]) - (gx - px[k, 0]) * (py[k, 1] - py[k, 0])) / det
+        inside = (u >= 0) & (v >= 0) & (u + v <= 1)
+        z = depth[k, 0] + u * (depth[k, 1] - depth[k, 0]) + v * (depth[k, 2] - depth[k, 0])
+        window = (slice(y0, y1 + 1), slice(x0, x1 + 1))
+        closer = inside & (z < nearest[window])
+        nearest[window] = np.where(closer, z, nearest[window])
+        team[window] = np.where(closer, is_team[k], team[window])
+    return int(team.sum()), int(np.isfinite(nearest).sum())
+
+
+def team_shares(glb):
+    corners, flags = [], []
+    for index in glb.mesh_nodes():
+        prim = glb.doc["meshes"][glb.nodes[index]["mesh"]]["primitives"][0]
+        triangles = glb.accessor(prim["indices"]).reshape(-1, 3)
+        red = glb.accessor(prim["attributes"]["COLOR_0"])[:, 0][triangles]
+        corners.append(world_triangles(glb, index))
+        flags.append((red > 0.5).all(axis=1))
+    triangles, is_team = np.concatenate(corners), np.concatenate(flags)
+    return {az: raster_team(triangles, is_team, az) for az in AZIMUTHS}, area_share(triangles, is_team)
+
+
+def area_share(triangles, is_team):
+    """TEAM share of the surface area of triangles that do not face down (normal z above -0.2)."""
+    cross = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    area = np.linalg.norm(cross, axis=1) / 2
+    upward = cross[:, 2] / np.maximum(np.linalg.norm(cross, axis=1), 1e-12) > -0.2
+    return float(area[upward & is_team].sum() / area[upward].sum())
+
+
+def print_team_table(paths):
+    for path in paths:
+        shares, area = team_shares(Glb(path))
+        cells = " ".join(f"{az}={100 * t / max(1, solid):.1f}" for az, (t, solid) in shares.items())
+        mean = sum(t / max(1, solid) for t, solid in shares.values()) / len(shares)
+        print(f"TEAM {path.split('/')[-1]}: az {cells} mean={100 * mean:.1f}% model_px_az0={shares[0][1]} area={100 * area:.1f}%")
+
+
 def check(path):
     glb = Glb(path)
     results = []
@@ -268,6 +349,9 @@ def check(path):
 
 
 def main():
+    if sys.argv[1] == "--team":
+        print_team_table(sys.argv[2:])
+        return 0
     outcomes = [check(path) for path in sys.argv[1:]]
     print("CHECK_OK" if all(outcomes) else "CHECK_FAILED")
     return 0 if all(outcomes) else 1
