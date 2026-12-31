@@ -21,7 +21,12 @@ const medic = { id: "medic", name: "Medic", cost: 150, queued: 1, progress: 0.5 
 
 let root: HTMLElement;
 let panel: StructurePanel;
-const actions = { onSell: vi.fn(), onQueue: vi.fn(), onCancel: vi.fn() };
+const actions = {
+  onSell: vi.fn(),
+  onQueue: vi.fn(),
+  onCancel: vi.fn(),
+  onClearRally: vi.fn(),
+};
 
 beforeEach(() => {
   vi.resetAllMocks();

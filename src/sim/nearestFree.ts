@@ -19,6 +19,17 @@ export function findNearestFree(
   return null;
 }
 
+export function claimNearestFree(
+  grid: Grid,
+  from: Point,
+  occupied: Set<number>,
+  maxRadius: number,
+): Point | null {
+  const spot = findNearestFree(grid, from, (x, y) => occupied.has(grid.idx(x, y)), maxRadius);
+  if (spot) occupied.add(grid.idx(spot.x, spot.y));
+  return spot;
+}
+
 function farthestEdgeDistance(grid: Grid, from: Point): number {
   return Math.max(from.x, grid.width - 1 - from.x, from.y, grid.height - 1 - from.y);
 }

@@ -1,5 +1,6 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { createDestinationMarker } from "../render/destinationMarker";
+import { createRallyMarker } from "../render/rallyMarker";
 import { createSelectionLayer, type RingPosition } from "../render/selectionLayer";
 import { createStructureFrame } from "../render/structureFrame";
 import type { UnitCommand } from "../ui/commands";
@@ -8,7 +9,7 @@ import type { SelectionStore } from "../ui/selectionStore";
 import type { FrameView } from "./interp";
 import type { SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
-import { selectedFootprint } from "./structureSelection";
+import { selectedFootprint, selectedRally } from "./structureSelection";
 
 export interface SelectionFeedbackSource {
   readonly scene: Scene;
@@ -30,12 +31,16 @@ export function mountSelectionFeedback(source: SelectionFeedbackSource): Selecti
   const rings = createSelectionLayer(source.scene);
   const frame = createStructureFrame(source.scene);
   const marker = createDestinationMarker(source.scene);
+  const rallyFlag = createRallyMarker(source.scene);
   return {
     step(deltaSeconds) {
       const snapshot = source.latest();
       const area = snapshot && selectedFootprint(snapshot, source.selection, source.shapeOf);
       if (area) frame.show(area);
       else frame.hide();
+      const rally = snapshot && selectedRally(snapshot, source.selection);
+      if (rally) rallyFlag.show(rally.x, rally.y);
+      else rallyFlag.hide();
       const unitIds = source.selection.units;
       rings.sync(unitIds, source.frame()?.positions ?? NO_POSITIONS);
       marker.step(deltaSeconds);
@@ -47,6 +52,7 @@ export function mountSelectionFeedback(source: SelectionFeedbackSource): Selecti
       rings.dispose();
       frame.dispose();
       marker.dispose();
+      rallyFlag.dispose();
     },
   };
 }

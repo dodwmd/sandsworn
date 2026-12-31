@@ -48,12 +48,19 @@ export interface HudQueueEntry {
   readonly ready: boolean;
 }
 
+export interface HudRally {
+  readonly producer: number;
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface HudRecord {
   readonly supplies: number;
   readonly committed: number;
   readonly powerProduced: number;
   readonly powerUsed: number;
   readonly queue: readonly HudQueueEntry[];
+  readonly rallies: readonly HudRally[];
 }
 
 export interface SnapshotMessage {
