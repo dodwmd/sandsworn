@@ -97,6 +97,14 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
     rows: [
       { action: "Select a structure", keys: "Left click one of your structures" },
       {
+        action: "Set a rally point",
+        keys: "Right click ground with a unit-producing structure selected (units it builds then walk there)",
+      },
+      {
+        action: "Clear the rally point",
+        keys: "The Clear rally button in the selection panel",
+      },
+      {
         action: "Sell the selected structure",
         keys: `${joinKeys(SELL_KEYS)}, or the Sell button in the selection panel (it shows the refund, and selling is immediate)`,
       },

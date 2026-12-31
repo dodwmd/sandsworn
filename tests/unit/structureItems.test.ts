@@ -28,7 +28,15 @@ function entry(structureId: string, id: number, progress: number, ready = false)
 }
 
 function hudWith(overrides: Partial<HudRecord> = {}): HudRecord {
-  return { supplies: 1000, committed: 0, powerProduced: 0, powerUsed: 0, queue: [], ...overrides };
+  return {
+    supplies: 1000,
+    committed: 0,
+    powerProduced: 0,
+    powerUsed: 0,
+    queue: [],
+    rallies: [],
+    ...overrides,
+  };
 }
 
 function itemOf(

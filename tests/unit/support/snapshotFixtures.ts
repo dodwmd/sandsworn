@@ -6,6 +6,7 @@ export const EMPTY_HUD: HudRecord = {
   powerProduced: 0,
   powerUsed: 0,
   queue: [],
+  rallies: [],
 };
 
 export interface Row {

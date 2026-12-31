@@ -14,6 +14,7 @@ import { createDefLookup } from "../sim/defs";
 import { mountBattleHud, type BattleHudContext } from "./battleHud";
 import { startBattleView } from "./battleView";
 import { levelTerrain } from "./levelTerrain";
+import { createProducerLookup } from "./producerLookup";
 import { createRefineryLookup } from "./refineryLookup";
 import { createOutcomeWatch } from "./outcomeWatch";
 import type { GameCommand } from "./protocol";
@@ -105,6 +106,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
         unitDefOf,
         selection,
         isRefinery: createRefineryLookup(env.data),
+        producesUnits: createProducerLookup(env.data),
         commands: { submit },
         placement,
       },
