@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import type { Cdp } from "./cdp.ts";
+import { frameHash, settledFrameHash } from "./frames.ts";
 import { pauseSim } from "./workerProbe.ts";
 
 const HOLD_MS = 800;
@@ -16,24 +16,6 @@ const sleep = (ms: number): Promise<void> =>
   new Promise((done) => {
     setTimeout(done, ms);
   });
-
-async function frameHash(page: Cdp): Promise<string> {
-  await sleep(SETTLE_MS);
-  const shot = await page.send("Page.captureScreenshot", { format: "png" });
-  return createHash("sha256").update(String(shot.data)).digest("hex");
-}
-
-const SETTLE_TRIES = 20;
-
-async function settledFrameHash(page: Cdp): Promise<string | undefined> {
-  let previous = await frameHash(page);
-  for (let tries = 0; tries < SETTLE_TRIES; tries++) {
-    const current = await frameHash(page);
-    if (current === previous) return current;
-    previous = current;
-  }
-  return undefined;
-}
 
 async function holdKey(page: Cdp, code: string, key: string, keyCode: number): Promise<void> {
   const base = { code, key, windowsVirtualKeyCode: keyCode };

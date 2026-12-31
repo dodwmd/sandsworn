@@ -77,6 +77,8 @@ class PlacementController implements PlacementControl {
     this.deps.mode.cancel();
   }
 
+  onStart = (listener: () => void): (() => void) => this.deps.mode.onStart(listener);
+
   abort(): void {
     this.deps.mode.endStroke();
   }

@@ -16,6 +16,7 @@ function routed(active: boolean): ReturnType<typeof vi.fn> {
       confirm: vi.fn(),
       cancel: vi.fn(),
       abort: vi.fn(),
+      onStart: () => vi.fn(),
     },
   );
   handlers.doubleClick?.(point, modifiers);
@@ -46,6 +47,7 @@ describe("double click in a gesture that began while placing", () => {
         confirm: vi.fn(),
         cancel: vi.fn(),
         abort: vi.fn(),
+        onStart: () => vi.fn(),
       },
     );
     handlers.press?.(point);
