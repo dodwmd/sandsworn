@@ -62,7 +62,7 @@ describe("control end to end", () => {
     elapse(SIM_STEP_MS);
     expect(ticks).toEqual([1, 2]);
     elapse(SIM_STEP_MS * 100);
-    expect(ticks).toHaveLength(2 + MAX_STEPS_PER_WAKE);
+    expect(ticks).toEqual([1, 2, 2 + MAX_STEPS_PER_WAKE]);
   });
 
   it("speed changes the tick rate", () => {
@@ -70,11 +70,11 @@ describe("control end to end", () => {
     elapse(SIM_STEP_MS);
     client.setSpeed(2);
     elapse(SIM_STEP_MS);
-    expect(ticks).toEqual([1, 2, 3]);
+    expect(ticks).toEqual([1, 3]);
     client.setSpeed(0.5);
     elapse(SIM_STEP_MS);
     elapse(SIM_STEP_MS);
-    expect(ticks).toEqual([1, 2, 3, 4]);
+    expect(ticks).toEqual([1, 3, 4]);
   });
 
   it("queues commands submitted while paused and applies them on resume", () => {
@@ -97,6 +97,6 @@ describe("control end to end", () => {
     client.setSpeed(9);
     elapse(SIM_STEP_MS);
     expect(errors).toEqual(["control.value must be a speed in (0, 8]"]);
-    expect(ticks).toEqual([1, 2]);
+    expect(ticks).toEqual([2]);
   });
 });
