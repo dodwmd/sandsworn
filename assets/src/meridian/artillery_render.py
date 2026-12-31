@@ -1,7 +1,7 @@
 """Cycles preview renders of the artillery (CPU, denoised, warm low sun, sand ground, seat tint via TEAM mask).
 
 blender -b --factory-startup --python artillery_render.py -- <outdir> [samples] [only=name,name]
-Outputs in <outdir>: hero_3q, contact_sheet, rts*, rts_far*, wear_sheet, anim_sheet (stowed, deploy, aim, fire), hero_fire_*, hp_reference. only=team prints TEAM_SHARE.
+Outputs in <outdir>: hero_3q, contact_sheet, rts*, rts_far*, wear_sheet, pose_sheet (stowed, deploy, aim, fire), hero_fire_*, hp_reference. only=team prints TEAM_SHARE.
 The seat tint exists only in this preview material; the exported GLB keeps the neutral grey TEAM zone.
 """
 
@@ -25,16 +25,13 @@ os.makedirs(OUT, exist_ok=True)
 import artillery_geo as geo
 import artillery_paint as paint
 import artillery_pose as pose_module
+from harvester_paint import lin
 
 SEAT = "3F9BFF"
 MAPS = os.path.join(HERE, "artillery_maps")
 RTS_ELEV = math.radians(30)
 RTS_FOV = 0.8
 TILE_M = 5.0
-
-
-def lin(h):
-    return paint.lin(h)
 
 
 def setup_scene():
@@ -359,7 +356,7 @@ def main():
                 rts(f"rts_far_{pose}.png", 48.0)
                 rts(f"rts_rot135_{pose}.png", 22.0, 135)
             clear_model()
-        tile_images(names + [f"_s_{p}.png" for p in ("stowed", "deploy", "aim", "fire")], 4, "anim_sheet.png")
+        tile_images(names + [f"_s_{p}.png" for p in ("stowed", "deploy", "aim", "fire")], 4, "pose_sheet.png")
         for pose in ("stowed", "deploy", "aim", "fire"):
             os.remove(os.path.join(OUT, f"_a_{pose}.png"))
             os.remove(os.path.join(OUT, f"_s_{pose}.png"))

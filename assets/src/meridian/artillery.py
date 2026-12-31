@@ -6,15 +6,18 @@ ORM). Vertex colour: R = TEAM mask, G = wear, B = 0. Heavy-vehicle class, +Y for
 
 Parameters (globals before exec, or environment):
   WEAR  SANDSWORN_WEAR  100 / 60 / 25 / 0 (0 = wreck)
-  SEAT  SANDSWORN_SEAT  player | enemy  preview tint of the TEAM zone (never in the exported material)
+Damage on the animated parts (cradle, spade, outriggers) is a node rotation and offset on top of a part built at rest.
 Run standalone with `blender -b --python artillery.py`, or via assets/tools/run.sh.
 """
 
 import os
 import sys
 
+import math
+
 import bmesh
 import bpy
+from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(globals().get("__file__", "assets/src/meridian/artillery.py")))
 if HERE not in sys.path:
@@ -24,10 +27,8 @@ import harvester_geo as shared
 import harvester_uv as uvstore
 
 WEAR = int(globals().get("WEAR", os.environ.get("SANDSWORN_WEAR", "100")))
-SEAT = str(globals().get("SEAT", os.environ.get("SANDSWORN_SEAT", "player")))
 PREFIX = "artillery"
 MAPS = os.path.join(HERE, "artillery_maps")
-TEX = 512
 
 
 def purge(prefix=PREFIX):
@@ -119,6 +120,16 @@ def split_parts(joined, parts, collection):
     return out
 
 
+def apply_node_damage(objs, wear):
+    for obj in objs:
+        name = obj.name[len(PREFIX) + 1 :]
+        if name not in geo.NODE_PARTS:
+            continue
+        pose = geo.damage(name, wear)
+        obj.rotation_euler = tuple(math.radians(d) for d in (pose.rx, pose.ry, pose.rz))
+        obj.location = obj.location + Vector((pose.dx, pose.dy, pose.dz))
+
+
 def bake_command(wear):
     return f"blender -b --factory-startup --python assets/src/meridian/artillery_bake.py -- {wear}"
 
@@ -182,6 +193,7 @@ def build(wear=None):
         if cradle is not None and name in by:
             by[name].parent = cradle
             by[name].location = by[name].location - cradle.location
+    apply_node_damage(objs, wear)
     mat = glb_material(f"wear{wear}")
     for obj in objs:
         obj.data.materials.append(mat)
@@ -191,9 +203,10 @@ def build(wear=None):
         empty.empty_display_size = 0.04
         empty.location = pos
         coll.objects.link(empty)
-        if name == "anchor_muzzle" and "barrel" in by:
-            empty.parent = by["barrel"]
-            empty.location = pos - geo.TRUNNION
+        mount, mount_pivot = geo.muzzle_mount(wear)
+        if name == "anchor_muzzle" and mount in by:
+            empty.parent = by[mount]
+            empty.location = pos - mount_pivot
     return objs
 
 
