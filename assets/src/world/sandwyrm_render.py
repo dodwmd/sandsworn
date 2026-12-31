@@ -1,11 +1,12 @@
 """Cycles preview renders of the sandwyrm (CPU, denoised, warm low sun, sand ground).
 
-blender -b --factory-startup --python sandwyrm_render.py -- <outdir> [samples] [only=name,name]
+blender -b --factory-startup --threads 6 --python-exit-code 1 --python sandwyrm_render.py -- <outdir> [samples] [only=name,name]
 only picks from hero, contact, rts, pose, hp, wear (default all). Outputs in <outdir>:
-  hero_3q, hero_rear, contact_sheet, rts, rts_far, rts_zoom, rts_rot135, pose_<name> (+ _rts), pose_sheet,
+  hero_3q, hero_rear, contact_sheet, rts (roam pose), rts_far, rts_zoom, rts_rot135, pose_<name>, pose_sheet,
   hp_reference, wear_<state>, rts_<state>, wear_sheet.
 The five committed renders are hero_3q, contact_sheet, wear_sheet, pose_sheet and rts. There is no TEAM zone and no seat tint.
-Sand spray in the pose sheet is a preview of the effect at the anchors, not part of the GLB.
+The hero, contact and wear renders show the surfaced arch inside the devour crater (heap out, jaws closed); the rts renders
+and the pose sheet show the travelling poses. Sand spray in the pose sheet is a preview of the effect at the anchors.
 """
 
 import math
@@ -40,7 +41,8 @@ HERO_SIZE = (1200, 750)
 CONTACT_TILE = 450
 POSE_TILE = (560, 420)
 WEAR_TILE = 450
-PREVIEW_POSES = ("idle", "roam", "hunt", "devour", "retreat", "submerged")
+PREVIEW_POSES = (("idle", 100), ("roam", 100), ("hunt", 100), ("devour", 100), ("retreat", 25), ("submerged", 100))
+RTS_POSE = "roam"
 
 
 def setup_scene():
@@ -196,6 +198,7 @@ def node(name):
 def rest(obj):
     obj.location = Vector(obj["rest_location"])
     obj.rotation_euler = tuple(obj["rest_rotation"])
+    obj.scale = (1.0, 1.0, 1.0)
 
 
 def rotate_x(obj, degrees):
@@ -203,26 +206,41 @@ def rotate_x(obj, degrees):
         obj.rotation_euler.x = obj["rest_rotation"][0] + math.radians(degrees)
 
 
-def apply_pose(name):
-    """The pose's node transforms on the damage rest pose: sink the trunk, lift the front plates, open the jaws."""
-    values = poses.POSES[name]
-    for o in bpy.data.objects:
-        if o.name.startswith("sandwyrm_"):
-            rest(o)
-    trunk = node("trunk")
-    trunk.location = Vector(trunk["rest_location"]) - Vector((0, 0, values["sink"]))
+def lift_front_plates(values):
     for index in poses.FRONT_LIFT_PLATES:
         plate = node(geo.plate_name(index))
-        plate.location = Vector(plate["rest_location"]) + Vector((0, 0, values["front_lift"]))
+        if plate is not None:
+            plate.location = Vector(plate["rest_location"]) + Vector((0, 0, values["front_lift"]))
+
+
+def open_jaws(values):
     for side, tag in ((1, "L"), (-1, "R")):
         jaw = node(f"mandible_{tag}")
         if jaw is not None:
             jaw.rotation_euler.z = jaw["rest_rotation"][2] + math.radians(side * values["jaw"])
     rotate_x(node("scoop"), -values["scoop"])
+
+
+def spread_heap(values):
+    heap = node("heap")
+    heap.scale = (values["heap_x"], values["heap_y"], values["heap_z"])
+    heap.location = Vector(heap["rest_location"]) + Vector((0, values["heap_dy"], 0))
+
+
+def apply_pose(values):
+    """The pose's node transforms on the damage rest pose: sink the trunk, lift the front plates, open the jaws, spread the heap."""
+    for o in bpy.data.objects:
+        if o.name.startswith("sandwyrm_"):
+            rest(o)
+    trunk = node("trunk")
+    trunk.location = Vector(trunk["rest_location"]) - Vector((0, 0, values["sink"]))
+    lift_front_plates(values)
+    open_jaws(values)
+    spread_heap(values)
     bpy.context.view_layer.update()
 
 
-def add_spray(name):
+def add_spray(values):
     """A fan of sand grains from the spray anchors, a preview of the effect (the game draws its own particles)."""
     for o in list(bpy.data.objects):
         if o.name.startswith("spray"):
@@ -230,7 +248,7 @@ def add_spray(name):
     mat = bpy.data.materials.new("spray_sand")
     mat.use_nodes = True
     next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (*paint.lin("D7BC8A"), 1)
-    lift = poses.POSES[name]["sink"] < 0.3
+    lift = values["sink"] < 0.3
     for tag, count in (("head", 26), ("L", 10), ("R", 10)) if lift else ():
         anchor = bpy.data.objects[f"anchor_spray_{tag}"].matrix_world.translation
         for k in range(count):
@@ -322,21 +340,25 @@ def render_contact():
 
 
 def render_rts():
+    apply_pose(poses.POSES[RTS_POSE])
     rts("rts.png", 22.0)
     rts("rts_far.png", 48.0)
     rts("rts_zoom.png", 9.0, 0.0, 640, 400)
     rts("rts_rot135.png", 22.0, 135)
+    apply_pose(poses.SURFACED)
 
 
 def render_poses():
-    names = []
-    for name in PREVIEW_POSES:
-        apply_pose(name)
-        add_spray(name)
+    names, loaded = [], None
+    for name, wear in PREVIEW_POSES:
+        if wear != loaded:
+            clear_model()
+            load_model(wear)
+            loaded = wear
+        apply_pose(poses.POSES[name])
+        add_spray(poses.POSES[name])
         render(orbit(150, 26, 5.2, target=(0, 0.1, 0.25)), f"pose_{name}.png", *POSE_TILE)
         names.append(f"pose_{name}.png")
-    apply_pose("idle")
-    add_spray("idle")
     tile_images(names, 3, "pose_sheet.png")
 
 
@@ -354,6 +376,7 @@ def render_hp_reference():
 
 
 def render_wear_state(tag):
+    apply_pose(poses.SURFACED)
     rts(f"rts_{tag}.png", 22.0)
     rts(f"rts_zoom_{tag}.png", 9.0, 0.0, 640, 400)
     render(orbit(150, 26, 5.6, target=(0, 0.0, 0.3)), f"wear_{tag}.png", WEAR_TILE, WEAR_TILE)
@@ -361,10 +384,14 @@ def render_wear_state(tag):
 
 def render_hero_group():
     load_model(100)
-    for name, step in (("hero", render_hero), ("contact", render_contact), ("rts", render_rts), ("pose", render_poses)):
+    apply_pose(poses.SURFACED)
+    for name, step in (("hero", render_hero), ("contact", render_contact), ("rts", render_rts)):
         if want(name):
             step()
     clear_model()
+    if want("pose"):
+        render_poses()
+        clear_model()
 
 
 def render_wear_states():

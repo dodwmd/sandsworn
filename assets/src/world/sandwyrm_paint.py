@@ -17,7 +17,6 @@ PALETTE = {
     geo.TISSUE: ("B89A82", 0.62),
     geo.TOOTH: ("D8CDBA", 0.45),
     geo.SAND: ("DFBF80", 0.97),
-    geo.SHADOW: ("A98C5E", 0.97),
     geo.RAW: ("80584A", 0.55),
 }
 WEAR_STRENGTH = {100: 0.45, 60: 0.6, 25: 0.78, 0: 0.95}
@@ -55,7 +54,7 @@ def build_material(wear, shaded=False):
     ao = g.node("ShaderNodeAmbientOcclusion", samples=12).outputs["AO"]
     g.n[-1].inputs["Distance"].default_value = 0.08
 
-    is_sand = g.math("MAXIMUM", g.is_region(region, geo.SAND), g.is_region(region, geo.SHADOW))
+    is_sand = g.is_region(region, geo.SAND)
     is_hide = g.math("MAXIMUM", g.is_region(region, geo.HIDE), g.is_region(region, geo.RIDGE))
     not_sand = g.math("SUBTRACT", 1.0, is_sand, clamp=True)
 

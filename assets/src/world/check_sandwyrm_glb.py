@@ -38,9 +38,17 @@ CONTACT_AREA = 0.0006
 CONTACT_BLUE = 0.3
 MAX_CONTACT_STREAKS = 10
 CROSS_MARGIN = 0.01
+SWEEP_STEPS = 12
+JAW_STEPS = 9
+LIFT_STEPS = 3
+LIFT_STEP = 0.01
+BREACH_NEAR = 0.1
+BREACH_HEAP_HEIGHT = 0.03
+HEAP_PEAK_FAR = 0.2
+BREACH_POSES = ("idle", "roam", "hunt", "retreat")
 HIDE_THRESHOLD = 0.6
-OWNERS = {"collar": None, "trunk": "collar", "head": "trunk", "mandible_L": "head", "mandible_R": "head", "scoop": "head"}
-ANCHOR_OWNERS = {"anchor_bite": "head", "anchor_dust_wound": "wound_04", **{name: "collar" for name in SPRAY}}
+OWNERS = {"heap": "collar", "trunk": "collar", "head": "trunk", "mandible_L": "head", "mandible_R": "head", "scoop": "head"}
+ANCHOR_OWNERS = {"anchor_bite": "head", "anchor_dust_wound": "wound_04", **{name: "heap" for name in SPRAY}}
 PREFIX = "sandwyrm_"
 OPEN_JAW = {"mandible_L": 1, "mandible_R": -1}
 
@@ -66,12 +74,10 @@ def translation(vector):
 
 class Model:
     def __init__(self, path):
-        self.path = path
         self.document, self.binary = glb.read_glb(path)
         self.nodes = self.document["nodes"]
         self.index = {node["name"]: i for i, node in enumerate(self.nodes)}
         self.parent = {child: i for i, node in enumerate(self.nodes) for child in node.get("children", [])}
-        self.deltas = {}
         self.world = glb.world_matrices(self.document)
 
     def posed(self, deltas):
@@ -230,19 +236,25 @@ def check_tree(model, label):
     assert roots == [PREFIX + "collar"], f"{label}: roots {roots}"
 
 
-def nearest_distances(model, node, world=None):
-    """Sorted distances from the node pivot to its nearest vertices, unchanged by any rigid move of the part."""
+def pivot_distances(model, node, world=None):
+    """Sorted distances from the node pivot to its nearest and its farthest vertices, unchanged by any rigid move of the part."""
     world = model.world if world is None else world
     points = model.vertices(node, world)
-    return np.sort(np.linalg.norm(points - world[node][:3, 3], axis=1))[:NEAR_PIVOT]
+    ordered = np.sort(np.linalg.norm(points - world[node][:3, 3], axis=1))
+    return ordered[:NEAR_PIVOT], ordered[-NEAR_PIVOT:]
+
+
+def same_distances(now, then):
+    return bool(np.abs(now - then).max() < JOINT_TOLERANCE)
 
 
 def check_joints(model, rest, label):
-    """A pivot keeps its distance to the vertices nearest to it in every state, and at rest sits on its hinge."""
+    """A pivot keeps its distance to the vertices nearest to it or to those farthest from it (a tip cut or a rim chip moves
+    only one of the two), and at rest it sits on its hinge."""
     for name, node in model.parts().items():
         if name in rest.parts():
-            now, then = nearest_distances(model, node), nearest_distances(rest, rest.parts()[name])
-            assert np.abs(now - then).max() < JOINT_TOLERANCE, f"{label}: {name} pivot is off its joint"
+            (near_now, far_now), (near_then, far_then) = pivot_distances(model, node), pivot_distances(rest, rest.parts()[name])
+            assert same_distances(near_now, near_then) or same_distances(far_now, far_then), f"{label}: {name} pivot is off its joint"
     if rest is model:
         for name, hinge in HINGES.items():
             pivot = model.world[model.parts()[name]][:3, 3]
@@ -284,9 +296,19 @@ def crossings(first, second):
     return total
 
 
+def scaling(vector):
+    return np.diag([*vector, 1.0])
+
+
+def heap_delta(values):
+    """The heap pose in glTF axes: scale about the node origin, then move along Blender y (glTF -z)."""
+    scale = scaling([values["heap_x"], values["heap_z"], values["heap_y"]])
+    return translation([0.0, 0.0, -values["heap_dy"]]) @ scale
+
+
 def pose_deltas(model, values):
-    """Node transforms of one pose as deltas in glTF axes (chapter pose table in sandwyrm_poses.py)."""
-    deltas = {"trunk": translation([0.0, -values["sink"], 0.0])}
+    """Node transforms of one pose as deltas in glTF axes (pose table in sandwyrm_poses.py)."""
+    deltas = {"trunk": translation([0.0, -values["sink"], 0.0]), "heap": heap_delta(values)}
     for index in poses.FRONT_LIFT_PLATES:
         deltas[f"plate_{index:02d}"] = translation([0.0, values["front_lift"], 0.0])
     for name, sign in OPEN_JAW.items():
@@ -297,7 +319,7 @@ def pose_deltas(model, values):
 
 def posed_vertices(model, world, names=None):
     parts = model.parts()
-    chosen = [n for n in parts if n != "collar" and (names is None or n in names)]
+    chosen = [n for n in parts if n != "heap" and (names is None or n in names)]
     return np.vstack([model.vertices(parts[n], world) for n in chosen])
 
 
@@ -315,52 +337,100 @@ def check_pose_heights(model, label):
     return span
 
 
+def expected_heap_anchor(model, anchor, values):
+    pivot = model.world[model.index[PREFIX + "heap"]][:3, 3]
+    scale = np.array([values["heap_x"], values["heap_z"], values["heap_y"]])
+    return pivot + scale * (model.anchor(anchor) - pivot) + np.array([0.0, 0.0, -values["heap_dy"]])
+
+
 def check_spray_anchors(model, label):
-    """The spray anchors stay on the sand and do not move in any pose; anchor_bite follows the head."""
+    """The spray anchors ride the heap, so they stay on the sand (y 0) on its line in every pose; anchor_bite follows the head."""
     for pose, values in poses.POSES.items():
         world = model.posed(pose_deltas(model, values))
         for anchor in SPRAY:
-            assert np.allclose(model.anchor(anchor, world), model.anchor(anchor), atol=1e-9), f"{label}: {anchor} moves in {pose}"
-            assert abs(model.anchor(anchor, world)[1]) < 1e-6, f"{label}: {anchor} is off the sand"
+            now = model.anchor(anchor, world)
+            assert np.allclose(now, expected_heap_anchor(model, anchor, values), atol=1e-6), f"{label}: {anchor} is off the heap in {pose}"
+            assert abs(now[1]) < 1e-6, f"{label}: {anchor} is off the sand in {pose}"
         expected = model.anchor("anchor_bite") - np.array([0.0, values["sink"], 0.0])
         assert np.allclose(model.anchor("anchor_bite", world), expected, atol=1e-6), f"{label}: anchor_bite does not follow the trunk in {pose}"
 
 
-def sweep_pairs(model, label):
-    """Open the jaws and drop the scoop in steps and count edge crossings against the head and each other."""
+def sweep_frames():
+    """Every pose state a model passes through: rest, the emerge sequence, the jaws opening inside the crater, the plate lift."""
+    devour = poses.POSES["devour"]
+    frames = [("rest", poses.REST)]
+    frames += [(f"emerge {k}/{SWEEP_STEPS}", poses.emerge_frame(k / SWEEP_STEPS)) for k in range(SWEEP_STEPS + 1)]
+    frames += [
+        (f"jaws {k}/{JAW_STEPS}", dict(devour, jaw=devour["jaw"] * k / JAW_STEPS, scoop=devour["scoop"] * k / JAW_STEPS))
+        for k in range(JAW_STEPS + 1)
+    ]
+    frames += [(f"lift {k}", dict(poses.REST, front_lift=LIFT_STEP * k)) for k in range(1, LIFT_STEPS + 1)]
+    return frames
+
+
+def boxes_meet(first, second):
+    low = np.maximum(first.reshape(-1, 3).min(axis=0), second.reshape(-1, 3).min(axis=0))
+    high = np.minimum(first.reshape(-1, 3).max(axis=0), second.reshape(-1, 3).max(axis=0))
+    return bool((low <= high).all())
+
+
+def frame_crossings(model, values):
+    """Edge to triangle crossings between every pair of parts; the body may slide through the heap only while it is sunk."""
+    parts = {name: node for name, node in model.parts().items() if values["sink"] <= 0.0 or name != "heap"}
+    world = model.posed(pose_deltas(model, values))
+    tris = {name: model.triangles(node, world) for name, node in parts.items()}
+    names = sorted(tris)
+    counts = {}
+    for i, first in enumerate(names):
+        for second in names[i + 1 :]:
+            if boxes_meet(tris[first], tris[second]):
+                hits = crossings(tris[first], tris[second])
+                if hits:
+                    counts[f"{first}/{second}"] = hits
+    return counts
+
+
+def check_all_pairs(model, label):
+    """No two parts cut through each other at rest, along the emerge sequence, with the jaws open or the front plates lifted."""
+    for frame, values in sweep_frames():
+        counts = frame_crossings(model, values)
+        assert not counts, f"{label}: edge crossings at {frame}: {counts}"
+
+
+def breach_points(model, world):
+    """Where the posed body meets the sand plane (glTF y 0): (x, Blender y) of every triangle edge that crosses it."""
     parts = model.parts()
-    names = [n for n in ("mandible_L", "mandible_R", "scoop") if n in parts]
-    total = 0
-    for step in range(0, 18):
-        fraction = step / 17
-        values = dict(poses.POSES["devour"], jaw=poses.POSES["devour"]["jaw"] * fraction, scoop=poses.POSES["devour"]["scoop"] * fraction, sink=0.0, head=0.0)
-        world = model.posed(pose_deltas(model, values))
-        tris = {n: model.triangles(parts[n], world) for n in names + ["head"]}
-        for i, a in enumerate(names):
-            total += crossings(tris[a], tris["head"])
-            for b in names[i + 1 :]:
-                total += crossings(tris[a], tris[b])
-    assert total == 0, f"{label}: {total} edge crossings while the jaws open"
-    return total
+    triangles = np.vstack([model.triangles(parts[n], world) for n in parts if n != "heap"])
+    points = []
+    for a, b in ((0, 1), (1, 2), (2, 0)):
+        start, end = triangles[:, a], triangles[:, b]
+        crossing = (start[:, 1] * end[:, 1]) < 0
+        t = start[crossing, 1] / (start[crossing, 1] - end[crossing, 1])
+        points.append((start[crossing] + (end[crossing] - start[crossing]) * t[:, None])[:, [0, 2]] * [1.0, -1.0])
+    return np.vstack(points)
 
 
-def lift_pairs(parts):
-    first = poses.FRONT_LIFT_PLATES[0]
-    chain = [f"plate_{index:02d}" for index in range(first - 1, 12)] + ["head"]
-    pairs = list(zip(chain, chain[1:]))
-    return [pair for pair in pairs if pair[0] in parts and pair[1] in parts]
+def surface_samples(triangles):
+    """Corners, edge midpoints and centre of every triangle."""
+    a, b, c = triangles[:, 0], triangles[:, 1], triangles[:, 2]
+    return np.vstack([a, b, c, (a + b) / 2, (b + c) / 2, (c + a) / 2, (a + b + c) / 3])
 
 
-def check_lift_sweep(model, label):
-    """Lift the front plates in steps and count edge crossings against their neighbours along the back."""
-    parts = model.parts()
-    total = 0
-    for step in range(0, 7):
-        values = dict(poses.POSES["idle"], front_lift=0.01 * step, sink=0.0)
-        world = model.posed(pose_deltas(model, values))
-        for first, second in lift_pairs(parts):
-            total += crossings(model.triangles(parts[first], world), model.triangles(parts[second], world))
-    assert total == 0, f"{label}: {total} edge crossings while the front plates lift"
+def check_heap_hugs_breach(model, label):
+    """In the travelling poses the sand is heaped on the line where the intact body breaches it, and nowhere else.
+    The damaged states reuse the same heap, so their lost plates open holes inside that line."""
+    heap = model.parts()["heap"]
+    for pose in BREACH_POSES:
+        world = model.posed(pose_deltas(model, poses.POSES[pose]))
+        outline = breach_points(model, world)
+        vertices = surface_samples(model.triangles(heap, world))
+        ground = vertices[:, [0, 2]] * [1.0, -1.0]
+        for point in outline:
+            near = np.linalg.norm(ground - point, axis=1) < BREACH_NEAR
+            assert near.any() and vertices[near, 1].max() >= BREACH_HEAP_HEIGHT, f"{label}: no heap at the breach line in {pose} near {point}"
+        crest = vertices[:, 1] >= 0.8 * vertices[:, 1].max()
+        gap = np.linalg.norm(ground[crest][:, None, :] - outline[None, :, :], axis=2).min(axis=1)
+        assert gap.max() <= HEAP_PEAK_FAR, f"{label}: the heap crest strays {gap.max():.3f} from the body in {pose}"
 
 
 def check_vertex_colours(model, label, wear):
@@ -406,13 +476,13 @@ def texel_blue(image, corners):
 
 
 def check_damage_order(models):
-    """Plates and mandibles only disappear."""
+    """Plates only disappear."""
     gone = set()
     rest = set(models[0][1].parts())
     for label, model in models:
         parts = set(model.parts())
         assert not gone & parts, f"{label}: {sorted(gone & parts)} reappear"
-        gone |= {n for n in rest if n.startswith(("plate_", "mandible_"))} - parts
+        gone |= {n for n in rest if n.startswith("plate_")} - parts
     return sorted(gone)
 
 
@@ -427,8 +497,9 @@ def main(directory):
         check_joints(model, rest, label)
         check_spray_anchors(model, label)
         span = check_pose_heights(model, label) if wear == 100 else None
-        sweep_pairs(model, label)
-        check_lift_sweep(model, label)
+        check_all_pairs(model, label)
+        if wear == 100:
+            check_heap_hugs_breach(model, label)
         hide, mean = check_vertex_colours(model, label, wear)
         hides.append(hide)
         streaks = contact_streaks(model, label)

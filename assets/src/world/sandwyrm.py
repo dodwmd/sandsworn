@@ -4,8 +4,9 @@ Builds the game mesh from sandwyrm_geo.py, unwraps one atlas, splits it into nam
 material from the baked maps in sandwyrm_maps/ (base colour, tangent normal, ORM). Vertex colour: R = 0 (the wyrm has no
 TEAM zone), G = wear (hide scour), B = 0. Wyrm class, +Y forward, z 0 = sand level, the lower body is not modelled.
 
-Node tree: collar (the static sand heap, never moves) carries the sand-spray anchors and the trunk. The trunk carries the
-plates, wound patches and head and takes the sinking pose. The head carries anchor_bite, both mandibles and the scoop.
+Node tree: collar (an empty root that never moves) carries the heap and the trunk. The heap is the sand ring, folded inside
+the arch at rest and scaled out by the poses; it carries the sand-spray anchors. The trunk carries the plates, wound
+patches and head and takes the sinking pose. The head carries anchor_bite, both mandibles and the scoop.
 Every node sits on its joint and keeps identity rotation, so a pose is a rotation or move of the node about its own origin.
 
 Parameters (globals before exec, or environment):
@@ -30,10 +31,11 @@ import harvester_uv as uvstore
 
 WEAR = int(globals().get("WEAR", os.environ.get("SANDSWORN_WEAR", "100")))
 PREFIX = "sandwyrm"
+COLLAR = "collar"
 MAPS = os.path.join(HERE, "sandwyrm_maps")
 HIDE_REGIONS = (geo.HIDE, geo.RIDGE)
 ANCHOR_OWNER = {
-    "anchor_spray_head": "collar", "anchor_spray_tail": "collar", "anchor_spray_L": "collar", "anchor_spray_R": "collar",
+    "anchor_spray_head": "heap", "anchor_spray_tail": "heap", "anchor_spray_L": "heap", "anchor_spray_R": "heap",
     "anchor_bite": "head", "anchor_dust_wound": "wound_04",
 }
 
@@ -132,7 +134,7 @@ def split_parts(joined, parts, collection):
 
 
 def bake_command(wear):
-    return f"blender -b --factory-startup --python assets/src/world/sandwyrm_bake.py -- {wear}"
+    return f"blender -b --factory-startup --threads 6 --python-exit-code 1 --python assets/src/world/sandwyrm_bake.py -- {wear}"
 
 
 def image_from(path, name, colour):
@@ -197,16 +199,16 @@ def build(wear=None):
         empty.empty_display_size = 0.04
         empty.location = pos
         coll.objects.link(empty)
+    root = bpy.data.objects.new(f"{PREFIX}_{COLLAR}", None)
+    coll.objects.link(root)
     link_hierarchy(coll)
     return objs
 
 
 def owner_name(name):
-    """The node a part rides on: plates, wounds and the head on the trunk, jaws on the head, the trunk on the collar."""
-    if name == "collar":
-        return None
-    if name == "trunk":
-        return "collar"
+    """The node a part rides on: plates, wounds and the head on the trunk, jaws on the head, heap and trunk on the collar."""
+    if name in ("heap", "trunk"):
+        return COLLAR
     return geo.PARENT.get(name, "trunk")
 
 

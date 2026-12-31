@@ -1,7 +1,7 @@
 """Bake the sandwyrm high poly onto the low poly atlas: tangent normal, AO, painted base colour, roughness.
 Writes sandwyrm_maps/wear<N>_{base,normal,orm}.png (256 px, the chapter 00 wyrm class size; metallic is 0).
 
-blender -b --factory-startup --python sandwyrm_bake.py -- <wear: 100|60|25|0> [samples]
+blender -b --factory-startup --threads 6 --python-exit-code 1 --python sandwyrm_bake.py -- <wear: 100|60|25|0> [samples]
 The low poly is built in a fixed order and its UVs come from the committed wear<N>_uv.npy, which is applied only when
 its stored vertex positions match the built mesh. Cycles uses a fixed seed; pixel values can still differ between
 machines. Run once per wear state.

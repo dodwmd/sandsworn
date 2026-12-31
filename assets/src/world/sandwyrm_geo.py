@@ -2,10 +2,12 @@
 
 `build(hp, wear)` returns Part objects (bmesh, world space, +Y forward, z 0 = sand level, tiles) and effect anchors.
 The visible form is the surfaced arch: 11 overlapping dorsal plates, a hooded head, two sickle mandibles and a toothed
-scoop, over pale flank tissue, inside a heap of displaced sand (the collar). Plates are shingled: each plate steps up
-0.045 over the one behind it, so no face is hidden. Poses (sinking, jaws) are node transforms (sandwyrm_poses.py).
-Wear 100 / 60 / 25 / 0 is intact, scarred, wounded and carcass. Damage is one cumulative table (no value shrinks), parts
-only get lost. Plates are rolled about their own long axis or shifted, never pitched or yawed, so neighbouring shells stay
+scoop, over pale flank tissue. The heap of displaced sand is a closed ring that the poses scale out to the line where the
+body breaches the sand; at rest it is folded inside the arch, under the plate skirts, because the exported envelope
+allows nothing outside the body. Plates are shingled: each plate steps up 0.045 over the one behind it, so no face is
+hidden. Poses (sinking, jaws, heap) are node transforms (sandwyrm_poses.py).
+Wear 100 / 60 / 25 / 0 is intact, scarred, wounded and carcass. Damage is one cumulative table (no value shrinks), plates
+only get lost and the right mandible is snapped down to a stub. Plates are rolled about their own long axis or shifted, never pitched or yawed, so neighbouring shells stay
 on their own side of the joint plane and never cut through each other. Face layers: region, team, part (see harvester_geo).
 Parts are rebuilt in canonical order by Part.finish, and a part's pivot and markers follow every transform.
 """
@@ -16,7 +18,7 @@ from mathutils import Matrix, Vector
 
 from harvester_geo import Part, V, hsh, lerp
 
-HIDE, RIDGE, TISSUE, TOOTH, SAND, SHADOW, RAW = range(7)
+HIDE, RIDGE, TISSUE, TOOTH, SAND, RAW = range(6)
 
 CONTROL = (
     (-1.42, 0.16, 0.20), (-1.10, 0.47, 0.34), (-0.70, 0.75, 0.44), (-0.30, 0.85, 0.49), (0.10, 0.79, 0.49),
@@ -39,15 +41,21 @@ MANDIBLE_PATH = ((0.49, 0.90), (0.51, 1.06), (0.45, 1.22), (0.30, 1.36), (0.05, 
 MANDIBLE_PIVOT_Z = 0.18
 SCOOP_HINGE = (0.0, 0.90, 0.07)
 SCOOP_HALF_WIDTH = 0.17
-COLLAR_OFFSETS = (0.0, 0.035, 0.095)
-COLLAR_PEAK = 0.05
+HEAP_CENTRE_Y, HEAP_HALF_WIDTH, HEAP_HALF_LENGTH = -0.2, 0.16, 0.45
+HEAP_EXPONENT = 2.3
+HEAP_PEAK = 0.04
+HEAP_PROFILE = ((-0.01, 0.6), (0.012, 1.0), (0.06, 0.4), (0.12, 0.0))
+HEAP_POINTS_LOW, HEAP_POINTS_HIGH = 24, 72
+BOW_WAVE = 0.3
+ANCHOR_REACH = 0.03
+CHIP_CENTRE, CHIP_REACH, CHIP_HEIGHT, CHIP_LIFT = 0.55, 0.45, 0.3, 1.0
 SHARP_LOW, SHARP_HIGH = 35, 30
 NO_SHIFT = (0.0, 0.0, 0.0)
 WOUND_ANCHOR_PLATE = 4
 PARENT = {"mandible_L": "head", "mandible_R": "head", "scoop": "head"}
 GONE_PLATES = {100: (), 60: (), 25: (4, 8), 0: (1, 4, 8, 9)}
-GONE_MANDIBLES = {100: (), 60: (), 25: (), 0: ("mandible_R",)}
-MANDIBLE_CUT = {"mandible_L": {100: 0, 60: 0, 25: 0, 0: 1}, "mandible_R": {100: 0, 60: 1, 25: 2, 0: 2}}
+CHIPS = {"plate_06": (-1, {60: 0.10, 25: 0.12, 0: 0.14})}
+MANDIBLE_CUT = {"mandible_L": {100: 0, 60: 0, 25: 0, 0: 1}, "mandible_R": {100: 0, 60: 1, 25: 2, 0: 4}}
 LOW_BLADE_INTERVALS = 6
 
 
@@ -168,23 +176,41 @@ def ramp_bands(hp):
     return 3 if hp else 1
 
 
-def plate_rings(index, hp):
+def chip_ring(ring, side, depth, u):
+    """A V notch bitten out of the skirt on one side: the rim points move inward and up, most at u = CHIP_CENTRE."""
+    along = max(0.0, 1.0 - abs(u - CHIP_CENTRE) / CHIP_REACH)
+    base = min(p.z for p in ring)
+    out = []
+    for p in ring:
+        weight = along * max(0.0, 1.0 - (p.z - base) / CHIP_HEIGHT) if p.x * side > 0 else 0.0
+        out.append(V(p.x - side * depth * weight, p.y, p.z + depth * CHIP_LIFT * weight))
+    return out
+
+
+def plate_rings(index, hp, chip):
     """Rings of one plate: the ramp up from the plate behind, then the surface to its front step."""
     yr, yf = BOUNDS[index - 1] + RAMP, BOUNDS[index]
     pts = points_for(hp)
     rings = step_rings(BOUNDS[index - 1], hp, pts)
     for u in HIGH_STATIONS if hp else (0.5, 1.0):
         dw, dh = offsets(u)
-        rings.append(micro(section(yr + (yf - yr) * u, dw, dh, KEEL * (1 - 0.4 * u), pts), u, hp))
+        ring = micro(section(yr + (yf - yr) * u, dw, dh, KEEL * (1 - 0.4 * u), pts), u, hp)
+        rings.append(ring if chip is None else chip_ring(ring, chip[0], chip[1], u))
     return rings
 
 
-def plate(index, hp):
+def chip_of(name, wear):
+    side, depths = CHIPS.get(name, (0, {}))
+    return (side, depths[wear]) if wear in depths else None
+
+
+def plate(index, hp, wear):
     yr = BOUNDS[index - 1]
     part = WPart(plate_name(index), hp, (0.0, yr, skirt_z(yr)))
     keel = keel_region(points_for(hp) - 1)
     steps = ramp_bands(hp)
-    verts = part.loft(plate_rings(index, hp), lambda band, i: RIDGE if band < steps else keel(i))
+    rings = plate_rings(index, hp, chip_of(plate_name(index), wear))
+    verts = part.loft(rings, lambda band, i: RIDGE if band < steps else keel(i))
     if index == 1:
         part.face(verts[0][::-1], RIDGE)
     return part
@@ -323,42 +349,50 @@ def trunk(hp):
     return part
 
 
-def outline():
-    left_ys = (0.55, 0.15, -0.25, -0.65, -1.0, -1.25)
-    left = [(-envelope(y)[1], y) for y in left_ys]
-    tail = [(-0.11, -1.36), (0.0, -1.40), (0.11, -1.36)]
-    right = [(envelope(y)[1], y) for y in reversed(left_ys)]
-    return left + tail + right
-
-
-def refine(points, hp):
-    if not hp:
-        return points
-    out = []
-    for a, b in zip(points, points[1:]):
-        out += [(lerp(a[0], b[0], k / 3), lerp(a[1], b[1], k / 3)) for k in range(3)]
-    return out + [points[-1]]
-
-
-def collar(hp):
-    """The heap of displaced sand around the arch: a shadowed inner slope and an outer slope down to the ground."""
-    part = WPart("collar", hp)
-    points = refine(outline(), hp)
-    rings = []
-    for j, (x, y) in enumerate(points):
-        before, after = points[max(j - 1, 0)], points[min(j + 1, len(points) - 1)]
+def heap_outline(count):
+    """Closed superellipse around the heap centre, counter-clockwise from the right side, with unit outward normals."""
+    points = []
+    for k in range(count):
+        angle = 2 * math.pi * k / count
+        c, s = math.cos(angle), math.sin(angle)
+        x = HEAP_HALF_WIDTH * math.copysign(abs(c) ** (2 / HEAP_EXPONENT), c)
+        y = HEAP_CENTRE_Y + HEAP_HALF_LENGTH * math.copysign(abs(s) ** (2 / HEAP_EXPONENT), s)
+        points.append((x, y, s))
+    normals = []
+    for k in range(count):
+        before, after = points[k - 1], points[(k + 1) % count]
         tx, ty = after[0] - before[0], after[1] - before[1]
         norm = math.hypot(tx, ty)
-        nx, ny = ty / norm, -tx / norm
-        ends = 0.2 if j in (0, len(points) - 1) else 1.0
-        ripple = 0.006 * math.sin(j * 1.9) if hp else 0.0
-        ring = [V(x + nx * d, y + ny * d, h) for d, h in zip(COLLAR_OFFSETS, (0.0, COLLAR_PEAK * ends + ripple, 0.0))]
-        rings.append(ring)
-    part.loft(rings, lambda band, i: SHADOW if i == 0 else SAND)
-    part.markers["anchor_spray_head"] = V(0.0, 1.42, 0.0)
-    part.markers["anchor_spray_tail"] = V(0.0, TAIL_Y - 0.08, 0.0)
-    part.markers["anchor_spray_L"] = V(-envelope(-0.3)[1] - 0.1, -0.3, 0.0)
-    part.markers["anchor_spray_R"] = V(envelope(-0.3)[1] + 0.1, -0.3, 0.0)
+        normals.append((ty / norm, -tx / norm))
+    return points, normals
+
+
+def heap_lumps(angle):
+    return 1.0 + 0.15 * math.sin(3 * angle + 0.7) + 0.1 * math.sin(5 * angle + 2.1)
+
+
+def heap_profile_ring(point, normal, angle):
+    x, y, s = point
+    peak = HEAP_PEAK * (1.0 + BOW_WAVE * s) * heap_lumps(angle)
+    return [V(x + normal[0] * d, y + normal[1] * d, peak * h) for d, h in HEAP_PROFILE]
+
+
+def heap(hp):
+    """The heap of displaced sand: a closed lumpy ring, higher at the bow, peaking next to the body and falling away outward."""
+    part = WPart("heap", hp, (0.0, HEAP_CENTRE_Y, 0.0))
+    count = HEAP_POINTS_HIGH if hp else HEAP_POINTS_LOW
+    points, normals = heap_outline(count)
+    angles = [2 * math.pi * k / count for k in range(count)]
+    verts = [[part.bm.verts.new(p) for p in heap_profile_ring(pt, nm, a)] for pt, nm, a in zip(points, normals, angles)]
+    for k in range(count):
+        for band in range(len(HEAP_PROFILE) - 1):
+            quad = [verts[k][band], verts[k][band + 1], verts[(k + 1) % count][band + 1], verts[(k + 1) % count][band]]
+            part.face(quad, SAND)
+    reach_x, reach_y = HEAP_HALF_WIDTH + ANCHOR_REACH, HEAP_HALF_LENGTH + ANCHOR_REACH
+    part.markers["anchor_spray_head"] = V(0.0, HEAP_CENTRE_Y + reach_y, 0.0)
+    part.markers["anchor_spray_tail"] = V(0.0, HEAP_CENTRE_Y - reach_y, 0.0)
+    part.markers["anchor_spray_L"] = V(-reach_x, HEAP_CENTRE_Y, 0.0)
+    part.markers["anchor_spray_R"] = V(reach_x, HEAP_CENTRE_Y, 0.0)
     return part
 
 
@@ -373,7 +407,7 @@ DAMAGE = {
     "plate_05": (hinge(5), {60: (0, -1.5, 0, NO_SHIFT), 25: (0, -4.0, 0, NO_SHIFT), 0: (0, -6.0, 0, NO_SHIFT)}),
     "plate_06": (hinge(6), {25: (0, 3.0, 0, NO_SHIFT), 0: (0, 7.0, 0, NO_SHIFT)}),
     "plate_07": (hinge(7), {60: (0, -2.0, 0, NO_SHIFT), 25: (0, -5.0, 0, NO_SHIFT), 0: (0, -9.0, 0, NO_SHIFT)}),
-    "plate_10": (hinge(10), {60: (0, 1.5, 0, NO_SHIFT), 25: (0, 3.5, 0, NO_SHIFT), 0: (0, 7.0, 0, (-0.025, 0.0, 0.0))}),
+    "plate_10": (hinge(10), {60: (0, 1.5, 0, NO_SHIFT), 25: (0, 3.5, 0, NO_SHIFT), 0: (0, 4.5, 0, NO_SHIFT)}),
     "plate_11": (hinge(11), {0: (0, -4.0, 0, NO_SHIFT)}),
     "head": (NECK_PIVOT, {25: (0, 0, 0, (0.0, 0.01, -0.01)), 0: (0, 0, 0, (0.0, 0.025, -0.02))}),
     "mandible_L": (
@@ -408,10 +442,10 @@ def total_damage(name, wear):
 
 def build(hp, wear):
     gone = GONE_PLATES[wear]
-    parts = [collar(hp), trunk(hp)]
-    parts += [wound(k, hp) if k in gone else plate(k, hp) for k in range(1, PLATE_COUNT + 1)]
+    parts = [heap(hp), trunk(hp)]
+    parts += [wound(k, hp) if k in gone else plate(k, hp, wear) for k in range(1, PLATE_COUNT + 1)]
     jaws = [mandible(side, hp, wear) for side in (-1, 1)]
-    parts += [head(hp)] + [jaw for jaw in jaws if jaw.name not in GONE_MANDIBLES[wear]] + [scoop(hp)]
+    parts += [head(hp)] + jaws + [scoop(hp)]
     for index, part in enumerate(parts):
         part.transform(total_damage(part.name, wear))
         part.finish(index)
