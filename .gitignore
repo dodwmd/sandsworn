@@ -37,4 +37,11 @@ assets/renders/**/*
 !assets/renders/meridian/meridian-bulwark-tank/wear_sheet.png
 !assets/renders/meridian/meridian-bulwark-tank/pose_sheet.png
 !assets/renders/meridian/meridian-bulwark-tank/rts.png
+!assets/renders/terrain/sheet.png
+!assets/renders/terrain/tiling_sand.png
+!assets/renders/terrain/tiling_rock.png
+!assets/renders/terrain/tiling_slab.png
+!assets/renders/terrain/tiling_pit.png
+!assets/renders/terrain/rts_preview.png
 dist.source-hash
+dist.source-hash.tmp

@@ -6,7 +6,7 @@ set -euo pipefail
 # failed or interrupted build.
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 hash="$(./scripts/source-hash.sh)"
-rm -f dist.source-hash
+rm -f dist.source-hash dist.source-hash.tmp
 pnpm exec vite build
 echo "$hash" >dist.source-hash.tmp
 mv dist.source-hash.tmp dist.source-hash
