@@ -13,7 +13,6 @@ import {
   send,
   stepAll,
   supplies,
-  tileOf,
   withWorks,
 } from "./support/productionFixture";
 
@@ -107,7 +106,7 @@ describe("orphaned production", () => {
     send(sim, { type: "setRally", producerId: works, x: 20, y: 20 });
     stepAll(sim, 5);
     const [unitId] = entitiesOfDef(sim, "hauler");
-    expect(tileOf(sim, unitId)).toEqual([20, 20]);
+    expect([sim.world.store.destX[unitId], sim.world.store.destY[unitId]]).toEqual([20, 20]);
   });
 
   it("keeps a live producer's queue and rally across ticks", () => {
