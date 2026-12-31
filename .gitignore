@@ -3,3 +3,12 @@ node_modules/
 dist/
 coverage/
 release/
+__pycache__/
+assets/src/**/*_maps/*.png
+assets/renders/**/*
+!assets/renders/**/
+!assets/renders/meridian/harvester/hero_3q.png
+!assets/renders/meridian/harvester/contact_sheet.png
+!assets/renders/meridian/harvester/wear_sheet.png
+!assets/renders/meridian/harvester/rts.png
+!assets/renders/meridian/harvester/glint_stages.png
