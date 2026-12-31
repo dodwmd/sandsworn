@@ -1,6 +1,6 @@
 import { Occupancy, stepOrigin } from "./avoidance";
 import { BlockPolicy, Verdict } from "./blocking";
-import { Crossing } from "./crossing";
+import { beginCrossing } from "./crossing";
 import { ONE, fmul, fromInt, fsqrt, toInt } from "./fixed";
 import type { FlierLookup } from "./fliers";
 import type { Footprint } from "./footprints";
@@ -20,7 +20,6 @@ const NO_FRIEND = -1;
 class Mover {
   private plansLeft = PLANS_PER_TICK;
   private readonly policy: BlockPolicy;
-  private readonly crossing: Crossing;
 
   constructor(
     private readonly world: World,
@@ -29,7 +28,6 @@ class Mover {
     private readonly isFlier: FlierLookup,
   ) {
     this.policy = new BlockPolicy(world, occupancy);
-    this.crossing = new Crossing(world, occupancy);
   }
 
   update(id: number): void {
@@ -133,7 +131,7 @@ class Mover {
     const friend = this.friendOn(id, next);
     const obstacle = this.obstacleOnStep(id, next, friend !== NO_FRIEND);
     if (obstacle) return this.onBlocked(id, obstacle);
-    if (friend !== NO_FRIEND) this.crossing.begin(id, friend, this.tileOf(id));
+    if (friend !== NO_FRIEND) beginCrossing(this.world, friend, this.tileOf(id));
     this.occupancy.enter(id, next.x, next.y);
     store.stepping[id] = Stepping.Moving;
     store.blockedTicks[id] = 0;
@@ -178,7 +176,6 @@ class Mover {
     const origin = stepOrigin(this.world, id);
     store.x[id] = fromInt(target.x);
     store.y[id] = fromInt(target.y);
-    this.crossing.settle(id, origin, target);
     this.occupancy.leave(origin.x, origin.y);
     paths.advance(id);
     if (store.stepping[id] === Stepping.ThenReplan) paths.clear(id);

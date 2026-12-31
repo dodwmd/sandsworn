@@ -27,12 +27,4 @@ describe("hashWorld shove state", () => {
     expect(through).not.toBe(plain);
     expect(other).not.toBe(through);
   });
-
-  it("changes with the unit a crossing pair trades tiles with", () => {
-    const plain = worldWith(() => undefined);
-    const crossing = worldWith((world) => {
-      world.paths.link(1, 2);
-    });
-    expect(crossing).not.toBe(plain);
-  });
 });

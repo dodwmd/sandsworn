@@ -46,4 +46,20 @@ describe("a diagonal shove step keeps the side check", () => {
     expect(tile(sim, friend)).toEqual([FRIEND_TILE.x, FRIEND_TILE.y]);
     expect(tile(sim, mover)).toEqual([1, 0]);
   });
+
+  it.each([
+    { guard: { x: 2, y: 0 }, friendEnds: { x: 1, y: 1 } },
+    { guard: { x: 1, y: 1 }, friendEnds: { x: 2, y: 0 } },
+  ])("crosses straight instead when only $guard parked after the plan", ({ guard, friendEnds }) => {
+    const sim = pocket();
+    const mover = spawnUnit(sim, SLOW_DEF, 0, 0);
+    const friend = spawnUnit(sim, SLOW_DEF, FRIEND_TILE.x, FRIEND_TILE.y);
+    order(sim, { type: "move", unitIds: [mover], x: GOAL.x, y: GOAL.y });
+    sim.step();
+    const parked = spawnUnit(sim, FAST_DEF, guard.x, guard.y);
+    order(sim, { type: "holdPosition", unitIds: [parked] });
+    for (let tick = 0; tick < SETTLE_TICKS; tick++) sim.step();
+    expect(tile(sim, mover)).toEqual([GOAL.x, GOAL.y]);
+    expect(tile(sim, friend)).toEqual([friendEnds.x, friendEnds.y]);
+  });
 });

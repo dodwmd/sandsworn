@@ -4,14 +4,12 @@ export class PathStore {
   private readonly tiles = new Map<number, Int32Array>();
   private readonly cursor: Int32Array;
   private readonly throughFriends = new Map<number, Set<number>>();
-  private readonly crossingWith: Int32Array;
 
   constructor(
     capacity: number,
     private readonly width: number,
   ) {
     this.cursor = new Int32Array(capacity);
-    this.crossingWith = new Int32Array(capacity);
   }
 
   assign(id: number, steps: readonly Point[], friendSteps: readonly Point[] = []): void {
@@ -26,22 +24,6 @@ export class PathStore {
   /** True when the route was planned across an idle friend standing on this tile. */
   isPlannedThroughFriend(id: number, tile: Point): boolean {
     return this.throughFriends.get(id)?.has(tile.y * this.width + tile.x) ?? false;
-  }
-
-  link(first: number, second: number): void {
-    this.crossingWith[first] = second + 1;
-    this.crossingWith[second] = first + 1;
-  }
-
-  /** The unit this one is trading tiles with, or -1. */
-  partnerOf(id: number): number {
-    return this.crossingWith[id] - 1;
-  }
-
-  unlink(id: number): void {
-    const partner = this.partnerOf(id);
-    this.crossingWith[id] = 0;
-    if (partner >= 0 && this.partnerOf(partner) === id) this.crossingWith[partner] = 0;
   }
 
   /** Planned-through-friend tiles of a path, ascending, for the world hash. */
@@ -81,7 +63,6 @@ export class PathStore {
   clear(id: number): void {
     this.tiles.delete(id);
     this.throughFriends.delete(id);
-    this.unlink(id);
     this.cursor[id] = 0;
   }
 }
