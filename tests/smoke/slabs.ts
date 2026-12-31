@@ -94,7 +94,7 @@ async function structureTiles(page: Cdp): Promise<Cell[]> {
 
 const same = (a: Cell, b: Cell): boolean => a.x === b.x && a.y === b.y;
 
-export function sweepPoints(): Point[] {
+function sweepPoints(): Point[] {
   const points: Point[] = [];
   for (let x = SWEEP.x[1]; x >= SWEEP.x[0]; x -= SWEEP.step) {
     for (let y = SWEEP.y[0]; y <= SWEEP.y[1]; y += SWEEP.step) points.push({ x, y });
