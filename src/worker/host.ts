@@ -8,6 +8,7 @@ import type {
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { Sim } from "../sim/tick";
 import { parseClientMessage } from "./messages";
+import { GlintMemory } from "./glintMemory";
 import { buildSnapshot } from "./snapshotMessage";
 
 export interface HostPort {
@@ -28,6 +29,7 @@ const describe = (error: unknown): string =>
 export class SimHost {
   private sim: Sim | undefined;
   private disposed = false;
+  private glintMemory = new GlintMemory();
   private loop: LoopControl | undefined;
 
   constructor(
@@ -50,7 +52,7 @@ export class SimHost {
     const { sim } = this;
     if (!sim) return;
     try {
-      const { message, transfer } = buildSnapshot(sim, sim.step(), LOCAL_PLAYER);
+      const { message, transfer } = buildSnapshot(sim, sim.step(), LOCAL_PLAYER, this.glintMemory);
       this.port.postMessage(message, transfer);
     } catch (error) {
       this.sim = undefined;
@@ -85,6 +87,7 @@ export class SimHost {
   private initialise(init: InitMessage): void {
     try {
       this.sim = this.createSim(init);
+      this.glintMemory = new GlintMemory();
     } catch (error) {
       this.sim = undefined;
       this.fail(`init failed: ${describe(error)}`);

@@ -1,4 +1,6 @@
-import { ghostCells, ghostIsValid } from "../render/ghost";
+import { ghostIsValid, ghostOf } from "../render/ghost";
+import { SlabStroke } from "../game/slabStroke";
+import type { Cell } from "../render/picking";
 import type { GhostCell, GhostFootprint, PlacementArea } from "../render/ghost";
 
 export type PlacementCommand =
@@ -27,6 +29,7 @@ interface Hover {
   readonly x: number;
   readonly y: number;
   readonly cells: readonly GhostCell[];
+  readonly reason: string | undefined;
 }
 
 const SLAB_FOOTPRINT: GhostFootprint = { w: 1, h: 1 };
@@ -39,6 +42,8 @@ export class PlacementMode {
   private footprint: GhostFootprint = SLAB_FOOTPRINT;
   private hovered: Hover | undefined;
   private placed: string | undefined;
+  private paint: SlabStroke | undefined;
+  private readonly startListeners = new Set<() => void>();
 
   constructor(private readonly player: number) {}
 
@@ -50,12 +55,35 @@ export class PlacementMode {
     return this.hovered?.cells ?? [];
   }
 
+  get reason(): string | undefined {
+    return this.hovered?.reason;
+  }
+
+  get stroke(): SlabStroke | undefined {
+    return this.paint;
+  }
+
+  beginStroke(pressed?: Cell): void {
+    this.paint = this.current.kind === "placingSlab" ? new SlabStroke(pressed) : undefined;
+  }
+
+  endStroke(): void {
+    this.paint = undefined;
+  }
+
   get lastPlaced(): string | undefined {
     return this.placed;
   }
 
   leave(): void {
     this.hovered = undefined;
+  }
+
+  onStart(listener: () => void): () => void {
+    this.startListeners.add(listener);
+    return () => {
+      this.startListeners.delete(listener);
+    };
   }
 
   enterStructure(structureId: string, footprint: GhostFootprint): void {
@@ -81,6 +109,7 @@ export class PlacementMode {
     this.current = IDLE;
     this.hovered = undefined;
     this.placed = undefined;
+    this.paint = undefined;
   }
 
   private commitIfPlaceable(): PlacementCommand | undefined {
@@ -115,15 +144,17 @@ export class PlacementMode {
   private revalidate(x: number, y: number, area: PlacementArea): void {
     this.hovered = undefined;
     const started = this.current;
-    const cells = ghostCells(area, this.footprint, x, y);
+    const { cells, reason } = ghostOf(area, this.footprint, x, y);
     if (this.current !== started) return;
-    this.hovered = { x: normaliseZero(x), y: normaliseZero(y), cells };
+    this.hovered = { x: normaliseZero(x), y: normaliseZero(y), cells, reason };
   }
 
   private begin(state: PlacementState, footprint: GhostFootprint): void {
     this.placed = undefined;
+    this.paint = undefined;
     this.current = state;
     this.footprint = footprint;
     this.hovered = undefined;
+    for (const listener of this.startListeners) listener();
   }
 }

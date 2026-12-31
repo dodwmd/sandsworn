@@ -1,5 +1,6 @@
 import { EntityKind, type DefLookup } from "./defs";
 import { entityFootprint, footprintTiles } from "./footprints";
+import type { Grid } from "./terrain";
 import type { World } from "./world";
 
 export interface Scene {
@@ -22,7 +23,10 @@ export function structureTiles(
 }
 
 export function neighbours({ world }: Scene, index: number): number[] {
-  const { grid } = world;
+  return gridNeighbours(world.grid, index);
+}
+
+export function gridNeighbours(grid: Grid, index: number): number[] {
   const x = index % grid.width;
   const y = Math.floor(index / grid.width);
   return [

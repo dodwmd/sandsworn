@@ -57,6 +57,19 @@ describe("SimHost", () => {
     expect(Array.from(entities.kind)).toEqual([1, 2]);
   });
 
+  it("sends every glint amount once, then only changes, and starts over on a new init", () => {
+    const { host, port } = rig();
+    host.handle(initMessage);
+    host.tick();
+    host.tick();
+    host.handle(initMessage);
+    host.tick();
+    const [first, second, afterInit] = port.snapshots().map((snapshot) => snapshot.glint.length);
+    expect(first).toBeGreaterThan(0);
+    expect(second).toBe(0);
+    expect(afterInit).toBe(first);
+  });
+
   it("omits despawned entities from the snapshot", () => {
     const { host, port, sims } = rig();
     host.handle(initMessage);
@@ -77,7 +90,7 @@ describe("SimHost", () => {
     buffers(first).forEach((buffer, index) => {
       expect(firstPost.transfer[index]).toBe(buffer);
     });
-    expect(firstPost.transfer).toHaveLength(11);
+    expect(firstPost.transfer).toHaveLength(12);
     const firstBuffers = new Set(buffers(first));
     expect(buffers(second).some((buffer) => firstBuffers.has(buffer))).toBe(false);
   });

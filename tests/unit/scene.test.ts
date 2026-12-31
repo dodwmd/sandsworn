@@ -129,12 +129,12 @@ describe("game scene", () => {
     expect(game.light.isDisposed()).toBe(true);
   });
 
-  it("changes colours in place through setSlabs", () => {
+  it("changes colours in place through setGround", () => {
     const { game } = makeGame();
     const before = game.terrain.getVertexBuffer(VertexBuffer.ColorKind);
     const slab = new Uint8Array(TILES);
     slab[WIDTH + 2] = 1;
-    game.setSlabs(new Uint8Array(TILES), slab);
+    game.setGround(new Uint8Array(TILES), slab);
     expect(game.terrain.getVertexBuffer(VertexBuffer.ColorKind)).toBe(before);
     const colors = game.terrain.getVerticesData(VertexBuffer.ColorKind) ?? [];
     const first = (WIDTH + 2) * FLOATS_PER_TILE_COLOR;
@@ -145,7 +145,7 @@ describe("game scene", () => {
   it("rejects a terrain array that does not match the mesh", () => {
     const { game } = makeGame();
     expect(() => {
-      game.setSlabs(new Uint8Array(2), new Uint8Array(2));
+      game.setGround(new Uint8Array(2), new Uint8Array(2));
     }).toThrow(RangeError);
   });
 
@@ -211,11 +211,11 @@ describe("game scene", () => {
     expect(engine.scenes).toHaveLength(0);
   });
 
-  it("throws a clear error from setSlabs after dispose", () => {
+  it("throws a clear error from setGround after dispose", () => {
     const { game } = makeGame();
     game.dispose();
     expect(() => {
-      game.setSlabs(new Uint8Array(TILES), new Uint8Array(TILES));
+      game.setGround(new Uint8Array(TILES), new Uint8Array(TILES));
     }).toThrow("scene disposed");
   });
 

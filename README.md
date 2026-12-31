@@ -13,26 +13,34 @@ All names, art, audio and story text are original. The original-IP rule is in `.
 
 Run `make help` to list targets. Each target calls a script in `scripts/`.
 
-| Command              | Purpose                                                   |
-| -------------------- | --------------------------------------------------------- |
-| `make setup`         | Install dependencies                                      |
-| `make run`           | Start the Vite dev server                                 |
-| `make test`          | Run unit, data, perf and UI tests                         |
-| `make bench`         | Time sim hot paths for 300 units (no assertions)          |
-| `make coverage`      | Run tests with coverage thresholds                        |
-| `make build`         | Typecheck and produce a production build                  |
-| `make preview`       | Serve the production build                                |
-| `make quality`       | Typecheck, lint, format, deps, dead code, dup             |
-| `make clean`         | Remove generated files (see `scripts/clean.sh`)           |
-| `make package`       | Build and zip `dist` as `release/sandsworn-<version>.zip` |
-| `make smoke`         | Build, then load the game in headless Chromium            |
-| `make overlap`       | List files changed by more than one open pull request     |
-| `make golden-update` | Re-pin world hashes in `tests/golden/hashes.json`         |
-| `make ci`            | Everything CI runs                                        |
+| Command              | Purpose                                                      |
+| -------------------- | ------------------------------------------------------------ |
+| `make setup`         | Install dependencies                                         |
+| `make run`           | Start the Vite dev server                                    |
+| `make test`          | Run the whole suite (fast and slow tier)                     |
+| `make test-fast`     | Fast tier only, about a third of the time of `make test`     |
+| `make test-slow`     | Slow tier only; tiers are listed in `scripts/slow-tests.txt` |
+| `make bench`         | Time sim hot paths for 300 units (no assertions)             |
+| `make coverage`      | Run both tiers with coverage thresholds                      |
+| `make build`         | Typecheck and produce a production build                     |
+| `make preview`       | Serve the production build                                   |
+| `make quality`       | Typecheck, lint, format, deps, dead code, dup                |
+| `make clean`         | Remove generated files (see `scripts/clean.sh`)              |
+| `make package`       | Build and zip `dist` as `release/sandsworn-<version>.zip`    |
+| `make smoke`         | Build, then load the game in headless Chromium               |
+| `make overlap`       | List files changed by more than one open pull request        |
+| `make golden-update` | Re-pin world hashes in `tests/golden/hashes.json`            |
+| `make ci`            | Everything CI runs                                           |
 
 World-hash goldens live in `tests/golden/hashes.json`, shaped `{ "<scenario id>": { "<tick>": "<hash>" } }`. Tests read it through `expectGolden` in `tests/golden/golden.ts`; a mismatch names the scenario and shows both tick maps, and a scenario missing from the file fails instead of being written. After a sim change that intentionally moves hashes, run `make golden-update` on a clean tree: it empties the file, re-runs the same tests in update mode, then lists the scenario ids that changed, were added or were removed (flagging any `control.*` id) and prints the diff of the one file. It refuses to run when `CI` is set, and if the run fails or is interrupted it restores the file with `git checkout`. Entries named `control.*` pin a variant with a feature switched off; they should move only when a hashed column or system itself changed. Hash algorithm vectors (the zero-pad digest in `hash.test.ts`) stay inline.
 
 `make overlap` needs the GitHub CLI (`gh`). A renamed file is listed only under its new path. It exits non-zero when gh truncates the PR list or a PR's file list (gh returns at most 100 files per PR).
+
+Every `make` target runs through `scripts/run-target.sh`, which bounds memory:
+
+- `SANDSWORN_NODE_HEAP_MB` (default 3072) caps the V8 heap of every node process through `NODE_OPTIONS`. A `NODE_OPTIONS` of your own comes after it and wins. Vitest and bench workers use 1024 MB (`tests/workerHeap.ts`).
+- `SANDSWORN_MEMORY_MAX` (default `8G`, `off` to disable) is a hard ceiling for the whole target, typed arrays included. It applies outside CI when a systemd user manager is available; otherwise the target says once that it runs without it. A target killed at the ceiling says so and names the variable. When the target ends or is interrupted, anything it left running is stopped.
+- `pnpm <script>`, `pnpm exec` and `npx` bypass both. To cap the heap there too, add `export NODE_OPTIONS=--max-old-space-size=3072` to your shell or `.envrc`.
 
 ## How to play
 
