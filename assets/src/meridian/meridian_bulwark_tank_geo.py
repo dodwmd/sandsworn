@@ -13,15 +13,17 @@ import bmesh
 
 from mathutils import Matrix
 
-from harvester_geo import CHALK, GLASS, IRON, LIME, OXIDE, RUBBER, SCORCH, SLAG, STEEL, Part, V, box_pts, lerp, rect_pts
+from harvester_geo import CHALK, GLASS, IRON, LIME, OXIDE, RUBBER, SCORCH, SLAG, STEEL, V, box_pts, lerp, rect_pts
+from harvester_geo import Part as KitPart
 
 SKIRT_X = (0.51, 0.55)
 TRACK_X = (0.35, 0.50)
 WHEEL_CX = 0.46
 ROAD_YS = (-0.52, -0.30, -0.08, 0.14, 0.36, 0.56)
 HULL_TOP = 0.50
+TURRET_RING = 0.505
 SKIRT_TOP = 0.46
-TURRET_C = V(0.0, -0.15, HULL_TOP)
+TURRET_C = V(0.0, -0.15, TURRET_RING)
 TRUNNION = V(0.0, 0.20, 0.59)
 GLACIS_LO = (0.56, 0.22, 0.40)
 GLACIS_HI = (0.20, HULL_TOP, 0.35)
@@ -34,27 +36,27 @@ TURRET_TOP = 0.68
 HATCH_Z = 0.725
 BARREL_END = {100: 0.88, 60: 0.88, 25: 0.84, 0: 0.56}
 MUZZLE_Y = {100: 0.987, 60: 0.987, 25: 0.84, 0: 0.56}
+WRECK_TILT = 8
+WRECK_LIFT = 0.02
 TURRET_YAW = {100: 0.0, 60: 5.0, 25: -11.0}
 
 
-def lathe_y(P, profile, cx, cz, steps, region_of):
-    """Revolve (y, r) points about the Y axis through (cx, *, cz)."""
-    rings = []
-    for y, r in profile:
-        if r < 1e-6:
-            rings.append([P.bm.verts.new((cx, y, cz))])
-        else:
-            rings.append([P.bm.verts.new((cx + r * math.cos(k * 2 * math.pi / steps), y, cz + r * math.sin(k * 2 * math.pi / steps))) for k in range(steps)])
-    faces = []
-    for a, b, pa, pb in zip(rings, rings[1:], profile, profile[1:]):
-        region = region_of(pa, pb)
-        for k in range(steps):
-            k2 = (k + 1) % steps
-            corners = [a[k % len(a)], a[k2 % len(a)], b[k2 % len(b)], b[k % len(b)]]
-            unique = [v for i, v in enumerate(corners) if v not in corners[:i]]
-            if len(unique) >= 3:
-                faces.append(P.face(unique, region))
-    bmesh.ops.recalc_face_normals(P.bm, faces=faces)
+class Part(KitPart):
+    """A kit Part that also tracks its node frame: every transform applied to the geometry moves the pivot frame too."""
+
+    def __init__(self, name, hp, pivot=(0.0, 0.0, 0.0)):
+        super().__init__(name, hp, pivot)
+        self.frame = Matrix.Translation(self.pivot)
+
+    def transform(self, matrix):
+        super().transform(matrix)
+        self.frame = matrix @ self.frame
+
+
+def lathe_along_y(P, profile, centre_z, steps, region_of):
+    """Revolve (y, r) points about the Y axis: P.lathe about X, then a quarter turn about Z that leaves the node frame alone."""
+    faces = P.lathe(profile, (0.0, 0.0, centre_z), steps, lambda a, b: (region_of(a, b), False))
+    bmesh.ops.transform(P.bm, matrix=Matrix.Rotation(math.pi / 2, 4, "Z"), verts=P.bm.verts)
     return faces
 
 
@@ -132,14 +134,14 @@ def track(hp, side, wear):
     return P
 
 
-def skirt_plate(hp, side, y0, y1, z0, z1, upper, name, team=False):
+def skirt_plate(hp, side, y0, y1, z0, z1, upper, name):
     P = Part(name, hp, (side * 0.53, (y0 + y1) / 2, z1))
     a, b = (SKIRT_X[0], SKIRT_X[1]) if side > 0 else (-SKIRT_X[1], -SKIRT_X[0])
     if upper:
         lean = -0.04 * side
         pts = rect_pts((a, b, y0, y1), z0, (a + lean, b + lean, y0 + 0.01, y1 - 0.01), z1)
         outer = "R" if side > 0 else "L"
-        roles = {outer: (SLAG, team), "T": (SLAG, team), "K": IRON, "F": IRON}
+        roles = {outer: SLAG, "T": SLAG, "K": IRON, "F": IRON}
     else:
         pts = rect_pts((a, b, y0, y1), z0, (a, b, y0, y1), z1)
         roles = {"T": IRON, "B": IRON}
@@ -173,7 +175,7 @@ def upper_skirts(hp, wear):
             if fate is None:
                 continue
             tag = "L" if side < 0 else "R"
-            P = skirt_plate(hp, side, y0, y1, 0.30, SKIRT_TOP, True, f"skirt_up_{tag}{i}", team=False)
+            P = skirt_plate(hp, side, y0, y1, 0.30, SKIRT_TOP, True, f"skirt_up_{tag}{i}")
             if fate != "intact":
                 tilt, hinge, drop = fate
                 hang(P, tilt, y1 if hinge == "y1" else y0, SKIRT_TOP - 0.03, drop)
@@ -219,23 +221,25 @@ def hull(hp, wear):
     return P
 
 
+def chevron_quads(u0, u1, v_top, drop, width):
+    """A V chevron on the glacis: two diagonal strokes meeting at the middle."""
+    um = (u0 + u1) / 2
+    left = [glacis_point(u0, v_top), glacis_point(um, v_top - drop), glacis_point(um, v_top - drop - width), glacis_point(u0, v_top - width)]
+    right = [glacis_point(um, v_top - drop), glacis_point(u1, v_top), glacis_point(u1, v_top - width), glacis_point(um, v_top - drop - width)]
+    return left, right
+
+
 def chevrons(P, lift=0.0):
-    """Stepped limewash chevrons (axis-aligned rectangles, so they stay crisp at 512 px) plus a chalk edge band."""
+    """Diagonal limewash chevron strokes plus a chalk edge band, laid on the glacis."""
     offset = GLACIS_NORMAL * lift
-
-    def rect(u0, u1, v0, v1, region):
-        a, b = glacis_point(u0, v0) + offset, glacis_point(u1, v0) + offset
-        c, d = glacis_point(u1, v1) + offset, glacis_point(u0, v1) + offset
-        P.plate([a, b, c, d], 0.004, region, V(0, 1, 0.5))
-
-    for v0 in (0.20, 0.56):
-        for side in (-1, 1):
-            for i in range(4):
-                u = 0.5 + side * (0.03 + i * 0.085)
-                rect(min(u, u + side * 0.085), max(u, u + side * 0.085), v0 + i * 0.05, v0 + i * 0.05 + 0.09, LIME)
+    for v_top in (0.90, 0.62):
+        for u0, u1 in ((0.12, 0.50), (0.50, 0.88)):
+            for quad in chevron_quads(u0, u1, v_top, 0.16, 0.08):
+                P.plate([point + offset for point in quad], 0.004, LIME, V(0, 1, 0.5))
     for k in range(10):
         u = 0.06 + 0.088 * k
-        rect(u, u + 0.044, 0.02, 0.07, CHALK if k % 2 == 0 else IRON)
+        band = [glacis_point(u, 0.02) + offset, glacis_point(u + 0.044, 0.02) + offset, glacis_point(u + 0.044, 0.07) + offset, glacis_point(u, 0.07) + offset]
+        P.plate(band, 0.004, CHALK if k % 2 == 0 else IRON, V(0, 1, 0.5))
 
 
 def glacis_plate(hp, wear):
@@ -257,7 +261,7 @@ def glacis_plate(hp, wear):
 
 def deck(hp, wear):
     P = Part("deck", hp)
-    P.hexa(rect_pts((-0.30, 0.30, -0.84, -0.50), 0.48, (-0.29, 0.29, -0.82, -0.52), 0.55), IRON, roles={"T": SLAG}, ch=0.014,
+    P.hexa(rect_pts((-0.30, 0.30, -0.80, -0.56), 0.47, (-0.29, 0.29, -0.79, -0.58), TURRET_RING), IRON, roles={"T": SLAG}, ch=0.014,
            flat_bottom=False, bolts=0.06)
     if hp:
         top = max((f for f in P.bm.faces if f.normal.z > 0.9), key=lambda f: f.calc_area())
@@ -265,18 +269,23 @@ def deck(hp, wear):
     return P
 
 
+STOWAGE_DAMAGE = {60: (7, 0.03, 0.0), 25: (15, 0.05, -0.03)}
+
+
 def stowage(hp, wear):
-    P = Part("stowage", hp, (0.0, -0.70, 0.55))
-    pts = rect_pts((-0.17, 0.17, -0.82, -0.60), 0.55, (-0.16, 0.16, -0.78, -0.62), 0.66)
+    """Rear bin below the turret ring and the barrel line, so a full turret turn never touches it."""
+    P = Part("stowage", hp, (0.0, -0.83, 0.40))
+    pts = rect_pts((-0.10, 0.10, -0.87, -0.78), 0.33, (-0.09, 0.09, -0.85, -0.78), 0.46)
     P.hexa(pts, SLAG, ch=0.016, flat_bottom=False, bolts=0.06)
     if hp:
         for f in list(P.bm.faces):
-            if f.is_valid and f.calc_area() > 0.03 and (f.normal.z > 0.9 or f.normal.y < -0.5):
+            if f.is_valid and f.calc_area() > 0.015 and (f.normal.z > 0.9 or f.normal.y < -0.5):
                 cells = P.split_grid(f, [0, 0.12, 0.88, 1], [0, 0.14, 0.86, 1])
                 P.recess([cells[(1, 1)]], 0.004, 0.004)
-    if wear == 60:
-        P.rotate("Z", 7)
-        P.shift(V(0.03, 0.0, 0.0))
+    if wear in STOWAGE_DAMAGE:
+        degrees, sideways, drop = STOWAGE_DAMAGE[wear]
+        P.rotate("Z", degrees)
+        P.shift(V(sideways, 0.0, drop))
     return P
 
 
@@ -308,16 +317,16 @@ def turret_roof_lugs(P):
 
 def turret(hp, wear):
     P = Part("turret", hp, TURRET_C)
-    P.hexa(box_pts(-0.385, 0.385, -0.52, 0.19, HULL_TOP, HULL_TOP + 0.03), IRON, flat_bottom=False, bolts=0.07)
-    body = rect_pts((-0.36, 0.36, -0.50, 0.16), HULL_TOP, (-0.28, 0.28, -0.42, 0.10), TURRET_TOP)
+    P.hexa(box_pts(-0.385, 0.385, -0.52, 0.19, TURRET_RING, TURRET_RING + 0.03), IRON, flat_bottom=False, bolts=0.07)
+    body = rect_pts((-0.36, 0.36, -0.50, 0.16), TURRET_RING, (-0.28, 0.28, -0.42, 0.10), TURRET_TOP)
     zone = (SLAG, True)
     P.hexa(body, SLAG, roles={face: zone for face in "TLR"}, ch=0.026, flat_bottom=False, bolts=0.07)
-    bustle = rect_pts((-0.26, 0.26, -0.64, -0.46), HULL_TOP + 0.03, (-0.21, 0.21, -0.60, -0.43), TURRET_TOP - 0.02)
+    bustle = rect_pts((-0.26, 0.26, -0.64, -0.46), TURRET_RING + 0.03, (-0.21, 0.21, -0.60, -0.43), TURRET_TOP - 0.02)
     P.hexa(bustle, SLAG, ch=0.02, flat_bottom=False, bolts=0.06)
     P.hexa(box_pts(-0.205, -0.085, -0.02, 0.07, TURRET_TOP, TURRET_TOP + 0.045), IRON, ch=0.01, flat_bottom=False)
     for sx in (-1, 1):
         x0, x1 = (0.358, 0.392) if sx > 0 else (-0.392, -0.358)
-        P.hexa(box_pts(x0, x1, 0.0, 0.18, HULL_TOP + 0.02, HULL_TOP + 0.15), IRON, flat_bottom=False, panel=0.3, bolts=0.06)
+        P.hexa(box_pts(x0, x1, 0.0, 0.18, TURRET_RING + 0.02, TURRET_RING + 0.15), IRON, flat_bottom=False, panel=0.3, bolts=0.06)
     P.cyl(V(0.12, -0.22, TURRET_TOP), V(0.12, -0.22, HATCH_Z), 0.06, segs=20 if hp else 8, region=IRON, caps=False)
     if hp:
         turret_side_slits(P)
@@ -337,7 +346,7 @@ def hatch(hp, wear):
 
 def mantlet(hp, wear):
     P = Part("mantlet", hp, TRUNNION)
-    pts = rect_pts((-0.20, 0.20, 0.10, 0.27), HULL_TOP, (-0.17, 0.17, 0.10, 0.22), TURRET_TOP - 0.01)
+    pts = rect_pts((-0.20, 0.20, 0.10, 0.27), TURRET_RING, (-0.17, 0.17, 0.10, 0.22), TURRET_TOP - 0.01)
     P.hexa(pts, SLAG, roles={"K": IRON}, ch=0.022, flat_bottom=False, bolts=0.06)
     if hp:
         P.cyl(V(0, 0.2, TRUNNION.z), V(0, 0.2705, TRUNNION.z), 0.065, segs=20, region=IRON)
@@ -366,7 +375,7 @@ def barrel_vent_slits(P):
 
 def barrel(hp, wear):
     P = Part("barrel", hp, TRUNNION)
-    lathe_y(P, barrel_profile(hp, wear), 0.0, TRUNNION.z, 16 if hp else 8, lambda a, b: IRON if a[1] < 0.062 else STEEL)
+    lathe_along_y(P, barrel_profile(hp, wear), TRUNNION.z, 16 if hp else 8, lambda a, b: IRON if a[1] < 0.062 else STEEL)
     if hp and wear in (100, 60):
         barrel_vent_slits(P)
     P.transform(barrel_tilt(wear))
@@ -387,16 +396,20 @@ def barrel_tilt(wear):
 
 def turret_matrix(wear):
     if wear == 0:
-        tumble = rotation_about("Y", 8, V(0.31, -0.15, HULL_TOP))
-        return Matrix.Translation(V(0.07, -0.05, 0.0)) @ rotation_about("Z", -24, TURRET_C) @ tumble
+        tumble = rotation_about("Y", WRECK_TILT, V(0.31, -0.15, HULL_TOP))
+        return Matrix.Translation(V(0.07, -0.05, WRECK_LIFT)) @ rotation_about("Z", -24, TURRET_C) @ tumble
     return rotation_about("Z", TURRET_YAW[wear], TURRET_C)
 
 
 def hull_parts(hp, wear):
+    """Static parts: the node sits at the pivot with no rotation, so only the turret group carries rotated frames."""
     parts = [hull(hp, wear), deck(hp, wear), exhausts(hp, wear), track(hp, -1, wear), track(hp, 1, wear)]
     if wear > 0:
         parts += [stowage(hp, wear), glacis_plate(hp, wear)]
-    return parts + upper_skirts(hp, wear) + lower_skirts(hp, wear)
+    parts += upper_skirts(hp, wear) + lower_skirts(hp, wear)
+    for part in parts:
+        part.frame = Matrix.Translation(part.pivot)
+    return parts
 
 
 def turret_parts(hp, wear):
@@ -414,9 +427,9 @@ def anchors_for(wear):
     anchors = {"anchor_muzzle": muzzle, "anchor_exhaust_L": V(-0.22, -0.91, 0.30), "anchor_exhaust_R": V(0.22, -0.91, 0.30),
                "anchor_dust_L": V(-0.44, 0.78, 0.05), "anchor_dust_R": V(0.44, 0.78, 0.05)}
     if wear == 25:
-        anchors.update(smoke_engine=V(0.0, -0.66, 0.56), smoke_turret=on_turret @ V(-0.1, -0.2, 0.70), smoke_glacis=V(0.0, 0.3, 0.50))
+        anchors.update(smoke_engine=V(0.0, -0.74, 0.54), smoke_turret=on_turret @ V(-0.1, -0.2, 0.76), smoke_glacis=V(0.0, 0.3, 0.50))
     if wear == 0:
-        anchors.update(smoke_engine=V(0.0, -0.66, 0.56), smoke_turret=on_turret @ V(0.05, -0.2, 0.74))
+        anchors.update(smoke_engine=V(0.0, -0.74, 0.54), smoke_turret=on_turret @ V(0.05, -0.2, 0.76))
     return anchors
 
 

@@ -1,6 +1,6 @@
 """Procedural painted-and-weathered shader for the Bulwark Tank high poly (bake source only).
 
-Reads the per-face `region` attribute (palette id from harvester_geo) and layers: enamel spall, edge
+Reads the per-face `region` attribute (palette id from harvester_geo) and the `team` attribute, and layers: enamel spall, edge
 chipping, rust streaks, soot, scorch fans, settled dust, storm frosting. `bake_mode` Value nodes pick
 what the emission outputs: 0 base colour, 1 roughness, 2 metallic. TEAM faces end as luminance-only grey.
 """
@@ -11,14 +11,12 @@ import harvester_geo as geo
 from harvester_paint import Graph, lin
 
 PALETTE = {
-    geo.IRON: ("3C3A38", 0.60, 0.35),
-    geo.SLAB: ("8A857B", 0.90, 0.0),
+    geo.IRON: ("3A3C3E", 0.60, 0.35),
     geo.OXIDE: ("6A4034", 0.80, 0.0),
     geo.SLAG: ("4A5648", 0.55, 0.0),
     geo.LIME: ("CBC4B0", 0.85, 0.0),
     geo.CHALK: ("F2F0E8", 0.85, 0.0),
-    geo.SCORCH: ("272624", 0.90, 0.0),
-    geo.TEAM: (None, 0.55, 0.0),
+    geo.SCORCH: ("26272A", 0.90, 0.0),
     geo.RUBBER: ("32302D", 0.92, 0.0),
     geo.STEEL: ("8E8C88", 0.40, 0.85),
     geo.GLASS: ("0C0B0B", 0.42, 0.0),
@@ -65,12 +63,11 @@ def build_material(wear, shaded=False, seat=None):
 
     team_attr = g.node("ShaderNodeAttribute", attribute_name="team", attribute_type="GEOMETRY").outputs["Fac"]
     is_glass = g.is_region(region, geo.GLASS)
-    is_team = g.math("MAXIMUM", g.is_region(region, geo.TEAM), g.math("GREATER_THAN", team_attr, 0.5))
+    is_team = g.math("GREATER_THAN", team_attr, 0.5)
     is_rubber = g.is_region(region, geo.RUBBER)
     plain = g.math("SUBTRACT", 1.0, is_glass, clamp=True)
     metalish = g.math("SUBTRACT", 1.0, is_rubber, clamp=True)
 
-    col, rough, metal = (0.0, 0.0, 0.0, 1.0), 0.6, 0.0
     base_col = g.node("ShaderNodeRGB")
     base_col.outputs[0].default_value = (0, 0, 0, 1)
     col = base_col.outputs[0]
@@ -81,7 +78,7 @@ def build_material(wear, shaded=False, seat=None):
     rough, metal = rough_v.outputs[0], metal_v.outputs[0]
     for key, (hexv, r, m) in PALETTE.items():
         mask = g.is_region(region, key)
-        c = lin(hexv) if hexv else (0.6, 0.6, 0.6)
+        c = lin(hexv)
         col = g.mix(mask, col, (*c, 1.0))
         rough = g.mix(mask, rough, r, "FLOAT")
         metal = g.mix(mask, metal, m, "FLOAT")

@@ -101,8 +101,7 @@ def split_parts(joined, parts, collection):
         if not bm.faces:
             bm.free()
             continue
-        pivot = part.pivot
-        bmesh.ops.translate(bm, vec=-pivot, verts=bm.verts)
+        bmesh.ops.transform(bm, matrix=part.frame.inverted(), verts=bm.verts)
         sub = bpy.data.meshes.new(f"{PREFIX}_{part.name}")
         bm.to_mesh(sub)
         bm.free()
@@ -113,7 +112,7 @@ def split_parts(joined, parts, collection):
             sub.color_attributes.active_color = sub.color_attributes["Color"]
             sub.color_attributes.render_color_index = 0
         obj = bpy.data.objects.new(f"{PREFIX}_{part.name}", sub)
-        obj.location = pivot
+        obj.matrix_basis = part.frame
         collection.objects.link(obj)
         out.append(obj)
     return out
@@ -185,7 +184,28 @@ def build(wear=None):
         empty.empty_display_size = 0.04
         empty.location = pos
         coll.objects.link(empty)
+    link_hierarchy(coll)
     return objs
+
+
+TURRET_CHILDREN = ("mantlet", "barrel", "hatch")
+
+
+def adopt(child, parent):
+    if child is not None and parent is not None:
+        child.parent = parent
+        child.matrix_parent_inverse = parent.matrix_world.inverted()
+
+
+def link_hierarchy(coll):
+    """Node tree for animation: the turret carries mantlet, barrel, hatch and turret smoke; the barrel carries the muzzle anchor."""
+    bpy.context.view_layer.update()
+    by = {o.name: o for o in coll.objects}
+    turret = by.get(f"{PREFIX}_turret")
+    for name in TURRET_CHILDREN:
+        adopt(by.get(f"{PREFIX}_{name}"), turret)
+    adopt(by.get("smoke_turret"), turret)
+    adopt(by.get("anchor_muzzle"), by.get(f"{PREFIX}_barrel"))
 
 
 if globals().get("BUILD", True):

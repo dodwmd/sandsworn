@@ -12,7 +12,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -32,10 +32,6 @@ RTS_FOV = 0.8
 TILE_M = 5.0
 THREADS = 6
 RECOIL = 0.12
-
-
-def lin(h):
-    return paint.lin(h)
 
 
 def setup_scene():
@@ -121,8 +117,8 @@ def ground():
     wave.inputs["Distortion"].default_value = 6.0
     wave.inputs["Detail"].default_value = 2.0
     ramp = t.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (*lin("9A7A50"), 1)
-    ramp.color_ramp.elements[1].color = (*lin("C2A070"), 1)
+    ramp.color_ramp.elements[0].color = (*paint.lin("9A7A50"), 1)
+    ramp.color_ramp.elements[1].color = (*paint.lin("C2A070"), 1)
     mixv = t.nodes.new("ShaderNodeMath")
     mixv.operation = "ADD"
     bump = t.nodes.new("ShaderNodeBump")
@@ -187,7 +183,7 @@ def preview_material(maps_prefix, tint=True):
         seat.data_type = "RGBA"
         seat.blend_type = "MULTIPLY"
         seat.inputs[0].default_value = 1.0
-        seat.inputs[6].default_value = (*lin(SEAT), 1.0)
+        seat.inputs[6].default_value = (*paint.lin(SEAT), 1.0)
         L(div.outputs[0], seat.inputs[7])
         fin = n("ShaderNodeMix")
         fin.data_type = "RGBA"
@@ -297,12 +293,13 @@ def want(name):
 
 
 def fire_pose(objs, on):
-    for o in objs:
-        if o.name == "bulwark_barrel":
-            o.location.y = o.location.y - RECOIL if on else o.location.y + RECOIL
+    """Recoil the barrel node along its own axis; the muzzle anchor is its child and follows."""
+    barrel = next(o for o in objs if o.name == "bulwark_barrel")
+    barrel.matrix_basis = barrel.matrix_basis @ Matrix.Translation((0.0, -RECOIL if on else RECOIL, 0.0))
+    bpy.context.view_layer.update()
 
 
-def add_fx(wear):
+def add_fx():
     """Preview-only muzzle flash and dust ring for the FIRED pose."""
     muzzle = next(o for o in bpy.data.objects if o.name == "anchor_muzzle").matrix_world.translation
     mat = bpy.data.materials.new("fx_flash")
@@ -315,7 +312,7 @@ def add_fx(wear):
     out = t.nodes.new("ShaderNodeOutputMaterial")
     t.links.new(em.outputs[0], out.inputs[0])
     for scale, off in (((0.07, 0.17, 0.07), 0.07), ((0.04, 0.08, 0.04), 0.05)):
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=1.0, location=(muzzle.x, muzzle.y - RECOIL + off, muzzle.z))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=1.0, location=(muzzle.x, muzzle.y + off, muzzle.z))
         o = bpy.context.active_object
         o.name = "fx_flash"
         o.scale = scale
@@ -323,12 +320,12 @@ def add_fx(wear):
     dust = bpy.data.materials.new("fx_dust")
     dust.use_nodes = True
     b = next(n for n in dust.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    b.inputs["Base Color"].default_value = (*lin("A08A66"), 1.0)
+    b.inputs["Base Color"].default_value = (*paint.lin("A08A66"), 1.0)
     b.inputs["Roughness"].default_value = 1.0
     b.inputs["Alpha"].default_value = 0.35
     for k in range(9):
         a = k * 2 * math.pi / 9
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=6, radius=0.05, location=(muzzle.x + 0.2 * math.cos(a), muzzle.y - RECOIL + 0.08 + 0.2 * math.sin(a), 0.03))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=6, radius=0.05, location=(muzzle.x + 0.2 * math.cos(a), muzzle.y + 0.08 + 0.2 * math.sin(a), 0.03))
         o = bpy.context.active_object
         o.name = "fx_dust"
         o.scale = (1.4, 1.4, 0.55)
@@ -359,7 +356,7 @@ def measure_team(wear):
     for o in objs:
         o.data.materials.clear()
         o.data.materials.append(mm)
-    old = (scene.render.engine, scene.view_settings.view_transform, scene.view_settings.look, scene.render.film_transparent, scene.cycles.use_denoising)
+    old = (scene.view_settings.view_transform, scene.view_settings.look, scene.render.film_transparent, scene.cycles.use_denoising)
     scene.view_settings.view_transform, scene.view_settings.look = "Standard", "None"
     scene.render.film_transparent = True
     scene.cycles.use_denoising = False
@@ -388,8 +385,8 @@ def measure_team(wear):
     for o in bpy.data.objects:
         if o.name == "ground":
             o.hide_render = False
-    scene.view_settings.view_transform, scene.view_settings.look = old[1], old[2]
-    scene.render.film_transparent, scene.cycles.use_denoising = old[3], old[4]
+    scene.view_settings.view_transform, scene.view_settings.look = old[0], old[1]
+    scene.render.film_transparent, scene.cycles.use_denoising = old[2], old[3]
     clear_model()
     line = " ".join(f"az{az}={v[0] * 100:.1f}%" for az, v in shares.items())
     mean = sum(v[0] for v in shares.values()) / len(shares)
@@ -422,7 +419,7 @@ def main():
             for pose in (False, True):
                 if pose:
                     fire_pose(objs, True)
-                    add_fx(100)
+                    add_fx()
                 tag = "fired" if pose else "rest"
                 render(orbit(120, 18, 3.6, target=(0, 0.15, 0.3), fov=0.5), f"_p_{tag}.png", 960, 640)
                 rts(f"rts_{tag}.png", 22.0, 160)
