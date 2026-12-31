@@ -13,6 +13,7 @@ import type { Dispose } from "../ui/dom";
 import { mountHelpOverlay } from "../ui/helpOverlay";
 import { helpIsOpen } from "../ui/helpState";
 import type { PlacementMode } from "../ui/placement";
+import { createPlacementLabel } from "../ui/placementLabel";
 import type { SelectionStore } from "../ui/selectionStore";
 import {
   groundTargetAt,
@@ -40,6 +41,7 @@ import { rallyCommand } from "./rallyControl";
 import { bindSellKeys } from "./sellControl";
 import { mountSelectionFeedback, type SelectionFeedback } from "./selectionFeedback";
 import { createPlacementControl, type PlacementControl } from "./placementControl";
+import type { DefLookup } from "../sim/defs";
 import type { GameCommand, SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
 import type { SnapshotSource } from "./snapshotFeed";
@@ -57,6 +59,8 @@ export interface ControlsHooks {
   readonly commands: CommandSink;
   readonly placement: PlacementMode;
   readonly unitDefOf: UnitDefLookup;
+  readonly defs: DefLookup;
+  readonly slabCost: number;
   readonly selection: SelectionStore;
   readonly isRefinery: (def: number) => boolean;
   readonly producesUnits: (def: number) => boolean;
@@ -133,13 +137,16 @@ function mountSellKeys(deps: ControlsDeps): Dispose {
 
 function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispose: Dispose } {
   const ghost = createGhostLayer(deps.game.scene);
+  const label = createPlacementLabel(deps.root, deps.canvas);
   const control = createPlacementControl({
     mode: deps.placement,
     level: deps.level,
+    slabCost: deps.slabCost,
     ghost,
+    label,
     view: () => {
       const snapshot = deps.latest();
-      return snapshot && { snapshot, shapeOf: deps.shapeOf, unitDefOf: deps.unitDefOf };
+      return snapshot && { snapshot, defs: deps.defs, unitDefOf: deps.unitDefOf };
     },
     cellAt: (pixel) => cellAtScreen(deps.game.scene, pixel, deps.level),
     submit: (commands) => {
@@ -151,6 +158,7 @@ function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispos
     dispose() {
       deps.placement.cancel();
       ghost.dispose();
+      label.dispose();
     },
   };
 }

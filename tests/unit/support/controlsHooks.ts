@@ -1,5 +1,8 @@
 import { vi } from "vitest";
 import type { ControlsHooks } from "../../../src/game/battleControls";
+import { rawGameContent } from "../../../src/data/content";
+import { loadGameData } from "../../../src/data/loader";
+import { createDefLookup } from "../../../src/sim/defs";
 import { PlacementMode } from "../../../src/ui/placement";
 import { selectionPorts } from "./selectionPorts";
 
@@ -22,6 +25,8 @@ export function idleControls(): ControlsHooks {
     placement: new PlacementMode(0),
     ...selectionPorts(),
     isRefinery: () => false,
+    defs: createDefLookup(loadGameData(rawGameContent)),
+    slabCost: 20,
     producesUnits: () => false,
   };
 }

@@ -18,7 +18,7 @@ type Rejected = Exclude<StructureResult, { readonly ok: true }>;
 export type SpawnResult =
   { readonly ok: true } | { readonly ok: false; readonly reason: Rejected["reason"] | "noRoom" };
 
-export function structureFit(
+function structureFit(
   world: World,
   defs: DefLookup,
   { entry, tile }: Pick<StructureSpawn, "entry" | "tile">,

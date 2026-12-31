@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bindCanvasPointer } from "../../src/ui/canvasPointer";
-import { createCanvas, mouse } from "./support/pointerFixture";
+import { coverWithHud, createCanvas, mouse } from "./support/pointerFixture";
 
 let canvas: HTMLCanvasElement;
 let dispose: () => void;
@@ -18,6 +18,65 @@ beforeEach(() => {
 afterEach(() => {
   dispose();
   document.body.replaceChildren();
+});
+
+describe("canvas pointer gesture reports", () => {
+  it("reports the press point, each drag point and the abort on blur", () => {
+    const press = vi.fn();
+    const drag = vi.fn();
+    const abort = vi.fn();
+    dispose();
+    dispose = bindCanvasPointer(canvas, { preview, select, order, press, drag, abort });
+    mouse(canvas, "mousemove", [5, 5]);
+    expect(drag).not.toHaveBeenCalled();
+    mouse(canvas, "mousedown", [10, 20]);
+    expect(press).toHaveBeenCalledExactlyOnceWith({ sx: 10, sy: 20 });
+    mouse(window, "mousemove", [30, 40]);
+    expect(drag).toHaveBeenCalledExactlyOnceWith({ sx: 30, sy: 40 }, true);
+    window.dispatchEvent(new Event("blur"));
+    expect(abort).toHaveBeenCalledOnce();
+    mouse(window, "mousemove", [50, 60]);
+    expect(drag).toHaveBeenCalledOnce();
+  });
+});
+
+describe("canvas pointer visibility", () => {
+  it("tells the drag and the release whether the point is over the canvas itself", () => {
+    const drag = vi.fn();
+    const release = vi.fn();
+    dispose();
+    dispose = bindCanvasPointer(canvas, { preview, select, order, drag, release });
+    mouse(canvas, "mousedown", [10, 20]);
+    mouse(canvas, "mousemove", [30, 40]);
+    mouse(canvas, "mousemove", [900, 40]);
+    mouse(canvas, "mousemove", [30, -30]);
+    expect(drag.mock.calls.map((call: unknown[]) => call[1])).toEqual([true, false, false]);
+    mouse(canvas, "mouseup", [900, 40]);
+    expect(release).toHaveBeenCalledExactlyOnceWith({ sx: 900, sy: 40 }, false);
+  });
+
+  it("treats a point under another element as off the canvas", () => {
+    const drag = vi.fn();
+    dispose();
+    dispose = bindCanvasPointer(canvas, { preview, select, order, drag });
+    coverWithHud(20, 40, 100, 100);
+    mouse(canvas, "mousedown", [10, 20]);
+    mouse(canvas, "mousemove", [30, 40]);
+    expect(drag).toHaveBeenCalledExactlyOnceWith({ sx: 30, sy: 40 }, false);
+  });
+});
+
+describe("canvas pointer hover under the HUD", () => {
+  it("does not report a hover for a point another element covers, even if the canvas gets the event", () => {
+    const hover = vi.fn();
+    dispose();
+    dispose = bindCanvasPointer(canvas, { preview, select, order, hover });
+    mouse(canvas, "mousemove", [30, 40]);
+    expect(hover).toHaveBeenCalledExactlyOnceWith({ sx: 30, sy: 40 });
+    coverWithHud(20, 40, 100, 100);
+    mouse(canvas, "mousemove", [50, 60]);
+    expect(hover).toHaveBeenCalledOnce();
+  });
 });
 
 describe("canvas pointer", () => {
