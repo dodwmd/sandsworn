@@ -18,8 +18,8 @@ Work from the main checkout (`git worktree list | head -1`). Kill by PID, never 
 Kill a process tree only when ALL hold:
 
 1. No live `claude` ancestor.
-2. No live process-group or session leader outside the tree: both leaders are dead.
-3. The cwd, or the cwd of the topmost ancestor below the user manager, is outside every worktree of an agent that is still running, and is not the main checkout. A cwd in the main checkout is never killed unless the orchestrator started that process itself and knows it has finished. A deleted cwd inside a worktree that still exists is not a leftover (a rebuild can remove a subdirectory): only a cwd whose worktree root is gone is.
+2. The process-group and session leaders are dead or inside the tree. No live leader outside it.
+3. The cwd of every process in the tree, including the root, is in a removed worktree or in a finished agent of your own, and is not the main checkout. Decide from one `git worktree list --porcelain` snapshot. A worktree is RUNNING, and nothing in it is killed, when its lock names a live `claude` pid other than your own session, or when you did not create it (another session on this host holds locks on its own worktrees). A cwd in the main checkout is never killed unless you started that process yourself and know it has finished. A deleted cwd inside a worktree that still exists is not a leftover (a rebuild can remove a subdirectory): only a cwd whose worktree root is gone is.
 4. It is not an owner process (blender, flutter_tester, editors, anything outside the repo and its worktrees).
 
 Age is only an extra check. Kill whole trees from the orphan root, children and grandchildren included.
@@ -33,7 +33,7 @@ ps -eo pid,ppid,pcpu,rss,etimes,args --sort=-pcpu | head -25 | cut -c1-200
 
 ## 2. Inspect detached trees by hand
 
-This covers only trees detached from the live `claude`. Background jobs still under the live orchestrator `claude` belong to a running agent: leave them, unless step 1 shows a heavy one whose cwd is in the worktree of an agent that has finished.
+This covers only trees detached from the live `claude`. Background jobs still under the live orchestrator `claude` belong to a running agent: leave them, unless step 1 shows a heavy one whose cwd is in the worktree of an agent of your own that has finished. That is the one exception to rule 1: stop it by PID after the other rules hold, or report it to the owner.
 
 For a suspect PID `<pid>`:
 
@@ -64,15 +64,15 @@ For each directory in `.claude/worktrees` of a finished QA review or a merged bu
 
 1. Skip it when a process has its cwd there: `for p in /proc/[0-9]*; do readlink $p/cwd; done | grep <abs path>`.
 2. Skip it when `git -C <dir> status --porcelain` shows anything.
-3. Skip worktrees of open PRs (`gh pr list --state open --json headRefName`). A lock records the pid of the `claude` session, which outlives the agent, so a lock means only that the session is alive. A single `git worktree remove --force` refuses a locked worktree: leave it.
-4. Skip any branch with unpushed work: `git rev-list --count <branch>@{u}..<branch>` above 0, or no upstream. After a squash merge the remote branch is gone: judge those by step 5 instead. A pushed branch without a PR is not deleted either, because step 5 needs a merged PR. A detached `qa-*` worktree with local commits: push or note them, then remove.
-5. `git worktree remove --force <dir>`, then `git worktree prune`.
+3. Skip worktrees of open PRs (`gh pr list --state open --json headRefName`). A lock records the pid of a `claude` session, which outlives its agent, so a lock held by your own session does not mean the agent runs. A lock naming another live `claude` pid means that session runs: leave the worktree. Plain `git worktree remove` refuses a locked worktree: leave it.
+4. Skip any branch with unpushed work: `git rev-list --count <branch>@{u}..<branch>` above 0, or no upstream. After a squash merge the remote branch is gone: judge those by step 5 instead. A pushed branch without a PR is not deleted either, because step 5 needs a merged PR. A detached `qa-*` worktree has no branch to compare: remove it only when its HEAD is an ancestor of `origin/main` or of a merged PR's `headRefOid` (`git merge-base --is-ancestor`); otherwise leave it and report it.
+5. `git worktree remove <dir>` without `--force` (it refuses untracked files and anything written after the check in 2), then `git worktree prune`.
 
 ## 5. Delete merged branches
 
 1. `gh pr list --state all --head <branch> --json number,state,headRefOid`: the PR must be merged.
 2. The local tip (`git rev-parse <branch>`) must equal `headRefOid`; otherwise later commits would be lost.
-3. `git branch -D <branch>`. Delete leftover `qa-*` branches the same way once their worktree is gone.
+3. `git branch -D <branch>`. A `qa-*` branch has no PR: delete it only when its tip is an ancestor of `origin/main` or of a merged PR's `headRefOid`, otherwise leave it and report it.
 
 ## 6. Use the make targets once PR #369 has merged
 
