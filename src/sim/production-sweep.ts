@@ -3,7 +3,7 @@ import { credit } from "./production-math";
 import { playerOf } from "./production-context";
 import type { World } from "./world";
 
-function isCurrentProducer(world: World, id: number, gen: number): boolean {
+export function isCurrentProducer(world: World, id: number, gen: number): boolean {
   return world.store.isAlive(id) && world.store.gen[id] === gen;
 }
 

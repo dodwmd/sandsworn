@@ -149,19 +149,3 @@ export function cancelQueue(ctx: ProductionContext, player: Player, itemId: numb
   items.splice(position, 1);
   return null;
 }
-
-export function setRally(
-  ctx: ProductionContext,
-  producerId: number,
-  x: number,
-  y: number,
-): Verdict {
-  const { store, production } = ctx.world;
-  const def =
-    store.kind[producerId] === EntityKind.structure
-      ? ctx.defs.structureAt(store.def[producerId])
-      : undefined;
-  if (!def || def.produces.length === 0) return "notProducer";
-  production.rally.set(producerId, { x, y, gen: store.gen[producerId] });
-  return null;
-}

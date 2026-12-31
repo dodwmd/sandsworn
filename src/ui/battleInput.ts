@@ -11,6 +11,7 @@ import {
 import type { Dispose } from "./dom";
 import { bindHotkeys } from "./hotkeys";
 import { bindOrderKeys, type OrderKeyPorts } from "./orderKeys";
+import { withRallyOrders, type RallyPorts } from "./rallyInput";
 import { routePlacement, type PlacementPorts } from "./placementInput";
 import { applyPick, type PickModifiers } from "./selection";
 import { bindSelectionAids, type BoundAids, type SelectionAids } from "./selectionAids";
@@ -34,6 +35,7 @@ export interface BattleInputPorts {
   readonly selection?: SelectionStore;
   readonly onOrder?: (command: UnitCommand) => void;
   readonly entityAt?: StructurePickPorts["entityAt"];
+  readonly setRally?: RallyPorts["setRally"];
 }
 
 export interface BattleInput {
@@ -55,6 +57,16 @@ function withOwnStructures(
   const { entityAt } = ports;
   if (!entityAt) return pointer;
   return withStructureSelection(pointer, store, { player: ports.player, entityAt });
+}
+
+function withRally(
+  pointer: PointerHandlers,
+  store: SelectionStore,
+  ports: BattleInputPorts,
+): PointerHandlers {
+  const { setRally } = ports;
+  if (!setRally) return pointer;
+  return withRallyOrders(pointer, store, { targetAt: (point) => ports.targetAt(point), setRally });
 }
 
 function orderKeyPorts(
@@ -150,7 +162,7 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
       if (target) send(contextOrder(liveSelection(), target, ports.player));
     },
   };
-  const picking = withOwnStructures(pointer, store, ports);
+  const picking = withRally(withOwnStructures(pointer, store, ports), store, ports);
   const orderKeys = bindOrderKeys(orderKeyPorts(ports, liveSelection, send));
   const stopPointer = bindCanvasPointer(
     ports.canvas,

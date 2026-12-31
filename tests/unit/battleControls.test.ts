@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import { ownerColor } from "../../src/render/meshes";
 import { press, typeKey, mouse } from "../ui/support/pointerFixture";
 import { putImageData } from "./support/controlsHooks";
+import { defIndexOf } from "./support/defIndex";
 import { snapshotOfRows } from "./support/snapshotFixtures";
 import {
   battle,
   commandsPosted,
+  data,
   deliverMore,
   ENEMY,
   ENEMY_TANK,
@@ -84,6 +86,27 @@ describe("battle controls mounted by the battle.host", () => {
     expect(commandsPosted()).toEqual([
       { type: "commands", cmds: [{ type: "move", unitIds: [OWN_TANK], x: 42, y: 41 }] },
     ]);
+  });
+
+  it("a right click with a selected unit trainer sets its rally on the ground cell", () => {
+    const barracks = { ...structureRow(33, OWN, 40, 40), def: defIndexOf(data, "barracks") };
+    deliverMore([barracks]);
+    const at = pixelOf(41, 41);
+    mouse(battle.canvas, "mousedown", at);
+    mouse(window, "mouseup", at);
+    rightClickAt(46.5, 40.5);
+    expect(commandsPosted()).toEqual([
+      { type: "commands", cmds: [{ type: "setRally", producerId: 33, x: 46, y: 40 }] },
+    ]);
+  });
+
+  it("a right click with a selected structure that trains nothing sets no rally", () => {
+    deliverMore([structureRow(34, OWN, 40, 40)]);
+    const at = pixelOf(41, 41);
+    mouse(battle.canvas, "mousedown", at);
+    mouse(window, "mouseup", at);
+    rightClickAt(46.5, 40.5);
+    expect(commandsPosted()).toEqual([]);
   });
 
   it("a right click on an own unit moves to the cell under its fractional position", () => {

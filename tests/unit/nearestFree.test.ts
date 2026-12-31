@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findNearestFree } from "../../src/sim/nearestFree";
+import { claimNearestFree, findNearestFree } from "../../src/sim/nearestFree";
 import { Rng } from "../../src/sim/rng";
 import { Grid } from "../../src/sim/terrain";
 import { allQueries, bruteForceNearest } from "./support/bruteForceNearest";
@@ -231,5 +231,23 @@ describe("findNearestFree", () => {
     for (let i = 0; i < 5; i++) {
       expect(findNearestFree(wide(), { x: 4, y: 2 }, blocked, 4)).toEqual(first);
     }
+  });
+});
+
+describe("claimNearestFree", () => {
+  it("returns the nearest cell not yet occupied and marks it occupied", () => {
+    const grid = wide();
+    const occupied = new Set<number>([grid.idx(4, 2)]);
+    const first = claimNearestFree(grid, { x: 4, y: 2 }, occupied, 3);
+    expect(first).toEqual({ x: 3, y: 1 });
+    expect(occupied.has(grid.idx(3, 1))).toBe(true);
+    expect(claimNearestFree(grid, { x: 4, y: 2 }, occupied, 3)).toEqual({ x: 4, y: 1 });
+  });
+
+  it("returns null and leaves the occupied set untouched when nothing is free", () => {
+    const grid = new Grid(3, 3);
+    const occupied = new Set<number>(Array.from({ length: 9 }, (_, i) => i));
+    expect(claimNearestFree(grid, { x: 1, y: 1 }, occupied, 3)).toBeNull();
+    expect(occupied.size).toBe(9);
   });
 });

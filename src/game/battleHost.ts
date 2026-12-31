@@ -17,6 +17,7 @@ import { startBattleView, type BattleHooks } from "./battleView";
 import { fullGlintOf } from "./glintLedger";
 import { createStructureDefLookup } from "./structureDefLookup";
 import { levelTerrain } from "./levelTerrain";
+import { createProducerLookup } from "./producerLookup";
 import { createRefineryLookup } from "./refineryLookup";
 import { createOutcomeWatch } from "./outcomeWatch";
 import type { GameCommand } from "./protocol";
@@ -89,6 +90,7 @@ function battleHooks(env: BattleEnvironment, level: LevelDef, wiring: Wiring): B
       ...ports,
       root: env.root,
       isRefinery: createRefineryLookup(env.data),
+      producesUnits: createProducerLookup(env.data),
       tip: {
         structureDefOf: createStructureDefLookup(env.data),
         factionOf: seatFactions(env.data, [houseId, enemy]),

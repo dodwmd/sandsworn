@@ -35,6 +35,7 @@ function record(overrides: Partial<HudRecord> = {}): HudRecord {
     powerProduced: 10,
     powerUsed: 4,
     queue: [],
+    rallies: [],
     ...overrides,
   };
 }

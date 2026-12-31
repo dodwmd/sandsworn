@@ -23,5 +23,6 @@ export function idleControls(): ControlsHooks {
     ...selectionPorts(),
     isRefinery: () => false,
     tip: { structureDefOf: () => undefined, factionOf: () => undefined },
+    producesUnits: () => false,
   };
 }

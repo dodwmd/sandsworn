@@ -112,7 +112,14 @@ describe("snapshot hud", () => {
 
   it("reports zeros for an unknown viewer", () => {
     const { hud } = buildSnapshot(withYard(), [], 9).message;
-    expect(hud).toEqual({ supplies: 0, committed: 0, powerProduced: 0, powerUsed: 0, queue: [] });
+    expect(hud).toEqual({
+      supplies: 0,
+      committed: 0,
+      powerProduced: 0,
+      powerUsed: 0,
+      queue: [],
+      rallies: [],
+    });
   });
 
   it("lists every live item of the viewer in queue order with exact handles", () => {

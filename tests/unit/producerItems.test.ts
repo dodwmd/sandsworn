@@ -34,7 +34,15 @@ function entry(unitId: string, producer: number, id: number, progress = 0): HudQ
 }
 
 function hudWith(overrides: Partial<HudRecord> = {}): HudRecord {
-  return { supplies: 1000, committed: 0, powerProduced: 0, powerUsed: 0, queue: [], ...overrides };
+  return {
+    supplies: 1000,
+    committed: 0,
+    powerProduced: 0,
+    powerUsed: 0,
+    queue: [],
+    rallies: [],
+    ...overrides,
+  };
 }
 
 function itemsOf(

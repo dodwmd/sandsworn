@@ -4,7 +4,7 @@ import { cellAtScreen, createProjector } from "../render/scenePicking";
 import type { GameScene } from "../render/scene";
 import { createGhostLayer } from "../render/ghostLayer";
 import { createSceneCursor } from "../render/sceneCursor";
-import { bindBattleInput, type BattleInput } from "../ui/battleInput";
+import { bindBattleInput, type BattleInput, type BattleInputPorts } from "../ui/battleInput";
 import type { SelectionAids } from "../ui/selectionAids";
 import { CONTROL_GUIDE } from "../ui/controlGuide";
 import type { Dispose } from "../ui/dom";
@@ -31,6 +31,8 @@ import type { LevelTerrain } from "./levelTerrain";
 import { HUD_COVER_SELECTORS, TIP_COVER_SELECTORS } from "./hudCover";
 import { mountHudRects, type HudBox, type HudRects } from "./hudRects";
 import { createLastBuilt, type LastBuilt } from "./lastBuilt";
+import { defOfEntity } from "./structureSelection";
+import { rallyCommand } from "./rallyControl";
 import { bindSellKeys } from "./sellControl";
 import { mountSelectionFeedback, type SelectionFeedback } from "./selectionFeedback";
 import { clickTargetAt, hoverTargetAt, pickedEntityAt, type PixelTargeting } from "./pixelTargets";
@@ -56,6 +58,7 @@ export interface ControlsHooks {
   readonly selection: SelectionStore;
   readonly isRefinery: (def: number) => boolean;
   readonly tip: TipHooks;
+  readonly producesUnits: (def: number) => boolean;
 }
 
 export interface ControlsDeps extends ControlsHooks {
@@ -84,6 +87,16 @@ function viewOf(deps: ControlsDeps): PickingView | undefined {
 
 function targeting(deps: ControlsDeps): PixelTargeting {
   return { scene: deps.game.scene, level: deps.level, view: () => viewOf(deps) };
+}
+
+function setRallyPort(deps: ControlsDeps): NonNullable<BattleInputPorts["setRally"]> {
+  return (structureId, cell) => {
+    const snapshot = deps.latest();
+    const def = snapshot && defOfEntity(snapshot, structureId);
+    if (def !== undefined && deps.producesUnits(def)) {
+      deps.commands.submit([rallyCommand(structureId, cell)]);
+    }
+  };
 }
 
 function mountSellKeys(deps: ControlsDeps): Dispose {
@@ -197,6 +210,7 @@ function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
     },
     targetAt: (pixel) => clickTargetAt(targeting(deps), pixel),
     entityAt: (pixel) => pickedEntityAt(targeting(deps), pixel),
+    setRally: setRallyPort(deps),
     submit: (commands) => {
       deps.commands.submit(commands);
     },
