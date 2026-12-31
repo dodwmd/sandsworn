@@ -14,6 +14,8 @@ export interface ProductionItemView {
   readonly reason?: string;
 }
 
+export type QueueHandler = (itemId: string, clickDetail: number, shiftKey: boolean) => void;
+
 export interface ProductionMenu {
   update(items: readonly ProductionItemView[]): void;
   focusNext(): void;
@@ -46,14 +48,14 @@ function powerText(power: number | undefined): string {
   return `Power ${power > 0 ? "+" : ""}${String(power)}`;
 }
 
-function createRow(id: string, onQueue: (itemId: string, clickDetail: number) => void): ItemRow {
+function createRow(id: string, onQueue: QueueHandler): ItemRow {
   const button = element("button", "ui-production-item");
   const label = element("span", "ui-production-label");
   const status = element("span", "ui-production-status");
   const reason = element("span", "ui-production-reason");
   button.append(label, status, reason);
   button.addEventListener("click", (event) => {
-    onQueue(id, event.detail);
+    onQueue(id, event.detail, event.shiftKey);
   });
   return { button, label, status, reason };
 }
@@ -92,7 +94,7 @@ function nextToFocus(panel: HTMLElement): HTMLButtonElement | undefined {
 
 export function mountProductionMenu(
   root: HTMLElement,
-  onQueue: (itemId: string, clickDetail: number) => void,
+  onQueue: QueueHandler,
   label = "Unit production",
   variant?: string,
 ): ProductionMenu {

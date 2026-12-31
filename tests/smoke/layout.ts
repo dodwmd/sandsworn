@@ -166,17 +166,33 @@ async function resize(page: Cdp, width: number, height: number): Promise<void> {
   await page.send("Runtime.evaluate", { expression: NEXT_FRAMES, awaitPromise: true });
 }
 
-const STRUCTURE_VIEWPORT = { width: 1280, height: 434 };
+const STRUCTURE_VIEWPORTS = [
+  { width: 1280, height: 434 },
+  { width: 1280, height: 577 },
+  { width: 1280, height: 720 },
+  { width: 1920, height: 1080 },
+];
 
-async function structureProblems(page: Cdp): Promise<string[]> {
-  await resize(page, STRUCTURE_VIEWPORT.width, STRUCTURE_VIEWPORT.height);
+async function structureProblemsAt(
+  page: Cdp,
+  viewport: { width: number; height: number },
+): Promise<string[]> {
+  await resize(page, viewport.width, viewport.height);
   const reply = await page.send("Runtime.evaluate", {
     expression: PROBE_STRUCTURE_LAYOUT,
     returnByValue: true,
     awaitPromise: true,
   });
   const found = (reply.result as { value?: string[] } | undefined)?.value ?? ["no structure probe"];
-  return found.map((problem) => `1280x434 with a structure selected: ${problem}`);
+  const label = `${String(viewport.width)}x${String(viewport.height)}`;
+  return found.map((problem) => `${label} with a producer selected: ${problem}`);
+}
+
+async function structureProblems(page: Cdp): Promise<string[]> {
+  const problems: string[] = [];
+  for (const viewport of STRUCTURE_VIEWPORTS)
+    problems.push(...(await structureProblemsAt(page, viewport)));
+  return problems;
 }
 
 export async function layoutProblems(page: Cdp): Promise<string[]> {
