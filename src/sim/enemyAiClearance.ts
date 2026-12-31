@@ -1,4 +1,5 @@
 import type { Point } from "../ai/types";
+import { dockBoardOf } from "./dockBoard";
 import { DockRing, tilesAt } from "./dockRing";
 import { placementArea } from "./enemyAiArea";
 import type { PlacementSpace } from "./enemyAiSites";
@@ -15,7 +16,7 @@ export class Clearance {
     player: number,
   ) {
     this.open = placementArea(view, player);
-    this.rings = new DockRing(view, player);
+    this.rings = new DockRing(dockBoardOf(view), player);
   }
 
   spaceFor(defId: string, footprint: Footprint): PlacementSpace {
@@ -26,7 +27,7 @@ export class Clearance {
   }
 
   claim(defId: string, site: Point, footprint: Footprint): void {
-    for (const index of tilesAt(this.view, site, footprint)) this.open.delete(index);
+    for (const index of tilesAt(this.view.world.grid, site, footprint)) this.open.delete(index);
     this.rings.claim(defId, site, footprint);
   }
 }

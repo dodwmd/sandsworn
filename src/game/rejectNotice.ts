@@ -30,6 +30,10 @@ const REASON_TEXT: Readonly<Record<RejectReason, string>> = {
   tooManyCommands: "Too many commands",
 };
 
+export function rejectText(reason: RejectReason): string {
+  return REASON_TEXT[reason];
+}
+
 export type RejectNotice = HeldNotice;
 
 function isReason(value: unknown): value is RejectReason {

@@ -36,6 +36,14 @@ describe("ghost layer", () => {
     expect(scene.getMeshByName("ghost-invalid")?.isVisible).toBe(false);
   });
 
+  it("draws over the structures standing on the footprint instead of behind them", () => {
+    const scene = newScene();
+    createGhostLayer(scene);
+    for (const name of ["ghost-valid", "ghost-invalid"]) {
+      expect(scene.getMeshByName(name)?.renderingGroupId).toBeGreaterThan(0);
+    }
+  });
+
   it("draws valid and invalid cells as separate instanced meshes", () => {
     const scene = newScene();
     const layer = createGhostLayer(scene);

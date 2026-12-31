@@ -29,6 +29,7 @@ describe("battle view placement lifetime", () => {
     document.body.append(canvas);
     const stop = startBattleView(harness.engine, canvas, level, {
       onFrameError: vi.fn(),
+      glintFull: new Int32Array(0),
       focus: { x: 3, y: 3 },
       snapshots: {
         onSnapshot: (_listener: (snapshot: SnapshotMessage) => void) => () => undefined,

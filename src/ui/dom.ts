@@ -30,6 +30,20 @@ export function mount(root: HTMLElement, screen: HTMLElement): Dispose {
   };
 }
 
+export function resizeLines(
+  parent: HTMLElement,
+  rows: HTMLElement[],
+  size: number,
+  className: string,
+): void {
+  while (rows.length < size) {
+    const row = element("p", className);
+    rows.push(row);
+    parent.append(row);
+  }
+  while (rows.length > size) rows.pop()?.remove();
+}
+
 export function setText(node: HTMLElement, text: string): void {
   if (node.textContent !== text) node.textContent = text;
 }

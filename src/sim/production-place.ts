@@ -1,15 +1,15 @@
 import type { RejectReason } from "./commands";
-import { DockRing } from "./dockRing";
+import { judgePlacement } from "./placementJudge";
 import type { ProductionContext } from "./production-context";
 import { STRUCTURE_QUEUE } from "./production-state";
-import { structureFit, trySpawnStructure, type StructureSpawn } from "./structureSpawn";
+import { placementBoardOf } from "./sceneBoard";
+import { trySpawnStructure, type StructureSpawn } from "./structureSpawn";
 import type { Player } from "./world";
 
 function refusalFor(ctx: ProductionContext, spawn: StructureSpawn): RejectReason | null {
-  if (!structureFit(ctx.world, ctx.defs, spawn).ok) return "invalidTile";
   const { entry, tile, owner } = spawn;
-  const ring = new DockRing(ctx, owner);
-  return ring.keepsDocksOpen(entry.def.id, tile, entry.def.footprint) ? null : "blocksRefineryDock";
+  const site = { defId: entry.def.id, owner, origin: tile, size: entry.def.footprint };
+  return judgePlacement(placementBoardOf(ctx), site).reason;
 }
 
 export function placeStructure(

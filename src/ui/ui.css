@@ -112,6 +112,25 @@
   display: none;
 }
 
+.ui-placement-label {
+  position: absolute;
+  padding: 2px 8px;
+  white-space: nowrap;
+  border: 1px solid #d94f4f;
+  border-radius: 3px;
+  background: rgb(30 12 12 / 90%);
+  color: #ffd9d9;
+  font-size: 13px;
+}
+
+#ui > .ui-placement-label {
+  pointer-events: none;
+}
+
+.ui-placement-label[hidden] {
+  display: none;
+}
+
 .ui-minimap {
   position: absolute;
   left: 1rem;
@@ -265,7 +284,6 @@
   bottom: 1rem;
   left: 50%;
   max-width: 24rem;
-  margin: 0;
   padding: 0.4rem 1rem;
   transform: translateX(-50%);
   color: #f2e6cf;

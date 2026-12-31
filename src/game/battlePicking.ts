@@ -1,11 +1,8 @@
-import { rayBoxDistance, type Box, type Ray } from "../render/boxRay";
-import { shapeCentre, type EntityShape } from "../render/entityShape";
-import { boundingBox, meshSpec } from "../render/meshes";
-import { clickSelect, type Cell, type ScreenPoint } from "../render/picking";
+import { shapeCentre } from "../render/entityShape";
+import type { Cell, ScreenPoint } from "../render/picking";
 import type { GroundProjector } from "../render/scenePicking";
 import { EntityKind } from "../sim/defs";
-import { GLINT_CODE } from "../sim/terrain";
-import type { PixelPoint } from "../ui/canvasPointer";
+import { GLINT_CODE } from "../shared/terrainCodes";
 import { selectedUnitFromDef, type ClickTarget, type SelectedUnit } from "../ui/commands";
 import type { LevelTerrain } from "./levelTerrain";
 import { ownerFromWire, type SnapshotMessage } from "./protocol";
@@ -19,8 +16,6 @@ export interface PickingView {
   readonly unitDefOf: UnitDefLookup;
   readonly isRefinery: (def: number) => boolean;
 }
-
-const CLICK_TOLERANCE_PX = 12;
 
 function pointAt(view: PickingView, row: number): ScreenPoint | undefined {
   const { id, owner, x, y, def, kind } = view.snapshot.entities;
@@ -44,72 +39,6 @@ export function selectedUnitById(view: PickingView, id: number): SelectedUnit | 
   const row = entities.id.indexOf(id);
   const def = row < 0 ? undefined : view.unitDefOf(entities.def[row], entities.kind[row]);
   return def && selectedUnitFromDef(id, ownerFromWire(entities.owner[row]), def);
-}
-
-export function targetNear(view: PickingView, pixel: PixelPoint): ClickTarget | undefined {
-  const id = clickSelect(unitScreenPoints(view), pixel.sx, pixel.sy, CLICK_TOLERANCE_PX);
-  if (id === null) return undefined;
-  const { entities } = view.snapshot;
-  const row = entities.id.indexOf(id);
-  return {
-    kind: "entity",
-    id,
-    owner: ownerFromWire(entities.owner[row]),
-    unitClass: view.unitDefOf(entities.def[row], entities.kind[row])?.class,
-    refinery: false,
-    x: Math.floor(entities.x[row]),
-    y: Math.floor(entities.y[row]),
-  };
-}
-
-function covers(view: PickingView, row: number, cell: Cell): boolean {
-  const { x, y, def, kind } = view.snapshot.entities;
-  const footprint = view.shapeOf(def[row], kind[row]).footprint;
-  const dx = cell.x - Math.floor(x[row]);
-  const dy = cell.y - Math.floor(y[row]);
-  return dx >= 0 && dy >= 0 && dx < (footprint?.w ?? 0) && dy < (footprint?.h ?? 0);
-}
-
-export function structureTargetAt(view: PickingView, cell: Cell): ClickTarget | undefined {
-  const row = rowsOfKind(view, EntityKind.structure).find((r) => covers(view, r, cell));
-  if (row === undefined) return undefined;
-  const { id, owner, def } = view.snapshot.entities;
-  return {
-    kind: "entity",
-    id: id[row],
-    owner: ownerFromWire(owner[row]),
-    unitClass: undefined,
-    refinery: view.isRefinery(def[row]),
-    x: cell.x,
-    y: cell.y,
-  };
-}
-
-function bodyHeight({ mesh, footprint }: EntityShape): number {
-  return boundingBox(meshSpec(mesh, footprint).positions).max[1];
-}
-
-function bodyBox(view: PickingView, row: number): Box {
-  const { x, y, def, kind } = view.snapshot.entities;
-  const shape = view.shapeOf(def[row], kind[row]);
-  const { w, h } = shape.footprint ?? { w: 0, h: 0 };
-  return {
-    min: { x: x[row], y: 0, z: y[row] },
-    max: { x: x[row] + w, y: bodyHeight(shape), z: y[row] + h },
-  };
-}
-
-export function ownStructureIdAt(view: PickingView, ray: Ray, player: number): number | undefined {
-  let nearest: { row: number; distance: number } | undefined;
-  for (const row of rowsOfKind(view, EntityKind.structure)) {
-    const distance = rayBoxDistance(ray.origin, ray.direction, bodyBox(view, row));
-    if (distance !== undefined && (!nearest || distance < nearest.distance)) {
-      nearest = { row, distance };
-    }
-  }
-  if (!nearest) return undefined;
-  const { id, owner } = view.snapshot.entities;
-  return ownerFromWire(owner[nearest.row]) === player ? id[nearest.row] : undefined;
 }
 
 export function groundTargetAt(level: LevelTerrain, cell: Cell): ClickTarget {
