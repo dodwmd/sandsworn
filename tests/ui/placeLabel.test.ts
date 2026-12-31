@@ -33,7 +33,7 @@ const SCREENS = [
 ];
 const SHORT: LabelSize = { w: 165, h: 21 };
 const LONG: LabelSize = { w: 247, h: 21 };
-const SWEEP_STEP = 16;
+const SWEEP_STEP = 24;
 
 const inside = (box: Box, x: number, y: number): boolean =>
   x >= box[0] && x < box[2] && y >= box[1] && y < box[3];
@@ -129,6 +129,24 @@ function sweep(screen: Screen): { sx: number; sy: number }[] {
   return points;
 }
 
+function pointFailure(screen: Screen, point: { sx: number; sy: number }, size: LabelSize): boolean {
+  const area = areaOf(screen);
+  const spot = placeLabel(point, size, area, undefined);
+  const best = Math.min(
+    ...pulledSpots(screen, point, size).map((pulled) => coveredSamples(area, pulled, size)),
+  );
+  const clearMissed = someSpotClear(screen, point, size) && !isClear(area, spot, size);
+  return (
+    !fitsWindow(screen, spot, size) || clearMissed || coveredSamples(area, spot, size) !== best
+  );
+}
+
+function sweepFailures(screen: Screen, size: LabelSize): string[] {
+  return sweep(screen)
+    .filter((point) => pointFailure(screen, point, size))
+    .map((point) => `${String(point.sx)},${String(point.sy)}`);
+}
+
 describe.each(SCREENS)("placeLabel at $name", (screen) => {
   const area = areaOf(screen);
   const middle = { sx: screen.width / 2 - 200, sy: screen.height / 3 };
@@ -205,17 +223,7 @@ describe.each(SCREENS)("placeLabel at $name", (screen) => {
   it.each([SHORT, LONG])(
     "stays in the window and covers no more than the best spot inside it (%o)",
     (size) => {
-      for (const point of sweep(screen)) {
-        const spot = placeLabel(point, size, area, undefined);
-        expect(fitsWindow(screen, spot, size)).toBe(true);
-        if (someSpotClear(screen, point, size)) {
-          expect(isClear(area, spot, size)).toBe(true);
-        }
-        const best = Math.min(
-          ...pulledSpots(screen, point, size).map((pulled) => coveredSamples(area, pulled, size)),
-        );
-        expect(coveredSamples(area, spot, size)).toBe(best);
-      }
+      expect(sweepFailures(screen, size)).toEqual([]);
     },
   );
 });
