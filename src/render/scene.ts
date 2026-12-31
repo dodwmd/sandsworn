@@ -6,8 +6,8 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { createRenderScene } from "./renderScene";
 import { bindCameraInput, createRtsCamera, type RtsCamera } from "./camera";
-import { createTerrainMesh, updateSlabs } from "./terrain";
-import { buildTerrainGeometry } from "./terrainData";
+import { createTerrainMesh, updateGround } from "./terrain";
+import { buildTerrainGeometry, type GlintShade } from "./terrainData";
 
 export interface GameSceneOptions {
   readonly engine: AbstractEngine;
@@ -25,7 +25,7 @@ export interface GameScene {
   readonly terrain: Mesh;
   readonly light: HemisphericLight;
   readonly step: (seconds: number) => void;
-  setSlabs(terrain: Uint8Array, slab: Uint8Array): void;
+  setGround(terrain: Uint8Array, slab: Uint8Array, shade?: GlintShade): void;
   dispose(): void;
 }
 
@@ -58,9 +58,9 @@ function assembleScene(options: GameSceneOptions, scene: Scene): GameScene {
     step: (seconds) => {
       input.step(seconds);
     },
-    setSlabs: (nextTerrain, nextSlab) => {
+    setGround: (nextTerrain, nextSlab, shade) => {
       if (disposed) throw new Error("scene disposed");
-      updateSlabs(mesh, nextTerrain, nextSlab);
+      updateGround(mesh, nextTerrain, nextSlab, shade);
     },
     dispose: () => {
       if (disposed) return;

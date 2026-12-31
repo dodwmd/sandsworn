@@ -88,6 +88,17 @@ describe("placeSlab command", () => {
     expect(events).toContainEqual({ type: "slabPlaced", player: 0, x: 7, y: 5 });
   });
 
+  it("lays a fast-move chain of tiles, each touching the one before, in one tick", () => {
+    const sim = slabbedSim();
+    const chain = [7, 8, 9, 10].map((x) => ({ x, y: 5 }));
+    for (const tile of chain) sim.submit({ type: "placeSlab", player: 0, ...tile }, 0);
+    const events = stepAll(sim, 1);
+    expect(events.filter((e) => e.type === "commandRejected")).toEqual([]);
+    expect(events.filter((e) => e.type === "slabPlaced")).toHaveLength(chain.length);
+    expect(chain.every(({ x, y }) => sim.world.grid.slab(x, y))).toBe(true);
+    expect(supplies(sim)).toBe(1000 - RULES.slabCost * chain.length);
+  });
+
   it("changes the world hash", () => {
     const built = slabbedSim();
     const refused = slabbedSim();

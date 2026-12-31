@@ -8,9 +8,30 @@ export function sizedElement<K extends "canvas" | "div">(
 ): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   element.getBoundingClientRect = () =>
-    ({ left: CANVAS_LEFT, top: CANVAS_TOP, width, height }) as DOMRect;
+    ({
+      left: CANVAS_LEFT,
+      top: CANVAS_TOP,
+      right: CANVAS_LEFT + width,
+      bottom: CANVAS_TOP + height,
+      width,
+      height,
+    }) as DOMRect;
   document.body.append(element);
   return element;
+}
+
+export function coverWithHud(
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+): HTMLElement {
+  const hud = document.createElement("div");
+  hud.className = "ui-side";
+  hud.getBoundingClientRect = () =>
+    ({ left, top, right: left + width, bottom: top + height, width, height }) as DOMRect;
+  document.body.append(hud);
+  return hud;
 }
 
 export function createCanvas(): HTMLCanvasElement {

@@ -1,9 +1,9 @@
-import { EntityKind } from "./defs";
+import type { DockBoard } from "./dockBoard";
 import { surroundings } from "./economyDock";
-import { toInt } from "./fixed";
-import { entityFootprint, type Footprint } from "./footprints";
+import type { Footprint } from "./footprints";
 import type { Point } from "./pathfinding";
-import { neighbours, structureTiles, type Scene } from "./structureGrid";
+import { gridNeighbours } from "./structureGrid";
+import type { Grid } from "./terrain";
 
 interface Dock {
   readonly origin: Point;
@@ -12,30 +12,30 @@ interface Dock {
 
 type IsBlocked = (index: number) => boolean;
 
-export function tilesAt(scene: Scene, origin: Point, size: Footprint): number[] {
-  const { grid } = scene.world;
+export function tilesAt(grid: Grid, origin: Point, size: Footprint): number[] {
   const tiles: number[] = [];
   for (let dy = 0; dy < size.h; dy++) {
     for (let dx = 0; dx < size.w; dx++) {
-      tiles.push(grid.idx(origin.x + dx, origin.y + dy));
+      if (grid.inBounds(origin.x + dx, origin.y + dy)) {
+        tiles.push(grid.idx(origin.x + dx, origin.y + dy));
+      }
     }
   }
   return tiles;
 }
 
-function ringOf(scene: Scene, { origin, size }: Dock): number[] {
-  const { grid } = scene.world;
+function ringOf(grid: Grid, { origin, size }: Dock): number[] {
   return surroundings(origin, size)
     .filter(({ x, y }) => grid.inBounds(x, y))
     .map(({ x, y }) => grid.idx(x, y));
 }
 
-function hasExit(scene: Scene, dock: Dock, isBlocked: IsBlocked): boolean {
-  const queue = ringOf(scene, dock).filter((index) => !isBlocked(index));
+function hasExit(grid: Grid, dock: Dock, isBlocked: IsBlocked): boolean {
+  const queue = ringOf(grid, dock).filter((index) => !isBlocked(index));
   const seen = new Set(queue);
   for (const index of queue) {
-    if (scene.world.grid.slabs[index] === 0) return true;
-    for (const next of neighbours(scene, index)) {
+    if (grid.slabs[index] === 0) return true;
+    for (const next of gridNeighbours(grid, index)) {
       if (seen.has(next) || isBlocked(next)) continue;
       seen.add(next);
       queue.push(next);
@@ -44,19 +44,10 @@ function hasExit(scene: Scene, dock: Dock, isBlocked: IsBlocked): boolean {
   return false;
 }
 
-function isRefinery(scene: Scene, defId: string): boolean {
-  return scene.defs.structure(defId)?.def.function === "refinery";
-}
-
-function builtDocks(scene: Scene, player: number): Dock[] {
-  const { store } = scene.world;
-  return [...store.alive()]
-    .filter((id) => store.kind[id] === EntityKind.structure && store.owner[id] === player)
-    .filter((id) => scene.defs.structureAt(store.def[id])?.function === "refinery")
-    .map((id) => ({
-      origin: { x: toInt(store.x[id]), y: toInt(store.y[id]) },
-      size: entityFootprint(scene.defs, store, id),
-    }));
+function builtDocks(board: DockBoard, player: number): Dock[] {
+  return board.structures
+    .filter((s) => s.owner === player && board.isRefinery(s.defId))
+    .map(({ origin, size }) => ({ origin, size }));
 }
 
 /**
@@ -66,26 +57,30 @@ function builtDocks(scene: Scene, player: number): Dock[] {
 export class DockRing {
   private readonly blocked: Set<number>;
   private readonly docks: Dock[];
+  private readonly grid: Grid;
 
   constructor(
-    private readonly scene: Scene,
+    private readonly board: DockBoard,
     player: number,
   ) {
-    this.blocked = new Set(structureTiles(scene, () => true));
-    this.docks = builtDocks(scene, player).filter((dock) =>
-      hasExit(scene, dock, (index) => this.blocked.has(index)),
+    this.grid = board.grid;
+    this.blocked = new Set(
+      board.structures.flatMap(({ origin, size }) => tilesAt(this.grid, origin, size)),
+    );
+    this.docks = builtDocks(board, player).filter((dock) =>
+      hasExit(this.grid, dock, (index) => this.blocked.has(index)),
     );
   }
 
   keepsDocksOpen(defId: string, site: Point, footprint: Footprint): boolean {
-    const covered = new Set(tilesAt(this.scene, site, footprint));
+    const covered = new Set(tilesAt(this.grid, site, footprint));
     const isBlocked: IsBlocked = (index) => this.blocked.has(index) || covered.has(index);
-    const asDock: Dock[] = isRefinery(this.scene, defId) ? [{ origin: site, size: footprint }] : [];
-    return [...this.docks, ...asDock].every((dock) => hasExit(this.scene, dock, isBlocked));
+    const asDock: Dock[] = this.board.isRefinery(defId) ? [{ origin: site, size: footprint }] : [];
+    return [...this.docks, ...asDock].every((dock) => hasExit(this.grid, dock, isBlocked));
   }
 
   claim(defId: string, site: Point, footprint: Footprint): void {
-    for (const index of tilesAt(this.scene, site, footprint)) this.blocked.add(index);
-    if (isRefinery(this.scene, defId)) this.docks.push({ origin: site, size: footprint });
+    for (const index of tilesAt(this.grid, site, footprint)) this.blocked.add(index);
+    if (this.board.isRefinery(defId)) this.docks.push({ origin: site, size: footprint });
   }
 }

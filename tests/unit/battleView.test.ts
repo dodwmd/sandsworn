@@ -36,6 +36,7 @@ const snapshots = {
 const focus = { x: 30, y: 20 };
 const hooks = {
   onFrameError,
+  glintFull: new Int32Array(0),
   focus,
   snapshots,
   shapeOf: shapeByWireKind,
@@ -244,13 +245,13 @@ describe("startBattleView", () => {
     expect(harness.engine.scenes[0].getMeshByName("entity-infantry")).toBeNull();
   });
 
-  it("subscribes the feed, the slab view, the fire view and the unit watch once and unsubscribes all on stop", () => {
+  it("subscribes the feed, the slab view, the glint view, the fire view and the unit watch once and unsubscribes all on stop", () => {
     const { stop } = start();
-    expect(listeners.size).toBe(4);
+    expect(listeners.size).toBe(5);
     stop();
     stop();
     expect(listeners.size).toBe(0);
-    expect(unsubscribed).toHaveBeenCalledTimes(4);
+    expect(unsubscribed).toHaveBeenCalledTimes(5);
   });
 
   it("redraws the terrain colours when a slab is placed during play", () => {

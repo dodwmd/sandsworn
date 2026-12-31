@@ -40,12 +40,26 @@ let canvas: HTMLCanvasElement;
 let input: BattleInput;
 let placing = false;
 let overlay = false;
+let placementStarted: () => void = () => undefined;
+const startPlacement = (): void => {
+  placing = true;
+  placementStarted();
+};
 const submit = vi.fn();
 const placement: PlacementPorts = {
   active: () => placing,
   hover: vi.fn(),
+  press: vi.fn(),
+  drag: vi.fn(),
   confirm: vi.fn(),
   cancel: vi.fn(),
+  abort: vi.fn(),
+  onStart: (listener) => {
+    placementStarted = listener;
+    return () => {
+      placementStarted = () => undefined;
+    };
+  },
 };
 
 beforeEach(() => {
@@ -121,6 +135,37 @@ describe("the armed cursor", () => {
   });
 });
 
+describe("a placement starting while attack-move is armed", () => {
+  it("drops the mode and the crosshair at once, before any click", () => {
+    selectBoth();
+    press(ATTACK_MOVE_KEY);
+    expect(canvas.style.cursor).toBe("crosshair");
+    startPlacement();
+    expect(canvas.style.cursor).toBe("");
+  });
+
+  it("leaves nothing armed once the placement ends", () => {
+    selectBoth();
+    press(ATTACK_MOVE_KEY);
+    startPlacement();
+    placing = false;
+    click(205, 305);
+    expect(submit).not.toHaveBeenCalled();
+    expect(input.selection()).toEqual([]);
+  });
+});
+
+describe("after the input is disposed", () => {
+  it("a placement start leaves the cursor alone", () => {
+    selectBoth();
+    press(ATTACK_MOVE_KEY);
+    input.dispose();
+    canvas.style.cursor = "crosshair";
+    startPlacement();
+    expect(canvas.style.cursor).toBe("crosshair");
+  });
+});
+
 describe("hold key", () => {
   it("holds the selected own units", () => {
     selectBoth();
@@ -193,7 +238,7 @@ describe("attack-move key then click", () => {
   it("gives way when a structure is placed while it is armed", () => {
     selectBoth();
     press(ATTACK_MOVE_KEY);
-    placing = true;
+    startPlacement();
     click(205, 305);
     expect(submit).not.toHaveBeenCalled();
     expect(canvas.style.cursor).toBe("");

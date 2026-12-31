@@ -3,7 +3,7 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { describe, expect, it, vi } from "vitest";
 import { levelTerrain } from "../../src/game/levelTerrain";
 import { Order } from "../../src/sim/orderState";
-import { GLINT_CODE } from "../../src/sim/terrain";
+import { GLINT_CODE } from "../../src/shared/terrainCodes";
 import { mouse, press } from "../ui/support/pointerFixture";
 import { snapshotOfRows } from "./support/snapshotFixtures";
 import {

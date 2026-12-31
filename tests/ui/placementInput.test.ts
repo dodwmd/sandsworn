@@ -39,7 +39,7 @@ describe("pointer hover", () => {
   it("reports the release point after the selection on a left button release", () => {
     mouse(canvas, "mousedown", [10, 20]);
     mouse(window, "mouseup", [60, 70]);
-    expect(release).toHaveBeenCalledExactlyOnceWith({ sx: 60, sy: 70 });
+    expect(release).toHaveBeenCalledExactlyOnceWith({ sx: 60, sy: 70 }, true);
     expect(select.mock.invocationCallOrder[0]).toBeLessThan(release.mock.invocationCallOrder[0]);
   });
 
@@ -57,13 +57,18 @@ describe("routePlacement", () => {
     order: vi.fn(),
     hover: vi.fn(),
     release: vi.fn(),
+    drag: vi.fn(),
   };
   let busy = false;
   const placement: PlacementPorts = {
     active: () => busy,
+    press: vi.fn(),
+    abort: vi.fn(),
+    drag: vi.fn(),
     hover: vi.fn(),
     confirm: vi.fn(),
     cancel: vi.fn(),
+    onStart: () => vi.fn(),
   };
   const rect = { x0: 1, y0: 2, x1: 3, y1: 4 };
   const mods = { shift: false, ctrl: false };
@@ -79,8 +84,8 @@ describe("routePlacement", () => {
     routed.select(rect, mods);
     routed.order({ sx: 5, sy: 6 });
     routed.hover?.({ sx: 7, sy: 8 });
-    routed.release?.({ sx: 9, sy: 9 });
-    expect(base.release).toHaveBeenCalledWith({ sx: 9, sy: 9 });
+    routed.release?.({ sx: 9, sy: 9 }, true);
+    expect(base.release).toHaveBeenCalledWith({ sx: 9, sy: 9 }, true);
     expect(base.preview).toHaveBeenCalledWith(rect);
     expect(base.select).toHaveBeenCalledWith(rect, mods);
     expect(base.order).toHaveBeenCalledWith({ sx: 5, sy: 6 });
@@ -93,9 +98,9 @@ describe("routePlacement", () => {
     busy = true;
     const routed = routePlacement(base, placement);
     routed.select(rect, mods);
-    routed.release?.({ sx: 3, sy: 4 });
+    routed.release?.({ sx: 3, sy: 4 }, true);
     routed.order({ sx: 5, sy: 6 });
-    expect(placement.confirm).toHaveBeenCalledExactlyOnceWith({ sx: 3, sy: 4 });
+    expect(placement.confirm).toHaveBeenCalledExactlyOnceWith({ sx: 3, sy: 4 }, true);
     expect(placement.cancel).toHaveBeenCalledOnce();
     expect(base.select).not.toHaveBeenCalled();
     expect(base.order).not.toHaveBeenCalled();
@@ -109,6 +114,68 @@ describe("routePlacement", () => {
     expect(base.preview).not.toHaveBeenCalled();
     expect(placement.hover).toHaveBeenCalledExactlyOnceWith({ sx: 7, sy: 8 });
   });
+
+  it("keeps a drag that began in placement mode from becoming a box select", () => {
+    busy = true;
+    const routed = routePlacement(base, placement);
+    routed.press?.({ sx: 1, sy: 1 });
+    busy = false;
+    routed.drag?.({ sx: 9, sy: 9 }, true);
+    routed.preview(rect);
+    routed.select(rect, mods);
+    routed.release?.({ sx: 9, sy: 9 }, true);
+    expect(placement.press).toHaveBeenCalledExactlyOnceWith({ sx: 1, sy: 1 });
+    expect(placement.drag).toHaveBeenCalledOnce();
+    expect(placement.confirm).toHaveBeenCalledExactlyOnceWith({ sx: 9, sy: 9 }, true);
+    expect(base.preview).not.toHaveBeenCalled();
+    expect(base.select).not.toHaveBeenCalled();
+  });
+
+  it("lets a drag that began outside placement mode select, and forgets the gesture on release", () => {
+    const routed = routePlacement(base, placement);
+    routed.press?.({ sx: 1, sy: 1 });
+    routed.select(rect, mods);
+    expect(base.select).toHaveBeenCalledOnce();
+    expect(placement.press).not.toHaveBeenCalled();
+    busy = true;
+    routed.press?.({ sx: 2, sy: 2 });
+    routed.release?.({ sx: 2, sy: 2 }, true);
+    busy = false;
+    routed.select(rect, mods);
+    expect(base.select).toHaveBeenCalledTimes(2);
+  });
+
+  it("aborts the placement gesture on blur and then selects normally", () => {
+    busy = true;
+    const routed = routePlacement(base, placement);
+    routed.press?.({ sx: 1, sy: 1 });
+    routed.abort?.();
+    expect(placement.abort).toHaveBeenCalledOnce();
+    busy = false;
+    routed.select(rect, mods);
+    expect(base.select).toHaveBeenCalledOnce();
+  });
+
+  it("hands the on-canvas flag of a drag and a release on to placement and to the handlers", () => {
+    busy = true;
+    const routed = routePlacement(base, placement);
+    routed.press?.({ sx: 1, sy: 1 });
+    routed.drag?.({ sx: 2, sy: 2 }, false);
+    routed.release?.({ sx: 3, sy: 3 }, false);
+    expect(placement.drag).toHaveBeenCalledExactlyOnceWith({ sx: 2, sy: 2 }, false);
+    expect(placement.confirm).toHaveBeenCalledExactlyOnceWith({ sx: 3, sy: 3 }, false);
+    expect(base.drag).toHaveBeenCalledExactlyOnceWith({ sx: 2, sy: 2 }, false);
+    expect(base.release).toHaveBeenCalledExactlyOnceWith({ sx: 3, sy: 3 }, false);
+  });
+
+  it("paints along a drag while placing and ignores it otherwise", () => {
+    const routed = routePlacement(base, placement);
+    routed.drag?.({ sx: 1, sy: 1 }, true);
+    expect(placement.drag).not.toHaveBeenCalled();
+    busy = true;
+    routed.drag?.({ sx: 2, sy: 2 }, true);
+    expect(placement.drag).toHaveBeenCalledExactlyOnceWith({ sx: 2, sy: 2 }, true);
+  });
 });
 
 describe("battle input with placement", () => {
@@ -119,9 +186,13 @@ describe("battle input with placement", () => {
   const submit = vi.fn();
   const placement: PlacementPorts = {
     active: () => busy,
+    press: vi.fn(),
+    abort: vi.fn(),
+    drag: vi.fn(),
     hover: vi.fn(),
     confirm: vi.fn(),
     cancel: vi.fn(),
+    onStart: () => vi.fn(),
   };
 
   beforeEach(() => {
@@ -152,7 +223,7 @@ describe("battle input with placement", () => {
   it("a left click on the canvas confirms the placement and keeps the selection", () => {
     mouse(canvas, "mousedown", [130, 80]);
     mouse(window, "mouseup", [130, 80]);
-    expect(placement.confirm).toHaveBeenCalledExactlyOnceWith({ sx: 130, sy: 80 });
+    expect(placement.confirm).toHaveBeenCalledExactlyOnceWith({ sx: 130, sy: 80 }, true);
     expect(input.selection()).toEqual([]);
   });
 
