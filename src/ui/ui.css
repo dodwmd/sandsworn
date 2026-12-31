@@ -143,7 +143,7 @@
 }
 
 .ui-side {
-  --structure-slot: clamp(9.5rem, calc((100vh - 5.5rem) * 0.3), 22rem);
+  --structure-slot: clamp(10rem, calc((100vh - 5.5rem) * 0.4), 22rem);
   position: absolute;
   box-sizing: border-box;
   padding-bottom: var(--structure-slot);
@@ -490,12 +490,22 @@
 }
 
 .ui-side > .ui-hud {
-  min-height: auto;
+  min-height: 6.5rem;
 }
 
-@media (max-height: 40rem) {
+.ui-side > .ui-hud:has(.ui-hud-queue:not([hidden])) {
+  min-height: 9.5rem;
+}
+
+@media (max-height: 31.25rem) {
   .ui-side > .ui-structures {
     min-height: 3.5rem;
+  }
+
+  .ui-structure-lines {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.5rem;
   }
 }
 
