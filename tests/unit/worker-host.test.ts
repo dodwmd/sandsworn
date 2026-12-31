@@ -36,17 +36,21 @@ function errors(port: RecordingPort): string[] {
 }
 
 describe("SimHost", () => {
-  it("posts one snapshot per tick with increasing tick numbers after init", () => {
+  it("posts one snapshot per published step with increasing tick numbers after init", () => {
     const { host, port } = rig();
     host.handle(initMessage);
-    for (let i = 0; i < 5; i++) host.tick();
+    for (let i = 0; i < 5; i++) {
+      host.step();
+      host.publish();
+    }
     expect(port.snapshots().map((s) => s.tick)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it("reports the living entities as float columns", () => {
     const { host, port } = rig();
     host.handle(initMessage);
-    host.tick();
+    host.step();
+    host.publish();
     const { entities } = port.snapshots()[0];
     expect(Array.from(entities.id)).toEqual([0, 1]);
     expect(Array.from(entities.x)).toEqual([1, 5]);
@@ -60,10 +64,13 @@ describe("SimHost", () => {
   it("sends every glint amount once, then only changes, and starts over on a new init", () => {
     const { host, port } = rig();
     host.handle(initMessage);
-    host.tick();
-    host.tick();
+    host.step();
+    host.publish();
+    host.step();
+    host.publish();
     host.handle(initMessage);
-    host.tick();
+    host.step();
+    host.publish();
     const [first, second, afterInit] = port.snapshots().map((snapshot) => snapshot.glint.length);
     expect(first).toBeGreaterThan(0);
     expect(second).toBe(0);
@@ -74,15 +81,18 @@ describe("SimHost", () => {
     const { host, port, sims } = rig();
     host.handle(initMessage);
     sims[0]?.world.store.free(0);
-    host.tick();
+    host.step();
+    host.publish();
     expect(Array.from(port.snapshots()[0]?.entities.id ?? [])).toEqual([1]);
   });
 
   it("transfers every column buffer and gives each snapshot its own memory", () => {
     const { host, port } = rig();
     host.handle(initMessage);
-    host.tick();
-    host.tick();
+    host.step();
+    host.publish();
+    host.step();
+    host.publish();
     const [first, second] = port.snapshots();
     const [firstPost] = port.posted;
     const buffers = (snapshot: SnapshotMessage | undefined): ArrayBufferLike[] =>
@@ -98,7 +108,8 @@ describe("SimHost", () => {
   it("does not share memory with sim state", () => {
     const { host, port, sims } = rig();
     host.handle(initMessage);
-    host.tick();
+    host.step();
+    host.publish();
     const { hp } = port.snapshots()[0].entities;
     hp.fill(0);
     expect(sims[0].world.store.hp[0]).toBe(90);
@@ -108,7 +119,8 @@ describe("SimHost", () => {
     const { host, port } = rig();
     host.handle(initMessage);
     host.handle({ type: "commands", cmds: [{ type: "stop", unitIds: [999] }] });
-    host.tick();
+    host.step();
+    host.publish();
     expect(port.snapshots()[0]?.events).toEqual([
       { type: "commandRejected", reason: "unknownUnit", player: LOCAL_PLAYER },
     ]);
@@ -118,7 +130,8 @@ describe("SimHost", () => {
     const { host, sims } = rig();
     host.handle(initMessage);
     host.handle({ type: "commands", cmds: [{ type: "stop", unitIds: [0] }] });
-    host.tick();
+    host.step();
+    host.publish();
     expect(sims[0]?.log).toEqual([
       { tick: 0, player: LOCAL_PLAYER, command: { type: "stop", unitIds: [0] } },
     ]);
@@ -134,22 +147,27 @@ describe("SimHost", () => {
         { type: "stop", unitIds: [0] },
       ],
     });
-    host.tick();
+    host.step();
+    host.publish();
     expect(sims[0]?.log.map((entry) => entry.player)).toEqual([LOCAL_PLAYER, LOCAL_PLAYER]);
   });
 
   it("reports a throwing system as an error, drops the sim and never steps it again", () => {
     const { host, port, sims } = rig();
     host.handle(initMessage);
-    host.tick();
+    host.step();
+    host.publish();
     let calls = 0;
     sims[0]?.systems.push(() => {
       calls++;
       throw new Error("system exploded");
     });
-    host.tick();
-    host.tick();
-    host.tick();
+    host.step();
+    host.publish();
+    host.step();
+    host.publish();
+    host.step();
+    host.publish();
     expect(errors(port)).toEqual(["step failed: system exploded"]);
     expect(calls).toBe(1);
     expect(port.snapshots()).toHaveLength(1);
@@ -159,7 +177,8 @@ describe("SimHost", () => {
     const { host, port, sims } = rig();
     host.handle(initMessage);
     sims[0]?.systems.push(throwNonError);
-    host.tick();
+    host.step();
+    host.publish();
     expect(errors(port)).toEqual(["step failed: plain"]);
   });
 
@@ -169,9 +188,11 @@ describe("SimHost", () => {
     sims[0]?.systems.push(() => {
       throw new Error("x");
     });
-    host.tick();
+    host.step();
+    host.publish();
     host.handle(initMessage);
-    host.tick();
+    host.step();
+    host.publish();
     expect(port.snapshots().map((s) => s.tick)).toEqual([1]);
   });
 
@@ -193,7 +214,8 @@ describe("SimHost", () => {
 
   it("posts nothing on tick before init", () => {
     const { host, port } = rig();
-    host.tick();
+    host.step();
+    host.publish();
     expect(port.posted).toEqual([]);
   });
 
@@ -203,7 +225,8 @@ describe("SimHost", () => {
       const { host, port } = rig();
       host.handle(initMessage);
       host.handle(data);
-      host.tick();
+      host.step();
+      host.publish();
       expect(errors(port)).toHaveLength(1);
       expect(port.snapshots()).toHaveLength(1);
     },
@@ -215,7 +238,8 @@ describe("SimHost", () => {
       throw new Error("unknown level 'zzz'");
     });
     host.handle(initMessage);
-    host.tick();
+    host.step();
+    host.publish();
     expect(errors(port)).toEqual(["init failed: unknown level 'zzz'"]);
     expect(port.snapshots()).toEqual([]);
   });
@@ -237,17 +261,21 @@ describe("SimHost", () => {
     });
     host.handle(initMessage);
     host.handle(initMessage);
-    host.tick();
+    host.step();
+    host.publish();
     expect(port.snapshots()).toEqual([]);
   });
 
   it("replaces the sim on a second init", () => {
     const { host, port } = rig();
     host.handle(initMessage);
-    host.tick();
-    host.tick();
+    host.step();
+    host.publish();
+    host.step();
+    host.publish();
     host.handle(initMessage);
-    host.tick();
+    host.step();
+    host.publish();
     expect(port.snapshots().map((s) => s.tick)).toEqual([1, 2, 1]);
   });
 
@@ -255,7 +283,8 @@ describe("SimHost", () => {
     const { host, port } = rig();
     host.handle(initMessage);
     host.dispose();
-    host.tick();
+    host.step();
+    host.publish();
     host.handle(initMessage);
     host.handle(null);
     expect(port.posted).toEqual([]);
@@ -271,7 +300,8 @@ describe("SimHost", () => {
           if (tick === 2) host.handle({ type: "commands", cmds: [{ type: "stop", unitIds: [0] }] });
           if (tick === 4)
             host.handle({ type: "commands", cmds: [{ type: "stop", unitIds: [77] }] });
-          host.tick();
+          host.step();
+          host.publish();
           tick++;
         }
       }

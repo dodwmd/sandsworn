@@ -55,7 +55,8 @@ describe("worker snapshot with fog", () => {
       return sim;
     });
     host.handle({ type: "init", level: "x", factions: ["a", "b"], seed: 1 });
-    host.tick();
+    host.step();
+    host.publish();
     expect(port.snapshots()[0]?.entities.id).toHaveLength(1);
     expect(port.snapshots()[0]?.entities.owner[0]).toBe(0);
   });
@@ -64,7 +65,8 @@ describe("worker snapshot with fog", () => {
     const port = recordingPort();
     const host = new SimHost(port, createSimFromInit);
     host.handle({ type: "init", level: "level-01", factions: ["meridian", "tessarine"], seed: 3 });
-    host.tick();
+    host.step();
+    host.publish();
     expect(port.snapshots()[0]?.vis).toHaveLength(96 * 96);
   });
 });

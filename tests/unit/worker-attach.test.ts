@@ -5,6 +5,7 @@ import {
   WAKE_INTERVAL_MS,
   type WorkerScope,
 } from "../../src/worker/attach";
+import type { Sim } from "../../src/sim/tick";
 import { SIM_STEP_MS } from "../../src/shared/tickRate";
 import {
   fakeClock,
@@ -19,7 +20,10 @@ function scope(): WorkerScope & ReturnType<typeof recordingPort> {
   return Object.assign(port, { onmessage: null as WorkerScope["onmessage"] });
 }
 
-function attach(clock = fakeClock()): {
+function attach(
+  clock = fakeClock(),
+  prepare: (sim: Sim) => void = () => undefined,
+): {
   target: ReturnType<typeof scope>;
   scheduler: ReturnType<typeof fakeScheduler>;
   clock: ReturnType<typeof fakeClock>;
@@ -30,7 +34,11 @@ function attach(clock = fakeClock()): {
   const dispose = attachSimHost(target, {
     now: clock.now,
     schedule: scheduler.schedule,
-    createSim: makeTestSim,
+    createSim: (init) => {
+      const sim = makeTestSim(init);
+      prepare(sim);
+      return sim;
+    },
   });
   return { target, scheduler, clock, dispose };
 }
@@ -51,6 +59,35 @@ describe("attachSimHost", () => {
       scheduler.fire();
     }
     expect(target.snapshots().map((s) => s.tick)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("posts one snapshot for a wake that ran five catch-up steps, carrying every step's event in order", () => {
+    const { target, scheduler, clock } = attach(fakeClock(), (sim) => {
+      let n = 0;
+      vi.spyOn(sim, "step").mockImplementation(() => [
+        { type: "slabPlaced", player: 0, x: ++n, y: 0 },
+      ]);
+    });
+    target.onmessage?.({ data: initMessage });
+    clock.advance(SIM_STEP_MS * 5);
+    scheduler.fire();
+    const snapshots = target.snapshots();
+    expect(snapshots.map((s) => s.tick)).toEqual([0]);
+    expect(snapshots[0]?.events.map((e) => (e.type === "slabPlaced" ? e.x : -1))).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+  });
+
+  it("posts nothing for a wake that ran no step", () => {
+    const { target, scheduler, clock } = attach();
+    target.onmessage?.({ data: initMessage });
+    scheduler.fire();
+    expect(target.snapshots()).toEqual([]);
+    clock.advance(SIM_STEP_MS * 3);
+    scheduler.fire();
+    clock.advance(SIM_STEP_MS * 2);
+    scheduler.fire();
+    expect(target.snapshots().map((s) => s.tick)).toEqual([3, 5]);
   });
 
   it("routes malformed input to an error message", () => {
