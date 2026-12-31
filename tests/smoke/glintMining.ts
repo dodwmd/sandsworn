@@ -1,24 +1,32 @@
 import type { Cdp } from "./cdp.ts";
-import { glintPairs, simTick } from "./commandWire.ts";
-import { mineUntilATileEmpties, pause } from "./glintHarvest.ts";
 import { emptiedProblems } from "./glintSand.ts";
 import { chooseTile } from "./glintTarget.ts";
+import { evaluate } from "./page.ts";
 import type { Point } from "./screenScan.ts";
 import { centreCameraOn, type MapSize } from "./tipProbe.ts";
 
-export async function miningProblems(page: Cdp, map: MapSize, base: Point): Promise<string[]> {
+interface Scope {
+  __simWorkers?: EventTarget[];
+  __lastSnapshot?: { tick: number };
+}
+
+function deliverEmptied(scope: Scope, tile: number): boolean {
+  const last = scope.__lastSnapshot;
+  const worker = scope.__simWorkers?.[0];
+  if (!last || !worker) return false;
+  const snapshot = { ...last, tick: last.tick + 1, events: [], glint: new Int32Array([tile, 0]) };
+  worker.dispatchEvent(new MessageEvent("message", { data: snapshot }));
+  return true;
+}
+
+export async function depletionProblems(page: Cdp, map: MapSize, base: Point): Promise<string[]> {
   const { found, why } = await chooseTile(page, map, base);
   if (!found) return [`no known glint tile could be hovered: ${why.join("; ")}`];
-  const before = { ...(await glintPairs(page)) };
-  const mined = await mineUntilATileEmpties(page, found, before);
-  await pause(page);
-  if (mined.tile === undefined) {
-    const left = String((await glintPairs(page))[String(found.tile)]);
-    return [
-      `no tile was emptied after ${String(mined.ticks)} ticks in ${String(mined.wallMs)} ms at tick ${String(await simTick(page))}: nearest tile ${JSON.stringify(found.cell)} had ${String(found.amount)}, ${left} left; units ${mined.report}`,
-    ];
-  }
-  const cell = { x: mined.tile % map.width, y: Math.floor(mined.tile / map.width) };
-  await centreCameraOn(page, cell, map);
-  return emptiedProblems(page, cell, base);
+  await centreCameraOn(page, found.cell, map);
+  const delivered = await evaluate(
+    page,
+    `(${deliverEmptied.toString()})(window, ${String(found.tile)})`,
+  );
+  if (delivered !== true) return ["no sim worker or snapshot to report the tile at 0 from"];
+  return emptiedProblems(page, found.cell);
 }

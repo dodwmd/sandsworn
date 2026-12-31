@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Cdp } from "./cdp.ts";
 import { recordWire } from "./commandWire.ts";
-import { miningProblems } from "./glintMining.ts";
+import { depletionProblems } from "./glintMining.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
 import { click, scan, type Point } from "./screenScan.ts";
 import {
@@ -156,7 +156,7 @@ export async function glintTipProblems(page: Cdp): Promise<string[]> {
   await sendControl(page, { type: "control", action: "pause" });
   try {
     return [
-      ...(await miningProblems(page, level.map, level.playerStart)),
+      ...(await depletionProblems(page, level.map, level.playerStart)),
       ...(await hiddenProblems(page)),
       ...(await sizedProblems(page, level.playerStart, level.map)),
     ];

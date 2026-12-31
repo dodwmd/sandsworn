@@ -14,7 +14,7 @@ import {
 
 const CANDIDATES = 6;
 
-export interface Candidate {
+interface Candidate {
   readonly tile: number;
   readonly cell: Point;
   readonly amount: number;
