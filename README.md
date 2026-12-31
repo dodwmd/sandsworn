@@ -21,8 +21,8 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 | `make test-fast`     | Fast tier only, about a third of the time of `make test`                             |
 | `make test-slow`     | Slow tier only; tiers are listed in `scripts/slow-tests.txt`                         |
 | `make test-changed`  | Tests affected by changes since the merge-base with origin/main; takes a vitest slot |
-| `make watch`         | Vitest watch on the same affected tests; long-lived, takes no slot                   |
-| `make lint-changed`  | ESLint on the changed `.ts` files only; full lint stays in `make lint` and CI        |
+| `make watch`         | Vitest watch on the same affected tests; holds one machine-wide watch slot           |
+| `make lint-changed`  | ESLint on the changed `.ts`/`.js`/`.mjs`/`.cjs` files; full lint stays in CI         |
 | `make bench`         | Time sim hot paths for 300 units (no assertions)                                     |
 | `make coverage`      | Run both tiers with coverage thresholds                                              |
 | `make build`         | Typecheck and produce a production build                                             |
