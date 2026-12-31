@@ -85,7 +85,8 @@ describe("a sim built by the worker factory", () => {
     let ordered = false;
     let arrived = false;
     for (let tick = 0; tick < TICK_LIMIT && !arrived; tick++) {
-      host.tick();
+      host.step();
+      host.publish();
       const unit = producedInfantry(sim, existing);
       if (unit === undefined) continue;
       if (!ordered) {
@@ -109,7 +110,8 @@ describe("a sim built by the worker factory", () => {
       return sim;
     });
     host.handle(INIT);
-    host.tick();
+    host.step();
+    host.publish();
     const [snapshot] = port.snapshots();
     expect(snapshot.vis).toHaveLength(96 * 96);
     expect(snapshot.vis[1 * 96 + 1]).toBe(VISIBLE);

@@ -59,7 +59,8 @@ function loopback(create = makeTestSim): Loopback {
 describe("host to client loopback with structured clone transfer", () => {
   it("detaches every sent buffer and delivers typed columns for ticks 1..n", () => {
     const { host, received, sentBuffers } = loopback();
-    for (let i = 0; i < 4; i++) host.tick();
+    for (let i = 0; i < 4; i++) host.step();
+    host.publish();
     expect(received.map((s) => s.tick)).toEqual([1, 2, 3, 4]);
     for (const buffers of sentBuffers) {
       expect(buffers).toHaveLength(12);
@@ -80,8 +81,10 @@ describe("host to client loopback with structured clone transfer", () => {
 
   it("keeps ticking after buffers were transferred away", () => {
     const { host, received } = loopback();
-    host.tick();
-    host.tick();
+    host.step();
+    host.publish();
+    host.step();
+    host.publish();
     expect(Array.from(received[1].entities.hp)).toEqual([90, 40]);
   });
 
@@ -89,7 +92,8 @@ describe("host to client loopback with structured clone transfer", () => {
     const { host, client, received } = loopback();
     client.submit([{ type: "stop", unitIds: [999] }]);
     client.flush();
-    host.tick();
+    host.step();
+    host.publish();
     expect(received[0]?.events).toEqual([
       { type: "commandRejected", reason: "unknownUnit", player: 0 },
     ]);
@@ -98,9 +102,11 @@ describe("host to client loopback with structured clone transfer", () => {
   it("interpolates the midpoint between two received snapshots", () => {
     const { host, sim, received } = loopback();
     const buffer = new SnapshotBuffer();
-    host.tick();
+    host.step();
+    host.publish();
     sim().world.store.x[0] = 3 << 16;
-    host.tick();
+    host.step();
+    host.publish();
     received.forEach((snapshot) => {
       buffer.push(snapshot);
     });
@@ -117,7 +123,8 @@ describe("host to client loopback with structured clone transfer", () => {
   it("carries neutral owners as 255 and the client maps them back to -1", () => {
     const { host, sim, received } = loopback();
     spawnEntity(sim().world, { def: ANY_UNIT_DEF, kind: 1, owner: NEUTRAL, x: 0, y: 0, hp: 1 });
-    host.tick();
+    host.step();
+    host.publish();
     const { owner } = received[0].entities;
     expect(Array.from(owner)).toEqual([0, 1, 255]);
     expect(Array.from(owner, ownerFromWire)).toEqual([0, 1, NEUTRAL]);
@@ -126,7 +133,8 @@ describe("host to client loopback with structured clone transfer", () => {
   it("reuses a freed slot id in the same tick, so interpolation bridges the two entities", () => {
     const { host, sim, received } = loopback();
     const buffer = new SnapshotBuffer();
-    host.tick();
+    host.step();
+    host.publish();
     despawnEntity(sim().world, 0);
     const reused = spawnEntity(sim().world, {
       def: ANY_REUSED_DEF,
@@ -137,7 +145,8 @@ describe("host to client loopback with structured clone transfer", () => {
       hp: 1,
     });
     expect(reused).toBe(0);
-    host.tick();
+    host.step();
+    host.publish();
     received.forEach((snapshot) => {
       buffer.push(snapshot);
     });
