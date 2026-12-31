@@ -1,7 +1,7 @@
 import type { Cdp } from "./cdp.ts";
 import { requireBattle } from "./battleEnded.ts";
 import { sleep } from "./page.ts";
-import { mouse, sweepPoints, type Point } from "./slabs.ts";
+import { mouse, type Point } from "./slabs.ts";
 import {
   dragPath,
   MOVE_SETTLE_MS,
@@ -32,6 +32,7 @@ const FREE_ROCK = /^Concrete slab: \d+ glint$|touch existing concrete/;
 const PROBE_PX = 10;
 const MAX_HOVER_READS = 6;
 const SHOWN_ATTEMPTS = 12;
+const START_AREA = { x: [300, 940], y: [150, 470], step: 24, centre: { x: 640, y: 385 } };
 
 async function hoverVerdict(page: Cdp, at: Point): Promise<string | null> {
   await mouse(page, "mouseMoved", at);
@@ -43,6 +44,16 @@ async function hoverVerdict(page: Cdp, at: Point): Promise<string | null> {
     last = text;
   }
   return last ?? null;
+}
+
+function startPoints(): Point[] {
+  const points: Point[] = [];
+  for (let y = START_AREA.y[0]; y <= START_AREA.y[1]; y += START_AREA.step) {
+    for (let x = START_AREA.x[0]; x <= START_AREA.x[1]; x += START_AREA.step) points.push({ x, y });
+  }
+  const away = (at: Point): number =>
+    Math.hypot(at.x - START_AREA.centre.x, at.y - START_AREA.centre.y);
+  return points.sort((a, b) => away(a) - away(b));
 }
 
 function probePoints(from: Point, direction: Point, shape: Shape): Point[] {
@@ -71,7 +82,7 @@ function summary(attempts: readonly string[]): string {
 
 export async function planStroke(page: Cdp, shape: Shape): Promise<Planned> {
   const attempts: string[] = [];
-  for (const from of sweepPoints()) {
+  for (const from of startPoints()) {
     await requireBattle(page);
     const verdict = await hoverVerdict(page, from);
     if (verdict === null || !STARTS_HERE.test(verdict)) {
