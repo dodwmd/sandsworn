@@ -143,7 +143,12 @@
 }
 
 .ui-side {
+  --structure-slot: clamp(9.5rem, calc((100vh - 5.5rem) * 0.4), 22rem);
   position: absolute;
+  box-sizing: border-box;
+  padding-bottom: calc(var(--structure-slot) + 0.5rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
   top: 1rem;
   right: 1rem;
   display: flex;
@@ -284,7 +289,6 @@
   bottom: 1rem;
   left: 50%;
   max-width: 24rem;
-  margin: 0;
   padding: 0.4rem 1rem;
   transform: translateX(-50%);
   color: #f2e6cf;
@@ -485,14 +489,29 @@
   flex: 0 1 28rem;
 }
 
-.ui-side:has(.ui-structure:not([hidden])) {
-  overflow-y: auto;
-  scrollbar-width: thin;
+.ui-side > .ui-hud {
+  flex-shrink: 0;
 }
 
-.ui-side:has(.ui-structure:not([hidden])) > .ui-hud,
-.ui-side:has(.ui-structure:not([hidden])) > .ui-structure {
-  flex-shrink: 0;
+.ui-side > .ui-structures {
+  flex: 1 1 0;
+  min-height: 3.5rem;
+}
+
+.ui-structure {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: var(--structure-slot);
+  overflow: hidden;
+}
+
+.ui-structure-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .ui-structure-units {

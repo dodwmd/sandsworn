@@ -182,28 +182,20 @@ describe("the queue of a producer", () => {
 });
 
 describe("the order of the panel", () => {
-  const classes = (): string[] =>
-    [...(section()?.children ?? [])].map((child) => child.className.split(" ")[0]);
+  const classes = (parent: Element | null | undefined): string[] =>
+    [...(parent?.children ?? [])].map((child) => child.className.split(" ")[0]);
+  const scroller = (): Element | null => root.querySelector(".ui-structure-scroll");
 
-  it("keeps the controls above the list and the queue so nothing moves under the pointer", () => {
+  it("keeps the controls above a scroll area that holds the list and the queue", () => {
+    const queued = [{ id: 1, label: "Trooper 10%", cancelLabel: "Cancel Trooper" }];
     panel.update({ ...view, canRally: true, units: [trooper], queue: [] });
-    const before = classes();
-    panel.update({
-      ...view,
-      canRally: true,
-      units: [trooper],
-      queue: [{ id: 1, label: "Trooper 10%", cancelLabel: "Cancel Trooper" }],
-    });
-    expect(classes()).toEqual(before);
-    expect(before).toEqual([
-      "ui-structure-lines",
-      "ui-button",
-      "ui-button",
-      "ui-structure-units",
-      "ui-structure-queue",
-    ]);
+    const before = classes(section());
+    panel.update({ ...view, canRally: true, units: [trooper], queue: queued });
+    expect(classes(section())).toEqual(before);
+    expect(before).toEqual(["ui-structure-lines", "ui-button", "ui-button", "ui-structure-scroll"]);
     expect(section()?.children[1].classList).toContain("ui-structure-rally-clear");
     expect(section()?.children[2].classList).toContain("ui-structure-sell");
+    expect(classes(scroller())).toEqual(["ui-structure-units", "ui-structure-queue"]);
   });
 
   it("removes the unit list from the page when disposed", () => {

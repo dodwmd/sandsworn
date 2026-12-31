@@ -1,3 +1,4 @@
+import type { Dispose } from "./dom";
 import type { PixelPoint, PointerHandlers } from "./canvasPointer";
 
 export interface PlacementPorts {
@@ -8,6 +9,7 @@ export interface PlacementPorts {
   readonly confirm: (point: PixelPoint, onCanvas: boolean) => void;
   readonly cancel: () => void;
   readonly abort: () => void;
+  readonly onStart: (listener: () => void) => Dispose;
 }
 
 export function routePlacement(

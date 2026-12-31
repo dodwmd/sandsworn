@@ -5,7 +5,6 @@ import { leftClick, shiftClick, sweepAround, type Point } from "./producerMouse.
 
 export const UNIT_BUTTONS = "#ui .ui-structure-units button";
 export const CANCEL_BUTTONS = "#ui .ui-structure-queue button";
-export const SELL_BUTTON = "#ui .ui-structure-sell";
 
 const NEAR_PLACED = { halfWidth: 240, halfHeight: 200, step: 12 };
 const SWEEP = { x: [430, 860], y: [220, 420], step: 14 };

@@ -4,14 +4,20 @@ import { HarvestState } from "../../src/sim/harvestState";
 import { Order } from "../../src/sim/orderState";
 import type { Sim } from "../../src/sim/tick";
 import {
+  HARVESTER_DEF,
+  LIFTER_DEF,
+  REFINERY_DEF,
   CAPACITY,
   CREDITS_PER_UNIT,
   cargoOf,
+  makeEconomySim,
   order,
   runTicks,
   scene,
+  spawnAt,
   stateOf,
   suppliesOf,
+  withLifter,
   type Scene,
 } from "./helpers/economyFixture";
 
@@ -144,18 +150,29 @@ describe("the harvest loop flag", () => {
 });
 
 describe("a looping harvester a lifter carries", () => {
-  const LIFTER_SLOT = 0;
+  function liftedLoopingScene(): Scene {
+    const sim = withLifter(makeEconomySim());
+    sim.world.grid.setGlint(FIELD.x, FIELD.y, 1000);
+    const harvester = spawnAt(sim, HARVESTER_DEF, PLAYER, [2, 2]);
+    const refinery = spawnAt(sim, REFINERY_DEF, PLAYER, [10, 2]);
+    const made = { sim, harvester, refinery };
+    order(sim, [harvester]);
+    stepUntilState(made, HarvestState.ToGlint);
+    return made;
+  }
 
   it("is set down, unloads, and returns to the field", () => {
-    const made = loopingScene();
-    const { store } = made.sim.world;
-    stepUntilState(made, HarvestState.ToGlint);
-    store.carriedBy[made.harvester] = LIFTER_SLOT;
-    made.sim.step();
-    expect(stateOf(made.sim, made.harvester)).toBe(HarvestState.LiftedToGlint);
-    store.carriedBy[made.harvester] = -1;
+    const made = liftedLoopingScene();
+    const { sim, harvester } = made;
+    const lifter = spawnAt(sim, LIFTER_DEF, PLAYER, [2, 3]);
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: harvester }, PLAYER);
+    runTicks(sim, 20);
+    expect(sim.world.store.carriedBy[harvester]).toBeGreaterThanOrEqual(0);
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 4, y: 4 }, PLAYER);
+    runTicks(sim, 20);
+    expect(sim.world.store.carriedBy[harvester]).toBe(-1);
     expect(deliveriesWithin(made, 400)).toBeGreaterThanOrEqual(2);
-    expect(store.loops[made.harvester]).toBe(1);
+    expect(sim.world.store.loops[harvester]).toBe(1);
   });
 });
 
@@ -211,9 +228,7 @@ describe("returnCargo", () => {
     const made = scene();
     made.sim.world.store.cargo[made.harvester] = CAPACITY;
     order(made.sim, [made.harvester]);
-    for (let i = 0; i < 100 && stateOf(made.sim, made.harvester) !== HarvestState.Unloading; i++) {
-      made.sim.step();
-    }
+    stepUntilState(made, HarvestState.Unloading);
     made.sim.submit({ type: "returnCargo", unitIds: [made.harvester] }, PLAYER);
     runTicks(made.sim, 300);
     expect(standsIdle(made.sim, made.harvester)).toBe(true);

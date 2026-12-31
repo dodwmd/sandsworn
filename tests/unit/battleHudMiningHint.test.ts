@@ -82,9 +82,11 @@ describe("the battle HUD mining hint", () => {
     expect(hintOf(root)?.textContent).toBe(MINING_HINT);
     context.selection.setStructure(9);
     deliver([own(HarvestState.Idle), barracks]);
+    context.selection.set([]);
+    deliver([own(HarvestState.Idle), barracks]);
+    expect(hintOf(root)?.textContent).toBe(MINING_HINT);
     deliver([own(HarvestState.ToGlint), barracks]);
     expect(hintOf(root)?.hidden).toBe(true);
-    context.selection.set([]);
   });
 
   it("falls back to the producer hint once mining has started, if nothing was selected", () => {

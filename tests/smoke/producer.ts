@@ -1,17 +1,11 @@
 import type { Cdp } from "./cdp.ts";
-import { recordWire } from "./commandWire.ts";
-import { evaluate, sendControl } from "./page.ts";
+import { recordWire, sentCommands, waitFor } from "./commandWire.ts";
+import { evaluate, sendControl, sleep } from "./page.ts";
 import { pauseSim } from "./workerProbe.ts";
 import { BARRACKS, buildBarracks } from "./producerBuild.ts";
 import { producerLayoutProblems } from "./producerLayout.ts";
-import type { Point } from "./producerMouse.ts";
-import {
-  SELL_BUTTON,
-  clickButton,
-  readPanel,
-  selectBarracks,
-  selectOtherStructure,
-} from "./producerPanel.ts";
+import { leftClick, type Point } from "./producerMouse.ts";
+import { readPanel, selectBarracks, selectOtherStructure } from "./producerPanel.ts";
 import {
   cancelAll,
   fillQueueProblems,
@@ -37,10 +31,38 @@ async function nonProducerProblems(page: Cdp): Promise<string[]> {
   return shows ? [`the ${other.name} panel listed units to train`] : [];
 }
 
+const SHORT_SCREEN = { width: 1280, height: 434, deviceScaleFactor: 1, mobile: false };
+const SELL_CENTRE = `(() => {
+  const box = document.querySelector("#ui .ui-structure-sell").getBoundingClientRect();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+})()`;
+const SETTLE_MS = 700;
+const PANEL_GONE_MS = 3000;
+
 async function sellBarracks(page: Cdp, placedAt: Point): Promise<string[]> {
-  if (!(await selectBarracks(page, placedAt))) return [`the ${BARRACKS} could not be reselected`];
-  await clickButton(page, SELL_BUTTON, 0);
-  return (await readPanel(page)) === null ? [] : [`selling the ${BARRACKS} left its panel open`];
+  await page.send("Emulation.setDeviceMetricsOverride", SHORT_SCREEN);
+  await sleep(SETTLE_MS);
+  try {
+    if (!(await selectBarracks(page, placedAt))) return [`the ${BARRACKS} could not be reselected`];
+    const at = (await evaluate(page, SELL_CENTRE)) as Point;
+    const before = (await sentCommands(page)).length;
+    await leftClick(page, at);
+    const closed = await waitFor(async () => (await readPanel(page)) === null, PANEL_GONE_MS);
+    await sleep(SETTLE_MS);
+    await leftClick(page, at);
+    const extra = (await sentCommands(page)).slice(before).filter((c) => c.type !== "sell");
+    return [
+      ...(closed ? [] : [`selling the ${BARRACKS} left its panel open`]),
+      ...(extra.length === 0
+        ? []
+        : [
+            `at 1280x434 a second click at the Sell place sent ${extra.map((c) => c.type).join(",")}`,
+          ]),
+    ];
+  } finally {
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    await sleep(SETTLE_MS);
+  }
 }
 
 async function inspectProducer(page: Cdp, placedAt: Point): Promise<string[]> {
@@ -48,7 +70,7 @@ async function inspectProducer(page: Cdp, placedAt: Point): Promise<string[]> {
   if (problems.length > 0) return problems;
   problems.push(...(await queueFlowProblems(page)));
   problems.push(...(await fillQueueProblems(page)));
-  problems.push(...(await producerLayoutProblems(page)));
+  problems.push(...(await producerLayoutProblems(page, () => cancelAll(page))));
   await cancelAll(page);
   problems.push(...(await nonProducerProblems(page)));
   problems.push(...(await sellBarracks(page, placedAt)));

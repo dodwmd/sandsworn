@@ -59,7 +59,8 @@ export function mountStructurePanel(
   panel.hidden = true;
   const lines = element("div", "ui-structure-lines");
   const lifetime = new AbortController();
-  const units = mountUnitList(panel, (unitId, _clickDetail, shiftKey) => {
+  const scroll = element("div", "ui-structure-scroll");
+  const units = mountUnitList(scroll, (unitId, _clickDetail, shiftKey) => {
     actions.onQueue(unitId, shiftKey);
   });
   const queue = element("ul", "ui-structure-queue");
@@ -70,7 +71,8 @@ export function mountStructurePanel(
   clearRally.classList.add("ui-structure-rally-clear");
   sell.classList.add("ui-structure-sell");
   panel.prepend(lines, clearRally, sell);
-  panel.append(queue);
+  scroll.append(queue);
+  panel.append(scroll);
   const rows: HTMLElement[] = [];
   root.append(panel);
   return {
