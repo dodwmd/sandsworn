@@ -13,6 +13,13 @@ const PROBE_MAX_SIZE = 2;
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
 
+export const MOST_PROBES = 3;
+const STALL_RETRY_WINDOW = 40;
+
+export function retriesOnlyRightAfterALaunch(ticks: readonly number[]): boolean {
+  return ticks.every((tick, i) => i === 0 || tick - ticks[i - 1] <= STALL_RETRY_WINDOW);
+}
+
 export interface PlayerScript {
   readonly tick: number;
   readonly act: (sim: Sim) => void;
