@@ -50,7 +50,7 @@ All three textures share one UV atlas, 512 px for the harvester (chapter 00 sets
 
 ```
 assets/tools/check_determinism.sh assets/src/<faction>/<id>.py 100 60 25 0
-python3 assets/tools/compare_glb.py <committed>.glb <rebuilt>.glb
+nix-shell -p python3Packages.numpy --run "python3 assets/tools/compare_glb.py <committed>.glb <rebuilt>.glb"
 ```
 
 ## 4. Re-run
