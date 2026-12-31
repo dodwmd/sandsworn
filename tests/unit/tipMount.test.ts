@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
 import { createGlintLedger } from "../../src/game/glintLedger";
+import { HUD_COVER_SELECTORS } from "../../src/game/hudCover";
 import { mountHudRects } from "../../src/game/hudRects";
 import { mountTip, type TipMountDeps } from "../../src/game/tipMount";
 import { PlacementMode } from "../../src/ui/placement";
@@ -45,7 +46,7 @@ function rig(): Rig {
     structureDefOf: () => undefined,
     factionOf: () => undefined,
     placement,
-    hud: mountHudRects(root),
+    hud: mountHudRects(root, HUD_COVER_SELECTORS),
     latest: () => snapshotOfRows(1, []),
     targetAt: () => ({ kind: "cell", x: 1, y: 1 }),
     overlayOpen: () => state.overlay,

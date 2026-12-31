@@ -18,7 +18,7 @@ export interface TipArea {
 export const TIP_OFFSET = 16;
 
 function clamp(start: number, extent: number, low: number, high: number): number {
-  return Math.max(low, Math.min(start, high - extent));
+  return Math.floor(Math.max(low, Math.min(start, high - extent)));
 }
 
 function options(pointer: number, extent: number, low: number, high: number): number[] {

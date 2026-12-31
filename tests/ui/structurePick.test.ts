@@ -40,6 +40,17 @@ describe("selecting an own structure by clicking it", () => {
     expect(base).not.toHaveBeenCalled();
   });
 
+  it("asks the picker at the centre of a click that moved a little", () => {
+    const entityAt = vi.fn(() => ownStructure);
+    const inner: PointerHandlers = { preview: vi.fn(), select: vi.fn(), order: vi.fn() };
+    const handlers = withStructureSelection(inner, new SelectionStore(), {
+      player: PLAYER,
+      entityAt,
+    });
+    handlers.select({ x0: 203, y0: 211, x1: 205, y1: 213 }, NONE);
+    expect(entityAt).toHaveBeenCalledWith({ sx: 204, sy: 212 });
+  });
+
   it("leaves a click that names a unit to the unit rules", () => {
     const { handlers, base, store } = setup({ id: 3, owner: PLAYER, structure: false });
     handlers.select(click(220), NONE);

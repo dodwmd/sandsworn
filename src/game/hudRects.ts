@@ -1,5 +1,4 @@
 import type { Dispose } from "../ui/dom";
-import { HUD_COVER_SELECTORS } from "./hudCover";
 
 export interface HudBox {
   readonly left: number;
@@ -19,8 +18,8 @@ function boxOf(node: Element): HudBox {
   return { left, top, right, bottom };
 }
 
-function coverNodes(root: HTMLElement): Element[][] {
-  return HUD_COVER_SELECTORS.map((selector) => [...root.querySelectorAll(selector)]);
+function coverNodes(root: HTMLElement, selectors: readonly string[]): Element[][] {
+  return selectors.map((selector) => [...root.querySelectorAll(selector)]);
 }
 
 class CachedHudRects implements HudRects {
@@ -31,7 +30,10 @@ class CachedHudRects implements HudRects {
     this.stale = true;
   });
 
-  constructor(private readonly root: HTMLElement) {
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly selectors: readonly string[],
+  ) {
     window.addEventListener(
       "resize",
       () => {
@@ -60,7 +62,7 @@ class CachedHudRects implements HudRects {
   }
 
   private refresh(): void {
-    const groups = coverNodes(this.root);
+    const groups = coverNodes(this.root, this.selectors);
     const nodes = groups.flat();
     this.resizes.disconnect();
     this.resizes.observe(this.root);
@@ -72,6 +74,6 @@ class CachedHudRects implements HudRects {
   }
 }
 
-export function mountHudRects(root: HTMLElement): HudRects {
-  return new CachedHudRects(root);
+export function mountHudRects(root: HTMLElement, selectors: readonly string[]): HudRects {
+  return new CachedHudRects(root, selectors);
 }

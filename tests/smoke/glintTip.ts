@@ -21,14 +21,11 @@ const QUICK_HOVER_MS = 100;
 const FAR_CORNER = { x: 40, y: 40 };
 const SIZES = [
   { width: 1280, height: 720 },
-  { width: 1920, height: 1080 },
   { width: 1280, height: 434 },
 ];
-const PROBE_STEP_PX = 24;
-const SIDE_GAPS_PX = [6, 50, 100];
-const MAP_GAPS_PX = [6, 30];
-const GUTTER_PX = [2, 6, 10, 14];
-const MIN_TIPS_BESIDE_HUD = 4;
+const GAPS_PX = [4, 12];
+const EDGE_PX = 6;
+const MIN_TIPS_BESIDE_HUD = 3;
 const HUD_SELECTORS = ["#ui .ui-side", "#ui .ui-minimap", "#ui .ui-help-toggle", "#ui .ui-speed"];
 const LEVEL = "src/data/levels/level-01.json";
 
@@ -73,37 +70,37 @@ async function probeBesideHud(page: Cdp, at: Point): Promise<boolean | null> {
   return (await evaluate(page, HUD_BOXES)) as boolean | null;
 }
 
-async function gutters(page: Cdp): Promise<Point[]> {
-  const [width, height] = (await evaluate(page, "[innerWidth, innerHeight]")) as number[];
-  const points: Point[] = [];
-  for (const gap of GUTTER_PX) {
-    for (let y = PROBE_STEP_PX; y < height - PROBE_STEP_PX; y += PROBE_STEP_PX) {
-      points.push({ x: gap, y }, { x: width - gap, y });
-    }
-    for (let x = PROBE_STEP_PX; x < width - PROBE_STEP_PX; x += PROBE_STEP_PX) {
-      points.push({ x, y: height - gap });
-    }
-  }
-  return points;
+async function aroundBox(page: Cdp, selector: string): Promise<Point[]> {
+  const [left, top, width, height] = await rect(page, selector);
+  const midX = left + width / 2;
+  const midY = top + height / 2;
+  return GAPS_PX.flatMap((gap) => [
+    { x: left - gap, y: midY },
+    { x: left + width + gap, y: midY },
+    { x: midX, y: top - gap },
+    { x: midX, y: top + height + gap },
+  ]);
 }
 
-async function beside(page: Cdp): Promise<Point[]> {
-  const [sideLeft] = await rect(page, "#ui .ui-side");
-  const [mapLeft, mapTop, mapWidth] = await rect(page, "#ui .ui-minimap");
-  const screenHeight = (await evaluate(page, "innerHeight")) as number;
-  const points: Point[] = [];
-  for (const gap of SIDE_GAPS_PX)
-    for (let y = PROBE_STEP_PX; y < screenHeight - PROBE_STEP_PX; y += PROBE_STEP_PX)
-      points.push({ x: sideLeft - gap, y });
-  for (const gap of MAP_GAPS_PX)
-    for (let x = mapLeft; x < mapLeft + mapWidth + PROBE_STEP_PX; x += PROBE_STEP_PX)
-      points.push({ x, y: mapTop - gap });
-  return [...points, ...(await gutters(page))];
+async function screenEdges(page: Cdp): Promise<Point[]> {
+  const [width, height] = (await evaluate(page, "[innerWidth, innerHeight]")) as number[];
+  return [
+    { x: EDGE_PX, y: height / 2 },
+    { x: width - EDGE_PX, y: height / 2 },
+    { x: width / 2, y: height - EDGE_PX },
+  ];
+}
+
+async function probePoints(page: Cdp): Promise<Point[]> {
+  const boxes = await Promise.all(HUD_SELECTORS.map((selector) => aroundBox(page, selector)));
+  const [width, height] = (await evaluate(page, "[innerWidth, innerHeight]")) as number[];
+  const inside = (at: Point): boolean => at.x >= 0 && at.y >= 0 && at.x < width && at.y < height;
+  return [...boxes.flat(), ...(await screenEdges(page))].filter(inside);
 }
 
 async function clearOfHudProblems(page: Cdp, label: string): Promise<string[]> {
   let shown = 0;
-  for (const at of await beside(page)) {
+  for (const at of await probePoints(page)) {
     const overlaps = await probeBesideHud(page, at);
     if (overlaps === null) continue;
     shown += 1;

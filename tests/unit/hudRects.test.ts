@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HUD_COVER_SELECTORS } from "../../src/game/hudCover";
+import { HUD_COVER_SELECTORS, TIP_COVER_SELECTORS } from "../../src/game/hudCover";
 import { mountHudRects } from "../../src/game/hudRects";
 
 class FakeResizeObserver {
@@ -49,9 +49,22 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+describe("the tip cover list", () => {
+  it("adds the hint banner and the toast to the four HUD boxes and nothing else", () => {
+    expect(TIP_COVER_SELECTORS).toEqual([...HUD_COVER_SELECTORS, ".ui-hud-hint", ".ui-toast"]);
+  });
+
+  it("reports the hint banner box when the tip list is mounted and not for the plain list", () => {
+    const root = hudRoot();
+    root.append(cover(".ui-hud-hint", 700));
+    expect(mountHudRects(root, TIP_COVER_SELECTORS).boxes()).toHaveLength(5);
+    expect(mountHudRects(root, HUD_COVER_SELECTORS).boxes()).toHaveLength(4);
+  });
+});
+
 describe("mountHudRects", () => {
   it("lists the box of every covering element and reads the layout once", () => {
-    const hud = mountHudRects(hudRoot());
+    const hud = mountHudRects(hudRoot(), HUD_COVER_SELECTORS);
     expect(hud.boxes()).toHaveLength(HUD_COVER_SELECTORS.length);
     hud.boxes();
     hud.contains({ x: 1, y: 1 });
@@ -59,7 +72,7 @@ describe("mountHudRects", () => {
   });
 
   it("contains a point on the edge of a box and not one outside every box", () => {
-    const hud = mountHudRects(hudRoot());
+    const hud = mountHudRects(hudRoot(), HUD_COVER_SELECTORS);
     expect(hud.contains({ x: 50, y: 60 })).toBe(true);
     expect(hud.contains({ x: 0, y: 10 })).toBe(true);
     expect(hud.contains({ x: 75, y: 30 })).toBe(false);
@@ -69,7 +82,7 @@ describe("mountHudRects", () => {
   });
 
   it("reads again after the window resizes", () => {
-    const hud = mountHudRects(hudRoot());
+    const hud = mountHudRects(hudRoot(), HUD_COVER_SELECTORS);
     hud.boxes();
     window.dispatchEvent(new Event("resize"));
     hud.boxes();
@@ -77,7 +90,7 @@ describe("mountHudRects", () => {
   });
 
   it("reads again after an observed element changes size", () => {
-    const hud = mountHudRects(hudRoot());
+    const hud = mountHudRects(hudRoot(), HUD_COVER_SELECTORS);
     hud.boxes();
     const [observer] = FakeResizeObserver.all;
     expect(observer.watched.size).toBe(HUD_COVER_SELECTORS.length + 1);
@@ -88,7 +101,7 @@ describe("mountHudRects", () => {
 
   it("keeps looking until every covering element has been mounted", () => {
     const root = hudRoot(".ui-speed");
-    const hud = mountHudRects(root);
+    const hud = mountHudRects(root, HUD_COVER_SELECTORS);
     expect(hud.boxes()).toHaveLength(HUD_COVER_SELECTORS.length - 1);
     root.append(cover(".ui-speed", 300));
     expect(hud.boxes()).toHaveLength(HUD_COVER_SELECTORS.length);
@@ -97,7 +110,7 @@ describe("mountHudRects", () => {
   });
 
   it("stops listening and observing when disposed", () => {
-    const hud = mountHudRects(hudRoot());
+    const hud = mountHudRects(hudRoot(), HUD_COVER_SELECTORS);
     hud.boxes();
     hud.dispose();
     expect(FakeResizeObserver.all[0].watched.size).toBe(0);

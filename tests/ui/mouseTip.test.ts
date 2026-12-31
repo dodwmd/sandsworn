@@ -34,6 +34,26 @@ describe("mountMouseTip", () => {
     expect(node.style.top).toBe("96px");
   });
 
+  it("places the tip by its real width and height, not by one for the other", () => {
+    const { tip, node } = mounted();
+    Object.defineProperty(node, "offsetWidth", { value: 200 });
+    Object.defineProperty(node, "offsetHeight", { value: 40 });
+    tip.show(["Glint: 12"]);
+    tip.moveTo({ x: 790, y: 590 }, AREA, []);
+    expect(node.style.left).toBe(`${String(790 - 16 - 200)}px`);
+    expect(node.style.top).toBe(`${String(590 - 16 - 40)}px`);
+  });
+
+  it("hides when every placement would cover a HUD box", () => {
+    const { tip, node } = mounted();
+    Object.defineProperty(node, "offsetWidth", { value: 100 });
+    Object.defineProperty(node, "offsetHeight", { value: 30 });
+    tip.show(["Glint: 12"]);
+    tip.moveTo({ x: 100, y: 80 }, AREA, [AREA]);
+    expect(node.hidden).toBe(true);
+    expect(tip.visible).toBe(false);
+  });
+
   it("reuses its rows and writes the DOM only when the lines change", () => {
     const { tip, node } = mounted();
     tip.show(["Rock"]);

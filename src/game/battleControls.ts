@@ -28,6 +28,7 @@ import type { FrameView } from "./interp";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { GlintLedger } from "./glintLedger";
 import type { LevelTerrain } from "./levelTerrain";
+import { HUD_COVER_SELECTORS, TIP_COVER_SELECTORS } from "./hudCover";
 import { mountHudRects, type HudBox, type HudRects } from "./hudRects";
 import { createLastBuilt, type LastBuilt } from "./lastBuilt";
 import { bindSellKeys } from "./sellControl";
@@ -233,7 +234,8 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const placement = mountPlacement(deps);
   const lastBuilt = createLastBuilt();
   const feedback = mountSelectionFeedback({ ...deps, scene: deps.game.scene });
-  const hud = mountHudRects(deps.root);
+  const hud = mountHudRects(deps.root, HUD_COVER_SELECTORS);
+  const tipHud = mountHudRects(deps.root, TIP_COVER_SELECTORS);
   const input = bindInput(deps, { placement, lastBuilt, feedback, hud });
   const stopSell = mountSellKeys(deps);
   const stopIdleKey = mountIdleHarvesterKey(deps);
@@ -242,7 +244,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const tip = mountTip({
     ...deps.tip,
     ...deps,
-    hud,
+    hud: tipHud,
     targetAt: (pixel) => hoverTargetAt(targeting(deps), pixel),
     overlayOpen: () => helpIsOpen(deps.root),
   });
@@ -259,6 +261,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       stopWatch();
       tip.dispose();
       hud.dispose();
+      tipHud.dispose();
       stopHelp();
       stopSell();
       stopIdleKey();

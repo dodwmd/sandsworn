@@ -20,5 +20,5 @@ export async function miningProblems(page: Cdp, map: MapSize, base: Point): Prom
   }
   const cell = { x: mined.tile % map.width, y: Math.floor(mined.tile / map.width) };
   await centreCameraOn(page, cell, map);
-  return emptiedProblems(page, cell);
+  return emptiedProblems(page, cell, base);
 }
