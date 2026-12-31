@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import type { Cdp } from "./cdp.ts";
+import { frameHash } from "./frames.ts";
 import { pauseSim } from "./workerProbe.ts";
 
 interface Point {
@@ -119,12 +119,6 @@ async function* singleUnits(page: Cdp): AsyncGenerator<{ at: Point; ids: number[
     seen.add(ids[0]);
     yield { at, ids };
   }
-}
-
-async function frameHash(page: Cdp): Promise<string> {
-  await sleep(SETTLE_MS);
-  const shot = await page.send("Page.captureScreenshot", { format: "png" });
-  return createHash("sha256").update(String(shot.data)).digest("hex");
 }
 
 async function groupProblems(page: Cdp, everyone: number[]): Promise<string[]> {
