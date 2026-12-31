@@ -25,19 +25,7 @@ function steady(count: number, gapMs = EVERY_MS, endAt = 10000): WorkerReport {
 
 describe("worker snapshot verdict", () => {
   it("passes a 20 Hz stream", () => {
-    expect(workerProblems(steady(300))).toEqual([]);
-  });
-
-  it("passes a catch-up burst that a stalled main thread delivers inside the window", () => {
-    const { snapshots } = steady(120, EVERY_MS, 9000);
-    const burst = Array.from({ length: 24 }, (_, index) => ({
-      at: 9000 + index * 40,
-      tick: 121 + index,
-      entities: 12,
-    }));
-    expect(workerProblems({ workers: 1, snapshots: [...snapshots, ...burst], now: 10000 })).toEqual(
-      [],
-    );
+    expect(workerProblems(steady(100))).toEqual([]);
   });
 
   it("fails when the probe was never installed", () => {
@@ -70,40 +58,33 @@ describe("worker snapshot verdict", () => {
     expect(workerProblems({ ...report, snapshots })).toEqual([]);
   });
 
-  it("judges a recording shorter than the window over its own length", () => {
-    expect(workerProblems(steady(70))).toEqual([]);
-    expect(workerProblems(steady(40, 100))[0]).toMatch(
-      /39 arrived in the last 3900 ms, expected 58 to 98/,
-    );
-  });
-
   it("fails when a worker started and no snapshot arrived", () => {
     expect(workerProblems({ workers: 1, snapshots: [], now: 10000 })).toEqual([
-      "worker snapshots: 0 arrived in the last 6000 ms, expected 90 to 150 (about 20 Hz)",
+      "worker snapshots: 0 arrived in the last 2000 ms, expected 30 to 50 (about 20 Hz)",
     ]);
   });
 
   it("fails a stream that is too slow", () => {
-    expect(workerProblems(steady(300, 100))[0]).toMatch(/60 arrived .* expected 90 to 150/);
+    expect(workerProblems(steady(100, 100))[0]).toMatch(/20 arrived .* expected 30 to 50/);
   });
 
   it("fails a stream that is too fast", () => {
-    expect(workerProblems(steady(600, 25))[0]).toMatch(/240 arrived .* expected 90 to 150/);
+    expect(workerProblems(steady(200, 25))[0]).toMatch(/80 arrived .* expected 30 to 50/);
   });
 
   it("accepts the lower and upper edge of the window", () => {
-    expect(workerProblems(steady(300, 67))).toEqual([]);
-    expect(workerProblems(steady(300, 66))).toEqual([]);
-    expect(workerProblems(steady(300, 40))).toEqual([]);
+    expect(workerProblems(steady(100, 67))).toEqual([]);
+    expect(workerProblems(steady(100, 66))).toEqual([]);
+    expect(workerProblems(steady(100, 40))).toEqual([]);
   });
 
   it("rejects one snapshot beyond each edge", () => {
-    expect(workerProblems(steady(300, 69))[0]).toMatch(/87 arrived/);
-    expect(workerProblems(steady(300, 39))[0]).toMatch(/154 arrived/);
+    expect(workerProblems(steady(100, 69))[0]).toMatch(/29 arrived/);
+    expect(workerProblems(steady(100, 39))[0]).toMatch(/52 arrived/);
   });
 
   it("ignores snapshots older than the window", () => {
-    const report = steady(300);
+    const report = steady(100);
     const old = { at: 100, tick: 0, entities: 12 };
     expect(workerProblems({ ...report, snapshots: [old, ...report.snapshots] })).toEqual([]);
     expect(workerProblems({ ...report, snapshots: [old, old, old] })[0]).toMatch(

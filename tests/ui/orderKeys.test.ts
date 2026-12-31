@@ -155,6 +155,17 @@ describe("a placement starting while attack-move is armed", () => {
   });
 });
 
+describe("after the input is disposed", () => {
+  it("a placement start leaves the cursor alone", () => {
+    selectBoth();
+    press(ATTACK_MOVE_KEY);
+    input.dispose();
+    canvas.style.cursor = "crosshair";
+    startPlacement();
+    expect(canvas.style.cursor).toBe("crosshair");
+  });
+});
+
 describe("hold key", () => {
   it("holds the selected own units", () => {
     selectBoth();
