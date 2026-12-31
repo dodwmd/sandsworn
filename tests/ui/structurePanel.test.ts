@@ -126,8 +126,8 @@ describe("the unit list of a producer", () => {
     unitButtons()[0].click();
     unitButtons()[1].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
     expect(actions.onQueue.mock.calls).toEqual([
-      ["trooper", 0, false],
-      ["medic", 0, true],
+      ["trooper", false],
+      ["medic", true],
     ]);
   });
 
@@ -178,5 +178,38 @@ describe("the queue of a producer", () => {
     expect(queueRows()).toEqual(["Trooper 40%x"]);
     panel.update(view);
     expect(queueList()?.hidden).toBe(true);
+  });
+});
+
+describe("the order of the panel", () => {
+  const classes = (): string[] =>
+    [...(section()?.children ?? [])].map((child) => child.className.split(" ")[0]);
+
+  it("keeps the controls above the list and the queue so nothing moves under the pointer", () => {
+    panel.update({ ...view, canRally: true, units: [trooper], queue: [] });
+    const before = classes();
+    panel.update({
+      ...view,
+      canRally: true,
+      units: [trooper],
+      queue: [{ id: 1, label: "Trooper 10%", cancelLabel: "Cancel Trooper" }],
+    });
+    expect(classes()).toEqual(before);
+    expect(before).toEqual([
+      "ui-structure-lines",
+      "ui-button",
+      "ui-button",
+      "ui-structure-units",
+      "ui-structure-queue",
+    ]);
+    expect(section()?.children[1].classList).toContain("ui-structure-rally-clear");
+    expect(section()?.children[2].classList).toContain("ui-structure-sell");
+  });
+
+  it("removes the unit list from the page when disposed", () => {
+    panel.update({ ...view, units: [trooper] });
+    panel.dispose();
+    expect(root.querySelector(".ui-production")).toBeNull();
+    expect(section()).toBeNull();
   });
 });

@@ -201,6 +201,15 @@ describe("battle hud unit production lives on the selected producer", () => {
     expect(submit).toHaveBeenCalledExactlyOnceWith([{ type: "cancelQueue", player: 0, itemId: 8 }]);
   });
 
+  it("cancels a queued item from the Battle status list", () => {
+    const { root, submit, stop, deliver } = setup();
+    stopAll = stop;
+    const queue = [unitEntry("infantry", 7, 0.5)];
+    deliver({ hud: { ...EMPTY_HUD, supplies: 1000, queue } });
+    root.querySelector<HTMLButtonElement>(".ui-hud .ui-hud-cancel")?.click();
+    expect(submit).toHaveBeenCalledExactlyOnceWith([{ type: "cancelQueue", player: 0, itemId: 7 }]);
+  });
+
   it("keeps the selected producer's items out of the Battle status queue, others stay", () => {
     const { root, selection, stop, deliver } = setup();
     stopAll = stop;
@@ -248,6 +257,35 @@ describe("battle hud unit production lives on the selected producer", () => {
     deliver();
     press("KeyU");
     expect(document.activeElement).toBe(trainButton(root, infantryName));
+  });
+
+  it("does nothing on U while the help dialog is open", () => {
+    const { root, selection, stop, deliver } = setup();
+    stopAll = stop;
+    selection.setStructure(BARRACKS_ID);
+    deliver();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    root.append(dialog);
+    press("KeyU");
+    expect(document.activeElement).toBe(document.body);
+    dialog.hidden = true;
+    press("KeyU");
+    expect(document.activeElement).toBe(trainButton(root, infantryName));
+  });
+
+  it("tells a new player to select the Barracks until a producer has been selected", () => {
+    const { root, selection, stop, deliver } = setup();
+    stopAll = stop;
+    const hint = (): HTMLElement | null => root.querySelector(".ui-hud-hint");
+    deliver();
+    expect(hint()?.textContent).toBe("Select your Barracks to train units");
+    selection.setStructure(BARRACKS_ID);
+    deliver();
+    expect(hint()?.hidden).toBe(true);
+    selection.set([]);
+    deliver();
+    expect(hint()?.hidden).toBe(true);
   });
 
   it("does nothing on U without a producer and keeps B on the build list", () => {

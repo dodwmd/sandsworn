@@ -17,9 +17,9 @@ const KEY_U = 85;
 const WAIT_MS = 6000;
 const COMPLETION_WAIT_MS = 40000;
 const QUEUE_LIMIT = 5;
-const OWN_ROWS = "window.__ownNow";
+const OWN_SEEN = "window.__ownEverSeen.size";
 
-const ownRows = async (page: Cdp): Promise<number> => Number(await evaluate(page, OWN_ROWS));
+const ownSeen = async (page: Cdp): Promise<number> => Number(await evaluate(page, OWN_SEEN));
 
 const queueLength = async (page: Cdp): Promise<number> =>
   (await readPanel(page))?.queue.length ?? 0;
@@ -70,13 +70,13 @@ async function cancelProblems(page: Cdp): Promise<string[]> {
   ];
 }
 
-async function completionProblems(page: Cdp, rowsBefore: number): Promise<string[]> {
+async function completionProblems(page: Cdp, seenBefore: number): Promise<string[]> {
   const arrived = await waitFor(
-    async () => (await ownRows(page)) >= rowsBefore + 2,
+    async () => (await ownSeen(page)) >= seenBefore + 2,
     COMPLETION_WAIT_MS,
   );
   const drained = await waitFor(async () => (await queueLength(page)) === 0, WAIT_MS);
-  const seen = `own rows ${String(await ownRows(page))} from ${String(rowsBefore)}`;
+  const seen = `own entities ever seen ${String(await ownSeen(page))} from ${String(seenBefore)}`;
   return [
     ...(arrived ? [] : [`the two remaining queued units never appeared (${seen})`]),
     ...(drained ? [] : ["the producer queue did not empty after the units were built"]),
@@ -115,18 +115,19 @@ export async function fillQueueProblems(page: Cdp): Promise<string[]> {
 }
 
 export async function cancelAll(page: Cdp): Promise<void> {
-  while ((await queueLength(page)) > 0) {
+  for (let cancelled = 0; cancelled < QUEUE_LIMIT; cancelled++) {
+    if ((await queueLength(page)) === 0) return;
     if (!(await clickButton(page, CANCEL_BUTTONS, 0))) return;
   }
 }
 
 export async function queueFlowProblems(page: Cdp): Promise<string[]> {
-  const rowsBefore = await ownRows(page);
+  const seenBefore = await ownSeen(page);
   const problems = [...(await queueThree(page)), ...(await progressProblems(page))];
   const shot = process.env.SMOKE_PRODUCER_SCREENSHOT;
   if (shot) await saveScreenshot(page, `${shot}-queued.png`);
   problems.push(...(await cancelProblems(page)));
-  problems.push(...(await completionProblems(page, rowsBefore)));
+  problems.push(...(await completionProblems(page, seenBefore)));
   problems.push(...(await keyboardProblems(page)));
   return problems;
 }

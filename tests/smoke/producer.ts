@@ -20,11 +20,13 @@ import {
 } from "./producerQueue.ts";
 
 const HOOK_SNAPSHOTS = `(() => {
-  window.__ownNow = 0;
+  window.__ownEverSeen = new Set();
   window.__simWorkers[0].addEventListener("message", (event) => {
     const data = event.data;
     if (!data || data.type !== "snapshot") return;
-    window.__ownNow = Array.from(data.entities.owner).filter((owner) => owner === 0).length;
+    data.entities.owner.forEach((owner, row) => {
+      if (owner === 0) window.__ownEverSeen.add(data.entities.id[row]);
+    });
   });
 })()`;
 

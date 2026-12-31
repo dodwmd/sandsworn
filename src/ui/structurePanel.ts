@@ -18,7 +18,7 @@ export interface StructurePanelView {
 export interface StructurePanelActions {
   readonly onSell: () => void;
   readonly onClearRally: () => void;
-  readonly onQueue: (unitId: string, clickDetail: number, shiftKey: boolean) => void;
+  readonly onQueue: (unitId: string, shiftKey: boolean) => void;
   readonly onCancel: (itemId: number) => void;
 }
 
@@ -59,17 +59,18 @@ export function mountStructurePanel(
   panel.hidden = true;
   const lines = element("div", "ui-structure-lines");
   const lifetime = new AbortController();
-  const units = mountUnitList(panel, actions.onQueue);
+  const units = mountUnitList(panel, (unitId, _clickDetail, shiftKey) => {
+    actions.onQueue(unitId, shiftKey);
+  });
   const queue = element("ul", "ui-structure-queue");
   const queueRows = new Map<number, QueueRow>();
   const queueSpec = queueRowSpec(actions.onCancel);
   const sell = button("", actions.onSell, lifetime.signal);
   const clearRally = button("Clear rally", actions.onClearRally, lifetime.signal);
   clearRally.classList.add("ui-structure-rally-clear");
-  clearRally.hidden = true;
   sell.classList.add("ui-structure-sell");
-  panel.prepend(lines, clearRally);
-  panel.append(queue, sell);
+  panel.prepend(lines, clearRally, sell);
+  panel.append(queue);
   const rows: HTMLElement[] = [];
   root.append(panel);
   return {
@@ -81,7 +82,8 @@ export function mountStructurePanel(
       text.forEach((line, index) => {
         setText(rows[index], line);
       });
-      setHidden(clearRally, view.canRally !== true || view.rally === undefined);
+      setHidden(clearRally, view.canRally !== true);
+      clearRally.disabled = view.rally === undefined;
       setHidden(units.wrapper, view.units.length === 0);
       units.menu.update(view.units);
       syncKeyedRows(queue, queueRows, view.queue, queueSpec);

@@ -21,13 +21,14 @@ import { createPendingStructures, type PendingStructures } from "./pendingStruct
 import { cancelQueued, queueOnSelected } from "./producerControl";
 import type { ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
-import { createHudNotice, type HudNoticeText } from "./hudNotice";
+import { createHudNotice, type HudNotice, type HudNoticeText } from "./hudNotice";
+import { createProducerHint, type ProducerHint } from "./producerHint";
 import { createReadyNotice } from "./readyNotice";
 import { wasRejected } from "./rejectNotice";
 import { clearSelectedRally } from "./rallyControl";
 import { sellSelected } from "./sellControl";
 import { selectionView } from "./selectionView";
-import { selectedStructureId, structurePanelView } from "./structureSelection";
+import { selectedProducer, selectedStructureId, structurePanelView } from "./structureSelection";
 import { canAffordSlab, SLAB_ITEM_ID, slabItem } from "./slabItem";
 import {
   firstReadyStructureId,
@@ -197,7 +198,7 @@ function mountStructureControls(
     onSell: () => {
       sellSelected(ports);
     },
-    onQueue: (unitId, _clickDetail, shiftKey) => {
+    onQueue: (unitId, shiftKey) => {
       queueOnSelected(ports, unitId, shiftKey);
     },
     onCancel: (itemId) => {
@@ -212,6 +213,17 @@ function mountStructureControls(
 function showNotices(panel: HudPanel, { refusal, guidance }: HudNoticeText): void {
   panel.notify(refusal);
   panel.hint(guidance);
+}
+
+function observeNotices(
+  context: BattleHudContext,
+  notice: HudNotice,
+  producerHint: ProducerHint,
+  snapshot: SnapshotMessage,
+): HudNoticeText {
+  const { refusal, guidance } = notice.observe(snapshot);
+  const selected = selectedProducer(snapshot, context.selection, context.defs) !== undefined;
+  return { refusal, guidance: guidance || producerHint.observe(snapshot, selected) };
 }
 
 interface Panes {
@@ -249,6 +261,7 @@ export function mountBattleHud(
 ): Dispose {
   let latest: SnapshotMessage | undefined;
   const notice = createHudNotice(LOCAL_PLAYER, context.unitDefOf);
+  const producerHint = createProducerHint(context.defs, LOCAL_PLAYER);
   const readiness = createReadyNotice(context.defs, LOCAL_PLAYER);
   const pending = createPendingStructures(context);
   const column = element("div", "ui-side");
@@ -272,7 +285,7 @@ export function mountBattleHud(
       ...structureItems(context, snapshot.hud, snapshot),
       slabItem(context.slabCost, snapshot.hud),
     ]);
-    showNotices(panel, notice.observe(snapshot));
+    showNotices(panel, observeNotices(context, notice, producerHint, snapshot));
     toast.show(readiness.observe(snapshot));
     showSelection();
   });

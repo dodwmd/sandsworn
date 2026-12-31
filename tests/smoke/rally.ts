@@ -41,6 +41,15 @@ const buttonText = (scope: string, label: string): string => `(() => {
   return button ? button.textContent : null;
 })()`;
 
+const LIST_TOP = `(() => {
+  const unit = document.querySelector("#ui .ui-structure-units button");
+  return unit ? Math.round(unit.getBoundingClientRect().top) : null;
+})()`;
+const CLEAR_STATE = `(() => {
+  const clear = document.querySelector("#ui .ui-structure-rally-clear");
+  return clear && !clear.hidden ? { disabled: clear.disabled } : null;
+})()`;
+
 const STRUCTURES = '#ui section[aria-label="Structures"]';
 const STRUCTURE_PANEL = "#ui .ui-structure";
 
@@ -148,8 +157,20 @@ async function otherStructureShowsNoFlag(page: Cdp): Promise<string[]> {
   return problems;
 }
 
+async function stayedPutProblems(page: Cdp, topBefore: unknown): Promise<string[]> {
+  const top = await evaluate(page, LIST_TOP);
+  const clear = (await evaluate(page, CLEAR_STATE)) as { disabled: boolean } | null;
+  return [
+    ...(top === topBefore
+      ? []
+      : [`the unit list moved from ${String(topBefore)} to ${String(top)}`]),
+    ...(clear?.disabled === true ? [] : ["Clear rally did not stay in place disabled"]),
+  ];
+}
+
 async function clearRally(page: Cdp): Promise<string[]> {
   const seen = (await sentCommands(page)).length;
+  const topBefore = await evaluate(page, LIST_TOP);
   if (!(await pressButton(page, STRUCTURE_PANEL, "Clear rally"))) {
     return ["the panel offered no Clear rally button while a rally was set"];
   }
@@ -158,6 +179,7 @@ async function clearRally(page: Cdp): Promise<string[]> {
   const panel = await readPanel(page);
   if (!panel?.includes("No rally")) problems.push(`the panel read "${String(panel)}" after clear`);
   problems.push(...(await flagProblems(page, "after the rally was cleared", false)));
+  problems.push(...(await stayedPutProblems(page, topBefore)));
   return problems;
 }
 
