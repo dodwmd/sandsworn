@@ -100,14 +100,14 @@ A ground fissure or a dry valley. Real references: desert fissures that open alo
 
 ### 1b.2 Two variants, one tile kind
 
-The variant comes from the width of the run of `~` tiles, not from a second character. The renderer decides it per tile in two steps: a `~` tile is valley when it belongs to a 2 by 2 block of `~` tiles (an 8-neighbour test), otherwise crack. The piece inside that variant then comes from the 8-neighbour mask (1b.5).
+The variant comes from the width of the run of `~` tiles, not from a second character. The renderer decides it per tile in two steps: a `~` tile is valley when it belongs to a 2 by 2 block of `~` tiles (an 8-neighbour test), otherwise crack. The piece inside that variant then comes from the 8-neighbour mask, plus the side neighbours' variants for a valley tile (1b.5).
 
-| Variant | Run width        | Visible opening                                                   | Depth below ground | Floor                                                  |
-| ------- | ---------------- | ----------------------------------------------------------------- | ------------------ | ------------------------------------------------------ |
-| Crack   | 1 tile           | 0.3 to 1.0 tile, wobbling along the run, noise-warped (hash seed) | 0.8 tile           | Mostly hidden by walls and shadow, dark, a few pebbles |
-| Valley  | 2 to 6 tiles (P) | the whole run, shoulders 0.1 tile                                 | 0.5 tile           | Fully visible, packed sediment with dry polygon cracks |
+| Variant | Run width                                 | Visible opening                                                                                    | Depth below ground | Floor                                                  |
+| ------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------ |
+| Crack   | 1 tile                                    | 0.3 to 1.0 tile inside the tile, noise-warped (hash seed), always 0.5 at a shared tile edge (1b.5) | 0.8 tile           | Mostly hidden by walls and shadow, dark, a few pebbles |
+| Valley  | 2 to 6 tiles (P), diagonal runs 4 or more | the whole run, shoulders 0.1 tile                                                                  | 0.5 tile           | Fully visible, packed sediment with dry polygon cracks |
 
-A run wider than 6 tiles is a basin and is not specified here. Where a crack meets a valley, the valley tile at the junction carries the crack mouth piece, an opening in its wall that the crack walls end flush against (1b.5).
+A run wider than 6 tiles is a basin and is not specified here. Where a crack meets a valley, anywhere along an edge or beside a valley corner, the valley tile at the junction carries a mouth piece, a 0.5 tile opening in its wall that the crack walls end flush against (1b.5): the crack mouth in mid-edge, the edge plus mouth beside a corner.
 
 ### 1b.3 Palette
 
@@ -148,50 +148,56 @@ The camera looks down at 30 degrees above the horizon and can rotate, so a paint
 
 One-tile meshes in one GLB with named nodes, one material using the three maps of 5.7, at most 80 triangles each, origin at tile centre, z 0 at ground level. Authored in one orientation, placed in 90 degree steps.
 
-Selection has two steps (1b.2): variant from the 2 by 2 block test, then the piece from the 8-neighbour mask. A chasm neighbour counts whichever variant it is. Straight and edge each have two hash variants, picked by coordinate hash. A tile is valley when some side pair and the diagonal between them are all chasm (for example N, E and NE); every other chasm tile is crack.
+Selection has two steps (1b.2): variant from the 2 by 2 block test, then the piece from the key. The key of a crack tile is its 8-neighbour mask alone. The key of a valley tile is its 8-neighbour mask plus the variant (crack or valley) of each side neighbour that is chasm, because a crack opening needs wall on both sides and the mask cannot tell a crack neighbour from a valley neighbour. A side neighbour that is chasm is a crack tile or a valley tile by the same 2 by 2 rule, applied to its own neighbours. Straight and edge each have two hash variants, picked by coordinate hash. A tile is valley when some side pair and the diagonal between them are all chasm (for example N, E and NE); every other chasm tile is crack.
 
-The table covers all 256 masks (4 sides times 4 diagonals). "Sides" are the chasm sides among N, E, S, W. A diagonal is "far" when it lies between two chasm sides, "near" when a missing side touches it. Near diagonals never change the piece. Rotation is in 90 degree steps. A script enumerates the 256 masks and assigns each to exactly one row, so no mask is left without an answer.
+The table covers every reachable key. "Sides" are the chasm sides among N, E, S, W. A diagonal is "far" when it lies between two chasm sides, "near" when a missing side touches it. Near diagonals never change the piece. Rotation is in 90 degree steps. A key is reachable when some map produces it under the 2 by 2 rule. A script kept out of the repository enumerated every assignment of the 21 tiles that decide a tile and its four side neighbours (the 3 by 3 block plus the 12 tiles at distance two along the axes), with the centre chasm. It found 256 masks (161 crack, 95 valley, no mask in both) and 446 reachable keys (335 crack, 111 valley). Each key matched exactly one row below or is declared unsupported, and the row key counts sum to 446.
 
-| Row | Variant | Chasm sides                     | Diagonals                                           | Piece                        | Rotation, mirror    | Masks |
-| --- | ------- | ------------------------------- | --------------------------------------------------- | ---------------------------- | ------------------- | ----- |
-| C1  | Crack   | none                            | any                                                 | isolated                     | none                | 16    |
-| C2  | Crack   | one                             | any                                                 | end cap                      | 4 rotations         | 64    |
-| C3  | Crack   | two opposite (N and S, or E, W) | any                                                 | straight (2 hashes)          | 2 rotations         | 32    |
-| C4  | Crack   | two adjacent                    | the diagonal between them is missing                | corner                       | 4 rotations         | 32    |
-| C5  | Crack   | three                           | both far diagonals are missing                      | T                            | 4 rotations         | 16    |
-| C6  | Crack   | four                            | all four missing                                    | cross                        | none                | 1     |
-| V1  | Valley  | four                            | all four present                                    | interior                     | none                | 1     |
-| V2  | Valley  | four                            | three present, one missing                          | inner corner                 | 4 rotations         | 4     |
-| V3  | Valley  | four                            | two present, the two missing diagonals share a side | crack mouth                  | 4 rotations         | 4     |
-| V4  | Valley  | four                            | two present, the two missing diagonals are opposite | unsupported (authoring rule) | not drawn           | 2     |
-| V5  | Valley  | four                            | one present, three missing                          | unsupported (authoring rule) | not drawn           | 4     |
-| V6  | Valley  | three                           | both far diagonals present                          | edge (2 hashes)              | 4 rotations         | 16    |
-| V7  | Valley  | three                           | one far diagonal present, one missing               | edge plus inner corner       | 4 rotations, mirror | 32    |
-| V8  | Valley  | three                           | both far diagonals missing                          | none: this is C5, a crack T  | see C5              | in C5 |
-| V9  | Valley  | two adjacent                    | the diagonal between them is present                | outer corner                 | 4 rotations         | 32    |
+| Row | Variant | Chasm sides                     | Diagonals and side neighbours                                                              | Piece                        | Rotation, mirror    | Masks       | Keys |
+| --- | ------- | ------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------- | ------------------- | ----------- | ---- |
+| C1  | Crack   | none                            | any                                                                                        | isolated                     | none                | 16          | 16   |
+| C2  | Crack   | one                             | any                                                                                        | end cap                      | 4 rotations         | 64          | 112  |
+| C3  | Crack   | two opposite (N and S, or E, W) | any                                                                                        | straight (2 hashes)          | 2 rotations         | 32          | 98   |
+| C4  | Crack   | two adjacent                    | the diagonal between them is missing                                                       | corner                       | 4 rotations         | 32          | 72   |
+| C5  | Crack   | three                           | both far diagonals are missing                                                             | T                            | 4 rotations         | 16          | 36   |
+| C6  | Crack   | four                            | all four missing                                                                           | cross                        | none                | 1           | 1    |
+| V1  | Valley  | four                            | all four present, all sides valley                                                         | interior                     | none                | 1           | 1    |
+| V2  | Valley  | four                            | three present, one missing, all sides valley                                               | inner corner                 | 4 rotations         | 4           | 4    |
+| V3  | Valley  | four                            | two present, the two missing diagonals share a side, that side is a crack, the rest valley | crack mouth                  | 4 rotations         | 4           | 4    |
+| V4  | Valley  | four                            | two present, the two missing diagonals are opposite, all sides valley                      | unsupported (authoring rule) | not drawn           | 2           | 2    |
+| V5  | Valley  | four                            | one present, three missing, two sides are cracks                                           | unsupported (authoring rule) | not drawn           | 4           | 4    |
+| V6  | Valley  | three                           | both far diagonals present, all chasm sides valley                                         | edge (2 hashes)              | 4 rotations         | 16          | 16   |
+| V7a | Valley  | three                           | one far diagonal missing, the side beside it that touches the open side is valley          | edge plus inner corner       | 4 rotations, mirror | 16 (in V7b) | 16   |
+| V7b | Valley  | three                           | one far diagonal missing, the side beside it that touches the open side is a crack         | edge plus mouth              | 4 rotations, mirror | 32          | 32   |
+| V8  | Valley  | three                           | both far diagonals missing                                                                 | none: this is C5, a crack T  | see C5              | in C5       | 0    |
+| V9  | Valley  | two adjacent                    | the diagonal between them is present, both sides valley                                    | outer corner                 | 4 rotations         | 32          | 32   |
 
-Crack mouth (V3): a crack tile that meets a valley. The valley tile at the junction has all four sides chasm, because the crack tile counts as chasm. Its two diagonals beside the crack are missing, because otherwise the crack tile would sit in a 2 by 2 block and be valley. Two missing diagonals that share a side are therefore the normal mask for a mouth, and row V3 gives it its own piece, an edge with an opening where the crack walls end flush. The crack tile itself is row C2, an end cap whose closed end faces away from the valley, or a longer run (C3).
+Row V7 has 32 masks and 48 keys. In 16 masks the near diagonal beside that side is missing, so the side is always a crack (V7b only). In the other 16 masks the side is a crack or a valley depending on tiles two steps away, which gives 16 keys in V7a and 16 more in V7b. The mask alone cannot separate them, which is why the key carries the neighbour variants. In every other valley row the side neighbours are fixed by the mask: valley, except the one forced crack side of V3 and the two of V5.
 
-Crack entering next to a valley corner: the valley tile has three chasm sides, the crack is one of them, and the diagonal beyond the crack is missing. That is row V7, the edge plus inner corner piece, whose concave wall wraps round the missing diagonal and meets the crack walls flush. A valley tile whose three chasm sides have both far diagonals missing is a crack T (C5), not a valley, so no valley piece is needed for it.
+Crack opening width, chosen: every crack piece and every mouth opening is exactly 0.5 tile wide at the middle of the tile edge it shares, centred on that edge middle. The wobble of 1b.2 (0.3 to 1.0 tile, noise-warped) lives only inside the tile and returns to 0.5 tile at each shared edge, so any crack piece joins any other crack piece or mouth flush with no seam. The wobble is not world-space noise. The opening leaves 0.25 tile of wall on each side of the edge middle, so in the edge plus mouth piece the opening sits beside the corner with wall on both sides: the edge wall on one side and the concave wall round the missing diagonal on the other.
+
+Crack mouth (V3): a crack tile that meets a valley mid-edge. The valley tile at the junction has all four sides chasm, because the crack tile counts as chasm. Its two diagonals beside the crack are missing, because otherwise the crack tile would sit in a 2 by 2 block and be valley. Two missing diagonals that share a side are therefore the normal mask for a mouth. The crack tile itself is row C2, an end cap whose closed end faces away from the valley, or a longer run (C3).
+
+Edge plus mouth (V7b): a crack that meets a valley beside a valley corner. The valley tile has three chasm sides and one far diagonal missing, and the chasm side next to that diagonal and to the open side is a crack. That crack opens onto the tile beside the corner: the open-side edge wall runs up to the opening on one side and the concave wall round the missing diagonal bounds it on the other. A crack may meet a valley anywhere, including beside a valley corner (owner decision). A valley tile whose three chasm sides have both far diagonals missing is a crack T (C5), so it needs no valley piece.
 
 Pieces (one GLB):
 
-| Variant | Piece                  | Look                                                                |
-| ------- | ---------------------- | ------------------------------------------------------------------- |
-| Crack   | isolated               | A short pit, rounded at both ends.                                  |
-| Crack   | end cap                | The crack ends: one closed rounded end.                             |
-| Crack   | straight (2 hashes)    | Walls on both long sides.                                           |
-| Crack   | corner                 | The crack turns 90 degrees.                                         |
-| Crack   | T                      | Three arms.                                                         |
-| Crack   | cross                  | Four arms, a crossing.                                              |
-| Valley  | interior               | Floor only, 2 triangles.                                            |
-| Valley  | edge (2 hashes)        | One wall along the open side.                                       |
-| Valley  | edge plus inner corner | One wall along the open side, and a concave wall at one far corner. |
-| Valley  | outer corner           | Convex corner, walls on two adjacent sides.                         |
-| Valley  | inner corner           | Concave corner, the wall wraps round the missing diagonal.          |
-| Valley  | crack mouth            | An edge-height opening on one side where the crack walls end flush. |
+| Variant | Piece                  | Look                                                                                                  |
+| ------- | ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| Crack   | isolated               | A short pit, rounded at both ends.                                                                    |
+| Crack   | end cap                | The crack ends: one closed rounded end.                                                               |
+| Crack   | straight (2 hashes)    | Walls on both long sides.                                                                             |
+| Crack   | corner                 | The crack turns 90 degrees.                                                                           |
+| Crack   | T                      | Three arms.                                                                                           |
+| Crack   | cross                  | Four arms, a crossing.                                                                                |
+| Valley  | interior               | Floor only, 2 triangles.                                                                              |
+| Valley  | edge (2 hashes)        | One wall along the open side.                                                                         |
+| Valley  | edge plus inner corner | One wall along the open side, and a concave wall at one far corner.                                   |
+| Valley  | edge plus mouth        | As edge plus inner corner, with a 0.5 tile opening beside the corner where the crack walls end flush. |
+| Valley  | outer corner           | Convex corner, walls on two adjacent sides.                                                           |
+| Valley  | inner corner           | Concave corner, the wall wraps round the missing diagonal.                                            |
+| Valley  | crack mouth            | A 0.5 tile opening in the middle of one side, wall on both sides, where the crack walls end flush.    |
 
-That is 7 crack pieces (6 shapes, straight twice) and 7 valley pieces (6 shapes, edge twice), 14 pieces in all, at most 14 times 80, which is 1,120 triangles for the whole GLB. The pieces add no texture memory: they share the three chasm maps already counted in 5.5, so the total stays 12.60 MB. A single `~` tile is row C1; a valley never has one, because it needs a 2 by 2 block. Authoring rule for the two unsupported rows: a valley tile whose four sides are chasm but whose missing diagonals are opposite, or three of the four, is not drawn; the map author keeps a crack from meeting a valley corner on both sides or two cracks from meeting one valley tile.
+That is 7 crack pieces (6 shapes, straight twice) and 8 valley pieces (7 shapes, edge twice), 15 pieces in all, at most 15 times 80, which is 1,200 triangles for the whole GLB. The pieces add no texture memory: they share the three chasm maps already counted in 5.5, so the total stays 12.60 MB. A single `~` tile is row C1; a valley never has one, because it needs a 2 by 2 block. Authoring rule for the two unsupported rows: V4 is a diagonal pinch, two valley parts touching at opposite corners of one tile, with all four side neighbours valley; V5 is two cracks meeting one valley tile. Neither is drawn, so the map author avoids them. A diagonal valley therefore needs at least 4 tiles per row or column: at 3 the centre tiles are V4, and at 2 it breaks into a zigzag of crack corners (C4), which is a crack and not a valley.
 
 ### 1b.6 Blending to neighbours
 
@@ -221,14 +227,15 @@ Silhouette as named volumes (chapter 20 step 1): `body` (a blunt wedge, the mass
 
 - Footprint 1 by 1 tile, art box 1.0 by 1.0, nothing outside it: pedestal about 0.8, foot pile 0.9, cap 0.96 to 1.0 tile wide. Height 1.0 to 1.2 tile, taller than infantry (0.85 to 0.95) and heavy vehicles (0.65 to 0.90) in chapter 00 1.2, and shorter than the emplacement, which chapter 00 1.3 sets at 1.3. Section 4.4 of this chapter lists the emplacement at 0.7, which conflicts with chapter 00 1.3; chapter 00 is the reference. Reads at 58 px/tile and at RTS size. It is the one prop allowed to look like a block (5.6).
 - Size class: chapter 00 1.2 has no prop row. Until #424 adds one, export as `structure-small` (`assets/tools/scene_kit.py`: envelope 1.0 x 1.0 x 0.9-1.5, tris 1,000 / 1,500). `export_glb.py` fails a dimension below 0.95 times the lower bound or above the upper bound, so a footprint of 0.96 to 1.0 passes and a narrower one fails; the height 1.0 to 1.2 passes. Issue #424 should add a proposed `prop 1x1` row to the tooling: envelope 0.95-1.0 x 0.95-1.0 x 1.0-1.2, tris 600 / 1,000, texture 512 px, pivot at tile centre with z 0 at ground.
-- Triangles (target 600, hard max 1,000): intact 450, cracked 560 (includes the shifted chunk), destruction chunk set 5 chunks of 60, 300. One material, 512 px, three maps (chapter 20). Neutral prop: no TEAM mask; vertex colour R 0, G wear.
+- Export: one GLB per state, three GLBs (`boulder_intact`, `boulder_cracked`, `boulder_destruction`), each checked on its own by `export_glb.py` against the class envelope and budget. The destruction GLB holds the chunks at their rest pose, which together fill the same footprint and height as the intact mass, so its envelope check passes.
+- Triangles per GLB (target 600, hard max 1,000, no combined budget): intact 450, cracked 560 (includes the shifted chunk), destruction chunk set 5 chunks of 60, 300. One material, 512 px, three maps (chapter 20). Neutral prop: no TEAM mask; vertex colour R 0, G wear.
 - Palette from the scree row of 5.3, lighter than the bedrock outcrops so it separates from them: base `#6E6458`, shade `#554C42`, highlight `#867A6C`. Add two values: fresh fracture face `#8A8072` and fracture shadow `#3A342E`.
 - Wear (2.4 level 3 scenery, but lighter weathered): G 0.5 at the base to 0.8 on the sun-bleached top. Frost on windward (west) faces (2.3 layer 4), tafoni pits on the leeward (east) side, a sand ramp 0.1 to 0.3 tile on the west (3.1), contact blend of 3.5.
 - Stress cracks on every state: intact has two or three fine surface cracks in `#3A342E` (texture only) and a visible joint line; they are what says "breakable".
 
 ### 1c.4 States
 
-Names are `boulder_intact`, `boulder_cracked`, `boulder_destruction`. Which is shown is the code's decision; the art defines the looks. The cracked state is a damage stage, the look of a boulder that has taken damage but still stands. A threshold (such as half remaining) is for the code issue.
+Names are `boulder_intact`, `boulder_cracked`, `boulder_destruction`, one GLB each (1c.3). Which is shown is the code's decision; the art defines the looks. The cracked state is a damage stage, the look of a boulder that has taken damage but still stands. A threshold (such as half remaining) is for the code issue.
 
 | State       | Look                                                                                                           | Parts                                                                           |
 | ----------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -531,7 +538,7 @@ Terrain kind `chasm` (proposed, 1b). Palette per 1b.3.
 - Wall, rim and strata, 512 px, seamless in both axes: horizontal strata repeating along the wall, a lit rim band and a pebble foot. The wall UV repeats once per tile along the run.
 - Depth and AO mask, 256 px RGBA: R floor depth shading, G crack width noise, B rim wear, A spare.
 - Shared normal: the 128 px pit normal of 2.6, no new normal.
-- One material uses all three maps above; the 14 pieces of 1b.5 share it. Seamless rule as 5.1. Pieces blend to neighbours as 3.6 and 1b.6.
+- One material uses all three maps above; the 15 pieces of 1b.5 share it. Seamless rule as 5.1. Pieces blend to neighbours as 3.6 and 1b.6.
 
 ## 6. Shared base palette and lighting
 
@@ -579,7 +586,7 @@ Existing colours: Meridian `#5b8fd1` (blue), Tessarine `#d98a2b` (amber), seat c
 - **Glint stages are not in the code**: the render uses one flat colour for a glint tile and a tile becomes sand at 0. The four stages here need a per-tile amount passed to the renderer, which does not exist yet. Per-tile amounts are in the sim.
 - **Terrain is flat vertex colour**: texture families, splat blending and decals are future work; the model-side rules do not depend on them. The chasm is the exception: its depth is geometry (1b.4), so it needs a recessed one-tile mesh per `~` tile, a render addition beyond flat quads.
 - **Chasm and boulder are proposed**: row character `~` for chasm (the variant is derived from run width, not a second character), awaiting schema, sim and render work. The boulder is a prop on a rock tile, with intact and cracked standing states and a destruction animation that ends as flat rock; no row character is proposed for it, since the tile under it is plain rock. If the code side wants a map character, that is its own decision. The cracked threshold and the destruction trigger are code decisions.
-- **Ground texture cap**: rises from about 12 to about 13 MB (5.5). The chasm pieces are meshes (14, 1b.5), not an atlas, and add no texture memory beyond the three chasm maps.
+- **Ground texture cap**: rises from about 12 to about 13 MB (5.5). The chasm pieces are meshes (15, 1b.5), not an atlas, and add no texture memory beyond the three chasm maps.
 - **Prop size class**: chapter 00 1.2 has no `prop 1x1` row; proposed in 1c.3, to be added with #424.
 - **Wyrm presence**: a devoured wyrm is not an entity (data-model), so submerged and resurface visuals are effects tied to events, and a wyrm in hidden fog is never drawn.
 - **README is "proposed"**: the GLB axes, scale and budgets are proposals pending `src/render/models.ts`.
