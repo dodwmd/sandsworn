@@ -4,6 +4,7 @@ import { escape, mouse, pressButton, SLAB_LABEL } from "./slabs.ts";
 import { keepingProblems } from "./battleEnded.ts";
 import {
   MAX_FAST_ATTEMPTS,
+  availableGlint,
   MAX_SMOOTH_ATTEMPTS,
   MOVE_SETTLE_MS,
   ONE_FAST_MOVE,
@@ -38,7 +39,8 @@ async function collectStrokeProblems(page: Cdp, problems: string[]): Promise<voi
     problems.push(`no cost readout while painting (saw ${String(stroke.readout)})`);
   }
   if (!(await paintOneStroke(page, ONE_FAST_MOVE, MAX_FAST_ATTEMPTS))) {
-    problems.push("press and one fast move did not lay several tiles");
+    const glint = String(await availableGlint(page));
+    problems.push(`press and one fast move did not lay several tiles (Available ${glint} glint)`);
   }
   if ((await hoverReason(page)) === undefined) {
     problems.push("hovering an unbuildable slab tile showed no reason beside the cursor");

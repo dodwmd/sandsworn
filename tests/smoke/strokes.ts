@@ -25,6 +25,10 @@ const STABLE_READS = 4;
 const MAX_ARRIVAL_READS = 30;
 export const MAX_SMOOTH_ATTEMPTS = 14;
 export const MAX_FAST_ATTEMPTS = 8;
+const SLAB_GLINT = 20;
+const GLINT_POLLS = 40;
+const GLINT_POLL_MS = 250;
+const READ_AVAILABLE = `document.querySelector("#ui .ui-hud-available")?.textContent ?? null`;
 export const DOWN: Point = { x: 0, y: 1 };
 const DIRECTIONS: readonly Point[] = [DOWN, { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: -1 }];
 const READ_LABEL = `(() => {
@@ -41,6 +45,20 @@ const READ_LABEL_SPOT = `(() => {
 
 export async function readLabel(page: Cdp): Promise<string | null> {
   return ((await evaluate(page, READ_LABEL)) as string | null | undefined) ?? null;
+}
+
+export async function availableGlint(page: Cdp): Promise<number | undefined> {
+  const text = await evaluate(page, READ_AVAILABLE);
+  const match = typeof text === "string" ? /^Available (\d+)$/.exec(text) : null;
+  return match ? Number(match[1]) : undefined;
+}
+
+async function awaitGlint(page: Cdp, needed: number): Promise<void> {
+  for (let poll = 0; poll < GLINT_POLLS; poll++) {
+    const available = await availableGlint(page);
+    if (available === undefined || available >= needed) return;
+    await sleep(GLINT_POLL_MS);
+  }
 }
 
 async function sentSlabs(page: Cdp): Promise<number> {
@@ -105,6 +123,7 @@ export async function paintOneStroke(
 ): Promise<Stroke | undefined> {
   for (const { from, direction } of attemptsInOrder(limit)) {
     await requireBattle(page);
+    await awaitGlint(page, shape.minTiles * SLAB_GLINT);
     const stroke = await dragPath(page, from, pathAlong(from, direction, shape));
     if (stroke.tiles >= shape.minTiles) return stroke;
   }
