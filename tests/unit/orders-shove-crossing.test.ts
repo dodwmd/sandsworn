@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { fromInt } from "../../src/sim/fixed";
+import { Stepping } from "../../src/sim/orderState";
 import type { Sim } from "../../src/sim/tick";
 import { assertNoSharedTiles, order, tile } from "./support/orderFixture";
 import {
   FAST_DEF,
   SLOW_DEF,
+  SLOW_SPEED,
   mixedSpeedSim,
   seededRandom,
   sharedTile,
@@ -73,17 +76,40 @@ describe("a shove crossing never leaves two units on one tile", () => {
   });
 });
 
+function pocketCorridor(): Sim {
+  const sim = mixedSpeedSim(SIZE);
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      if (y === ROW || (x === 2 && y === ROW + 1)) continue;
+      order(sim, { type: "holdPosition", unitIds: [spawnUnit(sim, SLOW_DEF, x, y)] });
+    }
+  }
+  return sim;
+}
+
+function isAboutToArrive(sim: Sim, id: number): boolean {
+  const { stepping, x } = sim.world.store;
+  return stepping[id] === Stepping.Moving && x[id] <= fromInt(1) + SLOW_SPEED;
+}
+
 describe("a crossing with a fast mover", () => {
-  it("does not enter the tile the slower shoved friend is still walking into", () => {
-    const sim = corridor();
+  it("does not let a third unit walk onto the mover's tile when the slower friend arrives behind it", () => {
+    const sim = pocketCorridor();
     const mover = spawnUnit(sim, FAST_DEF, 1, ROW);
     const friend = spawnUnit(sim, SLOW_DEF, 2, ROW);
-    const queued = spawnUnit(sim, SLOW_DEF, 0, ROW);
-    order(sim, { type: "move", unitIds: [mover, queued], x: 8, y: ROW });
+    const guard = spawnUnit(sim, SLOW_DEF, 3, ROW);
+    const third = spawnUnit(sim, SLOW_DEF, 2, ROW + 1);
+    order(sim, { type: "move", unitIds: [mover], x: 8, y: ROW });
+    sim.step();
+    order(sim, { type: "holdPosition", unitIds: [guard] });
+    let stacked = 0;
     for (let tick = 0; tick < TICKS; tick++) {
+      if (isAboutToArrive(sim, friend))
+        order(sim, { type: "move", unitIds: [third], x: 2, y: ROW });
       sim.step();
-      assertNoSharedTiles(sim, [mover, friend, queued]);
+      if (sharedTile(sim, [mover, friend, guard, third])) stacked++;
     }
+    expect(stacked).toBe(0);
   });
 
   it("lets a friend finish the crossing before an order it gets mid-step takes over", () => {

@@ -26,9 +26,9 @@ export class PathStore {
     return this.throughFriends.get(id)?.has(tile.y * this.width + tile.x) ?? false;
   }
 
-  /** Planned-through-friend tiles of a path, ascending, for the world hash. */
+  /** Planned-through-friend tiles of a path in route order, for the world hash. */
   friendTilesOf(id: number): number[] {
-    return [...(this.throughFriends.get(id) ?? [])].sort((a, b) => a - b);
+    return [...(this.throughFriends.get(id) ?? [])];
   }
 
   has(id: number): boolean {

@@ -19,6 +19,7 @@ const UNIT_KIND = 1;
 const UNIT_HP = 10;
 
 export const SLOW_DEF = lookup.unit("infantry")?.index ?? -1;
+export const SLOW_SPEED = SPEEDS[lookup.unit("infantry")?.index ?? -1];
 export const FAST_DEF = lookup.unit("scout-buggy")?.index ?? -1;
 
 const players: Player[] = [

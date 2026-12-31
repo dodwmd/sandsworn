@@ -117,8 +117,8 @@ describe("Occupancy", () => {
     const id = spawnAt(world, fromInt(0), fromInt(0));
     const other = spawnAt(world, fromInt(5), fromInt(5));
     const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
-    occupancy.claim(id, -1, 0);
-    occupancy.claim(id, 6, 0);
+    occupancy.enter(id, -1, 0);
+    occupancy.enter(id, 6, 0);
     occupancy.leave(0, 6);
     occupancy.enter(id, 0, 6);
     expect(occupancy.isFreeFor(id, 0, 0)).toBe(true);

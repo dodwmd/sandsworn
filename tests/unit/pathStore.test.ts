@@ -68,4 +68,8 @@ describe("PathStore", () => {
     store.clear(1);
     expect(store.isPlannedThroughFriend(1, steps[1])).toBe(false);
   });
+
+  it("has no friend tiles for an entity that never had a path", () => {
+    expect(new PathStore(4, 10).friendTilesOf(3)).toEqual([]);
+  });
 });

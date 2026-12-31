@@ -39,22 +39,19 @@ export class Occupancy {
     return occupancy;
   }
 
-  claim(id: number, x: number, y: number): void {
-    if (this.grid.inBounds(x, y)) this.owners[this.grid.idx(x, y)] = id;
-  }
-
-  /** A unit's step now covers this tile, besides owning it. */
+  /** Every body (structure tile, standing unit, step origin, step target) holds a tile through here. */
   enter(id: number, x: number, y: number): void {
     if (!this.grid.inBounds(x, y)) return;
-    this.claim(id, x, y);
-    this.covers[this.grid.idx(x, y)]++;
+    const index = this.grid.idx(x, y);
+    this.owners[index] = id;
+    this.covers[index]++;
   }
 
-  /** A tile is freed only when no live body's step still covers it. */
+  /** A tile is freed only when no body holds it any more, a structure never lets go. */
   leave(x: number, y: number): void {
     if (!this.grid.inBounds(x, y)) return;
     const index = this.grid.idx(x, y);
-    if (this.covers[index] > 0) this.covers[index]--;
+    this.covers[index]--;
     if (this.covers[index] === 0) this.owners[index] = FREE;
   }
 
@@ -108,7 +105,7 @@ export class Occupancy {
 
   private isWalking(id: number): boolean {
     const { store } = this.world;
-    return store.kind[id] !== EntityKind.structure && store.stepping[id] !== Stepping.Idle;
+    return store.stepping[id] !== Stepping.Idle;
   }
 
   private enterTile(id: number, tile: { x: number; y: number }): void {
@@ -122,6 +119,6 @@ export class Occupancy {
   }
 
   private claimFootprint(id: number): void {
-    for (const { x, y } of tilesOfEntity(this.world, this.footprints, id)) this.claim(id, x, y);
+    for (const { x, y } of tilesOfEntity(this.world, this.footprints, id)) this.enter(id, x, y);
   }
 }
