@@ -1,0 +1,29 @@
+.ui-mouse-tip {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 16rem;
+  padding: 0.25rem 0.625rem;
+  color: #f2e6cf;
+  background: rgb(43 33 22 / 95%);
+  border: 1px solid #e0b45c;
+  border-radius: 0.25rem;
+  font-family: system-ui, sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.ui-mouse-tip[hidden] {
+  display: none;
+}
+
+.ui-mouse-tip-line {
+  margin: 0;
+}
+
+.ui-mouse-tip-line:first-child {
+  color: #e0b45c;
+  font-weight: 600;
+}

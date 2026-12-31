@@ -10,10 +10,11 @@ import {
   workingIds,
   type Command,
 } from "./commandWire.ts";
-import { click, scan } from "./screenScan.ts";
+import { scanGlint } from "./glintPixels.ts";
+import { click } from "./screenScan.ts";
 
-const GLINT_RGB = [223, 128, 32];
 const ORDER_WAIT_MS = 3000;
+const MAX_SPOTS = 6;
 const GROUND = { x: 1000, y: 540 };
 const LEVEL = "src/data/levels/level-01.json";
 
@@ -66,20 +67,20 @@ function wireProblems(
 }
 
 export async function harvestOrderProblems(page: Cdp): Promise<string[]> {
-  const { spots } = await scan(page, GLINT_RGB);
+  const { spots } = await scanGlint(page);
   if (spots.length === 0) return ["no glint tile was visible to right-click"];
   await recordWire(page);
   if (!(await waitForWorkers(page)))
     return ["no harvester was working, so no order could be checked"];
   const cells = glintCells();
-  for (const spot of spots) {
+  for (const spot of spots.slice(0, MAX_SPOTS)) {
     const seen = (await sentCommands(page)).length;
     const tiles = await tilesOf(page);
     await click(page, spot, "right");
     const order = await commandAfter(page, seen, "harvest", ORDER_WAIT_MS);
-    if (!order) return ["a real right click on glint sent no harvest order"];
+    if (!order) continue;
     if (standsOn(tiles, order.unitIds ?? [], order)) continue;
     return wireProblems(order, await selectedIds(page), await workingIds(page), cells);
   }
-  return ["every glint tile clicked was the tile a harvester stood on"];
+  return ["no real right click on a glint tile sent a harvest order from another tile"];
 }

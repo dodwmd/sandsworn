@@ -25,6 +25,7 @@ export function idleControls(): ControlsHooks {
     placement: new PlacementMode(0),
     ...selectionPorts(),
     isRefinery: () => false,
+    tip: { structureDefOf: () => undefined, factionOf: () => undefined },
     defs: createDefLookup(loadGameData(rawGameContent)),
     slabCost: 20,
     producesUnits: () => false,

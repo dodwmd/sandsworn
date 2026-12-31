@@ -17,6 +17,7 @@ const RECORD = `(() => {
   window.__wired = true;
   window.__worked = {};
   window.__tiles = {};
+  window.__glint = {};
   window.__states = {};
   window.__owners = {};
   const worker = (window.__simWorkers ?? [])[0];
@@ -24,6 +25,7 @@ const RECORD = `(() => {
   worker.addEventListener("message", (event) => {
     const data = event.data;
     if (!data || data.type !== "snapshot") return;
+    for (let i = 0; i < data.glint.length; i += 2) window.__glint[data.glint[i]] = data.glint[i + 1];
     data.entities.id.forEach((id, row) => {
       if (data.entities.state[row] !== 0) window.__worked[id] = true;
       window.__states[id] = data.entities.state[row];
@@ -92,3 +94,7 @@ const byNumber = (a: number, b: number): number => a - b;
 
 export const sameIds = (a: readonly number[], b: readonly number[]): boolean =>
   [...a].sort(byNumber).join() === [...b].sort(byNumber).join();
+
+export async function glintPairs(page: Cdp): Promise<Record<string, number | undefined>> {
+  return ((await evaluate(page, `window.__glint`)) ?? {}) as Record<string, number>;
+}

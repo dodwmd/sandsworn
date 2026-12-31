@@ -37,6 +37,7 @@ function startView(onFrameError: () => void): { harness: EngineHarness; deliver:
   };
   startBattleView(harness.engine, document.createElement("canvas"), terrain, {
     onFrameError,
+    glintFull: new Int32Array(0),
     focus: { x: 0, y: 0 },
     snapshots,
     shapeOf: createShapeResolver(data),

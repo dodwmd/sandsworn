@@ -1,4 +1,5 @@
 import type { SnapshotMessage } from "../game/protocol";
+import { GlintMemory } from "./glintMemory";
 import { buildHud } from "./hudRecord";
 import { eventsForPlayer, type PlayerEvent } from "../sim/eventRelevance";
 import { ONE } from "../sim/fixed";
@@ -60,6 +61,7 @@ export function buildSnapshot(
   sim: Sim,
   events: readonly SimEvent[],
   player: number,
+  glintMemory = new GlintMemory(),
 ): OutgoingSnapshot {
   const snap = sim.snapshot();
   const { store } = sim.world;
@@ -81,7 +83,8 @@ export function buildSnapshot(
     cargo: gatherOwn(new Int32Array(count), store.cargo, rows, isOwn),
   };
   const vis = view?.vis ?? new Uint8Array(0);
-  const columns = [...Object.values(entities), vis];
+  const glint = glintMemory.changes(sim.world.grid, vis);
+  const columns = [...Object.values(entities), vis, glint];
   return {
     message: {
       type: "snapshot",
@@ -89,6 +92,7 @@ export function buildSnapshot(
       entities,
       events: eventsFor(events, view, visibleIds, player),
       vis,
+      glint,
       hud: buildHud(sim.world, player),
     },
     transfer: columns.map((column) => column.buffer),
