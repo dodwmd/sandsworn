@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
@@ -65,15 +65,21 @@ function runUntilFirstDelivery(seed: number): FirstRelease {
 }
 
 describe("level-01 first release with its wyrms on", () => {
-  it.each(SEEDS)("seed %i: the starting harvesters deliver and supplies rise", (seed) => {
-    const release = runUntilFirstDelivery(seed);
-    expect(release.suppliesGain).toBeGreaterThan(0);
-  });
+  describe.each(SEEDS)("seed %i", (seed) => {
+    let release: FirstRelease;
 
-  it.each(SEEDS)("seed %i: no harvester is eaten before its first delivery", (seed) => {
-    const release = runUntilFirstDelivery(seed);
-    expect(release.devouredBefore).toBe(0);
-    expect(release.harvestersAtDelivery).toBe(2);
+    beforeAll(() => {
+      release = runUntilFirstDelivery(seed);
+    });
+
+    it("the starting harvesters deliver and supplies rise", () => {
+      expect(release.suppliesGain).toBeGreaterThan(0);
+    });
+
+    it("no harvester is eaten before its first delivery", () => {
+      expect(release.devouredBefore).toBe(0);
+      expect(release.harvestersAtDelivery).toBe(2);
+    });
   });
 
   it("starts the player with a refinery and enough power for it", () => {
