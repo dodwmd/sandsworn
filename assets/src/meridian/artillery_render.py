@@ -1,7 +1,7 @@
 """Cycles preview renders of the artillery (CPU, denoised, warm low sun, sand ground, seat tint via TEAM mask).
 
 blender -b --factory-startup --python artillery_render.py -- <outdir> [samples] [only=name,name]
-Outputs: hero_3q, contact_sheet, rts*, rts_far*, wear_sheet, glint_stages, hp_reference in <outdir>.
+Outputs in <outdir>: hero_3q, contact_sheet, rts*, rts_far*, wear_sheet, anim_sheet (stowed, deploy, aim, fire), hero_fire_*, hp_reference. only=team prints TEAM_SHARE.
 The seat tint exists only in this preview material; the exported GLB keeps the neutral grey TEAM zone.
 """
 
