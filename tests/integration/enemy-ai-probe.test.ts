@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MOST_PROBES, playRestraint, retriesOnlyRightAfterALaunch } from "./support/restraintGame";
+import { MOST_PROBES, retriesOnlyRightAfterALaunch } from "./support/probeLaunches";
+import { playRestraint } from "./support/restraintGame";
 
 const SEEDS = [1, 2, 3];
 const PROBE_RUN_TICKS = 5200;

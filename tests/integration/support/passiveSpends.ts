@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import levelData from "../../../src/data/levels/level-01.json";
 import { STRUCTURE_QUEUE } from "../../../src/sim/production-state";
-import { MOST_PROBES, playRestraint, retriesOnlyRightAfterALaunch } from "./restraintGame";
+import { MOST_PROBES, retriesOnlyRightAfterALaunch } from "./probeLaunches";
+import { playRestraint } from "./restraintGame";
 
 const SEEDS = [1, 2, 3];
 const { fallbackTick: FALLBACK, probe } = levelData.enemy.restraint;
