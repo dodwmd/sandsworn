@@ -21,8 +21,9 @@ cat >leaves-child.sh <<'LEAVE'
 pidfile="child-$$.pid"
 setsid bash -c 'echo $$ >"$1"; exec sleep 300' _ "$pidfile" </dev/null >/dev/null 2>&1 &
 until [[ -s "$pidfile" ]]; do sleep 0.05; done
-cat "$pidfile"
+child="$(<"$pidfile")"
 rm "$pidfile"
+echo "$child"
 [[ "${1:-}" == exit ]] || sleep 300
 LEAVE
 chmod +x ./*.sh
