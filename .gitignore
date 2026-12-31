@@ -12,3 +12,4 @@ assets/renders/**/*
 !assets/renders/meridian/harvester/wear_sheet.png
 !assets/renders/meridian/harvester/rts.png
 !assets/renders/meridian/harvester/glint_stages.png
+!assets/renders/meridian/scout-buggy/*.png
