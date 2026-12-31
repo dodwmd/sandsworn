@@ -4,7 +4,7 @@ import { pressKey } from "./keys.ts";
 import { evaluate, sleep } from "./page.ts";
 
 const KEY_C = 67;
-const SLAB_LABEL = "Concrete Slab";
+export const SLAB_LABEL = "Concrete Slab";
 const PLANT_LABEL = "Power Plant";
 const SETTLE_MS = 300;
 const POLL_MS = 250;
@@ -15,7 +15,7 @@ const SPIRAL_REACH = 5;
 const SPIRAL_STEP = 7;
 const BLOCK_SIDE = 2;
 
-interface Point {
+export interface Point {
   x: number;
   y: number;
 }
@@ -56,7 +56,12 @@ interface Button extends Point {
   text: string;
 }
 
-const mouse = async (page: Cdp, type: string, at: Point, extra: object = {}): Promise<void> => {
+export const mouse = async (
+  page: Cdp,
+  type: string,
+  at: Point,
+  extra: object = {},
+): Promise<void> => {
   await page.send("Input.dispatchMouseEvent", { type, ...at, ...extra });
 };
 
@@ -71,7 +76,7 @@ async function readButton(page: Cdp, label: string): Promise<Button | undefined>
   return found === null || found === undefined ? undefined : (found as Button);
 }
 
-async function pressButton(page: Cdp, label: string): Promise<boolean> {
+export async function pressButton(page: Cdp, label: string): Promise<boolean> {
   const button = await readButton(page, label);
   if (!button || button.disabled) return false;
   await leftClick(page, button);
@@ -150,7 +155,7 @@ async function waitForReady(page: Cdp): Promise<boolean> {
   return false;
 }
 
-async function escape(page: Cdp): Promise<void> {
+export async function escape(page: Cdp): Promise<void> {
   const key = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
   await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
   await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });

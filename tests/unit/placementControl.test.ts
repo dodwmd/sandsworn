@@ -1,36 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
-import type { LevelTerrain } from "../../src/game/levelTerrain";
 import type { OccupancyView } from "../../src/game/placementArea";
 import { createPlacementControl, type PlacementControl } from "../../src/game/placementControl";
-import { createShapeResolver } from "../../src/game/shapeResolver";
 import { createUnitDefLookup } from "../../src/game/unitDefLookup";
 import type { GhostCell } from "../../src/render/ghost";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { PlacementMode } from "../../src/ui/placement";
-import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
+import { levelWithSlab, over, PIXELS_PER_CELL } from "./support/placementRig";
+import { EMPTY_HUD, snapshotOfRows, type Row } from "./support/snapshotFixtures";
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
-const SIZE = 10;
-const PIXELS_PER_CELL = 10;
 const POWER = defs.structure("power")?.index ?? -1;
-
-function levelWithSlab(): LevelTerrain {
-  const slab = new Uint8Array(SIZE * SIZE);
-  for (let y = 2; y < 6; y++) for (let x = 2; x < 6; x++) slab[y * SIZE + x] = 1;
-  const terrain = new Uint8Array(SIZE * SIZE).fill(1);
-  return { width: SIZE, height: SIZE, terrain, slab };
-}
 
 let tick = 1;
 let rows: Row[] = [];
 let scroll = 0;
+let supplies = 1000;
+const SLAB_COST = 20;
 
 const view = (): OccupancyView => ({
-  snapshot: snapshotOfRows(tick, rows),
-  shapeOf: createShapeResolver(data),
+  snapshot: { ...snapshotOfRows(tick, rows), hud: { ...EMPTY_HUD, supplies } },
+  defs,
   unitDefOf: createUnitDefLookup(data),
 });
 
@@ -44,27 +36,28 @@ let control: PlacementControl;
 const show = vi.fn<(cells: readonly GhostCell[]) => void>();
 const hide = vi.fn();
 const submit = vi.fn();
+const showLabel = vi.fn<(text: string, point: { sx: number; sy: number }) => void>();
+const hideLabel = vi.fn();
 
 beforeEach(() => {
   vi.resetAllMocks();
   tick = 1;
   rows = [];
   scroll = 0;
+  supplies = 1000;
   mode = new PlacementMode(0);
   control = createPlacementControl({
     mode,
     level: levelWithSlab(),
+    slabCost: SLAB_COST,
     ghost: { show, hide },
+    label: { show: showLabel, hide: hideLabel },
     view,
     cellAt,
     submit,
   });
 });
 
-const over = (x: number, y: number): { sx: number; sy: number } => ({
-  sx: x * PIXELS_PER_CELL + 1,
-  sy: y * PIXELS_PER_CELL + 1,
-});
 const hoverCell = (x: number, y: number): void => {
   control.hover(over(x, y));
 };
@@ -99,10 +92,37 @@ describe("placement control", () => {
     expect(lastShown().map((c) => c.valid)).toEqual([true, false, false, false]);
   });
 
+  it("says why next to the cursor when the footprint is refused", () => {
+    startPlacing();
+    hoverCell(5, 5);
+    control.step();
+    expect(showLabel).toHaveBeenLastCalledWith("Needs concrete", over(5, 5));
+  });
+
+  it("shows no reason over a valid footprint", () => {
+    startPlacing();
+    hoverCell(3, 3);
+    control.step();
+    expect(showLabel).not.toHaveBeenCalled();
+    expect(hideLabel).toHaveBeenCalled();
+  });
+
+  it("hides the reason when the cursor leaves the map", () => {
+    startPlacing();
+    hoverCell(5, 5);
+    control.step();
+    control.hover({ sx: -5, sy: 4 });
+    control.step();
+    expect(hideLabel).toHaveBeenCalled();
+    expect(hideLabel.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+      showLabel.mock.invocationCallOrder.at(-1) ?? 0,
+    );
+  });
+
   it("places at the cell that was clicked, not at the last hovered one", () => {
     startPlacing();
     hoverCell(3, 3);
-    control.confirm(over(4, 2));
+    control.confirm(over(4, 2), true);
     expect(submit).toHaveBeenCalledExactlyOnceWith([
       { type: "placeStructure", player: 0, structureId: "power", x: 4, y: 2 },
     ]);
@@ -111,21 +131,29 @@ describe("placement control", () => {
 
   it("places without any earlier hover", () => {
     startPlacing();
-    control.confirm(over(3, 3));
+    control.confirm(over(3, 3), true);
     expect(submit).toHaveBeenCalledOnce();
   });
 
   it("sends nothing and stays placing when the click is off the map", () => {
     startPlacing();
     hoverCell(3, 3);
-    control.confirm({ sx: -5, sy: 4 });
+    control.confirm({ sx: -5, sy: 4 }, true);
+    expect(submit).not.toHaveBeenCalled();
+    expect(control.active()).toBe(true);
+  });
+
+  it("sends nothing and stays placing when the click lands under the HUD", () => {
+    startPlacing();
+    hoverCell(3, 3);
+    control.confirm(over(3, 3), false);
     expect(submit).not.toHaveBeenCalled();
     expect(control.active()).toBe(true);
   });
 
   it("sends nothing and stays placing when the clicked ghost is invalid", () => {
     startPlacing();
-    control.confirm(over(5, 5));
+    control.confirm(over(5, 5), true);
     expect(submit).not.toHaveBeenCalled();
     expect(control.active()).toBe(true);
   });
@@ -188,14 +216,16 @@ describe("placement control", () => {
     const blind = createPlacementControl({
       mode,
       level: levelWithSlab(),
+      slabCost: SLAB_COST,
       ghost: { show, hide },
+      label: { show: showLabel, hide: hideLabel },
       view: () => undefined,
       cellAt,
       submit,
     });
     startPlacing();
     blind.hover(over(3, 3));
-    blind.confirm(over(3, 3));
+    blind.confirm(over(3, 3), true);
     blind.step();
     expect(submit).not.toHaveBeenCalled();
   });
@@ -225,8 +255,8 @@ describe("placement control in slab mode", () => {
   });
 
   it("places the clicked slab and stays in slab mode for the next one", () => {
-    control.confirm(over(6, 3));
-    control.confirm(over(6, 4));
+    control.confirm(over(6, 3), true);
+    control.confirm(over(6, 4), true);
     expect(submit.mock.calls).toEqual([
       [[{ type: "placeSlab", player: 0, x: 6, y: 3 }]],
       [[{ type: "placeSlab", player: 0, x: 6, y: 4 }]],
@@ -235,7 +265,7 @@ describe("placement control in slab mode", () => {
   });
 
   it("sends nothing for a click on an invalid tile", () => {
-    control.confirm(over(8, 8));
+    control.confirm(over(8, 8), true);
     expect(submit).not.toHaveBeenCalled();
   });
 });
