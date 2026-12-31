@@ -45,7 +45,12 @@ Rules: `#5b8fd1` appears in no model colour (C6); it is UI only. No amber, ochre
 
 Overlay is luminance only in the TEAM zone; wear is vertex G (chapter 00). Chapter 01 scarring: structures Level 1 (maintained, 0.1 to 0.3), open-air vehicles Level 2 (0.35 to 0.6), infantry Level 1, lifter Level 1. TEAM zone stays 0.1 lower than the rest.
 
-Vertex wear G per state, as shipped (lifter targets 0.20 / 0.40 / 0.55 / 0.78 non-TEAM mean, chapter 01 2.4 levels): wear 100 Level 1 (0.1 to 0.3), wear 60 and wear 25 Level 2 (0.35 to 0.6), wreck Level 3 (0.65 to 0.9). TEAM faces are at least 0.10 lower than the non-TEAM mean in every state (lifter measured 0.12). Each model's check script asserts both.
+Vertex wear G per state, as shipped (mean of vertex G over the non-TEAM vertices of the committed GLBs, wear 100 / 60 / 25 / wreck):
+
+- Lifter, Level 1 base: 0.20 / 0.40 / 0.55 / 0.78 (wear 100 Level 1, wear 60 and 25 Level 2, wreck Level 3).
+- Ground vehicles, Level 2 base (medium tank, Bulwark, artillery, scout buggy, harvester): about 0.38 / 0.60 / 0.80 / 0.93. Per model: medium tank 0.380 / 0.595 / 0.790 / 0.918, Bulwark 0.390 / 0.612 / 0.808 / 0.930, artillery 0.374 / 0.594 / 0.789 / 0.921, scout buggy 0.383 / 0.605 / 0.805 / 0.934, harvester 0.368 / 0.586 / 0.783 / 0.923. Wear 100 is Level 2 (0.35 to 0.6), wear 25 reaches Level 3 and the wreck is above 0.9.
+
+TEAM faces are at least 0.10 lower than the non-TEAM mean in every state. Measured gap: lifter 0.12, medium tank 0.12 to 0.14, Bulwark 0.13 to 0.15, artillery 0.12, harvester 0.11 to 0.14, scout buggy 0.09 at wear 100 and 60 (under the rule; follow-up #412). Only `lifter_check.py` (through `lifter_wear.py`) asserts the wear bands and the gap; the other models have no check for them yet (one generic check: #390).
 
 | State   | Look                                                                                                                                                                                                                                                                                                                                  |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

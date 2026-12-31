@@ -2,23 +2,35 @@
 
 All Meridian vehicles below are GLBs under `public/models/meridian/units/`: `<id>.glb` (wear 100), `<id>-wear60.glb`, `<id>-wear25.glb`, `<id>-wreck.glb`. Every GLB has one material, three 512 px maps and `COLOR_0` (R TEAM, G wear). Tris are low poly per state (wear 100 / 60 / 25 / wreck, cap 1,500).
 
-| Id                    | Faction  | Status                       | PR   | GLB id                  | Tris (100 / 60 / 25 / wreck)  | Notes                                                                                                                                                                   |
-| --------------------- | -------- | ---------------------------- | ---- | ----------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| harvester             | Meridian | ACCEPTED (owner, 2026-12-30) | n/a  | `harvester`             | 1,386 / 1,376 / 1,292 / 1,106 | Realism pass, 3 hopper fills. Open: TEAM share probably below 8-12% (measure on pixels), cool blue cast in greys, soft 512 px bake.                                     |
-| medium-tank           | Meridian | merged                       | #382 | `medium-tank`           | 1,366 / 1,324 / 1,118 / 930   | TEAM 7.5 to 11.4% at wear 100. Cleanup and TEAM headroom: #391.                                                                                                         |
-| meridian-bulwark-tank | Meridian | merged                       | #385 | `meridian-bulwark-tank` | 1,330 / 1,320 / 1,230 / 1,064 | TEAM on the turret only (owner decision), 12.2 to 12.5% by pixels (3.5 to 4.1% by area). Wreck turret lift and check naming: #406.                                      |
-| lifter                | Meridian | merged                       | #384 | `lifter`                | 1,398 / 1,378 / 1,296 / 986   | z 0 at the leg pad soles, 512 px. TEAM 12.6% rear, 11.0% mean at wear 100. Check should call `dead_entries()`: #407.                                                    |
-| artillery             | Meridian | merged                       | #392 | `artillery`             | 1,292 / 1,292 / 1,250 / 1,132 | Stowed pose, firing by node transforms. TEAM mean 8.9 to 9.0% in every state. Anchor parenting and wreck barrel tip: #408.                                              |
-| scout-buggy           | Meridian | merged                       | #393 | `scout-buggy`           | 1,080 / 1,054 / 934 / 824     | 3 TEAM islands. TEAM mean 14.5% at wear 100 (above the 10-14% band, accepted by the owner under the pixel metric), rear 8.5%. Contact faces and barrel-axis gate: #409. |
+| Id                    | Faction  | Status                       | PR   | GLB id                  | Tris (100 / 60 / 25 / wreck)  | Notes                                                                                                                                                                                                                                                      |
+| --------------------- | -------- | ---------------------------- | ---- | ----------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| harvester             | Meridian | ACCEPTED (owner, 2026-12-30) | #359 | `harvester`             | 1,386 / 1,376 / 1,292 / 1,106 | Realism pass, 3 hopper fills. Open: TEAM share probably below 8-12% (measure on pixels), cool blue cast in greys, soft 512 px bake.                                                                                                                        |
+| medium-tank           | Meridian | merged                       | #382 | `medium-tank`           | 1,366 / 1,324 / 1,118 / 930   | TEAM at wear 100, 22 tiles (2.3 metric): rear view 11.3%, mean of the six measured azimuths 9.1%, lowest 8.1%; 8-azimuth mean not measured (7.5% is the 48-tile figure). Open owner decision and cleanup: #391.                                            |
+| meridian-bulwark-tank | Meridian | merged                       | #385 | `meridian-bulwark-tank` | 1,330 / 1,320 / 1,230 / 1,064 | TEAM on the turret only. Owner decision on #385: "pixel share from the RTS camera is about 13-15%, inside the target". 12.2 to 12.5% by pixels, above the 8-12% heavy band, accepted there; 3.5 to 4.1% by area. Wreck turret lift and check naming: #406. |
+| lifter                | Meridian | merged                       | #384 | `lifter`                | 1,398 / 1,378 / 1,296 / 986   | z 0 at the leg pad soles, 512 px. TEAM 12.6% rear, 11.0% mean at wear 100. Check should call `dead_entries()`: #407.                                                                                                                                       |
+| artillery             | Meridian | merged                       | #392 | `artillery`             | 1,292 / 1,292 / 1,250 / 1,132 | Stowed pose, firing by node transforms. TEAM mean 8.9 to 9.0% in every state. Anchor parenting and wreck barrel tip: #408.                                                                                                                                 |
+| scout-buggy           | Meridian | merged                       | #393 | `scout-buggy`           | 1,080 / 1,054 / 934 / 824     | 3 TEAM islands. TEAM mean 14.5% at wear 100 and 15.5% at wear 60 (above the 10-14% band), rear view 8.5% and 9.1% (below it): open, owner decision pending. Wear gap 0.09, under the 0.10 rule: #412. Contact faces and barrel-axis gate: #409.            |
 
-Heavy vehicles and the lifter: node counts are in the PR bodies. State counts are four for every id (wear 100, 60, 25, wreck).
+State counts are four for every id (wear 100, 60, 25, wreck). Node counts are in the PR bodies.
+
+## Owner decisions
+
+Decided: TEAM share is the pixel share at the RTS camera (#388); the area-share finding on #393 was resolved by the owner; the Bulwark zone stays on the turret only (#385).
+
+Open, owner decision pending:
+
+- Scout buggy: wear 100 mean 14.5% and wear 60 mean 15.5% above the 10-14% band, rear view 8.5% and 9.1% below it.
+- Medium tank: 7.5% at 48 tiles and the six-azimuth figures above (#391).
+- Light vehicle texture size 512 px (P).
+- Flier altitude is the pad-sole height with no offset (P).
 
 ## Open backlog
 
 - Render: GLB loader with procedural fallback (#372), TEAM-mask and wear shader (#373).
 - Seats: four seat colours (#374).
 - Tooling: assets lint and pyflakes in `make quality` (#375), GLB size reduction (#376), parameterised paint and bake modules (#387), one generic GLB check (#390).
-- Art follow-ups: #391 (medium tank), #406 (Bulwark), #407 (lifter), #408 (artillery), #409 (scout buggy).
+- Art follow-ups: #391 (medium tank), #406 (Bulwark), #407 (lifter), #408 (artillery), #409 (scout buggy), #411 (node hierarchy retrofit), #412 (TEAM rule conformance).
+- Assets: Blender 5.2 cannot import the harvester GLB (#389).
 
 ## Next batches
 

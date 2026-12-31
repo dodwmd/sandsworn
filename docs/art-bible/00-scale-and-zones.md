@@ -28,20 +28,20 @@ Status: proposed. Values marked (P) are proposals; the rest are read from the co
 
 Bounding box is L (forward) x W x H in tiles, the class envelope; section 1.3 gives each id its exact target.
 
-| Class                       | Envelope L x W x H (tiles)                | Real-world height anchor                            | m per tile | Tris (target / hard max) | Texture | Materials | Pivot                                                                                                                           | Min readable feature         |
-| --------------------------- | ----------------------------------------- | --------------------------------------------------- | ---------- | ------------------------ | ------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| infantry                    | 0.45-0.60 x 0.35-0.45 x 0.85-0.95         | 1.8 m standing figure = 0.9 tile                    | 2.0        | 600 / 1,000              | 128 px  | 1         | between feet, z 0; limbs as separate loose parts for the baked walk (arms pivot at shoulder, legs at hip)                       | 0.12 tile (3 px at far zoom) |
-| light vehicle               | 1.0-1.1 x 0.65-0.75 x 0.50-0.60           | roll-cage / cab top 2.0 m = 0.57 tile               | 3.5        | 1,000 / 1,500            | 512 px  | 1         | centre of wheelbase and track, wheels touch z 0                                                                                 | 0.15 tile                    |
-| heavy vehicle               | 1.6-1.9 x 0.9-1.1 x 0.65-0.90             | hull top 2.5 m = 0.5 tile; top of turret 3.2 m      | 5.0        | 1,300 / 1,500            | 512 px  | 1         | centre of hull footprint, tracks/wheels touch z 0                                                                               | 0.15 tile                    |
-| flier                       | 1.3-1.5 x 1.7-1.9 x 0.40-0.55             | cargo crane / helicopter body height 3 m = 0.5 tile | 6.0        | 1,300 / 1,500            | 512 px  | 1         | centre of mass in plan, z 0 = soles of the landing-leg pads in the landed pose; prow +Y (altitude is set by code, not baked in) | 0.15 tile                    |
-| wyrm                        | 3.0 x 1.2 x 0.9 (surfaced part only)      | arch of back 4.5 m = 0.9 tile                       | 5.0        | 1,300 / 1,500            | 256 px  | 1         | centre of surfaced arch, z 0 = sand level; the lower body is NOT modelled                                                       | 0.20 tile                    |
-| structure small (1x1)       | 1.0 x 1.0 x 0.9-1.5                       | storey 3 m = 0.5 tile                               | 6.0        | 1,000 / 1,500            | 256 px  | 1         | footprint centre, slab underside z 0                                                                                            | 0.10 tile                    |
-| structure medium (2x2, 3x2) | footprint x 0.6-1.4 (roof), stacks to 1.6 | storey 3 m = 0.5 tile                               | 6.0        | 3,000 / 3,500            | 512 px  | 1         | footprint centre, slab underside z 0                                                                                            | 0.10 tile                    |
-| structure large (3x3)       | 3.0 x 3.0 x 1.2-1.9                       | storey 3 m = 0.5 tile                               | 6.0        | 4,500 / 5,000            | 512 px  | 1         | footprint centre, slab underside z 0                                                                                            | 0.10 tile                    |
+| Class                       | Envelope L x W x H (tiles)                | Real-world height anchor                            | m per tile | Tris (target / hard max) | Texture    | Materials | Pivot                                                                                                                           | Min readable feature         |
+| --------------------------- | ----------------------------------------- | --------------------------------------------------- | ---------- | ------------------------ | ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| infantry                    | 0.45-0.60 x 0.35-0.45 x 0.85-0.95         | 1.8 m standing figure = 0.9 tile                    | 2.0        | 600 / 1,000              | 128 px     | 1         | between feet, z 0; limbs as separate loose parts for the baked walk (arms pivot at shoulder, legs at hip)                       | 0.12 tile (3 px at far zoom) |
+| light vehicle               | 1.0-1.1 x 0.65-0.75 x 0.50-0.60           | roll-cage / cab top 2.0 m = 0.57 tile               | 3.5        | 1,000 / 1,500            | 512 px (P) | 1         | centre of wheelbase and track, wheels touch z 0                                                                                 | 0.15 tile                    |
+| heavy vehicle               | 1.6-1.9 x 0.9-1.1 x 0.65-0.90             | hull top 2.5 m = 0.5 tile; top of turret 3.2 m      | 5.0        | 1,300 / 1,500            | 512 px     | 1         | centre of hull footprint, tracks/wheels touch z 0                                                                               | 0.15 tile                    |
+| flier                       | 1.3-1.5 x 1.7-1.9 x 0.40-0.55             | cargo crane / helicopter body height 3 m = 0.5 tile | 6.0        | 1,300 / 1,500            | 512 px     | 1         | centre of mass in plan, z 0 = soles of the landing-leg pads in the landed pose; prow +Y (altitude is set by code, not baked in) | 0.15 tile                    |
+| wyrm                        | 3.0 x 1.2 x 0.9 (surfaced part only)      | arch of back 4.5 m = 0.9 tile                       | 5.0        | 1,300 / 1,500            | 256 px     | 1         | centre of surfaced arch, z 0 = sand level; the lower body is NOT modelled                                                       | 0.20 tile                    |
+| structure small (1x1)       | 1.0 x 1.0 x 0.9-1.5                       | storey 3 m = 0.5 tile                               | 6.0        | 1,000 / 1,500            | 256 px     | 1         | footprint centre, slab underside z 0                                                                                            | 0.10 tile                    |
+| structure medium (2x2, 3x2) | footprint x 0.6-1.4 (roof), stacks to 1.6 | storey 3 m = 0.5 tile                               | 6.0        | 3,000 / 3,500            | 512 px     | 1         | footprint centre, slab underside z 0                                                                                            | 0.10 tile                    |
+| structure large (3x3)       | 3.0 x 3.0 x 1.2-1.9                       | storey 3 m = 0.5 tile                               | 6.0        | 4,500 / 5,000            | 512 px     | 1         | footprint centre, slab underside z 0                                                                                            | 0.10 tile                    |
 
-Texture column: shipped Meridian vehicles and fliers carry three 512 px maps (base, normal, ORM), so 512 px is the contract for light vehicle, heavy vehicle and flier; the loader can mip down. Infantry, wyrm and small structures keep the listed size until a model ships.
+Texture column: shipped Meridian vehicles and fliers carry three 512 px maps (base, normal, ORM), so 512 px is the contract for heavy vehicle and flier, and for light vehicle (P) until the owner confirms it (the scout buggy ships 512 px); the loader can mip down. Infantry, wyrm and small structures keep the listed size until a model ships.
 
-Flier base convention (shipped lifter): z 0 is the soles of the landing-leg pads, not the belly. The belly sits 0.16 to 0.20 tile above z 0, so code sets flight altitude as pad-sole height, not belly height. The prow faces Blender `+Y`.
+Flier base convention (shipped lifter): z 0 is the soles of the landing-leg pads, not the belly. The belly sits 0.16 to 0.20 tile above z 0, so code sets flight altitude as the height of the pad soles above the ground, with no pad-to-belly offset (judgement call, owner to confirm). The prow faces Blender `+Y`.
 
 Notes.
 
@@ -134,23 +134,23 @@ Measurement (decided by the owner, issues #388, PR #385 and PR #393): the zone s
 - Surface area (faces with normal z above -0.2, mask R = 1) may be reported as a sanity figure only. It never gates: the Bulwark tank zone is 3.5 to 4.1% by area and 12.2% by pixels at wear 100.
 - Reference tools: `assets/src/meridian/meridian_bulwark_tank_check.py --team <glb>` (raster of the committed GLB) and the `team_share` / `only=team` path of each model's render script.
 
-| Class            | Zone % of visible surface | Placement rule                                                                                                      |
-| ---------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| infantry         | 12-18%                    | on the upper body, both front and back: cloth mantle/cape, backpack cover, headwrap. Minimum patch 0.12 x 0.12 tile |
-| light vehicle    | 10-14%                    | hood and door/side panels on BOTH flanks plus roof panel; mirrored                                                  |
-| heavy vehicle    | 8-12%                     | turret/upper-structure sloped plates and both side skirts or armour boxes; never on the hull front only             |
-| flier            | 10-14%                    | top deck panel plus the outer rim of the lift ducts, both sides (shipped: a sloped lip ring on each lift housing)   |
-| wyrm             | 0%                        | no team zone (neutral hazard)                                                                                       |
-| structure small  | 10-14%                    | roof or upper band all four sides                                                                                   |
-| structure medium | 8-12%                     | a continuous band under the roof edge on all four sides, plus roof panel (or awning/sail)                           |
-| structure large  | 6-10%                     | roof band all four sides plus banner/gate panels (large mass, so a smaller share still reads)                       |
+| Class            | Zone % (pixel share, see above) | Placement rule                                                                                                                                 |
+| ---------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| infantry         | 12-18%                          | on the upper body, both front and back: cloth mantle/cape, backpack cover, headwrap. Minimum patch 0.12 x 0.12 tile                            |
+| light vehicle    | 10-14%                          | hood and door/side panels on BOTH flanks plus roof panel; mirrored (or the surviving part, see survival below)                                 |
+| heavy vehicle    | 8-12%                           | turret/upper-structure sloped plates, plus side skirts or armour boxes only if they survive (see survival below); never on the hull front only |
+| flier            | 10-14%                          | the outer rim of the lift ducts, both sides (shipped: a sloped lip ring on each lift housing, plus a small deck plate and stern plate)         |
+| wyrm             | 0%                              | no team zone (neutral hazard)                                                                                                                  |
+| structure small  | 10-14%                          | roof or upper band all four sides                                                                                                              |
+| structure medium | 8-12%                           | a continuous band under the roof edge on all four sides, plus roof panel (or awning/sail)                                                      |
+| structure large  | 6-10%                           | roof band all four sides plus banner/gate panels (large mass, so a smaller share still reads)                                                  |
 
 Hard rules for every zone:
 
-- ONE connected recolour area per model for the main zone (a mirrored pair of panels counts as one if they are symmetric), plus repeat patches so it survives any camera rotation. All patches use the same mask. The patches together are bounded by the island rule below and by the per-azimuth pixel share, not by a separate 2% area cap: a vehicle may carry a second island (a mirrored pair counts as one) where a single area would vanish from some azimuth, as the scout buggy (bonnet, roll-bar cap, door pair = 3 islands) and the artillery (shield top plus the cheek pair) do. Every island must still follow the thickness and size rules.
-- Placement follows survival: a vehicle zone may sit on the part that stays on the model through every wear state instead of the 2.7 spot when the listed part is destroyed first. The Bulwark tank zone is the turret body only (roof and both sloped flanks), because the skirts are lost first (owner decision, PR #385). The 2.7 row is then the shipped placement.
+- ONE connected recolour area per model for the main zone, plus repeat patches so it survives any camera rotation. All patches use the same mask. The patches together are bounded by the island rule (last bullet below), not by a separate 2% area cap. Every island must still follow the thickness and size rules. Gates are the rear view and the 8-azimuth mean above; there is no per-azimuth minimum.
+- Placement follows survival: a vehicle zone may sit on the part that stays on the model through every wear state instead of the 2.7 spot or the class row of the table above, when the listed part is destroyed first. The Bulwark tank zone is the turret body only (roof and both sloped flanks), because the skirts are lost first (owner decision, PR #385). The 2.7 row is then the shipped placement.
 - Camera is oblique (30 deg elevation, all rotations): put the zone on faces whose normal is at least 30 deg above horizontal AND on vertical faces on at least two opposite sides. Horizontal roofs alone are foreshortened to half; a zone only on the roof reads weakly.
-- Zone is a contiguous, simply shaped patch: no stripes thinner than 0.10 tile, no more than 3 islands (a mirrored pair is one island).
+- Zone is a contiguous, simply shaped patch: no stripes thinner than 0.10 tile. At most 3 islands in total: the main area plus at most two further islands, and a mirrored or symmetric set (a pair, or four on the corners) counts as one island. Shipped (connected TEAM components per GLB, wear 100): Bulwark 1; lifter 3 (four lip rings as one set, deck plate, stern plate); artillery 3 (shield roof, upper shield plate, cheek pair); scout buggy 3 (bonnet, roll-bar cap, door pair). Deviations: harvester 4 (cab roof, door pair, lid patch, rear plate) and medium tank 4 (turret wedge, stowage pair, two hatch quads), follow-up #412.
 - Zone must be visible within the model's silhouette outline at far zoom, at least 0.25 tile across on units (about 7 px) and 0.30 tile on structures.
 - Never put the zone on tracks, wheels, tyres, gun barrels, glass or the underside.
 - Zone neutral value: albedo luminance 0.60 (see 2.1). Unowned units and structures show grey.
@@ -192,39 +192,41 @@ Code note: each faction ships its own GLB per id under `public/models/<faction>/
 
 ### 2.7 Per-id zone placement (all ids)
 
-| id                       | Zone % | Where                                                                         |
-| ------------------------ | ------ | ----------------------------------------------------------------------------- |
-| infantry                 | 14     | shoulder mantle and backpack cover, front chest flap                          |
-| meridian-rampart-guard   | 12     | the face of the body shield (both sides: front slab and rear slab)            |
-| tessarine-gale-marksman  | 14     | headwrap and the long back cloak                                              |
-| scout-buggy              | 12     | bonnet, both door panels (one mirrored island), roll-bar cap; 3 islands       |
-| tessarine-ridge-skiff    | 14     | the sail panel (double sided) and both sponson sides                          |
-| medium-tank              | 10     | turret roof wedge plus two small boxes at the turret rear corners             |
-| meridian-bulwark-tank    | 9      | turret body only (roof and both sloped flanks); skirts go first               |
-| artillery                | 9      | shield roof and upper shield plate, plus the cradle cheek plates (both sides) |
-| harvester                | 10     | cab roof and both hopper side doors                                           |
-| lifter                   | 12     | sloped lip ring on each of the four lift housings                             |
-| sandwyrm                 | 0      | none; neutral, never recoloured                                               |
-| yard                     | 7      | roof band all sides, two gate banner panels                                   |
-| power                    | 10     | collar band under the roof and the top cap                                    |
-| refinery                 | 9      | roof band and the silo cap                                                    |
-| barracks                 | 10     | roof band all sides, door canopy                                              |
-| factory                  | 9      | roof band and the lifting-bay gate frame                                      |
-| emplacement              | 12     | upper cap and the gun shield                                                  |
-| meridian-slab-works      | 8      | roof band all sides, gate frame                                               |
-| meridian-bastion-battery | 10     | upper band of the turret ring and the cap                                     |
-| tessarine-caravan-post   | 12     | awning top panels (all four sides)                                            |
-| tessarine-dust-sail      | 12     | the sail cloth and the mast cap                                               |
+| id                       | Zone % | Where                                                                                                                    |
+| ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------ |
+| infantry                 | 14     | shoulder mantle and backpack cover, front chest flap                                                                     |
+| meridian-rampart-guard   | 12     | the face of the body shield (both sides: front slab and rear slab)                                                       |
+| tessarine-gale-marksman  | 14     | headwrap and the long back cloak                                                                                         |
+| scout-buggy              | 12     | bonnet, both door panels (one mirrored island), roll-bar cap; 3 islands                                                  |
+| tessarine-ridge-skiff    | 14     | the sail panel (double sided) and both sponson sides                                                                     |
+| medium-tank              | 10     | turret roof wedge, a small box on each stowage node at the turret rear corners, one quad on each hatch (4 islands, #412) |
+| meridian-bulwark-tank    | 9      | turret body only (roof and both sloped flanks); skirts go first                                                          |
+| artillery                | 9      | shield roof and upper shield plate, plus the cradle cheek plates (both sides)                                            |
+| harvester                | 10     | cab roof, both hopper side doors, a lid patch and the rear plate (4 islands, #412)                                       |
+| lifter                   | 12     | sloped lip ring on each of the four lift housings, deck plate and stern plate                                            |
+| sandwyrm                 | 0      | none; neutral, never recoloured                                                                                          |
+| yard                     | 7      | roof band all sides, two gate banner panels                                                                              |
+| power                    | 10     | collar band under the roof and the top cap                                                                               |
+| refinery                 | 9      | roof band and the silo cap                                                                                               |
+| barracks                 | 10     | roof band all sides, door canopy                                                                                         |
+| factory                  | 9      | roof band and the lifting-bay gate frame                                                                                 |
+| emplacement              | 12     | upper cap and the gun shield                                                                                             |
+| meridian-slab-works      | 8      | roof band all sides, gate frame                                                                                          |
+| meridian-bastion-battery | 10     | upper band of the turret ring and the cap                                                                                |
+| tessarine-caravan-post   | 12     | awning top panels (all four sides)                                                                                       |
+| tessarine-dust-sail      | 12     | the sail cloth and the mast cap                                                                                          |
 
-### 2.7b Node hierarchy and pivots (every vehicle and flier; shipped on all six Meridian vehicles)
+### 2.7b Node hierarchy and pivots (the rule for every new vehicle and flier)
 
-- Parts are parented to the part that moves them (barrel, mantlet, hatches and smoke anchors under the turret; cradle under shield; body-group parts under `body` on the scout buggy). Wheels, rotors and tracks stay where their motion needs them.
+- Parts are parented to the part that moves them (barrel, mantlet, hatches and smoke anchors under the turret; barrel and shield under the cradle; body-group parts under `body` on the scout buggy). Wheels, rotors and tracks stay where their motion needs them.
 - Anchors (`anchor_*`, `smoke_*`) are children of the part they sit on and move with it through every damage transform.
 - The node pivot is the real joint (axle centre, hinge, trunnion, hub, hip). The pivot is transformed together with its part in every damage state, so each pivot keeps its distance to the part's vertices.
 - Damage is one cumulative table of node rotations and offsets per part, keyed by state. No value shrinks or flips from wear 100 to the wreck, a lost part stays lost and a hinge on a gone part is rejected. Animated parts are built at rest and carry damage as node transform, so animation stacks on top.
 - `anchor_muzzle` is the barrel tip and a child of the barrel (or gun) node. The muzzle flash starts at the anchor; game code adds no offset.
 - Recoil moves the barrel node along its local -Y (glTF local +Z). The node is turned so its local axis is the barrel axis (within 1 degree). Fire poses are node transforms, never exported geometry. Turret turns by node rotation and sweeps 360 degrees clear of the hull.
 - Other nodes keep identity rotation except nodes that carry the geometry's own tilt (the shared export gate measures the box of a rotated node).
+
+Shipped exceptions (committed GLBs, PR #410 QA round 1). The scout buggy follows the rule. Anchors (`anchor_*`) and smoke anchors (`smoke_*`) sit at the scene root, not under their part, in the medium tank, the artillery (follow-up #408), the Bulwark, the lifter and the harvester; the harvester node tree is completely flat. Retrofit for the medium tank, Bulwark, lifter and harvester: #411. Scout buggy contact faces and barrel axis: #409.
 
 ### 2.8 Originality guard for the setting
 
@@ -253,4 +255,4 @@ Mood: scarcity, heat, protective gear, function over decoration. Reference real-
 - C6 `factions.json` colours: Meridian `#5b8fd1` is close to player-seat blue `#3f9bff`, Tessarine `#d98a2b` is close to sand and near the enemy red; if the UI shows faction colour on the map, it will confuse. Keep faction colour out of the 3D model.
 - C7 Infantry walk is baked from procedural limb boxes (`INFANTRY_LIMBS`, `VERTICES_PER_BOX`) and the placeholder infantry height is 0.98 tile; a GLB infantry needs its own bake path from loose limb parts, and is sized 0.90 here.
 - C8 Mesh kinds share geometry across ids (`buggy` for scout-buggy and ridge-skiff, `tank` for medium and bulwark, `infantry` for three ids, `turret` for 1x1 and 2x2). Per-id GLBs per README naming remove this; the footprint-keyed structure batches still apply.
-- C9 No flier altitude and no unit rotation exist; the lifter pivot z = 0 is the leg pad soles (belly about 0.16 to 0.20 above), altitude is code and must add the pad-to-belly offset.
+- C9 No flier altitude and no unit rotation exist; the lifter pivot z = 0 is the leg pad soles (belly about 0.16 to 0.20 above), altitude is code and is the height of the pad soles above the ground, with no pad-to-belly offset (see 1.2).
