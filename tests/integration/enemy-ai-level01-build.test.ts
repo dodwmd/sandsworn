@@ -31,7 +31,7 @@ const EXPECTED: readonly Expectation[] = [
   },
 ];
 
-/** Wyrms off for the same reason as enemy-ai-campaign: the rush must reach the base to release the first wave. The passive run on the shipped level is in enemy-ai-spends. */
+/** Wyrms off for the same reason as enemy-ai-campaign: the rush must reach the base to release the first wave. The passive run on the shipped level is in enemy-ai-spends-meridian and enemy-ai-spends-tessarine. */
 function play(factions: string[]): Sim {
   const scripts = [{ tick: RUSH_TICK, act: sendEveryFighter }];
   return playRestraint(factions, SEED, { ticks: RUN_TICKS, scripts, wyrms: false }).sim;
