@@ -12,15 +12,15 @@ The renderer has no GLB loader yet, so nothing here is constrained by existing m
 | Normal texture (tangent space, Non-Color) | baked from the high poly, MikkTSpace tangents                                                                    | `normalTexture`                                                |
 | ORM texture (Non-Color)                   | R = ambient occlusion, G = roughness, B = metallic                                                               | `occlusionTexture` and `metallicRoughnessTexture` (same image) |
 | Vertex colour `COLOR_0`                   | R = TEAM mask (hard edge per face), G = wear 0..1, B = 0                                                         | attribute                                                      |
-| Nodes                                     | one per named part, pivot at the animation pivot                                                                 | node tree                                                      |
+| Nodes                                     | one per named part, pivot at the real joint, hierarchy per chapter 00 2.7b                                       | node tree                                                      |
 | Empty nodes                               | `smoke_*`, `anchor_*` effect anchors                                                                             | empties                                                        |
 
-All three textures share one UV atlas, 512 px for the harvester (chapter 00 sets 512 px for the heavy vehicle class; the loader can mip down). One material, no alpha. Seat colour is never in the GLB: the shader does `mix(base, luminance(base) / 0.6 * seat, vertexColor.r)`.
+All three textures share one UV atlas, 512 px for every shipped vehicle and flier (chapter 00 1.2; the loader can mip down). One material, no alpha. Seat colour is never in the GLB: the shader does `mix(base, luminance(base) / 0.6 * seat, vertexColor.r)`.
 
 ## 2. Steps
 
 1. Pick the class and target box from chapter 00 section 1.3, the faction rules from the faction chapter. Write the silhouette as 5 to 8 named volumes before any detail. Check it at 58 px/tile (`rts.png`) before going further.
-2. Write one geometry module `<id>_geo.py` with `build(hp, wear)`. It returns named parts in world space (+Y forward, z up, tiles) and effect anchors. `hp=False` builds only the large forms with 0.02 to 0.03 chamfers; `hp=True` builds the same forms plus 3-segment bevels, panel gaps (inset grid), bolt rows, slotted vents, hatches, hoses, ladders and tyre detail. Never add a large form in only one of the two. Each face carries three float layers: `region` (palette id), `team` (TEAM mask) and `part` (index).
+2. Write one geometry module `<id>_geo.py` with `build(hp, wear)`. It returns named parts in world space (+Y forward, z up, tiles) and effect anchors. `hp=False` builds only the large forms with 0.02 to 0.03 chamfers; `hp=True` builds the same forms plus 3-segment bevels, panel gaps (inset grid), bolt rows, slotted vents, hatches, hoses, ladders and tyre detail. Never add a large form in only one of the two. Keep damage in one cumulative table per part; animated parts are built at rest and carry it as node rotation and offset. Each face carries three float layers: `region` (palette id), `team` (TEAM mask) and `part` (index).
 3. Keep the low poly at or under the class cap in every wear state, with all swap-in parts (load stages, debris) counted. Drop bottom faces that sit on another part. Mark edges sharp above 50 degrees on the low poly (30 on the high poly), so 36 degree tyre facets and 45 degree chamfers smooth and the normal map does the rest.
 4. Wear is geometry first: missing plates, a tilted door, an open lid, a collapsed cab, exposed frame ribs, smoke anchors. The paint shader adds scorch fans and rust on top. Build every state from the same function (`wear` 100, 60, 25, 0 for wreck); each state has its own bake.
 5. Paint the high poly with one procedural shader (`<id>_paint.py`) keyed on `region`: palette base, enamel spall, edge chipping from the shading-vs-true-normal difference plus a Bevel node, rust streaks, soot, scorch fans, settled dust, storm frosting. Wear intensity per state is one number. TEAM faces end as luminance-only grey.
@@ -34,6 +34,7 @@ All three textures share one UV atlas, 512 px for the harvester (chapter 00 sets
 
 - Steep relief (tyre lugs, deep grooves) at 10 to 20 px on the atlas bakes as black and white noise; leave it out of the high poly or keep it under 0.003 tile.
 - A side that widens going up faces down and is invisible from the 30 degree camera. Slope walls inwards so they face the sky; the TEAM plates sit on those slopes.
+- TEAM share is measured on pixels at the RTS camera (chapter 00 2.3), never by area; check it per azimuth before baking, and keep the zone on parts that survive to the wreck.
 - Doors and plates swung outwards break the class width envelope; rotate them in their own plane instead.
 - Face attributes survive bmesh bevel only if re-copied from a neighbour; the geometry module does this.
 - The shader palette must keep seat hues out of every non-TEAM texel (chapter 00 2.5); the preview shows it immediately.
