@@ -1,7 +1,11 @@
 """Cycles preview renders of the scout buggy (CPU, denoised, warm low sun, sand ground, seat tint via TEAM mask).
 
 blender -b --factory-startup --python scout_buggy_render.py -- <outdir> [samples] [only=name,name]
-Outputs: hero_3q, contact_sheet, rts*, rts_far*, wear_sheet, glint_stages, hp_reference in <outdir>.
+only picks from hero, contact, rts, pose, team, hp, wear (default all). Outputs in <outdir>:
+  hero_3q, hero_rear, contact_sheet, rts, rts_far, rts_zoom, rts_rot135, pose_rest, pose_fired (+ _rear, rts),
+  pose_sheet, team_mask_rts, hp_reference, wear_<state>, wear_rear_<state>, rts*_<state>, wear_sheet.
+The TEAM share (pixels at the RTS camera, rear view and the mean of 8 azimuths per wear state) and the TEAM surface
+area share (chapter 00 section 2.3) are printed as TEAM_SHARE and TEAM_AREA lines.
 The seat tint exists only in this preview material; the exported GLB keeps the neutral grey TEAM zone.
 """
 
@@ -12,7 +16,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -30,10 +34,6 @@ MAPS = os.path.join(HERE, "scout_buggy_maps")
 RTS_ELEV = math.radians(30)
 RTS_FOV = 0.8
 TILE_M = 3.5
-
-
-def lin(h):
-    return paint.lin(h)
 
 
 def setup_scene():
@@ -118,8 +118,8 @@ def ground():
     wave.inputs["Distortion"].default_value = 6.0
     wave.inputs["Detail"].default_value = 2.0
     ramp = t.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (*lin("9A7A50"), 1)
-    ramp.color_ramp.elements[1].color = (*lin("C2A070"), 1)
+    ramp.color_ramp.elements[0].color = (*paint.lin("9A7A50"), 1)
+    ramp.color_ramp.elements[1].color = (*paint.lin("C2A070"), 1)
     mixv = t.nodes.new("ShaderNodeMath")
     mixv.operation = "ADD"
     bump = t.nodes.new("ShaderNodeBump")
@@ -184,7 +184,7 @@ def preview_material(maps_prefix, tint=True):
         seat.data_type = "RGBA"
         seat.blend_type = "MULTIPLY"
         seat.inputs[0].default_value = 1.0
-        seat.inputs[6].default_value = (*lin(SEAT), 1.0)
+        seat.inputs[6].default_value = (*paint.lin(SEAT), 1.0)
         L(div.outputs[0], seat.inputs[7])
         fin = n("ShaderNodeMix")
         fin.data_type = "RGBA"
@@ -290,7 +290,7 @@ def mask_material():
     return mat
 
 
-def team_share(objs, azimuths=(0, 45, 90, 135, 180, 225, 270, 315), keep=None):
+def team_share(objs, mask_name=None, azimuths=(0, 45, 90, 135, 180, 225, 270, 315)):
     """TEAM pixels over visible pixels from the RTS camera (22 tiles, 30 deg, 1080p), no ground, flat mask colours."""
     scene = bpy.context.scene
     saved = (scene.render.film_transparent, scene.view_settings.view_transform, scene.view_settings.look, scene.cycles.use_denoising, scene.cycles.samples)
@@ -321,7 +321,7 @@ def team_share(objs, azimuths=(0, 45, 90, 135, 180, 225, 270, 315), keep=None):
         vis = px[..., 3] > 0.5
         team = vis & (px[..., 0] > 0.5)
         shares[az] = (int(vis.sum()), int(team.sum()))
-        if az == 0:
+        if az == 0 and mask_name:
             ys, xs = np.where(vis)
             y0, y1, x0, x1 = ys.min() - 4, ys.max() + 5, xs.min() - 4, xs.max() + 5
             crop = np.zeros((y1 - y0, x1 - x0, 4), np.float32)
@@ -332,7 +332,7 @@ def team_share(objs, azimuths=(0, 45, 90, 135, 180, 225, 270, 315), keep=None):
             crop[sub_team, :3] = (0.2, 0.6, 1.0)
             img = bpy.data.images.new("m", crop.shape[1], crop.shape[0], alpha=True)
             img.pixels.foreach_set(crop.ravel())
-            img.filepath_raw = os.path.join(OUT, "team_mask_rts.png")
+            img.filepath_raw = os.path.join(OUT, mask_name)
             img.file_format = "PNG"
             img.save()
         os.remove(os.path.join(OUT, name))
@@ -345,27 +345,31 @@ def team_share(objs, azimuths=(0, 45, 90, 135, 180, 225, 270, 315), keep=None):
     return shares
 
 
-def pose(objs, fired):
-    gun = next((o for o in objs if o.name == "scout_buggy_gun"), None)
-    if gun is None:
-        return None
-    if "rest_y" not in gun:
-        gun["rest_y"] = gun.location.y
-    gun.location.y = gun["rest_y"] - (0.04 if fired else 0.0)
+RECOIL = 0.04
+FLASH_LENGTH = 0.11
+
+
+def pose(fired):
+    """Recoil is a move of the gun node along its local -Y; anchor_muzzle follows it and the flash starts at that anchor."""
+    gun = bpy.data.objects["scout_buggy_gun"]
+    if "rest_location" not in gun:
+        gun["rest_location"] = tuple(gun.location)
+    rest = Vector(gun["rest_location"])
+    gun.location = rest + gun.rotation_quaternion @ Vector((0, -RECOIL if fired else 0.0, 0))
     for o in list(bpy.data.objects):
         if o.name.startswith("flash"):
             bpy.data.objects.remove(o, do_unlink=True)
     if fired:
-        muzzle = bpy.data.objects.get("anchor_muzzle")
-        if muzzle is not None:
-            add_flash(muzzle.location + Vector((0, -0.04, 0)))
-    return gun
+        bpy.context.view_layer.update()
+        muzzle = bpy.data.objects["anchor_muzzle"]
+        add_flash(muzzle.matrix_world.translation, muzzle.matrix_world.to_quaternion() @ Vector((0, 1, 0)))
 
 
-def add_flash(p):
+def add_flash(tip, direction):
     bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=0.028, radius2=0.002, depth=0.11)
-    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.026, matrix=__import__("mathutils").Matrix.Translation((0, 0, -0.03)))
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=0.028, radius2=0.002, depth=FLASH_LENGTH,
+                          matrix=Matrix.Rotation(math.radians(-90), 4, "X"))
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.026, matrix=Matrix.Translation((0, -0.03, 0)))
     mesh = bpy.data.meshes.new("flash")
     bm.to_mesh(mesh)
     bm.free()
@@ -380,85 +384,135 @@ def add_flash(p):
     t.links.new(em.outputs["Emission"], out.inputs["Surface"])
     mesh.materials.append(mat)
     obj = bpy.data.objects.new("flash", mesh)
-    obj.location = p + Vector((0, 0.09, 0))
-    obj.rotation_euler = (math.radians(-90), 0, 0)
+    obj.location = tip + direction * FLASH_LENGTH / 2
+    obj.rotation_mode = "QUATERNION"
+    obj.rotation_quaternion = Vector((0, 1, 0)).rotation_difference(direction)
     bpy.context.scene.collection.objects.link(obj)
     light = bpy.data.lights.new("flash_l", "POINT")
     light.energy = 25.0
     light.color = (1.0, 0.85, 0.55)
     light.shadow_soft_size = 0.05
     lo = bpy.data.objects.new("flash_light", light)
-    lo.location = p + Vector((0, 0.12, 0.02))
+    lo.location = tip + direction * 0.12 + Vector((0, 0, 0.02))
     bpy.context.scene.collection.objects.link(lo)
+
+
+STATES = {100: "wear100", 60: "wear60", 25: "wear25", 0: "wreck"}
+HERO_SIZE = (1200, 750)
+CONTACT_TILE = 450
+POSE_TILE = (700, 560)
+WEAR_TILE = 450
+
+
+def render_hero():
+    render(orbit(145, 24, 2.5, target=(0, 0, 0.22)), "hero_3q.png", *HERO_SIZE, SAMPLES * 2)
+    render(orbit(-35, 24, 2.5, target=(0, 0, 0.22)), "hero_rear.png", *HERO_SIZE, SAMPLES * 2)
+
+
+def render_contact():
+    names = []
+    for tag, (az, el) in {"front": (180, 12), "side": (90, 12), "rear": (0, 12), "three_quarter": (145, 28)}.items():
+        render(orbit(az, el, 2.5, target=(0, 0, 0.22), fov=0.5), f"_c_{tag}.png", CONTACT_TILE, CONTACT_TILE)
+        names.append(f"_c_{tag}.png")
+    tile_images([names[2], names[3], names[0], names[1]], 2, "contact_sheet.png")
+    for name in names:
+        os.remove(os.path.join(OUT, name))
+
+
+def render_rts():
+    rts("rts.png", 22.0)
+    rts("rts_far.png", 48.0)
+    rts("rts_zoom.png", 6.5, 0.0, 640, 400)
+    rts("rts_rot135.png", 22.0, 135)
+
+
+def render_pose():
+    names = []
+    for label, fired in (("rest", False), ("fired", True)):
+        pose(fired)
+        render(orbit(125, 22, 2.2, target=(0, 0.0, 0.25), fov=0.5), f"pose_{label}.png", *POSE_TILE)
+        render(orbit(-35, 26, 2.2, target=(0, 0.0, 0.25), fov=0.5), f"pose_{label}_rear.png", *POSE_TILE)
+        rts(f"pose_rts_{label}.png", 6.5, 0.0, 640, 400)
+        names.append(f"pose_{label}.png")
+    pose(False)
+    tile_images(names, 2, "pose_sheet.png")
+
+
+def render_hp_reference():
+    material = paint.build_material(100, shaded=True, seat=SEAT)
+    parts, _ = geo.build(True, 100)
+    for part in parts:
+        mesh = bpy.data.meshes.new(f"hp_{part.name}")
+        part.bm.to_mesh(mesh)
+        obj = bpy.data.objects.new(f"hp_{part.name}", mesh)
+        mesh.materials.append(material)
+        bpy.context.scene.collection.objects.link(obj)
+    render(orbit(145, 24, 2.5, target=(0, 0, 0.22)), "hp_reference.png", *HERO_SIZE, SAMPLES * 2)
+    clear_model()
+
+
+def render_wear_state(wear, tag):
+    rts(f"rts_{tag}.png", 22.0)
+    rts(f"rts_far_{tag}.png", 48.0)
+    rts(f"rts_zoom_{tag}.png", 6.5, 0.0, 640, 400)
+    render(orbit(150, 26, 2.3, target=(0, 0, 0.22), fov=0.5), f"wear_{tag}.png", WEAR_TILE, WEAR_TILE)
+    render(orbit(-35, 26, 2.3, target=(0, 0, 0.22), fov=0.5), f"wear_rear_{tag}.png", WEAR_TILE, WEAR_TILE)
+
+
+def team_area_share(objs):
+    """Chapter 00 section 2.3: TEAM face area over the area of faces whose world normal has z > -0.2."""
+    visible = team = 0.0
+    for obj in objs:
+        rotation = obj.matrix_world.to_3x3()
+        colours = obj.data.color_attributes["Color"].data
+        for poly in obj.data.polygons:
+            if (rotation @ poly.normal).z <= -0.2:
+                continue
+            visible += poly.area
+            if colours[poly.loop_start].color[0] > 0.5:
+                team += poly.area
+    return 100.0 * team / visible
+
+
+def report_team(label, objs, mask_name=None):
+    res = team_share(objs, mask_name)
+    shares = {az: 100.0 * team / max(vis, 1) for az, (vis, team) in res.items()}
+    per_az = " ".join(f"{az}:{share:.2f}%" for az, share in shares.items())
+    print(f"TEAM_SHARE {label} rear(az0) {shares[0]:.2f}% mean8 {np.mean(list(shares.values())):.2f}% [{per_az}]")
+    print(f"TEAM_AREA {label} {team_area_share(objs):.2f}%")
+
+
+def render_hero_group():
+    load_model(100)
+    for name, step in (("hero", render_hero), ("contact", render_contact), ("rts", render_rts), ("pose", render_pose)):
+        if want(name):
+            step()
+    clear_model()
+
+
+def render_wear_states():
+    sheet = []
+    for wear, tag in STATES.items():
+        if ONLY is not None and not {"wear", "team", f"wear{wear}"} & ONLY:
+            continue
+        load_model(wear)
+        if want("wear"):
+            render_wear_state(wear, tag)
+            sheet.append(f"wear_{tag}.png")
+        if want("team"):
+            report_team(tag, model_objs(), "team_mask_rts.png" if wear == 100 else None)
+        clear_model()
+    if len(sheet) == len(STATES):
+        tile_images(sheet, 2, "wear_sheet.png")
 
 
 def main():
     setup_scene()
-    states = {100: "wear100", 60: "wear60", 25: "wear25", 0: "wreck"}
-    if want("hero") or want("contact") or want("rts") or want("pose") or want("team"):
-        objs = load_model(100)
-        if want("hero"):
-            render(orbit(145, 24, 2.5, target=(0, 0, 0.22)), "hero_3q.png", 1600, 1000, SAMPLES * 2)
-            render(orbit(-35, 24, 2.5, target=(0, 0, 0.22)), "hero_rear.png", 1600, 1000, SAMPLES * 2)
-        if want("contact"):
-            names = []
-            for tag, (az, el) in {"front": (180, 12), "side": (90, 12), "rear": (0, 12), "three_quarter": (145, 28)}.items():
-                render(orbit(az, el, 2.5, target=(0, 0, 0.22), fov=0.5), f"_c_{tag}.png", 640, 640)
-                names.append(f"_c_{tag}.png")
-            tile_images([names[2], names[3], names[0], names[1]], 2, "contact_sheet.png")
-            for nme in names:
-                os.remove(os.path.join(OUT, nme))
-        if want("rts"):
-            rts("rts.png", 22.0)
-            rts("rts_far.png", 48.0)
-            rts("rts_zoom.png", 6.5, 0.0, 640, 400)
-            rts("rts_rot135.png", 22.0, 135)
-        if want("pose"):
-            names = []
-            for label, fired in (("rest", False), ("fired", True)):
-                pose(objs, fired)
-                render(orbit(125, 22, 2.2, target=(0, 0.0, 0.25), fov=0.5), f"pose_{label}.png", 800, 640)
-                render(orbit(-35, 26, 2.2, target=(0, 0.0, 0.25), fov=0.5), f"pose_{label}_rear.png", 800, 640)
-                rts(f"pose_rts_{label}.png", 6.5, 0.0, 640, 400)
-                names.append(f"pose_{label}.png")
-            pose(objs, False)
-            tile_images(names, 2, "pose_sheet.png")
-        if want("team"):
-            res = team_share(model_objs())
-            for az, (vis, team) in res.items():
-                print(f"TEAM_SHARE az={az} visible_px={vis} team_px={team} share={100.0 * team / max(vis, 1):.2f}%")
-            mean = np.mean([t / max(v, 1) for v, t in res.values()]) * 100
-            print(f"TEAM_SHARE_MEAN {mean:.2f}%  az0 {100.0 * res[0][1] / max(res[0][0], 1):.2f}%")
-        clear_model()
+    if any(want(name) for name in ("hero", "contact", "rts", "pose")):
+        render_hero_group()
     if want("hp"):
-        material = paint.build_material(100, shaded=True, seat=SEAT)
-        parts, _ = geo.build(True, 100)
-        for part in parts:
-            mesh = bpy.data.meshes.new(f"hp_{part.name}")
-            part.bm.to_mesh(mesh)
-            obj = bpy.data.objects.new(f"hp_{part.name}", mesh)
-            mesh.materials.append(material)
-            bpy.context.scene.collection.objects.link(obj)
-        render(orbit(145, 24, 2.5, target=(0, 0, 0.22)), "hp_reference.png", 1600, 1000, SAMPLES * 2)
-        clear_model()
-    if want("wear"):
-        sheet = []
-        for wear, tag in states.items():
-            if ONLY is not None and "wear" not in ONLY and f"wear{wear}" not in ONLY:
-                continue
-            objs = load_model(wear)
-            rts(f"rts_{tag}.png", 22.0)
-            rts(f"rts_far_{tag}.png", 48.0)
-            rts(f"rts_zoom_{tag}.png", 6.5, 0.0, 640, 400)
-            render(orbit(150, 26, 2.3, target=(0, 0, 0.22), fov=0.5), f"wear_{tag}.png", 800, 800)
-            render(orbit(-35, 26, 2.3, target=(0, 0, 0.22), fov=0.5), f"wear_rear_{tag}.png", 800, 800)
-            sheet.append(f"wear_{tag}.png")
-            if want("team"):
-                res = team_share(model_objs())
-                print(f"TEAM_SHARE_{tag} az0 {100.0 * res[0][1] / max(res[0][0], 1):.2f}%")
-            clear_model()
-        if len(sheet) == 4:
-            tile_images(sheet, 2, "wear_sheet.png")
+        render_hp_reference()
+    render_wear_states()
     print("RENDER_DONE")
 
 

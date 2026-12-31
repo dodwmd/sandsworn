@@ -11,13 +11,11 @@ import harvester_geo as geo
 from harvester_paint import Graph, lin
 
 PALETTE = {
-    geo.IRON: ("3D3B38", 0.60, 0.35),
-    geo.SLAB: ("8E877A", 0.90, 0.0),
+    geo.IRON: ("3A3C3E", 0.60, 0.35),
     geo.OXIDE: ("6A4034", 0.80, 0.0),
-    geo.SLAG: ("4D5545", 0.55, 0.0),
-    geo.LIME: ("B4AD99", 0.85, 0.0),
-    geo.CHALK: ("F2F0E8", 0.85, 0.0),
-    geo.SCORCH: ("282624", 0.90, 0.0),
+    geo.SLAG: ("4A5648", 0.55, 0.0),
+    geo.LIME: ("CBC4B0", 0.85, 0.0),
+    geo.SCORCH: ("26272A", 0.90, 0.0),
     geo.TEAM: (None, 0.55, 0.0),
     geo.RUBBER: ("242322", 0.92, 0.0),
     geo.STEEL: ("8C8A86", 0.40, 0.85),
@@ -45,7 +43,7 @@ def build_material(wear, shaded=False, seat=None):
     xyz = g.node("ShaderNodeSeparateXYZ")
     g.l.new(pos, xyz.inputs[0])
     z = xyz.outputs["Z"]
-    up = g.math("MULTIPLY", g.vmath("DOT_PRODUCT", nrm, (0, 0, 1)).outputs["Value"], 1.0)
+    up = g.vmath("DOT_PRODUCT", nrm, (0, 0, 1)).outputs["Value"]
     streak_vec = g.vmath("MULTIPLY", pos, (1.0, 1.0, 0.1)).outputs[0]
 
     n_coarse = g.noise(pos, 5.0, 3.0)
@@ -67,7 +65,6 @@ def build_material(wear, shaded=False, seat=None):
     plain = g.math("SUBTRACT", 1.0, is_glass, clamp=True)
     metalish = g.math("SUBTRACT", 1.0, is_rubber, clamp=True)
 
-    col, rough, metal = (0.0, 0.0, 0.0, 1.0), 0.6, 0.0
     base_col = g.node("ShaderNodeRGB")
     base_col.outputs[0].default_value = (0, 0, 0, 1)
     col = base_col.outputs[0]

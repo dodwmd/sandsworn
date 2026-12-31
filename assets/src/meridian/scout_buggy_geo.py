@@ -1,16 +1,18 @@
 """Meridian Scout Buggy geometry, shared by the low-poly game mesh and the high-poly bake source.
 
 `build(hp, wear)` returns Part objects (bmesh, world space, +Y forward, tiles) and effect anchors.
-Wear 100/60/25/0 (0 = wreck) changes the SHAPE: bent bar, tilted doors, open bonnet, missing fenders,
-collapsed cage, dropped corner, torn-off gun. Face layers: region, team, part (see harvester_geo).
-Every finished part is rebuilt in canonical element order by Part.finish (harvester_canon).
+Wear 100/60/25/0 (0 = wreck) changes the SHAPE through the cumulative DAMAGE table (no value shrinks from one state to
+the next) and by dropping parts. Face layers: region, team, part (see harvester_geo). Every finished part is rebuilt in
+canonical element order by Part.finish (harvester_canon). A part's pivot and orientation follow every transform, so the
+pivot stays on the joint and the part's local +Y stays on its own axis.
 """
 
 import math
 
-from mathutils import Matrix, Vector
+import bmesh
+from mathutils import Matrix, Quaternion, Vector
 
-from harvester_geo import GLASS, IRON, LIME, OXIDE, RUBBER, SCORCH, SLAG, STEEL, TEAM, Part, V, box_pts, lerp, rect_pts
+from harvester_geo import FACES, GLASS, IRON, LIME, OXIDE, RUBBER, SCORCH, SLAG, STEEL, TEAM, Part, V, box_pts, lerp, rect_pts
 
 WR, WH, WX = 0.19, 0.06, 0.275
 WY = 0.30
@@ -22,6 +24,27 @@ SEAM_WIDTH = 0.0042
 GUN_Y = -0.26
 MUZZLE_Y = 0.27
 CAGE_Z = 0.54
+NO_SHIFT = (0.0, 0.0, 0.0)
+
+# part name: (rotation origin, {wear: (degrees about X, Y, Z in that order, then world shift)})
+DAMAGE = {
+    "bonnet": ((0.0, 0.12, 0.34), {60: (4, 0, 0, NO_SHIFT), 25: (50, 0, 0, NO_SHIFT), 0: (55, 9, 0, NO_SHIFT)}),
+    "bullbar": ((0.25, 0.50, 0.2), {60: (4, 0, -2.5, (0.0, -0.014, 0.0)), 25: (8, 0, -4, (0.025, -0.02, -0.02)), 0: (8, 0, -9, (0.025, -0.07, -0.03))}),
+    "cage_L": ((-0.20, -0.05, 0.30), {60: (0, -6, 0, NO_SHIFT), 25: (0, -32, 0, (0.0, 0.0, -0.02)), 0: (10, -32, 0, (0.0, 0.0, -0.04))}),
+    "cage_R": ((0.20, -0.05, 0.30), {0: (-7, 9, 0, NO_SHIFT)}),
+    "front_hoop": ((0.2, 0.0, CAGE_Z), {25: (0, -5, 0, NO_SHIFT), 0: (0, -12, 0, (0.0, 0.02, -0.12))}),
+    "cage_cap": ((0.195, -0.12, CAGE_Z), {60: (0, -3, 0, NO_SHIFT), 25: (0, -14, 0, NO_SHIFT), 0: (6, -22, 0, (0.0, 0.04, -0.015))}),
+    "rear_plate": ((0.0, -0.52, 0.12), {60: (0, 0, 1.5, (0.0, 0.006, 0.0)), 25: (-9, 0, 3, (0.015, 0.01, 0.0)), 0: (-14, 0, 6, (0.015, 0.01, 0.0))}),
+    "door_L": ((-0.30, 0.095, 0.31), {60: (0, 9, 0, NO_SHIFT), 25: (0, 14, 0, (-0.005, 0.0, -0.03))}),
+    "exhaust": ((-0.15, -0.45, 0.28), {25: (0, -10, 0, NO_SHIFT), 0: (0, -18, 0, NO_SHIFT)}),
+    "gun_mount": ((0.0, -0.165, 0.395), {60: (-7, 0, 0, NO_SHIFT), 25: (-16, 0, 9, NO_SHIFT), 0: (-22, 0, 12, NO_SHIFT)}),
+    "gun": ((0.0, -0.18, GUN_Z), {25: (-10, 0, 0, NO_SHIFT), 0: (-10, 0, 14, (0.24, -0.04, -(GUN_Z - 0.12)))}),
+}
+FLAT_WHEELS = {"FR": {25: 0.78, 0: 0.70}, "BL": {0: 0.70}}
+GROUP_TILT = {25: (3.0, -2.5), 0: (4.0, -3.0)}
+GONE_WHEELS = {100: set(), 60: set(), 25: {"FL"}, 0: {"FL", "BR"}}
+GONE_FENDERS = {100: set(), 60: {"FL"}, 25: {"FL", "BR"}, 0: {"FL", "FR", "BR"}}
+BODY_GROUP = ("body", "stowage", "bonnet", "bullbar", "cage", "front_hoop", "rear_plate", "door", "gun_mount", "gun", "fender", "exhaust", "headlamps")
 
 
 class BPart(Part):
@@ -33,10 +56,22 @@ class BPart(Part):
     def __init__(self, name, hp, pivot=(0.0, 0.0, 0.0)):
         super().__init__(name, hp, pivot)
         self.markers = {}
+        self.orientation = Quaternion()
 
     def transform(self, matrix):
         super().transform(matrix)
         self.markers = {key: matrix @ point for key, point in self.markers.items()}
+        self.pivot = matrix @ self.pivot
+        self.orientation = matrix.to_quaternion() @ self.orientation
+
+    def drop_face(self, pts, key):
+        """Delete every face lying in the plane of the box face `key` (a hidden contact face, in low and high poly alike)."""
+        corners = [Vector(pts[i]) for i in FACES[key]]
+        normal = (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized()
+        if normal.dot(corners[0] - sum(pts, Vector()) / len(pts)) < 0:
+            normal.negate()
+        doomed = [f for f in self.bm.faces if f.normal.dot(normal) > 0.99 and all(abs((v.co - corners[0]).dot(normal)) < 1e-4 for v in f.verts)]
+        bmesh.ops.delete(self.bm, geom=doomed, context="FACES_ONLY")
 
     def face(self, verts, region, team=False):
         return super().face(verts, TEAM if team else region, team)
@@ -55,11 +90,8 @@ class BPart(Part):
             self.bolt_ring(cf, 0.08, inset=0.016)
 
 
-Part = BPart
-
-
 def lathe_wheel(hp, tag, side, y, flat=1.0):
-    P = Part(f"wheel_{tag}", hp, (side * WX, y, WR))
+    P = BPart(f"wheel_{tag}", hp, (side * WX, y, WR))
     h, R = WH, WR
     if hp:
         prof = [(h + 0.02, 0.0), (h + 0.02, 0.045), (h + 0.008, 0.056), (h + 0.008, 0.09), (h - 0.012, 0.105), (h - 0.012, 0.125),
@@ -135,11 +167,10 @@ def arch_shell(P, cy, cz, side, steps, span=(0.0, 180.0)):
     for end, a, sign in ((0, angles[0], -1), (steps, angles[-1], 1)):
         inner_end = P.bm.verts.new(arch_point(cy, cz, out_x, r_in, a))
         toward(P, [top[0][end], top[1][end], inner_end], IRON, V(0, -math.sin(a), math.cos(a)) * sign)
-    return top
 
 
-def fender(hp, tag, side, y, wear):
-    P = Part(f"fender_{tag}", hp, (side * 0.28, y, WR))
+def fender(hp, tag, side, y):
+    P = BPart(f"fender_{tag}", hp, (side * WX, y, WR))
     arch_shell(P, y, WR, side, 10 if hp else 6)
     if hp:
         for k in range(1, 9):
@@ -150,13 +181,16 @@ def fender(hp, tag, side, y, wear):
     return P
 
 
-def body(hp, wear):
-    P = Part("body", hp)
+def body(hp):
+    P = BPart("body", hp)
     P.markers = {"smoke_engine": V(0.0, 0.25, 0.22), "smoke_cab": V(-0.18, 0.0, 0.32)}
     P.hexa(box_pts(-0.195, 0.195, -0.50, 0.44, 0.07, 0.19), IRON, ch=0.0, panel=0.3, bolts=0.06)
-    P.hexa(rect_pts((-0.205, 0.205, -0.19, 0.13), 0.12, (-0.19, 0.19, -0.19, 0.13), 0.29), SLAG, roles={"T": OXIDE, "F": SLAG, "K": IRON},
-           ch=0.02, panel=0.2, bolts=0.06)
-    P.hexa(rect_pts((-0.205, 0.205, -0.50, -0.19), 0.12, (-0.18, 0.18, -0.48, -0.22), 0.28), SLAG, roles={"T": IRON, "K": OXIDE}, ch=0.02, panel=0.22, bolts=0.06)
+    cab = rect_pts((-0.205, 0.205, -0.19, 0.13), 0.12, (-0.19, 0.19, -0.19, 0.13), 0.29)
+    P.hexa(cab, SLAG, roles={"T": OXIDE, "F": SLAG, "K": IRON}, ch=0.02, panel=0.2, bolts=0.06)
+    tail = rect_pts((-0.205, 0.205, -0.495, -0.19), 0.12, (-0.19, 0.19, -0.495, -0.19), 0.29)
+    P.hexa(tail, SLAG, roles={"T": IRON, "K": OXIDE}, ch=0.02, panel=0.22, bolts=0.06)
+    for pts, key in ((cab, "F"), (cab, "K"), (tail, "F"), (tail, "K")):
+        P.drop_face(pts, key)
     P.hexa(box_pts(-0.13, 0.13, 0.02, 0.13, 0.29, 0.345), IRON, roles={"F": SLAG}, ch=0.0, panel=0.0, flat_bottom=False)
     for s in (-1, 1):
         a, b = (0.045, 0.125) if s > 0 else (-0.125, -0.045)
@@ -168,9 +202,9 @@ def body(hp, wear):
     return P
 
 
-def exhaust(hp, wear):
-    P = Part("exhaust", hp, (-0.15, -0.45, 0.28))
-    top = 0.47 if wear > 25 else 0.42
+def exhaust(hp):
+    P = BPart("exhaust", hp, (-0.15, -0.45, 0.28))
+    top = 0.47
     P.markers["anchor_exhaust"] = V(-0.15, -0.45, top + 0.01)
     P.cyl(V(-0.15, -0.45, 0.28), V(-0.15, -0.45, top), 0.032, segs=8 if hp else 6, region=IRON)
     P.cyl(V(-0.15, -0.45, top - 0.015), V(-0.15, -0.45, top + 0.005), 0.038, 0.036, segs=8 if hp else 6, region=IRON)
@@ -180,17 +214,17 @@ def exhaust(hp, wear):
     return P
 
 
-def stowage(hp, wear):
-    P = Part("stowage", hp, (0.06, -0.43, 0.28))
-    for x0 in (0.02, 0.105):
+def stowage(hp):
+    P = BPart("stowage", hp, (0.0925, -0.445, 0.28))
+    for x0 in (0.0, 0.115):
         P.hexa(box_pts(x0, x0 + 0.07, -0.465, -0.425, 0.28, 0.375), OXIDE, roles={"T": IRON}, ch=0.0, bolts=0.04, flat_bottom=False)
         if hp:
             P.cyl(V(x0 + 0.01, -0.445, 0.375), V(x0 + 0.06, -0.445, 0.375), 0.007, segs=6, region=IRON)
     return P
 
 
-def bonnet(hp, wear):
-    P = Part("bonnet", hp, (0.0, 0.12, 0.34))
+def bonnet(hp):
+    P = BPart("bonnet", hp, (0.0, 0.12, 0.34))
     pts = [V(-0.205, 0.12, 0.19), V(0.205, 0.12, 0.19), V(0.205, 0.47, 0.19), V(-0.205, 0.47, 0.19),
            V(-0.185, 0.14, 0.335), V(0.185, 0.14, 0.335), V(0.185, 0.44, 0.26), V(-0.185, 0.44, 0.26)]
     faces = P.hexa(pts, SLAG, roles={"K": IRON, "F": SLAG}, ch=0.018, flat_bottom=True)
@@ -203,18 +237,11 @@ def bonnet(hp, wear):
             P.slots(faces[key], 3, 0.01, GLASS, u=(0.2, 0.8), v=(0.3, 0.8))
         cells = P.split_grid(panel["T"], [0, 0.1, 0.9, 1], [0, 0.1, 0.9, 1])
         P.recess([cells[(1, 1)]], 0.004, 0.005)
-    if wear == 60:
-        P.rotate("X", 4)
-    if wear == 25:
-        P.rotate("X", 50)
-    if wear == 0:
-        P.rotate("X", 12)
-        P.rotate("Y", 9)
     return P
 
 
-def headlamps(hp, wear):
-    P = Part("headlamps", hp, (0.0, 0.45, 0.25))
+def headlamps(hp):
+    P = BPart("headlamps", hp, (0.0, 0.45, 0.25))
     for s in (-1, 1):
         x = s * 0.145
         P.hexa(box_pts(x - 0.032, x + 0.032, 0.44, 0.478, 0.225, 0.275), IRON, roles={"F": STEEL if hp else IRON}, ch=0.0, flat_bottom=False)
@@ -224,89 +251,50 @@ def headlamps(hp, wear):
     return P
 
 
-def bull_bar(hp, wear):
-    P = Part("bullbar", hp, (0.0, 0.49, 0.2))
+def bull_bar(hp):
+    P = BPart("bullbar", hp, (0.0, 0.49, 0.2))
     P.hexa(box_pts(-0.25, 0.25, 0.48, 0.535, 0.115, 0.185), IRON, roles={"F": IRON, "T": IRON}, ch=0.012, bolts=0.06, flat_bottom=False)
-    P.plate([V(-0.24, 0.535, 0.15), V(0.24, 0.535, 0.15), V(0.24, 0.535, 0.178), V(-0.24, 0.535, 0.178)], 0.004, LIME, V(0, 1, 0), ch=0.0)
+    P.plate([V(-0.24, 0.535, 0.158), V(0.24, 0.535, 0.158), V(0.24, 0.535, 0.172), V(-0.24, 0.535, 0.172)], 0.004, LIME, V(0, 1, 0), ch=0.0)
     for x in (-0.22, 0.0, 0.22):
         beam(P, V(x, 0.51, 0.18), V(x, 0.52, 0.325), 0.034, IRON)
     beam(P, V(-0.25, 0.52, 0.32), V(0.25, 0.52, 0.32), 0.036, IRON)
     for s in (-1, 1):
         beam(P, V(s * 0.215, 0.49, 0.14), V(s * 0.215, 0.38, 0.14), 0.04, IRON)
-    if wear == 60:
-        P.rotate("Z", 2.5, V(0.0, 0.50, 0.2))
-        P.rotate("X", 4)
-        P.shift(V(0.0, -0.014, 0.0))
-    if wear == 0:
-        P.rotate("Z", 12, V(0.25, 0.50, 0.2))
-        P.shift(V(0.0, -0.05, -0.03))
-    if wear == 25:
-        P.rotate("Z", -5, V(0.0, 0.50, 0.2))
-        P.rotate("X", 8)
-        P.shift(V(0.025, -0.02, -0.02))
     return P
 
 
-def cage_side(hp, side, wear):
+def cage_side(hp, side):
     tag = "L" if side < 0 else "R"
-    pv = V(side * 0.20, -0.05, 0.30)
-    P = Part(f"cage_{tag}", hp, pv)
+    P = BPart(f"cage_{tag}", hp, (side * 0.20, -0.05, 0.30))
     x = side * 0.20
     beam(P, V(x, 0.06, 0.30), V(x, 0.0, CAGE_Z), 0.03, SLAG)
     beam(P, V(x, -0.20, 0.30), V(x, -0.17, CAGE_Z), 0.03, SLAG)
     beam(P, V(x, 0.0, CAGE_Z), V(x, -0.17, CAGE_Z), 0.03, SLAG, ch=0.0)
     beam(P, V(x, -0.17, CAGE_Z), V(x * 0.95, -0.42, 0.30), 0.026, IRON)
     beam(P, V(x, 0.03, 0.42), V(x, -0.185, 0.42), 0.022, IRON)
-    if side < 0:
-        if wear == 60:
-            P.rotate("Y", -6, pv)
-        if wear == 25:
-            P.rotate("Y", -32, pv)
-            P.shift(V(0, 0, -0.02))
-        if wear == 0:
-            P.rotate("Y", -32, pv)
-            P.rotate("X", 10, pv)
-            P.shift(V(0.0, 0, -0.04))
-    elif wear == 0:
-        P.rotate("Y", 9, pv)
-        P.rotate("X", -7, pv)
     return P
 
 
-def front_hoop(hp, wear):
-    P = Part("front_hoop", hp, (0.0, 0.0, CAGE_Z))
+def front_hoop(hp):
+    P = BPart("front_hoop", hp, (0.0, 0.0, CAGE_Z))
     beam(P, V(-0.20, 0.0, CAGE_Z), V(0.20, 0.0, CAGE_Z), 0.03, SLAG)
     beam(P, V(-0.20, 0.03, 0.345), V(0.20, 0.03, 0.345), 0.03, IRON)
-    if wear == 25:
-        P.rotate("Y", -5, V(0.2, 0.0, CAGE_Z))
-    if wear == 0:
-        P.rotate("Y", 12, V(-0.2, 0.0, CAGE_Z))
-        P.shift(V(0.0, 0.02, -0.12))
     return P
 
 
-def cage_cap(hp, wear):
-    P = Part("cage_cap", hp, (0.0, -0.145, CAGE_Z))
+def cage_cap(hp):
+    P = BPart("cage_cap", hp, (0.0, -0.145, CAGE_Z))
     base = P.hexa(rect_pts((-0.215, 0.215, -0.27, -0.02), 0.525, (-0.20, 0.20, -0.26, -0.03), 0.555), SLAG, ch=0.018, flat_bottom=False)
     top = [v.co.copy() for v in base["T"].verts]
     panel = P.plate(top, 0.014, SLAG, V(0, 0, 1), inset=0.18, team=True, ch=0.01)
     if hp:
         cells = P.split_grid(panel["T"], [0, 0.08, 0.92, 1], [0, 0.18, 0.82, 1])
         P.recess([cells[(1, 1)]], 0.003, 0.004)
-    pv = V(0.195, -0.12, CAGE_Z)
-    if wear == 60:
-        P.rotate("Y", -3, pv)
-    if wear == 25:
-        P.rotate("Y", -14, pv)
-    if wear == 0:
-        P.rotate("Y", -22, pv)
-        P.rotate("X", 6, pv)
-        P.shift(V(0, 0.04, -0.015))
     return P
 
 
-def rear_plate(hp, wear):
-    P = Part("rear_plate", hp, (0.0, -0.52, 0.12))
+def rear_plate(hp):
+    P = BPart("rear_plate", hp, (0.0, -0.52, 0.12))
     face = P.hexa(rect_pts((-0.205, 0.205, -0.525, -0.495), 0.115, (-0.19, 0.19, -0.518, -0.495), 0.30), SLAG,
                   roles={"F": IRON, "T": IRON}, ch=0.018, bolts=0.06, panel=0.0, flat_bottom=False)
     if hp:
@@ -317,23 +305,12 @@ def rear_plate(hp, wear):
         P.recess([cells[(1, 1)]], 0.004, 0.005)
     for sx in (-1, 1):
         P.hexa(box_pts(sx * 0.15 - 0.025, sx * 0.15 + 0.025, -0.535, -0.52, 0.265, 0.29), OXIDE, ch=0.0, flat_bottom=False)
-    pv = V(0.0, -0.52, 0.12)
-    if wear == 25:
-        P.rotate("X", -9, pv)
-        P.rotate("Z", 3, pv)
-        P.shift(V(0.015, 0.01, 0.0))
-    if wear == 60:
-        P.rotate("Z", 1.5, pv)
-        P.shift(V(0.0, 0.006, 0.0))
-    if wear == 0:
-        P.rotate("X", -14, pv)
-        P.rotate("Z", 6, pv)
     return P
 
 
-def door(hp, side, wear):
+def door(hp, side):
     tag = "L" if side < 0 else "R"
-    P = Part(f"door_{tag}", hp, (side * 0.30, 0.10, 0.30))
+    P = BPart(f"door_{tag}", hp, (side * 0.30, 0.10, 0.30))
     xb, xt = side * 0.325, side * 0.21
 
     def pt(u, v):
@@ -346,16 +323,11 @@ def door(hp, side, wear):
             if f.is_valid and f.calc_area() > 0.02 and f[P.team] > 0.5 and f.normal.x * side > 0.3:
                 cells = P.split_grid(f, [0, 0.14, 0.86, 1], [0, 0.14, 0.86, 1])
                 P.recess([cells[(1, 1)]], 0.004, 0.004)
-    if wear == 60 and side < 0:
-        P.rotate("Y", 9, V(-0.30, 0.095, 0.31))
-    if wear == 25 and side < 0:
-        P.rotate("Y", 14, V(-0.23, 0.095, 0.31))
-        P.shift(V(-0.005, 0.0, -0.03))
     return P
 
 
-def gun_mount(hp, wear):
-    P = Part("gun_mount", hp, (0.0, -0.30, 0.34))
+def gun_mount(hp):
+    P = BPart("gun_mount", hp, (0.0, -0.165, 0.395))
     P.cyl(V(0, -0.30, 0.345), V(0, -0.30, 0.385), 0.07, 0.065, 10 if hp else 8, IRON)
     for s in (-1, 1):
         a, b = (0.05, 0.072) if s > 0 else (-0.072, -0.05)
@@ -365,18 +337,14 @@ def gun_mount(hp, wear):
     if hp:
         cells = P.split_grid(shield["F"], [0, 0.4, 0.6, 1], [0, 0.35, 0.55, 1])
         P.recess([cells[(1, 1)]], 0.01, 0.002, GLASS)
-    if wear == 60:
-        P.rotate("X", -7, V(0, -0.165, 0.395))
-    if wear == 25:
-        P.rotate("X", -16, V(0, -0.165, 0.395))
-        P.rotate("Z", 9, V(0, -0.165, 0.395))
     return P
 
 
-def gun(hp, wear):
-    P = Part("gun", hp, (0.0, GUN_Y, GUN_Z))
+def gun(hp):
+    P = BPart("gun", hp, (0.0, GUN_Y, GUN_Z))
     P.hexa(box_pts(-0.035, 0.035, -0.37, -0.18, 0.405, 0.47), IRON, roles={"T": IRON}, ch=0.0, bolts=0.04, flat_bottom=False)
-    P.hexa(box_pts(-0.115, -0.05, -0.31, -0.21, 0.385, 0.45), SLAG, roles={"T": IRON}, ch=0.0, bolts=0.04, flat_bottom=False)
+    P.hexa(box_pts(-0.135, -0.075, -0.31, -0.21, 0.405, 0.45), SLAG, roles={"T": IRON}, ch=0.0, bolts=0.04, flat_bottom=False)
+    P.cyl(V(-0.075, -0.26, 0.425), V(-0.035, -0.26, 0.425), 0.008, segs=4, region=IRON, caps=False)
     seg = 16 if hp else 8
     P.cyl(V(0, -0.18, GUN_Z), V(0, -0.02, GUN_Z), 0.034, segs=seg, region=IRON, caps=False)
     P.cyl(V(0, -0.02, GUN_Z), V(0, MUZZLE_Y - 0.05, GUN_Z), 0.026, segs=seg, region=STEEL if hp else IRON)
@@ -385,57 +353,70 @@ def gun(hp, wear):
     if hp:
         for yy in (-0.14, -0.1, -0.06):
             P.cyl(V(0, yy, GUN_Z), V(0, yy + 0.012, GUN_Z), 0.039, segs=seg, region=STEEL)
-    if wear == 25:
-        P.rotate("X", -10, V(0, -0.18, GUN_Z))
-    if wear == 0:
-        P.shift(V(0, 0, -(GUN_Z - 0.05)))
-        P.rotate("Z", 14, V(0, -0.1, 0.05))
-        P.shift(V(0.24, -0.04, 0))
     return P
 
 
 def debris(hp):
-    P = Part("debris", hp)
+    P = BPart("debris", hp, (-0.265, 0.335, 0.0))
     P.hexa([V(-0.36, 0.22, 0.0), V(-0.17, 0.25, 0.0), V(-0.17, 0.46, 0.0), V(-0.36, 0.43, 0.0),
             V(-0.36, 0.22, 0.03), V(-0.17, 0.25, 0.03), V(-0.17, 0.46, 0.05), V(-0.36, 0.43, 0.03)], SCORCH, ch=0.01)
     return P
 
 
-def apply_group(parts, matrix, names):
-    for p in parts:
-        if any(p.name == n or p.name.startswith(n + "_") for n in names):
-            p.transform(matrix)
+def apply_damage(part, wear):
+    entry = DAMAGE.get(part.name)
+    if entry is None or wear not in entry[1]:
+        return
+    origin, states = entry
+    rx, ry, rz, shift = states[wear]
+    for axis, degrees in (("X", rx), ("Y", ry), ("Z", rz)):
+        if degrees:
+            part.rotate(axis, degrees, origin)
+    if shift != NO_SHIFT:
+        part.shift(V(*shift))
+
+
+def in_group(name, names):
+    return any(name == n or name.startswith(n + "_") for n in names)
 
 
 def rot_about(axis, deg, origin):
     return Matrix.Translation(Vector(origin)) @ Matrix.Rotation(math.radians(deg), 4, axis) @ Matrix.Translation(-Vector(origin))
 
 
-BODY_GROUP = ("body", "stowage", "bonnet", "bullbar", "cage", "front_hoop", "rear_plate", "door", "gun_mount", "gun", "fender", "exhaust", "headlamps")
+def tilt_body_group(parts, wear):
+    """The tub settles: every part riding on the body takes the same tilt; the torn-off gun does not."""
+    if wear not in GROUP_TILT:
+        return
+    pitch, roll = GROUP_TILT[wear]
+    matrix = Matrix.Translation(V(0.012, 0, 0)) @ rot_about("Y", roll, (0, 0, 0)) @ rot_about("X", pitch, (0, 0, 0))
+    riding = tuple(n for n in BODY_GROUP if not (wear == 0 and n == "gun"))
+    for part in parts:
+        if in_group(part.name, riding):
+            part.transform(matrix)
+
+
+def wheels_and_fenders(hp, wear):
+    parts = []
+    for tag, (side, y) in WHEELS.items():
+        if tag not in GONE_WHEELS[wear]:
+            parts.append(lathe_wheel(hp, tag, side, y, FLAT_WHEELS.get(tag, {}).get(wear, 1.0)))
+        if tag not in GONE_FENDERS[wear]:
+            parts.append(fender(hp, tag, side, y))
+    return parts
 
 
 def build(hp, wear):
-    parts = [body(hp, wear), exhaust(hp, wear), stowage(hp, wear), cage_side(hp, -1, wear), cage_side(hp, 1, wear), cage_cap(hp, wear), front_hoop(hp, wear)]
-    parts += [bonnet(hp, wear), headlamps(hp, wear), bull_bar(hp, wear), rear_plate(hp, wear)]
-    for s in (-1, 1):
-        if wear > 25 or (wear == 25 and s < 0):
-            parts.append(door(hp, s, wear))
-    parts += [gun_mount(hp, wear), gun(hp, wear)]
-    flat = {"FR": 0.78} if wear == 25 else {"BL": 0.7} if wear == 0 else {}
-    gone_wheels = {"FL", "BR"} if wear == 0 else {"FL"} if wear <= 25 else set()
-    gone_fenders = {100: set(), 60: {"FL"}, 25: {"FL", "BR"}, 0: {"FL", "FR", "BR"}}[wear]
-    for tag, (s, y) in WHEELS.items():
-        if tag not in gone_wheels:
-            parts.append(lathe_wheel(hp, tag, s, y, flat.get(tag, 1.0)))
-        if tag not in gone_fenders:
-            parts.append(fender(hp, tag, s, y, wear))
+    parts = [body(hp), exhaust(hp), stowage(hp), cage_side(hp, -1), cage_side(hp, 1), cage_cap(hp), front_hoop(hp)]
+    parts += [bonnet(hp), headlamps(hp), bull_bar(hp), rear_plate(hp)]
+    parts += [door(hp, s) for s in (-1, 1) if wear > 25 or (wear == 25 and s < 0)]
+    parts += [gun_mount(hp), gun(hp)]
+    parts += wheels_and_fenders(hp, wear)
     if wear == 0:
         parts.append(debris(hp))
-    if wear == 25:
-        apply_group(parts, Matrix.Translation(V(0.012, 0, 0)) @ rot_about("Y", -2.5, (0, 0, 0.0)) @ rot_about("X", 3, (0, 0, 0.0)), BODY_GROUP)
-    if wear == 0:
-        apply_group(parts, Matrix.Translation(V(0.012, 0, 0.0)) @ rot_about("Y", -3, (0, 0, 0.0)) @ rot_about("X", 4, (0, 0, 0.0)),
-                    tuple(n for n in BODY_GROUP if n != "gun"))
+    for part in parts:
+        apply_damage(part, wear)
+    tilt_body_group(parts, wear)
     for i, p in enumerate(parts):
         p.finish(i)
     anchors = {}

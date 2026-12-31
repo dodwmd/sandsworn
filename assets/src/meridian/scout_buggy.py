@@ -4,9 +4,13 @@ Builds the game mesh from scout_buggy_geo.py, unwraps one atlas, splits it into 
 pivots, and wires one material from the baked maps in scout_buggy_maps/ (base colour, tangent normal,
 ORM). Vertex colour: R = TEAM mask, G = wear, B = 0. Light-vehicle class, +Y forward, base at z 0.
 
+Node tree: body carries every part riding on it (wheels stay at the root), gun carries anchor_muzzle, exhaust carries
+anchor_exhaust, body carries the smoke anchors. Every node sits on its joint (pivot follows the geometry through each wear transform). The gun node is also
+turned so its local +Y is the barrel axis: recoil is a move along its local -Y and anchor_muzzle (the barrel tip, where
+the flash starts) follows. Other nodes keep identity rotation.
+
 Parameters (globals before exec, or environment):
   WEAR  SANDSWORN_WEAR  100 / 60 / 25 / 0 (0 = wreck)
-  SEAT  SANDSWORN_SEAT  player | enemy  preview tint of the TEAM zone (never in the exported material)
 Run standalone with `blender -b --python scout_buggy.py`, or via assets/tools/run.sh.
 """
 
@@ -15,6 +19,7 @@ import sys
 
 import bmesh
 import bpy
+from mathutils import Matrix, Quaternion
 
 HERE = os.path.dirname(os.path.abspath(globals().get("__file__", "assets/src/meridian/scout_buggy.py")))
 if HERE not in sys.path:
@@ -24,10 +29,8 @@ from harvester_geo import hsh
 import harvester_uv as uvstore
 
 WEAR = int(globals().get("WEAR", os.environ.get("SANDSWORN_WEAR", "100")))
-SEAT = str(globals().get("SEAT", os.environ.get("SANDSWORN_SEAT", "player")))
 PREFIX = "scout_buggy"
 MAPS = os.path.join(HERE, "scout_buggy_maps")
-TEX = 512
 
 
 def purge(prefix=PREFIX):
@@ -89,6 +92,9 @@ def joined_low(wear=None):
     return obj, parts, anchors
 
 
+AXIS_PARTS = ("gun",)
+
+
 def split_parts(joined, parts, collection):
     mesh = joined.data
     out = []
@@ -102,7 +108,9 @@ def split_parts(joined, parts, collection):
             bm.free()
             continue
         pivot = part.pivot
-        bmesh.ops.translate(bm, vec=-pivot, verts=bm.verts)
+        orientation = part.orientation if part.name in AXIS_PARTS else Quaternion()
+        to_local = orientation.to_matrix().to_4x4().inverted() @ Matrix.Translation(-pivot)
+        bmesh.ops.transform(bm, matrix=to_local, verts=bm.verts)
         sub = bpy.data.meshes.new(f"{PREFIX}_{part.name}")
         bm.to_mesh(sub)
         bm.free()
@@ -114,6 +122,8 @@ def split_parts(joined, parts, collection):
             sub.color_attributes.render_color_index = 0
         obj = bpy.data.objects.new(f"{PREFIX}_{part.name}", sub)
         obj.location = pivot
+        obj.rotation_mode = "QUATERNION"
+        obj.rotation_quaternion = orientation
         collection.objects.link(obj)
         out.append(obj)
     return out
@@ -185,7 +195,30 @@ def build(wear=None):
         empty.empty_display_size = 0.04
         empty.location = pos
         coll.objects.link(empty)
+    link_hierarchy(coll)
     return objs
+
+
+ANCHOR_OWNER = {"anchor_muzzle": "gun", "anchor_exhaust": "exhaust", "smoke_engine": "body", "smoke_cab": "body"}
+
+
+def link_hierarchy(coll):
+    """Parents keep their world transform: body-group parts under body, anchors under their owner part."""
+    bpy.context.view_layer.update()
+    by_name = {o.name: o for o in coll.objects}
+    body = by_name[f"{PREFIX}_body"]
+
+    def adopt(child, parent):
+        child.parent = parent
+        child.matrix_parent_inverse = parent.matrix_world.inverted()
+
+    for name, obj in by_name.items():
+        part = name.removeprefix(f"{PREFIX}_")
+        if obj.type == "MESH" and part != "body" and geo.in_group(part, geo.BODY_GROUP):
+            adopt(obj, body)
+    for anchor, owner in ANCHOR_OWNER.items():
+        if anchor in by_name:
+            adopt(by_name[anchor], by_name[f"{PREFIX}_{owner}"])
 
 
 if globals().get("BUILD", True):
