@@ -169,7 +169,8 @@ describe("snapshot hud", () => {
     const port = recordingPort();
     const host = new SimHost(port, () => withYard());
     host.handle({ type: "init", level: "x", factions: ["red", "blue"], seed: 1 });
-    host.tick();
+    host.step();
+    host.publish();
     expect(port.snapshots()[0]?.hud.supplies).toBe(1000);
     expect(port.posted[0]?.transfer).toHaveLength(12);
   });

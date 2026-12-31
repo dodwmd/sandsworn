@@ -25,13 +25,15 @@ export interface HostDeps {
 export function attachSimHost(scope: WorkerScope, deps: HostDeps): () => void {
   const host = new SimHost(scope, deps.createSim);
   const loop = new FixedStepLoop(deps.now, () => {
-    host.tick();
+    host.step();
   });
   host.bindLoop(loop);
   scope.onmessage = (event) => {
     host.handle(event.data);
   };
-  const cancel = deps.schedule(() => loop.wake(), WAKE_INTERVAL_MS);
+  const cancel = deps.schedule(() => {
+    if (loop.wake() > 0) host.publish();
+  }, WAKE_INTERVAL_MS);
   return () => {
     cancel();
     scope.onmessage = null;
