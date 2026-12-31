@@ -476,6 +476,31 @@
   flex-shrink: 0;
 }
 
+.ui-structure-units {
+  margin-top: 0.25rem;
+}
+
+.ui-structure .ui-production {
+  flex: none;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  background: none;
+  border: 0;
+  font-size: 0.8125rem;
+}
+
+.ui-structure-queue {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-structure-units[hidden],
+.ui-structure-queue[hidden] {
+  display: none;
+}
+
 .ui-structure .ui-button {
   margin-top: 0.25rem;
   padding: 0.2rem 0.75rem;

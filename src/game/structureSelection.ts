@@ -1,10 +1,13 @@
+import type { StructureDef } from "../data/schema";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import { EntityKind, type DefLookup } from "../sim/defs";
 import type { FrameArea } from "../render/structureFrame";
 import { percentText } from "../ui/percent";
+import type { QueueRowView } from "../ui/queueRows";
 import type { SelectionStore } from "../ui/selectionStore";
 import type { StructurePanelView } from "../ui/structurePanel";
 import { ownerFromWire, type HudQueueEntry, type SnapshotMessage } from "./protocol";
+import { producerItems, type ProductionContext } from "./productionItems";
 import type { ShapeResolver } from "./shapeResolver";
 
 const PERCENT = 100;
@@ -36,6 +39,16 @@ export function selectedStructureId(
   return row === undefined ? undefined : snapshot.entities.id[row];
 }
 
+export function selectedProducer(
+  snapshot: SnapshotMessage,
+  selection: SelectionStore,
+  defs: DefLookup,
+): { readonly id: number; readonly structure: StructureDef } | undefined {
+  const row = selectedRow(snapshot, selection);
+  const structure = row === undefined ? undefined : defs.structureAt(snapshot.entities.def[row]);
+  return row === undefined || !structure ? undefined : { id: snapshot.entities.id[row], structure };
+}
+
 export function selectedFootprint(
   snapshot: SnapshotMessage,
   selection: SelectionStore,
@@ -48,28 +61,30 @@ export function selectedFootprint(
   return footprint && { x: x[row], y: y[row], w: footprint.w, h: footprint.h };
 }
 
-function queueLine(defs: DefLookup, entry: HudQueueEntry): string {
+function queueRow(defs: DefLookup, entry: HudQueueEntry): QueueRowView {
   const name = (defs.unitAt(entry.def) ?? defs.structureAt(entry.def))?.name ?? "Unknown";
-  return entry.ready ? `${name} ready` : `${name} ${percentText(entry.progress)}`;
+  const label = entry.ready ? `${name} ready` : `${name} ${percentText(entry.progress)}`;
+  return { id: entry.id, label, cancelLabel: `Cancel ${name}` };
 }
 
 export function structurePanelView(
   snapshot: SnapshotMessage,
   selection: SelectionStore,
-  defs: DefLookup,
+  context: ProductionContext,
   refundPercent: number,
 ): StructurePanelView | undefined {
   const row = selectedRow(snapshot, selection);
-  const def = row === undefined ? undefined : defs.structureAt(snapshot.entities.def[row]);
+  const def = row === undefined ? undefined : context.defs.structureAt(snapshot.entities.def[row]);
   if (row === undefined || !def) return undefined;
   const id = snapshot.entities.id[row];
   return {
     name: def.name,
     hp: snapshot.entities.hp[row],
     maxHp: def.hp,
+    units: producerItems(context, snapshot.hud, id, def),
     queue: snapshot.hud.queue
       .filter((entry) => entry.producer === id)
-      .map((entry) => queueLine(defs, entry)),
+      .map((entry) => queueRow(context.defs, entry)),
     refund: Math.floor((def.cost * refundPercent) / PERCENT),
     ...(ownStructureCount(snapshot) <= 1 ? { sellBlocked: LAST_STRUCTURE_REASON } : {}),
   };

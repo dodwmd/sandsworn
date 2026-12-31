@@ -14,6 +14,7 @@ import {
   PLACE_READY_KEY,
   SLAB_KEY,
   STOP_KEY,
+  UNIT_MENU_KEY,
 } from "./bindings";
 
 interface GuideRow {
@@ -99,6 +100,20 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
         action: "Sell the selected structure",
         keys: `${joinKeys(SELL_KEYS)}, or the Sell button in the selection panel (it shows the refund, and selling is immediate)`,
       },
+    ],
+  },
+  {
+    title: "Training units",
+    rows: [
+      {
+        action: "Train a unit",
+        keys: "Select your Barracks, Vehicle Factory or another producer, then click the unit in its panel (shift and click fills its queue)",
+      },
+      {
+        action: "Focus the selected producer's unit list",
+        keys: `${keyLabel(UNIT_MENU_KEY)} (again for next unit), then Enter or Space to queue one, Shift and Enter to fill the queue`,
+      },
+      { action: "Cancel a queued unit", keys: "The x button on its row in the producer's panel" },
     ],
   },
   {

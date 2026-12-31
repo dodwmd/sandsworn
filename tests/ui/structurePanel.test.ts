@@ -11,19 +11,23 @@ const view: StructurePanelView = {
   name: "Barracks",
   hp: 120,
   maxHp: 300,
+  units: [],
   queue: [],
   refund: 75,
 };
 
+const trooper = { id: "trooper", name: "Trooper", cost: 100, queued: 0 };
+const medic = { id: "medic", name: "Medic", cost: 150, queued: 1, progress: 0.5 };
+
 let root: HTMLElement;
 let panel: StructurePanel;
-const onSell = vi.fn();
+const actions = { onSell: vi.fn(), onQueue: vi.fn(), onCancel: vi.fn() };
 
 beforeEach(() => {
   vi.resetAllMocks();
   root = document.createElement("div");
   document.body.append(root);
-  panel = mountStructurePanel(root, onSell);
+  panel = mountStructurePanel(root, actions);
 });
 
 afterEach(() => {
@@ -33,16 +37,21 @@ afterEach(() => {
 
 const section = (): HTMLElement | null => root.querySelector(".ui-structure");
 const sellButton = (): HTMLButtonElement | null =>
-  root.querySelector<HTMLButtonElement>(".ui-structure button");
+  root.querySelector<HTMLButtonElement>(".ui-structure-sell");
+const unitList = (): HTMLElement | null => root.querySelector(".ui-structure-units");
+const unitButtons = (): HTMLButtonElement[] => [
+  ...root.querySelectorAll<HTMLButtonElement>(".ui-structure-units button"),
+];
+const queueList = (): HTMLElement | null => root.querySelector(".ui-structure-queue");
+const cancelButtons = (): HTMLButtonElement[] => [
+  ...root.querySelectorAll<HTMLButtonElement>(".ui-structure-queue button"),
+];
+const queueRows = (): string[] =>
+  [...root.querySelectorAll(".ui-structure-queue li")].map((row) => row.textContent);
 
 describe("structure lines", () => {
   it("names the structure and its health", () => {
     expect(structureLines(view)).toEqual(["Barracks", "Health 120 / 300"]);
-  });
-
-  it("lists what a producer is building", () => {
-    const lines = structureLines({ ...view, queue: ["Trooper 40%", "Trooper ready"] });
-    expect(lines.slice(2)).toEqual(["Building: Trooper 40%", "Building: Trooper ready"]);
   });
 });
 
@@ -61,19 +70,13 @@ describe("structure panel", () => {
   it("calls back when the sell button is clicked", () => {
     panel.update(view);
     sellButton()?.click();
-    expect(onSell).toHaveBeenCalledOnce();
+    expect(actions.onSell).toHaveBeenCalledOnce();
   });
 
   it("hides again when the selection is gone", () => {
     panel.update(view);
     panel.update(undefined);
     expect(section()?.hidden).toBe(true);
-  });
-
-  it("removes rows when the queue shrinks", () => {
-    panel.update({ ...view, queue: ["A 10%", "B 20%", "C 30%"] });
-    panel.update({ ...view, queue: ["A 10%"] });
-    expect(root.querySelectorAll(".ui-structure-lines p")).toHaveLength(3);
   });
 
   it("shows a disabled button with the reason when the sale is blocked", () => {
@@ -90,12 +93,85 @@ describe("structure panel", () => {
     const kept = sellButton();
     panel.dispose();
     kept?.click();
-    expect(onSell).not.toHaveBeenCalled();
+    expect(actions.onSell).not.toHaveBeenCalled();
   });
 
   it("follows a changed refund", () => {
     panel.update(view);
     panel.update({ ...view, refund: 10 });
     expect(sellButton()?.textContent).toBe("Sell: +10 glint");
+  });
+});
+
+describe("the unit list of a producer", () => {
+  it("lists what the producer trains with cost and queued progress", () => {
+    panel.update({ ...view, units: [trooper, medic] });
+    expect(unitList()?.hidden).toBe(false);
+    expect(unitButtons().map((b) => b.textContent)).toEqual(["Trooper (100)", "Medic (150)x1 50%"]);
+  });
+
+  it("shows no list for a structure that trains nothing", () => {
+    panel.update({ ...view, units: [trooper] });
+    panel.update(view);
+    expect(unitList()?.hidden).toBe(true);
+  });
+
+  it("queues the clicked unit and reports a shift click", () => {
+    panel.update({ ...view, units: [trooper, medic] });
+    unitButtons()[0].click();
+    unitButtons()[1].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    expect(actions.onQueue.mock.calls).toEqual([
+      ["trooper", 0, false],
+      ["medic", 0, true],
+    ]);
+  });
+
+  it("disables an unavailable unit and names the reason", () => {
+    panel.update({ ...view, units: [{ ...trooper, reason: "Not enough glint" }] });
+    expect(unitButtons()[0].disabled).toBe(true);
+    expect(unitButtons()[0].textContent).toContain("Not enough glint");
+    unitButtons()[0].click();
+    expect(actions.onQueue).not.toHaveBeenCalled();
+  });
+
+  it("focuses the first available unit, then the next", () => {
+    panel.update({
+      ...view,
+      units: [{ ...trooper, reason: "Queue full" }, medic, { ...trooper, id: "guard" }],
+    });
+    panel.focusUnits();
+    expect(document.activeElement).toBe(unitButtons()[1]);
+    panel.focusUnits();
+    expect(document.activeElement).toBe(unitButtons()[2]);
+  });
+});
+
+describe("the queue of a producer", () => {
+  const queue = [
+    { id: 4, label: "Trooper 40%", cancelLabel: "Cancel Trooper" },
+    { id: 9, label: "Medic ready", cancelLabel: "Cancel Medic" },
+  ];
+
+  it("lists each queued item with its own cancel button", () => {
+    panel.update({ ...view, queue });
+    expect(queueRows()).toEqual(["Trooper 40%x", "Medic readyx"]);
+    expect(cancelButtons().map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Cancel Trooper",
+      "Cancel Medic",
+    ]);
+  });
+
+  it("cancels the item whose button was clicked", () => {
+    panel.update({ ...view, queue });
+    cancelButtons()[1].click();
+    expect(actions.onCancel).toHaveBeenCalledExactlyOnceWith(9);
+  });
+
+  it("drops rows that left the queue and hides an empty queue", () => {
+    panel.update({ ...view, queue });
+    panel.update({ ...view, queue: [queue[0]] });
+    expect(queueRows()).toEqual(["Trooper 40%x"]);
+    panel.update(view);
+    expect(queueList()?.hidden).toBe(true);
   });
 });

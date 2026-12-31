@@ -14,3 +14,12 @@ export async function pressKey(
   await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
   await sleep(SETTLE_MS);
 }
+
+const KEY_ENTER = 13;
+
+export async function pressEnter(page: Cdp): Promise<void> {
+  const base = { code: "Enter", key: "Enter", windowsVirtualKeyCode: KEY_ENTER, text: "\r" };
+  await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...base });
+  await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
+  await sleep(SETTLE_MS);
+}
