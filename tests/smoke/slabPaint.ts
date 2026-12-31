@@ -2,16 +2,8 @@ import type { Cdp } from "./cdp.ts";
 import { evaluate, sleep } from "./page.ts";
 import { escape, mouse, pressButton, SLAB_LABEL } from "./slabs.ts";
 import { keepingProblems } from "./battleEnded.ts";
-import {
-  MAX_FAST_ATTEMPTS,
-  availableGlint,
-  MAX_SMOOTH_ATTEMPTS,
-  MOVE_SETTLE_MS,
-  ONE_FAST_MOVE,
-  paintOneStroke,
-  readLabel,
-  SMOOTH,
-} from "./strokes.ts";
+import { describePlan, paintOneStroke } from "./strokePlan.ts";
+import { MOVE_SETTLE_MS, ONE_FAST_MOVE, readLabel, SMOOTH, type Shape } from "./strokes.ts";
 
 const REASON_HOVER = { x: [140, 260, 380, 500], y: [110, 220, 330, 440] };
 const REASONS = /touch existing concrete|bare rock|Already concrete|Off the edge|Not enough glint/;
@@ -32,16 +24,27 @@ export const SCROLL_STRUCTURES_TO_TOP = `(() => {
   if (panel) panel.scrollTop = 0;
 })()`;
 
-async function collectStrokeProblems(page: Cdp, problems: string[]): Promise<void> {
-  const stroke = await paintOneStroke(page, SMOOTH, MAX_SMOOTH_ATTEMPTS);
-  if (!stroke) problems.push("one press-drag-release did not lay several slab tiles");
-  else if (stroke.readout === null || !/slab tiles?: \d+ glint/.test(stroke.readout)) {
+async function tilesProblems(page: Cdp, shape: Shape, what: string): Promise<string[]> {
+  const painted = await paintOneStroke(page, shape);
+  if ("unplanned" in painted) {
+    return [`no ${what} stroke could be planned over free rock (${painted.unplanned})`];
+  }
+  const { plan, stroke } = painted;
+  const problems: string[] = [];
+  if (stroke.tiles < shape.minTiles) {
+    problems.push(
+      `a ${what} stroke planned over free rock ${describePlan(plan)} sent ${String(stroke.tiles)} placeSlab commands, expected at least ${String(shape.minTiles)}`,
+    );
+  }
+  if (shape === SMOOTH && !/slab tiles?: \d+ glint/.test(stroke.readout ?? "")) {
     problems.push(`no cost readout while painting (saw ${String(stroke.readout)})`);
   }
-  if (!(await paintOneStroke(page, ONE_FAST_MOVE, MAX_FAST_ATTEMPTS))) {
-    const glint = String(await availableGlint(page));
-    problems.push(`press and one fast move did not lay several tiles (Available ${glint} glint)`);
-  }
+  return problems;
+}
+
+async function collectStrokeProblems(page: Cdp, problems: string[]): Promise<void> {
+  problems.push(...(await tilesProblems(page, SMOOTH, "press-drag-release")));
+  problems.push(...(await tilesProblems(page, ONE_FAST_MOVE, "press and one fast move")));
   if ((await hoverReason(page)) === undefined) {
     problems.push("hovering an unbuildable slab tile showed no reason beside the cursor");
   }

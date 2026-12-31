@@ -1,10 +1,10 @@
 import type { Cdp } from "./cdp.ts";
-import { keepingProblems, requireBattle } from "./battleEnded.ts";
+import { keepingProblems } from "./battleEnded.ts";
 import { evaluate, sleep } from "./page.ts";
-import { escape, mouse, pressButton, SLAB_LABEL, sweepPoints, type Point } from "./slabs.ts";
-import { dragPath, DOWN, pathAlong, SMOOTH, type Stroke } from "./strokes.ts";
+import { escape, mouse, pressButton, SLAB_LABEL, type Point } from "./slabs.ts";
+import { describePlan, planStroke } from "./strokePlan.ts";
+import { dragPath, SMOOTH } from "./strokes.ts";
 
-const MAX_REACH_ATTEMPTS = 8;
 const LABEL_SETTLE_MS = 160;
 const FRAME_SETTLE_MS = 250;
 const PAINTED = /^(\d+) slab tiles?: \d+ glint$/;
@@ -42,10 +42,6 @@ function paintedCount(readout: string | null): number {
   return match ? Number(match[1]) : 0;
 }
 
-function throughSidebar(from: Point, sidebar: Point): Point[] {
-  return [...pathAlong(from, DOWN, SMOOTH), sidebar];
-}
-
 const isPoint = (value: unknown): value is Point =>
   typeof value === "object" &&
   value !== null &&
@@ -54,26 +50,27 @@ const isPoint = (value: unknown): value is Point =>
 
 const NO_PANEL = "the Structures panel was not found, so the slab sidebar checks could not run";
 
-async function strokeThroughSidebar(page: Cdp, sidebar: Point): Promise<Stroke | undefined> {
-  for (const from of sweepPoints().reverse().slice(0, MAX_REACH_ATTEMPTS)) {
-    await requireBattle(page);
-    const stroke = await dragPath(page, from, throughSidebar(from, sidebar), FRAME_SETTLE_MS);
-    const beforeJump = stroke.readouts.at(-2) ?? null;
-    if (paintedCount(beforeJump) > 0) return stroke;
-  }
-  return undefined;
-}
-
 async function sidebarProblems(page: Cdp): Promise<string[]> {
   const sidebar = await evaluate(page, OVER_STRUCTURES_PANEL);
   if (!isPoint(sidebar)) return [NO_PANEL];
-  const stroke = await strokeThroughSidebar(page, sidebar);
-  if (!stroke) return ["a slab stroke ending over the sidebar could not be exercised"];
+  const planned = await planStroke(page, SMOOTH);
+  if ("unplanned" in planned) {
+    return [
+      `no slab stroke toward the sidebar could be planned over free rock (${planned.unplanned})`,
+    ];
+  }
+  const { plan } = planned;
+  const stroke = await dragPath(page, plan.from, [...plan.path, sidebar], FRAME_SETTLE_MS);
   const visibleTiles = paintedCount(stroke.readouts.at(-2) ?? null);
   const problems: string[] = [];
+  if (visibleTiles === 0) {
+    problems.push(
+      `a slab stroke planned over free rock ${describePlan(plan)} painted nothing before it reached the sidebar`,
+    );
+  }
   if (stroke.tiles !== visibleTiles) {
     problems.push(
-      `a slab stroke dragged over the sidebar laid ${String(stroke.tiles)} tiles, ${String(visibleTiles)} were under the cursor on the map`,
+      `a slab stroke dragged over the sidebar sent ${String(stroke.tiles)} placeSlab commands, ${String(visibleTiles)} were under the cursor on the map`,
     );
   }
   if (stroke.labelSpots.at(-1) !== stroke.labelSpots.at(-2)) {
