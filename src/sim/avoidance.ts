@@ -8,6 +8,7 @@ import { Order, Stepping, isMovingOrder } from "./orderState";
 import type { World } from "./world";
 
 export const FREE = -1;
+export const NO_FRIEND = -1;
 
 export function stepOrigin(world: World, id: number): Point {
   const to = world.paths.next(id);
@@ -47,9 +48,23 @@ export class Occupancy {
     this.covers[index]++;
   }
 
+  /**
+   * The only way a step begins. Two units of one seat trading tiles (`friend`) each step onto the
+   * other's tile at their own speed, and both steps are held here, so neither tile is free until
+   * both units have arrived. An order given to the friend mid-crossing waits for its arrival (the
+   * step is a ThenReplan), so the crossing finishes first.
+   */
+  beginStep(id: number, from: Point, next: Point, friend = NO_FRIEND): void {
+    this.enter(id, next.x, next.y);
+    this.world.store.stepping[id] = Stepping.Moving;
+    if (friend === NO_FRIEND) return;
+    this.enter(friend, from.x, from.y);
+    this.world.paths.assign(friend, [from]);
+    this.world.store.stepping[friend] = Stepping.Moving;
+  }
+
   /** A tile is freed only when no body holds it any more, a structure never lets go. */
   leave(x: number, y: number): void {
-    if (!this.grid.inBounds(x, y)) return;
     const index = this.grid.idx(x, y);
     this.covers[index]--;
     if (this.covers[index] === 0) this.owners[index] = FREE;

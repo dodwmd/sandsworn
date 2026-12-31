@@ -1,6 +1,5 @@
-import { Occupancy, stepOrigin } from "./avoidance";
+import { NO_FRIEND, Occupancy, stepOrigin } from "./avoidance";
 import { BlockPolicy, Verdict } from "./blocking";
-import { beginCrossing } from "./crossing";
 import { ONE, fmul, fromInt, fsqrt, toInt } from "./fixed";
 import type { FlierLookup } from "./fliers";
 import type { Footprint } from "./footprints";
@@ -15,7 +14,6 @@ import type { World } from "./world";
 const SQRT_TWO = fsqrt(fromInt(2));
 const SQRT_HALF = fsqrt(ONE >> 1);
 export const PLANS_PER_TICK = 8;
-const NO_FRIEND = -1;
 
 class Mover {
   private plansLeft = PLANS_PER_TICK;
@@ -131,9 +129,7 @@ class Mover {
     const friend = this.friendOn(id, next);
     const obstacle = this.obstacleOnStep(id, next, friend !== NO_FRIEND);
     if (obstacle) return this.onBlocked(id, obstacle);
-    if (friend !== NO_FRIEND) beginCrossing(this.world, friend, this.tileOf(id));
-    this.occupancy.enter(id, next.x, next.y);
-    store.stepping[id] = Stepping.Moving;
+    this.occupancy.beginStep(id, this.tileOf(id), next, friend);
     store.blockedTicks[id] = 0;
     return true;
   }

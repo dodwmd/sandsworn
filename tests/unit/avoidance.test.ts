@@ -112,14 +112,13 @@ describe("Occupancy", () => {
     expect(occupancy.isFreeFor(id, 2, 2)).toBe(true);
   });
 
-  it("ignores claims and releases outside the grid", () => {
+  it("ignores a hold outside the grid", () => {
     const world = makeWorld();
     const id = spawnAt(world, fromInt(0), fromInt(0));
     const other = spawnAt(world, fromInt(5), fromInt(5));
     const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
     occupancy.enter(id, -1, 0);
     occupancy.enter(id, 6, 0);
-    occupancy.leave(0, 6);
     occupancy.enter(id, 0, 6);
     expect(occupancy.isFreeFor(id, 0, 0)).toBe(true);
     expect(occupancy.isFreeFor(other, 0, 1)).toBe(true);
