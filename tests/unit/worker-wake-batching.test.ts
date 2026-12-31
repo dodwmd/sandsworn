@@ -5,7 +5,7 @@ import type { Sim } from "../../src/sim/tick";
 import { fromInt } from "../../src/sim/fixed";
 import { EntityKind } from "../../src/sim/defs";
 import { SimHost } from "../../src/worker/host";
-import { initMessage, recordingPort } from "./support/workerFixtures";
+import { initMessage, makeTestSim, recordingPort } from "./support/workerFixtures";
 import { SCOUT, withFog } from "./support/fogFixture";
 
 type Script = (stepNumber: number, sim: Sim) => SimEvent[];
@@ -24,7 +24,7 @@ function shotAt(x: number, y: number): SimEvent {
 interface Harness {
   readonly host: SimHost;
   readonly sim: Sim;
-  snapshots(): SnapshotMessage[];
+  readonly snapshots: () => SnapshotMessage[];
 }
 
 function harness(script: Script): Harness {
@@ -115,4 +115,60 @@ describe("a wake of several steps", () => {
       expect(streams(k, 30)).toEqual(perStep);
     },
   );
+});
+
+function errors(port: ReturnType<typeof recordingPort>): string[] {
+  return port.posted.flatMap(({ message }) => (message.type === "error" ? [message.message] : []));
+}
+
+function rig(): { host: SimHost; port: ReturnType<typeof recordingPort>; sims: Sim[] } {
+  const port = recordingPort();
+  const sims: Sim[] = [];
+  const host = new SimHost(port, (init) => {
+    const sim = makeTestSim(init);
+    sims.push(sim);
+    return sim;
+  });
+  return { host, port, sims };
+}
+
+describe("SimHost publishing", () => {
+  it("publishes the events of every step since the last snapshot, in order", () => {
+    const { host, port, sims } = rig();
+    host.handle(initMessage);
+    let n = 0;
+    vi.spyOn(sims[0], "step").mockImplementation(() => [slab(++n)]);
+    host.step();
+    host.step();
+    host.publish();
+    host.step();
+    host.publish();
+    const [first, second] = port.snapshots();
+    expect(first.events).toEqual([slab(1), slab(2)]);
+    expect(second.events).toEqual([slab(3)]);
+  });
+
+  it("names a snapshot failure and stops publishing", () => {
+    const { host, port, sims } = rig();
+    host.handle(initMessage);
+    host.step();
+    vi.spyOn(sims[0], "snapshot").mockImplementation(() => {
+      throw new Error("boom");
+    });
+    host.publish();
+    expect(errors(port)).toEqual(["snapshot failed: boom"]);
+    host.step();
+    host.publish();
+    expect(port.snapshots()).toEqual([]);
+  });
+
+  it("drops the steps pending before a new init", () => {
+    const { host, port, sims } = rig();
+    host.handle(initMessage);
+    vi.spyOn(sims[0], "step").mockImplementation(() => [slab(1)]);
+    host.step();
+    host.handle(initMessage);
+    host.publish();
+    expect(port.snapshots()[0].events).toEqual([]);
+  });
 });

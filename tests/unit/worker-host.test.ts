@@ -1,5 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
-import type { SimEvent } from "../../src/sim/world";
+import { describe, expect, it } from "vitest";
 import { LOCAL_PLAYER } from "../../src/shared/localPlayer";
 import { SimHost } from "../../src/worker/host";
 import type { Sim } from "../../src/sim/tick";
@@ -14,10 +13,6 @@ import {
   type RecordingPort,
 } from "./support/workerFixtures";
 import { throwNonError } from "./support/throwNonError";
-
-function slab(order: number): SimEvent {
-  return { type: "slabPlaced", player: 0, x: order, y: 0 };
-}
 
 interface Rig {
   host: SimHost;
@@ -129,45 +124,6 @@ describe("SimHost", () => {
     expect(port.snapshots()[0]?.events).toEqual([
       { type: "commandRejected", reason: "unknownUnit", player: LOCAL_PLAYER },
     ]);
-  });
-
-  it("publishes the events of every step since the last snapshot, in order", () => {
-    const { host, port, sims } = rig();
-    host.handle(initMessage);
-    let n = 0;
-    vi.spyOn(sims[0], "step").mockImplementation(() => [slab(++n)]);
-    host.step();
-    host.step();
-    host.publish();
-    host.step();
-    host.publish();
-    const [first, second] = port.snapshots();
-    expect(first.events).toEqual([slab(1), slab(2)]);
-    expect(second.events).toEqual([slab(3)]);
-  });
-
-  it("names a snapshot failure and stops publishing", () => {
-    const { host, port, sims } = rig();
-    host.handle(initMessage);
-    host.step();
-    vi.spyOn(sims[0], "snapshot").mockImplementation(() => {
-      throw new Error("boom");
-    });
-    host.publish();
-    expect(errors(port)).toEqual(["snapshot failed: boom"]);
-    host.step();
-    host.publish();
-    expect(port.snapshots()).toEqual([]);
-  });
-
-  it("drops the steps pending before a new init", () => {
-    const { host, port, sims } = rig();
-    host.handle(initMessage);
-    vi.spyOn(sims[0], "step").mockImplementation(() => [slab(1)]);
-    host.step();
-    host.handle(initMessage);
-    host.publish();
-    expect(port.snapshots()[0].events).toEqual([]);
   });
 
   it("submits commands for the local player", () => {
