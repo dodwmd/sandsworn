@@ -10,7 +10,6 @@ Parameters (globals before exec, or environment):
 Run standalone with `blender -b --python harvester.py`, or via assets/tools/run.sh.
 """
 
-import math
 import os
 import sys
 
@@ -21,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(globals().get("__file__", "assets/src/mer
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import harvester_geo as geo
+import harvester_uv as uvstore
 
 WEAR = int(globals().get("WEAR", os.environ.get("SANDSWORN_WEAR", "100")))
 SEAT = str(globals().get("SEAT", os.environ.get("SANDSWORN_SEAT", "player")))
@@ -72,53 +72,11 @@ def paint_vertex_colour(mesh, wear):
     mesh.color_attributes.render_color_index = list(mesh.color_attributes).index(attr)
 
 
-def unwrap(obj):
-    bpy.ops.object.select_all(action="DESELECT")
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-    if not obj.data.uv_layers:
-        obj.data.uv_layers.new(name="UVMap")
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(80), island_margin=0.003, scale_to_bounds=False)
-    bpy.ops.uv.average_islands_scale()
-    bpy.ops.uv.pack_islands(margin=0.003, rotate=False)
-    bpy.ops.object.mode_set(mode="OBJECT")
-
-
-def uv_path(wear):
-    return os.path.join(MAPS, f"wear{wear}_uv.npy")
-
-
-def save_uv(obj, wear):
-    import numpy as np
-
-    data = obj.data.uv_layers.active.data
-    buf = np.empty(len(data) * 2, np.float32)
-    data.foreach_get("uv", buf)
-    os.makedirs(MAPS, exist_ok=True)
-    np.save(uv_path(wear), buf)
-
-
-def load_uv(obj, wear):
-    import numpy as np
-
-    path = uv_path(wear)
-    if not os.path.exists(path):
-        return False
-    buf = np.load(path)
-    layer = obj.data.uv_layers.new(name="UVMap") if not obj.data.uv_layers else obj.data.uv_layers.active
-    if len(buf) != len(layer.data) * 2:
-        return False
-    layer.data.foreach_set("uv", buf)
-    return True
-
-
 def joined_low(wear=None):
     """The unwrapped single-object low poly with vertex colours, plus part list.
 
-    Smart UV Project is not bit-stable between runs, so the committed wear<N>_uv.npy is loaded when its loop count
-    matches; only a missing or mismatched file is unwrapped again and saved.
+    The mesh is built in a fixed order, so the committed wear<N>_uv.npy applies to it loop for loop. A file whose
+    stored vertex positions differ from the built mesh is rejected and the mesh is unwrapped again.
     """
     wear = WEAR if wear is None else wear
     parts, anchors = geo.build(False, wear)
@@ -126,9 +84,7 @@ def joined_low(wear=None):
     paint_vertex_colour(mesh, wear)
     obj = bpy.data.objects.new(f"{PREFIX}_lowbake", mesh)
     bpy.context.scene.collection.objects.link(obj)
-    if not load_uv(obj, wear):
-        unwrap(obj)
-        save_uv(obj, wear)
+    uvstore.apply_uv(obj, MAPS, wear)
     return obj, parts, anchors
 
 

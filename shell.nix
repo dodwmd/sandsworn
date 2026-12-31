@@ -17,6 +17,11 @@ let
 
     listening() { ${pkgs.iproute2}/bin/ss -ltn "sport = :$port" | grep -q LISTEN; }
     running() { [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; }
+    owned() {
+      pid="$(cat "$pidfile" 2>/dev/null)" || return 1
+      tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q "xvfb-run.*mcp_boot.py" \
+        && [ "$(${pkgs.procps}/bin/ps -o pgid= -p "$pid" | tr -d ' ')" = "$pid" ]
+    }
 
     case "''${1:-status}" in
       install)
@@ -27,7 +32,7 @@ let
           echo "add-on missing ($addon); run: blender-mcp install" >&2; exit 1
         fi
         SANDSWORN_MCP_PORT="$port" LIBGL_ALWAYS_SOFTWARE=1 \
-          setsid ${pkgs.xvfb-run}/bin/xvfb-run -a -s "-screen 0 1920x1080x24" \
+          ${pkgs.util-linux}/bin/setsid ${pkgs.xvfb-run}/bin/xvfb-run -a -s "-screen 0 1920x1080x24" \
           $blender --factory-startup --python "$boot" \
           > "$logfile" 2>&1 &
         echo $! > "$pidfile"
@@ -37,7 +42,8 @@ let
         done
         echo "not listening after 60s; see $logfile" >&2; exit 1 ;;
       stop)
-        if running; then kill -- "-$(cat "$pidfile")" 2>/dev/null; fi
+        if running && owned; then kill -- "-$(cat "$pidfile")" 2>/dev/null
+        elif running; then echo "pid $(cat "$pidfile") is not the xvfb-run started here; not signalling it" >&2; fi
         rm -f "$pidfile"; echo stopped ;;
       status)
         if listening; then echo "up on port $port"; else echo "down"; exit 1; fi ;;

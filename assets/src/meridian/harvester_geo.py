@@ -2,14 +2,16 @@
 
 Pure geometry: `build(hp, wear)` returns Part objects (bmesh in world space, +Y forward, tiles) and
 smoke anchor positions. `hp=True` adds bevels, panel gaps, bolts, vents, hoses and tyre lugs on top
-of the SAME large forms, so the baked low-poly matches the high-poly. Deterministic, no randomness
-beyond fixed hashes. Face layers: region (palette/material id), team (TEAM mask), part (index).
+of the SAME large forms, so the baked low-poly matches the high-poly. No randomness beyond fixed
+hashes; every finished part is rebuilt in canonical element order (harvester_canon.py). Face layers: region (palette/material id), team (TEAM mask), part (index).
 """
 
 import math
 
 import bmesh
 from mathutils import Matrix, Vector
+
+from harvester_canon import canonical_bmesh
 
 IRON, SLAB, OXIDE, SLAG, LIME, CHALK, SCORCH, TEAM, RUBBER, STEEL, ORE, GLASS, GAUGE = range(13)
 
@@ -96,9 +98,7 @@ class Part:
         for f in faces.values():
             f[self.partid] = tag
         normals = {k: f.normal.copy() for k, f in faces.items()}
-        edges = {e for v in vs for e in v.link_edges if e.other_vert(v) in vs}
-        if flat_bottom:
-            edges = {e for e in edges if not all(v in vs[:4] for v in e.verts)}
+        edges = self.box_edges(vs, flat_bottom)
         width = ch if ch else (0.0045 if self.hp else 0.0)
         if width and edges:
             width = min(width, 0.42 * min(e.calc_length() for e in edges))
@@ -129,6 +129,20 @@ class Part:
                 elif bolts and f.calc_area() > 0.02:
                     self.bolt_ring(f, bolts)
         return faces
+
+    @staticmethod
+    def box_edges(vs, flat_bottom):
+        """Edges between the box corners, ordered by corner slot so bevel output order never depends on hashing."""
+        slot = {v: i for i, v in enumerate(vs)}
+        found = {}
+        for v in vs:
+            for e in v.link_edges:
+                a, b = (slot.get(x) for x in e.verts)
+                if a is not None and b is not None:
+                    found[(min(a, b), max(a, b))] = e
+        if flat_bottom:
+            found = {k: e for k, e in found.items() if not (k[0] < 4 and k[1] < 4)}
+        return [found[k] for k in sorted(found)]
 
     def split_grid(self, f, us, vs):
         """Replace quad face f by a grid with cut positions us, vs in 0..1. Returns {(i, j): face}."""
@@ -267,6 +281,8 @@ class Part:
                 e.smooth = e.calc_face_angle(0.0) < math.radians(50 if not self.hp else 30)
             else:
                 e.smooth = False
+        self.bm = canonical_bmesh(bm)
+        self.reg, self.team, self.partid = (self.bm.faces.layers.float[name] for name in ("region", "team", "part"))
         return self
 
 
@@ -277,7 +293,6 @@ def tri_count(part):
 def wheel(hp, side, y, wear, tag):
     P = Part(f"wheel_{tag}", hp, (side * WHEEL_X, y, WHEEL_R))
     h, R = WHEEL_H, WHEEL_R
-    out = 1.0
     if hp:
         prof = [(h + 0.02, 0.0), (h + 0.02, 0.06), (h + 0.008, 0.072), (h + 0.008, 0.115), (h - 0.012, 0.13), (h - 0.012, 0.165),
                 (h, 0.175), (h, R - 0.05), (h - 0.008, R - 0.028), (h - 0.03, R - 0.006), (h - 0.05, R), (-h + 0.05, R),
@@ -393,7 +408,7 @@ def hopper(hp, wear):
 def rear_plate(hp, wear):
     P = Part("rear_plate", hp)
     quad = [rear_point(0.12, 0.1), rear_point(0.88, 0.1), rear_point(0.88, 0.94), rear_point(0.12, 0.94)]
-    faces = P.plate(quad, 0.03, SLAG, V(0, -1, 0.5), team=True, ch=0.014, roles={"B": IRON, "K": (SLAG, True), "L": SLAG, "R": SLAG, "F": SLAG}, panel=0.0)
+    P.plate(quad, 0.03, SLAG, V(0, -1, 0.5), team=True, ch=0.014, roles={"B": IRON, "K": (SLAG, True), "L": SLAG, "R": SLAG, "F": SLAG}, panel=0.0)
     if wear == 25:
         n = (rear_point(1, 0.5) - rear_point(0, 0.5)).cross(rear_point(0.5, 1) - rear_point(0.5, 0))
         n = n if n.y < 0 else -n
@@ -644,9 +659,6 @@ def build(hp, wear):
             gone = (wear <= 60 and tag == "BL") or (wear <= 25 and tag != "BR") or (wear == 0 and tag != "BL")
             if not gone:
                 f = fender_plate(hp, s, y, wear, tag)
-                if wear == 25 and tag == "BR" and False:
-                    f.rotate("X", -13, V(0.55, y, 0.53))
-                    f.shift(V(0, 0, -0.03))
                 parts.append(f)
     for stage in (50, 100):
         if wear:

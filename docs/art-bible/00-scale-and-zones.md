@@ -177,7 +177,7 @@ Common ids (`infantry`, `scout-buggy`, `medium-tank`, `artillery`, `harvester`, 
 
 Forbidden in a delta: the TEAM zone, the bounding box, the pivot, mesh topology of the base model, material count, any change to the silhouette of more than 5%. Same UVs and same tri count. Faction-only ids (`meridian-*`, `tessarine-*`) are full models and are exempt; they must still follow the class table.
 
-Code note: the README says "faction variants are not separate files; the game applies the faction colour". A texture delta needs either a per-faction texture on the batch (batch key `id-faction`) or a second atlas region selected by instance data. Decide before authoring deltas.
+Code note: each faction ships its own GLB per id under `public/models/<faction>/<units|structures>/<id>.glb` (assets/README.md, Naming convention), so a faction skin delta is a texture change inside that faction's file, with the same UVs and tri count as the base. Still open: whether the shared base (infantry, harvester) is one authored model with per-faction texture variants, and how the loader maps a def id and faction to a path (no loader exists yet). Decide both before authoring deltas.
 
 ### 2.7 Per-id zone placement (all ids)
 
@@ -225,7 +225,7 @@ Mood: scarcity, heat, protective gear, function over decoration. Reference real-
 ## 4. Conflicts and open items found in the code
 
 - C1 Forward axis: RESOLVED, `+Y` forward in Blender (README and chapters 01 and 10 follow it). Original problem: README said `-Y`. The glTF exporter turns that into glTF `+Z`, but Babylon's glTF loader (left-handed conversion) flips it to Babylon `-Z`, while the placeholders point forward along Babylon `+Z` (tank barrel at z up to 1.0). Also no instance has a rotation today, so facing is not used. The `+Y` choice still needs a loader test when `src/render/models.ts` lands.
-- C2 README says "the game applies the faction colour", but the code applies the SEAT colour (`FACTION_PALETTE` is misnamed; it is indexed by owner, not by house).
+- C2 RESOLVED for file layout: models are per faction (`public/models/<faction>/...`). Still true in code: the game applies the SEAT colour, not a faction colour (`FACTION_PALETTE` is misnamed; it is indexed by owner, not by house). Open: the skin delta mechanism above.
 - C3 Whole-mesh instance tint contradicts a "zone only" recolour; needs the mask shader (2.1).
 - C4 Camera is 30 deg above horizon, not top-down; zone placement rules assume the real angle.
 - C5 Seat schema, `SEATS` and palette are hard-limited to two seats.

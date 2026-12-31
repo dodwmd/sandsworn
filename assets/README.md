@@ -71,6 +71,6 @@ Bake first, once per wear state (the baked PNGs are gitignored; a fresh checkout
 nix-shell --run "blender -b --factory-startup --python assets/src/meridian/harvester_bake.py -- <wear> [samples]"
 ```
 
-The bake loads the committed `harvester_maps/wear<N>_uv.npy` when its loop count matches the mesh and writes it only when it is missing or mismatched, so a rebake leaves tracked files unchanged. Export stops with a non-zero exit and prints the bake command when a `wear<N>_{base,normal,orm}.png` is missing.
+The bake applies the committed `harvester_maps/wear<N>_uv.npy` only when its stored per-loop vertex positions match the built mesh, and writes a new file (printing `UV_REGENERATED`, to be committed with the rebake) only when it does not, so a normal rebake leaves tracked files unchanged. `assets/tools/check_determinism.sh` and `assets/tools/compare_glb.py` verify that a rebuild matches (see `docs/art-bible/20-model-recipe.md` section 3b). Export stops with a non-zero exit and prints the bake command when a `wear<N>_{base,normal,orm}.png` is missing.
 
 Then export one wear state: `SANDSWORN_SIZE_CLASS=heavy-vehicle SANDSWORN_WEAR=60 nix-shell --run "blender -b --factory-startup --python assets/tools/export_glb.py -- assets/src/meridian/harvester.py heavy-vehicle <out.glb>"` (wear 100, 60, 25, 0 for wreck). `run.sh` also works but its EEVEE preview would overwrite the Cycles renders in the same folder.

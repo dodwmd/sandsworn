@@ -130,7 +130,6 @@ def build_material(wear, shaded=False, seat=None):
     n_fine = g.noise(pos, 110.0, 2.0)
     n_streak = g.noise(streak_vec, 45.0, 3.0)
     pits = g.voronoi(pos, 170.0)
-    cells = g.voronoi(pos, 40.0)
 
     edge_a = g.math("SUBTRACT", 1.0, g.vmath("DOT_PRODUCT", nrm, tnrm).outputs["Value"])
     bevel = g.node("ShaderNodeBevel", samples=8)
@@ -141,7 +140,7 @@ def build_material(wear, shaded=False, seat=None):
     g.n[-1].inputs["Distance"].default_value = 0.06
 
     is_ore, is_team, is_glass = (g.is_region(region, k) for k in (geo.ORE, geo.TEAM, geo.GLASS))
-    is_rubber, is_steel = g.is_region(region, geo.RUBBER), g.is_region(region, geo.STEEL)
+    is_rubber = g.is_region(region, geo.RUBBER)
     plain = g.math("SUBTRACT", 1.0, g.math("MAXIMUM", is_ore, is_glass), clamp=True)
     metalish = g.math("SUBTRACT", 1.0, is_rubber, clamp=True)
 

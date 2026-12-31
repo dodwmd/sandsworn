@@ -38,13 +38,24 @@ All three textures share one UV atlas, 512 px for the harvester (chapter 00 sets
 - Face attributes survive bmesh bevel only if re-copied from a neighbour; the geometry module does this.
 - The shader palette must keep seat hues out of every non-TEAM texel (chapter 00 2.5); the preview shows it immediately.
 - `bpy.ops.object.bake` with `use_selected_to_active` needs exactly one active low object, so bake the joined mesh and split afterwards.
-- Smart UV Project and island packing are not bit-stable between runs (the same mesh gave two different layouts), so a rebuilt model could sample a different bake. The committed `<id>_maps/wear<N>_uv.npy` holds the per-loop UVs. Bake and export load it when its loop count matches the mesh; only a missing or mismatched file is unwrapped again and saved. Delete the file only together with a rebake.
+- Smart UV Project and island packing are not bit-stable between runs, so the layout is unwrapped once and committed as `<id>_maps/wear<N>_uv.npy`: one row per mesh loop with the loop vertex position (x, y, z) and the UV. Bake and export apply it only when every stored position matches the built mesh loop for loop; a file that does not match is rejected, the mesh is unwrapped again, and the new file must be committed together with a rebake of that wear state.
 - Anything that sits in front of a surface in the high poly (a gauge bar over a window) is hit by that surface's bake rays. Keep such swap-in parts out of the high poly and remap their UVs to a texel patch of a matching material (the ore gauge bars sample the ore heap).
 - Blender 5.x: Mix node sockets share names, index them (float 2 and 3, colour 6 and 7); Sky Texture has `MULTIPLE_SCATTERING` and `aerosol_density`.
 
+## 3b. Determinism rules (every model builder, read before writing one)
+
+- Loop order of the built low poly must not depend on the process. Never iterate a `set`, or a `dict` or `set` keyed by BMesh elements or other objects (identity hashes differ per run), and never pass such a collection to a `bmesh.ops` call; build explicit lists in construction order. Even then `bmesh.ops.inset_region`, extrude and bevel return faces in a memory-dependent order, so every finished part is rebuilt in canonical order (faces sorted by rounded geometry, each loop starting at its lowest corner): `harvester_canon.canonical_bmesh`, called from `Part.finish`. New builders reuse it. Seed any randomness through the hash helper, never `random` without a seed.
+- Commit the fingerprinted UV file per wear state (`harvester_uv.py` is the reference implementation: positions per loop, rejected on mismatch).
+- Before committing a model, run the determinism check (two Blender processes, same corner multiset) and compare the exported GLB with a clean rebuild:
+
+```
+assets/tools/check_determinism.sh assets/src/<faction>/<id>.py 100 60 25 0
+python3 assets/tools/compare_glb.py <committed>.glb <rebuilt>.glb
+```
+
 ## 4. Re-run
 
-The baked PNGs in `harvester_maps/` are gitignored (the GLBs embed them); the UV files are committed. Bake first on a fresh checkout: the bake reuses the committed UVs, so it leaves tracked files unchanged, and export exits non-zero with the bake command if a map is missing. Review renders: only the curated set is committed, the rest of `assets/renders/` is ignored.
+The baked PNGs in `harvester_maps/` are gitignored (the GLBs embed them); the UV files are committed. Bake first on a fresh checkout: the bake applies the committed UVs when their stored positions match the built mesh, so it leaves tracked files unchanged, and export exits non-zero with the bake command if a map is missing. Review renders: only the curated set is committed, the rest of `assets/renders/` is ignored.
 
 ```
 nix-shell --run "blender -b --factory-startup --python assets/src/meridian/harvester_bake.py -- 100 24"   # also 60 25 0

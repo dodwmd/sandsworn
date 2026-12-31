@@ -2,13 +2,14 @@
 base colour, roughness and metallic. Writes harvester_maps/wear<N>_{base,normal,orm}.png (512 px).
 
 blender -b --factory-startup --python harvester_bake.py -- <wear: 100|60|25|0> [samples]
-Deterministic: fixed geometry hashes, fixed Cycles seed. Run once per wear state.
+The low poly is built in a fixed order and its UVs come from the committed wear<N>_uv.npy, which is applied only when
+its stored vertex positions match the built mesh. Cycles uses a fixed seed; pixel values can still differ between
+machines. Run once per wear state.
 """
 
 import os
 import sys
 
-import bmesh
 import bpy
 import numpy as np
 
