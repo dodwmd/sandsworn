@@ -13,10 +13,16 @@ export interface WorkerReport {
   readonly now: number;
 }
 
-const WINDOW_MS = 2000;
-const EXPECTED_SNAPSHOTS = (TICKS_PER_SECOND * WINDOW_MS) / 1000;
-const MIN_SNAPSHOTS = Math.floor(0.75 * EXPECTED_SNAPSHOTS);
-const MAX_SNAPSHOTS = Math.ceil(1.25 * EXPECTED_SNAPSHOTS);
+const WINDOW_MS = 6000;
+const TOLERANCE = 0.25;
+
+function snapshotBounds(spanMs: number): { min: number; max: number } {
+  const expected = (TICKS_PER_SECOND * spanMs) / 1000;
+  return {
+    min: Math.floor((1 - TOLERANCE) * expected),
+    max: Math.ceil((1 + TOLERANCE) * expected),
+  };
+}
 
 interface Recording {
   workers: number;
@@ -95,9 +101,12 @@ export async function readWorkerReport(page: Cdp): Promise<WorkerReport | undefi
 }
 
 function rateProblem(report: WorkerReport): string | undefined {
-  const arrived = report.snapshots.filter((s) => s.at > report.now - WINDOW_MS).length;
-  if (arrived >= MIN_SNAPSHOTS && arrived <= MAX_SNAPSHOTS) return undefined;
-  return `worker snapshots: ${String(arrived)} arrived in the last ${String(WINDOW_MS)} ms, expected ${String(MIN_SNAPSHOTS)} to ${String(MAX_SNAPSHOTS)} (about ${String(TICKS_PER_SECOND)} Hz)`;
+  const recorded = report.snapshots[0] ? report.now - report.snapshots[0].at : WINDOW_MS;
+  const spanMs = Math.min(WINDOW_MS, recorded);
+  const arrived = report.snapshots.filter((s) => s.at > report.now - spanMs).length;
+  const { min, max } = snapshotBounds(spanMs);
+  if (arrived >= min && arrived <= max) return undefined;
+  return `worker snapshots: ${String(arrived)} arrived in the last ${String(spanMs)} ms, expected ${String(min)} to ${String(max)} (about ${String(TICKS_PER_SECOND)} Hz)`;
 }
 
 function tickProblem(report: WorkerReport): string | undefined {

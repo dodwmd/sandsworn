@@ -43,6 +43,7 @@ export class PlacementMode {
   private hovered: Hover | undefined;
   private placed: string | undefined;
   private paint: SlabStroke | undefined;
+  private readonly startListeners = new Set<() => void>();
 
   constructor(private readonly player: number) {}
 
@@ -76,6 +77,13 @@ export class PlacementMode {
 
   leave(): void {
     this.hovered = undefined;
+  }
+
+  onStart(listener: () => void): () => void {
+    this.startListeners.add(listener);
+    return () => {
+      this.startListeners.delete(listener);
+    };
   }
 
   enterStructure(structureId: string, footprint: GhostFootprint): void {
@@ -147,5 +155,6 @@ export class PlacementMode {
     this.current = state;
     this.footprint = footprint;
     this.hovered = undefined;
+    for (const listener of this.startListeners) listener();
   }
 }

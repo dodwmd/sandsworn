@@ -68,6 +68,7 @@ describe("routePlacement", () => {
     hover: vi.fn(),
     confirm: vi.fn(),
     cancel: vi.fn(),
+    onStart: () => vi.fn(),
   };
   const rect = { x0: 1, y0: 2, x1: 3, y1: 4 };
   const mods = { shift: false, ctrl: false };
@@ -191,6 +192,7 @@ describe("battle input with placement", () => {
     hover: vi.fn(),
     confirm: vi.fn(),
     cancel: vi.fn(),
+    onStart: () => vi.fn(),
   };
 
   beforeEach(() => {

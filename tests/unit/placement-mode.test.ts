@@ -14,6 +14,22 @@ function structureMode(): PlacementMode {
   return mode;
 }
 
+describe("PlacementMode start listeners", () => {
+  it("notify on each structure and slab entry and stop after dispose", () => {
+    const mode = new PlacementMode(3);
+    let starts = 0;
+    const stop = mode.onStart(() => {
+      starts += 1;
+    });
+    mode.enterSlab();
+    mode.enterStructure("refinery", { w: 3, h: 2 });
+    expect(starts).toBe(2);
+    stop();
+    mode.enterSlab();
+    expect(starts).toBe(2);
+  });
+});
+
 describe("PlacementMode transitions", () => {
   it("starts idle with no ghost", () => {
     const mode = new PlacementMode(3);

@@ -81,6 +81,7 @@ function orderKeyPorts(
     targetAt: (point) => ports.targetAt(point),
     send,
     placementActive: () => ports.placement?.active() === true,
+    onPlacementStart: (listener) => ports.placement?.onStart(listener) ?? (() => undefined),
     overlayOpen: () => ports.overlayOpen?.() === true,
   };
 }
