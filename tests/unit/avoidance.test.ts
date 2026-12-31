@@ -106,10 +106,32 @@ describe("Occupancy", () => {
     const other = spawnAt(world, fromInt(5), fromInt(5));
     const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
     occupancy.enter(other, 2, 2);
-    occupancy.leave(2, 2);
-    expect(occupancy.isFreeFor(id, 2, 2)).toBe(false);
-    occupancy.leave(2, 2);
-    expect(occupancy.isFreeFor(id, 2, 2)).toBe(true);
+    occupancy.leave(other, 2, 2);
+    expect(occupancy.isFreeFor(other, 2, 2)).toBe(false);
+    occupancy.leave(id, 2, 2);
+    expect(occupancy.isFreeFor(other, 2, 2)).toBe(true);
+  });
+
+  it("names a tile after a body that still holds it, never after one that left", () => {
+    const world = makeWorld();
+    const first = spawnAt(world, fromInt(2), fromInt(2));
+    const second = spawnAt(world, fromInt(5), fromInt(5));
+    const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
+    occupancy.enter(second, 2, 2);
+    expect(occupancy.ownerAt(2, 2)).toBe(second);
+    occupancy.leave(second, 2, 2);
+    expect(occupancy.ownerAt(2, 2)).toBe(first);
+    expect(occupancy.holdCount(2, 2)).toBe(1);
+  });
+
+  it("ignores a release by a body that does not hold the tile", () => {
+    const world = makeWorld();
+    const holder = spawnAt(world, fromInt(2), fromInt(2));
+    const stranger = spawnAt(world, fromInt(5), fromInt(5));
+    const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
+    occupancy.leave(stranger, 2, 2);
+    expect(occupancy.ownerAt(2, 2)).toBe(holder);
+    expect(occupancy.holdCount(2, 2)).toBe(1);
   });
 
   it("ignores a hold outside the grid", () => {

@@ -19,9 +19,11 @@ export function stepOrigin(world: World, id: number): Point {
   };
 }
 
+const HOLD_SLOTS = 4;
+
 export class Occupancy {
-  private readonly owners: Int32Array;
-  private readonly covers: Uint8Array;
+  private readonly holders: Int32Array;
+  private readonly counts: Uint8Array;
   private readonly grid: World["grid"];
 
   private constructor(
@@ -30,8 +32,8 @@ export class Occupancy {
     private readonly isFlier: FlierLookup,
   ) {
     this.grid = world.grid;
-    this.owners = new Int32Array(this.grid.width * this.grid.height).fill(FREE);
-    this.covers = new Uint8Array(this.owners.length);
+    this.holders = new Int32Array(this.grid.width * this.grid.height * HOLD_SLOTS).fill(FREE);
+    this.counts = new Uint8Array(this.grid.width * this.grid.height);
   }
 
   static from(world: World, footprints: readonly Footprint[], isFlier: FlierLookup): Occupancy {
@@ -44,8 +46,8 @@ export class Occupancy {
   enter(id: number, x: number, y: number): void {
     if (!this.grid.inBounds(x, y)) return;
     const index = this.grid.idx(x, y);
-    this.owners[index] = id;
-    this.covers[index]++;
+    this.holders[index * HOLD_SLOTS + this.counts[index]] = id;
+    this.counts[index]++;
   }
 
   /**
@@ -63,20 +65,31 @@ export class Occupancy {
     this.world.store.stepping[friend] = Stepping.Moving;
   }
 
-  /** A tile is freed only when no body holds it any more, a structure never lets go. */
-  leave(x: number, y: number): void {
+  /** A body gives up one hold; the tile is named after a body that still holds it, or is free. */
+  leave(id: number, x: number, y: number): void {
     const index = this.grid.idx(x, y);
-    this.covers[index]--;
-    if (this.covers[index] === 0) this.owners[index] = FREE;
+    const base = index * HOLD_SLOTS;
+    const count = this.counts[index];
+    for (let slot = count - 1; slot >= 0; slot--) {
+      if (this.holders[base + slot] !== id) continue;
+      this.holders.copyWithin(base + slot, base + slot + 1, base + count);
+      this.holders[base + count - 1] = FREE;
+      this.counts[index]--;
+      return;
+    }
+  }
+
+  holdCount(x: number, y: number): number {
+    return this.counts[this.grid.idx(x, y)];
   }
 
   isFreeFor(id: number, x: number, y: number): boolean {
-    const owner = this.owners[this.grid.idx(x, y)];
+    const owner = this.ownerAt(x, y);
     return owner === FREE || owner === id;
   }
 
   parkedBlockers(id: number): (x: number, y: number) => boolean {
-    return (x, y) => !this.isFreeFor(id, x, y) && this.isParked(this.owners[this.grid.idx(x, y)]);
+    return (x, y) => !this.isFreeFor(id, x, y) && this.isParked(this.ownerAt(x, y));
   }
 
   solidBlockers(
@@ -99,7 +112,9 @@ export class Occupancy {
   }
 
   ownerAt(x: number, y: number): number {
-    return this.owners[this.grid.idx(x, y)];
+    const index = this.grid.idx(x, y);
+    const count = this.counts[index];
+    return count === 0 ? FREE : this.holders[index * HOLD_SLOTS + count - 1];
   }
 
   isParked(owner: number): boolean {

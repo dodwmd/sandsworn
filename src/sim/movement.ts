@@ -172,10 +172,10 @@ class Mover {
     const origin = stepOrigin(this.world, id);
     store.x[id] = fromInt(target.x);
     store.y[id] = fromInt(target.y);
-    this.occupancy.leave(origin.x, origin.y);
     paths.advance(id);
     if (store.stepping[id] === Stepping.ThenReplan) paths.clear(id);
     store.stepping[id] = Stepping.Idle;
+    this.occupancy.leave(id, origin.x, origin.y);
     if (this.reachedGoal(id)) this.finish(id);
   }
 }
