@@ -1,6 +1,7 @@
 import { isDragBox, normalizeRect, type ScreenRect } from "../render/picking";
 import type { PickModifiers } from "./selection";
 import type { Dispose } from "./dom";
+import { isOverCanvas } from "./overCanvas";
 
 export interface PixelPoint {
   readonly sx: number;
@@ -13,7 +14,10 @@ export interface PointerHandlers {
   order(point: PixelPoint): void;
   doubleClick?(point: PixelPoint, modifiers: PickModifiers): void;
   hover?(point: PixelPoint): void;
-  release?(point: PixelPoint): void;
+  release?(point: PixelPoint, onCanvas: boolean): void;
+  drag?(point: PixelPoint, onCanvas: boolean): void;
+  press?(point: PixelPoint): void;
+  abort?(): void;
 }
 
 const PRIMARY_BUTTON = 0;
@@ -37,11 +41,19 @@ export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers
     handlers.preview(null);
   };
   const onDown = (event: MouseEvent): void => {
-    if (event.button === PRIMARY_BUTTON) origin = localPoint(canvas, event);
+    if (event.button !== PRIMARY_BUTTON) return;
+    origin = localPoint(canvas, event);
+    handlers.press?.(origin);
+  };
+  const onBlur = (): void => {
+    cancel();
+    handlers.abort?.();
   };
   const onMove = (event: MouseEvent): void => {
     if (!origin) return;
-    const rect = rectBetween(origin, localPoint(canvas, event));
+    const at = localPoint(canvas, event);
+    const rect = rectBetween(origin, at);
+    handlers.drag?.(at, isOverCanvas(canvas, event.clientX, event.clientY));
     handlers.preview(isDragBox(rect) ? rect : null);
   };
   const onUp = (event: MouseEvent): void => {
@@ -54,9 +66,10 @@ export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers
     if (event.detail === DOUBLE_CLICK_COUNT && !isDragBox(rect)) {
       handlers.doubleClick?.(at, modifiers);
     }
-    handlers.release?.(at);
+    handlers.release?.(at, isOverCanvas(canvas, event.clientX, event.clientY));
   };
   const onHover = (event: MouseEvent): void => {
+    if (!isOverCanvas(canvas, event.clientX, event.clientY)) return;
     handlers.hover?.(localPoint(canvas, event));
   };
   const onContext = (event: MouseEvent): void => {
@@ -69,7 +82,7 @@ export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers
   canvas.addEventListener("contextmenu", onContext, options);
   window.addEventListener("mousemove", onMove, options);
   window.addEventListener("mouseup", onUp, options);
-  window.addEventListener("blur", cancel, options);
+  window.addEventListener("blur", onBlur, options);
   return () => {
     lifetime.abort();
   };

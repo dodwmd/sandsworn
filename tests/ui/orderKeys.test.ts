@@ -44,8 +44,11 @@ const submit = vi.fn();
 const placement: PlacementPorts = {
   active: () => placing,
   hover: vi.fn(),
+  press: vi.fn(),
+  drag: vi.fn(),
   confirm: vi.fn(),
   cancel: vi.fn(),
+  abort: vi.fn(),
 };
 
 beforeEach(() => {

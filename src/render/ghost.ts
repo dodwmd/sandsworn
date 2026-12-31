@@ -3,10 +3,15 @@ export interface GhostFootprint {
   readonly h: number;
 }
 
+interface Judgement {
+  readonly bad: readonly number[];
+  readonly reason: string | undefined;
+}
+
 export interface PlacementArea {
   readonly width: number;
   readonly height: number;
-  readonly isValid: (x: number, y: number) => boolean;
+  judge(x: number, y: number, footprint: GhostFootprint): Judgement;
 }
 
 export interface GhostCell {
@@ -15,25 +20,34 @@ export interface GhostCell {
   readonly valid: boolean;
 }
 
-function cellValid(area: PlacementArea, x: number, y: number): boolean {
-  const inBounds = x >= 0 && y >= 0 && x < area.width && y < area.height;
-  return inBounds && area.isValid(x, y);
+export interface Ghost {
+  readonly cells: readonly GhostCell[];
+  readonly reason: string | undefined;
 }
 
-export function ghostCells(
+const NO_GHOST: Ghost = { cells: [], reason: undefined };
+
+function inBounds(area: PlacementArea, x: number, y: number): boolean {
+  return x >= 0 && y >= 0 && x < area.width && y < area.height;
+}
+
+export function ghostOf(
   area: PlacementArea,
   footprint: GhostFootprint,
   x: number,
   y: number,
-): GhostCell[] {
-  if (![x, y, footprint.w, footprint.h].every(Number.isInteger)) return [];
+): Ghost {
+  if (![x, y, footprint.w, footprint.h].every(Number.isInteger)) return NO_GHOST;
+  const judgement = area.judge(x, y, footprint);
+  const bad = new Set(judgement.bad);
   const cells: GhostCell[] = [];
   for (let row = y; row < y + footprint.h; row++) {
     for (let column = x; column < x + footprint.w; column++) {
-      cells.push({ x: column, y: row, valid: cellValid(area, column, row) });
+      const valid = inBounds(area, column, row) && !bad.has(row * area.width + column);
+      cells.push({ x: column, y: row, valid });
     }
   }
-  return cells;
+  return { cells, reason: judgement.reason };
 }
 
 export function ghostIsValid(cells: readonly GhostCell[]): boolean {

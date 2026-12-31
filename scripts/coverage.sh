@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-pnpm exec vitest run --coverage
+exec ./scripts/vitest-slot.sh --coverage "$@"

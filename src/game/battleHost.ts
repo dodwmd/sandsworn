@@ -11,8 +11,8 @@ import { mountSpeedControl } from "../ui/speedControl";
 import { SelectionStore } from "../ui/selectionStore";
 import type { Outcome } from "../ui/outcome";
 import { createDefLookup } from "../sim/defs";
-import { mountBattleHud, type BattleHudContext } from "./battleHud";
 import type { ControlsHooks } from "./battleControls";
+import { mountBattleHud, type BattleHudContext } from "./battleHud";
 import { startBattleView, type BattleHooks } from "./battleView";
 import { fullGlintOf } from "./glintLedger";
 import { createStructureDefLookup } from "./structureDefLookup";
@@ -75,27 +75,41 @@ interface Wiring {
   readonly client: SimClient;
   readonly enemy: string;
   readonly houseId: string;
-  readonly ports: Pick<ControlsHooks, "commands" | "placement" | "selection" | "unitDefOf">;
+  readonly ports: SharedPorts;
+}
+
+function controlsHooks(
+  env: BattleEnvironment,
+  ports: SharedPorts,
+  tip: ControlsHooks["tip"],
+): ControlsHooks {
+  return {
+    root: env.root,
+    unitDefOf: ports.unitDefOf,
+    selection: ports.selection,
+    isRefinery: createRefineryLookup(env.data),
+    defs: createDefLookup(env.data),
+    slabCost: loadRules(rulesJson).slabCost,
+    producesUnits: createProducerLookup(env.data),
+    commands: { submit: ports.submit },
+    placement: ports.placement,
+    tip,
+  };
 }
 
 function battleHooks(env: BattleEnvironment, level: LevelDef, wiring: Wiring): BattleHooks {
   const { client, enemy, houseId, ports } = wiring;
+  const tip = {
+    structureDefOf: createStructureDefLookup(env.data),
+    factionOf: seatFactions(env.data, [houseId, enemy]),
+  };
   return {
     glintFull: fullGlintOf(level),
     focus: level.playerStart,
     onFrameError: env.onError,
     snapshots: client,
     shapeOf: createShapeResolver(env.data),
-    controls: {
-      ...ports,
-      root: env.root,
-      isRefinery: createRefineryLookup(env.data),
-      producesUnits: createProducerLookup(env.data),
-      tip: {
-        structureDefOf: createStructureDefLookup(env.data),
-        factionOf: seatFactions(env.data, [houseId, enemy]),
-      },
-    },
+    controls: controlsHooks(env, ports, tip),
   };
 }
 
@@ -143,7 +157,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
         client,
         enemy,
         houseId,
-        ports: { commands: { submit }, placement, selection, unitDefOf },
+        ports: { submit, placement, selection, unitDefOf },
       }),
     );
     stopOutcome = client.onSnapshot(createOutcomeWatch(LOCAL_PLAYER, env.onOutcome));
