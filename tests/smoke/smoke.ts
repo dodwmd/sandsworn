@@ -7,6 +7,7 @@ import { fireProblems } from "./fire.ts";
 import { loopBackProblems } from "./loopBack.ts";
 import { startMiningProblems } from "./startMining.ts";
 import { helpProblems } from "./help.ts";
+import { glintMinedProblems } from "./glintMined.ts";
 import { glintTipProblems } from "./glintTip.ts";
 import { helpLayoutProblems } from "./helpLayout.ts";
 import { groupsProblems } from "./groups.ts";
@@ -171,6 +172,7 @@ async function inspect(holder: PageHolder, url: string): Promise<string[]> {
     problems.push(...(await cameraProblems(page)));
     problems.push(...(await producerProblems(page)));
     problems.push(...(await layoutProblems(page)));
+    problems.push(...(await glintMinedProblems(page)));
     problems.push(...(await glintTipProblems(page)));
     problems.push(...(await helpProblems(page)));
     problems.push(...(await helpLayoutProblems(page)));
