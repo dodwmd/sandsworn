@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import bmesh
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Quaternion
 
 import figure_data as data
 import harvester_uv as uvstore
@@ -102,6 +102,11 @@ def joined_low(spec, wear):
     return obj, parts, anchors
 
 
+def node_orientation(spec, part):
+    """The fire nodes carry the part's accumulated tilt as their rotation; every other node keeps identity."""
+    return part.orientation if part.name in spec.model["fire"] else Quaternion()
+
+
 def split_parts(spec, joined, parts, collection):
     out = []
     for index, part in enumerate(parts):
@@ -109,7 +114,9 @@ def split_parts(spec, joined, parts, collection):
         bm.from_mesh(joined.data)
         layer = bm.faces.layers.float["part"]
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if int(round(f[layer])) != index], context="FACES")
-        bmesh.ops.transform(bm, matrix=Matrix.Translation(-part.pivot), verts=bm.verts)
+        orientation = node_orientation(spec, part)
+        to_node = orientation.to_matrix().to_4x4().inverted() @ Matrix.Translation(-part.pivot)
+        bmesh.ops.transform(bm, matrix=to_node, verts=bm.verts)
         sub = bpy.data.meshes.new(f"{spec.prefix}_{part.name}")
         bm.to_mesh(sub)
         bm.free()
@@ -120,6 +127,8 @@ def split_parts(spec, joined, parts, collection):
         sub.color_attributes.render_color_index = 0
         obj = bpy.data.objects.new(f"{spec.prefix}_{part.name}", sub)
         obj.location = part.pivot
+        obj.rotation_mode = "QUATERNION"
+        obj.rotation_quaternion = orientation
         collection.objects.link(obj)
         out.append(obj)
     return out
@@ -200,11 +209,14 @@ def build(spec, wear):
     mat = glb_material(spec, wear)
     for obj in objs:
         obj.data.materials.append(mat)
+    host_orientation = {part.name: node_orientation(spec, part) for part in parts}
     for anchor, position in anchors.items():
         empty = bpy.data.objects.new(anchor, None)
         empty.empty_display_type = "PLAIN_AXES"
         empty.empty_display_size = 0.04
         empty.location = position
+        empty.rotation_mode = "QUATERNION"
+        empty.rotation_quaternion = host_orientation[spec.model["anchor_owner"][anchor]]
         collection.objects.link(empty)
     link_hierarchy(spec, collection)
     return objs

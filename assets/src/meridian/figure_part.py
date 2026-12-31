@@ -1,7 +1,7 @@
-"""Part class and pose helpers shared by the infantry geometry modules.
+"""Box helpers and pose helpers shared by the infantry geometry modules.
 
-A FigurePart is a Part whose pivot and markers follow every transform. `pose_parts` applies the cumulative damage
-table through the node tree: a part takes its parent's transform on top of its own rotation about its rest pivot.
+`pose_parts` applies the cumulative damage table through the node tree: a part takes its parent's transform on top of
+its own rotation about its rest pivot. A BPart's pivot, markers and orientation follow every transform.
 """
 
 import math
@@ -9,15 +9,7 @@ import math
 import bmesh
 from mathutils import Matrix, Vector
 
-from harvester_geo import Part, V, box_pts, rect_pts
-from scout_buggy_geo import BPart
-
-
-class FigurePart(BPart):
-    """Chamfers are chosen per box: the low poly keeps exactly the chamfers a geometry module asks for."""
-
-    def hexa(self, pts, *args, **kwargs):
-        return Part.hexa(self, pts, *args, **kwargs)
+from harvester_geo import V, box_pts, rect_pts
 
 
 def without(part, faces, keys):
@@ -35,25 +27,27 @@ def taper(part, lower, z0, upper, z1, region, drop=(), **kwargs):
     return without(part, part.hexa(rect_pts(lower, z0, upper, z1), region, **kwargs), drop)
 
 
-def drop_plane(part, point, normal):
-    """Delete every face lying in the plane through `point` whose normal points along `normal` (a hidden contact face)."""
-    normal = Vector(normal).normalized()
-    origin = Vector(point)
-    doomed = [f for f in part.bm.faces if f.normal.dot(normal) > 0.99 and all(abs((v.co - origin).dot(normal)) < 1e-4 for v in f.verts)]
-    bmesh.ops.delete(part.bm, geom=doomed, context="FACES_ONLY")
+def extrude(part, near, far, region_of, team_of=lambda index: False):
+    """Join two matching closed rings of points: edge i of the ring takes region_of(i). Returns the near and far caps."""
+    near_verts = [part.bm.verts.new(p) for p in near]
+    far_verts = [part.bm.verts.new(p) for p in far]
+    count = len(near)
+    for i in range(count):
+        j = (i + 1) % count
+        part.face([near_verts[i], far_verts[i], far_verts[j], near_verts[j]], region_of(i), team_of(i))
+    caps = part.face(near_verts[::-1], region_of(0)), part.face(far_verts, region_of(0))
+    bmesh.ops.recalc_face_normals(part.bm, faces=list(part.bm.faces))
+    return caps
 
 
 def prism(part, profile, x0, x1, region_of, team_of=lambda index: False):
     """Extrude a closed (y, z) profile along X. Edge i runs profile[i] to profile[i + 1]; its face takes region_of(i)."""
-    near = [part.bm.verts.new(V(x0, y, z)) for y, z in profile]
-    far = [part.bm.verts.new(V(x1, y, z)) for y, z in profile]
-    count = len(profile)
-    for i in range(count):
-        j = (i + 1) % count
-        part.face([near[i], far[i], far[j], near[j]], region_of(i), team_of(i))
-    part.face(near[::-1], region_of(0))
-    part.face(far, region_of(0))
-    bmesh.ops.recalc_face_normals(part.bm, faces=list(part.bm.faces))
+    return extrude(part, [V(x0, y, z) for y, z in profile], [V(x1, y, z) for y, z in profile], region_of, team_of)
+
+
+def slab(part, profile, y0, y1, region):
+    """Extrude a closed (x, z) profile along Y (a front-facing outline such as a chipped plate)."""
+    return extrude(part, [V(x, y0, z) for x, z in profile], [V(x, y1, z) for x, z in profile], lambda i: region)
 
 
 def rotation_about(pivot, degrees):
@@ -101,10 +95,9 @@ def pose_parts(parts, model, wear):
         part.transform(world[name])
 
 
-def settle_on_ground(parts, fixed=()):
-    """Lower or raise every moving part together until the lowest vertex touches z 0; `fixed` parts already stand on it."""
-    moving = [part for part in parts if part.name not in fixed]
-    lowest = min(v.co.z for part in moving for v in part.bm.verts)
-    for part in moving:
+def settle_on_ground(parts):
+    """Lower or raise every part together until the lowest vertex touches z 0."""
+    lowest = min(v.co.z for part in parts for v in part.bm.verts)
+    for part in parts:
         part.shift(V(0.0, 0.0, -lowest))
     return lowest

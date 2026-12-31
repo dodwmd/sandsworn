@@ -2,8 +2,9 @@
 
 from dataclasses import dataclass
 
-from figure_part import FigurePart, box, drop_plane, taper
+from figure_part import box, taper
 from harvester_geo import IRON, LIME, OXIDE, RUBBER, SLAG, V, lerp, rect_pts
+from scout_buggy_geo import BPart
 
 
 @dataclass(frozen=True)
@@ -37,11 +38,11 @@ class HelmetSpec:
     top_half: tuple
     band: tuple
     face_z: float
-    brow: tuple
+    brow: tuple | None
 
 
 def hips(hp, z, half, belt_region=IRON):
-    P = FigurePart("hips", hp, (0.0, 0.0, z))
+    P = BPart("hips", hp, (0.0, 0.0, z))
     box(P, -half[0], half[0], -half[1], half[1], z - 0.04, z + 0.05, OXIDE, ch=0.012 if hp else 0.0)
     box(P, -half[0], half[0], -half[1], half[1], z + 0.015, z + 0.04, belt_region, ch=0.0, bolts=0.05)
     return P
@@ -60,7 +61,7 @@ def kneepad(P, spec, cx):
 
 def leg(hp, side, spec):
     cx = side * spec.x
-    P = FigurePart(f"leg_{'L' if side < 0 else 'R'}", hp, (cx, 0.0, spec.hip_z))
+    P = BPart(f"leg_{'L' if side < 0 else 'R'}", hp, (cx, 0.0, spec.hip_z))
     a, h = spec.ankle_half, spec.hip_half
     taper(P, (cx - a[0], cx + a[0], -a[1], a[1]), spec.boot_top, (cx - h[0], cx + h[0], -h[1], h[1]), spec.hip_z, SLAG, ch=0.0, flat_bottom=False)
     kneepad(P, spec, cx)
@@ -73,7 +74,7 @@ def leg(hp, side, spec):
 def arm(hp, side, spec):
     cx = side * spec.x
     pivot = V(cx, 0.0, spec.shoulder_z)
-    P = FigurePart(f"arm_{'L' if side < 0 else 'R'}", hp, pivot)
+    P = BPart(f"arm_{'L' if side < 0 else 'R'}", hp, pivot)
     t, w = spec.top_half, spec.wrist_half
     sleeve = rect_pts((cx - w[0], cx + w[0], -w[1], w[1]), spec.wrist_z, (cx - t[0], cx + t[0], -t[1], t[1]), spec.shoulder_z - 0.01)
     P.hexa(sleeve, SLAG, ch=0.0, flat_bottom=False)
@@ -96,10 +97,15 @@ def helmet_ring(P, spec, z0, z1, region):
         P.drop_face(pts, "T")
 
 
+def brow_plate(P, spec, front):
+    half_x, z0, z1 = spec.brow
+    box(P, -half_x, half_x, front - 0.002, front + 0.016, z0, z1, IRON, drop=("K",), ch=0.0, bolts=0.03)
+
+
 def head(hp, spec, neck_z, neck_bottom):
-    P = FigurePart("head", hp, (0.0, 0.0, neck_z))
+    P = BPart("head", hp, (0.0, 0.0, neck_z))
     P.cyl(V(0, 0, neck_bottom), V(0, 0, spec.face_z), 0.034, segs=8 if hp else 5, region=OXIDE)
-    drop_plane(P, (0, 0, neck_bottom), (0, 0, -1))
+    P.drop_plane((0, 0, neck_bottom), (0, 0, -1))
     face = rect_pts((-0.052, 0.052, -0.05, 0.07), spec.face_z, (-0.052, 0.052, -0.05, 0.07), spec.base_z)
     P.hexa(face, OXIDE, ch=0.0, flat_bottom=False)
     P.drop_face(face, "T")
@@ -107,7 +113,6 @@ def head(hp, spec, neck_z, neck_bottom):
     helmet_ring(P, spec, spec.base_z, band_lo, IRON)
     helmet_ring(P, spec, band_lo, band_hi, LIME)
     helmet_ring(P, spec, band_hi, spec.top_z, IRON)
-    front = helmet_half(spec, spec.base_z)[1]
-    half_x, z0, z1 = spec.brow
-    box(P, -half_x, half_x, front - 0.002, front + 0.016, z0, z1, IRON, drop=("K",), ch=0.0, bolts=0.03)
+    if spec.brow:
+        brow_plate(P, spec, helmet_half(spec, spec.base_z)[1])
     return P

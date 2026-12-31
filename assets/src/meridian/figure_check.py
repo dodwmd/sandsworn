@@ -7,7 +7,7 @@ Per model and state: GLB contract (one material, three 128 px maps, COLOR_0 R/G 
 target, triangle cap, class envelope, soles on z 0, +Y forward), node tree, pivots on the joints through every state,
 parts present per state, vertex wear bands with the TEAM zone at least 0.10 lower, TEAM islands. Per model: the cumulative
 damage tables, the walk clip (loop closes, mirror and antiperiodic channels, feet on the ground and inside their tile
-by forward kinematics, limb pivots on real joints) and the fire clip (kick or dip along the node axis).
+by forward kinematics, limb pivots on real joints) and the fire clip (kick or dip along the node axis in every wear state, within 1 degree).
 Prints CHECK_PASS and exits 0, or one FAIL line per problem and exits 1.
 glTF axes: x width, y up, -z forward; the source space is x width, y forward, z up.
 """
@@ -28,6 +28,7 @@ import figure_data as data
 from compare_glb import accessor, node_matrix, read_glb, world_matrices
 
 TOLERANCE = 0.001
+AXIS_TOLERANCE_DEG = 1.0
 TRI_CAP = 1000
 MAP_SIZE = 128
 ATTRIBUTES = {"POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"}
@@ -169,6 +170,13 @@ def pivot_stats(glb, node):
     return distances.min(), distances.max()
 
 
+def stats_drift(stats, rest, worn):
+    """How far the pivot-to-surface distances moved off wear 100; a worn part's distances may only shrink."""
+    if worn:
+        return max(stats[0] - rest[0], stats[1] - rest[1], 0.0)
+    return np.abs(stats - rest).max()
+
+
 def pivot_problems(glb, rest, wear, label):
     problems, joints = [], JOINTS[glb.model["id"]]
     for name, node in glb.parts().items():
@@ -178,7 +186,7 @@ def pivot_problems(glb, rest, wear, label):
         if (glb.origin(node) < points.min(axis=0) - 0.02).any() or (glb.origin(node) > points.max(axis=0) + 0.02).any():
             problems.append(f"{label}: {name} pivot lies outside its part")
         if name in rest:
-            drift = np.abs(np.array(pivot_stats(glb, node)) - np.array(rest[name])).max()
+            drift = stats_drift(np.array(pivot_stats(glb, node)), np.array(rest[name]), name in glb.model["worn"])
             if drift > TOLERANCE:
                 problems.append(f"{label}: {name} pivot moved {drift:.4f} off its joint relative to wear 100")
     return problems
@@ -288,9 +296,8 @@ def pose_matrix(glb, node, rotation, translation):
     delta = np.eye(4)
     x, y, z, w = rotation
     delta[:3, :3] = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
-    local = local @ delta
-    local[:3, 3] += translation
-    return local
+    local[:3, 3] += local[:3, :3] @ translation
+    return local @ delta
 
 
 def posed_world(glb, node, frame_pose):
@@ -343,7 +350,7 @@ def clip_problems(directory, model):
         missing = [n for section in ("rotation", "translation") for n in table[section] if n not in glb.index]
         problems += [f"{label}: node {n} is not in the GLB" for n in missing]
     problems += channel_problems(label, walk, data.FRAME_COUNT) + foot_problems(glb, document, label)
-    problems += fire_problems(glb, document, model, label)
+    problems += fire_problems(directory, document, model, label)
     for wear in WALK_WEAR[1:]:
         other = Glb(os.path.join(directory, model["id"] + data.STATE_FILES[wear] + ".glb"), model)
         problems += [f"{label}: wear {wear} lacks node {n}" for n in walk["rotation"] if n not in other.index]
@@ -351,20 +358,55 @@ def clip_problems(directory, model):
     return problems
 
 
-def fire_problems(glb, document, model, label):
+def fire_node_key(model):
+    return "infantry_rifle" if model["id"] == "infantry" else "meridian_rampart_guard_shield"
+
+
+def front_normal(glb, node):
+    """Area-weighted mean normal of the triangles that face the front (the shield face, TEAM panel and rim cap)."""
+    points, tris = glb.world_vertices(node), glb.triangles(node)
+    corner = points[tris]
+    cross = np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0])
+    facing = cross[:, 1] > 0.9 * np.linalg.norm(cross, axis=1)
+    return cross[facing].sum(axis=0)
+
+
+def reference_axis(glb, model, node):
+    """World direction (source space) that a fire move must follow: the barrel for the rifle, the shield face normal."""
+    if model["id"] == "infantry":
+        axis = glb.origin(glb.index["anchor_muzzle"]) - glb.origin(node)
+    else:
+        axis = front_normal(glb, node)
+    return axis / np.linalg.norm(axis)
+
+
+def node_forward(glb, node):
+    """The node's local +Y (glTF local -Z) in source space."""
+    column = -glb.world[node][:3, :3][:, 2]
+    return to_source(column)[0] / np.linalg.norm(column)
+
+
+def axis_problems(glb, model, label):
+    node = glb.index[fire_node_key(model)]
+    dot = float(np.dot(reference_axis(glb, model, node), node_forward(glb, node)))
+    angle = math.degrees(math.acos(min(1.0, dot)))
+    print(f"FIRE_AXIS {label} {angle:.3f} deg")
+    target = "barrel" if model["id"] == "infantry" else "shield plane"
+    return [f"{label}: fire node axis is {angle:.2f} deg off the {target}"] if angle > AXIS_TOLERANCE_DEG else []
+
+
+def fire_problems(directory, document, model, label):
     problems, fire = [], document["fire"]["translation"]
-    key = "infantry_rifle" if model["id"] == "infantry" else "meridian_rampart_guard_shield"
+    key = fire_node_key(model)
     expected = np.array([0.0, 0.0, 0.03]) if model["id"] == "infantry" else np.array([0.0, -0.04, 0.0])
     if key not in fire or np.abs(np.array(fire[key]) - expected).max() > 1e-6:
-        problems.append(f"{label}: fire move {fire.get(key)} is not {expected.tolist()} (glTF)")
-    muzzle = glb.parent.get(glb.index["anchor_muzzle"])
-    if glb.nodes[muzzle]["name"] != key:
-        problems.append(f"{label}: anchor_muzzle is not under {key}")
-    if model["id"] == "infantry":
-        tip = glb.origin(glb.index["anchor_muzzle"])
-        axis = tip - glb.origin(muzzle)
-        if abs(axis[0]) > TOLERANCE or abs(axis[2]) > TOLERANCE or axis[1] <= 0:
-            problems.append(f"{label}: anchor_muzzle is off the rifle axis {axis.round(4)}")
+        problems.append(f"{label}: fire move {fire.get(key)} is not {expected.tolist()} (glTF, node axes)")
+    for wear in data.STATE_ORDER:
+        state = f"{label} wear {wear}"
+        glb = Glb(os.path.join(directory, model["id"] + data.STATE_FILES[wear] + ".glb"), model)
+        if glb.nodes[glb.parent.get(glb.index["anchor_muzzle"])]["name"] != key:
+            problems.append(f"{state}: anchor_muzzle is not under {key}")
+        problems += axis_problems(glb, model, state)
     return problems
 
 

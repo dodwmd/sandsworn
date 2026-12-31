@@ -1,12 +1,13 @@
 """Meridian Rifle Squad (`infantry`): game model entry for assets/tools/export_glb.py and run.sh.
 
-Infantry class, +Y forward, soles at z 0. Four wear states (100 / 60 / 25 / 0 = down), one material with three 128 px
+Infantry class, +Y forward, soles at z 0. Four wear states (100 / 60 / 25 / 0 = wreck), one material with three 128 px
 maps (base colour, tangent normal, ORM), vertex colour R = TEAM mask, G = wear. The shared builder is figure_model.py.
 
-Node tree: infantry_hips is the root; the legs and infantry_torso hang from it; head, mantle, backpack, shoulder plate,
-both arms and the rifle hang from the torso. anchor_muzzle is a child of the rifle and sits on the barrel axis, so
-the rifle's local +Y is the barrel and a fire kick of 0.03 is a move along its local -Y. Every node sits on its joint
-(hip, shoulder, neck, grip) and keeps identity rotation; walk and fire are node transforms (figure_walk.py).
+Node tree: infantry_hips is the root; the legs and infantry_torso hang from it; head, mantle, backpack, shoulder plate
+and both arms hang from the torso, and the rifle hangs from infantry_arm_R, the arm that holds it. Every node sits on its
+joint (hip, shoulder, neck, grip). Only the rifle carries a rotation: its accumulated damage tilt, with the geometry
+built at rest in node space. anchor_muzzle is a child of the rifle on its local +Y axis (the barrel) in every state, so
+the fire kick is a move along the rifle's local -Y. Walk and fire are node transforms (figure_clip.py).
 
 Parameters (globals before exec, or environment):
   WEAR  SANDSWORN_WEAR  100 / 60 / 25 / 0 (0 = wreck)

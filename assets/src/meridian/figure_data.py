@@ -1,9 +1,13 @@
 """Pure data for the two Meridian infantry models (no Blender imports, so checks and tools can import it).
 
 Both figures share one node tree shape: hips (root) carries the legs and the torso; the torso carries head, mantle,
-backpack, arms and the carried item. Rotations are degrees about X (positive swings a hanging limb forward, +Y) then
+backpack and arms. The infantry rifle hangs from the arm that holds it, the guard shield from the hips (both arms hold
+it, so those arms do not swing in the walk). The rifle and the shield are the fire nodes: they are built at rest in
+node space and carry their accumulated damage tilt as the node rotation, so their local axes follow the barrel and the
+shield plane in every state. Rotations are degrees about X (positive swings a hanging limb forward, +Y) then
 Y then Z, about the part's rest pivot and relative to its parent; shifts are tiles in the parent's frame. Every
-series is cumulative: from wear 100 to the wreck no value shrinks or flips, a lost part stays lost.
+series is cumulative: from wear 100 to the wreck no value shrinks or flips, a lost part stays lost. `worn` lists parts
+whose geometry loses material (chips, lost plates): their pivot-to-vertex distances may only shrink.
 """
 
 STATE_ORDER = (100, 60, 25, 0)
@@ -29,24 +33,22 @@ INFANTRY = {
     "hip_z": 0.44,
     "parent": {
         "hips": None, "leg_L": "hips", "leg_R": "hips", "torso": "hips", "head": "torso", "mantle": "torso",
-        "backpack": "torso", "shoulder_plate": "torso", "arm_L": "torso", "arm_R": "torso", "rifle": "torso",
-        "marker": None,
+        "backpack": "torso", "shoulder_plate": "torso", "arm_L": "torso", "arm_R": "torso", "rifle": "arm_R",
     },
     "anchor_owner": {"anchor_muzzle": "rifle", "smoke_torso": "torso", "smoke_pack": "backpack"},
     "damage": {
-        "hips": {0: (0, 0, 0, (0.0, 0.0, -0.2))},
         "leg_L": {0: (26, 0, 0, NO_SHIFT)},
         "leg_R": {0: (16, 0, 0, NO_SHIFT)},
-        "torso": {60: (-4, 0, 0, NO_SHIFT), 25: (-12, 0, 0, NO_SHIFT), 0: (-38, 0, 0, NO_SHIFT)},
+        "torso": {60: (-4, 0, 0, NO_SHIFT), 25: (-12, 0, 0, NO_SHIFT), 0: (-35, 0, 0, NO_SHIFT)},
         "head": {60: (-3, 0, 0, NO_SHIFT), 25: (-6, 0, 0, NO_SHIFT), 0: (-8, 0, 0, NO_SHIFT)},
         "mantle": {60: (-3, 0, 2, NO_SHIFT), 25: (-8, 0, 5, NO_SHIFT), 0: (-14, 0, 9, NO_SHIFT)},
         "backpack": {25: (-4, 0, 0, NO_SHIFT), 0: (-12, 0, 3, NO_SHIFT)},
         "arm_L": {25: (6, 0, 0, NO_SHIFT), 0: (46, 0, 0, NO_SHIFT)},
-        "arm_R": {25: (10, 0, 0, NO_SHIFT), 0: (22, 0, 0, NO_SHIFT)},
-        "rifle": {60: (-5, 0, 0, NO_SHIFT), 25: (-18, 0, 0, NO_SHIFT), 0: (-36, 0, 0, NO_SHIFT)},
+        "arm_R": {25: (10, 0, 0, NO_SHIFT), 0: (12, 0, 0, NO_SHIFT)},
+        "rifle": {60: (-5, 0, 0, NO_SHIFT), 25: (-28, 0, 0, NO_SHIFT), 0: (-50, 0, 0, NO_SHIFT)},
     },
     "gone": {"shoulder_plate": {25, 0}},
-    "added": {"marker": {0}},
+    "worn": (),
     "fire": {"rifle": (0.0, (0.0, -0.03, 0.0))},
     "walk_arms": {"arm_L": -20.0, "arm_R": 5.0},
     "walk_mantle": 4.0,
@@ -64,7 +66,6 @@ GUARD = {
     },
     "anchor_owner": {"anchor_muzzle": "shield", "smoke_torso": "torso", "smoke_shield": "shield"},
     "damage": {
-        "hips": {0: (0, 0, 0, (0.0, 0.0, -0.26))},
         "leg_L": {0: (24, 0, 0, NO_SHIFT)},
         "leg_R": {0: (16, 0, 0, NO_SHIFT)},
         "torso": {60: (-3, 0, 0, NO_SHIFT), 25: (-9, 0, 0, NO_SHIFT), 0: (-34, 0, 0, NO_SHIFT)},
@@ -75,9 +76,9 @@ GUARD = {
         "shield": {60: (-1, 0, 0, NO_SHIFT), 25: (-3, 0, 0, NO_SHIFT), 0: (-8, 0, 0, NO_SHIFT)},
     },
     "gone": {},
-    "added": {},
+    "worn": ("torso", "head", "shield"),
     "fire": {"shield": (0.0, (0.0, 0.0, -0.04))},
-    "walk_arms": {"arm_L": -4.0, "arm_R": 4.0},
+    "walk_arms": {},
     "walk_mantle": 0.0,
 }
 
@@ -85,6 +86,4 @@ MODELS = {model["id"]: model for model in (INFANTRY, GUARD)}
 
 
 def part_present(model, name, wear):
-    if name in model["added"]:
-        return wear in model["added"][name]
     return wear not in model["gone"].get(name, set())

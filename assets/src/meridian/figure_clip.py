@@ -9,11 +9,15 @@ Contract (the same for `infantry` and `meridian-rampart-guard`, written to publi
   0 and frame 4 are the contact poses and frame k + 4 is frame k with left and right swapped. One cycle covers
   `cycle_distance` tiles of travel (4 hip heights times sin of the leg swing: each stance foot moves back by the distance
   the body advances over half a cycle), so the frame advances by distance / cycle_distance * 8.
-- Rotation deltas are quaternions (x, y, z, w) in glTF node space, applied after the node's own rotation. Translation
-  deltas (glTF, tiles) are added to the node translation. Pivots stay on the joints.
+- Rotation deltas are quaternions (x, y, z, w) turning about the node's own axes: node rotation times delta. Translation
+  deltas (glTF, tiles) are in the node's own axes too: the loader adds the node rotation applied to the delta to the node
+  translation. Only the fire nodes (rifle, shield) have a rotation, their accumulated damage tilt, so a fire move follows
+  the barrel or the shield plane in every wear state. Pivots stay on the joints.
 - Valid for wear 100, 60 and 25 (legs and hips are not damaged before the wreck, so the feet bounds hold); the wreck
   is a still pose.
-- Fire is one pose of node deltas (`fire`), held for the shot: rifle kick or shield dip, flash at anchor_muzzle.
+- Fire is one pose of node deltas (`fire`), held for the shot: rifle kick along its local -Y (back along the barrel) or
+  shield dip along its local -Z (down the shield plane), flash at anchor_muzzle along its local +Y.
+- The guard has no walk arm channels: both arms hold the shield.
 """
 
 import math
@@ -100,7 +104,7 @@ def clip_document(model, legs):
         "format": "sandsworn-figure-clip/1",
         "id": model["id"],
         "node_prefix": prefix,
-        "space": "glTF node-local deltas; rotation (x, y, z, w) after the node rotation, translation added to the node translation",
+        "space": "glTF node-local deltas in the node's own axes; rotation (x, y, z, w) is node rotation times delta, translation is the delta turned by the node rotation and added to the node translation",
         "walk": {
             "frames": data.FRAME_COUNT,
             "loop": "frame 8 equals frame 0: play frames 0..7 and wrap",

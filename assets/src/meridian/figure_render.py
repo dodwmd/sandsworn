@@ -15,7 +15,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -366,6 +366,7 @@ def remember_rest():
     for obj in bpy.data.objects:
         if obj.name.startswith(PREFIX + "_") and "rest_location" not in obj:
             obj["rest_location"] = tuple(obj.location)
+            obj["rest_rotation"] = tuple(obj.rotation_quaternion)
 
 
 def reset_pose():
@@ -373,16 +374,18 @@ def reset_pose():
     for obj in bpy.data.objects:
         if "rest_location" in obj:
             obj.location = Vector(obj["rest_location"])
-            obj.rotation_euler = (0.0, 0.0, 0.0)
+            obj.rotation_quaternion = Quaternion(obj["rest_rotation"])
     for o in list(bpy.data.objects):
         if o.name.startswith("flash"):
             bpy.data.objects.remove(o, do_unlink=True)
 
 
 def set_node(name, degrees=0.0, shift=(0.0, 0.0, 0.0)):
+    """Clip deltas in the node's own axes: the swing turns about the node's X, the shift follows the node's rotation."""
     obj = node(name)
-    obj.rotation_euler = (math.radians(degrees), 0.0, 0.0)
-    obj.location = Vector(obj["rest_location"]) + Vector(shift)
+    rest = Quaternion(obj["rest_rotation"])
+    obj.rotation_quaternion = rest @ Quaternion((1.0, 0.0, 0.0), math.radians(degrees))
+    obj.location = Vector(obj["rest_location"]) + rest @ Vector(shift)
 
 
 def leg_points():
@@ -407,7 +410,7 @@ def pose_fire():
         set_node(name, degrees, shift)
     bpy.context.view_layer.update()
     muzzle = bpy.data.objects["anchor_muzzle"]
-    add_flash(muzzle.matrix_world.translation, Vector((0, 1, 0)))
+    add_flash(muzzle.matrix_world.translation, muzzle.matrix_world.to_quaternion() @ Vector((0, 1, 0)))
 
 
 def add_flash(tip, direction):

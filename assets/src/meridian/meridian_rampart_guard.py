@@ -1,12 +1,13 @@
 """Meridian Rampart Guard (`meridian-rampart-guard`): game model entry for assets/tools/export_glb.py and run.sh.
 
-Infantry class, +Y forward, soles at z 0. Four wear states (100 / 60 / 25 / 0 = down), one material with three 128 px
+Infantry class, +Y forward, soles at z 0. Four wear states (100 / 60 / 25 / 0 = wreck), one material with three 128 px
 maps (base colour, tangent normal, ORM), vertex colour R = TEAM mask, G = wear. The shared builder is figure_model.py.
 
 Node tree: meridian_rampart_guard_hips is the root; the legs, the torso and the shield hang from it; head, backpack
 and both arms hang from the torso. anchor_muzzle is a child of the shield and sits in the sight slot, so the flash
-follows the shield when it dips (0.04 along -Z on fire). Every node sits on its joint (hip, shoulder, neck, grip) and
-keeps identity rotation; walk and fire are node transforms (figure_walk.py).
+follows the shield when it dips (0.04 along its local -Z on fire). Every node sits on its joint (hip, shoulder, neck,
+grip). Only the shield carries a rotation: its damage tilt, with the geometry built at rest in node space. Both arms
+hold the shield, so they do not swing; walk and fire are node transforms (figure_clip.py).
 
 Parameters (globals before exec, or environment):
   WEAR  SANDSWORN_WEAR  100 / 60 / 25 / 0 (0 = wreck)

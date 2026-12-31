@@ -8,7 +8,7 @@
   "format": "sandsworn-figure-clip/1",
   "id": "infantry",
   "node_prefix": "infantry_",
-  "space": "glTF node-local deltas; rotation (x, y, z, w) after the node rotation, translation added to the node translation",
+  "space": "glTF node-local deltas in the node's own axes; rotation (x, y, z, w) is node rotation times delta, translation is the delta turned by the node rotation and added to the node translation",
   "walk": {
     "cycle_distance": 0.54387,
     "frames": 8,
