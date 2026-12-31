@@ -57,12 +57,40 @@ function eventsFor(
   });
 }
 
+export interface StepDelta {
+  readonly events: PlayerEvent[];
+  readonly glint: Int32Array<ArrayBuffer>;
+}
+
+export function stepDelta(
+  sim: Sim,
+  events: readonly SimEvent[],
+  player: number,
+  glintMemory: GlintMemory,
+): StepDelta {
+  const view = sim.view(player);
+  const visibleIds = view && new Set(view.entityIds);
+  const glint = glintMemory.changes(sim.world.grid, view?.vis ?? new Uint8Array(0));
+  return { events: eventsFor(events, view, visibleIds, player), glint };
+}
+
+export function joinDeltas(deltas: readonly StepDelta[]): StepDelta {
+  return {
+    events: deltas.flatMap((delta) => delta.events),
+    glint: Int32Array.from(deltas.flatMap((delta) => Array.from(delta.glint))),
+  };
+}
+
 export function buildSnapshot(
   sim: Sim,
   events: readonly SimEvent[],
   player: number,
   glintMemory = new GlintMemory(),
 ): OutgoingSnapshot {
+  return snapshotWith(sim, player, stepDelta(sim, events, player, glintMemory));
+}
+
+export function snapshotWith(sim: Sim, player: number, delta: StepDelta): OutgoingSnapshot {
   const snap = sim.snapshot();
   const { store } = sim.world;
   const isOwn = (row: number): boolean => snap.owner[row] === player;
@@ -83,14 +111,14 @@ export function buildSnapshot(
     cargo: gatherOwn(new Int32Array(count), store.cargo, rows, isOwn),
   };
   const vis = view?.vis ?? new Uint8Array(0);
-  const glint = glintMemory.changes(sim.world.grid, vis);
+  const { glint } = delta;
   const columns = [...Object.values(entities), vis, glint];
   return {
     message: {
       type: "snapshot",
       tick: snap.tick,
       entities,
-      events: eventsFor(events, view, visibleIds, player),
+      events: delta.events,
       vis,
       glint,
       hud: buildHud(sim.world, player),
