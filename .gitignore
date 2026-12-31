@@ -27,6 +27,11 @@ assets/renders/**/*
 !assets/renders/meridian/medium-tank/wear_sheet.png
 !assets/renders/meridian/medium-tank/pose_sheet.png
 !assets/renders/meridian/medium-tank/rts.png
+!assets/renders/meridian/scout-buggy/hero_3q.png
+!assets/renders/meridian/scout-buggy/contact_sheet.png
+!assets/renders/meridian/scout-buggy/wear_sheet.png
+!assets/renders/meridian/scout-buggy/pose_sheet.png
+!assets/renders/meridian/scout-buggy/rts.png
 !assets/renders/meridian/meridian-bulwark-tank/hero_3q.png
 !assets/renders/meridian/meridian-bulwark-tank/contact_sheet.png
 !assets/renders/meridian/meridian-bulwark-tank/wear_sheet.png
