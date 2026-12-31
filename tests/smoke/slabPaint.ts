@@ -1,7 +1,7 @@
 import type { Cdp } from "./cdp.ts";
 import { evaluate, sleep } from "./page.ts";
 import { escape, mouse, pressButton, SLAB_LABEL } from "./slabs.ts";
-import { problemsOf } from "./battleEnded.ts";
+import { keepingProblems } from "./battleEnded.ts";
 import {
   MAX_FAST_ATTEMPTS,
   MAX_SMOOTH_ATTEMPTS,
@@ -26,33 +26,31 @@ async function hoverReason(page: Cdp): Promise<string | undefined> {
   return undefined;
 }
 
-async function fastMoveProblems(page: Cdp): Promise<string[]> {
-  const jump = await paintOneStroke(page, ONE_FAST_MOVE, MAX_FAST_ATTEMPTS);
-  return jump ? [] : ["press and one fast move did not lay several tiles"];
-}
-
-const SCROLL_STRUCTURES_TO_TOP = `(() => {
+export const SCROLL_STRUCTURES_TO_TOP = `(() => {
   const panel = document.querySelector('#ui section[aria-label="Structures"]');
   if (panel) panel.scrollTop = 0;
 })()`;
 
-async function strokeProblems(page: Cdp): Promise<string[]> {
-  const problems: string[] = [];
+async function collectStrokeProblems(page: Cdp, problems: string[]): Promise<void> {
   const stroke = await paintOneStroke(page, SMOOTH, MAX_SMOOTH_ATTEMPTS);
   if (!stroke) problems.push("one press-drag-release did not lay several slab tiles");
   else if (stroke.readout === null || !/slab tiles?: \d+ glint/.test(stroke.readout)) {
     problems.push(`no cost readout while painting (saw ${String(stroke.readout)})`);
   }
-  problems.push(...(await fastMoveProblems(page)));
+  if (!(await paintOneStroke(page, ONE_FAST_MOVE, MAX_FAST_ATTEMPTS))) {
+    problems.push("press and one fast move did not lay several tiles");
+  }
   if ((await hoverReason(page)) === undefined) {
     problems.push("hovering an unbuildable slab tile showed no reason beside the cursor");
   }
-  return problems;
 }
 
 export async function slabPaintProblems(page: Cdp): Promise<string[]> {
   if (!(await pressButton(page, SLAB_LABEL))) return ["the Concrete Slab item is not usable"];
-  const problems = await problemsOf(() => strokeProblems(page));
+  const found: string[] = [];
+  const problems = await keepingProblems(found, async () => {
+    await collectStrokeProblems(page, found);
+  });
   await escape(page);
   await evaluate(page, SCROLL_STRUCTURES_TO_TOP);
   return problems;

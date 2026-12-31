@@ -16,9 +16,10 @@ export interface PlayArea {
   visible(x: number, y: number): boolean;
 }
 
-export interface PlacedLabel {
+interface RankedSpot {
   readonly spot: LabelSpot;
-  readonly clear: boolean;
+  readonly covered: number;
+  readonly moved: number;
 }
 
 const CURSOR_GAP = 10;
@@ -79,21 +80,29 @@ function reusable(
   );
 }
 
+function displacement(raw: LabelSpot, pulled: LabelSpot): number {
+  return Math.abs(raw.left - pulled.left) + Math.abs(raw.top - pulled.top);
+}
+
+function rankedSpots(point: PixelPoint, size: LabelSize, area: PlayArea): RankedSpot[] {
+  return spotsAround(point, size).map((raw) => {
+    const spot = clampedInside(area, raw, size);
+    return { spot, covered: coveredPoints(area, spot, size), moved: displacement(raw, spot) };
+  });
+}
+
+function better(next: RankedSpot, kept: RankedSpot): boolean {
+  return next.covered < kept.covered || (next.covered === kept.covered && next.moved < kept.moved);
+}
+
 export function placeLabel(
   point: PixelPoint,
   size: LabelSize,
   area: PlayArea,
   previous: LabelSpot | undefined,
-): PlacedLabel {
-  const ranked = spotsAround(point, size).map((spot) => ({
-    spot,
-    covered: coveredPoints(area, spot, size),
-  }));
-  const best = ranked.reduce(
-    (kept, next) => (next.covered < kept.covered ? next : kept),
-    ranked[0],
-  );
-  if (best.covered === 0) return { spot: clampedInside(area, best.spot, size), clear: true };
-  if (reusable(previous, point, size, area)) return { spot: previous, clear: true };
-  return { spot: clampedInside(area, best.spot, size), clear: false };
+): LabelSpot {
+  const ranked = rankedSpots(point, size, area);
+  const best = ranked.reduce((kept, next) => (better(next, kept) ? next : kept), ranked[0]);
+  if (best.covered > 0 && reusable(previous, point, size, area)) return previous;
+  return best.spot;
 }

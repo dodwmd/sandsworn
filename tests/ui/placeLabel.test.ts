@@ -52,14 +52,23 @@ function areaOf(screen: Screen): PlayArea {
   };
 }
 
-function cornersVisible(area: PlayArea, spot: LabelSpot, size: LabelSize): boolean {
-  return [
-    [spot.left, spot.top],
-    [spot.left + size.w - 1, spot.top],
-    [spot.left, spot.top + size.h - 1],
-    [spot.left + size.w - 1, spot.top + size.h - 1],
-  ].every(([x, y]) => area.visible(x, y));
+const SAMPLE = 12;
+
+function along(start: number, length: number): number[] {
+  const inner = Array.from(
+    { length: Math.ceil((length - 1) / SAMPLE) },
+    (_, i) => start + i * SAMPLE,
+  );
+  return [...inner, start + length - 1];
 }
+
+function coveredSamples(area: PlayArea, spot: LabelSpot, size: LabelSize): number {
+  const xs = along(spot.left, size.w);
+  return along(spot.top, size.h).flatMap((y) => xs.filter((x) => !area.visible(x, y))).length;
+}
+
+const isClear = (area: PlayArea, spot: LabelSpot, size: LabelSize): boolean =>
+  coveredSamples(area, spot, size) === 0;
 
 function fitsWindow(screen: Screen, spot: LabelSpot, size: LabelSize): boolean {
   return (
@@ -68,6 +77,48 @@ function fitsWindow(screen: Screen, spot: LabelSpot, size: LabelSize): boolean {
     spot.left + size.w <= screen.width &&
     spot.top + size.h <= screen.height
   );
+}
+
+const FINE_STEP = 3;
+const SMALL_OVERLAP = 0.3;
+
+function coveredShare(area: PlayArea, spot: LabelSpot, size: LabelSize): number {
+  let covered = 0;
+  let total = 0;
+  for (let y = 0; y < size.h; y += FINE_STEP) {
+    for (let x = 0; x < size.w; x += FINE_STEP) {
+      total += 1;
+      if (!area.visible(spot.left + x, spot.top + y)) covered += 1;
+    }
+  }
+  return covered / total;
+}
+
+function pulledSpots(
+  screen: Screen,
+  { sx, sy }: { sx: number; sy: number },
+  size: LabelSize,
+): LabelSpot[] {
+  const above = sy - 10 - size.h;
+  const below = sy + 20;
+  return [
+    { left: sx, top: above },
+    { left: sx - size.w, top: above },
+    { left: sx, top: below },
+    { left: sx - size.w, top: below },
+  ].map((spot) => ({
+    left: Math.max(0, Math.min(spot.left, screen.width - size.w)),
+    top: Math.max(0, Math.min(spot.top, screen.height - size.h)),
+  }));
+}
+
+function someSpotClear(
+  screen: Screen,
+  point: { sx: number; sy: number },
+  size: LabelSize,
+): boolean {
+  const area = areaOf(screen);
+  return pulledSpots(screen, point, size).some((spot) => isClear(area, spot, size));
 }
 
 function sweep(screen: Screen): { sx: number; sy: number }[] {
@@ -83,67 +134,87 @@ describe.each(SCREENS)("placeLabel at $name", (screen) => {
   const middle = { sx: screen.width / 2 - 200, sy: screen.height / 3 };
 
   it("puts the label above and right of the cursor on open ground", () => {
-    const placed = placeLabel(middle, SHORT, area, undefined);
-    expect(placed).toEqual({
-      spot: { left: middle.sx, top: middle.sy - 10 - SHORT.h },
-      clear: true,
+    expect(placeLabel(middle, SHORT, area, undefined)).toEqual({
+      left: middle.sx,
+      top: middle.sy - 10 - SHORT.h,
     });
   });
 
   it("flips to the left of the cursor beside the sidebar and stays clear of it", () => {
     const point = { sx: screen.side[0] - 6, sy: screen.height / 3 };
-    const placed = placeLabel(point, SHORT, area, undefined);
-    expect(placed.clear).toBe(true);
-    expect(placed.spot.left + SHORT.w).toBeLessThanOrEqual(point.sx);
+    const spot = placeLabel(point, SHORT, area, undefined);
+    expect(isClear(area, spot, SHORT)).toBe(true);
+    expect(spot.left + SHORT.w).toBeLessThanOrEqual(point.sx);
   });
 
   it("sits clear above the speed control", () => {
     const point = { sx: 100, sy: screen.speed[1] - 3 };
-    const placed = placeLabel(point, SHORT, area, undefined);
-    expect(placed.clear).toBe(true);
-    expect(cornersVisible(area, placed.spot, SHORT)).toBe(true);
+    expect(isClear(area, placeLabel(point, SHORT, area, undefined), SHORT)).toBe(true);
   });
 
   const gap = { sx: 102, sy: (screen.speed[3] + screen.minimap[1]) / 2 };
 
   it("has no clear spot in the gap between the speed control and the minimap", () => {
-    const placed = placeLabel(gap, SHORT, area, undefined);
-    expect(placed.clear).toBe(false);
-    expect(fitsWindow(screen, placed.spot, SHORT)).toBe(true);
+    expect(someSpotClear(screen, gap, SHORT)).toBe(false);
+    expect(fitsWindow(screen, placeLabel(gap, SHORT, area, undefined), SHORT)).toBe(true);
   });
 
-  it("keeps a previous clear spot that is beside the cursor and still fits", () => {
+  it("keeps a previous spot that is beside the cursor and still fits", () => {
     const previous = { left: 102, top: screen.speed[1] - 34 };
-    const placed = placeLabel(gap, SHORT, area, previous);
-    expect(placed).toEqual({ spot: previous, clear: true });
+    expect(placeLabel(gap, SHORT, area, previous)).toEqual(previous);
   });
 
-  it("does not keep a previous spot when the text has grown and would now be covered", () => {
-    const left = screen.side[0] - SHORT.w - 4;
-    const previous = { left, top: screen.height / 3 };
-    const point = { sx: screen.side[0] - 10, sy: screen.height / 3 + SHORT.h + 12 };
-    expect(cornersVisible(area, previous, SHORT)).toBe(true);
-    expect(cornersVisible(area, previous, LONG)).toBe(false);
-    const placed = placeLabel(point, LONG, area, previous);
-    expect(placed.spot).not.toEqual(previous);
-    expect(fitsWindow(screen, placed.spot, LONG)).toBe(true);
+  describe("beside the sidebar in the top strip, where no spot is clear", () => {
+    const point = { sx: screen.side[0] + 30, sy: 8 };
+    const previous = { left: screen.side[0] - SHORT.w - 4, top: 0 };
+
+    it("has no clear spot for either text size", () => {
+      expect(someSpotClear(screen, point, SHORT)).toBe(false);
+      expect(someSpotClear(screen, point, LONG)).toBe(false);
+    });
+
+    it("keeps the previous spot while the text still fits there", () => {
+      expect(isClear(area, previous, SHORT)).toBe(true);
+      expect(placeLabel(point, SHORT, area, previous)).toEqual(previous);
+    });
+
+    it("drops the previous spot once the text has grown over the sidebar", () => {
+      expect(isClear(area, previous, LONG)).toBe(false);
+      expect(placeLabel(point, LONG, area, previous)).not.toEqual(previous);
+    });
   });
 
   it("does not keep a previous spot far from the cursor", () => {
     const previous = { left: 100, top: 100 };
     const point = { sx: screen.side[0] + 20, sy: 6 };
-    const placed = placeLabel(point, SHORT, area, previous);
-    expect(placed.spot).not.toEqual(previous);
-    expect(fitsWindow(screen, placed.spot, SHORT)).toBe(true);
+    const spot = placeLabel(point, SHORT, area, previous);
+    expect(spot).not.toEqual(previous);
+    expect(fitsWindow(screen, spot, SHORT)).toBe(true);
+  });
+
+  it("covers only a small part of the label in the top strip above the sidebar", () => {
+    const spot = placeLabel({ sx: screen.width - 2, sy: 10 }, SHORT, area, undefined);
+    expect(coveredShare(area, spot, SHORT)).toBeLessThan(SMALL_OVERLAP);
+  });
+
+  it("covers only a small part of the label in the strip below the minimap", () => {
+    const spot = placeLabel({ sx: 50, sy: screen.height - 10 }, SHORT, area, undefined);
+    expect(coveredShare(area, spot, SHORT)).toBeLessThan(SMALL_OVERLAP);
   });
 
   it.each([SHORT, LONG])(
-    "never leaves the window and reports clear only when it is (%o)",
+    "stays in the window and covers no more than the best spot inside it (%o)",
     (size) => {
       for (const point of sweep(screen)) {
-        const placed = placeLabel(point, size, area, undefined);
-        expect(fitsWindow(screen, placed.spot, size)).toBe(true);
-        if (placed.clear) expect(cornersVisible(area, placed.spot, size)).toBe(true);
+        const spot = placeLabel(point, size, area, undefined);
+        expect(fitsWindow(screen, spot, size)).toBe(true);
+        if (someSpotClear(screen, point, size)) {
+          expect(isClear(area, spot, size)).toBe(true);
+        }
+        const best = Math.min(
+          ...pulledSpots(screen, point, size).map((pulled) => coveredSamples(area, pulled, size)),
+        );
+        expect(coveredSamples(area, spot, size)).toBe(best);
       }
     },
   );
@@ -156,34 +227,34 @@ describe("placeLabel keeping the previous spot", () => {
     visible: (x) => x >= 400 && x < 600,
   };
   const previous = { left: 420, top: 100 };
-  const near = (sx: number, sy: number): ReturnType<typeof placeLabel> =>
+  const near = (sx: number, sy: number): LabelSpot =>
     placeLabel({ sx, sy }, SHORT, strip, previous);
 
   it("keeps it while it is clear for the current text and the cursor is beside it", () => {
-    expect(near(500, 140)).toEqual({ spot: previous, clear: true });
+    expect(near(500, 140)).toEqual(previous);
   });
 
   it("drops it when the text grew and it is no longer clear", () => {
-    expect(placeLabel({ sx: 500, sy: 140 }, LONG, strip, previous).spot).not.toEqual(previous);
+    expect(placeLabel({ sx: 500, sy: 140 }, LONG, strip, previous)).not.toEqual(previous);
   });
 
   it.each([
     ["right", 635, 110, 636],
     ["left", 370, 110, 369],
   ])("keeps it up to 50 px away on the %s and drops it beyond", (_side, keepX, y, dropX) => {
-    expect(near(keepX, y).spot).toEqual(previous);
-    expect(near(dropX, y).spot).not.toEqual(previous);
+    expect(near(keepX, y)).toEqual(previous);
+    expect(near(dropX, y)).not.toEqual(previous);
   });
 
   it.each([
     ["above", 500, 50, 49],
     ["below", 500, 171, 172],
   ])("keeps it up to 50 px %s and drops it beyond", (_side, x, keepY, dropY) => {
-    expect(near(x, keepY).spot).toEqual(previous);
-    expect(near(x, dropY).spot).not.toEqual(previous);
+    expect(near(x, keepY)).toEqual(previous);
+    expect(near(x, dropY)).not.toEqual(previous);
   });
 
   it("does not need a previous spot", () => {
-    expect(placeLabel({ sx: 500, sy: 140 }, SHORT, strip, undefined).clear).toBe(false);
+    expect(placeLabel({ sx: 500, sy: 140 }, SHORT, strip, undefined)).not.toEqual(previous);
   });
 });

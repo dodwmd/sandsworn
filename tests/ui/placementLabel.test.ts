@@ -154,11 +154,11 @@ describe("placement label", () => {
     expect(placeAt(node)).toEqual(offsetBy(100, 300 - 10 - LABEL.h));
   });
 
-  it("does not hang the label off the left edge when only the right side is covered", () => {
+  it("pulls the left spot inside the canvas when it covers less than the right one", () => {
     const { label, node } = mounted();
     hudFrom = 100;
     label.show("x", { sx: 50, sy: 300 });
-    expect(placeAt(node)).toEqual(offsetBy(50, 300 - 10 - LABEL.h));
+    expect(placeAt(node)).toEqual(offsetBy(0, 300 - 10 - LABEL.h));
   });
 
   it("fits below the cursor exactly to the bottom edge of the canvas", () => {
@@ -264,7 +264,7 @@ describe("placement label", () => {
     const { label, node } = mounted();
     hudFrom = 0;
     label.show("x", { sx: 790, sy: 595 });
-    expect(placeAt(node)).toEqual(offsetBy(CANVAS.w - LABEL.w, 595 - 10 - LABEL.h));
+    expect(placeAt(node)).toEqual(offsetBy(790 - LABEL.w, 595 - 10 - LABEL.h));
     label.show("x", { sx: 900, sy: 900 });
     expect(placeAt(node)).toEqual(offsetBy(CANVAS.w - LABEL.w, CANVAS.h - LABEL.h));
     label.show("x", { sx: -50, sy: -50 });

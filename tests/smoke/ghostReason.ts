@@ -1,6 +1,8 @@
 import type { Cdp } from "./cdp.ts";
 import { evaluate, sleep } from "./page.ts";
 import { escape, mouse, pressButton, type Point } from "./slabs.ts";
+import { SCROLL_STRUCTURES_TO_TOP } from "./slabPaint.ts";
+import { readLabel } from "./strokes.ts";
 
 const PLANT_LABEL = "Power Plant";
 const POLL_MS = 250;
@@ -8,10 +10,6 @@ const BUILD_WAIT_MS = 60000;
 const HOVER_SETTLE_MS = 30;
 const SCAN = { x: [300, 940], y: [150, 470], step: 16 };
 const NEEDED = ["Needs concrete", "Blocked by a structure"] as const;
-const READ_LABEL = `(() => {
-  const label = document.querySelector(".ui-placement-label");
-  return label && !label.hidden ? label.textContent : null;
-})()`;
 const PLANT_READY = `(() => {
   const panel = document.querySelector('#ui section[aria-label="Structures"]');
   const plant = [...(panel?.querySelectorAll("button") ?? [])].find((b) => b.textContent.startsWith(${JSON.stringify(PLANT_LABEL)}));
@@ -21,10 +19,6 @@ const CANCEL_PLANT = `(() => {
   const rows = [...document.querySelectorAll(".ui-hud-entry")];
   const row = rows.find((r) => r.textContent.includes(${JSON.stringify(PLANT_LABEL)}));
   row?.querySelector(".ui-hud-cancel")?.click();
-})()`;
-const SCROLL_STRUCTURES_TO_TOP = `(() => {
-  const panel = document.querySelector('#ui section[aria-label="Structures"]');
-  if (panel) panel.scrollTop = 0;
 })()`;
 
 async function waitForReady(page: Cdp): Promise<boolean> {
@@ -48,7 +42,7 @@ async function reasonsSeen(page: Cdp): Promise<Set<string>> {
   for (const at of scanPoints()) {
     await mouse(page, "mouseMoved", at);
     await sleep(HOVER_SETTLE_MS);
-    const text = (await evaluate(page, READ_LABEL)) as string | null | undefined;
+    const text = await readLabel(page);
     if (text) seen.add(text);
     if (NEEDED.every((reason) => seen.has(reason))) break;
   }

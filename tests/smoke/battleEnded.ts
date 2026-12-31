@@ -13,11 +13,15 @@ export async function requireBattle(page: Cdp): Promise<void> {
   if ((await evaluate(page, STRUCTURES_PANEL)) !== true) throw new BattleEndedError();
 }
 
-export async function problemsOf(work: () => Promise<string[]>): Promise<string[]> {
+export async function keepingProblems(
+  found: string[],
+  work: () => Promise<void>,
+): Promise<string[]> {
   try {
-    return await work();
+    await work();
   } catch (error) {
-    if (error instanceof BattleEndedError) return [error.message];
-    throw error;
+    if (!(error instanceof BattleEndedError)) throw error;
+    found.push(error.message);
   }
+  return found;
 }
