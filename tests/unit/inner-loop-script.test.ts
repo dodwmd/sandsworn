@@ -1,167 +1,19 @@
-import { spawnSync } from "node:child_process";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
-  chmodSync,
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+  NON_DEFAULTS,
+  cpus,
+  fx,
+  git,
+  run,
+  share,
+  slotTaken,
+  useFixture,
+  write,
+} from "./innerLoopFixture";
 
-const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../scripts");
-const SCRIPT_NAMES = [
-  "changed-files.sh",
-  "lint-changed.sh",
-  "test-changed.sh",
-  "watch.sh",
-  "vitest-slot.sh",
-  "vitest-workers.sh",
-  "slot.sh",
-];
-
-interface Fixture {
-  dir: string;
-  repo: string;
-  fork: string;
-  upstream: string;
-}
-
-let fx: Fixture;
-
-const git = (...args: string[]): string =>
-  spawnSync(join(fx.dir, "git.sh"), ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
-    cwd: fx.repo,
-    encoding: "utf8",
-  }).stdout.trim();
-
-const contentOf = (file: string): string =>
-  Array.from({ length: 30 }, (_, line) => `${file} line ${String(line)}`).join("\n") + "\n";
-
-const write = (file: string, text = contentOf(file)): void => {
-  writeFileSync(join(fx.repo, file), text);
-};
-
-const installScripts = (repo: string, dir: string): void => {
-  mkdirSync(join(repo, "scripts"), { recursive: true });
-  for (const name of SCRIPT_NAMES) {
-    copyFileSync(join(SCRIPTS, name), join(repo, "scripts", name));
-    chmodSync(join(repo, "scripts", name), 0o755);
-  }
-  writeFileSync(join(dir, "git.sh"), '#!/bin/sh\nexec git "$@"\n');
-  chmodSync(join(dir, "git.sh"), 0o755);
-  mkdirSync(join(dir, "bin"));
-  writeFileSync(join(dir, "bin/pnpm"), '#!/bin/sh\necho "$@"\n');
-  chmodSync(join(dir, "bin/pnpm"), 0o755);
-};
-
-const buildHistory = (): void => {
-  mkdirSync(join(fx.repo, "src"));
-  write("src/old.ts");
-  write("src/shared.ts");
-  write("src/gone.ts");
-  write("README.md");
-  git("init", "-q", "-b", "main");
-  git("add", ".");
-  git("commit", "-q", "-m", "base");
-  fx.fork = git("rev-parse", "HEAD");
-  git("switch", "-q", "-c", "upstream");
-  write("src/upstream.ts");
-  write("src/shared.ts", "upstream\n");
-  git("add", ".");
-  git("commit", "-q", "-m", "upstream");
-  fx.upstream = git("rev-parse", "HEAD");
-  git("update-ref", "refs/remotes/origin/main", fx.upstream);
-  git("switch", "-q", "-c", "feature", fx.fork);
-  write("src/branch.ts");
-  git("add", ".");
-  git("commit", "-q", "-m", "branch");
-};
-
-interface Settings {
-  SANDSWORN_VITEST_SLOTS?: string;
-  SANDSWORN_WATCH_SLOTS?: string;
-  SANDSWORN_SLOT_WAIT_S?: string;
-  CI?: string;
-}
-
-interface Options {
-  env?: Settings;
-  args?: string[];
-  hold?: string[];
-}
-
-interface Result {
-  out: string;
-  err: string;
-  status: number | null;
-}
-
-const NON_DEFAULTS: Settings = {
-  SANDSWORN_VITEST_SLOTS: "3",
-  SANDSWORN_WATCH_SLOTS: "2",
-  SANDSWORN_SLOT_WAIT_S: "0",
-};
-const SETTING_NAMES = [
-  "SANDSWORN_VITEST_SLOTS",
-  "SANDSWORN_WATCH_SLOTS",
-  "SANDSWORN_SLOT_WAIT_S",
-  "CI",
-] as const;
-const HOLD_THEN_RUN =
-  'for name in $HELD; do exec {fd}<>"$XDG_RUNTIME_DIR/sandsworn-slots/$name"; flock -n "$fd" || exit 99; done; exec "$@"';
-
-const buildEnv = (settings: Settings): NodeJS.ProcessEnv => {
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    PATH: `${join(fx.dir, "bin")}:${process.env.PATH ?? ""}`,
-    XDG_RUNTIME_DIR: fx.dir,
-  };
-  for (const name of SETTING_NAMES) {
-    const value = name in settings ? settings[name] : NON_DEFAULTS[name];
-    if (value === undefined) delete env[name];
-    else env[name] = value;
-  }
-  env.HELD = "";
-  return env;
-};
-
-const run = (script: string, options: Options = {}): Result => {
-  const env = buildEnv(options.env ?? {});
-  env.HELD = (options.hold ?? []).join(" ");
-  mkdirSync(join(fx.dir, "sandsworn-slots"), { recursive: true });
-  const result = spawnSync(
-    "bash",
-    ["-c", HOLD_THEN_RUN, "_", join(fx.repo, "scripts", script), ...(options.args ?? [])],
-    { cwd: fx.repo, env, encoding: "utf8" },
-  );
-  return { out: result.stdout, err: result.stderr, status: result.status };
-};
-
-const cpus = (): number => Number(spawnSync("nproc", { encoding: "utf8" }).stdout.trim());
-const share = (slots: number): number => Math.max(1, Math.floor(cpus() / slots));
-const lockText = (name: string): string => {
-  const file = join(fx.dir, "sandsworn-slots", name);
-  return existsSync(file) ? readFileSync(file, "utf8") : "";
-};
-const slotTaken = (name: string): boolean => lockText(name).startsWith("pid ");
-
-beforeEach(() => {
-  const dir = mkdtempSync(join(tmpdir(), "inner-loop-"));
-  fx = { dir, repo: join(dir, "repo"), fork: "", upstream: "" };
-  mkdirSync(fx.repo);
-  installScripts(fx.repo, dir);
-  buildHistory();
-});
-
-afterEach(() => {
-  rmSync(fx.dir, { recursive: true, force: true });
-});
+useFixture();
 
 describe("fixture", () => {
   it("has a fork point different from HEAD and origin/main", () => {
