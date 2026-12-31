@@ -35,11 +35,7 @@ export class Occupancy {
 
   static from(world: World, footprints: readonly Footprint[], isFlier: FlierLookup): Occupancy {
     const occupancy = new Occupancy(world, footprints, isFlier);
-    const bodies = [...world.store.alive()].filter((id) => isGroundBody(world.store, isFlier, id));
-    const walkers = bodies.filter((id) => occupancy.isWalking(id));
-    for (const id of walkers) occupancy.enterTile(id, stepOrigin(world, id));
-    for (const id of walkers) occupancy.enterTile(id, world.paths.next(id));
-    for (const id of bodies) if (!occupancy.isWalking(id)) occupancy.claimStanding(id);
+    occupancy.claimAll();
     return occupancy;
   }
 
@@ -97,6 +93,17 @@ export class Occupancy {
   isParked(owner: number): boolean {
     const { stepping, order } = this.world.store;
     return stepping[owner] === Stepping.Idle && !isMovingOrder(order[owner]);
+  }
+
+  private claimAll(): void {
+    const { store, paths } = this.world;
+    const walking = (id: number): boolean =>
+      isGroundBody(store, this.isFlier, id) && this.isWalking(id);
+    for (const id of store.alive()) if (walking(id)) this.enterTile(id, stepOrigin(this.world, id));
+    for (const id of store.alive()) if (walking(id)) this.enterTile(id, paths.next(id));
+    for (const id of store.alive()) {
+      if (isGroundBody(store, this.isFlier, id) && !this.isWalking(id)) this.claimStanding(id);
+    }
   }
 
   private isWalking(id: number): boolean {
