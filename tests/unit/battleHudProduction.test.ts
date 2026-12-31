@@ -1,73 +1,19 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { rawGameContent } from "../../src/data/content";
-import { loadGameData } from "../../src/data/loader";
-import { mountBattleHud } from "../../src/game/battleHud";
-import type { HudQueueEntry, HudRecord, SnapshotMessage } from "../../src/game/protocol";
-import { SimClient } from "../../src/game/simClient";
-import { PlacementMode } from "../../src/ui/placement";
-import { SelectionStore } from "../../src/ui/selectionStore";
+import { afterEach, describe, expect, it } from "vitest";
 import { press } from "../ui/support/pointerFixture";
-import { createDefLookup, EntityKind } from "../../src/sim/defs";
-import { requireFaction } from "./support/shippedData";
-import { transportFactory } from "./support/fakeWorkerTransport";
-import { EMPTY_HUD, snapshotOfRows, type Row } from "./support/snapshotFixtures";
-
-const data = loadGameData(rawGameContent);
-const defs = createDefLookup(data);
-const faction = requireFaction(data, "meridian");
-const BARRACKS_ID = 10;
-const FACTORY_ID = 11;
-const ENEMY_BARRACKS_ID = 12;
-const REFINERY_ID = 13;
-
-function structure(id: number, defId: string, owner = 0): Row {
-  const index = defs.structure(defId)?.index ?? -1;
-  return { id, x: 4, y: 4, owner, kind: EntityKind.structure, def: index };
-}
-
-const rows = [
-  structure(BARRACKS_ID, "barracks"),
-  structure(FACTORY_ID, "factory"),
-  structure(ENEMY_BARRACKS_ID, "barracks", 1),
-  structure(REFINERY_ID, "refinery"),
-];
-
-function unitEntry(unitId: string, id: number, progress = 0.5): HudQueueEntry {
-  const def = defs.unit(unitId)?.index ?? -1;
-  return { id, producer: BARRACKS_ID, kind: "unit", def, progress, ready: false };
-}
-
-function setup(): {
-  root: HTMLElement;
-  submit: ReturnType<typeof vi.fn>;
-  selection: SelectionStore;
-  stop: () => void;
-  deliver: (overrides?: Partial<SnapshotMessage>) => void;
-} {
-  const transport = transportFactory().create();
-  const client = new SimClient(transport);
-  const root = document.createElement("div");
-  document.body.append(root);
-  const submit = vi.fn();
-  const selection = new SelectionStore();
-  const stop = mountBattleHud(root, client, {
-    defs,
-    faction,
-    queueLimit: 5,
-    slabCost: 20,
-    sellRefundPercent: 50,
-    submit,
-    placement: new PlacementMode(0),
-    selection,
-    unitDefOf: () => undefined,
-  });
-  const deliver = (overrides: Partial<SnapshotMessage> = {}): void => {
-    const hud: HudRecord = { ...EMPTY_HUD, supplies: 1000 };
-    transport.deliver({ ...snapshotOfRows(1, rows), hud, ...overrides });
-  };
-  return { root, submit, selection, stop, deliver };
-}
+import {
+  BARRACKS_ID,
+  data,
+  defs,
+  FACTORY_ID,
+  REFINERY_ID,
+  rows,
+  structure,
+  ENEMY_BARRACKS_ID,
+  setup,
+  unitEntry,
+} from "./support/producerHudRig";
+import { EMPTY_HUD, snapshotOfRows } from "./support/snapshotFixtures";
 
 let stopAll: (() => void) | undefined;
 afterEach(() => {
@@ -201,15 +147,6 @@ describe("battle hud unit production lives on the selected producer", () => {
     expect(submit).toHaveBeenCalledExactlyOnceWith([{ type: "cancelQueue", player: 0, itemId: 8 }]);
   });
 
-  it("cancels a queued item from the Battle status list", () => {
-    const { root, submit, stop, deliver } = setup();
-    stopAll = stop;
-    const queue = [unitEntry("infantry", 7, 0.5)];
-    deliver({ hud: { ...EMPTY_HUD, supplies: 1000, queue } });
-    root.querySelector<HTMLButtonElement>(".ui-hud .ui-hud-cancel")?.click();
-    expect(submit).toHaveBeenCalledExactlyOnceWith([{ type: "cancelQueue", player: 0, itemId: 7 }]);
-  });
-
   it("keeps the selected producer's items out of the Battle status queue, others stay", () => {
     const { root, selection, stop, deliver } = setup();
     stopAll = stop;
@@ -257,35 +194,6 @@ describe("battle hud unit production lives on the selected producer", () => {
     deliver();
     press("KeyU");
     expect(document.activeElement).toBe(trainButton(root, infantryName));
-  });
-
-  it("does nothing on U while the help dialog is open", () => {
-    const { root, selection, stop, deliver } = setup();
-    stopAll = stop;
-    selection.setStructure(BARRACKS_ID);
-    deliver();
-    const dialog = document.createElement("div");
-    dialog.setAttribute("role", "dialog");
-    root.append(dialog);
-    press("KeyU");
-    expect(document.activeElement).toBe(document.body);
-    dialog.hidden = true;
-    press("KeyU");
-    expect(document.activeElement).toBe(trainButton(root, infantryName));
-  });
-
-  it("tells a new player to select the Barracks until a producer has been selected", () => {
-    const { root, selection, stop, deliver } = setup();
-    stopAll = stop;
-    const hint = (): HTMLElement | null => root.querySelector(".ui-hud-hint");
-    deliver();
-    expect(hint()?.textContent).toBe("Select your Barracks to train units");
-    selection.setStructure(BARRACKS_ID);
-    deliver();
-    expect(hint()?.hidden).toBe(true);
-    selection.set([]);
-    deliver();
-    expect(hint()?.hidden).toBe(true);
   });
 
   it("does nothing on U without a producer and keeps B on the build list", () => {

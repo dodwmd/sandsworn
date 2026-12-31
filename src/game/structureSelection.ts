@@ -45,14 +45,16 @@ export function selectedStructureId(
   return row === undefined ? undefined : snapshot.entities.id[row];
 }
 
-export function selectedProducer(
+export function selectedTrainer(
   snapshot: SnapshotMessage,
   selection: SelectionStore,
   defs: DefLookup,
 ): { readonly id: number; readonly structure: StructureDef } | undefined {
   const row = selectedRow(snapshot, selection);
   const structure = row === undefined ? undefined : defs.structureAt(snapshot.entities.def[row]);
-  return row === undefined || !structure ? undefined : { id: snapshot.entities.id[row], structure };
+  return row === undefined || !structure || !trainsUnits(structure)
+    ? undefined
+    : { id: snapshot.entities.id[row], structure };
 }
 
 export function selectedFootprint(

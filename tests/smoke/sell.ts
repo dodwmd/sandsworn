@@ -80,9 +80,16 @@ async function waitUntil(check: () => Promise<boolean>): Promise<boolean> {
 
 const panelGone = async (page: Cdp): Promise<boolean> => (await readPanel(page)) === null;
 
-async function pressSellButton(page: Cdp): Promise<void> {
+async function pressSellButton(page: Cdp): Promise<string[]> {
   const at = (await evaluate(page, SELL_BUTTON_CENTRE)) as Point;
+  const before = (await sentCommands(page)).length;
   await leftClick(page, at);
+  await waitUntil(() => panelGone(page));
+  await leftClick(page, at);
+  const extra = (await sentCommands(page)).slice(before).filter((c) => c.type !== "sell");
+  return extra.length === 0
+    ? []
+    : [`a second click at the Sell button's place sent ${extra.map((c) => c.type).join(",")}`];
 }
 
 async function pressDelete(page: Cdp): Promise<void> {
@@ -168,7 +175,13 @@ export async function sellProblems(page: Cdp): Promise<string[]> {
   await recordWire(page);
   await evaluate(page, RECORD_SALES);
   const problems = await gridProblems(page);
-  problems.push(...(await sellWith(page, "the Sell button", () => pressSellButton(page))));
+  const secondClick: string[] = [];
+  problems.push(
+    ...(await sellWith(page, "the Sell button", async () => {
+      secondClick.push(...(await pressSellButton(page)));
+    })),
+    ...secondClick,
+  );
   problems.push(...(await sellWith(page, "the Delete key", () => pressDelete(page))));
   return problems;
 }

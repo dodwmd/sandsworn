@@ -9,6 +9,7 @@ const PLAYER = 0;
 const ENEMY = 1;
 const defs = createDefLookup(loadGameData(rawGameContent));
 const barracks = defs.structure("barracks")?.index ?? -1;
+const factory = defs.structure("factory")?.index ?? -1;
 const power = defs.structure("power")?.index ?? -1;
 
 const row = (def: number, owner = PLAYER): Row => ({ id: 5, x: 3, y: 3, owner, def });
@@ -20,6 +21,13 @@ describe("the producer hint", () => {
     expect(hint.observe(at([row(barracks)]), false)).toBe("Select your Barracks to train units");
     expect(hint.observe(at([row(barracks)]), true)).toBe("");
     expect(hint.observe(at([row(barracks)]), false)).toBe("");
+  });
+
+  it("names whichever producer the player owns, not a fixed one", () => {
+    const hint = createProducerHint(defs, PLAYER);
+    expect(hint.observe(at([row(power), row(factory)]), false)).toBe(
+      "Select your Vehicle Factory to train units",
+    );
   });
 
   it("stays empty without an own structure that trains units", () => {

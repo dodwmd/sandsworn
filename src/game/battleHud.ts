@@ -28,7 +28,7 @@ import { wasRejected } from "./rejectNotice";
 import { clearSelectedRally } from "./rallyControl";
 import { sellSelected } from "./sellControl";
 import { selectionView } from "./selectionView";
-import { selectedProducer, selectedStructureId, structurePanelView } from "./structureSelection";
+import { selectedTrainer, selectedStructureId, structurePanelView } from "./structureSelection";
 import { canAffordSlab, SLAB_ITEM_ID, slabItem } from "./slabItem";
 import {
   firstReadyStructureId,
@@ -222,8 +222,9 @@ function observeNotices(
   snapshot: SnapshotMessage,
 ): HudNoticeText {
   const { refusal, guidance } = notice.observe(snapshot);
-  const selected = selectedProducer(snapshot, context.selection, context.defs) !== undefined;
-  return { refusal, guidance: guidance || producerHint.observe(snapshot, selected) };
+  const selected = selectedTrainer(snapshot, context.selection, context.defs) !== undefined;
+  const trainHint = producerHint.observe(snapshot, selected);
+  return { refusal, guidance: guidance || trainHint };
 }
 
 interface Panes {
@@ -273,8 +274,8 @@ export function mountBattleHud(
       context.submit(commands);
     }, itemId);
   });
-  const structure = mountStructureControls(column, context, () => latest);
   const structures = mountStructureMenu(column, context, pending, () => latest?.hud);
+  const structure = mountStructureControls(column, context, () => latest);
   const { show, showSelection } = createRefresh(context, { units, structure, panel }, () => latest);
   const stopSelection = context.selection.subscribe(showSelection);
   const unsubscribeSnapshot = source.onSnapshot((snapshot) => {
