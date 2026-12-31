@@ -118,6 +118,19 @@ describe("the mouse tip in a battle", () => {
     expect(tipText()).toBe("Sand");
   });
 
+  it("is hidden under the hint banner, which the tip cover list includes", () => {
+    const tile = nearbyGlintTile();
+    const { width } = level01Ground();
+    deliverGlint(tile, 37, HOVER_TICK);
+    const hint = document.createElement("p");
+    hint.className = "ui-hud-hint";
+    hint.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: 100000, bottom: 100000 }) as DOMRect;
+    battle.root.append(hint);
+    hover((tile % width) + 0.5, Math.floor(tile / width) + 0.5);
+    expect(tipText()).toBeUndefined();
+  });
+
   it("goes away when the pointer leaves the canvas", () => {
     hover(48.5, 48.5);
     battle.canvas.dispatchEvent(new MouseEvent("mouseleave"));
