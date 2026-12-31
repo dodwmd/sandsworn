@@ -1,13 +1,15 @@
 ---
-name: cleanup-agents
-description: Clean up after builder, QA and devops agents: orphaned vitest/chromium/tsserver/eslint processes, stray CPU hogs, finished worktrees and merged local branches. Use after an agent returns, after a PR merges, or when the host load is high.
+name: "cleanup-agents"
+description: "Clean up after builder, QA and devops agents: leftover vitest, chromium, tsserver and eslint processes, busy loops, finished worktrees and merged local branches. Use after an agent returns, after a PR merges, or when the host load is high."
 ---
 
 # Clean up after agents
 
-Agents run as children of the orchestrator's `claude` process. When an agent returns without stopping what it started, the leftovers are re-parented to the systemd user manager and keep running: vitest workers at 13-17 GB each, headless Chromium from smoke runs, `while :; do :; done` hogs, `tsserver`, `eslint`. Worktrees under `.claude/worktrees` pile up the same way.
+Leftovers of finished agents keep running: vitest workers at 13-17 GB each, headless Chromium from smoke runs, `while :; do :; done` loops, `tsserver`, `eslint`. Worktrees under `.claude/worktrees` pile up the same way.
 
-Run these steps in order. Always start from `/home/dodwmd/code/dune`. Kill by PID, never with a blanket `pkill`. List first, then act.
+"No live `claude` ancestor" does not mean orphan. Background commands start in their own session, so when the wrapper shell exits they are re-parented to the systemd user manager while their agent still runs. Chromium's crashpad handler always double-forks to the user manager. Age does not separate the two either: smoke loops run for many minutes.
+
+Work from the main checkout (`git worktree list | head -1`). Kill by PID, never with a blanket `pkill`. List first, then act.
 
 ## 1. See the load
 
@@ -16,53 +18,66 @@ uptime; free -g | sed -n 2p
 ps -eo pid,ppid,pcpu,rss,etimes,args --sort=-pcpu | head -25 | cut -c1-200
 ```
 
-## 2. Find orphans (processes with no live `claude` ancestor)
+## 2. List detached trees
 
-Run `.claude/skills/cleanup-agents/orphans.sh`. It only lists (read-only) and says so when no `claude` process is found. It lists vitest, chromium, tsserver, eslint, smoke and repo-path processes whose parent chain does not reach a live `claude` process. Each line has PID, PPID, age in minutes and RSS in MB.
+Run `.claude/skills/cleanup-agents/orphans.sh`. It is read-only. It prints one `ROOT` line per detached tree under this repo, then the tree's processes indented. A `ROOT` line gives the verdict, cwd, worktree name, lock state, pgid, sid, whether a leader outside the tree is alive, and age. Trees whose cwd is outside the repo, or that contain blender, flutter or adb, are left out. With no `claude` process it says so and lists nothing.
 
-Young entries (a few minutes) may belong to an agent that is still running: check the age and the worktree path before killing. Anything under the live `claude` tree belongs to a running agent: leave it. Anything the owner started (Blender renders, `flutter_tester`, editors) is not an agent's: leave it.
+## 3. Decide
 
-## 3. Kill orphans
+Kill a tree only when ALL hold:
 
-Only the ones step 2 listed, and only agent leftovers (vitest workers, headless Chromium, tsserver or eslint on a `.claude/worktrees/...` path, `while :; do :; done` loops).
+1. No live `claude` ancestor (the script already filters this).
+2. The process-group leader and session leader are dead (`leader_alive=no`).
+3. The cwd, or the cwd of the topmost ancestor below the user manager, is outside every worktree of an agent the orchestrator still has running. A cwd ending in `(deleted)` is a leftover.
+4. It is not an owner process (blender, flutter_tester, editors, anything outside the repo and its worktrees).
+
+Age is only an extra check. `LEFTOVER` means 1, 2 and a deleted or missing cwd. `REVIEW` means the worktree exists: check rule 3 against the agents you have running, and keep it if one owns that worktree (this includes its crashpad handlers). `KEEP` means a leader is alive.
+
+Busy loops (`pgrep -f '^sh -c while :; do :; done$'`) follow the same rules.
+
+## 4. Kill
+
+Only trees that passed step 3, and only whole trees from the orphan root: `pgrep -P` finds direct children only, so kill every PID listed under the `ROOT` line, or the root's process group once its leader is the dead root.
 
 ```bash
 kill <pid> ...            # SIGTERM, children first
-kill -9 <pid> ...         # only for those still alive, in a later call
+kill -9 <pid> ...         # only those still alive, in a later call
 ```
 
 Never run `sleep` in the foreground. Re-check with `ps` in a later call.
 
-For a headless Chromium root, also stop its children: `kill $(pgrep -P <root>) <root>`.
-
-CPU hogs: `pgrep -f '^sh -c while :; do :; done$'`. Artificial CPU hogs are never needed; kill them all.
-
-## 4. Remove finished worktrees
+## 5. Remove finished worktrees
 
 For each directory in `.claude/worktrees` of a finished QA review or a merged builder PR:
 
 1. Skip it when a process has its cwd there: `for p in /proc/[0-9]*; do readlink $p/cwd; done | grep <abs path>`.
-2. Skip it when `git -C <dir> status --porcelain` shows anything other than `node_modules`.
-3. Skip worktrees of open PRs (`gh pr list --state open --json headRefName`), locked ones (an agent is alive), and any branch with no PR whose work is unpushed (for example `feat/purity-lint-light`).
-4. `git worktree remove --force <dir>`, then `git worktree prune`.
-5. Delete the local branch only when its PR is merged: `gh pr list --state all --head <branch> --json number,state`, then `git branch -D <branch>`. Delete leftover `qa-*` branches.
+2. Skip it when `git -C <dir> status --porcelain` shows anything.
+3. Skip worktrees of open PRs (`gh pr list --state open --json headRefName`). A lock records the pid of the `claude` session, which outlives the agent, so a lock means only that the session is alive. A single `git worktree remove --force` refuses a locked worktree: leave it.
+4. Skip any branch with unpushed work: `git rev-list --count @{u}..<branch>` above 0, or no upstream. A pushed branch without a PR is not deleted either, because step 6 needs a merged PR. A detached `qa-*` worktree with local commits: push or note them, then remove.
+5. `git worktree remove --force <dir>`, then `git worktree prune`.
 
-When the Makefile has `clean-procs` and `clean-worktrees` (PR #369), prefer them. They list what they would do; `ARGS=--yes` applies.
+## 6. Delete merged branches
 
-## 5. Confirm
+1. `gh pr list --state all --head <branch> --json number,state,headRefOid`: the PR must be merged.
+2. The local tip (`git rev-parse <branch>`) must equal `headRefOid`; otherwise later commits would be lost.
+3. `git branch -D <branch>`. Delete leftover `qa-*` branches the same way once their worktree is gone.
+
+Once PR #369 is merged with its fixes, `make clean-procs` and `make clean-worktrees` may help: run the dry run, check each entry against step 3 and step 5, and only then add `ARGS=--yes`.
+
+## 7. Confirm
 
 ```bash
 uptime; free -g | sed -n 2p; git worktree list | wc -l
 ```
 
-Report what was killed (PID, what it was, age, memory) and what was removed. Never touch the owner's own processes or the main checkout.
+Report what was killed (PID, what it was, age, memory) and what was removed. Never touch the owner's processes or the main checkout.
 
 ## When to run
 
-- Every time an agent returns, before starting its replacement.
+- After an agent returns, before starting its replacement.
 - After every merge.
 - When the owner reports high CPU or memory.
 
-## Briefing agents so they leave nothing behind
+## Proposed agent rules (owner decision)
 
-Add to every builder, QA and devops brief: put a hard `timeout` on long or property tests; do not run smoke or tests under artificial CPU hogs; before returning, list and kill your own background processes by PID and remove your own scratch worktrees; report anything you could not stop.
+Standing rules belong in `.claude/agents/*.md`, not in briefs. Proposed for `builder.md`, `qa.md` and `devops.md` through a devops change: wrap long or property tests in `timeout` (never raise a test timeout); no artificial CPU hogs; before returning, list and kill your own background processes by PID and remove your own scratch worktrees; report anything you could not stop.
