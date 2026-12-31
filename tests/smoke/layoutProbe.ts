@@ -23,6 +23,7 @@ export const PROBE_LAYOUT = `(async () => {
     return a.top >= b.top && a.bottom <= b.bottom && a.left >= b.left && a.right <= b.right;
   };
   const selection = document.querySelector(".ui-selection");
+  side.style.paddingBottom = "0";
   if (selection) selection.hidden = true;
   const wasHidden = queue.hidden;
   queue.hidden = true;
@@ -166,6 +167,7 @@ export const PROBE_LAYOUT = `(async () => {
   menus.forEach((panel) => {
     panel.scrollTop = 0;
   });
+  side.style.paddingBottom = "";
   const resting = spots();
   return {
     ...result,
