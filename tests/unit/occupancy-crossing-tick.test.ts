@@ -8,6 +8,8 @@ import { FAST_DEF, SLOW_DEF, mixedSpeedSim, seededRandom, spawnUnit } from "./su
 import { assertNoSharedTiles, makeSim, order, tile, unit } from "./support/orderFixture";
 
 const SIZE = 12;
+const DENSE_SIZE = 16;
+const DENSE_TICKS = 80;
 const ROW = 5;
 const REPRO_TICKS = 12;
 const CROWD_SEEDS = Array.from({ length: 10 }, (_, index) => index + 1);
@@ -173,6 +175,62 @@ describe("occupancy during a tick", () => {
           order(sim, { type: "move", unitIds, x: Math.floor(random() * SIZE), y: ROW });
         }
         stepChecked(sim);
+      }
+    },
+  );
+});
+
+function holdersByTile(sim: Sim): Map<string, number[]> {
+  const holders = new Map<string, number[]>();
+  const add = (id: number, x: number, y: number): void => {
+    const key = `${String(x)},${String(y)}`;
+    holders.set(key, [...(holders.get(key) ?? []), id]);
+  };
+  for (const id of sim.world.store.alive()) {
+    const { x, y } = sim.world.store;
+    if (sim.world.store.stepping[id] === 0) add(id, toInt(x[id]), toInt(y[id]));
+    else {
+      const origin = stepOrigin(sim.world, id);
+      const target = sim.world.paths.next(id);
+      add(id, origin.x, origin.y);
+      add(id, target.x, target.y);
+    }
+  }
+  return holders;
+}
+
+function expectRebuildToMatchBodies(sim: Sim, system: Occupancy): void {
+  const holders = holdersByTile(sim);
+  for (let y = 0; y < DENSE_SIZE; y++) {
+    for (let x = 0; x < DENSE_SIZE; x++) {
+      const expected = holders.get(`${String(x)},${String(y)}`) ?? [];
+      expect(system.holdCount(x, y)).toBe(expected.length);
+      if (expected.length > 0) expect(expected).toContain(system.ownerAt(x, y));
+    }
+  }
+}
+
+describe("a tile held by more bodies than the inline slots", () => {
+  it.each([6, 8, 12])(
+    "%i units stacked on one tile are all counted every tick, ring rotation on",
+    (pile) => {
+      const sim = mixedSpeedSim(DENSE_SIZE);
+      for (let x = 0; x < DENSE_SIZE; x++) {
+        for (const y of [4, 5, 6, 8, 9, 10, 11]) holdMixed(sim, x, y);
+      }
+      const stacked = Array.from({ length: pile }, (_, index) =>
+        spawnUnit(sim, index % 2 === 0 ? SLOW_DEF : FAST_DEF, 7, 7),
+      );
+      const random = seededRandom(pile);
+      vi.spyOn(Occupancy, "from").mockImplementation((...args) => {
+        const system = build(...args);
+        expectRebuildToMatchBodies(sim, system);
+        return system;
+      });
+      for (let tick = 0; tick < DENSE_TICKS; tick++) {
+        const unitIds = [stacked[Math.floor(random() * stacked.length)]];
+        order(sim, { type: "move", unitIds, x: Math.floor(random() * DENSE_SIZE), y: 7 });
+        sim.step();
       }
     },
   );

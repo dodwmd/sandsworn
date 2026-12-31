@@ -3,6 +3,7 @@ import { fromInt, toInt } from "./fixed";
 import { isGroundBody, type FlierLookup } from "./fliers";
 import { tilesOfEntity, type Footprint } from "./footprints";
 import type { Point } from "./pathfinding";
+import { HoldList } from "./holdList";
 import { HarvestState } from "./harvestState";
 import { Order, Stepping, isMovingOrder } from "./orderState";
 import type { World } from "./world";
@@ -19,11 +20,8 @@ export function stepOrigin(world: World, id: number): Point {
   };
 }
 
-const HOLD_SLOTS = 4;
-
 export class Occupancy {
-  private readonly holders: Int32Array;
-  private readonly counts: Uint8Array;
+  private readonly holds: HoldList;
   private readonly grid: World["grid"];
 
   private constructor(
@@ -32,8 +30,7 @@ export class Occupancy {
     private readonly isFlier: FlierLookup,
   ) {
     this.grid = world.grid;
-    this.holders = new Int32Array(this.grid.width * this.grid.height * HOLD_SLOTS);
-    this.counts = new Uint8Array(this.grid.width * this.grid.height);
+    this.holds = new HoldList(this.grid.width * this.grid.height);
   }
 
   static from(world: World, footprints: readonly Footprint[], isFlier: FlierLookup): Occupancy {
@@ -46,8 +43,7 @@ export class Occupancy {
   enter(id: number, x: number, y: number): void {
     if (!this.grid.inBounds(x, y)) return;
     const index = this.grid.idx(x, y);
-    this.holders[index * HOLD_SLOTS + this.counts[index]] = id;
-    this.counts[index]++;
+    this.holds.add(index, id);
   }
 
   /**
@@ -67,16 +63,12 @@ export class Occupancy {
 
   /** A body gives up one hold; the tile is named after a body that still holds it, or is free. */
   leave(id: number, x: number, y: number): void {
-    const index = this.grid.idx(x, y);
-    const held = this.holders.subarray(index * HOLD_SLOTS, index * HOLD_SLOTS + this.counts[index]);
-    const slot = held.lastIndexOf(id);
-    if (slot < 0) return;
-    held.copyWithin(slot, slot + 1);
-    this.counts[index]--;
+    if (!this.grid.inBounds(x, y)) return;
+    this.holds.remove(this.grid.idx(x, y), id);
   }
 
   holdCount(x: number, y: number): number {
-    return this.counts[this.grid.idx(x, y)];
+    return this.holds.count(this.grid.idx(x, y));
   }
 
   isFreeFor(id: number, x: number, y: number): boolean {
@@ -108,9 +100,7 @@ export class Occupancy {
   }
 
   ownerAt(x: number, y: number): number {
-    const index = this.grid.idx(x, y);
-    const count = this.counts[index];
-    return count === 0 ? FREE : this.holders[index * HOLD_SLOTS + count - 1];
+    return this.holds.last(this.grid.idx(x, y), FREE);
   }
 
   isParked(owner: number): boolean {
