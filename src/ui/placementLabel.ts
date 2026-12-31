@@ -37,6 +37,8 @@ export function createPlacementLabel(host: HTMLElement, canvas: HTMLElement): Pl
       label.hidden = false;
       const size = { w: label.offsetWidth, h: label.offsetHeight };
       const spot = placeLabel(point, size, playArea(canvas), lastSpot);
+      label.hidden = spot === undefined;
+      if (!spot) return;
       lastSpot = spot;
       const offset = canvasOffset(host, canvas);
       label.style.left = `${String(offset.left + spot.left)}px`;

@@ -260,9 +260,32 @@ describe("placement label", () => {
     expect(placeAt(node)).toEqual(offsetBy(0, 250 - 10 - LABEL.h));
   });
 
-  it("pulls the label inside the canvas when no spot is clear", () => {
+  it("hides the label when more than 30 percent of it would be covered", () => {
     const { label, node } = mounted();
     hudFrom = 0;
+    label.show("x", { sx: 400, sy: 300 });
+    expect(node.hidden).toBe(true);
+    hudFrom = Infinity;
+    label.show("x", { sx: 400, sy: 300 });
+    expect(node.hidden).toBe(false);
+  });
+
+  it("remembers the last shown spot while the label is hidden", () => {
+    const { label, node } = mounted();
+    hudFrom = 300;
+    label.show("x", { sx: 100, sy: 300 });
+    hudFrom = 0;
+    label.show("x", { sx: 120, sy: 300 });
+    expect(node.hidden).toBe(true);
+    hudFrom = 230;
+    label.show("x", { sx: 240, sy: 300 });
+    expect(node.hidden).toBe(false);
+    expect(placeAt(node)).toEqual(offsetBy(100, 300 - 10 - LABEL.h));
+  });
+
+  it("pulls the label inside the canvas when no spot is clear", () => {
+    const { label, node } = mounted();
+    hudFrom = 790;
     label.show("x", { sx: 790, sy: 595 });
     expect(placeAt(node)).toEqual(offsetBy(790 - LABEL.w, 595 - 10 - LABEL.h));
     label.show("x", { sx: 900, sy: 900 });

@@ -25,6 +25,7 @@ interface RankedSpot {
 const CURSOR_GAP = 10;
 const SAMPLE_STEP = 12;
 const MAX_DRIFT = 5 * CURSOR_GAP;
+const HIDE_ABOVE_SHARE = 0.3;
 
 function spotsAround({ sx, sy }: PixelPoint, size: LabelSize): LabelSpot[] {
   const above = sy - CURSOR_GAP - size.h;
@@ -49,6 +50,14 @@ function coveredPoints(area: PlayArea, spot: LabelSpot, size: LabelSize): number
   const xs = along(spot.left, size.w);
   const ys = along(spot.top, size.h);
   return ys.flatMap((y) => xs.filter((x) => !area.visible(x, y))).length;
+}
+
+function sampleCount(size: LabelSize): number {
+  return along(0, size.w).length * along(0, size.h).length;
+}
+
+function coversCursor({ sx, sy }: PixelPoint, spot: LabelSpot, size: LabelSize): boolean {
+  return sx >= spot.left && sx < spot.left + size.w && sy >= spot.top && sy < spot.top + size.h;
 }
 
 function clampedInside(area: PlayArea, spot: LabelSpot, size: LabelSize): LabelSpot {
@@ -100,9 +109,10 @@ export function placeLabel(
   size: LabelSize,
   area: PlayArea,
   previous: LabelSpot | undefined,
-): LabelSpot {
+): LabelSpot | undefined {
   const ranked = rankedSpots(point, size, area);
   const best = ranked.reduce((kept, next) => (better(next, kept) ? next : kept), ranked[0]);
   if (best.covered > 0 && reusable(previous, point, size, area)) return previous;
-  return best.spot;
+  const tooCovered = best.covered / sampleCount(size) > HIDE_ABOVE_SHARE;
+  return tooCovered || coversCursor(point, best.spot, size) ? undefined : best.spot;
 }

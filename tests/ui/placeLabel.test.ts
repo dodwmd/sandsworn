@@ -70,6 +70,23 @@ function coveredSamples(area: PlayArea, spot: LabelSpot, size: LabelSize): numbe
 const isClear = (area: PlayArea, spot: LabelSpot, size: LabelSize): boolean =>
   coveredSamples(area, spot, size) === 0;
 
+function shown(spot: LabelSpot | undefined): LabelSpot {
+  if (!spot) throw new Error("the label was hidden");
+  return spot;
+}
+
+function shareOf(area: PlayArea, spot: LabelSpot, size: LabelSize): number {
+  return coveredSamples(area, spot, size) / (along(0, size.w).length * along(0, size.h).length);
+}
+
+function onCursor(
+  { sx, sy }: { sx: number; sy: number },
+  spot: LabelSpot,
+  size: LabelSize,
+): boolean {
+  return sx >= spot.left && sx < spot.left + size.w && sy >= spot.top && sy < spot.top + size.h;
+}
+
 function fitsWindow(screen: Screen, spot: LabelSpot, size: LabelSize): boolean {
   return (
     spot.left >= 0 &&
@@ -81,6 +98,7 @@ function fitsWindow(screen: Screen, spot: LabelSpot, size: LabelSize): boolean {
 
 const FINE_STEP = 3;
 const SMALL_OVERLAP = 0.3;
+const HIDE_SHARE = 0.3;
 
 function coveredShare(area: PlayArea, spot: LabelSpot, size: LabelSize): number {
   let covered = 0;
@@ -132,12 +150,22 @@ function sweep(screen: Screen): { sx: number; sy: number }[] {
 function pointFailure(screen: Screen, point: { sx: number; sy: number }, size: LabelSize): boolean {
   const area = areaOf(screen);
   const spot = placeLabel(point, size, area, undefined);
-  const best = Math.min(
-    ...pulledSpots(screen, point, size).map((pulled) => coveredSamples(area, pulled, size)),
-  );
+  const pulled = pulledSpots(screen, point, size);
+  const best = Math.min(...pulled.map((one) => coveredSamples(area, one, size)));
+  const bestSpots = pulled.filter((one) => coveredSamples(area, one, size) === best);
+  if (!spot) {
+    const hideable =
+      shareOf(area, bestSpots[0], size) > HIDE_SHARE ||
+      bestSpots.some((one) => onCursor(point, one, size));
+    return !hideable;
+  }
   const clearMissed = someSpotClear(screen, point, size) && !isClear(area, spot, size);
   return (
-    !fitsWindow(screen, spot, size) || clearMissed || coveredSamples(area, spot, size) !== best
+    !fitsWindow(screen, spot, size) ||
+    clearMissed ||
+    coveredSamples(area, spot, size) !== best ||
+    shareOf(area, spot, size) > HIDE_SHARE ||
+    onCursor(point, spot, size)
   );
 }
 
@@ -160,21 +188,21 @@ describe.each(SCREENS)("placeLabel at $name", (screen) => {
 
   it("flips to the left of the cursor beside the sidebar and stays clear of it", () => {
     const point = { sx: screen.side[0] - 6, sy: screen.height / 3 };
-    const spot = placeLabel(point, SHORT, area, undefined);
+    const spot = shown(placeLabel(point, SHORT, area, undefined));
     expect(isClear(area, spot, SHORT)).toBe(true);
     expect(spot.left + SHORT.w).toBeLessThanOrEqual(point.sx);
   });
 
   it("sits clear above the speed control", () => {
     const point = { sx: 100, sy: screen.speed[1] - 3 };
-    expect(isClear(area, placeLabel(point, SHORT, area, undefined), SHORT)).toBe(true);
+    expect(isClear(area, shown(placeLabel(point, SHORT, area, undefined)), SHORT)).toBe(true);
   });
 
   const gap = { sx: 102, sy: (screen.speed[3] + screen.minimap[1]) / 2 };
 
-  it("has no clear spot in the gap between the speed control and the minimap", () => {
+  it("hides the label in the gap between the speed control and the minimap", () => {
     expect(someSpotClear(screen, gap, SHORT)).toBe(false);
-    expect(fitsWindow(screen, placeLabel(gap, SHORT, area, undefined), SHORT)).toBe(true);
+    expect(placeLabel(gap, SHORT, area, undefined)).toBeUndefined();
   });
 
   it("keeps a previous spot that is beside the cursor and still fits", () => {
@@ -207,17 +235,25 @@ describe.each(SCREENS)("placeLabel at $name", (screen) => {
     const point = { sx: screen.side[0] + 20, sy: 6 };
     const spot = placeLabel(point, SHORT, area, previous);
     expect(spot).not.toEqual(previous);
-    expect(fitsWindow(screen, spot, SHORT)).toBe(true);
+    if (spot) expect(fitsWindow(screen, spot, SHORT)).toBe(true);
   });
 
   it("covers only a small part of the label in the top strip above the sidebar", () => {
-    const spot = placeLabel({ sx: screen.width - 2, sy: 10 }, SHORT, area, undefined);
+    const spot = shown(placeLabel({ sx: screen.width - 2, sy: 10 }, SHORT, area, undefined));
     expect(coveredShare(area, spot, SHORT)).toBeLessThan(SMALL_OVERLAP);
   });
 
-  it("covers only a small part of the label in the strip below the minimap", () => {
-    const spot = placeLabel({ sx: 50, sy: screen.height - 10 }, SHORT, area, undefined);
-    expect(coveredShare(area, spot, SHORT)).toBeLessThan(SMALL_OVERLAP);
+  it.each([50, 208])("hides the label in the strip below the minimap at x=%d", (sx) => {
+    expect(placeLabel({ sx, sy: screen.height - 10 }, SHORT, area, undefined)).toBeUndefined();
+  });
+
+  it("hides the label where it would sit on the cursor in the strip above the sidebar", () => {
+    const point = { sx: screen.width - 13, sy: 8 };
+    expect(placeLabel(point, SHORT, area, undefined)).toBeUndefined();
+  });
+
+  it.each([48, 200])("hides the label in the strip right of the sidebar at y=%d", (sy) => {
+    expect(placeLabel({ sx: screen.width - 3, sy }, SHORT, area, undefined)).toBeUndefined();
   });
 
   it.each([SHORT, LONG])(
@@ -235,7 +271,7 @@ describe("placeLabel keeping the previous spot", () => {
     visible: (x) => x >= 400 && x < 600,
   };
   const previous = { left: 420, top: 100 };
-  const near = (sx: number, sy: number): LabelSpot =>
+  const near = (sx: number, sy: number): LabelSpot | undefined =>
     placeLabel({ sx, sy }, SHORT, strip, previous);
 
   it("keeps it while it is clear for the current text and the cursor is beside it", () => {
@@ -260,6 +296,16 @@ describe("placeLabel keeping the previous spot", () => {
   ])("keeps it up to 50 px %s and drops it beyond", (_side, x, keepY, dropY) => {
     expect(near(x, keepY)).toEqual(previous);
     expect(near(x, dropY)).not.toEqual(previous);
+  });
+
+  it("drops it when it covers exactly one sample", () => {
+    const oneHole: PlayArea = {
+      width: 1000,
+      height: 600,
+      visible: (x, y) => x >= 400 && x < 600 && !(x === 432 && y === 112),
+    };
+    const kept = placeLabel({ sx: 500, sy: 140 }, SHORT, oneHole, previous);
+    expect(kept).not.toEqual(previous);
   });
 
   it("does not need a previous spot", () => {
