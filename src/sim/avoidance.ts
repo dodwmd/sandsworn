@@ -32,7 +32,7 @@ export class Occupancy {
     private readonly isFlier: FlierLookup,
   ) {
     this.grid = world.grid;
-    this.holders = new Int32Array(this.grid.width * this.grid.height * HOLD_SLOTS).fill(FREE);
+    this.holders = new Int32Array(this.grid.width * this.grid.height * HOLD_SLOTS);
     this.counts = new Uint8Array(this.grid.width * this.grid.height);
   }
 
@@ -68,15 +68,11 @@ export class Occupancy {
   /** A body gives up one hold; the tile is named after a body that still holds it, or is free. */
   leave(id: number, x: number, y: number): void {
     const index = this.grid.idx(x, y);
-    const base = index * HOLD_SLOTS;
-    const count = this.counts[index];
-    for (let slot = count - 1; slot >= 0; slot--) {
-      if (this.holders[base + slot] !== id) continue;
-      this.holders.copyWithin(base + slot, base + slot + 1, base + count);
-      this.holders[base + count - 1] = FREE;
-      this.counts[index]--;
-      return;
-    }
+    const held = this.holders.subarray(index * HOLD_SLOTS, index * HOLD_SLOTS + this.counts[index]);
+    const slot = held.lastIndexOf(id);
+    if (slot < 0) return;
+    held.copyWithin(slot, slot + 1);
+    this.counts[index]--;
   }
 
   holdCount(x: number, y: number): number {
