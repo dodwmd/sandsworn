@@ -13,6 +13,7 @@ export default tseslint.config(
       "coverage/**",
       "node_modules/**",
       ".direnv/**",
+      ".claude/**",
       "public/**",
     ],
   },

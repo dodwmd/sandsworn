@@ -23,7 +23,7 @@ function livingOwnUnits(snapshot: SnapshotMessage, ids: readonly number[]): numb
   return ids.filter((id) => rowOfOwnUnit(snapshot, id) !== undefined);
 }
 
-function unitPanel(
+export function unitPanel(
   snapshot: SnapshotMessage,
   row: number,
   def: UnitDef,

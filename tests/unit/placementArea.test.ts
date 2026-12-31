@@ -3,9 +3,8 @@ import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import type { LevelTerrain } from "../../src/game/levelTerrain";
 import { placementAreaOf, type OccupancyView } from "../../src/game/placementArea";
-import { createShapeResolver } from "../../src/game/shapeResolver";
 import { createUnitDefLookup } from "../../src/game/unitDefLookup";
-import { ghostCells, ghostIsValid } from "../../src/render/ghost";
+import { ghostIsValid, ghostOf } from "../../src/render/ghost";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { fromInt, ONE } from "../../src/sim/fixed";
 import { attachCargo, holdCargo } from "../../src/sim/liftCargo";
@@ -95,7 +94,7 @@ function levelOf(world: World): LevelTerrain {
 function viewOf(world: World): OccupancyView {
   return {
     snapshot: snapshotOfRows(1, rowsOf(world)),
-    shapeOf: createShapeResolver(data),
+    defs,
     unitDefOf: createUnitDefLookup(data),
   };
 }
@@ -143,29 +142,29 @@ const CASES: readonly Case[] = [
 describe("placement area against the real sim", () => {
   it.each(CASES)("ghost verdict equals the sim's: $name", (c) => {
     const world = worldWith(c.bodies);
-    const area = placementAreaOf(levelOf(world), viewOf(world));
-    const ghost = ghostIsValid(ghostCells(area, c.size, c.at[0], c.at[1]));
+    const area = placementAreaOf(levelOf(world), viewOf(world), 0, "power");
+    const ghost = ghostIsValid(ghostOf(area, c.size, c.at[0], c.at[1]).cells);
     expect(ghost).toBe(simVerdict(world, c));
   });
 
   it("is invalid per cell only where the sim rejects the tile", () => {
     const world = worldWith([{ id: "power", x: 4, y: 3 }]);
-    const area = placementAreaOf(levelOf(world), viewOf(world));
-    const cells = ghostCells(area, { w: 3, h: 1 }, 3, 3);
+    const area = placementAreaOf(levelOf(world), viewOf(world), 0, "power");
+    const { cells } = ghostOf(area, { w: 3, h: 1 }, 3, 3);
     expect(cells.map((c) => c.valid)).toEqual([true, false, false]);
   });
 
   it("shows a tile free when the structure on it is not in the snapshot (fogged)", () => {
     const world = worldWith([power]);
     const hidden = { ...viewOf(world), snapshot: snapshotOfRows(1, []) };
-    const area = placementAreaOf(levelOf(world), hidden);
-    expect(area.isValid(4, 4)).toBe(true);
+    const area = placementAreaOf(levelOf(world), hidden, 0, "power");
+    expect(ghostIsValid(ghostOf(area, { w: 1, h: 1 }, 4, 4).cells)).toBe(true);
     expect(simVerdict(world, CASES[5])).toBe(false);
   });
 
   it("reports the map size", () => {
     const world = worldWith([]);
-    const area = placementAreaOf(levelOf(world), viewOf(world));
+    const area = placementAreaOf(levelOf(world), viewOf(world), 0, "power");
     expect([area.width, area.height]).toEqual([SIZE, SIZE]);
   });
 });

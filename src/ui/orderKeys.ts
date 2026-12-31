@@ -15,6 +15,7 @@ export interface OrderKeyPorts {
   targetAt(point: PixelPoint): ClickTarget | null;
   send(command: UnitCommand | undefined): void;
   placementActive(): boolean;
+  onPlacementStart(listener: () => void): Dispose;
   overlayOpen(): boolean;
 }
 
@@ -37,10 +38,7 @@ function createAttackMoveMode(ports: OrderKeyPorts): AttackMoveMode {
     ports.cursor.set(value ? ARMED_CURSOR : "");
   };
   return {
-    isArmed() {
-      if (ports.placementActive()) set(false);
-      return armed;
-    },
+    isArmed: () => armed,
     arm() {
       set(!ports.placementActive() && ports.liveSelection().length > 0);
     },
@@ -74,6 +72,9 @@ function routeAttackMove(handlers: PointerHandlers, mode: AttackMoveMode): Point
 
 export function bindOrderKeys(ports: OrderKeyPorts): OrderKeys {
   const mode = createAttackMoveMode(ports);
+  const stopPlacementWatch = ports.onPlacementStart(() => {
+    mode.cancel();
+  });
   const send = (make: typeof holdOrder): void => {
     mode.cancel();
     ports.send(make(ports.liveSelection(), ports.player));
@@ -114,6 +115,7 @@ export function bindOrderKeys(ports: OrderKeyPorts): OrderKeys {
     route: (handlers) => routeAttackMove(handlers, mode),
     dispose() {
       stopKeys();
+      stopPlacementWatch();
       mode.cancel();
     },
   };

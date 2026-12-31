@@ -1,65 +1,15 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { rawGameContent } from "../../src/data/content";
-import { loadGameData } from "../../src/data/loader";
-import { mountBattleHud } from "../../src/game/battleHud";
-import type { HudQueueEntry, HudRecord, SnapshotMessage } from "../../src/game/protocol";
-import { SimClient } from "../../src/game/simClient";
-import { createDefLookup, EntityKind } from "../../src/sim/defs";
-import { PlacementMode } from "../../src/ui/placement";
-import { selectionPorts } from "./support/selectionPorts";
-import { transportFactory } from "./support/fakeWorkerTransport";
-import { requireFaction } from "./support/shippedData";
-import { EMPTY_HUD, snapshotOfRows } from "./support/snapshotFixtures";
+import { afterEach, describe, expect, it } from "vitest";
+import type { HudQueueEntry } from "../../src/game/protocol";
+import { tileArea } from "./support/tileArea";
+import { defs, setup } from "./support/hudStructuresRig";
 
-const data = loadGameData(rawGameContent);
-const defs = createDefLookup(data);
-const faction = requireFaction(data, "meridian");
+const open = tileArea(9, 9, () => true);
 const STRUCTURE_PRODUCER = 4294967295;
-const yard = {
-  id: 10,
-  x: 4,
-  y: 4,
-  owner: 0,
-  kind: EntityKind.structure,
-  def: defs.structure("yard")?.index ?? -1,
-};
 
 function queueEntry(id: string, itemId: number, progress: number, ready: boolean): HudQueueEntry {
   const def = defs.structure(id)?.index ?? -1;
   return { id: itemId, producer: STRUCTURE_PRODUCER, kind: "structure", def, progress, ready };
-}
-
-function setup(): {
-  root: HTMLElement;
-  submit: ReturnType<typeof vi.fn>;
-  placement: PlacementMode;
-  stop: () => void;
-  deliver: (hud?: Partial<HudRecord>, overrides?: Partial<SnapshotMessage>) => void;
-} {
-  const transport = transportFactory().create();
-  const client = new SimClient(transport);
-  const root = document.createElement("div");
-  const submit = vi.fn();
-  const placement = new PlacementMode(0);
-  const stop = mountBattleHud(root, client, {
-    defs,
-    faction,
-    queueLimit: 5,
-    slabCost: 20,
-    sellRefundPercent: 50,
-    submit,
-    placement,
-    ...selectionPorts(),
-  });
-  const deliver = (
-    hud: Partial<HudRecord> = {},
-    overrides: Partial<SnapshotMessage> = {},
-  ): void => {
-    const record: HudRecord = { ...EMPTY_HUD, supplies: 1000, ...hud };
-    transport.deliver({ ...snapshotOfRows(1, [yard]), hud: record, ...overrides });
-  };
-  return { root, submit, placement, stop, deliver };
 }
 
 let stopAll: (() => void) | undefined;
@@ -203,7 +153,7 @@ describe("battle hud structure menu", () => {
     structureButton(root, "Power Plant")?.click();
     expect(submit).not.toHaveBeenCalled();
     expect(placement.state).toEqual({ kind: "placingStructure", structureId: "power" });
-    placement.hover(2, 2, { width: 9, height: 9, isValid: () => true });
+    placement.hover(2, 2, open);
     expect(placement.ghost).toHaveLength(4);
   });
 
@@ -232,8 +182,8 @@ describe("battle hud structure menu", () => {
     const queue = [queueEntry("power", 3, 1, true)];
     deliver({ queue });
     structureButton(root, "Power Plant")?.click();
-    placement.hover(2, 2, { width: 9, height: 9, isValid: () => true });
-    placement.confirm({ width: 9, height: 9, isValid: () => true });
+    placement.hover(2, 2, open);
+    placement.confirm(open);
     expect(placement.state.kind).toBe("idle");
     deliver({ queue }, { events: [{ type: "commandRejected", reason: "invalidTile", player: 0 }] });
     expect(root.querySelector<HTMLElement>(".ui-hud-notice")?.textContent).toBe("Invalid tile");
@@ -247,8 +197,8 @@ describe("battle hud structure menu", () => {
     const queue = [queueEntry("power", 3, 1, true)];
     deliver({ queue });
     structureButton(root, "Power Plant")?.click();
-    placement.hover(2, 2, { width: 9, height: 9, isValid: () => true });
-    placement.confirm({ width: 9, height: 9, isValid: () => true });
+    placement.hover(2, 2, open);
+    placement.confirm(open);
     const refused = {
       events: [{ type: "commandRejected", reason: "blocksRefineryDock", player: 0 }],
     };
@@ -313,6 +263,19 @@ describe("battle hud structure menu", () => {
     deliver({ supplies: 20 });
     expect(placement.state.kind).toBe("placingSlab");
     deliver({ supplies: 19 });
+    expect(placement.state.kind).toBe("idle");
+  });
+
+  it("keeps slab placement through a stroke that runs out of glint, and leaves it once the stroke ends", () => {
+    const { root, placement, stop, deliver } = setup();
+    stopAll = stop;
+    deliver({ supplies: 40 });
+    structureButton(root, "Concrete Slab")?.click();
+    placement.beginStroke();
+    deliver({ supplies: 10 });
+    expect(placement.state.kind).toBe("placingSlab");
+    placement.endStroke();
+    deliver({ supplies: 10 });
     expect(placement.state.kind).toBe("idle");
   });
 

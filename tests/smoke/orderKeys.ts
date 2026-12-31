@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import type { Cdp } from "./cdp.ts";
+import { settledFrameHash } from "./frames.ts";
 import { commandAfter, recordWire, sentCommands, type Command } from "./commandWire.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
 import { click, drag, type Point } from "./screenScan.ts";
@@ -12,8 +12,6 @@ const EMPTY_GROUND = { x: 0.78, y: 0.75 };
 const ATTACK_TARGET = { x: 0.5, y: 0.62 };
 const WIRE_WAIT_MS = 3000;
 const SETTLE_MS = 400;
-const FRAME_GAP_MS = 300;
-const FRAME_SETTLE_TRIES = 20;
 const READ_PANEL = `(() => {
   const panel = document.querySelector("#ui .ui-selection");
   return panel && !panel.hidden ? panel.textContent : null;
@@ -110,22 +108,6 @@ async function idleKeyProblems(page: Cdp): Promise<string[]> {
     : [`a held harvester's panel did not say it holds position: "${panel}"`];
 }
 
-async function frameHash(page: Cdp): Promise<string> {
-  await sleep(FRAME_GAP_MS);
-  const shot = await page.send("Page.captureScreenshot", { format: "png" });
-  return createHash("sha256").update(String(shot.data)).digest("hex");
-}
-
-async function waitForStillFrames(page: Cdp): Promise<string[]> {
-  let previous = await frameHash(page);
-  for (let tries = 0; tries < FRAME_SETTLE_TRIES; tries++) {
-    const current = await frameHash(page);
-    if (current === previous) return [];
-    previous = current;
-  }
-  return ["the view kept changing after the order keys step"];
-}
-
 export async function orderKeyProblems(page: Cdp): Promise<string[]> {
   await sendControl(page, { type: "control", action: "resume" });
   await recordWire(page);
@@ -135,6 +117,7 @@ export async function orderKeyProblems(page: Cdp): Promise<string[]> {
   await selectEveryone(page);
   const attack = await attackMoveProblems(page, hold.held);
   await pauseSim(page);
-  const still = await waitForStillFrames(page);
-  return [...hold.problems, ...idle, ...attack, ...still];
+  const settled = (await settledFrameHash(page)) !== undefined;
+  const unsettled = settled ? [] : ["the view kept changing after the order keys step"];
+  return [...hold.problems, ...idle, ...attack, ...unsettled];
 }

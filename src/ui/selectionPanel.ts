@@ -1,4 +1,4 @@
-import { element, setHidden, setText, type Dispose } from "./dom";
+import { element, resizeLines, setHidden, setText, type Dispose } from "./dom";
 
 export interface UnitPanelView {
   readonly name: string;
@@ -34,15 +34,6 @@ export function panelLines(view: SelectionPanelView): string[] {
   return [`${String(view.count)} units selected`];
 }
 
-function resizeRows(panel: HTMLElement, rows: HTMLParagraphElement[], size: number): void {
-  while (rows.length < size) {
-    const row = element("p", "ui-selection-line");
-    rows.push(row);
-    panel.append(row);
-  }
-  while (rows.length > size) rows.pop()?.remove();
-}
-
 export function mountSelectionPanel(root: HTMLElement): SelectionPanel {
   const panel = element("section", "ui-selection");
   panel.setAttribute("aria-label", "Selection");
@@ -53,7 +44,7 @@ export function mountSelectionPanel(root: HTMLElement): SelectionPanel {
     update(view) {
       const lines = panelLines(view);
       setHidden(panel, lines.length === 0);
-      resizeRows(panel, rows, lines.length);
+      resizeLines(panel, rows, lines.length, "ui-selection-line");
       lines.forEach((line, index) => {
         setText(rows[index], line);
       });

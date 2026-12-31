@@ -1,4 +1,4 @@
-import { button, element, setHidden, setText, type Dispose } from "./dom";
+import { button, element, resizeLines, setHidden, setText, type Dispose } from "./dom";
 import { syncKeyedRows } from "./keyedRows";
 import { mountProductionMenu, type ProductionItemView, type QueueHandler } from "./productionMenu";
 import { queueRowSpec, type QueueRow, type QueueRowView } from "./queueRows";
@@ -39,15 +39,6 @@ export function structureLines(view: StructurePanelView): string[] {
 
 const sellLabel = (refund: number): string => `Sell: +${String(refund)} glint`;
 
-function resizeRows(lines: HTMLElement, rows: HTMLParagraphElement[], size: number): void {
-  while (rows.length < size) {
-    const row = element("p", "ui-selection-line");
-    rows.push(row);
-    lines.append(row);
-  }
-  while (rows.length > size) rows.pop()?.remove();
-}
-
 function mountUnitList(
   panel: HTMLElement,
   onQueue: QueueHandler,
@@ -79,14 +70,14 @@ export function mountStructurePanel(
   sell.classList.add("ui-structure-sell");
   panel.prepend(lines, clearRally);
   panel.append(queue, sell);
-  const rows: HTMLParagraphElement[] = [];
+  const rows: HTMLElement[] = [];
   root.append(panel);
   return {
     update(view) {
       setHidden(panel, view === undefined);
       if (!view) return;
       const text = structureLines(view);
-      resizeRows(lines, rows, text.length);
+      resizeLines(lines, rows, text.length, "ui-selection-line");
       text.forEach((line, index) => {
         setText(rows[index], line);
       });
