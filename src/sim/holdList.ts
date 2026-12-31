@@ -23,6 +23,12 @@ export class HoldList {
       : this.inline[this.slot(tile, count - 1)];
   }
 
+  list(tile: number): number[] {
+    const base = this.slot(tile, 0);
+    const live = Math.min(this.counts[tile], INLINE_SLOTS);
+    return [...this.inline.subarray(base, base + live), ...(this.spill.get(tile) ?? [])];
+  }
+
   add(tile: number, id: number): void {
     const count = this.counts[tile];
     if (count < INLINE_SLOTS) this.inline[this.slot(tile, count)] = id;
