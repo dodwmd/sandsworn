@@ -27,7 +27,8 @@ const leaveChild = (
   const profile = join(dir, name, "ssw-Xyz789");
   mkdirSync(profile, { recursive: true });
   const pidFile = join(dir, name, "child.pid");
-  const child = `setsid bash -c 'while :; do sleep 1; done' x --user-data-dir=${profile} >/dev/null 2>&1 &`;
+  const idle = `setsid node -e 'setInterval(() => {}, 1000)' -- --user-data-dir=${profile}`;
+  const child = `${idle} >/dev/null 2>&1 &`;
   return { args: ["bash", "-c", `${child} echo $! > ${pidFile}; ${then}`], pidFile, profile };
 };
 
