@@ -179,14 +179,14 @@ describe("unit completion", () => {
     expect(supplies(sim)).toBe(950);
   });
 
-  it("spawns at the rally point when one is set", () => {
+  it("spawns at the exit and heads for the rally point when one is set", () => {
     const { sim, works } = withWorks();
     expectAccepted(send(sim, { type: "setRally", producerId: works, x: 20, y: 20 }));
     queueUnit(sim, works, "hauler");
     stepAll(sim, 4);
     const unitId = entitiesOfDef(sim, "hauler")[0];
-    expect(tileOf(sim, unitId)).toEqual([20, 20]);
-    expect(sim.world.store.x[unitId]).toBe(fromInt(20));
+    expect(tileOf(sim, unitId)).toEqual([10, 4]);
+    expect([sim.world.store.destX[unitId], sim.world.store.destY[unitId]]).toEqual([20, 20]);
   });
 
   it("finds the nearest free cell when the exit is occupied", () => {

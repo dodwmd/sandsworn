@@ -11,10 +11,13 @@ export interface StructurePanelView {
   readonly queue: readonly QueueRowView[];
   readonly refund: number;
   readonly sellBlocked?: string;
+  readonly canRally?: boolean;
+  readonly rally?: { readonly x: number; readonly y: number };
 }
 
 export interface StructurePanelActions {
   readonly onSell: () => void;
+  readonly onClearRally: () => void;
   readonly onQueue: (unitId: string, clickDetail: number, shiftKey: boolean) => void;
   readonly onCancel: (itemId: number) => void;
 }
@@ -25,8 +28,13 @@ export interface StructurePanel {
   dispose: Dispose;
 }
 
+function rallyLines(view: StructurePanelView): string[] {
+  if (view.canRally !== true) return [];
+  return [view.rally ? `Rally: ${String(view.rally.x)},${String(view.rally.y)}` : "No rally"];
+}
+
 export function structureLines(view: StructurePanelView): string[] {
-  return [view.name, `Health ${String(view.hp)} / ${String(view.maxHp)}`];
+  return [view.name, `Health ${String(view.hp)} / ${String(view.maxHp)}`, ...rallyLines(view)];
 }
 
 const sellLabel = (refund: number): string => `Sell: +${String(refund)} glint`;
@@ -65,8 +73,11 @@ export function mountStructurePanel(
   const queueRows = new Map<number, QueueRow>();
   const queueSpec = queueRowSpec(actions.onCancel);
   const sell = button("", actions.onSell, lifetime.signal);
+  const clearRally = button("Clear rally", actions.onClearRally, lifetime.signal);
+  clearRally.classList.add("ui-structure-rally-clear");
+  clearRally.hidden = true;
   sell.classList.add("ui-structure-sell");
-  panel.prepend(lines);
+  panel.prepend(lines, clearRally);
   panel.append(queue, sell);
   const rows: HTMLParagraphElement[] = [];
   root.append(panel);
@@ -79,6 +90,7 @@ export function mountStructurePanel(
       text.forEach((line, index) => {
         setText(rows[index], line);
       });
+      setHidden(clearRally, view.canRally !== true || view.rally === undefined);
       setHidden(units.wrapper, view.units.length === 0);
       units.menu.update(view.units);
       syncKeyedRows(queue, queueRows, view.queue, queueSpec);

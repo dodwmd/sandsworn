@@ -35,6 +35,8 @@ import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { LevelTerrain } from "./levelTerrain";
 import { HUD_COVER_SELECTORS } from "./hudCover";
 import { createLastBuilt, type LastBuilt } from "./lastBuilt";
+import { defOfEntity } from "./structureSelection";
+import { rallyCommand } from "./rallyControl";
 import { bindSellKeys } from "./sellControl";
 import { mountSelectionFeedback, type SelectionFeedback } from "./selectionFeedback";
 import { createPlacementControl, type PlacementControl } from "./placementControl";
@@ -57,6 +59,7 @@ export interface ControlsHooks {
   readonly unitDefOf: UnitDefLookup;
   readonly selection: SelectionStore;
   readonly isRefinery: (def: number) => boolean;
+  readonly producesUnits: (def: number) => boolean;
 }
 
 export interface ControlsDeps extends ControlsHooks {
@@ -102,9 +105,16 @@ function ownStructureAt(deps: ControlsDeps, pixel: PixelPoint): number | undefin
   return view && ownStructureIdAt(view, ray, LOCAL_PLAYER);
 }
 
-function structurePorts(deps: ControlsDeps): Pick<BattleInputPorts, "ownStructureAt"> {
+function structurePorts(deps: ControlsDeps): Pick<BattleInputPorts, "ownStructureAt" | "setRally"> {
   return {
     ownStructureAt: (pixel) => ownStructureAt(deps, pixel),
+    setRally: (structureId, cell) => {
+      const snapshot = deps.latest();
+      const def = snapshot && defOfEntity(snapshot, structureId);
+      if (def !== undefined && deps.producesUnits(def)) {
+        deps.commands.submit([rallyCommand(structureId, cell)]);
+      }
+    },
   };
 }
 

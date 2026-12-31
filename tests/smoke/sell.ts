@@ -17,7 +17,7 @@ const DELETE_KEY = { code: "Delete", key: "Delete", windowsVirtualKeyCode: 46 };
 const READ_STRUCTURE = `(() => {
   const panel = document.querySelector("#ui .ui-structure");
   if (!panel || panel.hidden) return null;
-  const sell = panel.querySelector("button");
+  const sell = panel.querySelector(".ui-structure-sell");
   return { text: panel.textContent, sell: sell ? sell.textContent : "" };
 })()`;
 const RECORD_SALES = `(() => {
@@ -31,7 +31,7 @@ const RECORD_SALES = `(() => {
   });
 })()`;
 const SELL_BUTTON_CENTRE = `(() => {
-  const box = document.querySelector("#ui .ui-structure button").getBoundingClientRect();
+  const box = document.querySelector("#ui .ui-structure-sell").getBoundingClientRect();
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 })()`;
 
