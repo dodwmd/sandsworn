@@ -1,0 +1,5 @@
+# The slow tier: one glob per line, relative to the repository root. Everything else is the fast tier.
+# make test-fast excludes these, make test-slow runs only these, make test and make coverage run both.
+tests/integration/**
+tests/unit/orders-crowds.test.ts
+tests/unit/orders-column.test.ts
