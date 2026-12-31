@@ -107,7 +107,7 @@ The variant comes from the width of the run of `~` tiles, not from a second char
 | Crack   | 1 tile                                    | 0.3 to 1.0 tile inside the tile, noise-warped (hash seed), always 0.5 at a shared tile edge (1b.5) | 0.8 tile           | Mostly hidden by walls and shadow, dark, a few pebbles |
 | Valley  | 2 to 6 tiles (P), diagonal runs 4 or more | the whole run, shoulders 0.1 tile                                                                  | 0.5 tile           | Fully visible, packed sediment with dry polygon cracks |
 
-A run wider than 6 tiles is a basin and is not specified here. Where a crack meets a valley, anywhere along an edge or beside a valley corner, the valley tile at the junction carries a mouth piece, a 0.5 tile opening in its wall that the crack walls end flush against (1b.5): the crack mouth in mid-edge, the edge plus mouth beside a corner.
+A run wider than 6 tiles is a basin and is not specified here. Where a crack meets a valley, anywhere along an edge or beside a valley corner, one crack per valley tile (V5 is unsupported), the valley tile at the junction carries a mouth piece, a 0.5 tile opening in its wall that the crack walls end flush against (1b.5): the crack mouth in mid-edge, the edge plus mouth beside a corner.
 
 ### 1b.3 Palette
 
@@ -138,19 +138,19 @@ A crack is told from a rock shadow by its edge line (rim plus a wall with strata
 
 The camera looks down at 30 degrees above the horizon and can rotate, so a painted wall would be wrong from three of four sides. Depth is therefore real, low-poly geometry and the light is the shader's:
 
-- Each chasm tile is a recessed one-tile piece: floor at the depth in 1b.2 and wall quads along every side that borders a non-chasm tile. The rim stands 0.03 tile proud of the ground, a thin lip.
+- Each chasm tile is a recessed one-tile piece: floor at the depth in 1b.2 and wall quads along every side that borders a non-chasm tile, and along both sides of a mouth opening (1b.5). The rim stands 0.03 tile proud of the ground, a thin lip.
 - The wall on the far side from the viewer is the one in view. Its shading comes from the world sun and the viewing angle, not from a fixed far wall, because the camera rotates: a far wall that faces the sun catches the light on its upper 25 percent, a far wall on the shadow side reads by its rim line and strata. Either way it darkens toward the floor with ambient occlusion baked at the foot, so it reads as a vertical face of about 0.43 tile (valley) on screen, 25 px at 58 px/tile and 12 px at the far zoom. The near wall is hidden behind its own lip, which is correct.
 - Lit rim and shadow wall come from the single world sun (6.3), derived in the shader from the world normal like windward in 2.3. Light direction is not baked into the pieces, because they are placed in 90 degree steps. Baked: ambient occlusion and strata only.
 - Cast shadow: the lip's shadow falls on the floor to the north-east. For a 0.5 tile valley and a 50 degree sun it is about 0.42 tile long, a band under the south and west lip. A crack floor is entirely in shadow.
-- Edge: the rim line is noise-warped 0.05 to 0.12 tile, with a 0.03 tile overhang (undercut lip) and a spill of loose pebbles at the foot of the wall. Strata are horizontal and match the bedrock strata of 5.3.
+- Edge: the rim line is noise-warped 0.05 to 0.12 tile inside the tile and returns to the nominal wall line (shoulder 0.1) at every shared tile edge, so adjacent pieces meet flush like the crack edges of 1b.5. The lip has a 0.03 tile overhang (undercut lip), and there is a spill of loose pebbles at the foot of the wall. Strata are horizontal and match the bedrock strata of 5.3.
 
 ### 1b.5 Piece list
 
 One-tile meshes in one GLB with named nodes, one material using the three maps of 5.7, at most 80 triangles each, origin at tile centre, z 0 at ground level. Authored in one orientation, placed in 90 degree steps.
 
-Selection has two steps (1b.2): variant from the 2 by 2 block test, then the piece from the key. The key of a crack tile is its 8-neighbour mask alone. The key of a valley tile is its 8-neighbour mask plus the variant (crack or valley) of each side neighbour that is chasm, because a crack opening needs wall on both sides and the mask cannot tell a crack neighbour from a valley neighbour. A side neighbour that is chasm is a crack tile or a valley tile by the same 2 by 2 rule, applied to its own neighbours. Straight and edge each have two hash variants, picked by coordinate hash. A tile is valley when some side pair and the diagonal between them are all chasm (for example N, E and NE); every other chasm tile is crack.
+Selection has two steps (1b.2): variant from the 2 by 2 block test, then the piece from the key. The key is defined once, for every chasm tile: its 8-neighbour mask plus the variant (crack or valley) of each side neighbour that is chasm. All counts in this section count keys this way. A crack piece depends on the mask alone and ignores the variants, but its keys are still counted with them. A valley piece needs the variants, because a crack opening needs wall on both sides and the mask cannot tell a crack neighbour from a valley neighbour. A side neighbour that is chasm is a crack tile or a valley tile by the same 2 by 2 rule, applied to its own neighbours. Straight and edge each have two hash variants, picked by coordinate hash. A tile is valley when some side pair and the diagonal between them are all chasm (for example N, E and NE); every other chasm tile is crack.
 
-The table covers every reachable key. "Sides" are the chasm sides among N, E, S, W. A diagonal is "far" when it lies between two chasm sides, "near" when a missing side touches it. Near diagonals never change the piece. Rotation is in 90 degree steps. A key is reachable when some map produces it under the 2 by 2 rule. A script kept out of the repository enumerated every assignment of the 21 tiles that decide a tile and its four side neighbours (the 3 by 3 block plus the 12 tiles at distance two along the axes), with the centre chasm. It found 256 masks (161 crack, 95 valley, no mask in both) and 446 reachable keys (335 crack, 111 valley). Each key matched exactly one row below or is declared unsupported, and the row key counts sum to 446.
+The table covers every reachable key. "Sides" are the chasm sides among N, E, S, W. A diagonal is "far" when it lies between two chasm sides, "near" when a missing side touches it. Near diagonals never change the piece. Rotation is in 90 degree steps. A key is reachable when some map produces it under the 2 by 2 rule. A script kept out of the repository enumerated every assignment of the 21 tiles that decide a tile and its four side neighbours (the 3 by 3 block plus the 12 tiles at distance two along the axes), with the centre chasm. It found 256 masks (161 crack, 95 valley, no mask in both) and 446 reachable keys under that definition (335 crack, 111 valley). Each key matched exactly one row below or is declared unsupported, and the row key counts sum to 446.
 
 | Row | Variant | Chasm sides                     | Diagonals and side neighbours                                                              | Piece                        | Rotation, mirror    | Masks       | Keys |
 | --- | ------- | ------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------- | ------------------- | ----------- | ---- |
@@ -177,7 +177,7 @@ Crack opening width, chosen: every crack piece and every mouth opening is exactl
 
 Crack mouth (V3): a crack tile that meets a valley mid-edge. The valley tile at the junction has all four sides chasm, because the crack tile counts as chasm. Its two diagonals beside the crack are missing, because otherwise the crack tile would sit in a 2 by 2 block and be valley. Two missing diagonals that share a side are therefore the normal mask for a mouth. The crack tile itself is row C2, an end cap whose closed end faces away from the valley, or a longer run (C3).
 
-Edge plus mouth (V7b): a crack that meets a valley beside a valley corner. The valley tile has three chasm sides and one far diagonal missing, and the chasm side next to that diagonal and to the open side is a crack. That crack opens onto the tile beside the corner: the open-side edge wall runs up to the opening on one side and the concave wall round the missing diagonal bounds it on the other. A crack may meet a valley anywhere, including beside a valley corner (owner decision). A valley tile whose three chasm sides have both far diagonals missing is a crack T (C5), so it needs no valley piece.
+Edge plus mouth (V7b): a crack that meets a valley beside a valley corner. The valley tile has three chasm sides and one far diagonal missing, and the chasm side next to that diagonal and to the open side is a crack. That crack opens onto the tile beside the corner: the open-side edge wall runs up to the opening on one side and the concave wall round the missing diagonal bounds it on the other. A crack may meet a valley anywhere, including beside a valley corner (owner decision), but only one crack per valley tile (V5 is unsupported). A valley tile whose three chasm sides have both far diagonals missing is a crack T (C5), so it needs no valley piece.
 
 Pieces (one GLB):
 
@@ -226,16 +226,24 @@ Silhouette as named volumes (chapter 20 step 1): `body` (a blunt wedge, the mass
 ### 1c.3 Size, budget and palette
 
 - Footprint 1 by 1 tile, art box 1.0 by 1.0, nothing outside it: pedestal about 0.8, foot pile 0.9, cap 0.96 to 1.0 tile wide. Height 1.0 to 1.2 tile, taller than infantry (0.85 to 0.95) and heavy vehicles (0.65 to 0.90) in chapter 00 1.2, and shorter than the emplacement, which chapter 00 1.3 sets at 1.3. Section 4.4 of this chapter lists the emplacement at 0.7, which conflicts with chapter 00 1.3; chapter 00 is the reference. Reads at 58 px/tile and at RTS size. It is the one prop allowed to look like a block (5.6).
-- Size class: chapter 00 1.2 has no prop row. Until #424 adds one, export as `structure-small` (`assets/tools/scene_kit.py`: envelope 1.0 x 1.0 x 0.9-1.5, tris 1,000 / 1,500). `export_glb.py` fails a dimension below 0.95 times the lower bound or above the upper bound, so a footprint of 0.96 to 1.0 passes and a narrower one fails; the height 1.0 to 1.2 passes. Issue #424 should add a proposed `prop 1x1` row to the tooling: envelope 0.95-1.0 x 0.95-1.0 x 1.0-1.2, tris 600 / 1,000, texture 512 px, pivot at tile centre with z 0 at ground.
-- Export: one GLB per state, three GLBs (`boulder_intact`, `boulder_cracked`, `boulder_destruction`), each checked on its own by `export_glb.py` against the class envelope and budget. The destruction GLB holds the chunks at their rest pose, which together fill the same footprint and height as the intact mass, so its envelope check passes.
-- Triangles per GLB (target 600, hard max 1,000, no combined budget): intact 450, cracked 560 (includes the shifted chunk), destruction chunk set 5 chunks of 60, 300. One material, 512 px, three maps (chapter 20). Neutral prop: no TEAM mask; vertex colour R 0, G wear.
+- Size class: chapter 00 1.2 has no prop row, so the classes in the export table below are interim (`assets/tools/scene_kit.py`).
+- Export contract: one GLB per state, each checked alone by `export_glb.py`. This table is the only place these numbers live; 1c.4, 1c.5, 1c.6 and 5.6 cite it. One material, 512 px, three maps (chapter 20), no combined budget. Neutral prop: no TEAM mask; vertex colour R 0, G wear. Triangle targets sit under the proposed `prop 1x1` hard max of 1,000.
+
+| GLB                   | Export class                                           | Envelope                                        | Triangles                | Pose at export                                                                                          |
+| --------------------- | ------------------------------------------------------ | ----------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `boulder_intact`      | `structure-small`, until `prop 1x1` exists             | Checked: 1.0 x 1.0 x 0.9-1.5                    | 450                      | Standing mass                                                                                           |
+| `boulder_cracked`     | `structure-small`, until `prop 1x1` exists             | Checked: 1.0 x 1.0 x 0.9-1.5                    | 560 (includes the chunk) | Standing mass, `chunk_shifted` offset 0.05 tile                                                         |
+| `boulder_destruction` | `structure-medium` (`env: None`), or `prop 1x1` exempt | None: not checked, triangles and materials only | 300 (5 chunks of 60)     | Each chunk at its start position, the instant of shatter, inside the intact volume; it need not fill it |
+
+`export_glb.py` fails a checked dimension below 0.95 times the lower bound or above the upper bound, so the intact and cracked footprint of 0.96 to 1.0 and height of 1.0 to 1.2 pass, and a narrower mass fails. `structure-medium` has no envelope in `scene_kit.py` and a hard max of 3,500, so 300 triangles pass. Issue #424 should add a proposed `prop 1x1` row to the tooling for intact and cracked: envelope 0.95-1.0 x 0.95-1.0 x 1.0-1.2, tris 600 / 1,000, texture 512 px, pivot at tile centre with z 0 at ground, with the destruction GLB exempt from its envelope.
+
 - Palette from the scree row of 5.3, lighter than the bedrock outcrops so it separates from them: base `#6E6458`, shade `#554C42`, highlight `#867A6C`. Add two values: fresh fracture face `#8A8072` and fracture shadow `#3A342E`.
 - Wear (2.4 level 3 scenery, but lighter weathered): G 0.5 at the base to 0.8 on the sun-bleached top. Frost on windward (west) faces (2.3 layer 4), tafoni pits on the leeward (east) side, a sand ramp 0.1 to 0.3 tile on the west (3.1), contact blend of 3.5.
 - Stress cracks on every state: intact has two or three fine surface cracks in `#3A342E` (texture only) and a visible joint line; they are what says "breakable".
 
 ### 1c.4 States
 
-Names are `boulder_intact`, `boulder_cracked`, `boulder_destruction`, one GLB each (1c.3). Which is shown is the code's decision; the art defines the looks. The cracked state is a damage stage, the look of a boulder that has taken damage but still stands. A threshold (such as half remaining) is for the code issue.
+Names are `boulder_intact`, `boulder_cracked`, `boulder_destruction`, one GLB each, with the export class, envelope, triangles and pose in the table of 1c.3. Which is shown is the code's decision; the art defines the looks. The cracked state is a damage stage, the look of a boulder that has taken damage but still stands. A threshold (such as half remaining) is for the code issue.
 
 | State       | Look                                                                                                           | Parts                                                                           |
 | ----------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -261,11 +269,11 @@ Budget: 15 particles per destruction (1 blast, 4 chips, 8 plume, 2 landing), cha
 
 ### 1c.6 Level 01 counts
 
-| Prop    | Count (level 01) | Tris | Notes                                                              |
-| ------- | ---------------- | ---- | ------------------------------------------------------------------ |
-| Boulder | 12               | 560  | Counted at the heaviest standing state. Intact 450, chunk set 300. |
+| Prop    | Count (level 01) | Tris | Notes                                                   |
+| ------- | ---------------- | ---- | ------------------------------------------------------- |
+| Boulder | 12               | 560  | Counted at the heaviest standing state, cracked (1c.3). |
 
-Worst case 12 times 560 is 6,720. The props of 5.6 total about 36,800 for the whole level, so about 43,500 if everything were in view, but the 40,000 cap is on screen and the far zoom (27 px/tile) sees a fraction of the 96 by 96 map. Design rule: no more than 6 boulders in any 40 by 24 tile window, at most 3,360 on screen.
+Worst case 12 times the cracked count of 1c.3 is 6,720. The props of 5.6 total about 36,800 for the whole level, so about 43,500 if everything were in view, but the 40,000 cap is on screen and the far zoom (27 px/tile) sees a fraction of the 96 by 96 map. Design rule: no more than 6 boulders in any 40 by 24 tile window, at most 3,360 on screen.
 
 ## 2. Glass-storm scarring
 
@@ -524,9 +532,9 @@ All props: one material per prop type, instanced, scoped under the 5,000 and 1,5
 | Cable/pipe run                  | 10               | 150  | Between base structures, clipped to slab.                                             |
 | Bone/shell wyrm remains         | 4                | 300  | A ribbed plate arc half buried, sells the wyrm's size, only on sand far from play.    |
 | Slab joint kerb piece           | per slab edge    | 8    | Instanced along the slab boundary.                                                    |
-| Boulder, intact                 | 12 (shared)      | 450  | Proposed (1c). 1 by 1 tile, height 1.0 to 1.2, may look like a block, on a rock tile. |
-| Boulder, cracked                | 12 (shared)      | 560  | Swap-in for intact, counted once per place at the heaviest standing state.            |
-| Boulder chunks, destruction     | 3 to 5 per place | 60   | Each 0.15 to 0.4 tile, transient (2.0 s), at most 300 per place.                      |
+| Boulder, intact                 | 12 (shared)      | 1c.3 | Proposed (1c). 1 by 1 tile, height 1.0 to 1.2, may look like a block, on a rock tile. |
+| Boulder, cracked                | 12 (shared)      | 1c.3 | Swap-in for intact, counted once per place at the heaviest standing state.            |
+| Boulder chunks, destruction     | 3 to 5 per place | 1c.3 | Each 0.15 to 0.4 tile, transient (2.0 s), set total in 1c.3.                          |
 
 Total prop triangles on screen under 40,000 at once. Boulders add at most 6 in any 40 by 24 tile window, 3,360 triangles at the cracked state (1c.6).
 
