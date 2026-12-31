@@ -308,8 +308,6 @@ def main():
                 os.remove(os.path.join(OUT, nme))
         clear_model()
     if want("hp"):
-        for o in list(bpy.data.objects):
-            pass
         material = paint.build_material(100, shaded=True, seat=SEAT)
         parts, _ = geo.build(True, 100)
         for part in parts:

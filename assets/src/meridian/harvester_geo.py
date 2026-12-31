@@ -457,13 +457,9 @@ def cab(hp, wear):
         f = faces["F"]
         cells = P.split_grid(f, [0, 0.10, 0.90, 1], [0, 0.42, 0.82, 1])
         P.recess([cells[(1, 1)]], 0.012, 0.008, GLASS)
-        for k in (0.3, 0.5, 0.7):
-            pass
         side = faces["L"]
         cells = P.split_grid(side, [0, 0.20, 0.52, 1], [0, 0.30, 0.78, 1])
         P.recess([cells[(1, 1)]], 0.01, 0.006, GLASS)
-        for yy in (0.12, 0.2):
-            pass
         P.cyl(V(-0.43, 0.095, 0.62), V(-0.43, 0.095, 0.71), 0.007, segs=6, region=STEEL)
         P.cyl(V(-0.43, 0.04, 0.62), V(-0.43, 0.04, 0.71), 0.007, segs=6, region=STEEL)
         for z in (0.635, 0.66, 0.685):
@@ -621,8 +617,6 @@ def load_stage(hp, stage):
             ln = 0.03 + 0.045 * hsh(k, 10, 11)
             P.cyl(c - axis * 0.012, c + axis * ln, 0.016 + 0.012 * hsh(k, 12, 13), 0.003, 6, ORE, rot=hsh(k, 1, 1))
     v1 = 0.30 if stage == 50 else 0.84
-    for xs in (-0.036, 0.036):
-        pass
     quad = [rear_point(0.45, 0.16), rear_point(0.55, 0.16), rear_point(0.55, v1), rear_point(0.45, v1)]
     if not hp:
         P.plate(quad, 0.042, GAUGE, V(0, -1, 0.5), ch=0.0)

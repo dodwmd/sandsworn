@@ -27,7 +27,6 @@ SEAT = str(globals().get("SEAT", os.environ.get("SANDSWORN_SEAT", "player")))
 PREFIX = "harvester"
 MAPS = os.path.join(HERE, "harvester_maps")
 TEX = 512
-EXPORTING = any("export_glb" in a for a in sys.argv)
 
 
 def purge(prefix=PREFIX):
@@ -115,10 +114,11 @@ def load_uv(obj, wear):
     return True
 
 
-def joined_low(wear=None, saved=True):
+def joined_low(wear=None):
     """The unwrapped single-object low poly with vertex colours, plus part list.
 
-    Smart UV Project is not bit-stable between runs, so the bake saves its UVs and every later build reuses them.
+    Smart UV Project is not bit-stable between runs, so the committed wear<N>_uv.npy is loaded when its loop count
+    matches; only a missing or mismatched file is unwrapped again and saved.
     """
     wear = WEAR if wear is None else wear
     parts, anchors = geo.build(False, wear)
@@ -126,8 +126,9 @@ def joined_low(wear=None, saved=True):
     paint_vertex_colour(mesh, wear)
     obj = bpy.data.objects.new(f"{PREFIX}_lowbake", mesh)
     bpy.context.scene.collection.objects.link(obj)
-    if not (saved and load_uv(obj, wear)):
+    if not load_uv(obj, wear):
         unwrap(obj)
+        save_uv(obj, wear)
     return obj, parts, anchors
 
 
@@ -188,12 +189,15 @@ def split_parts(joined, parts, collection):
     return out
 
 
+def bake_command(wear):
+    return f"blender -b --factory-startup --python assets/src/meridian/harvester_bake.py -- {wear}"
+
+
 def image_from(path, name, colour):
-    if os.path.exists(path):
-        img = bpy.data.images.load(path, check_existing=False)
-        img.name = name
-    else:
-        img = bpy.data.images.new(name, 4, 4)
+    if not os.path.exists(path):
+        sys.exit(f"missing baked map {path}\nbake first: {bake_command(WEAR)}")
+    img = bpy.data.images.load(path, check_existing=False)
+    img.name = name
     img.colorspace_settings.name = "sRGB" if colour else "Non-Color"
     img.pack()
     return img

@@ -20,8 +20,8 @@ Status: proposed. Values marked (P) are proposals; the rest are read from the co
 
 - 1 tile = 1 Blender unit (README). Unit-mesh origin at base centre (x, y centre of footprint, z = 0 on the ground). Structure origin at footprint centre on the ground (matches `shapeCentre`).
 - Structure model is authored AT its footprint: X = w, Y = h tiles, including the 0.1 tile concrete slab (`SLAB_HEIGHT`) that runs edge to edge. Walls inset 0.05 to 0.10 tile.
-- Forward axis: see conflict C1. Until the loader lands, author facing Blender `+Y`, tell the lead to confirm (README says `-Y`).
-- Apply all transforms, scale 1.0, no armature, no lights/cameras, one material, one texture, vertex colours kept (needed for the team mask, section 2).
+- Forward axis: author facing Blender `+Y` (decided, conflict C1; README agrees).
+- Apply all transforms, scale 1.0, no armature, no lights/cameras, one material, texture maps per section 1.2 (a baked model carries base, normal and ORM on one atlas), vertex colours kept (needed for the team mask, section 2).
 - Scale is deliberately compressed per class, so metres-per-tile differs by class. Never compare sizes across classes in metres; compare in tiles.
 
 ### 1.2 Class table
@@ -32,7 +32,7 @@ Bounding box is L (forward) x W x H in tiles, the class envelope; section 1.3 gi
 | --------------------------- | ----------------------------------------- | --------------------------------------------------- | ---------- | ------------------------ | ------- | --------- | --------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | infantry                    | 0.45-0.60 x 0.35-0.45 x 0.85-0.95         | 1.8 m standing figure = 0.9 tile                    | 2.0        | 600 / 1,000              | 128 px  | 1         | between feet, z 0; limbs as separate loose parts for the baked walk (arms pivot at shoulder, legs at hip) | 0.12 tile (3 px at far zoom) |
 | light vehicle               | 1.0-1.1 x 0.65-0.75 x 0.50-0.60           | roll-cage / cab top 2.0 m = 0.57 tile               | 3.5        | 1,000 / 1,500            | 256 px  | 1         | centre of wheelbase and track, wheels touch z 0                                                           | 0.15 tile                    |
-| heavy vehicle               | 1.6-1.9 x 0.9-1.1 x 0.65-0.90             | hull top 2.5 m = 0.5 tile; top of turret 3.2 m      | 5.0        | 1,300 / 1,500            | 256 px  | 1         | centre of hull footprint, tracks/wheels touch z 0                                                         | 0.15 tile                    |
+| heavy vehicle               | 1.6-1.9 x 0.9-1.1 x 0.65-0.90             | hull top 2.5 m = 0.5 tile; top of turret 3.2 m      | 5.0        | 1,300 / 1,500            | 512 px  | 1         | centre of hull footprint, tracks/wheels touch z 0                                                         | 0.15 tile                    |
 | flier                       | 1.3-1.5 x 1.7-1.9 x 0.40-0.55             | cargo crane / helicopter body height 3 m = 0.5 tile | 6.0        | 1,300 / 1,500            | 256 px  | 1         | centre of mass in plan, z 0 = underside of belly (altitude is set by code, not baked in)                  | 0.15 tile                    |
 | wyrm                        | 3.0 x 1.2 x 0.9 (surfaced part only)      | arch of back 4.5 m = 0.9 tile                       | 5.0        | 1,300 / 1,500            | 256 px  | 1         | centre of surfaced arch, z 0 = sand level; the lower body is NOT modelled                                 | 0.20 tile                    |
 | structure small (1x1)       | 1.0 x 1.0 x 0.9-1.5                       | storey 3 m = 0.5 tile                               | 6.0        | 1,000 / 1,500            | 256 px  | 1         | footprint centre, slab underside z 0                                                                      | 0.10 tile                    |
@@ -214,7 +214,7 @@ Mood: scarcity, heat, protective gear, function over decoration. Reference real-
 1. Class from section 1.3 chosen; target box matches within 5%; ruler check done (1.4).
 2. 1 tile = 1 unit; transforms applied; origin base centre; structure authored at footprint size; facing per C1.
 3. Tris under the class target; no n-gons (triangulate); no feature under the class minimum.
-4. One material, one texture (128/256/512 per class), embedded; no armature (infantry limbs as loose parts).
+4. One material, embedded; texture size per class (128/256/512 px) with one atlas; a baked model carries three maps of that size (base colour, tangent normal, ORM), the harvester three 512 px maps; no armature (infantry limbs as loose parts).
 5. Vertex colours: R = TEAM mask, hard-split edges; G = wear mask; B = 0. Zone size and placement per 2.3 and 2.7.
 6. Zone albedo greyscale at luminance 0.60 mean; no saturated seat hues outside it (2.5).
 7. Silhouette reads at the far zoom from three of four rotations; zone visible in each.
@@ -224,7 +224,7 @@ Mood: scarcity, heat, protective gear, function over decoration. Reference real-
 
 ## 4. Conflicts and open items found in the code
 
-- C1 Forward axis: README says face `-Y` in Blender (front view). The glTF exporter turns that into glTF `+Z`, but Babylon's glTF loader (left-handed conversion) flips it to Babylon `-Z`, while the placeholders point forward along Babylon `+Z` (tank barrel at z up to 1.0). Also no instance has a rotation today, so facing is not used. Needs a loader test; interim recommendation is Blender `+Y` forward.
+- C1 Forward axis: RESOLVED, `+Y` forward in Blender (README and chapters 01 and 10 follow it). Original problem: README said `-Y`. The glTF exporter turns that into glTF `+Z`, but Babylon's glTF loader (left-handed conversion) flips it to Babylon `-Z`, while the placeholders point forward along Babylon `+Z` (tank barrel at z up to 1.0). Also no instance has a rotation today, so facing is not used. The `+Y` choice still needs a loader test when `src/render/models.ts` lands.
 - C2 README says "the game applies the faction colour", but the code applies the SEAT colour (`FACTION_PALETTE` is misnamed; it is indexed by owner, not by house).
 - C3 Whole-mesh instance tint contradicts a "zone only" recolour; needs the mask shader (2.1).
 - C4 Camera is 30 deg above horizon, not top-down; zone placement rules assume the real angle.

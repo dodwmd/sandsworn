@@ -15,7 +15,7 @@ The renderer has no GLB loader yet, so nothing here is constrained by existing m
 | Nodes                                     | one per named part, pivot at the animation pivot                                                                 | node tree                                                      |
 | Empty nodes                               | `smoke_*`, `anchor_*` effect anchors                                                                             | empties                                                        |
 
-All three textures share one UV atlas, 512 px for the harvester (chapter 00 lists 256 px for heavy vehicles; 512 is what README allows, so the harvester uses 512 and the loader can mip down). One material, no alpha. Seat colour is never in the GLB: the shader does `mix(base, luminance(base) / 0.6 * seat, vertexColor.r)`.
+All three textures share one UV atlas, 512 px for the harvester (chapter 00 sets 512 px for the heavy vehicle class; the loader can mip down). One material, no alpha. Seat colour is never in the GLB: the shader does `mix(base, luminance(base) / 0.6 * seat, vertexColor.r)`.
 
 ## 2. Steps
 
@@ -38,13 +38,13 @@ All three textures share one UV atlas, 512 px for the harvester (chapter 00 list
 - Face attributes survive bmesh bevel only if re-copied from a neighbour; the geometry module does this.
 - The shader palette must keep seat hues out of every non-TEAM texel (chapter 00 2.5); the preview shows it immediately.
 - `bpy.ops.object.bake` with `use_selected_to_active` needs exactly one active low object, so bake the joined mesh and split afterwards.
-- Smart UV Project and island packing are not bit-stable between runs (the same mesh gave two different layouts), so a rebuilt model could sample a different bake. The bake saves per-loop UVs to `<id>_maps/wear<N>_uv.npy` and every later build loads them; delete the file only together with a rebake.
+- Smart UV Project and island packing are not bit-stable between runs (the same mesh gave two different layouts), so a rebuilt model could sample a different bake. The committed `<id>_maps/wear<N>_uv.npy` holds the per-loop UVs. Bake and export load it when its loop count matches the mesh; only a missing or mismatched file is unwrapped again and saved. Delete the file only together with a rebake.
 - Anything that sits in front of a surface in the high poly (a gauge bar over a window) is hit by that surface's bake rays. Keep such swap-in parts out of the high poly and remap their UVs to a texel patch of a matching material (the ore gauge bars sample the ore heap).
 - Blender 5.x: Mix node sockets share names, index them (float 2 and 3, colour 6 and 7); Sky Texture has `MULTIPLE_SCATTERING` and `aerosol_density`.
 
 ## 4. Re-run
 
-The baked PNGs in `harvester_maps/` are gitignored (the GLBs embed them); the UV files are committed. Run the bake first on a fresh checkout. Review renders: only the curated set is committed, the rest of `assets/renders/` is ignored.
+The baked PNGs in `harvester_maps/` are gitignored (the GLBs embed them); the UV files are committed. Bake first on a fresh checkout: the bake reuses the committed UVs, so it leaves tracked files unchanged, and export exits non-zero with the bake command if a map is missing. Review renders: only the curated set is committed, the rest of `assets/renders/` is ignored.
 
 ```
 nix-shell --run "blender -b --factory-startup --python assets/src/meridian/harvester_bake.py -- 100 24"   # also 60 25 0

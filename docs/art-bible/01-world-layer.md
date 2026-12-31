@@ -113,7 +113,7 @@ Chapter 00 (2.1, 2.4) owns the channel assignment and wins over any earlier text
 - R: TEAM mask (1 = recolourable zone, 0 = not). Hard-split edges. Not a wear value.
 - G: wear (0 smooth and clean, 1 fully worn). Drives pitting depth, paint loss and the damage overlay.
 - B: unused, keep 0.
-- A: ambient occlusion baked.
+- A: ambient occlusion baked when the model has no ORM map; a baked model keeps AO in the ORM red channel (chapter 20).
 
 Windward exposure and sand deposit are not stored per vertex. The shader derives windward from the world normal dotted with the -X vector (times A), and sand deposit from world height and normal.z (raised on low faces, upward faces and sheltered corners). Used by erosion, see 3.
 

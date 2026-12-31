@@ -30,7 +30,7 @@ Export with File, Export, glTF 2.0 (`.glb`):
 - Axes: `+Y Up` enabled. Decided: model facing `+Y` in Blender (the camera for the front view sits at +Y) so the unit faces forward in game.
 - Scale: proposed 1 Blender unit equals 1 game tile. Apply all transforms (Ctrl+A, All Transforms) with scale 1.0, origin at the base centre.
 - Modifiers: enable Apply Modifiers.
-- Textures: embedded in the GLB. Proposed: a single material with one small texture (512 px or less) where possible.
+- Textures: embedded in the GLB. One material per model. Simple models use one small texture (512 px or less); baked models carry three 512 px maps on one UV atlas: base colour, tangent normal and ORM.
 - Exclude cameras and lights. Include only the mesh.
 - Animation: infantry use baked vertex animation (constitution Principle VII). Do not export armatures or skeletal rigs for per-unit use.
 
@@ -55,10 +55,22 @@ assets/tools/run.sh assets/tools/example_crate.py structure-small /tmp/out
 assets/tools/run.sh <model.py|model.blend> <size_class> <outdir> [--engine cycles] [--samples N] [--turntable FRAMES] [--no-figure]
 ```
 
-Size classes: infantry, light-vehicle, heavy-vehicle, flier, structure-small, structure-medium, structure-large, wyrm (budgets in `export_glb.py`). Outputs: `<id>.glb`, `contact_sheet.png` (front, side, rear, 3/4), `rts.png` and `rts_far.png` (game camera at 1080p pixel density, default and maximum zoom) and optional `turntable_NNN.png`. A model script only builds meshes with one material, base centred at the origin, front facing +Y. `scene_kit.py` assumes 1 tile = 3 m (`SANDSWORN_TILE_METRES`) for the 1.8 m reference figure.
+Size classes: infantry, light-vehicle, heavy-vehicle, flier, structure-small, structure-medium, structure-large, wyrm (budgets in `export_glb.py`). Outputs: `<id>.glb`, `contact_sheet.png` (front, side, rear, 3/4), `rts.png` and `rts_far.png` (game camera at 1080p pixel density, default and maximum zoom) and optional `turntable_NNN.png`. A model script only builds meshes with one material, base centred at the origin, front facing +Y. `scene_kit.py` sets the metres per tile for each size class in `SIZE_CLASSES` (heavy-vehicle 5.0, default 2.0) and scales the 1.8 m reference figure to match.
+
+### blender-mcp
+
+`blender-mcp` (from `shell.nix`) runs Blender with the MCP add-on on a virtual display. `blender-mcp install` installs the pinned add-on (`mcp-for-blender@2.7.0`, downloaded from PyPI) into the user config of the Blender in the shell; `start` fails and points to it when the add-on is missing. `start | stop | status | log` use `SANDSWORN_MCP_PORT` (default 9876); pid and log files are kept per port, so instances on different ports are independent.
 
 ## High-poly bake pipeline (harvester is the first model)
 
-Models that need baked detail keep a geometry module that builds both a high poly and the game low poly from the same forms, a bake script (Cycles CPU, headless) that writes `base`, `normal` and `orm` PNGs per wear state, and a model entry that `export_glb.py` and `run.sh` consume. See `docs/art-bible/20-model-recipe.md` and `assets/src/meridian/harvester_*.py`. The GLB carries three 512 px textures on one UV atlas (base colour, tangent normal, ORM), `COLOR_0` (R TEAM, G wear) and named part nodes plus effect-anchor empties; `export_glb.py` now exports empties and only the active vertex colour (`export_all_vertex_colors=False`, which was the cause of the duplicate `COLOR_1`).
+Models that need baked detail keep a geometry module that builds both a high poly and the game low poly from the same forms, a bake script (Cycles CPU, headless) that writes `base`, `normal` and `orm` PNGs per wear state, and a model entry that `export_glb.py` and `run.sh` consume. See `docs/art-bible/20-model-recipe.md` and `assets/src/meridian/harvester_*.py`. The GLB carries three 512 px textures on one UV atlas (base colour, tangent normal, ORM), `COLOR_0` (R TEAM, G wear) and named part nodes plus effect-anchor empties. `export_glb.py` exports empties and only the active vertex colour (`export_all_vertex_colors=False`).
 
-Export one wear state: `SANDSWORN_SIZE_CLASS=heavy-vehicle SANDSWORN_WEAR=60 nix-shell --run "blender -b --factory-startup --python assets/tools/export_glb.py -- assets/src/meridian/harvester.py heavy-vehicle <out.glb>"` (wear 100, 60, 25, 0 for wreck). `run.sh` also works but its EEVEE preview would overwrite the Cycles renders in the same folder.
+Bake first, once per wear state (the baked PNGs are gitignored; a fresh checkout has none):
+
+```
+nix-shell --run "blender -b --factory-startup --python assets/src/meridian/harvester_bake.py -- <wear> [samples]"
+```
+
+The bake loads the committed `harvester_maps/wear<N>_uv.npy` when its loop count matches the mesh and writes it only when it is missing or mismatched, so a rebake leaves tracked files unchanged. Export stops with a non-zero exit and prints the bake command when a `wear<N>_{base,normal,orm}.png` is missing.
+
+Then export one wear state: `SANDSWORN_SIZE_CLASS=heavy-vehicle SANDSWORN_WEAR=60 nix-shell --run "blender -b --factory-startup --python assets/tools/export_glb.py -- assets/src/meridian/harvester.py heavy-vehicle <out.glb>"` (wear 100, 60, 25, 0 for wreck). `run.sh` also works but its EEVEE preview would overwrite the Cycles renders in the same folder.

@@ -38,10 +38,7 @@ def scene_setup():
     world = bpy.data.worlds.new("bake_world")
     world.use_nodes = True
     scene.world = world
-    try:
-        world.light_settings.distance = 0.12
-    except AttributeError:
-        pass
+    world.light_settings.distance = 0.12
     scene.view_settings.view_transform = "Standard"
 
 
@@ -112,8 +109,7 @@ def main():
     scene_setup()
     material = paint.build_material(WEAR)
     hps = hp_objects(material)
-    low, parts, _ = ns["joined_low"](WEAR, saved=False)
-    ns["save_uv"](low, WEAR)
+    low, parts, _ = ns["joined_low"](WEAR)
     print(f"LOWPOLY triangles={sum(geo.tri_count(p) for p in parts)}")
     nodes = material.node_tree.nodes
     rough_node, metal_node = nodes["bake_rough"], nodes["bake_metal"]

@@ -1,6 +1,6 @@
 # Art bible 10: The Meridian Combine
 
-Status: proposed. Builds on chapter 00 (scale, classes, TEAM zone, skin delta budget) and chapter 01 (world palette, scarring, wyrm-proofing). Where this page repeats a number from those chapters, they win. Facing is Blender `+Y` until conflict C1 is settled.
+Status: proposed. Builds on chapter 00 (scale, classes, TEAM zone, skin delta budget) and chapter 01 (world palette, scarring, wyrm-proofing). Where this page repeats a number from those chapters, they win. Facing is Blender `+Y` (chapter 00 C1, decided). Vertex colour R = TEAM, G = wear.
 
 ## 1. Identity and silhouette rules
 
@@ -16,7 +16,7 @@ Never used: tall thin masts or antennas (except 1 per structure, max 0.3 tile ab
 
 Tracked or wheeled stance: tanks and artillery run on tracks hidden behind a full-length skirt plate (one slab, 4 bolt rows); the harvester and scout buggy run on 4 oversized wheels half covered by fender plates; the lifter is the only part of the roster with no ground stance and gets a squat, boxed frame so it still reads as "Meridian".
 
-## 2. Materials (one real material per model; these are painted regions of its single texture plus vertex-colour G wear)
+## 2. Materials (one real material per model; these are painted regions of its baked atlas (base, normal, ORM) plus vertex-colour G wear)
 
 | Name             | Finish                                                       | Roughness            | Blender build                                                        | How it reads at RTS range                                           |
 | ---------------- | ------------------------------------------------------------ | -------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------- |
@@ -130,8 +130,6 @@ All structure models include the chapter 01 4.3 footing course, 4 anchor bolts p
 
 ## E. Open questions
 
-1. Chapter 00 puts TEAM in vertex R and wear in G; chapter 01 2.3 puts wear in R and sheen in G. Which wins?
-2. Interim forward axis `+Y` vs README `-Y` (C1).
-3. Unit hard max: chapter 00 says 1,500 for heavy vehicles; the old kit said 2,500. Confirm 1,500.
-4. Do skin deltas ship as a per-faction texture region or a second atlas? Needed before any delta is painted.
-5. Is the faction colour `#5b8fd1` allowed on the minimap or UI only (assumed yes)?
+1. Unit hard max: chapter 00 says 1,500 for heavy vehicles; the old kit said 2,500. Confirm 1,500.
+2. Do skin deltas ship as a per-faction texture region or a second atlas? Needed before any delta is painted.
+3. Is the faction colour `#5b8fd1` allowed on the minimap or UI only (assumed yes)?

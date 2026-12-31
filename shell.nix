@@ -3,28 +3,32 @@
 
 let
   # Blender with the MCP add-on on a virtual display, so no desktop session is needed.
-  # Usage: blender-mcp start | stop | status | log   (SANDSWORN_MCP_PORT overrides 9876)
+  # Usage: blender-mcp install | start | stop | status | log   (SANDSWORN_MCP_PORT overrides 9876)
   blenderMcp = pkgs.writeShellScriptBin "blender-mcp" ''
+    port="''${SANDSWORN_MCP_PORT:-9876}"
     state="''${XDG_RUNTIME_DIR:-/tmp}/sandsworn-blender-mcp"
     mkdir -p "$state"
-    pidfile="$state/pid"
-    logfile="$state/blender.log"
-    port="''${SANDSWORN_MCP_PORT:-9876}"
+    pidfile="$state/$port.pid"
+    logfile="$state/$port.log"
     boot="''${SANDSWORN_ROOT:-$PWD}/assets/tools/mcp_boot.py"
-    addon="$HOME/.config/blender/5.2/scripts/addons/blender_mcp.py"
+    blender=${pkgs.blender}/bin/blender
+    version="$($blender --version | sed -n 's/^Blender \([0-9]*\.[0-9]*\).*/\1/p' | head -1)"
+    addon="$HOME/.config/blender/$version/scripts/addons/blender_mcp.py"
 
     listening() { ${pkgs.iproute2}/bin/ss -ltn "sport = :$port" | grep -q LISTEN; }
     running() { [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; }
 
     case "''${1:-status}" in
+      install)
+        ${pkgs.uv}/bin/uvx mcp-for-blender@2.7.0 install-addon ;;
       start)
         if running || listening; then echo "already up on port $port"; exit 0; fi
         if [ ! -f "$addon" ]; then
-          ${pkgs.uv}/bin/uvx mcp-for-blender@2.7.0 install-addon || exit 1
+          echo "add-on missing ($addon); run: blender-mcp install" >&2; exit 1
         fi
         SANDSWORN_MCP_PORT="$port" LIBGL_ALWAYS_SOFTWARE=1 \
-          nohup ${pkgs.xvfb-run}/bin/xvfb-run -a -s "-screen 0 1920x1080x24" \
-          ${pkgs.blender}/bin/blender --factory-startup --python "$boot" \
+          setsid ${pkgs.xvfb-run}/bin/xvfb-run -a -s "-screen 0 1920x1080x24" \
+          $blender --factory-startup --python "$boot" \
           > "$logfile" 2>&1 &
         echo $! > "$pidfile"
         for _ in $(seq 1 60); do
@@ -33,15 +37,12 @@ let
         done
         echo "not listening after 60s; see $logfile" >&2; exit 1 ;;
       stop)
-        if running; then
-          pkill -P "$(cat "$pidfile")" 2>/dev/null; kill "$(cat "$pidfile")" 2>/dev/null
-          pkill -f "Xvfb.*1920x1080x24" 2>/dev/null
-        fi
+        if running; then kill -- "-$(cat "$pidfile")" 2>/dev/null; fi
         rm -f "$pidfile"; echo stopped ;;
       status)
         if listening; then echo "up on port $port"; else echo "down"; exit 1; fi ;;
       log) tail -n 40 "$logfile" ;;
-      *) echo "usage: blender-mcp start|stop|status|log" >&2; exit 2 ;;
+      *) echo "usage: blender-mcp install|start|stop|status|log" >&2; exit 2 ;;
     esac
   '';
 in
@@ -62,7 +63,7 @@ pkgs.mkShell {
     # 3D modelling & animation (open source)
     blender          # models, rigging, animation, glTF export
     xvfb-run         # virtual display so Blender (and its MCP add-on) runs without a desktop
-    blenderMcp       # `blender-mcp start|stop|status|log`
+    blenderMcp       # `blender-mcp install|start|stop|status|log`
     meshlab          # mesh inspection / cleanup / decimation
     assimp           # convert between 3D formats on the CLI
 
