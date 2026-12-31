@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Usage: assets/src/terrain/check_determinism.sh [samples] [bake script]
-# Bakes every terrain texture twice in separate Blender processes and fails when Blender fails, when any of the
+# Usage: assets/src/terrain/check_determinism.sh [samples] [bake script] [glint bake script]
+# Bakes every terrain and glint texture twice in separate Blender processes and fails when Blender fails, when any of the
 # expected PNGs is missing from either run, when the two runs differ byte for byte, or when the committed
 # public/textures/terrain PNGs differ from a clean rebuild.
 set -uo pipefail
@@ -8,11 +8,13 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
 samples="${1:-8}"
 bake="${2:-$here/bake.py}"
-expected=(sand-open sand-dune sand-packed sand-pan rock-bedrock rock-scree slab pit-normal)
+glint_bake="${3:-$here/glint_bake.py}"
+expected=(sand-open sand-dune sand-packed sand-pan rock-bedrock rock-scree slab pit-normal glint glint-normal glint-mask-full glint-mask-medium glint-mask-thin glint-mask-spent)
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 for run in a b; do
-  (cd "$repo" && timeout 600 nix-shell --run "blender -b --factory-startup --threads 6 --python-exit-code 1 --python $bake -- $work/$run $samples") \
+  (cd "$repo" && timeout 600 nix-shell --run "blender -b --factory-startup --threads 6 --python-exit-code 1 --python '$bake' -- '$work/$run' $samples" \
+    && timeout 600 nix-shell --run "blender -b --factory-startup --threads 6 --python-exit-code 1 --python '$glint_bake' -- '$work/$run'") \
     >"$work/$run.log" 2>&1 || { cat "$work/$run.log"; echo "BLENDER FAILED in run $run" >&2; exit 1; }
 done
 status=0
