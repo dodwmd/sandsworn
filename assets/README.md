@@ -57,6 +57,10 @@ assets/tools/run.sh <model.py|model.blend> <size_class> <outdir> [--engine cycle
 
 Size classes: infantry, light-vehicle, heavy-vehicle, flier, structure-small, structure-medium, structure-large, wyrm (budgets in `export_glb.py`). Outputs: `<id>.glb`, `contact_sheet.png` (front, side, rear, 3/4), `rts.png` and `rts_far.png` (game camera at 1080p pixel density, default and maximum zoom) and optional `turntable_NNN.png`. A model script only builds meshes with one material, base centred at the origin, front facing +Y. `scene_kit.py` sets the metres per tile for each size class in `SIZE_CLASSES` (heavy-vehicle 5.0, default 2.0) and scales the 1.8 m reference figure to match.
 
+Every Blender command must pass `--python-exit-code 1` before `--python`: Blender exits 0 when a script raises, so a crashed check or bake would otherwise look like a pass. `run.sh` and `check_determinism.sh` pass it; `check_determinism.sh` also fails when a run's corner json or `CORNERS` line is missing or disagrees. `assets/tools/tests/test_blender_scripts.sh` runs real Blender to prove each wrapper fails on a crashing script.
+
+Wreck exemption: the export gate rejects dimensions below 0.95 times the class lower bound. With `SANDSWORN_WEAR=0` (the wreck state the model scripts already read) only the lower height bound is skipped, so a lying figure or low ruin can export. Footprint bounds, upper bounds, triangles, one material and base at z=0 still apply; any other wear value keeps the full envelope. `docs/art-bible/00` needs a one-line addendum for this (tracked in a separate docs issue).
+
 ### blender-mcp
 
 `blender-mcp` (from `shell.nix`) runs Blender with the MCP add-on on a virtual display. `blender-mcp install` installs the pinned add-on (`mcp-for-blender@2.7.0`, downloaded from PyPI) into the user config of the Blender in the shell; `start` fails and points to it when the add-on is missing. `start | stop | status | log` use `SANDSWORN_MCP_PORT` (default 9876); pid and log files are kept per port, so instances on different ports are independent.
@@ -68,9 +72,9 @@ Models that need baked detail keep a geometry module that builds both a high pol
 Bake first, once per wear state (the baked PNGs are gitignored; a fresh checkout has none):
 
 ```
-nix-shell --run "blender -b --factory-startup --python assets/src/meridian/harvester_bake.py -- <wear> [samples]"
+nix-shell --run "blender -b --factory-startup --python-exit-code 1 --python assets/src/meridian/harvester_bake.py -- <wear> [samples]"
 ```
 
 The bake applies the committed `harvester_maps/wear<N>_uv.npy` only when its stored per-loop vertex positions match the built mesh, and writes a new file (printing `UV_REGENERATED`, to be committed with the rebake) only when it does not, so a normal rebake leaves tracked files unchanged. `assets/tools/check_determinism.sh` and `assets/tools/compare_glb.py` verify that a rebuild matches (see `docs/art-bible/20-model-recipe.md` section 3b). Export stops with a non-zero exit and prints the bake command when a `wear<N>_{base,normal,orm}.png` is missing.
 
-Then export one wear state: `SANDSWORN_SIZE_CLASS=heavy-vehicle SANDSWORN_WEAR=60 nix-shell --run "blender -b --factory-startup --python assets/tools/export_glb.py -- assets/src/meridian/harvester.py heavy-vehicle <out.glb>"` (wear 100, 60, 25, 0 for wreck). `run.sh` also works but its EEVEE preview would overwrite the Cycles renders in the same folder.
+Then export one wear state: `SANDSWORN_SIZE_CLASS=heavy-vehicle SANDSWORN_WEAR=60 nix-shell --run "blender -b --factory-startup --python-exit-code 1 --python assets/tools/export_glb.py -- assets/src/meridian/harvester.py heavy-vehicle <out.glb>"` (wear 100, 60, 25, 0 for wreck). `run.sh` also works but its EEVEE preview would overwrite the Cycles renders in the same folder.

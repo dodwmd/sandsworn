@@ -10,7 +10,7 @@ export SANDSWORN_SIZE_CLASS="$class"
 
 blender_run() {
   local script="$1" log="$out/$2.log"; shift 2
-  local cmd="blender -b --factory-startup --python $(printf '%q ' "$script" -- "$@")"
+  local cmd="blender -b --factory-startup --python-exit-code 1 --python $(printf '%q ' "$script" -- "$@")"
   (cd "$repo" && nix-shell --run "$cmd") >"$log" 2>&1
   local code=$?
   grep -E "^(BUDGET|EXPORTED|RENDER_DONE)|Error|Traceback" "$log"
