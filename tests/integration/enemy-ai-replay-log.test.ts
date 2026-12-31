@@ -4,7 +4,7 @@ import { hashWorld } from "../../src/sim/hash";
 import type { Sim } from "../../src/sim/tick";
 import { createSimFromInit } from "../../src/worker/simFactory";
 
-const TICKS = 250;
+const TICKS = 340;
 const init = {
   type: "init",
   level: "level-01",
@@ -44,6 +44,7 @@ describe("replaying a battle that has an AI seat", () => {
     expect(original.sim.log.every((entry) => entry.player === 0)).toBe(true);
     expect(original.sim.log.map((entry) => entry.tick)).toEqual([3, 150]);
     expect(original.sim.generatedLog.length).toBeGreaterThan(3);
+    expect(original.rejections).toBeGreaterThan(0);
   });
 
   it("replays the recorded log into a fresh sim with equal hashes at every tick", () => {

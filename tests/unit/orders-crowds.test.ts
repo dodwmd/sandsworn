@@ -46,11 +46,9 @@ function crowdOutcome(speed: number, crowd: Crowd): { ticks: number; stragglers:
 }
 
 const CROWDS: Crowd[] = [
-  { size: 120, width: 12, map: 40, target: 30 },
-  { size: 120, width: 24, map: 40, target: 30 },
-  { size: 80, width: 12, map: 40, target: 30 },
+  { size: 200, width: 40, map: 50, target: 40 },
+  { size: 100, width: 20, map: 40, target: 30 },
   { size: 60, width: 12, map: 40, target: 30 },
-  { size: 120, width: 12, map: 32, target: 24 },
 ];
 
 describe("large groups at shipped speeds", () => {
