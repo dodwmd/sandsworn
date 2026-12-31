@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Usage: clean-procs.sh [--yes] [directory]
-# Lists, and with --yes stops, the current user's orphaned test processes:
-# - vitest worker: a node executable whose argv[1] ends with /vitest/dist/workers/forks.js and whose
-#   parent's argv[1] does not end with /vitest/vitest.mjs (the vitest main that launched it is gone);
-# - smoke browser: a chromium or chrome executable with one argument exactly
-#   --user-data-dir=<dir>/ssw-XXXXXX, no --type= argument, and a parent without a tests/smoke/smoke.ts
-#   argument. A browser started by any other launcher therefore counts as orphaned.
-# A directory limits it to processes whose working directory is under it. Each process is
-# re-identified (start time and kind) right before every signal; only processes seen gone count.
+# Lists, and with --yes stops, the current user's orphaned test processes. A process is orphaned
+# only when all of these hold:
+# - it is a vitest worker (a node executable whose last argument ends with
+#   /vitest/dist/workers/forks.js and whose environment has VITEST and NODE_CHANNEL_FD) or a smoke
+#   browser (a chromium or chrome executable with one argument --user-data-dir=<dir>/ssw-XXXXXX and
+#   no --type= argument);
+# - it was re-parented: its parent is pid 1 or a systemd user manager;
+# - neither its process-group leader nor its session leader is alive outside its own process tree;
+# - its working directory is deleted, outside this repository, or in a worktree under
+#   .claude/worktrees where no other process works, other processes being those outside its tree
+#   and outside the trees of other re-parented workers and browsers. The main checkout is never
+#   touched.
+# A directory argument limits it to processes whose working directory is under that directory.
+# Each process is checked again right before every signal; only processes seen gone are counted.
 stop=0
 scope=""
 for arg in "$@"; do
@@ -17,125 +23,173 @@ for arg in "$@"; do
     *) scope="$(realpath "$arg")" ;;
   esac
 done
+repo="$(dirname "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir)")"
+trees="$repo/.claude/worktrees"
 
-read_argv() {
-  argv=()
-  [[ -r "/proc/$1/cmdline" ]] && mapfile -d '' -t argv <"/proc/$1/cmdline" 2>/dev/null
+declare -A parent=() group=() session=() started=() kids=() cwd_of=() detached=()
+kind=""
+load() {
+  local dir pid stat fields target
+  parent=() group=() session=() started=() kids=() cwd_of=() detached=()
+  for dir in /proc/[0-9]*; do
+    [[ -O "$dir" ]] || continue
+    pid="${dir#/proc/}"
+    { read -r stat <"$dir/stat"; } 2>/dev/null || continue
+    read -r -a fields <<<"${stat##*) }"
+    parent[$pid]="${fields[1]}" group[$pid]="${fields[2]}" session[$pid]="${fields[3]}"
+    started[$pid]="${fields[19]}"
+    kids[${fields[1]}]="${kids[${fields[1]}]:-} $pid"
+  done
+  while read -r dir target; do
+    cwd_of[${dir#/proc/}]="$target"
+  done < <(find /proc -mindepth 2 -maxdepth 2 -user "$(id -u)" -name cwd -printf '%h %l\n' 2>/dev/null)
+  for pid in "${!parent[@]}"; do
+    identify "$pid" && reparented "$pid" || continue
+    for target in $(tree_of "$pid"); do detached[$target]=1; done
+  done
+}
+
+tree_of() {
+  local child
+  echo "$1"
+  for child in ${kids[$1]:-}; do tree_of "$child"; done
 }
 
 exe_name() {
   local exe
-  exe="$(readlink "/proc/$1/exe" 2>/dev/null)" || return 1
+  exe="$(readlink "/proc/$1/exe" 2>/dev/null)" || return 0
   echo "${exe##*/}"
 }
 
-parent_of() {
-  local stat
-  stat="$(<"/proc/$1/stat")" || return 1
-  stat="${stat##*) }"
-  read -r _ ppid _ <<<"$stat"
-  echo "$ppid"
+has_env_names() {
+  local pid="$1" name
+  shift
+  for name in "$@"; do
+    grep -qz "^$name=" "/proc/$pid/environ" 2>/dev/null || return 1
+  done
 }
 
-stat_field() {
-  local stat fields
-  stat="$(<"/proc/$1/stat")" || return 1
-  read -r -a fields <<<"${stat##*) }"
-  echo "${fields[$2]}"
-}
-
-start_time() { stat_field "$1" 19; }
-
-worker_kind() {
-  [[ "$(exe_name "$1")" == node && "${argv[1]:-}" == */vitest/dist/workers/forks.js ]] || return 1
-  read_argv "$(parent_of "$1")"
-  [[ "${argv[1]:-}" == */vitest/vitest.mjs ]] && return 1
-  echo vitest-worker
-}
-
-browser_kind() {
-  local name arg profile=""
-  name="$(exe_name "$1")" || return 1
-  [[ "$name" == chromium || "$name" == chrome ]] || return 1
+# Sets kind to "vitest-worker" or "smoke-browser <profile>" when pid is one of them.
+identify() {
+  local pid="$1" argv=() arg profiles=() exe
+  kind=""
+  { mapfile -d "" -t argv <"/proc/$pid/cmdline"; } 2>/dev/null || return 1
+  ((${#argv[@]} > 1)) || return 1
+  if [[ "${argv[-1]}" == */vitest/dist/workers/forks.js ]]; then
+    [[ "$(exe_name "$pid")" == node ]] && has_env_names "$pid" VITEST NODE_CHANNEL_FD || return 1
+    kind=vitest-worker
+    return 0
+  fi
   for arg in "${argv[@]}"; do
     [[ "$arg" != --type=* ]] || return 1
-    [[ ! "$arg" =~ ^--user-data-dir=(/.*/ssw-[A-Za-z0-9]{6})$ ]] || profile="${BASH_REMATCH[1]}"
+    [[ ! "$arg" =~ ^--user-data-dir=(/.*/ssw-[A-Za-z0-9]{6})$ ]] || profiles+=("${BASH_REMATCH[1]}")
   done
-  [[ -n "$profile" ]] || return 1
-  read_argv "$(parent_of "$1")"
-  for arg in "${argv[@]}"; do
-    [[ "$arg" != *tests/smoke/smoke.ts ]] || return 1
-  done
-  echo "smoke-browser $profile"
+  ((${#profiles[@]} == 1)) || return 1
+  exe="$(exe_name "$pid")"
+  [[ "$exe" == chromium || "$exe" == chrome ]] || return 1
+  kind="smoke-browser ${profiles[0]}"
 }
 
-orphan_kind() {
-  read_argv "$1"
-  ((${#argv[@]} > 1)) || return 1
-  worker_kind "$1" || { read_argv "$1" && browser_kind "$1"; }
+# The user manager is not dumpable, so its exe link cannot be read; its comm can.
+reparented() {
+  local ppid="${parent[$1]}" name
+  [[ "$ppid" != 1 ]] || return 0
+  name="$(exe_name "$ppid")"
+  [[ -n "$name" ]] || name="$(cat "/proc/$ppid/comm" 2>/dev/null)"
+  [[ "$name" == systemd ]]
 }
 
-in_scope() {
-  [[ -z "$scope" ]] && return 0
-  local cwd
-  cwd="$(readlink "/proc/$1/cwd" 2>/dev/null)" || return 1
-  [[ "$cwd" == "$scope" || "$cwd" == "$scope"/* ]]
-}
-
-same_process() {
-  [[ "$(start_time "$1" 2>/dev/null)" == "$2" && "$(orphan_kind "$1" 2>/dev/null)" == "$3" ]]
-}
-
-candidate() {
-  local arg
-  [[ "${argv[1]:-}" != */vitest/dist/workers/forks.js ]] || return 0
-  for arg in "${argv[@]}"; do
-    [[ "$arg" != --user-data-dir=*/ssw-* ]] || return 0
+leader_outside() {
+  local pid="$1" tree="$2" leader
+  for leader in "${group[$pid]}" "${session[$pid]}"; do
+    [[ -n "${parent[$leader]:-}" && " $tree " != *" $leader "* ]] && return 0
   done
   return 1
 }
 
+cwd_kept() {
+  local tree="$2" cwd="${cwd_of[$1]:-}" rel worktree other
+  [[ "$cwd" != *" (deleted)" ]] || return 1
+  [[ "$cwd" == "$repo" || "$cwd" == "$repo"/* ]] || return 1
+  [[ "$cwd" == "$trees"/* ]] || return 0
+  rel="${cwd#"$trees"/}"
+  worktree="$trees/${rel%%/*}"
+  for other in "${!cwd_of[@]}"; do
+    [[ " $tree " != *" $other "* && -z "${detached[$other]:-}" ]] || continue
+    [[ "${cwd_of[$other]}" == "$worktree" || "${cwd_of[$other]}" == "$worktree"/* ]] && return 0
+  done
+  return 1
+}
+
+# The one orphan predicate: identity, re-parented, no live leader outside its tree, cwd not kept.
+# Leaves the identity in kind.
+orphaned() {
+  local pid="$1" tree
+  [[ -n "${parent[$pid]:-}" ]] && identify "$pid" && reparented "$pid" || return 1
+  tree="$(tree_of "$pid" | xargs)"
+  ! leader_outside "$pid" "$tree" && ! cwd_kept "$pid" "$tree"
+}
+
+in_scope() {
+  local cwd="${cwd_of[$1]:-}"
+  cwd="${cwd% (deleted)}"
+  [[ -z "$scope" || "$cwd" == "$scope" || "$cwd" == "$scope"/* ]]
+}
+
+same_start() {
+  local stat fields
+  { read -r stat <"/proc/$1/stat"; } 2>/dev/null || return 1
+  read -r -a fields <<<"${stat##*) }"
+  parent[$1]="${fields[1]}"
+  [[ "${fields[0]}" != Z && "${fields[19]}" == "$2" ]]
+}
+
+# Right before a signal: same process (start time), same identity, still re-parented.
+still_same() {
+  same_start "$1" "$2" && identify "$1" && [[ "$kind" == "$3" ]] && reparented "$1"
+}
+
 stop_process() {
-  local pid="$1" started="$2" kind="$3" target="$1" signal
-  [[ "$kind" != smoke-browser* || "$(stat_field "$pid" 2)" != "$pid" ]] || target="-$pid"
+  local pid="$1" start="$2" kind="$3" target="$1" signal
+  [[ "$kind" != smoke-browser* || "${group[$pid]}" != "$pid" ]] || target="-$pid"
   for signal in TERM KILL; do
-    same_process "$pid" "$started" "$kind" || return 0
+    still_same "$pid" "$start" "$kind" || return 0
     kill "-$signal" -- "$target" 2>/dev/null || true
     for _ in {1..50}; do
-      same_process "$pid" "$started" "$kind" || return 0
+      same_start "$pid" "$start" || return 0
       sleep 0.1
     done
   done
   return 1
 }
 
-found=0
-stopped=0
-left=()
-for dir in /proc/[0-9]*; do
-  pid="${dir#/proc/}"
-  [[ -O "$dir" ]] || continue
-  read_argv "$pid"
-  candidate || continue
-  kind="$(orphan_kind "$pid" 2>/dev/null)" || continue
+load
+declare -A found=()
+for pid in "${!parent[@]}"; do
   in_scope "$pid" || continue
-  started="$(start_time "$pid")" || continue
-  found=$((found + 1))
-  printf '%s pid %s, cwd %s\n' "${kind%% *}" "$pid" "$(readlink "/proc/$pid/cwd" 2>/dev/null || echo unknown)"
-  ((stop == 1)) || continue
-  if stop_process "$pid" "$started" "$kind"; then
-    stopped=$((stopped + 1))
-    profile="${kind#smoke-browser }"
-    [[ "$kind" != smoke-browser* ]] || rm -rf -- "$profile"
-  else
-    left+=("$pid")
-  fi
+  orphaned "$pid" || continue
+  found[$pid]="${started[$pid]}|$kind"
+  printf '%s pid %s, cwd %s\n' "${kind%% *}" "$pid" "${cwd_of[$pid]:-unknown}"
 done
 
-if ((found == 0)); then
+stopped=0
+left=()
+if ((stop == 1)); then
+  for pid in "${!found[@]}"; do
+    wanted="${found[$pid]#*|}"
+    if stop_process "$pid" "${found[$pid]%%|*}" "$wanted"; then
+      stopped=$((stopped + 1))
+      [[ "$wanted" != smoke-browser* ]] || rm -rf -- "${wanted#smoke-browser }"
+    else
+      left+=("$pid")
+    fi
+  done
+fi
+
+if ((${#found[@]} == 0)); then
   echo "clean-procs: no orphaned smoke browsers or vitest workers"
 elif ((stop == 0)); then
-  echo "clean-procs: $found orphaned; run 'make clean-procs ARGS=--yes' to stop them"
+  echo "clean-procs: ${#found[@]} orphaned; run 'make clean-procs ARGS=--yes' to stop them"
 elif ((${#left[@]} == 0)); then
   echo "clean-procs: stopped $stopped"
 else

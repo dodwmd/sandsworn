@@ -1,50 +1,60 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Usage: fake-procs.sh <dir> <cwd> <kind>
-# Starts one harmless idle fake process of <kind> with working directory <cwd> and prints its pid;
-# for a live kind it prints the child's pid, then its launcher's (a node script at the vitest main's
-# path whose second argument is the role it plays). Fakes live under <dir>: node scripts at the
-# paths vitest and the smoke use, and copies of bash named chromium and vim.
+# Usage: fake-procs.sh <dir> <cwd> <kind>; run kind "setup" once first to write the fakes.
+# Starts one harmless idle fake of <kind> with working directory <cwd> and prints its pid, then the
+# pid of the launcher or session leader started for it (for the caller to stop later). Fakes
+# copy the shapes clean-procs looks for: a vitest worker is node with vitest's worker flags, the
+# forks.js path last, and VITEST plus an IPC channel (NODE_CHANNEL_FD) in its environment; a smoke
+# browser is a copy of bash named chromium with one --user-data-dir=<dir>/ssw-XXXXXX argument.
+# Kinds that end in -orphan lose their launcher and session leader; the others keep one alive.
+unset NODE_CHANNEL_FD NODE_CHANNEL_SERIALIZATION_MODE VITEST
 dir="$1"
 kind="$3"
 idle='setInterval(() => {}, 1000);'
-loop='while :; do sleep 1; done'
-mkdir -p "$2" "$dir/vitest/dist/workers" "$dir/decoy/vitest/dist/workers" "$dir/bin"
-mkdir -p "$dir/profiles/ssw-AbC123"
-worker="$dir/vitest/dist/workers/forks.js"
-echo "$idle" >"$worker"
-echo "$loop" >"$dir/decoy/vitest/dist/workers/forks.js"
-for name in chromium vim; do
-  [[ -x "$dir/bin/$name" ]] || cp "$(readlink -f "$(command -v bash)")" "$dir/bin/$name"
-done
+loop='trap exit TERM; while :; do sleep 1 & wait $!; done'
+mkdir -p "$2"
+if [[ "$kind" == setup ]]; then
+  mkdir -p "$dir/vitest/dist/workers" "$dir/bin" "$dir/profiles/ssw-AbC123"
+  echo "$idle" >"$dir/vitest/dist/workers/forks.js"
+  : >"$dir/vitest/suppress-warnings.cjs"
+  for name in chromium vim; do cp "$(readlink -f "$(command -v bash)")" "$dir/bin/$name"; done
+  printf '%s\n' "import { spawn } from 'node:child_process';" \
+    "const [stay, ipc, command, ...args] = process.argv.slice(2);" \
+    "const io = ipc === '1' ? ['ignore', 'ignore', 'ignore', 'ipc'] : 'ignore';" \
+    "const env = { ...process.env, ...(ipc === '1' ? { VITEST: 'true' } : {}) };" \
+    "const child = spawn(command, args, { stdio: io, env });" \
+    "console.log(child.pid);" \
+    "if (stay === '1') { $idle } else { process.exit(0); }" >"$dir/launch.mjs"
+  exit 0
+fi
+worker=(node --experimental-import-meta-resolve --require "$dir/vitest/suppress-warnings.cjs"
+  --conditions node --conditions development "$dir/vitest/dist/workers/forks.js")
 browser=("$dir/bin/chromium" -c "$loop" chromium "--user-data-dir=$dir/profiles/ssw-AbC123")
-launcher="$dir/vitest/vitest.mjs"
-printf '%s\n' "import { spawn } from 'node:child_process';" \
-  "const c = spawn(process.argv[3], process.argv.slice(4), { stdio: 'ignore' });" \
-  "console.log(c.pid); console.log(process.pid); $idle" >"$launcher"
-launch() {
-  local out="$dir/launch.$$"
-  node "$launcher" "$@" >"$out" 2>/dev/null &
-  for _ in {1..200}; do
-    [[ ! -s "$out" || $(wc -l <"$out") -lt 2 ]] || break
-    sleep 0.05
-  done
-  cat "$out"
-}
+out="$(mktemp "$dir/pid.XXXXXX")"
+launch() { setsid node "$dir/launch.mjs" "$@" >"$out" 2>/dev/null & }
 cd "$2"
 case "$kind" in
-  worker-live) launch vitest node "$worker" ;;
-  browser-live) launch "$dir/tests/smoke/smoke.ts" "${browser[@]}" ;;
-  *)
-    case "$kind" in
-      worker-orphan) exec node "$worker" ;;
-      browser-orphan) exec "${browser[@]}" ;;
-      browser-leader) exec setsid "${browser[@]}" ;;
-      browser-renderer) exec "${browser[@]}" --type=renderer ;;
-      decoy-editor) exec "$dir/bin/vim" "$dir/decoy/vitest/dist/workers/forks.js" ;;
-      decoy-shell) exec bash -c "true $worker; $loop" ;;
-      decoy-node-arg) exec node -e "$idle" "$worker" ;;
-    esac >/dev/null 2>&1 &
-    echo $!
-    ;;
+  worker-orphan) launch 0 1 "${worker[@]}" ;;
+  worker-live-launcher) launch 1 1 "${worker[@]}" ;;
+  worker-agent-session) setsid bash -c "node $dir/launch.mjs 0 1 ${worker[*]} >$out; sleep 60" >/dev/null 2>&1 & ;;
+  browser-orphan) launch 0 0 "${browser[@]}" ;;
+  browser-leader) setsid "${browser[@]}" >/dev/null 2>&1 & echo $! >"$out" ;;
+  browser-live-launcher) setsid sh -c "\"\$@\" & echo \$! >$out; wait" sh "${browser[@]}" >/dev/null 2>&1 & ;;
+  browser-renderer) launch 0 0 "${browser[@]}" --type=renderer ;;
+  decoy-editor) launch 0 0 "$dir/bin/vim" -c "$loop" vim "$dir/vitest/dist/workers/forks.js" ;;
+  decoy-node-arg) launch 0 0 node -e "$idle" "$dir/vitest/dist/workers/forks.js" ;;
 esac
+helper=$!
+reparented() {
+  local stat
+  stat="$(<"/proc/$1/stat")" && read -r _ ppid _ <<<"${stat##*) }" && [[ "$(<"/proc/$ppid/comm")" == systemd || "$ppid" == 1 ]]
+}
+for _ in {1..200}; do
+  pid="$(head -1 "$out")"
+  if [[ -n "$pid" && ( "$kind" != *-orphan && "$kind" != *-session ) ]] || { [[ -n "$pid" ]] && reparented "$pid"; }; then
+    break
+  fi
+  sleep 0.05
+done
+echo "$pid"
+echo "$helper"

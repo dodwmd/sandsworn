@@ -7,7 +7,15 @@ import { afterAll, describe, expect, it } from "vitest";
 
 const SCRIPT = resolve(dirname(fileURLToPath(import.meta.url)), "../../scripts/slot.sh");
 const dir = mkdtempSync(join(tmpdir(), "slot-"));
+const spawned: ReturnType<typeof spawn>[] = [];
 afterAll(() => {
+  for (const child of spawned) {
+    try {
+      process.kill(-(child.pid ?? 0), "SIGKILL");
+    } catch {
+      // already gone
+    }
+  }
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -46,10 +54,18 @@ describe("scripts/slot.sh", () => {
   it("makes a second run wait while the only slot is busy", async () => {
     const log = join(dir, "order.log");
     const release = join(dir, "release");
-    const holdUntilReleased = `echo a-start >> ${log}; until [ -e ${release} ]; do sleep 0.05; done; echo a-end >> ${log}`;
-    const first = spawn(SCRIPT, ["t-wait", "1", "bash", "-c", holdUntilReleased], { env: env() });
+    const holdUntilReleased = `echo a-start >> ${log}; for i in $(seq 600); do [ -e ${release} ] && break; sleep 0.05; done; echo a-end >> ${log}`;
+    const first = spawn(SCRIPT, ["t-wait", "1", "bash", "-c", holdUntilReleased], {
+      env: env(),
+      detached: true,
+    });
+    spawned.push(first);
     await started(log);
-    const second = spawn(SCRIPT, ["t-wait", "1", "bash", "-c", `echo b >> ${log}`], { env: env() });
+    const second = spawn(SCRIPT, ["t-wait", "1", "bash", "-c", `echo b >> ${log}`], {
+      env: env(),
+      detached: true,
+    });
+    spawned.push(second);
     const waitNote = await new Promise<string>((done) => {
       let text = "";
       second.stderr.on("data", (chunk: Buffer) => {
