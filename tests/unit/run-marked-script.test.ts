@@ -32,19 +32,19 @@ const leaveChild = (
   return { args: ["bash", "-c", `${child} echo $! > ${pidFile}; ${then}`], pidFile, profile };
 };
 
-const run = (args: string[]): SpawnSyncReturns<string> =>
-  spawnSync(SCRIPT, args, { encoding: "utf8" });
+const run = (args: string[], tmp: string): SpawnSyncReturns<string> =>
+  spawnSync(SCRIPT, args, { encoding: "utf8", env: { ...process.env, TMPDIR: tmp } });
 
 describe("scripts/run-marked.sh", () => {
   it("passes the exit status through and says nothing when nothing is left", () => {
-    const result = run(["bash", "-c", "exit 3"]);
+    const result = run(["bash", "-c", "exit 3"], dir);
     expect(result.status).toBe(3);
     expect(result.stderr).toBe("");
   });
 
   it("stops what the command left behind and removes its browser profile", () => {
     const { args, pidFile, profile } = leaveChild("normal", "true");
-    const result = run(args);
+    const result = run(args, dirname(profile));
     expect(result.status).toBe(0);
     expect(result.stderr).toBe("run-marked: stopped 1 processes left by bash\n");
     expect(alive(Number(readFileSync(pidFile, "utf8")))).toBe(false);

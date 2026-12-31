@@ -27,24 +27,26 @@ done
 repo="$(dirname "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir)")"
 trees="$repo/.claude/worktrees"
 
-declare -A parent=() group=() session=() started=() kids=() cwd_of=() detached=()
+declare -A parent=() group=() session=() kids=() cwd_of=() detached=()
+candidates=()
 kind=""
+# One ps, one find and one grep: the process tree, every working directory, and the few
+# processes whose arguments could make them a worker or a browser.
 load() {
-  local dir pid stat fields target
-  parent=() group=() session=() started=() kids=() cwd_of=() detached=()
-  for dir in /proc/[0-9]*; do
-    [[ -O "$dir" ]] || continue
-    pid="${dir#/proc/}"
-    { read -r stat <"$dir/stat"; } 2>/dev/null || continue
-    read -r -a fields <<<"${stat##*) }"
-    parent[$pid]="${fields[1]}" group[$pid]="${fields[2]}" session[$pid]="${fields[3]}"
-    started[$pid]="${fields[19]}"
-    kids[${fields[1]}]="${kids[${fields[1]}]:-} $pid"
-  done
+  local pid ppid pgid sid dir target
+  parent=() group=() session=() kids=() cwd_of=() detached=() candidates=()
+  while read -r pid ppid pgid sid; do
+    parent[$pid]="$ppid" group[$pid]="$pgid" session[$pid]="$sid"
+    kids[$ppid]="${kids[$ppid]:-} $pid"
+  done < <(ps -u "$(id -u)" -o pid=,ppid=,pgid=,sid=)
   while read -r dir target; do
     cwd_of[${dir#/proc/}]="$target"
   done < <(find /proc -mindepth 2 -maxdepth 2 -user "$(id -u)" -name cwd -printf '%h %l\n' 2>/dev/null)
-  for pid in "${!parent[@]}"; do
+  while IFS=/ read -r _ _ pid _; do
+    [[ -z "${parent[$pid]:-}" ]] || candidates+=("$pid")
+  done < <(grep -lzE -e '/vitest/dist/workers/forks\.js$' -e '^--user-data-dir=/.*/ssw-[A-Za-z0-9]{6}$' \
+    /proc/[0-9]*/cmdline 2>/dev/null || true)
+  for pid in "${candidates[@]}"; do
     identify "$pid" && reparented "$pid" || continue
     for target in $(tree_of "$pid"); do detached[$target]=1; done
   done
@@ -137,11 +139,16 @@ in_scope() {
   [[ -z "$scope" || "$cwd" == "$scope" || "$cwd" == "$scope"/* ]]
 }
 
-same_start() {
+# Prints the start time of a live (not zombie) process.
+start_of() {
   local stat fields
   { read -r stat <"/proc/$1/stat"; } 2>/dev/null || return 1
   read -r -a fields <<<"${stat##*) }"
-  [[ "${fields[0]}" != Z && "${fields[19]}" == "$2" ]]
+  [[ "${fields[0]}" != Z ]] && echo "${fields[19]}"
+}
+
+same_start() {
+  [[ "$(start_of "$1")" == "$2" ]]
 }
 
 # Signals every found process that is, right now, the same process (start time) and still
@@ -175,10 +182,10 @@ await_pending() {
 
 load
 declare -A found=()
-for pid in "${!parent[@]}"; do
+for pid in "${candidates[@]}"; do
   in_scope "$pid" || continue
-  orphaned "$pid" || continue
-  found[$pid]="${started[$pid]}|$kind"
+  orphaned "$pid" && start="$(start_of "$pid")" || continue
+  found[$pid]="$start|$kind"
   printf '%s pid %s, cwd %s\n' "${kind%% *}" "$pid" "${cwd_of[$pid]:-unknown}"
 done
 
@@ -195,7 +202,7 @@ if ((stop == 1 && ${#found[@]} > 0)); then
     else
       stopped=$((stopped + 1))
       wanted="${found[$pid]#*|}"
-      [[ "$wanted" != smoke-browser* ]] || rm -rf -- "${wanted#smoke-browser }"
+      [[ "$wanted" != smoke-browser* ]] || "$(dirname "${BASH_SOURCE[0]}")/remove-profiles.sh" "${wanted#smoke-browser }"
     fi
   done
 fi

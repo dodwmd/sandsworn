@@ -44,7 +44,7 @@ case "$kind" in
   browser-leader) setsid "${browser[@]}" >/dev/null 2>&1 & echo $! >"$out" ;;
   browser-live-launcher) OUT="$out" setsid bash -c '"$@" &' bash sh "$dir/sh-launch.sh" "${browser[@]}" >/dev/null 2>&1 ;;
   browser-renderer) launch 0 0 "${browser[@]}" --type=renderer ;;
-  decoy-editor) launch 0 0 "$dir/bin/vim" -c "$loop" vim "$dir/vitest/dist/workers/forks.js" ;;
+  decoy-editor) launch 0 1 "$dir/bin/vim" -c "$loop" vim "$dir/vitest/dist/workers/forks.js" ;;
   decoy-node-arg) launch 0 0 node -e "$idle" "$dir/vitest/dist/workers/forks.js" ;;
 esac
 helper="${!:-}"

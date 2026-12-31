@@ -4,7 +4,8 @@ set -euo pipefail
 # Runs the command with a SANDSWORN_RUN_MARK value in its environment only, so everything it starts
 # inherits the mark and this script does not. On exit the script stops whatever still carries the
 # mark: at once after a normal exit, or after up to SANDSWORN_RUN_GRACE_S (default 15) seconds when
-# it was interrupted. It then removes the ssw-XXXXXX browser profiles named by stopped processes.
+# it was interrupted. It then removes the ssw-XXXXXX browser profiles named by stopped processes
+# (see remove-profiles.sh).
 mark="$$.$(date +%s%N)"
 grace_seconds=0
 marked_pids() {
@@ -30,7 +31,7 @@ stop_marked() {
   done
   mapfile -t pids < <(marked_pids)
   ((${#pids[@]} == 0)) || kill -KILL "${pids[@]}" 2>/dev/null || true
-  ((${#profiles[@]} == 0)) || rm -rf -- "${profiles[@]}"
+  ((${#profiles[@]} == 0)) || "$(dirname "${BASH_SOURCE[0]}")/remove-profiles.sh" "${profiles[@]}"
   echo "run-marked: stopped $count processes left by $1" >&2
 }
 trap 'stop_marked "$1"' EXIT

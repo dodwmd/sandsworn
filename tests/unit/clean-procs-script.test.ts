@@ -63,6 +63,10 @@ beforeAll(() => {
   mkdirSync(join(repo, "scripts"), { recursive: true });
   expect(spawnSync("/bin/sh", ["-c", `git init -q "${repo}"`]).status).toBe(0);
   copyFileSync(SCRIPT, join(repo, "scripts/clean-procs.sh"));
+  copyFileSync(
+    join(dirname(SCRIPT), "remove-profiles.sh"),
+    join(repo, "scripts/remove-profiles.sh"),
+  );
   expect(spawnSync(FIXTURE, [join(dir, "fakes"), dir, "setup"]).status).toBe(0);
 });
 
@@ -91,7 +95,10 @@ const startAll = (cwd: string, kinds: string[]): Promise<number[]> =>
 const NOTHING = "clean-procs: no orphaned smoke browsers or vitest workers\n";
 
 const clean = (...args: string[]): SpawnSyncReturns<string> =>
-  spawnSync(join(repo, "scripts/clean-procs.sh"), args, { encoding: "utf8" });
+  spawnSync(join(repo, "scripts/clean-procs.sh"), args, {
+    encoding: "utf8",
+    env: { ...process.env, TMPDIR: join(dir, "fakes/profiles") },
+  });
 
 const listed = (result: SpawnSyncReturns<string>): string[] =>
   result.stdout
@@ -132,12 +139,19 @@ describe("scripts/clean-procs.sh", () => {
     expect(clean("--yes", repo).stdout).toBe(NOTHING);
   });
 
-  it("stops orphans with --yes, group leader or not, and removes the browser profile", async () => {
+  it("stops an orphaned worker and browser with --yes and removes the browser profile", async () => {
     const cwd = join(trees, "stop");
-    const stopped = await startAll(cwd, ["worker-orphan", "browser-orphan", "browser-leader"]);
-    expect(clean("--yes", cwd).stdout).toContain("clean-procs: stopped 3\n");
+    const stopped = await startAll(cwd, ["worker-orphan", "browser-orphan"]);
+    expect(clean("--yes", cwd).stdout).toContain("clean-procs: stopped 2\n");
     expect(stopped.some(alive)).toBe(false);
-    expect(groupEmpty(stopped[2] ?? 0)).toBe(true);
     expect(existsSync(join(dir, "fakes/profiles/ssw-AbC123"))).toBe(false);
+  });
+
+  it("stops an orphaned browser that leads its group together with its group", async () => {
+    const cwd = join(trees, "leader");
+    const leader = await start(cwd, "browser-leader");
+    expect(clean("--yes", cwd).stdout).toContain("clean-procs: stopped 1\n");
+    expect(alive(leader)).toBe(false);
+    expect(groupEmpty(leader)).toBe(true);
   });
 });
