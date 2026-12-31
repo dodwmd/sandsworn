@@ -13,7 +13,7 @@ unset NODE_CHANNEL_FD NODE_CHANNEL_SERIALIZATION_MODE VITEST
 dir="$1"
 kind="$3"
 idle='setInterval(() => {}, 1000);'
-loop='trap exit TERM; while :; do sleep 1 & wait $!; done'
+loop='trap exit TERM; while :; do sleep 60 & wait $!; done'
 mkdir -p "$2"
 if [[ "$kind" == setup ]]; then
   mkdir -p "$dir/vitest/dist/workers" "$dir/bin" "$dir/profiles/ssw-AbC123"

@@ -14,7 +14,8 @@ set -euo pipefail
 #   and outside the trees of other re-parented workers and browsers. The main checkout is never
 #   touched.
 # A directory argument limits it to processes whose working directory is under that directory.
-# Each process is checked again right before every signal; only processes seen gone are counted.
+# Each process is checked again (same start time, still orphaned, same identity) right before each
+# signal, TERM and then KILL after 5 s; only processes seen gone are counted.
 stop=0
 scope=""
 for arg in "$@"; do
@@ -140,27 +141,36 @@ same_start() {
   local stat fields
   { read -r stat <"/proc/$1/stat"; } 2>/dev/null || return 1
   read -r -a fields <<<"${stat##*) }"
-  parent[$1]="${fields[1]}"
   [[ "${fields[0]}" != Z && "${fields[19]}" == "$2" ]]
 }
 
-# Right before a signal: same process (start time), same identity, still re-parented.
-still_same() {
-  same_start "$1" "$2" && identify "$1" && [[ "$kind" == "$3" ]] && reparented "$1"
+# Signals every found process that is, right now, the same process (start time) and still
+# orphaned with the same identity; leaves those signalled in pending.
+signal_all() {
+  local signal="$1" pid target
+  load
+  pending=()
+  for pid in "${!found[@]}"; do
+    same_start "$pid" "${found[$pid]%%|*}" && orphaned "$pid" && [[ "$kind" == "${found[$pid]#*|}" ]] || continue
+    target="$pid"
+    [[ "$kind" != smoke-browser* || "${group[$pid]}" != "$pid" ]] || target="-$pid"
+    kill "-$signal" -- "$target" 2>/dev/null || true
+    pending+=("$pid")
+  done
 }
 
-stop_process() {
-  local pid="$1" start="$2" kind="$3" target="$1" signal
-  [[ "$kind" != smoke-browser* || "${group[$pid]}" != "$pid" ]] || target="-$pid"
-  for signal in TERM KILL; do
-    still_same "$pid" "$start" "$kind" || return 0
-    kill "-$signal" -- "$target" 2>/dev/null || true
-    for _ in {1..50}; do
-      same_start "$pid" "$start" || return 0
-      sleep 0.1
+# Waits up to 5 s for the pending processes to go; leaves the survivors in pending.
+await_pending() {
+  local pid alive
+  for _ in {1..50}; do
+    alive=()
+    for pid in "${pending[@]}"; do
+      ! same_start "$pid" "${found[$pid]%%|*}" || alive+=("$pid")
     done
+    pending=("${alive[@]}")
+    ((${#pending[@]} > 0)) || return 0
+    sleep 0.1
   done
-  return 1
 }
 
 load
@@ -174,14 +184,18 @@ done
 
 stopped=0
 left=()
-if ((stop == 1)); then
+pending=()
+if ((stop == 1 && ${#found[@]} > 0)); then
+  signal_all TERM
+  await_pending
+  ((${#pending[@]} == 0)) || { signal_all KILL && await_pending; }
   for pid in "${!found[@]}"; do
-    wanted="${found[$pid]#*|}"
-    if stop_process "$pid" "${found[$pid]%%|*}" "$wanted"; then
-      stopped=$((stopped + 1))
-      [[ "$wanted" != smoke-browser* ]] || rm -rf -- "${wanted#smoke-browser }"
-    else
+    if same_start "$pid" "${found[$pid]%%|*}"; then
       left+=("$pid")
+    else
+      stopped=$((stopped + 1))
+      wanted="${found[$pid]#*|}"
+      [[ "$wanted" != smoke-browser* ]] || rm -rf -- "${wanted#smoke-browser }"
     fi
   done
 fi

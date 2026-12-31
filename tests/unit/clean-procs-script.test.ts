@@ -1,5 +1,14 @@
 import { spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,14 +30,33 @@ const stop = (pid: number): void => {
   }
 };
 
-const alive = (pid: number): boolean => {
+const statOf = (pid: string): string[] => {
   try {
-    return !(readFileSync(`/proc/${String(pid)}/stat`, "utf8").split(") ")[1] ?? "").startsWith(
-      "Z",
-    );
+    return (readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1] ?? "").split(" ");
   } catch {
-    return false;
+    return [];
   }
+};
+
+const pids = (): string[] => readdirSync("/proc").filter((name) => /^\d+$/.test(name));
+
+const groupEmpty = (pgid: number): boolean =>
+  !pids().some((pid) => statOf(pid)[2] === String(pgid));
+
+const fakesLeft = (): number[] =>
+  pids()
+    .filter((pid) => {
+      try {
+        return readlinkSync(`/proc/${pid}/cwd`).startsWith(dir);
+      } catch {
+        return false;
+      }
+    })
+    .map(Number);
+
+const alive = (pid: number): boolean => {
+  const [state = "Z"] = statOf(String(pid));
+  return state !== "Z";
 };
 
 beforeAll(() => {
@@ -39,7 +67,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  started.forEach(stop);
+  [...started, ...fakesLeft()].forEach(stop);
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -106,9 +134,10 @@ describe("scripts/clean-procs.sh", () => {
 
   it("stops orphans with --yes, group leader or not, and removes the browser profile", async () => {
     const cwd = join(trees, "stop");
-    const pids = await startAll(cwd, ["worker-orphan", "browser-orphan", "browser-leader"]);
+    const stopped = await startAll(cwd, ["worker-orphan", "browser-orphan", "browser-leader"]);
     expect(clean("--yes", cwd).stdout).toContain("clean-procs: stopped 3\n");
-    expect(pids.some(alive)).toBe(false);
+    expect(stopped.some(alive)).toBe(false);
+    expect(groupEmpty(stopped[2] ?? 0)).toBe(true);
     expect(existsSync(join(dir, "fakes/profiles/ssw-AbC123"))).toBe(false);
   });
 });
