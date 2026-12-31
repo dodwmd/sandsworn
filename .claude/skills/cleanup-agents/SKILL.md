@@ -7,9 +7,22 @@ description: "Clean up after builder, QA and devops agents: leftover vitest, chr
 
 Leftovers of finished agents keep running: vitest workers at 13-17 GB each, headless Chromium from smoke runs, `while :; do :; done` loops, `tsserver`, `eslint`. Worktrees under `.claude/worktrees` pile up the same way.
 
-"No live `claude` ancestor" does not mean orphan. Background commands start in their own session, so when the wrapper shell exits they are re-parented to the systemd user manager while their agent still runs. Chromium's crashpad handler always double-forks to the user manager. Age does not separate the two either: smoke loops run for many minutes.
+Run it after an agent returns, after a PR merges, and when the host load is high.
 
 Work from the main checkout (`git worktree list | head -1`). Kill by PID, never with a blanket `pkill`. List first, then act.
+
+## Safety rule
+
+"No live `claude` ancestor" is not proof of an orphan. Claude Code background commands are re-parented to the systemd user manager while their agent still runs, and Chromium crashpad handlers always double-fork to it. Age does not separate the two: smoke loops run for many minutes.
+
+Kill a process tree only when ALL hold:
+
+1. No live `claude` ancestor.
+2. No live process-group or session leader outside the tree: both leaders are dead.
+3. The cwd, or the cwd of the topmost ancestor below the user manager, is outside every worktree of an agent that is still running, and is not the main checkout. A cwd in the main checkout is never killed unless the orchestrator started that process itself and knows it has finished. A deleted cwd inside a worktree that still exists is not a leftover (a rebuild can remove a subdirectory): only a cwd whose worktree root is gone is.
+4. It is not an owner process (blender, flutter_tester, editors, anything outside the repo and its worktrees).
+
+Age is only an extra check. Kill whole trees from the orphan root, children and grandchildren included.
 
 ## 1. See the load
 
@@ -18,26 +31,25 @@ uptime; free -g | sed -n 2p
 ps -eo pid,ppid,pcpu,rss,etimes,args --sort=-pcpu | head -25 | cut -c1-200
 ```
 
-## 2. List detached trees
+## 2. Inspect detached trees by hand
 
-Run `.claude/skills/cleanup-agents/orphans.sh`. It is read-only. It prints one `ROOT` line per detached tree under this repo, then the tree's processes indented. A `ROOT` line gives the verdict, cwd, worktree name, lock state, pgid, sid, whether a live group or session leader exists outside the tree (`live_leader_outside_tree`), and age. Trees whose cwd is outside the repo, or that contain blender, flutter or adb, are left out. With no `claude` process it says so and lists nothing.
+This covers only trees detached from the live `claude`. Background jobs still under the live orchestrator `claude` belong to a running agent: leave them, unless step 1 shows a heavy one whose cwd is in the worktree of an agent that has finished.
 
-## 3. Decide
+For a suspect PID `<pid>`:
 
-Kill a tree only when ALL hold:
+```bash
+ps -o pid,ppid,pgid,sid,etimes,args -p <pid>
+readlink /proc/<pid>/cwd
+ps -o pid,ppid,pgid,sid,args --ppid <pid>
+ps -o pid= -p <pgid>,<sid>
+git worktree list --porcelain
+```
 
-1. No live `claude` ancestor (the script already filters this).
-2. No live process-group or session leader outside the tree (`live_leader_outside_tree=no`).
-3. The cwd, or the cwd of the topmost ancestor below the user manager, is outside every worktree of an agent the orchestrator still has running. A cwd ending in `(deleted)` is a leftover. A cwd in the main checkout (`OWNER`) is never killed, unless the orchestrator started that process itself and knows it has finished.
-4. It is not an owner process (blender, flutter_tester, editors, anything outside the repo and its worktrees).
+The last two show whether the group and session leaders are alive and which worktrees exist and are locked. Walk `ppid` up to the topmost process below the user manager (`ps -o pid,ppid,args -p <ppid>`) and check rules 1 to 4 for that root. Busy loops: `pgrep -f '^sh -c while :; do :; done$'`, then the same checks.
 
-Age is only an extra check. `LEFTOVER` means 1, 2 and a deleted or missing cwd. `REVIEW` means the worktree exists: check rule 3 against the agents you have running, and keep it if one owns that worktree (this includes its crashpad handlers). `KEEP` means a live leader exists outside the tree. `OWNER` means the cwd is the main checkout.
+## 3. Kill
 
-Busy loops (`pgrep -f '^sh -c while :; do :; done$'`) follow the same rules.
-
-## 4. Kill
-
-Only trees that passed step 3, and only whole trees from the orphan root: `pgrep -P` finds direct children only, so kill every PID listed under the `ROOT` line.
+Only trees that passed the safety rule, from the orphan root down: `pgrep -P` finds direct children only, so list every descendant and kill each PID.
 
 ```bash
 kill <pid> ...            # SIGTERM, children first
@@ -46,23 +58,25 @@ kill -9 <pid> ...         # only those still alive, in a later call
 
 Never run `sleep` in the foreground. Re-check with `ps` in a later call.
 
-## 5. Remove finished worktrees
+## 4. Remove finished worktrees
 
 For each directory in `.claude/worktrees` of a finished QA review or a merged builder PR:
 
 1. Skip it when a process has its cwd there: `for p in /proc/[0-9]*; do readlink $p/cwd; done | grep <abs path>`.
 2. Skip it when `git -C <dir> status --porcelain` shows anything.
 3. Skip worktrees of open PRs (`gh pr list --state open --json headRefName`). A lock records the pid of the `claude` session, which outlives the agent, so a lock means only that the session is alive. A single `git worktree remove --force` refuses a locked worktree: leave it.
-4. Skip any branch with unpushed work: `git rev-list --count <branch>@{u}..<branch>` above 0, or no upstream. After a squash merge the remote branch is gone: judge those by step 6 instead. A pushed branch without a PR is not deleted either, because step 6 needs a merged PR. A detached `qa-*` worktree with local commits: push or note them, then remove.
+4. Skip any branch with unpushed work: `git rev-list --count <branch>@{u}..<branch>` above 0, or no upstream. After a squash merge the remote branch is gone: judge those by step 5 instead. A pushed branch without a PR is not deleted either, because step 5 needs a merged PR. A detached `qa-*` worktree with local commits: push or note them, then remove.
 5. `git worktree remove --force <dir>`, then `git worktree prune`.
 
-## 6. Delete merged branches
+## 5. Delete merged branches
 
 1. `gh pr list --state all --head <branch> --json number,state,headRefOid`: the PR must be merged.
 2. The local tip (`git rev-parse <branch>`) must equal `headRefOid`; otherwise later commits would be lost.
 3. `git branch -D <branch>`. Delete leftover `qa-*` branches the same way once their worktree is gone.
 
-Once PR #369 is merged with its fixes, `make clean-procs` and `make clean-worktrees` may help: run the dry run, check each entry against step 3 and step 5, and only then add `ARGS=--yes`.
+## 6. Use the make targets once PR #369 has merged
+
+PR #369 adds `make clean-procs` and `make clean-worktrees`. It is still open, so until it merges do not rely on them and never use `ARGS=--yes`. Once it has merged, run both without arguments first (listing mode), check each listed entry against the safety rule, and add `ARGS=--yes` only after reading the list.
 
 ## 7. Confirm
 
@@ -71,12 +85,6 @@ uptime; free -g | sed -n 2p; git worktree list | wc -l
 ```
 
 Report what was killed (PID, what it was, age, memory) and what was removed. Never touch the owner's processes or the main checkout.
-
-## When to run
-
-- After an agent returns, before starting its replacement.
-- After every merge.
-- When the owner reports high CPU or memory.
 
 ## Proposed agent rules (owner decision)
 
