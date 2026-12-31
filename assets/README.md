@@ -59,7 +59,7 @@ Size classes: infantry, light-vehicle, heavy-vehicle, flier, structure-small, st
 
 Every Blender command must pass `--python-exit-code 1` before `--python`: Blender exits 0 when a script raises, so a crashed check or bake would otherwise look like a pass. `run.sh` and `check_determinism.sh` pass it; `check_determinism.sh` also fails when a run's corner json or `CORNERS` line is missing or disagrees. `assets/tools/tests/test_blender_scripts.sh` runs real Blender to prove each wrapper fails on a crashing script.
 
-Wreck exemption: the export gate rejects dimensions below 0.95 times the class lower bound. With `SANDSWORN_WEAR=0` (the wreck state the model scripts already read) only the lower height bound is skipped, so a lying figure or low ruin can export. Footprint bounds, upper bounds, triangles, one material and base at z=0 still apply; any other wear value keeps the full envelope. `docs/art-bible/00` needs a one-line addendum for this (tracked in a separate docs issue).
+Wreck exemption: the export gate rejects dimensions below 0.95 times the class lower bound. With `SANDSWORN_WEAR` equal to 0 after `int()` (the wreck state, parsed as the model scripts do) only the lower height bound is skipped, so a slumped or kneeling figure or a low ruin within the class footprint can export. A figure lying flat (1.8 m is about 0.9 tile at 2 m per tile) is still over the infantry length cap of 0.60 and is rejected. Footprint bounds, upper bounds, triangles, one material and base at z=0 still apply; any other wear value keeps the full envelope. `docs/art-bible/00` needs a one-line addendum for this (tracked in a separate docs issue).
 
 ### blender-mcp
 

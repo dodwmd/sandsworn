@@ -3,8 +3,10 @@
 blender -b --python-exit-code 1 --python export_glb.py -- <model.blend|model.py> <size_class> <out.glb>
 Exits non-zero, without writing the GLB, when over budget, outside the class bounding-box envelope,
 with more than one material or off the ground.
-In the wreck state (SANDSWORN_WEAR=0) only the lower height bound of the envelope is skipped, so a lying figure or
-low ruin can export; footprint bounds, upper bounds, triangles, materials and base at 0 still apply.
+In the wreck state (int(SANDSWORN_WEAR) == 0, parsed as the model scripts do) only the lower height bound
+of the envelope is skipped, so a slumped or kneeling figure or a low ruin within the class footprint can export.
+A figure lying flat is longer than the infantry length cap and is still rejected. Footprint bounds, upper bounds,
+triangles, materials and base at 0 still apply.
 """
 
 import argparse
@@ -46,7 +48,7 @@ def material_count(meshes):
 
 
 def is_wreck_state():
-    return os.environ.get("SANDSWORN_WEAR") == "0"
+    return int(os.environ.get("SANDSWORN_WEAR", "100")) == 0
 
 
 def envelope_notes(size, env, wreck=False):

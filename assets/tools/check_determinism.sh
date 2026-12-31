@@ -13,9 +13,10 @@ trap 'rm -rf "$work"' EXIT
 status=0
 
 run_dump() {
-  local wear="$1" stem="$work/$1-$2"
-  (cd "$repo" && nix-shell --run "blender -b --factory-startup --threads 6 --python-exit-code 1 --python $here/dump_corners.py -- $builder $wear $stem.json") \
-    >"$stem.log" 2>&1
+  local wear="$1" stem="$work/$1-$2" cmd
+  cmd="blender -b --factory-startup --threads 6 --python-exit-code 1 --python $(printf '%q ' \
+    "$here/dump_corners.py" -- "$builder" "$wear" "$stem.json")"
+  (cd "$repo" && nix-shell --run "$cmd") >"$stem.log" 2>&1
 }
 
 run_outputs_ok() {
