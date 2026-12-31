@@ -59,8 +59,10 @@ function loopback(create = makeTestSim): Loopback {
 describe("host to client loopback with structured clone transfer", () => {
   it("detaches every sent buffer and delivers typed columns for ticks 1..n", () => {
     const { host, received, sentBuffers } = loopback();
-    for (let i = 0; i < 4; i++) host.step();
-    host.publish();
+    for (let i = 0; i < 4; i++) {
+      host.step();
+      host.publish();
+    }
     expect(received.map((s) => s.tick)).toEqual([1, 2, 3, 4]);
     for (const buffers of sentBuffers) {
       expect(buffers).toHaveLength(12);
