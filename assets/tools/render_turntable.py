@@ -1,6 +1,6 @@
 """Render a contact sheet, RTS-camera views and optional turntable frames.
 
-blender -b --python render_turntable.py -- <model.blend|model.py> <outdir>
+blender -b --python-exit-code 1 --python render_turntable.py -- <model.blend|model.py> <outdir>
     [--engine eevee|cycles] [--no-figure] [--samples N] [--turntable FRAMES]
 """
 
