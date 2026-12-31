@@ -110,8 +110,13 @@ const TIP_RECT = `(() => {
 const sameRect = (a: number[], b: number[]): boolean => a.every((v, i) => Math.abs(v - b[i]) < 0.5);
 
 async function tipRect(page: Cdp, at: Point): Promise<number[] | null> {
-  await hover(page, at, QUICK_HOVER_MS);
+  await hover(page, at);
   return (await evaluate(page, TIP_RECT)) as number[] | null;
+}
+
+interface Compared {
+  readonly checked: boolean;
+  readonly problems: string[];
 }
 
 async function afterEdgeProblems(
@@ -119,24 +124,21 @@ async function afterEdgeProblems(
   label: string,
   anchor: Point,
   previous: Point,
-): Promise<string[]> {
+): Promise<Compared> {
   const first = await tipRect(page, anchor);
+  if (!first) return { checked: false, problems: [] };
   await tipRect(page, previous);
   const again = await tipRect(page, anchor);
-  if (!first || !again)
-    return [
-      `${label}: the tip near ${JSON.stringify(anchor)} did not come back after the tip furthest right ${JSON.stringify(previous)}: first ${JSON.stringify(first)}, again ${JSON.stringify(again)}`,
-    ];
-  return sameRect(first, again)
-    ? []
-    : [
-        `${label}: the tip near ${JSON.stringify(anchor)} moved from ${JSON.stringify(first)} to ${JSON.stringify(again)} after the tip furthest right`,
-      ];
+  const where = `${label}: the tip near ${JSON.stringify(anchor)} after the tip furthest right ${JSON.stringify(previous)}`;
+  if (!again) return { checked: true, problems: [`${where} did not come back`] };
+  const moved = `${where} moved from ${JSON.stringify(first)} to ${JSON.stringify(again)}`;
+  return { checked: true, problems: sameRect(first, again) ? [] : [moved] };
 }
 
 interface Probed {
   readonly problems: string[];
   readonly shown: number;
+  readonly compared: boolean;
 }
 
 interface Sweep {
@@ -164,22 +166,24 @@ async function sweep(page: Cdp, label: string, points: readonly Point[]): Promis
 
 async function probeSize(page: Cdp, label: string): Promise<Probed> {
   const beside = await sweep(page, label, await probePoints(page));
-  if (beside.problem) return { shown: beside.shown, problems: [beside.problem] };
+  if (beside.problem) return { shown: beside.shown, problems: [beside.problem], compared: false };
   const { anchor, rightmost } = beside;
-  const sequence =
+  const sequence: Compared =
     anchor && rightmost && rightmost !== anchor
       ? await afterEdgeProblems(page, label, anchor, rightmost)
-      : [];
+      : { checked: false, problems: [] };
   const edges = await sweep(page, label, await screenEdges(page));
   return {
     shown: beside.shown + edges.shown,
-    problems: [...sequence, ...(edges.problem ? [edges.problem] : [])],
+    compared: sequence.checked,
+    problems: [...sequence.problems, ...(edges.problem ? [edges.problem] : [])],
   };
 }
 
 async function sizedProblems(page: Cdp, base: Point, map: MapSize): Promise<string[]> {
   const problems: string[] = [];
   let shown = 0;
+  let compared = false;
   for (const { width, height } of SIZES) {
     await page.send("Emulation.setDeviceMetricsOverride", {
       width,
@@ -191,11 +195,13 @@ async function sizedProblems(page: Cdp, base: Point, map: MapSize): Promise<stri
     const probed = await probeSize(page, `${String(width)}x${String(height)}`);
     problems.push(...probed.problems);
     shown += probed.shown;
+    compared ||= probed.compared;
   }
   await page.send("Emulation.clearDeviceMetricsOverride", {});
   await sleep(SETTLE_MS);
   if (shown < MIN_TIPS_BESIDE_HUD)
     problems.push(`only ${String(shown)} tips showed beside the HUD, too few to check`);
+  if (!compared) problems.push("no tip could be compared before and after a tip further right");
   return problems;
 }
 
