@@ -20,24 +20,24 @@ ps -eo pid,ppid,pcpu,rss,etimes,args --sort=-pcpu | head -25 | cut -c1-200
 
 ## 2. List detached trees
 
-Run `.claude/skills/cleanup-agents/orphans.sh`. It is read-only. It prints one `ROOT` line per detached tree under this repo, then the tree's processes indented. A `ROOT` line gives the verdict, cwd, worktree name, lock state, pgid, sid, whether a leader outside the tree is alive, and age. Trees whose cwd is outside the repo, or that contain blender, flutter or adb, are left out. With no `claude` process it says so and lists nothing.
+Run `.claude/skills/cleanup-agents/orphans.sh`. It is read-only. It prints one `ROOT` line per detached tree under this repo, then the tree's processes indented. A `ROOT` line gives the verdict, cwd, worktree name, lock state, pgid, sid, whether a live group or session leader exists outside the tree (`live_leader_outside_tree`), and age. Trees whose cwd is outside the repo, or that contain blender, flutter or adb, are left out. With no `claude` process it says so and lists nothing.
 
 ## 3. Decide
 
 Kill a tree only when ALL hold:
 
 1. No live `claude` ancestor (the script already filters this).
-2. The process-group leader and session leader are dead (`leader_alive=no`).
-3. The cwd, or the cwd of the topmost ancestor below the user manager, is outside every worktree of an agent the orchestrator still has running. A cwd ending in `(deleted)` is a leftover.
+2. No live process-group or session leader outside the tree (`live_leader_outside_tree=no`).
+3. The cwd, or the cwd of the topmost ancestor below the user manager, is outside every worktree of an agent the orchestrator still has running. A cwd ending in `(deleted)` is a leftover. A cwd in the main checkout (`OWNER`) is never killed, unless the orchestrator started that process itself and knows it has finished.
 4. It is not an owner process (blender, flutter_tester, editors, anything outside the repo and its worktrees).
 
-Age is only an extra check. `LEFTOVER` means 1, 2 and a deleted or missing cwd. `REVIEW` means the worktree exists: check rule 3 against the agents you have running, and keep it if one owns that worktree (this includes its crashpad handlers). `KEEP` means a leader is alive.
+Age is only an extra check. `LEFTOVER` means 1, 2 and a deleted or missing cwd. `REVIEW` means the worktree exists: check rule 3 against the agents you have running, and keep it if one owns that worktree (this includes its crashpad handlers). `KEEP` means a live leader exists outside the tree. `OWNER` means the cwd is the main checkout.
 
 Busy loops (`pgrep -f '^sh -c while :; do :; done$'`) follow the same rules.
 
 ## 4. Kill
 
-Only trees that passed step 3, and only whole trees from the orphan root: `pgrep -P` finds direct children only, so kill every PID listed under the `ROOT` line, or the root's process group once its leader is the dead root.
+Only trees that passed step 3, and only whole trees from the orphan root: `pgrep -P` finds direct children only, so kill every PID listed under the `ROOT` line.
 
 ```bash
 kill <pid> ...            # SIGTERM, children first
@@ -53,7 +53,7 @@ For each directory in `.claude/worktrees` of a finished QA review or a merged bu
 1. Skip it when a process has its cwd there: `for p in /proc/[0-9]*; do readlink $p/cwd; done | grep <abs path>`.
 2. Skip it when `git -C <dir> status --porcelain` shows anything.
 3. Skip worktrees of open PRs (`gh pr list --state open --json headRefName`). A lock records the pid of the `claude` session, which outlives the agent, so a lock means only that the session is alive. A single `git worktree remove --force` refuses a locked worktree: leave it.
-4. Skip any branch with unpushed work: `git rev-list --count @{u}..<branch>` above 0, or no upstream. A pushed branch without a PR is not deleted either, because step 6 needs a merged PR. A detached `qa-*` worktree with local commits: push or note them, then remove.
+4. Skip any branch with unpushed work: `git rev-list --count <branch>@{u}..<branch>` above 0, or no upstream. After a squash merge the remote branch is gone: judge those by step 6 instead. A pushed branch without a PR is not deleted either, because step 6 needs a merged PR. A detached `qa-*` worktree with local commits: push or note them, then remove.
 5. `git worktree remove --force <dir>`, then `git worktree prune`.
 
 ## 6. Delete merged branches
