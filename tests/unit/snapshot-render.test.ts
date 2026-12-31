@@ -42,6 +42,7 @@ function snapshotOf(
     },
     events: [],
     vis: new Uint8Array(0),
+    glint: new Int32Array(0),
     hud: EMPTY_HUD,
   };
 }

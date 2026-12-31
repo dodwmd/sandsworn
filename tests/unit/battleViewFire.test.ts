@@ -35,6 +35,7 @@ function startWithClock(): { harness: EngineHarness; advance: () => void } {
   const canvas = document.createElement("canvas");
   document.body.append(canvas);
   startBattleView(harness.engine, canvas, terrain, {
+    glintFull: new Int32Array(0),
     onFrameError: vi.fn(),
     focus: { x: 30, y: 20 },
     snapshots: {

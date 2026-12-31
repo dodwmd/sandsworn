@@ -220,3 +220,63 @@ describe("dispose", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 });
+
+describe("click selection through the shared pixel picker", () => {
+  function bindWith(
+    entityAt: NonNullable<Parameters<typeof bindBattleInput>[0]["entityAt"]>,
+  ): void {
+    input.dispose();
+    input = bindBattleInput({
+      player: PLAYER,
+      canvas,
+      cursor: { set: () => undefined },
+      host,
+      unitPoints: () => points,
+      lookup: (id) => alive.get(id),
+      targetAt,
+      entityAt,
+      submit,
+    });
+  }
+
+  it("selects the unit the picker names, not the nearest unit point", () => {
+    bindWith(() => ({ id: 12, owner: PLAYER, structure: false }));
+    click(103, 198);
+    expect(input.selection()).toEqual([12]);
+  });
+
+  it("selects nothing when the picker names an enemy or a structure in front of a unit", () => {
+    bindWith(() => ({ id: 9, owner: ENEMY, structure: false }));
+    click(103, 198);
+    expect(input.selection()).toEqual([]);
+    bindWith(() => ({ id: 40, owner: PLAYER, structure: true }));
+    click(103, 198);
+    expect(input.selection()).toEqual([]);
+  });
+
+  it("still boxes units by their points when dragging", () => {
+    bindWith(() => undefined);
+    drag([80, 60], [150, 220]);
+    expect(input.selection()).toEqual([3, 7]);
+  });
+
+  it("asks the picker at the centre of a click-sized rect that moved a little", () => {
+    const entityAt = vi.fn(() => undefined);
+    bindWith(entityAt);
+    drag([100, 200], [102, 203]);
+    expect(entityAt).toHaveBeenLastCalledWith({ sx: 101, sy: 201.5 });
+  });
+
+  it("does not put an own structure into the unit selection with shift", () => {
+    bindWith(() => ({ id: 40, owner: PLAYER, structure: true }));
+    click(100, 200, { shiftKey: true });
+    expect(input.selection()).toEqual([]);
+  });
+
+  it("adds the named unit with shift", () => {
+    bindWith(({ sx }) => ({ id: sx > 200 ? 12 : 7, owner: PLAYER, structure: false }));
+    click(100, 200);
+    click(300, 40, { shiftKey: true });
+    expect(input.selection()).toEqual([7, 12]);
+  });
+});

@@ -67,6 +67,16 @@ const startPlacing = (): void => {
 };
 
 describe("placement control", () => {
+  it("tells a start listener of each placement until it is disposed", () => {
+    const started = vi.fn();
+    const stop = control.onStart(started);
+    startPlacing();
+    expect(started).toHaveBeenCalledTimes(1);
+    stop();
+    startPlacing();
+    expect(started).toHaveBeenCalledTimes(1);
+  });
+
   it("is inactive until a structure is chosen", () => {
     expect(control.active()).toBe(false);
     startPlacing();
