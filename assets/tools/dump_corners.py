@@ -1,6 +1,6 @@
 """Print a digest of the low-poly (position, UV) corner multiset of a model builder, for determinism checks.
 
-blender -b --factory-startup --python dump_corners.py -- <harvester.py> <wear> <out.json>
+blender -b --factory-startup --python-exit-code 1 --python dump_corners.py -- <harvester.py> <wear> <out.json>
 Fails when the committed wear<N>_uv.npy does not match the freshly built mesh.
 """
 
