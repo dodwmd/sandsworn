@@ -13,4 +13,4 @@ help:
 	@echo "Full test, coverage and smoke runs queue for machine-wide slots: SANDSWORN_VITEST_SLOTS (2), SANDSWORN_SMOKE_SLOTS (1), SANDSWORN_SLOT_WAIT_S (3600)"
 
 $(TARGETS):
-	@./scripts/$@.sh $(ARGS)
+	@./scripts/run-target.sh $@ $(ARGS)
