@@ -1,7 +1,7 @@
 import type { Cdp } from "./cdp.ts";
 import { evaluate, sleep } from "./page.ts";
 import { escape, mouse, pressButton, SLAB_LABEL } from "./slabs.ts";
-import { problemsOf, whilePaused } from "./battleEnded.ts";
+import { problemsOf } from "./battleEnded.ts";
 import {
   MAX_FAST_ATTEMPTS,
   MAX_SMOOTH_ATTEMPTS,
@@ -52,7 +52,7 @@ async function strokeProblems(page: Cdp): Promise<string[]> {
 
 export async function slabPaintProblems(page: Cdp): Promise<string[]> {
   if (!(await pressButton(page, SLAB_LABEL))) return ["the Concrete Slab item is not usable"];
-  const problems = await problemsOf(() => whilePaused(page, () => strokeProblems(page)));
+  const problems = await problemsOf(() => strokeProblems(page));
   await escape(page);
   await evaluate(page, SCROLL_STRUCTURES_TO_TOP);
   return problems;

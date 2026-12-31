@@ -1,5 +1,5 @@
 import type { Cdp } from "./cdp.ts";
-import { evaluate, sendControl } from "./page.ts";
+import { evaluate } from "./page.ts";
 
 const STRUCTURES_PANEL = `document.querySelector('#ui section[aria-label="Structures"]') !== null`;
 
@@ -19,14 +19,5 @@ export async function problemsOf(work: () => Promise<string[]>): Promise<string[
   } catch (error) {
     if (error instanceof BattleEndedError) return [error.message];
     throw error;
-  }
-}
-
-export async function whilePaused<T>(page: Cdp, work: () => Promise<T>): Promise<T> {
-  await sendControl(page, { type: "control", action: "pause" });
-  try {
-    return await work();
-  } finally {
-    await sendControl(page, { type: "control", action: "resume" });
   }
 }

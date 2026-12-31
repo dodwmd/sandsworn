@@ -1,5 +1,5 @@
 import type { Cdp } from "./cdp.ts";
-import { problemsOf, requireBattle, whilePaused } from "./battleEnded.ts";
+import { problemsOf, requireBattle } from "./battleEnded.ts";
 import { evaluate, sleep } from "./page.ts";
 import { escape, mouse, pressButton, SLAB_LABEL, sweepPoints, type Point } from "./slabs.ts";
 import { dragPath, DOWN, pathAlong, SMOOTH, type Stroke } from "./strokes.ts";
@@ -107,12 +107,10 @@ async function labelProblems(page: Cdp): Promise<string[]> {
 
 export async function slabReachProblems(page: Cdp): Promise<string[]> {
   if (!(await pressButton(page, SLAB_LABEL))) return ["the Concrete Slab item is not usable"];
-  const problems = await problemsOf(() =>
-    whilePaused(page, async () => [
-      ...(await sidebarProblems(page)),
-      ...(await labelProblems(page)),
-    ]),
-  );
+  const problems = await problemsOf(async () => [
+    ...(await sidebarProblems(page)),
+    ...(await labelProblems(page)),
+  ]);
   await escape(page);
   return problems;
 }
