@@ -33,6 +33,7 @@ Open, owner decision pending:
 - Seats: four seat colours (#374).
 - Tooling: assets lint and pyflakes in `make quality` (#375), GLB size reduction (#376), parameterised paint and bake modules (#387), one generic GLB check (#390).
 - Art follow-ups: #391 (medium tank), #406 (Bulwark), #407 (lifter), #408 (artillery), #409 (scout buggy), #411 (node hierarchy retrofit), #412 (TEAM rule conformance).
+- Proposals awaiting owner and code: chasm tile kind with row `~`, boulder as a prop that ends as flat rock with no row character, ground texture cap raised from about 12 to about 13 MB (chapter 01 sections 1b, 1c, 5.5).
 - Assets: Blender 5.2 cannot import the harvester GLB (#389).
 
 ## Next batches
@@ -40,5 +41,7 @@ Open, owner decision pending:
 1. Infantry: Rifle Squad and Rampart Guard. Both need a walk-cycle bake (limbs as loose parts, chapter 00 C7).
 2. Eight Meridian structures: yard, power, refinery, barracks, factory, emplacement, slab-works, bastion-battery.
 3. Tessarine units and structures.
+4. Terrain textures: sand, rock, slab and the shared pit normal (#414), glint field (#415).
+5. Chasm and destructible boulder, proposed in chapter 01 sections 1b and 1c (#422), awaiting code: chasm textures and pieces (#423), boulder model, states and destruction frames (#424), RTS-camera preview sheet (#425). The boulder ends as flat rock, so #424 and #425 carry no rubble decal.
 
 Method: `20-model-recipe.md`. Specs: `00-scale-and-zones.md`, `01-world-layer.md`, `10-meridian.md`.

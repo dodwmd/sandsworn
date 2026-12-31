@@ -1,10 +1,10 @@
 # Art Bible 01: World Layer
 
-Scope: everything shared by all houses. Terrain, glint, glass-storm weathering, sand erosion, sandwyrm-proofing, the sandwyrm, environment texture families, base palette and lighting. Faction chapters build on this and must not contradict it.
+Scope: everything shared by all houses. Terrain, glint, chasm, destructible boulder, glass-storm weathering, sand erosion, sandwyrm-proofing, the sandwyrm, environment texture families, base palette and lighting. Faction chapters build on this and must not contradict it.
 
 Tone: scarcity, heat, protective gear, function over decoration. Nothing here is ornament. Every surface shows what the weather has done to it and what someone did to survive that.
 
-All references are real: aeolian sandblasting and fulgurite/desert-glass formation, barchan and linear dune morphology, desert logistics, open-pit and borehole mining rigs, brutalist cast concrete, antlion larvae, lampreys, sand skinks and beetle elytra. No existing game, film, book or fan design is a source.
+All references are real: aeolian sandblasting and fulgurite/desert-glass formation, barchan and linear dune morphology, desert fissures, arroyos and wadis (dry valleys), mushroom and pedestal rocks, boulder fields and talus, tafoni weathering, desert logistics, open-pit and borehole mining rigs, brutalist cast concrete, antlion larvae, lampreys, sand skinks and beetle elytra. No existing game, film, book or fan design is a source.
 
 ## 0. Pipeline facts the modeller must respect
 
@@ -13,7 +13,9 @@ Taken from `assets/README.md` and the code.
 - 1 Blender unit = 1 tile. glTF export with +Y up. Blender +X is east, Blender +Y is north (render -z), so a model's west face is Blender -X.
 - One material per model (instancing). Max texture 512 px per model. Embedded in the GLB.
 - Budgets: about 1,500 triangles per unit, 5,000 per structure.
-- Terrain today is one flat quad per tile coloured per vertex. The kinds that exist in code are exactly `sand`, `rock`, `glint` plus the boolean `slab` layer (`src/render/terrainData.ts`, `src/data/schema.ts`). Map rows use `.` sand, `#` rock, `g` glint. This chapter defines nothing for a terrain kind that does not exist. Dunes, ridges and cliffs are props or shader effects over those tiles, not new tile kinds.
+- Terrain today is one flat quad per tile coloured per vertex. The kinds that exist in code are exactly `sand`, `rock`, `glint` plus the boolean `slab` layer (`src/render/terrainData.ts`, `src/data/schema.ts`). Map rows use `.` sand, `#` rock, `g` glint.
+- Proposed, awaiting code (art contracts only, nothing here exists in `src/` yet): a fourth kind `chasm` (rows `~`), defined in 1b, and the destructible boulder, a prop with two standing states (intact, cracked) plus a one-shot destruction animation, not a tile kind, defined in 1c. A boulder stands on a `rock` tile and, once destroyed, that tile is plain flat rock again. Both are art-only: this chapter says nothing about pathing, weapons, hit points or damage rules.
+- Dunes, ridges and cliffs remain props or shader effects over existing tiles, not new tile kinds. The chasm is the only proposed terrain depression and the only proposed new kind.
 - Level 01 is 96 by 96 tiles. Camera is an RTS camera looking down at an angle. Design for a unit about 12 to 40 px on screen.
 - Fog has three states: hidden (alpha 255), explored (alpha 140), visible (alpha 0) in `src/render/fog.ts`.
 
@@ -87,6 +89,133 @@ At the refinery glint becomes supplies. Show it as dense, drab ingots: squared b
 - One shared terrain material, one 1024 px glint albedo plus normal tile (see 5), no per-field draw calls.
 - Sparkle: either a single extra texture lookup with scrolling-free noise and a uniform time, or a 64-instance thin-instance quad set per visible field with a billboard sparkle texture. Choose the shader; no CPU particles for glint.
 - Max 150 particles on screen for all glint effects (harvest dust, spill) combined. Harvest dust is the same sand-dust puff as 3.7, tinted `#E3C27A`.
+
+## 1b. Chasm (proposed tile kind)
+
+Status: proposed, awaiting code. Map row character `~`. The kinds stay sand, rock, glint, chasm plus the slab layer. Slab never lies on a chasm tile, and no art here asks it to. A chasm is permanent terrain: it reads as the opposite of a boulder (1c), which can be broken.
+
+### 1b.1 What it is
+
+A ground fissure or a dry valley. Real references: desert fissures that open along a fault or a desiccation line, arroyos and wadis cut by flash floods, and dry stream beds with a packed sediment floor. It is cut ground, not a hole in the world: strata run horizontally down the walls and the floor is dust and rubble, never a void and never lava or water.
+
+### 1b.2 Two variants, one tile kind
+
+The variant comes from the width of the run of `~` tiles, not from a second character. The renderer picks the piece set by the neighbour mask.
+
+| Variant | Run width        | Visible opening                                                   | Depth below ground | Floor                                                  |
+| ------- | ---------------- | ----------------------------------------------------------------- | ------------------ | ------------------------------------------------------ |
+| Crack   | 1 tile           | 0.3 to 1.0 tile, wobbling along the run, noise-warped (hash seed) | 0.8 tile           | Mostly hidden by walls and shadow, dark, a few pebbles |
+| Valley  | 2 to 6 tiles (P) | the whole run, shoulders 0.1 tile                                 | 0.5 tile           | Fully visible, packed sediment with dry polygon cracks |
+
+A run wider than 6 tiles is a basin and is not specified here. Where a crack meets a valley the crack walls end flush with the valley rim (an end cap sitting on a valley edge).
+
+### 1b.3 Palette
+
+No pure black, no amber, and every value stays at or above 15 percent luminance (6.3). The whole family is darker than rock `#605850` so it never reads as more rock.
+
+| Role               | Hex       | Note                                                                            |
+| ------------------ | --------- | ------------------------------------------------------------------------------- |
+| Rim lit lip        | `#8A7E70` | Thin worn band on the lip, 0.05 tile. The only light value of the family.       |
+| Wall, lit          | `#4F473F` | Walls facing the sun (south and west).                                          |
+| Wall, shadow       | `#352F2A` | Walls facing away from the sun (north and east).                                |
+| Wall strata        | `#5A5149` | 3 to 5 horizontal bands per wall, 0.05 to 0.12 tile thick.                      |
+| Crack floor        | `#27221D` | Darkest value, never black.                                                     |
+| Valley floor       | `#7C6A50` | Muted warm sediment, saturation under 0.40 so it is not amber. Shade `#5E5040`. |
+| Floor polygon seam | `#4A3F33` | Dry cracks on the valley floor, 0.02 tile.                                      |
+
+Contrast rules (checked at a unit size of 12 to 40 px, chapter 00 1.1): the chasm interior luminance stays under 55 percent of rock `#605850`, and the lit rim stays lighter than the wall by at least 20 percent so the lip edge reads. A crack is told from a rock shadow by its edge line (rim plus a wall with strata), not by value alone.
+
+### 1b.4 Depth read at the 30 degree camera
+
+The camera looks down at 30 degrees above the horizon and can rotate, so a painted wall would be wrong from three of four sides. Depth is therefore real, low-poly geometry and the light is the shader's:
+
+- Each chasm tile is a recessed one-tile piece: floor at the depth in 1b.2 and wall quads along every side that borders a non-chasm tile. The rim stands 0.03 tile proud of the ground, a thin lip.
+- The wall facing the camera (the far side from the viewer) is the one in view: its upper 25 percent catches the sun and it darkens toward the floor with ambient occlusion baked at the foot, so it reads as a vertical face of about 0.43 tile (valley) on screen, 25 px at 58 px/tile and 12 px at the far zoom. The near wall is hidden behind its own lip, which is correct.
+- Lit rim and shadow wall come from the single world sun (6.3), derived in the shader from the world normal like windward in 2.3. Light direction is not baked into the pieces, because they are placed in 90 degree steps. Baked: ambient occlusion and strata only.
+- Cast shadow: the lip's shadow falls on the floor to the north-east. For a 0.5 tile valley and a 50 degree sun it is about 0.42 tile long, a band under the south and west lip. A crack floor is entirely in shadow.
+- Edge: the rim line is noise-warped 0.05 to 0.12 tile, with a 0.03 tile overhang (undercut lip) and a spill of loose pebbles at the foot of the wall. Strata are horizontal and match the bedrock strata of 5.3.
+
+### 1b.5 Piece list
+
+One-tile meshes in one GLB with named nodes, one material, texture 512 px, at most 80 triangles each, origin at tile centre, z 0 at ground level. Authored in one orientation, placed in 90 degree steps. Crack and valley each have the set below, chosen by the 4-neighbour mask (plus diagonals for the inner corner).
+
+| Piece        | Crack         | Valley        | Notes                                                      |
+| ------------ | ------------- | ------------- | ---------------------------------------------------------- |
+| straight     | yes, 2 hashes | yes, 2 hashes | Run along the tile. Variant chosen by coordinate hash.     |
+| outer corner | yes           | yes           | Convex corner of a valley, or a crack turning.             |
+| inner corner | yes           | yes           | Concave corner, wall wraps.                                |
+| end cap      | yes           | yes           | A crack that stops. A valley end is a closed rounded head. |
+| T junction   | yes           | yes           | Three arms.                                                |
+| 4-way        | yes           | yes           | Crossing.                                                  |
+| interior     | n/a           | yes           | Floor only, for a valley tile with no non-chasm neighbour. |
+
+That is 14 pieces (six shapes in two variants plus the second straight hash of each) and the 2 triangle interior floor.
+
+### 1b.6 Blending to neighbours
+
+3.6 applies. The rim and walls live inside the chasm tile, so neighbours need no piece. Sand to chasm: drift spills over the lip across 6 to 10 percent of the tile and half-buries it. Rock to chasm: rough broken lip, a fringe of pebbles. Slab is never adjacent (no art is provided for it).
+
+### 1b.7 Fog and renderer note
+
+Explored fog darkens the floor like any ground and hidden fog hides it (1.8). Terrain today is flat quads; the recessed pieces need a per-tile mesh, a render-side addition (section 7).
+
+## 1c. Destructible boulder (proposed prop)
+
+Status: proposed, awaiting code. The boulder is a prop, not a tile kind. It stands on a `rock` tile and has two standing states, intact and cracked, plus a one-shot destruction animation. When the animation ends the prop is gone and the tile is plain flat rock, exactly the rock texture of 5.3. Nothing lasting is left behind.
+
+### 1c.1 Design intent
+
+Boulders wall off a glint field so the player must build an army to open it, and close a hidden back entrance into a base. They sit mainly in gaps between rock and chasm, at chokepoints and in front of glint fields. At the RTS camera one look must say: a blocker you can break. It is distinct from the permanent chasm (1b) and from decorative outcrops (5.3, 5.6).
+
+How it reads apart from an outcrop: it is a larger, fractured, lighter-weathered mass that fills its whole tile edge to edge, so a row of them seals a gap. Even intact it carries stress cracks (see 1c.3). An outcrop is darker (level 3), smaller, rounded and unbroken, and a chasm is a dark depression. Which units or weapons can destroy it, its hit points and all rules are out of scope here.
+
+### 1c.2 Real references and shape
+
+Weathered sandstone and basalt blocks, mushroom and pedestal rocks, exfoliation and spalling, tafoni pitting, boulder fields and talus. No game, film or book design is a source.
+
+Silhouette as named volumes (chapter 20 step 1): `body` (a blunt wedge, the mass), `cap` (a heavier upper lobe that overhangs), `pedestal` (the undercut base, 10 to 20 percent narrower than the cap, 3.2), `shoulder` (a smaller lobe on the east), `foot_pile` (a few stones at the base).
+
+### 1c.3 Size, budget and palette
+
+- Footprint 1 by 1 tile, the base filling the tile edge to edge (art box 1.0 by 1.0), height 0.8 to 1.0 tile, taller than a unit (0.5 to 0.6) and taller than the 0.7 emplacement. Reads at 58 px/tile and at RTS size. It is the one prop allowed to look like a block (5.6).
+- Triangles (target 600, hard max 1,000 for a 1 by 1 prop): intact 450, cracked 560 (includes the shifted chunk), destruction chunk set 5 chunks of 60, 300. One material, 512 px, three maps (chapter 20). Neutral prop: no TEAM mask; vertex colour R 0, G wear.
+- Palette from the scree row of 5.3, lighter than the bedrock outcrops so it separates from them: base `#6E6458`, shade `#554C42`, highlight `#867A6C`. Add two values: fresh fracture face `#8A8072` and fracture shadow `#3A342E`.
+- Wear (2.4 level 3 scenery, but lighter weathered): G 0.5 at the base to 0.8 on the sun-bleached top. Frost on windward (west) faces (2.3 layer 4), tafoni pits on the leeward (east) side, a sand ramp 0.1 to 0.3 tile on the west (3.1), contact blend of 3.5.
+- Stress cracks on every state: intact has two or three fine surface cracks in `#3A342E` (texture only) and a visible joint line; they are what says "breakable".
+
+### 1c.4 States
+
+Names are `boulder_intact`, `boulder_cracked`, `boulder_destruction`. Which is shown is the code's decision; the art defines the looks. The cracked state is a damage stage, the look of a boulder that has taken damage but still stands. A threshold (such as half remaining) is for the code issue.
+
+| State       | Look                                                                                                           | Parts                                                                           |
+| ----------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Intact      | One mass, undercut base, fine stress cracks, a joint line                                                      | `body`, `cap`, `pedestal`, `shoulder`, `foot_pile`                              |
+| Cracked     | Deep fracture lines 0.01 tile wide in `#3A342E`, a split face in fresh `#8A8072`, one chunk shifted 0.05 tile  | Same parts, `chunk_shifted` offset, fracture lines in the texture               |
+| Destruction | One-shot animation (1c.5): the mass is replaced by 3 to 5 chunks that are thrown, fall, settle and are removed | `chunk_1` to `chunk_5` (3 to 5 present), each 0.15 to 0.4 tile, under 0.25 tall |
+
+The final frame is not a state: the prop is removed and the tile draws as flat rock.
+
+### 1c.5 Destruction animation
+
+Render-side and cosmetic. Times are render seconds from the moment the code starts it. Chunks are meshes with keyed poses (8 to 12 frames, named nodes with start and end transforms); the rest are particles.
+
+| Beat         | Time         | Content                                                                                                                                      |
+| ------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Blast        | 0 to 0.10 s  | One pale yellow-white sprite, the brightest thing on screen (6.3), no bloom. 1 particle.                                                     |
+| Shatter      | 0 to 0.5 s   | The main body is replaced by the 3 to 5 chunks, thrown 0.5 to 1.2 tiles on arcs. Plus 4 chip particles in boulder colours.                   |
+| Fall         | 0.3 to 1.0 s | Chunks land, bounce once (0.1 tile). Dust plume in the sand palette `#D7BC8A`, alpha 0.5 to 0, the puff sheet of 3.7, 8 puffs drifting east. |
+| Settle, fade | 1.0 to 1.8 s | Chunks stop, sink 0.1 tile and shrink to nothing under the thinning dust. 2 landing puffs.                                                   |
+| End          | 2.0 s        | Props removed, no decal and no scorch kept. The tile is flat rock. Any leftover debris is cosmetic and gone by this frame.                   |
+
+Budget: 15 particles per destruction (1 blast, 4 chips, 8 plume, 2 landing), so ten at once use all 150 of the existing effect particle cap (the cap of 1.9, inside the 300 dust particles of 3.7). When the cap is full the oldest plume particles drop first; the blast and the chunk motion never do. Draw calls: chunks are instanced and the particles batch, so ten destructions add at most 2.
+
+### 1c.6 Level 01 counts
+
+| Prop    | Count (level 01) | Tris | Notes                                                              |
+| ------- | ---------------- | ---- | ------------------------------------------------------------------ |
+| Boulder | 12               | 560  | Counted at the heaviest standing state. Intact 450, chunk set 300. |
+
+Worst case 12 times 560 is 6,720. The props of 5.6 total about 36,800 for the whole level, so about 43,500 if everything were in view, but the 40,000 cap is on screen and the far zoom (27 px/tile) sees a fraction of the 96 by 96 map. Design rule: no more than 6 boulders in any 40 by 24 tile window, at most 3,360 on screen.
 
 ## 2. Glass-storm scarring
 
@@ -190,6 +319,7 @@ Terrain is per-vertex colour per tile today, which gives hard tile edges. Target
 
 - Sand to rock: sand drifts into rock gaps, 6 to 10 percent of the tile; rock edge is dark and rough.
 - Sand to glint: crust breaks up over about a quarter of the tile, no hard line.
+- Sand or rock to chasm: the rim and walls are inside the chasm tile (1b.6); sand drifts over the lip across 6 to 10 percent, rock keeps a rough broken lip. Chasm never borders slab.
 - Rock or sand to slab: hard line. A slab is a placed object, so it has a crisp edge, chamfer and dust only.
 - No visible diagonal staircase: the blend noise breaks the grid, but the logic stays tile-based.
 
@@ -273,7 +403,7 @@ Wyrms cannot enter rock or slab, so also design the edge: a wyrm hump reaching a
 
 ## 5. Environment texture families
 
-Only kinds that exist in code get a family.
+Kinds that exist in code get a family. The proposed chasm (1b) gets one too, in 5.7, because its textures are art deliverables ahead of the code.
 
 ### 5.1 Common rules
 
@@ -311,7 +441,23 @@ Terrain code `glint`. Texture 1024 px for 2 by 2 tiles, 4 stage variants (3.x de
 
 ### 5.5 Resolution and memory
 
-Total ground texture memory under about 12 MB: sand (2 variants plus pan) 3 by 512 px, rock 2 by 512 px, slab 1 by 1024 px, glint 1 by 1024 px, masks 4 by 256 px, normals 2 by 128 px. Compress to a GPU format in the build step if the engine supports it.
+Counting convention: uncompressed, RGB at 3 bytes per texel (RGBA at 4), no mip chain, 1 MB = 1,048,576 bytes. The earlier total was under about 12 MB; the amended total is about 12.6 MB and the cap becomes about 13 MB.
+
+| Line item                                                    | Size             | MB    |
+| ------------------------------------------------------------ | ---------------- | ----- |
+| Sand, 3 textures                                             | 3 by 512 px      | 2.25  |
+| Rock, 2 textures                                             | 2 by 512 px      | 1.50  |
+| Slab                                                         | 1 by 1024 px     | 3.00  |
+| Glint                                                        | 1 by 1024 px     | 3.00  |
+| Masks (glint stages)                                         | 4 by 256 px RGBA | 1.00  |
+| Normals (shared pit normal, glint rosette)                   | 2 by 128 px      | 0.10  |
+| Subtotal before this amendment                               |                  | 10.85 |
+| Chasm floor and valley sediment                              | 1 by 512 px      | 0.75  |
+| Chasm wall, rim and strata                                   | 1 by 512 px      | 0.75  |
+| Chasm depth and AO mask (R depth, G width noise, B rim wear) | 1 by 256 px RGBA | 0.25  |
+| **Total ground texture memory**                              |                  | 12.60 |
+
+The chasm reuses the shared 128 px pit normal (2.6) and adds no normal of its own. The boulder carries its own three 512 px maps in its GLB (chapter 20), counted with models, and has no ground texture: a destroyed boulder shows the existing rock texture. The cap of about 13 MB (was about 12) is a proposal the owner may change; to keep 12 MB, drop the dust pan variant. Compress to a GPU format in the build step if the engine supports it.
 
 ### 5.6 Prop list and triangle budgets
 
@@ -328,8 +474,21 @@ All props: one material per prop type, instanced, scoped under the 5,000 and 1,5
 | Cable/pipe run                  | 10               | 150  | Between base structures, clipped to slab.                                          |
 | Bone/shell wyrm remains         | 4                | 300  | A ribbed plate arc half buried, sells the wyrm's size, only on sand far from play. |
 | Slab joint kerb piece           | per slab edge    | 8    | Instanced along the slab boundary.                                                 |
+| Boulder, intact                 | 12 (shared)      | 450  | Proposed (1c). 1 by 1 tile, may look like a block, on a rock tile.                 |
+| Boulder, cracked                | 12 (shared)      | 560  | Swap-in for intact, counted once per place at the heaviest standing state.         |
+| Boulder chunks, destruction     | 3 to 5 per place | 60   | Each 0.15 to 0.4 tile, transient (2.0 s), at most 300 per place.                   |
 
-Total prop triangles on screen under 40,000 at once.
+Total prop triangles on screen under 40,000 at once. Boulders add at most 6 in any 40 by 24 tile window, 3,360 triangles at the cracked state (1c.6).
+
+### 5.7 Chasm texture family
+
+Terrain kind `chasm` (proposed, 1b). Palette per 1b.3.
+
+- Floor and sediment, 512 px, covers 4 by 4 tiles, seamless in both axes, power of two. Packed sediment with polygon dry cracks and scattered pebbles; the crack floor uses the same texture darkened by the depth mask.
+- Wall, rim and strata, 512 px, seamless in both axes: horizontal strata repeating along the wall, a lit rim band and a pebble foot. The wall UV repeats once per tile along the run.
+- Depth and AO mask, 256 px RGBA: R floor depth shading, G crack width noise, B rim wear, A spare.
+- Shared normal: the 128 px pit normal of 2.6, no new normal.
+- Seamless rule as 5.1. Pieces blend to neighbours as 3.6 and 1b.6.
 
 ## 6. Shared base palette and lighting
 
@@ -349,6 +508,8 @@ Factions must stay distinct from these. Do not use them as primary faction colou
 | Refined       | `#6E6A5E` | Ingots             |
 | Wyrm plate    | `#7A6A58` | Hide               |
 | Rubber pad    | `#2E2B28` | Damping pads       |
+| Chasm floor   | `#27221D` | Crack bottom       |
+| Chasm rim     | `#8A7E70` | Lip light          |
 | Fog dark      | `#1A1612` | Fog overlay        |
 
 ### 6.2 Faction separation
@@ -373,7 +534,9 @@ Existing colours: Meridian `#5b8fd1` (blue), Tessarine `#d98a2b` (amber), seat c
 - **Storm direction versus one wind**: level 01 storms travel `dir` 0, 90, 225, 180. This chapter fixes the scour to a west wind (the dir 0 storm). The other storms do not rewrite weathering.
 - **Glint versus Tessarine amber**: `#DF8020` against `#d98a2b` is nearly the same hue and value. Needs a decision by whoever owns the faction chapter, or a hue change of glint. Not changed in code.
 - **Glint stages are not in the code**: the render uses one flat colour for a glint tile and a tile becomes sand at 0. The four stages here need a per-tile amount passed to the renderer, which does not exist yet. Per-tile amounts are in the sim.
-- **Terrain is flat vertex colour**: texture families, splat blending and decals are future work; the model-side rules do not depend on them.
+- **Terrain is flat vertex colour**: texture families, splat blending and decals are future work; the model-side rules do not depend on them. The chasm is the exception: its depth is geometry (1b.4), so it needs a recessed one-tile mesh per `~` tile, a render addition beyond flat quads.
+- **Chasm and boulder are proposed**: row character `~` for chasm (the variant is derived from run width, not a second character), awaiting schema, sim and render work. The boulder is a prop on a rock tile, with intact and cracked standing states and a destruction animation that ends as flat rock; no row character is proposed for it, since the tile under it is plain rock. If the code side wants a map character, that is its own decision. The cracked threshold and the destruction trigger are code decisions.
+- **Ground texture cap**: rises from about 12 to about 13 MB (5.5). The chasm pieces are meshes, not an atlas (1b.5).
 - **Wyrm presence**: a devoured wyrm is not an entity (data-model), so submerged and resurface visuals are effects tied to events, and a wyrm in hidden fog is never drawn.
 - **README is "proposed"**: the GLB axes, scale and budgets are proposals pending `src/render/models.ts`.
-- **Mesh kinds**: `UNIT_MESH_KINDS` has no prop or scenery kind; the prop list in 5.6 needs a render-side addition before it can ship.
+- **Mesh kinds**: `UNIT_MESH_KINDS` has no prop or scenery kind; the prop list in 5.6, the boulder states and the chasm pieces need a render-side addition before they can ship.
