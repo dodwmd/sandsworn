@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,9 +22,9 @@ const log = join(dir, "log");
 const MAX_TMPDIR = 51;
 const HASH_INPUTS = [
   "src/main.ts",
-  "src/nested/deep.ts",
+  "src/a/b/c/deep.ts",
   "public/logo.svg",
-  "public/nested/icon.png",
+  "public/a/b/c/deep.png",
   "index.html",
   "vite.config.ts",
   "pnpm-lock.yaml",
@@ -83,7 +84,6 @@ beforeEach(() => {
   rmSync(log, { force: true });
   mkdirSync(join(repo, "scripts"), { recursive: true });
   mkdirSync(join(repo, "src"), { recursive: true });
-  writeFileSync(join(repo, "src/main.ts"), "one");
   for (const path of HASH_INPUTS) {
     mkdirSync(dirname(join(repo, path)), { recursive: true });
     writeFileSync(join(repo, path), "original");
@@ -106,42 +106,101 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+const reversedFindPath = (): string => {
+  const reversed = join(dir, "reversed");
+  mkdirSync(reversed, { recursive: true });
+  writeExecutable(join(reversed, "find"), 'PATH="${PATH#*:}" find "$@" | LC_ALL=C sort -z -r');
+  return `${reversed}:${join(dir, "bin")}:${process.env.PATH ?? ""}`;
+};
+
+const orderOf = (locale: string): string =>
+  spawnSync("sort", ["-z"], {
+    input: "src/B.ts\0src/a.ts\0",
+    env: { PATH: process.env.PATH ?? "", LC_ALL: locale },
+    encoding: "utf8",
+  }).stdout;
+
+const collatingLocale = (): string | undefined => {
+  const installed = spawnSync("locale", ["-a"], { encoding: "utf8" }).stdout.split("\n");
+  return installed.find((name) => /utf-?8/i.test(name) && orderOf(name) !== orderOf("C"));
+};
+
+const addFile = (path: string): void => {
+  mkdirSync(dirname(join(repo, path)), { recursive: true });
+  writeFileSync(join(repo, path), "added");
+};
+
+interface HashProperty {
+  name: string;
+  mutate: () => void;
+  env?: () => Record<string, string>;
+  hashChanges: boolean;
+}
+
+const sameLengthEdits: HashProperty[] = HASH_INPUTS.map((path) => ({
+  name: `same-length content change of ${path}`,
+  mutate: () => writeFileSync(join(repo, path), "Original"),
+  hashChanges: true,
+}));
+
+const HASH_PROPERTIES: HashProperty[] = [
+  ...sameLengthEdits,
+  { name: "file added under src", mutate: () => addFile("src/added.ts"), hashChanges: true },
+  {
+    name: "file added 4 levels under src",
+    mutate: () => addFile("src/x/y/z/new.ts"),
+    hashChanges: true,
+  },
+  {
+    name: "file added 4 levels under public",
+    mutate: () => addFile("public/x/y/z/new.png"),
+    hashChanges: true,
+  },
+  {
+    name: "mtime-only change",
+    mutate: () => utimesSync(join(repo, "src/main.ts"), new Date(0), new Date(86_400_000)),
+    hashChanges: false,
+  },
+  {
+    name: "unrelated file outside the inputs",
+    mutate: () => addFile("README.md"),
+    hashChanges: false,
+  },
+  {
+    name: "reversed find order",
+    mutate: () => undefined,
+    env: () => ({ PATH: reversedFindPath() }),
+    hashChanges: false,
+  },
+];
+
 describe("source hash", () => {
-  it("is a sha256 and ignores unrelated files", () => {
-    const before = hashOf();
-    expect(before).toMatch(/^[0-9a-f]{64}$/);
-    writeFileSync(join(repo, "README.md"), "unrelated");
-    expect(hashOf()).toBe(before);
+  it("is a sha256", () => {
+    expect(hashOf()).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it.each(HASH_INPUTS)("changes when %s changes", (path) => {
+  it.each(HASH_PROPERTIES)("$name", ({ mutate, env, hashChanges }) => {
     const before = hashOf();
-    writeFileSync(join(repo, path), "changed");
-    expect(hashOf()).not.toBe(before);
+    mutate();
+    const after = run("source-hash.sh", env?.()).stdout;
+    if (hashChanges) expect(after).not.toBe(before);
+    else expect(after).toBe(before);
   });
 
-  it("changes when a file is added under src", () => {
-    const before = hashOf();
-    writeFileSync(join(repo, "src/added.ts"), "new");
-    expect(hashOf()).not.toBe(before);
-  });
-
-  it("does not depend on the order find lists files in", () => {
-    const before = hashOf();
-    const reversed = join(dir, "reversed");
-    mkdirSync(reversed, { recursive: true });
-    writeExecutable(join(reversed, "find"), 'PATH="${PATH#*:}" find "$@" | LC_ALL=C sort -z -r');
-    const result = run("source-hash.sh", {
-      PATH: `${reversed}:${join(dir, "bin")}:${process.env.PATH ?? ""}`,
-    });
-    expect(result.stdout).toBe(before);
-  });
-
-  it("does not depend on the locale", () => {
+  it("is the same under a collating locale as under LC_ALL=C", (context) => {
+    const locale = collatingLocale();
+    if (locale === undefined) {
+      console.warn(
+        "SKIPPED locale hash test: no UTF-8 locale orders src/B.ts and src/a.ts differently from C",
+      );
+      context.skip();
+      return;
+    }
+    expect(orderOf(locale)).not.toBe(orderOf("C"));
     writeFileSync(join(repo, "src/B.ts"), "upper");
     writeFileSync(join(repo, "src/a.ts"), "lower");
-    const before = hashOf();
-    expect(run("source-hash.sh", { LC_ALL: "en_US.UTF-8" }).stdout).toBe(before);
+    const baseline = run("source-hash.sh", { LC_ALL: "C" }).stdout;
+    expect(run("source-hash.sh", { LC_ALL: locale }).stdout).toBe(baseline);
   });
 });
 
@@ -165,6 +224,13 @@ describe("bundle and build", () => {
     expect(logged()).toEqual([]);
     expect(run("smoke.sh").status).not.toBe(0);
     expect(logged()[0]).toBe("typecheck");
+  });
+
+  it("removes a leftover stamp temp file when the next build fails", () => {
+    writeFileSync(join(repo, "dist.source-hash.tmp"), "interrupted");
+    writeExecutable(join(dir, "bin/pnpm"), "exit 1");
+    expect(run("bundle.sh").status).not.toBe(0);
+    expect(existsSync(join(repo, "dist.source-hash.tmp"))).toBe(false);
   });
 
   it("build typechecks once, then bundles", () => {
