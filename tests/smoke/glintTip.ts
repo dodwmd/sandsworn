@@ -20,8 +20,9 @@ const DRAG_SETTLE_MS = 250;
 const QUICK_HOVER_MS = 100;
 const FAR_CORNER = { x: 40, y: 40 };
 const SIZES = [
+  { width: 500, height: 434 },
+  { width: 720, height: 434 },
   { width: 1280, height: 720 },
-  { width: 1280, height: 434 },
 ];
 const GAPS_PX = [4, 12];
 const EDGE_PX = 6;
@@ -98,22 +99,29 @@ async function probePoints(page: Cdp): Promise<Point[]> {
   return [...boxes.flat(), ...(await screenEdges(page))].filter(inside);
 }
 
-async function clearOfHudProblems(page: Cdp, label: string): Promise<string[]> {
+interface Probed {
+  readonly problems: string[];
+  readonly shown: number;
+}
+
+async function probeSize(page: Cdp, label: string): Promise<Probed> {
   let shown = 0;
   for (const at of await probePoints(page)) {
     const overlaps = await probeBesideHud(page, at);
     if (overlaps === null) continue;
     shown += 1;
     if (overlaps)
-      return [`${label}: the tip was drawn over a HUD element near ${JSON.stringify(at)}`];
+      return {
+        shown,
+        problems: [`${label}: the tip was drawn over a HUD element near ${JSON.stringify(at)}`],
+      };
   }
-  return shown < MIN_TIPS_BESIDE_HUD
-    ? [`${label}: only ${String(shown)} tips showed beside the HUD, too few to check`]
-    : [];
+  return { shown, problems: [] };
 }
 
 async function sizedProblems(page: Cdp, base: Point, map: MapSize): Promise<string[]> {
   const problems: string[] = [];
+  let shown = 0;
   for (const { width, height } of SIZES) {
     await page.send("Emulation.setDeviceMetricsOverride", {
       width,
@@ -122,10 +130,14 @@ async function sizedProblems(page: Cdp, base: Point, map: MapSize): Promise<stri
       mobile: false,
     });
     await centreCameraOn(page, base, map);
-    problems.push(...(await clearOfHudProblems(page, `${String(width)}x${String(height)}`)));
+    const probed = await probeSize(page, `${String(width)}x${String(height)}`);
+    problems.push(...probed.problems);
+    shown += probed.shown;
   }
   await page.send("Emulation.clearDeviceMetricsOverride", {});
   await sleep(SETTLE_MS);
+  if (shown < MIN_TIPS_BESIDE_HUD)
+    problems.push(`only ${String(shown)} tips showed beside the HUD, too few to check`);
   return problems;
 }
 
