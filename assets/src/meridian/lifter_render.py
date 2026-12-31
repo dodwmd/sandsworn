@@ -1,7 +1,7 @@
 """Cycles preview renders of the lifter (CPU, denoised, warm low sun, sand ground, seat tint via TEAM mask).
 
 blender -b --factory-startup --python lifter_render.py -- <outdir> [samples] [only=name,name]
-Outputs in <outdir>: hero_3q, contact_sheet, rts*, rts_far*, wear_sheet, rts_sheet and rts_far_sheet (four wear states, centre crops),
+Outputs in <outdir>: hero_3q, contact_sheet, rts (the 2x2 four-state crop sheet), rts_single, rts_far*, wear_sheet and rts_far_sheet,
 pose_sheet, flight_hero, team_share.txt, hp_reference.
 only= takes hero, contact, rts, team, flight, poses, hp, wear.
 The seat tint exists only in this preview material; the exported GLB keeps the neutral grey TEAM zone.
@@ -479,7 +479,7 @@ def shoot_wear():
         clear_model()
     if len(sheet) == 4:
         tile_images(sheet, 2, "wear_sheet.png")
-        tile_images([f"rts_{t}.png" for t in TAGS_BY_WEAR], 2, "rts_sheet.png", crop=(256, 160), scale=2)
+        tile_images([f"rts_{t}.png" for t in TAGS_BY_WEAR], 2, "rts.png", crop=(256, 160), scale=2)
         tile_images([f"rts_far_{t}.png" for t in TAGS_BY_WEAR], 2, "rts_far_sheet.png", crop=(128, 80), scale=4)
 
 
@@ -509,7 +509,7 @@ def main():
         if want("contact"):
             shoot_contact(objs)
         if want("rts"):
-            rts("rts.png", 22.0)
+            rts("rts_single.png", 22.0)
             rts("rts_far.png", 48.0)
             rts("rts_rot135.png", 22.0, 135)
         if want("flight"):

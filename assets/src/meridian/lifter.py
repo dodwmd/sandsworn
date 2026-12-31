@@ -21,13 +21,13 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import lifter_geo as geo
 import harvester_uv as uvstore
+import lifter_wear as wearing
 
 WEAR = int(globals().get("WEAR", os.environ.get("SANDSWORN_WEAR", "100")))
 SEAT = str(globals().get("SEAT", os.environ.get("SANDSWORN_SEAT", "player")))
 PREFIX = "lifter"
 MAPS = os.path.join(HERE, "lifter_maps")
 TEX = 512
-WEAR_G_OFFSET, WEAR_G_SPAN, WEAR_G_NOISE, WEAR_G_HEIGHT, TEAM_G_DROP = 0.14, 0.35, 0.16, 0.06, 0.08
 
 
 def purge(prefix=PREFIX):
@@ -54,20 +54,39 @@ def merged_mesh(parts, name):
     return mesh
 
 
-def paint_vertex_colour(mesh, wear):
-    """Corner colours: R = TEAM (face mask, hard edge), G = wear 0..1, B = 0."""
+def corner_wear_terms(mesh):
+    """(is_team, raw) per corner: hashed noise minus a height slope, before centring."""
     team = mesh.attributes["team"].data
-    attr = mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
-    data = []
+    terms = []
     for poly in mesh.polygons:
-        r = 1.0 if team[poly.index].value > 0.5 else 0.0
+        is_team = team[poly.index].value > 0.5
         for li in poly.loop_indices:
             co = mesh.vertices[mesh.loops[li].vertex_index].co
             noise = geo.hsh(round(co.x, 2), round(co.y, 2), round(co.z, 2))
-            base = WEAR_G_OFFSET + (1.0 - wear / 100.0) * WEAR_G_SPAN + WEAR_G_NOISE * noise - WEAR_G_HEIGHT * co.z
-            g = max(0.0, min(1.0, base - (TEAM_G_DROP if r else 0.0)))
-            data.append((r, g, 0.0, 1.0))
-    flat = [c for rgba in data for c in rgba]
+            terms.append((is_team, wearing.NOISE_SPAN * noise - wearing.HEIGHT_SLOPE * co.z))
+    return terms
+
+
+def group_means(terms):
+    means = {}
+    for flag in (False, True):
+        raws = [raw for is_team, raw in terms if is_team == flag]
+        means[flag] = sum(raws) / len(raws) if raws else 0.0
+    return means
+
+
+def paint_vertex_colour(mesh, wear):
+    """Corner colours: R = TEAM (face mask, hard edge), G = wear 0..1, B = 0.
+
+    G is the state's target mean plus the centred noise; TEAM corners sit `TEAM_DROP` below the target."""
+    terms = corner_wear_terms(mesh)
+    means = group_means(terms)
+    target = wearing.TARGET_MEAN[wear]
+    flat = []
+    for is_team, raw in terms:
+        g = target + raw - means[is_team] - (wearing.TEAM_DROP if is_team else 0.0)
+        flat += [1.0 if is_team else 0.0, max(0.0, min(1.0, g)), 0.0, 1.0]
+    attr = mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
     attr.data.foreach_set("color", flat)
     mesh.color_attributes.active_color = attr
     mesh.color_attributes.render_color_index = list(mesh.color_attributes).index(attr)

@@ -4,7 +4,7 @@
 nix-shell -p python3Packages.numpy --run "python3 assets/src/meridian/lifter_check.py public/models/meridian/units"
 
 Anchors and pivots are compared against the real part geometry (tolerance 0.001), damage must only grow from one wear
-state to the next (the STATE table and the part sets), vertex wear (G) must sit in the lifter's Level 1 band, and the
+state to the next (the STATE table and the part sets), vertex wear (G) must sit in each state's target band with the TEAM zone at least 0.10 lower, hinges and anchors must not belong to gone parts, leg hips must sit on the housing underside, and the
 GLB contract (one material, COLOR_0 only, three 512 px maps, triangle cap, flier envelope, +Y forward) must hold.
 Prints CHECK_PASS and exits 0, or one FAIL line per problem and exits 1.
 """
@@ -18,6 +18,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lifter_states as states
+import lifter_wear as wearing
 from compare_glb import accessor, read_glb, world_matrices
 
 FILES = {100: "lifter.glb", 60: "lifter-wear60.glb", 25: "lifter-wear25.glb", 0: "lifter-wreck.glb"}
@@ -25,8 +26,7 @@ TOLERANCE = 0.001
 TRI_CAP = 1500
 MAP_SIZE = 512
 ENVELOPE = {"width": (1.7, 1.9), "length": (1.3, 1.5), "height": (0.40, 0.55)}
-G_BAND = (0.10, 0.30)
-TEAM_G_DROP = 0.05
+STRUT_RADIUS = 0.02
 ALLOWED_NEW_PARTS = {"frame_ribs", "debris"}
 ANCHOR_OWNER = {"anchor_exhaust_L": "stack", "anchor_exhaust_R": "stack", "smoke_housing": "duct_FL",
                 "smoke_spine": "elytron_mid", "smoke_stern": "stern"}
@@ -127,7 +127,7 @@ def check_pivots(model):
         if kind == "rotor" and axis_distance(part["verts"], part["pivot"]) > TOLERANCE:
             problems.append(f"{name}: pivot off the hub axis")
         elif kind == "leg" and not ring_through(part["verts"], part["pivot"]):
-            problems.append(f"{name}: pivot not at the centre of the pad top")
+            problems.append(f"{name}: pivot not at the top of the strut")
         elif kind == "hook":
             cradle = "cradle_L" if name.endswith(("FL", "BL")) else "cradle_R"
             if cradle not in model.parts or not on_face(top_face(model.parts[cradle]["verts"]), part["pivot"]):
@@ -154,16 +154,54 @@ def check_wear(model, wear):
     colours = np.vstack([p["colour"] for p in model.parts.values()])
     team = colours[:, 0] > 0.5
     plain, marked = colours[~team, 1], colours[team, 1]
+    low, high = wearing.BANDS[wear]
+    drop = plain.mean() - marked.mean()
     print(f"WEAR_G wear={wear} non_team mean={plain.mean():.3f} p10={np.percentile(plain, 10):.3f} "
-          f"p90={np.percentile(plain, 90):.3f} team mean={marked.mean():.3f}")
+          f"p90={np.percentile(plain, 90):.3f} team mean={marked.mean():.3f} drop={drop:.3f}")
     problems = []
-    if wear == 100 and not G_BAND[0] <= plain.mean() <= G_BAND[1]:
-        problems.append(f"wear 100 non-TEAM G mean {plain.mean():.3f} outside {G_BAND}")
-    if wear == 100 and (np.percentile(plain, 10) < G_BAND[0] - 0.03 or np.percentile(plain, 90) > G_BAND[1] + 0.03):
-        problems.append("wear 100 G spread leaves the Level 1 band")
-    if marked.mean() > plain.mean() - TEAM_G_DROP:
-        problems.append(f"wear {wear} TEAM G is not lower than the rest")
+    if not low <= plain.mean() <= high:
+        problems.append(f"non-TEAM G mean {plain.mean():.3f} outside {(low, high)}")
+    if drop < wearing.TEAM_DROP_MIN:
+        problems.append(f"TEAM G is only {drop:.3f} below the rest, need {wearing.TEAM_DROP_MIN}")
     return problems, plain.mean()
+
+
+def underside(duct):
+    """Centre, unit normal and xy extent of the housing underside (its lowest 24 vertices)."""
+    verts = duct["verts"][np.argsort(duct["verts"][:, 2])[:24]]
+    centre = verts.mean(axis=0)
+    return centre, np.linalg.svd(verts - centre)[2][-1], verts
+
+
+def check_legs(model):
+    """Every hip sits on the underside of its housing and no strut climbs into the housing."""
+    problems = []
+    for name, leg in model.parts.items():
+        if not name.startswith("leg_"):
+            continue
+        duct = model.parts.get("duct_" + name.split("_")[1])
+        if duct is None:
+            problems.append(f"{name}: housing is gone but the leg stays")
+            continue
+        centre, normal, verts = underside(duct)
+        hip = leg["pivot"]
+        if abs((hip - centre).dot(normal)) > TOLERANCE or np.any(hip[:2] < verts[:, :2].min(axis=0)) or np.any(hip[:2] > verts[:, :2].max(axis=0)):
+            problems.append(f"{name}: hip is not on the housing underside")
+        above = ((leg["verts"] - centre) @ normal * -np.sign(normal[2])).min()
+        if above < -STRUT_RADIUS:
+            problems.append(f"{name}: strut climbs {-above:.3f} into the housing")
+    return problems
+
+
+def check_dead_data(model, wear):
+    """Hinge entries for gone parts and downwash anchors of rotors without blades are not allowed."""
+    st = states.STATE[wear]
+    problems = [f"hinge entry for gone part {p}" for p in st.get("hinge", {}) if p in st.get("gone", ())]
+    for tag in TAGS:
+        bladeless = f"rotor_{tag}" not in model.parts or len(st.get("missing", {}).get(tag, ())) >= 3
+        if bladeless and f"anchor_downwash_{tag}" in model.anchors:
+            problems.append(f"downwash anchor on {tag} without blades")
+    return problems
 
 
 def png_size(blob):
@@ -204,7 +242,7 @@ def main(folder):
     models = {w: Model(os.path.join(folder, f)) for w, f in FILES.items()}
     means = []
     for wear, model in models.items():
-        found = check_anchors(model) + check_pivots(model) + check_contract(model)
+        found = check_anchors(model) + check_pivots(model) + check_legs(model) + check_dead_data(model, wear) + check_contract(model)
         wear_problems, mean = check_wear(model, wear)
         means.append(mean)
         problems += [f"wear {wear}: {p}" for p in found + wear_problems]

@@ -114,7 +114,8 @@ def duct_details(P, cx, cy):
 
 def duct_anchors(tag, cx, cy, st):
     found = {}
-    if not st.get("no_downwash"):
+    blades_left = 3 - len(st.get("missing", {}).get(tag, ()))
+    if not st.get("no_downwash") and blades_left > 0 and f"rotor_{tag}" not in st.get("gone", ()):
         found[f"anchor_downwash_{tag}"] = V(cx, cy, Z_BOT)
     if st.get("smoke") and tag == "FL":
         found["smoke_housing"] = V(cx, cy, Z_LIP)
@@ -450,12 +451,14 @@ def is_leg(p):
     return p.name.startswith("leg_")
 
 
-def ground_legs(parts):
-    """A splayed or rolled leg keeps its pad on the ground."""
+def crush_legs(parts):
+    """A leg pushed below the ground is compressed about its hip, so the hip stays on the housing underside."""
     for p in parts:
         low = min(v.co.z for v in p.bm.verts) if is_leg(p) else 0.0
-        if abs(low) > 1e-9:
-            move(p, Matrix.Translation((0, 0, -low)))
+        if low < -1e-9:
+            hip = p.pivot.z
+            scale = Matrix.Translation((0, 0, hip)) @ Matrix.Scale(hip / (hip - low), 4, (0, 0, 1)) @ Matrix.Translation((0, 0, -hip))
+            move(p, scale)
 
 
 def damage(parts, st):
@@ -470,7 +473,6 @@ def damage(parts, st):
         for p in parts:
             if p.side == side:
                 move(p, m)
-    ground_legs(parts)
 
 
 def assign_sides(parts):
@@ -481,8 +483,7 @@ def assign_sides(parts):
 
 def sink(parts, hp, depth):
     for p in parts:
-        if not is_leg(p):
-            move(p, Matrix.Translation((0, 0, -depth)))
+        move(p, Matrix.Translation((0, 0, -depth)))
     parts.append(debris(hp))
 
 
@@ -499,6 +500,7 @@ def assemble(hp, wear):
     damage(parts, st)
     if st.get("sink"):
         sink(parts, hp, st["sink"])
+    crush_legs(parts)
     return parts
 
 

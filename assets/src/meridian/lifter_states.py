@@ -23,7 +23,7 @@ DELTAS = {
     },
     25: {
         "gone": ("clad_FL", "clad_BR", "vent_FL", "hook_BL", "hook_FL", "deck_plate", "elytron_aft"),
-        "hinge": {"clad_FR": 9, "vent_BR": 15, "vent_BL": 12, "vent_FR": 9, "hook_FL": -14, "hook_BR": 20,
+        "hinge": {"clad_FR": 9, "vent_BR": 15, "vent_BL": 12, "vent_FR": 9, "hook_BR": 20,
                   "leg_BR": 20, "leg_FL": 9, "stern_plate": 40, "bridge": 4, "elytron_mid": 8},
         "bent": {"FR": {1: 55}, "BR": {0: -40}},
         "missing": {"BL": (0, 1, 2)},
@@ -64,11 +64,21 @@ def merged(base, extra):
     return out
 
 
+def pruned(state):
+    """Hinges of gone parts and bends of missing blades are dropped from the running state."""
+    gone, missing = state.get("gone", ()), state.get("missing", {})
+    out = dict(state)
+    out["hinge"] = {part: deg for part, deg in state.get("hinge", {}).items() if part not in gone}
+    out["bent"] = {corner: {b: deg for b, deg in blades.items() if b not in missing.get(corner, ())}
+                   for corner, blades in state.get("bent", {}).items()}
+    return out
+
+
 def cumulative():
     states, running = {}, {}
     for wear in ORDER:
         running = merged(running, DELTAS[wear])
-        states[wear] = running
+        states[wear] = pruned(running)
     return states
 
 
@@ -94,6 +104,28 @@ def regression(path, before, after):
     return None
 
 
+def dead_entries():
+    """Delta entries aimed at a part that is already gone or a blade that is already missing."""
+    found, gone, missing = [], set(), {}
+    for wear in ORDER:
+        delta = DELTAS[wear]
+        gone |= set(delta.get("gone", ()))
+        for corner, blades in delta.get("missing", {}).items():
+            missing[corner] = set(missing.get(corner, ())) | set(blades)
+        found += [f"{wear}: hinge on gone part {part}" for part in delta.get("hinge", {}) if part in gone]
+        found += [f"{wear}: bend on missing blade {corner}{b}" for corner, blades in delta.get("bent", {}).items()
+                  for b in blades if b in missing.get(corner, ())]
+    return found
+
+
+def removed_with_owner(path, newer_state):
+    if path[0] == "hinge":
+        return path[1] in newer_state.get("gone", ())
+    if path[0] == "bent":
+        return path[2] in newer_state.get("missing", {}).get(path[1], ())
+    return False
+
+
 def regressions(states=None):
     """Damage that shrinks, reverses or disappears between consecutive wear states."""
     states = states or STATE
@@ -102,7 +134,8 @@ def regressions(states=None):
         later = dict(flat(states[newer]))
         for path, before in flat(states[older]):
             if path not in later:
-                found.append(f"{older}->{newer} {path}: removed")
+                if not removed_with_owner(path, states[newer]):
+                    found.append(f"{older}->{newer} {path}: removed")
                 continue
             problem = regression(path, before, later[path])
             if problem:
@@ -111,6 +144,6 @@ def regressions(states=None):
 
 
 if __name__ == "__main__":
-    problems = regressions()
+    problems = regressions() + dead_entries()
     print("\n".join(problems) or "STATES_MONOTONE")
     raise SystemExit(1 if problems else 0)
