@@ -3,31 +3,51 @@ import type { PixelPoint, PointerHandlers } from "./canvasPointer";
 export interface PlacementPorts {
   readonly active: () => boolean;
   readonly hover: (point: PixelPoint) => void;
-  readonly confirm: (point: PixelPoint) => void;
+  readonly press: (point: PixelPoint) => void;
+  readonly drag: (point: PixelPoint, onCanvas: boolean) => void;
+  readonly confirm: (point: PixelPoint, onCanvas: boolean) => void;
   readonly cancel: () => void;
+  readonly abort: () => void;
 }
 
 export function routePlacement(
   handlers: PointerHandlers,
   placement: PlacementPorts,
 ): PointerHandlers {
+  let ownsGesture = false;
+  const owns = (): boolean => ownsGesture || placement.active();
   return {
+    press(point) {
+      ownsGesture = placement.active();
+      if (ownsGesture) placement.press(point);
+      handlers.press?.(point);
+    },
     preview(rect) {
-      if (!placement.active()) handlers.preview(rect);
+      if (!owns()) handlers.preview(rect);
     },
     select(rect, modifiers) {
-      if (!placement.active()) handlers.select(rect, modifiers);
+      if (!owns()) handlers.select(rect, modifiers);
     },
     doubleClick(point, modifiers) {
-      if (!placement.active()) handlers.doubleClick?.(point, modifiers);
+      if (!owns()) handlers.doubleClick?.(point, modifiers);
     },
-    release(point) {
-      if (placement.active()) placement.confirm(point);
-      handlers.release?.(point);
+    release(point, onCanvas) {
+      if (owns()) placement.confirm(point, onCanvas);
+      ownsGesture = false;
+      handlers.release?.(point, onCanvas);
+    },
+    abort() {
+      if (owns()) placement.abort();
+      ownsGesture = false;
+      handlers.abort?.();
     },
     order(point) {
       if (placement.active()) placement.cancel();
       else handlers.order(point);
+    },
+    drag(point, onCanvas) {
+      if (owns()) placement.drag(point, onCanvas);
+      handlers.drag?.(point, onCanvas);
     },
     hover(point) {
       if (placement.active()) placement.hover(point);

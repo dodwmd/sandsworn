@@ -11,6 +11,7 @@ import { mountSpeedControl } from "../ui/speedControl";
 import { SelectionStore } from "../ui/selectionStore";
 import type { Outcome } from "../ui/outcome";
 import { createDefLookup } from "../sim/defs";
+import type { ControlsHooks } from "./battleControls";
 import { mountBattleHud, type BattleHudContext } from "./battleHud";
 import { startBattleView } from "./battleView";
 import { levelTerrain } from "./levelTerrain";
@@ -60,6 +61,20 @@ function hudContext(data: GameData, houseId: string, ports: SharedPorts): Battle
   };
 }
 
+function controlsHooks(env: BattleEnvironment, ports: SharedPorts): ControlsHooks {
+  return {
+    root: env.root,
+    unitDefOf: ports.unitDefOf,
+    selection: ports.selection,
+    isRefinery: createRefineryLookup(env.data),
+    defs: createDefLookup(env.data),
+    slabCost: loadRules(rulesJson).slabCost,
+    producesUnits: createProducerLookup(env.data),
+    commands: { submit: ports.submit },
+    placement: ports.placement,
+  };
+}
+
 function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispose {
   const level = env.data.levels.get(levelId);
   if (!level) throw new Error(`unknown level ${levelId}`);
@@ -101,15 +116,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
       onFrameError: onError,
       snapshots: client,
       shapeOf: createShapeResolver(env.data),
-      controls: {
-        root: env.root,
-        unitDefOf,
-        selection,
-        isRefinery: createRefineryLookup(env.data),
-        producesUnits: createProducerLookup(env.data),
-        commands: { submit },
-        placement,
-      },
+      controls: controlsHooks(env, { submit, placement, selection, unitDefOf }),
     });
     stopOutcome = client.onSnapshot(createOutcomeWatch(LOCAL_PLAYER, env.onOutcome));
     client.init({ level: levelId, factions: [houseId, enemy], seed: BATTLE_SEED });
