@@ -53,6 +53,30 @@ describe("attachSimHost", () => {
     expect(target.snapshots().map((s) => s.tick)).toEqual([1, 2, 3, 4]);
   });
 
+  it("posts one snapshot for a wake that ran five catch-up steps, carrying the step events", () => {
+    const { target, scheduler, clock } = attach();
+    target.onmessage?.({ data: initMessage });
+    const rejected = { type: "stop", unitIds: [999] } as const;
+    target.onmessage?.({ data: { type: "commands", cmds: [rejected] } });
+    clock.advance(SIM_STEP_MS * 5);
+    scheduler.fire();
+    const snapshots = target.snapshots();
+    expect(snapshots.map((s) => s.tick)).toEqual([5]);
+    expect(snapshots[0]?.events).toHaveLength(1);
+  });
+
+  it("posts nothing for a wake that ran no step", () => {
+    const { target, scheduler, clock } = attach();
+    target.onmessage?.({ data: initMessage });
+    scheduler.fire();
+    expect(target.snapshots()).toEqual([]);
+    clock.advance(SIM_STEP_MS * 3);
+    scheduler.fire();
+    clock.advance(SIM_STEP_MS * 2);
+    scheduler.fire();
+    expect(target.snapshots().map((s) => s.tick)).toEqual([3, 5]);
+  });
+
   it("routes malformed input to an error message", () => {
     const { target } = attach();
     target.onmessage?.({ data: 42 });

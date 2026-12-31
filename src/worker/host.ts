@@ -7,6 +7,7 @@ import type {
 } from "../game/protocol";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { Sim } from "../sim/tick";
+import type { SimEvent } from "../sim/world";
 import { parseClientMessage } from "./messages";
 import { GlintMemory } from "./glintMemory";
 import { buildSnapshot } from "./snapshotMessage";
@@ -31,6 +32,7 @@ export class SimHost {
   private disposed = false;
   private glintMemory = new GlintMemory();
   private loop: LoopControl | undefined;
+  private pendingEvents: SimEvent[] = [];
 
   constructor(
     private readonly port: HostPort,
@@ -49,14 +51,30 @@ export class SimHost {
   }
 
   tick(): void {
+    this.step();
+    this.publish();
+  }
+
+  step(): void {
     const { sim } = this;
     if (!sim) return;
     try {
-      const { message, transfer } = buildSnapshot(sim, sim.step(), LOCAL_PLAYER, this.glintMemory);
+      this.pendingEvents.push(...sim.step());
+    } catch (error) {
+      this.abandon(`step failed: ${describe(error)}`);
+    }
+  }
+
+  publish(): void {
+    const { sim } = this;
+    if (!sim) return;
+    const events = this.pendingEvents;
+    this.pendingEvents = [];
+    try {
+      const { message, transfer } = buildSnapshot(sim, events, LOCAL_PLAYER, this.glintMemory);
       this.port.postMessage(message, transfer);
     } catch (error) {
-      this.sim = undefined;
-      this.fail(`step failed: ${describe(error)}`);
+      this.abandon(`step failed: ${describe(error)}`);
     }
   }
 
@@ -87,6 +105,7 @@ export class SimHost {
   private initialise(init: InitMessage): void {
     try {
       this.sim = this.createSim(init);
+      this.pendingEvents = [];
       this.glintMemory = new GlintMemory();
     } catch (error) {
       this.sim = undefined;
@@ -101,6 +120,12 @@ export class SimHost {
       return;
     }
     for (const command of cmds) sim.submit(command, LOCAL_PLAYER);
+  }
+
+  private abandon(message: string): void {
+    this.sim = undefined;
+    this.pendingEvents = [];
+    this.fail(message);
   }
 
   private fail(message: string): void {

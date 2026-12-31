@@ -114,6 +114,21 @@ describe("SimHost", () => {
     ]);
   });
 
+  it("publishes the events of every step since the last snapshot, in order", () => {
+    const { host, port } = rig();
+    host.handle(initMessage);
+    host.handle({ type: "commands", cmds: [{ type: "stop", unitIds: [999] }] });
+    host.step();
+    host.handle({ type: "commands", cmds: [{ type: "stop", unitIds: [998] }] });
+    host.step();
+    host.publish();
+    host.step();
+    host.publish();
+    const [first, second] = port.snapshots();
+    expect([first.tick, first.events.length]).toEqual([2, 2]);
+    expect([second.tick, second.events.length]).toEqual([3, 0]);
+  });
+
   it("submits commands for the local player", () => {
     const { host, sims } = rig();
     host.handle(initMessage);
