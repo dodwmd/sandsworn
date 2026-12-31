@@ -42,6 +42,6 @@ Open, owner decision pending:
 2. Eight Meridian structures: yard, power, refinery, barracks, factory, emplacement, slab-works, bastion-battery.
 3. Tessarine units and structures.
 4. Terrain textures: sand, rock, slab and the shared pit normal (#414), glint field (#415).
-5. Chasm and destructible boulder, proposed in chapter 01 sections 1b and 1c (#422), awaiting code: chasm textures and pieces (#423), boulder model, states and destruction frames (#424), RTS-camera preview sheet (#425). The boulder ends as flat rock with no lasting rubble, so #424 (boulder model, states and destruction frames) and #425 plan no rubble decal.
+5. Chasm and destructible boulder, proposed in chapter 01 sections 1b and 1c (#422), awaiting code: chasm textures and pieces (#423), boulder model, states and destruction frames (#424), RTS-camera preview sheet (#425). The boulder ends as flat rock with no lasting rubble, so #424 and #425 plan no rubble decal.
 
 Method: `20-model-recipe.md`. Specs: `00-scale-and-zones.md`, `01-world-layer.md`, `10-meridian.md`.

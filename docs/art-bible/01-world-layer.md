@@ -116,16 +116,18 @@ No pure black and no amber. Every colour keeps an HSV value of at least 0.15 (th
 | Role               | Hex       | Note                                                                            |
 | ------------------ | --------- | ------------------------------------------------------------------------------- |
 | Rim lit lip        | `#8A7E70` | Thin worn band on the lip, 0.05 tile. The only light value of the family.       |
-| Wall, lit          | `#4F473F` | Walls facing the sun (south and west).                                          |
-| Wall, shadow       | `#352F2A` | Walls facing away from the sun (north and east).                                |
-| Wall strata        | `#524A42` | 3 to 5 horizontal bands per wall, 0.05 to 0.12 tile thick.                      |
+| Wall, lit          | `#4F473F` | Result: the albedo lit by the 6.3 sun on walls facing the sun (south and west). |
+| Wall, shadow       | `#352F2A` | Result: the albedo in shadow on walls facing away (north and east).             |
+| Wall albedo        | `#524A42` | The only wall colour in the texture of 5.7. 3 to 5 strata bands, 0.05 to 0.12.  |
 | Crack floor        | `#27221D` | Darkest value, never black.                                                     |
 | Valley floor       | `#584A38` | Muted warm sediment, saturation under 0.40 so it is not amber. Shade `#463B30`. |
 | Floor polygon seam | `#4A3F33` | Dry cracks on the valley floor, 0.02 tile.                                      |
 
+The lit and shadow wall hexes are the reference look under the sun of 6.3, checked in the preview (#425). They are not painted into the texture, so the shadow is not darkened twice. The wall albedo `#524A42` is what the wall texture carries; strata bands vary around it by at most 10 percent in value.
+
 Contrast rules, checked at a unit size of 12 to 40 px (section 0) and 27 to 90 px per tile (chapter 00 1.2). Figures are relative luminance as a percent of rock (0.100):
 
-- Interior colours stay at or under 75: valley floor 72, strata 71, lit wall 65, seam 52, valley shade 46.
+- Interior colours stay at or under 75: valley floor 72, wall albedo 71, lit wall 65, seam 52, valley shade 46.
 - The crack (floor 17, shadow wall 29) stays at or under 30, so it is the darkest thing on the ground.
 - The valley floor is the lightest interior colour, lighter than the lit wall and the shadow wall, so the floor reads as a floor.
 - The rim lip (214) is at least 2 times the lit wall (3.3 times), so the lip edge reads.
@@ -146,23 +148,50 @@ The camera looks down at 30 degrees above the horizon and can rotate, so a paint
 
 One-tile meshes in one GLB with named nodes, one material using the three maps of 5.7, at most 80 triangles each, origin at tile centre, z 0 at ground level. Authored in one orientation, placed in 90 degree steps.
 
-Selection has two steps (1b.2): variant from the 2 by 2 block test, then the piece from the 8-neighbour mask. A chasm neighbour counts whichever variant it is. Straight and edge each have two hash variants, picked by coordinate hash.
+Selection has two steps (1b.2): variant from the 2 by 2 block test, then the piece from the 8-neighbour mask. A chasm neighbour counts whichever variant it is. Straight and edge each have two hash variants, picked by coordinate hash. A tile is valley when some side pair and the diagonal between them are all chasm (for example N, E and NE); every other chasm tile is crack.
 
-| Variant | Piece        | Mask that picks it                                    | Look                                                       |
-| ------- | ------------ | ----------------------------------------------------- | ---------------------------------------------------------- |
-| Crack   | isolated     | no chasm neighbour                                    | A short pit, rounded at both ends.                         |
-| Crack   | end cap      | one chasm neighbour on a side                         | The crack ends: one closed rounded end.                    |
-| Crack   | straight     | two opposite neighbours (2 hashes)                    | Walls on both long sides.                                  |
-| Crack   | corner       | two adjacent neighbours                               | The crack turns 90 degrees.                                |
-| Crack   | T            | three neighbours                                      | Three arms.                                                |
-| Crack   | cross        | four neighbours                                       | Four arms, a crossing.                                     |
-| Valley  | interior     | all 8 neighbours chasm                                | Floor only, 2 triangles.                                   |
-| Valley  | edge         | one side borders a non-chasm tile (2 hashes)          | One wall along that side.                                  |
-| Valley  | outer corner | two adjacent sides border non-chasm tiles             | Convex corner, walls on two sides.                         |
-| Valley  | inner corner | four sides chasm, one diagonal non-chasm              | Concave corner, the wall wraps round the missing diagonal. |
-| Valley  | crack mouth  | an edge tile whose open side meets the end of a crack | An edge with an opening where the crack walls end flush.   |
+The table covers all 256 masks (4 sides times 4 diagonals). "Sides" are the chasm sides among N, E, S, W. A diagonal is "far" when it lies between two chasm sides, "near" when a missing side touches it. Near diagonals never change the piece. Rotation is in 90 degree steps. A script enumerates the 256 masks and assigns each to exactly one row, so no mask is left without an answer.
 
-That is 7 crack pieces (6 shapes, straight twice) and 6 valley pieces (5 shapes, edge twice), 13 pieces in all, at most 13 times 80, which is 1,040 triangles for the whole GLB. The pieces add no texture memory: they share the three chasm maps already counted in 5.5, so the total stays 12.60 MB. A single `~` tile is a crack isolated piece; a valley never has one, because it needs a 2 by 2 block. Mask combinations that cannot occur (a valley tile with two opposite walls is a crack) have no piece. A valley tile with two or more missing diagonals is not supported: keep non-chasm tiles from touching a valley tile only at corners.
+| Row | Variant | Chasm sides                     | Diagonals                                           | Piece                        | Rotation, mirror    | Masks |
+| --- | ------- | ------------------------------- | --------------------------------------------------- | ---------------------------- | ------------------- | ----- |
+| C1  | Crack   | none                            | any                                                 | isolated                     | none                | 16    |
+| C2  | Crack   | one                             | any                                                 | end cap                      | 4 rotations         | 64    |
+| C3  | Crack   | two opposite (N and S, or E, W) | any                                                 | straight (2 hashes)          | 2 rotations         | 32    |
+| C4  | Crack   | two adjacent                    | the diagonal between them is missing                | corner                       | 4 rotations         | 32    |
+| C5  | Crack   | three                           | both far diagonals are missing                      | T                            | 4 rotations         | 16    |
+| C6  | Crack   | four                            | all four missing                                    | cross                        | none                | 1     |
+| V1  | Valley  | four                            | all four present                                    | interior                     | none                | 1     |
+| V2  | Valley  | four                            | three present, one missing                          | inner corner                 | 4 rotations         | 4     |
+| V3  | Valley  | four                            | two present, the two missing diagonals share a side | crack mouth                  | 4 rotations         | 4     |
+| V4  | Valley  | four                            | two present, the two missing diagonals are opposite | unsupported (authoring rule) | not drawn           | 2     |
+| V5  | Valley  | four                            | one present, three missing                          | unsupported (authoring rule) | not drawn           | 4     |
+| V6  | Valley  | three                           | both far diagonals present                          | edge (2 hashes)              | 4 rotations         | 16    |
+| V7  | Valley  | three                           | one far diagonal present, one missing               | edge plus inner corner       | 4 rotations, mirror | 32    |
+| V8  | Valley  | three                           | both far diagonals missing                          | none: this is C5, a crack T  | see C5              | in C5 |
+| V9  | Valley  | two adjacent                    | the diagonal between them is present                | outer corner                 | 4 rotations         | 32    |
+
+Crack mouth (V3): a crack tile that meets a valley. The valley tile at the junction has all four sides chasm, because the crack tile counts as chasm. Its two diagonals beside the crack are missing, because otherwise the crack tile would sit in a 2 by 2 block and be valley. Two missing diagonals that share a side are therefore the normal mask for a mouth, and row V3 gives it its own piece, an edge with an opening where the crack walls end flush. The crack tile itself is row C2, an end cap whose closed end faces away from the valley, or a longer run (C3).
+
+Crack entering next to a valley corner: the valley tile has three chasm sides, the crack is one of them, and the diagonal beyond the crack is missing. That is row V7, the edge plus inner corner piece, whose concave wall wraps round the missing diagonal and meets the crack walls flush. A valley tile whose three chasm sides have both far diagonals missing is a crack T (C5), not a valley, so no valley piece is needed for it.
+
+Pieces (one GLB):
+
+| Variant | Piece                  | Look                                                                |
+| ------- | ---------------------- | ------------------------------------------------------------------- |
+| Crack   | isolated               | A short pit, rounded at both ends.                                  |
+| Crack   | end cap                | The crack ends: one closed rounded end.                             |
+| Crack   | straight (2 hashes)    | Walls on both long sides.                                           |
+| Crack   | corner                 | The crack turns 90 degrees.                                         |
+| Crack   | T                      | Three arms.                                                         |
+| Crack   | cross                  | Four arms, a crossing.                                              |
+| Valley  | interior               | Floor only, 2 triangles.                                            |
+| Valley  | edge (2 hashes)        | One wall along the open side.                                       |
+| Valley  | edge plus inner corner | One wall along the open side, and a concave wall at one far corner. |
+| Valley  | outer corner           | Convex corner, walls on two adjacent sides.                         |
+| Valley  | inner corner           | Concave corner, the wall wraps round the missing diagonal.          |
+| Valley  | crack mouth            | An edge-height opening on one side where the crack walls end flush. |
+
+That is 7 crack pieces (6 shapes, straight twice) and 7 valley pieces (6 shapes, edge twice), 14 pieces in all, at most 14 times 80, which is 1,120 triangles for the whole GLB. The pieces add no texture memory: they share the three chasm maps already counted in 5.5, so the total stays 12.60 MB. A single `~` tile is row C1; a valley never has one, because it needs a 2 by 2 block. Authoring rule for the two unsupported rows: a valley tile whose four sides are chasm but whose missing diagonals are opposite, or three of the four, is not drawn; the map author keeps a crack from meeting a valley corner on both sides or two cracks from meeting one valley tile.
 
 ### 1b.6 Blending to neighbours
 
@@ -186,12 +215,12 @@ How it reads apart from an outcrop: it is a larger, fractured, lighter-weathered
 
 Weathered sandstone and basalt blocks, mushroom and pedestal rocks, exfoliation and spalling, tafoni pitting, boulder fields and talus. No game, film or book design is a source.
 
-Silhouette as named volumes (chapter 20 step 1): `body` (a blunt wedge, the mass), `cap` (a heavier upper lobe, up to 0.95 tile wide), `pedestal` (the undercut base, about 0.8 tile wide, which is 16 percent narrower than the cap and inside the 10 to 20 percent of 3.2), `shoulder` (a smaller lobe on the east), `foot_pile` (a few stones at the base that reach 0.9 tile wide, so a row of boulders still closes the gap at ground level and at the cap).
+Silhouette as named volumes (chapter 20 step 1): `body` (a blunt wedge, the mass), `cap` (a heavier upper lobe, 0.96 to 1.0 tile wide), `pedestal` (the undercut base, about 0.8 tile wide, which is 17 to 20 percent narrower than the cap and inside the 10 to 20 percent of 3.2), `shoulder` (a smaller lobe on the east), `foot_pile` (a few stones at the base that reach 0.9 tile wide, so a row of boulders still closes the gap at ground level and at the cap).
 
 ### 1c.3 Size, budget and palette
 
-- Footprint 1 by 1 tile, art box 1.0 by 1.0, nothing outside it: pedestal about 0.8, foot pile 0.9, cap up to 0.95 tile wide. Height 1.0 to 1.2 tile, taller than infantry (0.85 to 0.95), heavy vehicles (0.65 to 0.90) and the 0.7 emplacement (chapter 00 1.2). Reads at 58 px/tile and at RTS size. It is the one prop allowed to look like a block (5.6).
-- Size class: chapter 00 1.2 has no prop row. Issue #424 must add a `prop 1x1` row to the export tooling (`assets/tools/export_glb.py`), proposed as envelope 1.0 x 1.0 x 1.0-1.2, tris 600 / 1,000, texture 512 px, pivot at tile centre with z 0 at ground. Until it lands, export against the nearest existing class (infantry, same 600 / 1,000 tris, texture raised to 512 px).
+- Footprint 1 by 1 tile, art box 1.0 by 1.0, nothing outside it: pedestal about 0.8, foot pile 0.9, cap 0.96 to 1.0 tile wide. Height 1.0 to 1.2 tile, taller than infantry (0.85 to 0.95) and heavy vehicles (0.65 to 0.90) in chapter 00 1.2, and shorter than the emplacement, which chapter 00 1.3 sets at 1.3. Section 4.4 of this chapter lists the emplacement at 0.7, which conflicts with chapter 00 1.3; chapter 00 is the reference. Reads at 58 px/tile and at RTS size. It is the one prop allowed to look like a block (5.6).
+- Size class: chapter 00 1.2 has no prop row. Until #424 adds one, export as `structure-small` (`assets/tools/scene_kit.py`: envelope 1.0 x 1.0 x 0.9-1.5, tris 1,000 / 1,500). `export_glb.py` fails a dimension below 0.95 times the lower bound or above the upper bound, so a footprint of 0.96 to 1.0 passes and a narrower one fails; the height 1.0 to 1.2 passes. Issue #424 should add a proposed `prop 1x1` row to the tooling: envelope 0.95-1.0 x 0.95-1.0 x 1.0-1.2, tris 600 / 1,000, texture 512 px, pivot at tile centre with z 0 at ground.
 - Triangles (target 600, hard max 1,000): intact 450, cracked 560 (includes the shifted chunk), destruction chunk set 5 chunks of 60, 300. One material, 512 px, three maps (chapter 20). Neutral prop: no TEAM mask; vertex colour R 0, G wear.
 - Palette from the scree row of 5.3, lighter than the bedrock outcrops so it separates from them: base `#6E6458`, shade `#554C42`, highlight `#867A6C`. Add two values: fresh fracture face `#8A8072` and fracture shadow `#3A342E`.
 - Wear (2.4 level 3 scenery, but lighter weathered): G 0.5 at the base to 0.8 on the sun-bleached top. Frost on windward (west) faces (2.3 layer 4), tafoni pits on the leeward (east) side, a sand ramp 0.1 to 0.3 tile on the west (3.1), contact blend of 3.5.
@@ -221,7 +250,7 @@ Render-side and cosmetic. Times are render seconds from the moment the code star
 | Settle, fade | 1.0 to 1.8 s | Chunks stop, sink 0.1 tile and shrink to nothing under the thinning dust. 2 landing puffs.                                                   |
 | End          | 2.0 s        | Props removed, no decal and no scorch kept. The tile is flat rock. Any leftover debris is cosmetic and gone by this frame.                   |
 
-Budget: 15 particles per destruction (1 blast, 4 chips, 8 plume, 2 landing), charged to the 300 live dust particles of 3.7, so ten at once use 150 of 300. When that budget is full the oldest plume particles drop first; the blast and the chunk motion never do. The blast, chip and puff sprites share one atlas: the 3.7 sheet grows from 4 to 6 frames (blast, chip), 64 px each, 384 by 64 RGBA, 0.09 MB, outside the ground total of 5.5. With one atlas the particles batch into one draw call and the instanced chunks are the second, so ten destructions add at most 2 draw calls.
+Budget: 15 particles per destruction (1 blast, 4 chips, 8 plume, 2 landing), charged to the 300 live dust particles of 3.7, so ten at once use 150 of 300. When that budget is full the oldest plume particles drop first; the blast and the chunk motion never do. The blast, chip and puff sprites share one atlas: the 3.7 sheet grows from 4 to 6 frames (blast, chip), 64 px each, 384 by 64 RGBA, 0.09 MB, outside the ground total of 5.5. With one atlas the particles batch into one draw call. The chunks are separate keyed nodes (1c.4), up to 5 meshes per destruction, drawn instanced per node, so one destruction adds at most 6 draw calls (1 particle batch, up to 5 chunk draws) and ten at once still add at most 6, because the same five chunk meshes are instanced across them.
 
 ### 1c.6 Level 01 counts
 
@@ -502,7 +531,7 @@ Terrain kind `chasm` (proposed, 1b). Palette per 1b.3.
 - Wall, rim and strata, 512 px, seamless in both axes: horizontal strata repeating along the wall, a lit rim band and a pebble foot. The wall UV repeats once per tile along the run.
 - Depth and AO mask, 256 px RGBA: R floor depth shading, G crack width noise, B rim wear, A spare.
 - Shared normal: the 128 px pit normal of 2.6, no new normal.
-- One material uses all three maps above; the 13 pieces of 1b.5 share it. Seamless rule as 5.1. Pieces blend to neighbours as 3.6 and 1b.6.
+- One material uses all three maps above; the 14 pieces of 1b.5 share it. Seamless rule as 5.1. Pieces blend to neighbours as 3.6 and 1b.6.
 
 ## 6. Shared base palette and lighting
 
@@ -550,7 +579,7 @@ Existing colours: Meridian `#5b8fd1` (blue), Tessarine `#d98a2b` (amber), seat c
 - **Glint stages are not in the code**: the render uses one flat colour for a glint tile and a tile becomes sand at 0. The four stages here need a per-tile amount passed to the renderer, which does not exist yet. Per-tile amounts are in the sim.
 - **Terrain is flat vertex colour**: texture families, splat blending and decals are future work; the model-side rules do not depend on them. The chasm is the exception: its depth is geometry (1b.4), so it needs a recessed one-tile mesh per `~` tile, a render addition beyond flat quads.
 - **Chasm and boulder are proposed**: row character `~` for chasm (the variant is derived from run width, not a second character), awaiting schema, sim and render work. The boulder is a prop on a rock tile, with intact and cracked standing states and a destruction animation that ends as flat rock; no row character is proposed for it, since the tile under it is plain rock. If the code side wants a map character, that is its own decision. The cracked threshold and the destruction trigger are code decisions.
-- **Ground texture cap**: rises from about 12 to about 13 MB (5.5). The chasm pieces are meshes (13, 1b.5), not an atlas, and add no texture memory beyond the three chasm maps.
+- **Ground texture cap**: rises from about 12 to about 13 MB (5.5). The chasm pieces are meshes (14, 1b.5), not an atlas, and add no texture memory beyond the three chasm maps.
 - **Prop size class**: chapter 00 1.2 has no `prop 1x1` row; proposed in 1c.3, to be added with #424.
 - **Wyrm presence**: a devoured wyrm is not an entity (data-model), so submerged and resurface visuals are effects tied to events, and a wyrm in hidden fog is never drawn.
 - **README is "proposed"**: the GLB axes, scale and budgets are proposals pending `src/render/models.ts`.
