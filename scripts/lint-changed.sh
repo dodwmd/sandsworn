@@ -8,4 +8,4 @@ if [[ -z "$list" ]]; then
   exit 0
 fi
 mapfile -t files <<<"$list"
-exec pnpm exec eslint "$@" "${files[@]}"
+exec pnpm exec eslint --no-warn-ignored "$@" "${files[@]}"
