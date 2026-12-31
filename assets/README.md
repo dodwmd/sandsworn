@@ -1,6 +1,6 @@
 # Assets pipeline: Blender to GLB
 
-Sources live in `assets/src/`. Exported models are served from `public/models/`. The renderer, the GLB loader and the `public/` folder are planned and do not exist yet. This document describes the intended pipeline. Once the loader lands, a missing GLB for an id will fall back to a procedural placeholder, so assets can be added one at a time.
+Sources live in `assets/src/<faction>/`. Exported models are served from `public/models/<faction>/<units|structures>/<id>.glb`. Vite serves `public/` as static files at the site root, so `public/models/meridian/units/harvester.glb` is fetched as `models/meridian/units/harvester.glb`. The GLB loader does not exist yet. Once it lands, a missing GLB for an id will fall back to a procedural placeholder, so assets can be added one at a time.
 
 Values marked "proposed" are starting points chosen by the author, not spec requirements. Confirm or change them when `src/render/models.ts` lands.
 
@@ -8,23 +8,26 @@ Values marked "proposed" are starting points chosen by the author, not spec requ
 
 ```
 assets/
-  src/<id>.blend          Blender source, one file per unit or structure
+  src/<faction>/<id>*.py  Blender model scripts (or <id>.blend), one model per unit or structure
+  src/<faction>/<id>_maps/  baked UV layouts (committed); baked PNGs are regenerated and gitignored
+  tools/                  headless Blender kit
+  renders/                curated review renders only; the rest is gitignored
   README.md               this file
-public/models/            planned
+public/models/<faction>/
   units/<id>.glb          exported unit models
   structures/<id>.glb     exported structure models
 ```
 
 ## Naming convention
 
-Proposed: the GLB file name is the definition id from the data files, in lowercase kebab-case. For example `public/models/units/medium-tank.glb` would replace the placeholder for the unit with id `medium-tank`. Structures use the same rule under `structures/`. Faction variants are not separate files; the game applies the faction colour.
+The GLB file name is the definition id in lowercase kebab-case, under the owning faction, because common ids such as the harvester exist for every faction with a different skin: `public/models/meridian/units/harvester.glb`. Variants of one model add a suffix: `harvester-wear60.glb`, `harvester-wear25.glb`, `harvester-wreck.glb` (`harvester.glb` is the wear 100 state; 60 and 25 are damaged, 0 is the wreck). The mapping from a def id and faction to a path, and the load of these files, are not implemented yet.
 
 ## Blender export settings
 
 Export with File, Export, glTF 2.0 (`.glb`):
 
 - Format: glTF Binary (`.glb`).
-- Axes: `+Y Up` enabled. Proposed: model facing `-Y` in Blender (front view) so the unit faces forward in game.
+- Axes: `+Y Up` enabled. Decided: model facing `+Y` in Blender (the camera for the front view sits at +Y) so the unit faces forward in game.
 - Scale: proposed 1 Blender unit equals 1 game tile. Apply all transforms (Ctrl+A, All Transforms) with scale 1.0, origin at the base centre.
 - Modifiers: enable Apply Modifiers.
 - Textures: embedded in the GLB. Proposed: a single material with one small texture (512 px or less) where possible.
@@ -42,3 +45,20 @@ Planned: a missing or unloadable GLB is never an error. The renderer falls back 
 ## Licence note
 
 Only original work or assets under a licence that permits redistribution may be committed. Do not import, trace or adapt models, textures or audio from existing games, films or books (constitution Principle I, FR-023). Record the author and licence of any third-party asset next to its source file.
+
+## Tooling
+
+Headless Blender scripts live in `assets/tools/` and run inside `nix-shell`. One command builds a model script (or `.blend`), checks the budget, exports the GLB and renders previews:
+
+```
+assets/tools/run.sh assets/tools/example_crate.py structure-small /tmp/out
+assets/tools/run.sh <model.py|model.blend> <size_class> <outdir> [--engine cycles] [--samples N] [--turntable FRAMES] [--no-figure]
+```
+
+Size classes: infantry, light-vehicle, heavy-vehicle, flier, structure-small, structure-medium, structure-large, wyrm (budgets in `export_glb.py`). Outputs: `<id>.glb`, `contact_sheet.png` (front, side, rear, 3/4), `rts.png` and `rts_far.png` (game camera at 1080p pixel density, default and maximum zoom) and optional `turntable_NNN.png`. A model script only builds meshes with one material, base centred at the origin, front facing +Y. `scene_kit.py` assumes 1 tile = 3 m (`SANDSWORN_TILE_METRES`) for the 1.8 m reference figure.
+
+## High-poly bake pipeline (harvester is the first model)
+
+Models that need baked detail keep a geometry module that builds both a high poly and the game low poly from the same forms, a bake script (Cycles CPU, headless) that writes `base`, `normal` and `orm` PNGs per wear state, and a model entry that `export_glb.py` and `run.sh` consume. See `docs/art-bible/20-model-recipe.md` and `assets/src/meridian/harvester_*.py`. The GLB carries three 512 px textures on one UV atlas (base colour, tangent normal, ORM), `COLOR_0` (R TEAM, G wear) and named part nodes plus effect-anchor empties; `export_glb.py` now exports empties and only the active vertex colour (`export_all_vertex_colors=False`, which was the cause of the duplicate `COLOR_1`).
+
+Export one wear state: `SANDSWORN_SIZE_CLASS=heavy-vehicle SANDSWORN_WEAR=60 nix-shell --run "blender -b --factory-startup --python assets/tools/export_glb.py -- assets/src/meridian/harvester.py heavy-vehicle <out.glb>"` (wear 100, 60, 25, 0 for wreck). `run.sh` also works but its EEVEE preview would overwrite the Cycles renders in the same folder.
