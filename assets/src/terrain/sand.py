@@ -44,18 +44,22 @@ def dune_sand(g):
 
 
 def packed_sand(g):
-    first, edge = g.cell_edge(10, 10, 8, 0.95)
-    crack = g.sub(1.0, g.smoothstep(0.0, 0.07, edge))
-    plate = g.smoothstep(0.0, 0.35, edge)
+    first, edge = g.cell_edge(5, 5, 8, 0.95)
+    broken = g.smoothstep(0.42, 0.58, g.noise(6, 6, 15, detail=2.0))
+    width = g.lerp(0.012, 0.03, g.noise(30, 30, 16, detail=1.0))
+    crack = g.mul(g.sub(1.0, g.smoothstep(0.0, width, edge)), broken)
+    lip = g.mul(g.sub(g.smoothstep(0.0, 0.03, edge), g.smoothstep(0.03, 0.09, edge)), g.mul(broken, 0.5))
     plate_tone = g.math("ADD", first.outputs["Color"], 0.0)
     fine = grain(g, 9)
-    macro = g.noise(3, 3, 10, detail=4.0)
-    height = g.add(g.add(g.mul(plate, 0.55), g.mul(macro, 0.25)), g.mul(fine, 0.18))
-    tone = g.add(0.5, g.mul(g.sub(plate_tone, 0.5), 0.5))
-    tone = g.add(tone, g.mul(g.sub(macro, 0.5), 1.2))
-    tone = g.sub(tone, g.mul(crack, 0.5))
-    tone = g.add(tone, g.mul(g.sub(fine, 0.5), 0.35))
-    return Surface(tone, height, 0.012)
+    drift = g.noise(3, 3, 10, detail=4.0)
+    crust = g.noise(60, 60, 17, detail=2.0)
+    height = g.add(g.mul(drift, 0.5), g.add(g.mul(crust, 0.3), g.mul(fine, 0.2)))
+    height = g.add(g.mul(height, 0.25), g.sub(g.mul(lip, 0.8), g.mul(crack, 0.5)))
+    tone = g.add(0.5, g.mul(g.sub(plate_tone, 0.5), 0.35))
+    tone = g.add(tone, g.mul(g.sub(drift, 0.5), 0.9))
+    tone = g.sub(tone, g.mul(crack, 0.3))
+    tone = g.add(tone, g.add(g.mul(g.sub(fine, 0.5), 0.6), g.mul(g.sub(crust, 0.5), 0.4)))
+    return Surface(tone, height, 0.004)
 
 
 def dust_pan(g):
@@ -70,7 +74,7 @@ def dust_pan(g):
     height = g.add(g.sub(g.smoothstep(0.0, 0.1, edge), crack), g.add(curl, g.mul(fine, 0.2)))
     tone = g.add(0.63, g.mul(g.sub(plate_tone, 0.5), 0.3))
     tone = g.add(tone, g.mul(g.sub(macro, 0.5), 0.45))
-    tone = g.sub(tone, g.mul(g.math("MAXIMUM", crack, hairline), 0.3))
+    tone = g.sub(tone, g.mul(g.math("MAXIMUM", crack, hairline), 0.2))
     tone = g.add(tone, g.mul(g.sub(fine, 0.5), 0.3))
     return Surface(tone, height, 0.006)
 

@@ -1,8 +1,8 @@
 """Curated review renders for the terrain textures.
 
-nix-shell --run "blender -b --factory-startup --threads 6 --python assets/src/terrain/render.py -- <texture dir> <render dir> [samples]"
+nix-shell --run "blender -b --factory-startup --threads 6 --python-exit-code 1 --python assets/src/terrain/render.py -- <texture dir> <render dir> [samples]"
 
-Writes sheet.png (every texture flat), tiling_sand.png, tiling_rock.png, tiling_slab.png, tiling_pit.png (3x3 repeats)
+Writes sheet.png (every texture flat), tiling_sand.png, tiling_rock.png, tiling_slab.png, tiling_pit.png (native pixels, 2x2 repeats cropped from a 3x3 tiling so all four junctions show)
 and rts_preview.png (game camera, 30 degrees above the horizon, quad grid, variant hashed per tile, rock and slab mixed).
 """
 
@@ -26,7 +26,8 @@ CAMERA_FOV = 0.8
 RESOLUTION = (1280, 720)
 SUN_ELEVATION = math.radians(50)
 SUN_AZIMUTH = math.radians(225)
-PROOF_TILE_PX = 128
+SKY_FILL = "9FB4C9"
+FILL_STRENGTH = 0.45
 SHEET_TILE_PX = 256
 TILES_PER_REPEAT = {"slab": 2}
 PIT_REPEATS_PER_TILE = 2
@@ -88,9 +89,12 @@ def fit_tile(pixels, target):
     return np.repeat(np.repeat(pixels, target // pixels.shape[0], axis=0), target // pixels.shape[0], axis=1)
 
 
-def tile_grid(pixels, count, target):
-    small = fit_tile(pixels, target)
-    return np.tile(small, (count, count, 1))
+def junction_view(pixels):
+    """Native pixels from a 3x3 tiling, cropped to 2x2 repeats that hold all four junctions."""
+    size = pixels.shape[0]
+    grid = np.tile(pixels, (3, 3, 1))
+    start = size // 2
+    return grid[start : start + 2 * size, start : start + 2 * size]
 
 
 def write_sheet(images, outdir):
@@ -108,7 +112,7 @@ def write_proofs(images, outdir):
         "pit": ["pit-normal"],
     }
     for family, names in groups.items():
-        blocks = [tile_grid(images[name], 3, PROOF_TILE_PX) for name in names]
+        blocks = [junction_view(images[name]) for name in names]
         columns = 2 if len(blocks) > 1 else 1
         rows = [np.concatenate(blocks[i : i + columns], axis=1) for i in range(0, len(blocks), columns)]
         pngio.write_png(os.path.join(outdir, f"tiling_{family}.png"), np.concatenate(rows, axis=0))
@@ -182,9 +186,15 @@ def add_lights(scene):
     toward = Vector((math.cos(SUN_ELEVATION) * math.cos(SUN_AZIMUTH), math.cos(SUN_ELEVATION) * math.sin(SUN_AZIMUTH), math.sin(SUN_ELEVATION)))
     sun.rotation_euler = (-toward).to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(sun)
+    scene.world = sky_world()
+
+
+def sky_world():
     world = bpy.data.worlds.new("sky")
-    world.color = (0.62, 0.71, 0.79)
-    scene.world = world
+    background = next(node for node in world.node_tree.nodes if node.type == "BACKGROUND")
+    background.inputs["Color"].default_value = (*palette.hex_to_linear(SKY_FILL), 1.0)
+    background.inputs["Strength"].default_value = FILL_STRENGTH
+    return world
 
 
 def add_rts_camera(scene):

@@ -113,20 +113,34 @@ class Graph:
         _feed(made.inputs["Distortion"], distortion)
         return made.outputs["Fac"]
 
-    def voronoi(self, freq_u, freq_v, seed, feature="F1", randomness=1.0):
+    def voronoi(self, freq_u, freq_v, seed, feature="F1", randomness=1.0, metric="EUCLIDEAN"):
         vector, w = self.torus(freq_u, freq_v, seed)
-        made = self.node("ShaderNodeTexVoronoi", voronoi_dimensions="4D", feature=feature)
+        made = self.node("ShaderNodeTexVoronoi", voronoi_dimensions="4D", feature=feature, distance=metric)
         _feed(made.inputs["Vector"], vector)
         _feed(made.inputs["W"], w)
         _feed(made.inputs["Scale"], 1.0)
         _feed(made.inputs["Randomness"], randomness)
         return made
 
-    def cell_edge(self, freq_u, freq_v, seed, randomness=1.0):
+    def cell_edge(self, freq_u, freq_v, seed, randomness=1.0, metric="EUCLIDEAN"):
         """Return (F1 node, edge distance F2 - F1); edge distance is 0 on cell borders."""
-        first = self.voronoi(freq_u, freq_v, seed, "F1", randomness)
-        second = self.voronoi(freq_u, freq_v, seed, "F2", randomness)
+        first = self.voronoi(freq_u, freq_v, seed, "F1", randomness, metric)
+        second = self.voronoi(freq_u, freq_v, seed, "F2", randomness, metric)
         return first, self.sub(second.outputs["Distance"], first.outputs["Distance"])
+
+    def facet_tilt(self, cell, strength):
+        """Planar facet per Voronoi cell: the offset from the cell point dotted with a random direction taken from the cell colour."""
+        point = cell.inputs["Vector"].links[0].from_socket
+        offset = self.node("ShaderNodeVectorMath", operation="SUBTRACT")
+        self.tree.links.new(point, offset.inputs[0])
+        self.tree.links.new(cell.outputs["Position"], offset.inputs[1])
+        direction = self.node("ShaderNodeVectorMath", operation="SUBTRACT")
+        self.tree.links.new(cell.outputs["Color"], direction.inputs[0])
+        direction.inputs[1].default_value = (0.5, 0.5, 0.5)
+        along = self.node("ShaderNodeVectorMath", operation="DOT_PRODUCT")
+        self.tree.links.new(offset.outputs["Vector"], along.inputs[0])
+        self.tree.links.new(direction.outputs["Vector"], along.inputs[1])
+        return self.mul(along.outputs["Value"], strength)
 
     def profile(self, value, stops):
         """Piecewise-linear scalar profile; stops is [(position, level)]."""

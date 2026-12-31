@@ -40,5 +40,10 @@ def srgb_to_linear(value):
     return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
 
 
+def hex_luma(code):
+    red, green, blue = hex_to_srgb(code)
+    return red * 0.2126 + green * 0.7152 + blue * 0.0722
+
+
 def hex_to_linear(code):
     return tuple(srgb_to_linear(c) for c in hex_to_srgb(code))

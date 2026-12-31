@@ -1,6 +1,6 @@
 """Bake the terrain textures headless: Cycles CPU lights a flat plane whose material is the procedural graph.
 
-nix-shell --run "blender -b --factory-startup --threads 6 --python assets/src/terrain/bake.py -- <outdir> [only=name,name] [samples]"
+nix-shell --run "blender -b --factory-startup --threads 6 --python-exit-code 1 --python assets/src/terrain/bake.py -- <outdir> [only=name,name] [samples]"
 
 The plane spans the repeat plus a margin of real periodic content, so the pixel filter never sees an image edge;
 the margin is cropped away. Sun: south-west, 50 degrees (art bible 6.3), neutral white, so the albedo hex stays the target.
@@ -31,6 +31,8 @@ SUN_AZIMUTH = math.radians(225)
 GAIN_LIMITS = (0.8, 1.25)
 GRADE_PASSES = 12
 GRADE_STEP = 2.2
+PIT_DISTANCE = 0.009
+VALUE_FLOOR = 38.5 / 255.0
 BUILDERS = {**sand.BUILDERS, **rock.BUILDERS, **slab.BUILDERS}
 ORDER = list(palette.SIZES)
 
@@ -69,7 +71,7 @@ def add_plane(size_px):
     mesh.from_pydata(corners, [], [(0, 1, 2, 3)])
     plane = bpy.data.objects.new("plane", mesh)
     bpy.context.scene.collection.objects.link(plane)
-    return plane, reach
+    return plane
 
 
 def add_camera(scene, size_px, total):
@@ -124,7 +126,7 @@ def albedo_material(name):
 def normal_material():
     g, material = new_graph()
     surface = rock.pit_height(g)
-    surface = Surface(None, surface, 0.0045)
+    surface = Surface(None, surface, PIT_DISTANCE)
     packed = g.node("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
     g.tree.links.new(bumped_normal(g, surface), packed.inputs[0])
     packed.inputs[1].default_value = (0.5, 0.5, 0.5)
@@ -152,12 +154,18 @@ def linear_to_srgb(linear):
     return np.where(clipped <= 0.0031308, clipped * 12.92, 1.055 * np.power(clipped, 1 / 2.4) - 0.055)
 
 
+def lift_to_floor(encoded):
+    """Raise every pixel whose brightest channel is under VALUE_FLOOR by adding grey, so no pixel is darker than 6.3 allows."""
+    value = encoded.max(axis=-1, keepdims=True)
+    return encoded + np.maximum(VALUE_FLOOR - value, 0.0)
+
+
 def grade_to_base(linear, base_hex):
-    """Scale linear channels so the mean of the encoded 8-bit colour, clipping included, lands on the base hex."""
+    """Scale linear channels so the mean of the encoded, floored 8-bit colour, clipping included, lands on the base hex."""
     target = np.array(palette.hex_to_srgb(base_hex))
     gain = np.ones(3)
     for _ in range(GRADE_PASSES):
-        encoded = linear_to_srgb(linear * gain).reshape(-1, 3).mean(axis=0)
+        encoded = lift_to_floor(linear_to_srgb(linear * gain)).reshape(-1, 3).mean(axis=0)
         gain = gain * np.power(target / encoded, GRADE_STEP)
     if gain.min() < GAIN_LIMITS[0] or gain.max() > GAIN_LIMITS[1]:
         raise SystemExit(f"grade gain {gain} outside {GAIN_LIMITS}: retune the family")
@@ -167,7 +175,7 @@ def grade_to_base(linear, base_hex):
 def bake_one(name, workdir, outdir, samples):
     size = palette.SIZES[name]
     scene, total = reset_scene(size, samples)
-    plane, _ = add_plane(size)
+    plane = add_plane(size)
     plane.data.materials.append(normal_material() if name == "pit-normal" else albedo_material(name))
     add_camera(scene, size, total)
     add_sun(scene)
@@ -177,7 +185,7 @@ def bake_one(name, workdir, outdir, samples):
         note = ""
     else:
         graded, gain = grade_to_base(frame, palette.PALETTES[name][0])
-        encoded = linear_to_srgb(graded)
+        encoded = lift_to_floor(linear_to_srgb(graded))
         note = f" gain={np.round(gain, 3).tolist()}"
     pixels = np.floor(encoded * 255.0 + 0.5).astype(np.uint8)
     path = os.path.join(outdir, f"{name}.png")
