@@ -97,7 +97,7 @@ async function probePoints(page: Cdp): Promise<Point[]> {
   const boxes = await Promise.all(HUD_SELECTORS.map((selector) => aroundBox(page, selector)));
   const [width, height] = (await evaluate(page, "[innerWidth, innerHeight]")) as number[];
   const inside = (at: Point): boolean => at.x >= 0 && at.y >= 0 && at.x < width && at.y < height;
-  return [...boxes.flat(), ...(await screenEdges(page))].filter(inside);
+  return boxes.flat().filter(inside);
 }
 
 const TIP_RECT = `(() => {
@@ -125,7 +125,7 @@ async function afterEdgeProblems(
   const again = await tipRect(page, anchor);
   if (!first || !again)
     return [
-      `${label}: the tip near ${JSON.stringify(anchor)} did not come back after the tip furthest right`,
+      `${label}: the tip near ${JSON.stringify(anchor)} did not come back after the tip furthest right ${JSON.stringify(previous)}: first ${JSON.stringify(first)}, again ${JSON.stringify(again)}`,
     ];
   return sameRect(first, again)
     ? []
@@ -139,27 +139,42 @@ interface Probed {
   readonly shown: number;
 }
 
-async function probeSize(page: Cdp, label: string): Promise<Probed> {
-  let shown = 0;
-  let anchor: Point | undefined;
-  let rightmost: Point | undefined;
-  for (const at of await probePoints(page)) {
+interface Sweep {
+  shown: number;
+  anchor?: Point;
+  rightmost?: Point;
+  problem?: string;
+}
+
+async function sweep(page: Cdp, label: string, points: readonly Point[]): Promise<Sweep> {
+  const found: Sweep = { shown: 0 };
+  for (const at of points) {
     const overlaps = await probeBesideHud(page, at);
     if (overlaps === null) continue;
-    shown += 1;
-    anchor ??= at;
-    if (!rightmost || at.x > rightmost.x) rightmost = at;
-    if (overlaps)
-      return {
-        shown,
-        problems: [`${label}: the tip was drawn over a HUD element near ${JSON.stringify(at)}`],
-      };
+    found.shown += 1;
+    found.anchor ??= at;
+    if (!found.rightmost || at.x > found.rightmost.x) found.rightmost = at;
+    if (overlaps) {
+      found.problem = `${label}: the tip was drawn over a HUD element near ${JSON.stringify(at)}`;
+      return found;
+    }
   }
+  return found;
+}
+
+async function probeSize(page: Cdp, label: string): Promise<Probed> {
+  const beside = await sweep(page, label, await probePoints(page));
+  if (beside.problem) return { shown: beside.shown, problems: [beside.problem] };
+  const { anchor, rightmost } = beside;
   const sequence =
     anchor && rightmost && rightmost !== anchor
       ? await afterEdgeProblems(page, label, anchor, rightmost)
       : [];
-  return { shown, problems: sequence };
+  const edges = await sweep(page, label, await screenEdges(page));
+  return {
+    shown: beside.shown + edges.shown,
+    problems: [...sequence, ...(edges.problem ? [edges.problem] : [])],
+  };
 }
 
 async function sizedProblems(page: Cdp, base: Point, map: MapSize): Promise<string[]> {
