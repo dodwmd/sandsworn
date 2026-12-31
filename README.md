@@ -23,11 +23,12 @@ Run `make help` to list targets. Each target calls a script in `scripts/`.
 | `make bench`         | Time sim hot paths for 300 units (no assertions)             |
 | `make coverage`      | Run both tiers with coverage thresholds                      |
 | `make build`         | Typecheck and produce a production build                     |
+| `make bundle`        | Production build only, stamped for smoke                     |
 | `make preview`       | Serve the production build                                   |
 | `make quality`       | Typecheck, lint, format, deps, dead code, dup                |
 | `make clean`         | Remove generated files (see `scripts/clean.sh`)              |
 | `make package`       | Build and zip `dist` as `release/sandsworn-<version>.zip`    |
-| `make smoke`         | Build, then load the game in headless Chromium               |
+| `make smoke`         | Build if stale, then load the game in headless Chromium      |
 | `make overlap`       | List files changed by more than one open pull request        |
 | `make golden-update` | Re-pin world hashes in `tests/golden/hashes.json`            |
 | `make ci`            | Everything CI runs                                           |
@@ -97,7 +98,7 @@ Circular imports are an error everywhere. Orphan modules produce a warning (`.d.
 
 ## Quality gates
 
-`make ci` runs `scripts/ci.sh`: `make quality`, then `make coverage`, then `make build`.
+`make ci` runs `scripts/ci.sh`, the same checks as `.github/workflows/ci.yml`: `make quality` (the one `tsc` run), `make coverage`, `make bundle` (the one `vite build`) and `make smoke`, which serves that bundle. Smoke runs last and alone because headless Chromium loads the machine; it queues for a machine-wide slot (`SANDSWORN_SMOKE_SLOTS`) and needs Chromium on the machine (`CHROMIUM`). In the workflow the build job uploads `dist` and `dist.source-hash`, and the smoke job downloads them and fails, instead of rebuilding, when they are missing or do not match the sources. A local `make smoke` builds when `dist` is missing or stale.
 
 `make quality` (`scripts/quality.sh`) runs, in order:
 
@@ -110,7 +111,7 @@ Circular imports are an error everywhere. Orphan modules produce a warning (`.d.
 
 `make coverage` runs Vitest with v8 coverage over `src/sim`, `src/ai`, `src/data`, `src/shared`, `src/game` and the `.ts` files in `src/ui`. Thresholds: lines 85, functions 85, statements 85, branches 80.
 
-`make build` typechecks and runs the Vite production build.
+`make build` typechecks and runs the Vite production build. `make bundle` runs only the Vite build and writes `dist.source-hash`, the hash of the sources it read (`scripts/source-hash.sh`). `make smoke` needs `TMPDIR` of at most 51 characters (a Chromium limit) and exits with an error otherwise.
 
 ## Performance
 
