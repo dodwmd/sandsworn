@@ -2,6 +2,7 @@
   position: fixed;
   z-index: 20;
   box-sizing: border-box;
+  width: max-content;
   max-width: 16rem;
   padding: 0.25rem 0.625rem;
   color: #f2e6cf;

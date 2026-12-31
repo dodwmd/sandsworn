@@ -7,11 +7,11 @@ import { centreCameraOn, type MapSize } from "./tipProbe.ts";
 
 interface Scope {
   __simWorkers?: EventTarget[];
-  __lastSnapshot?: { tick: number };
+  __glintLast?: { tick: number };
 }
 
 function deliverEmptied(scope: Scope, tile: number): boolean {
-  const last = scope.__lastSnapshot;
+  const last = scope.__glintLast;
   const worker = scope.__simWorkers?.[0];
   if (!last || !worker) return false;
   const snapshot = { ...last, tick: last.tick + 1, events: [], glint: new Int32Array([tile, 0]) };

@@ -6,11 +6,16 @@ import { mountHudRects } from "../../src/game/hudRects";
 class FakeResizeObserver {
   static readonly all: FakeResizeObserver[] = [];
   readonly watched = new Set<Element>();
+  observed = 0;
   constructor(readonly notify: () => void) {
     FakeResizeObserver.all.push(this);
   }
   observe(node: Element): void {
+    this.observed += 1;
     this.watched.add(node);
+  }
+  unobserve(node: Element): void {
+    this.watched.delete(node);
   }
   disconnect(): void {
     this.watched.clear();
@@ -87,6 +92,29 @@ describe("mountHudRects", () => {
     window.dispatchEvent(new Event("resize"));
     hud.boxes();
     expect(reads).toBe(2 * HUD_COVER_SELECTORS.length);
+  });
+
+  it("observes each element once however often the boxes are refreshed", () => {
+    const hud = mountHudRects(hudRoot(), HUD_COVER_SELECTORS);
+    hud.boxes();
+    const [observer] = FakeResizeObserver.all;
+    const once = observer.observed;
+    observer.notify();
+    hud.boxes();
+    observer.notify();
+    hud.boxes();
+    expect(observer.observed).toBe(once);
+  });
+
+  it("stops watching an element that left the page", () => {
+    const root = hudRoot();
+    const hud = mountHudRects(root, HUD_COVER_SELECTORS);
+    hud.boxes();
+    const [observer] = FakeResizeObserver.all;
+    root.querySelector(".ui-speed")?.remove();
+    observer.notify();
+    hud.boxes();
+    expect(observer.watched.size).toBe(HUD_COVER_SELECTORS.length);
   });
 
   it("reads again after an observed element changes size", () => {

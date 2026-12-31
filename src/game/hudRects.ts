@@ -25,6 +25,7 @@ function coverNodes(root: HTMLElement, selectors: readonly string[]): Element[][
 class CachedHudRects implements HudRects {
   private cached: HudBox[] = [];
   private stale = true;
+  private readonly observed = new Set<Element>();
   private readonly lifetime = new AbortController();
   private readonly resizes = new ResizeObserver(() => {
     this.stale = true;
@@ -64,13 +65,22 @@ class CachedHudRects implements HudRects {
   private refresh(): void {
     const groups = coverNodes(this.root, this.selectors);
     const nodes = groups.flat();
-    this.resizes.disconnect();
-    this.resizes.observe(this.root);
-    nodes.forEach((node) => {
-      this.resizes.observe(node);
-    });
+    this.watch(new Set(nodes));
     this.cached = nodes.map(boxOf);
     this.stale = groups.some((group) => group.length === 0);
+  }
+
+  private watch(current: ReadonlySet<Element>): void {
+    for (const node of this.observed) {
+      if (current.has(node)) continue;
+      this.resizes.unobserve(node);
+      this.observed.delete(node);
+    }
+    for (const node of current) {
+      if (this.observed.has(node)) continue;
+      this.resizes.observe(node);
+      this.observed.add(node);
+    }
   }
 }
 

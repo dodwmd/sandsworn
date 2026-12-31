@@ -1,5 +1,6 @@
 import type { Cdp } from "./cdp.ts";
 import { glintPairs } from "./commandWire.ts";
+import { visibleTiles } from "./lastSnapshot.ts";
 import { colourAt, minimapColourAt, near } from "./glintPixels.ts";
 import type { Point } from "./screenScan.ts";
 import {
@@ -29,6 +30,8 @@ const distanceBetween = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.
 
 async function candidates(page: Cdp, map: MapSize, base: Point): Promise<Candidate[]> {
   const known = Object.entries(await glintPairs(page));
+  const visible = await visibleTiles(page);
+  const seen = (tile: number): number => (visible === undefined || visible.has(tile) ? 0 : 1);
   return known
     .flatMap(([tile, amount]) =>
       amount !== undefined && amount > 0 ? [{ tile: Number(tile), amount }] : [],
@@ -38,7 +41,11 @@ async function candidates(page: Cdp, map: MapSize, base: Point): Promise<Candida
       amount,
       cell: { x: tile % map.width, y: Math.floor(tile / map.width) },
     }))
-    .sort((a, b) => distanceBetween(a.cell, base) - distanceBetween(b.cell, base))
+    .sort(
+      (a, b) =>
+        seen(a.tile) - seen(b.tile) ||
+        distanceBetween(a.cell, base) - distanceBetween(b.cell, base),
+    )
     .slice(0, CANDIDATES);
 }
 

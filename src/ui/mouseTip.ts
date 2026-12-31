@@ -28,12 +28,9 @@ export function mountMouseTip(host: HTMLElement): MouseTip {
       setHidden(node, false);
     },
     moveTo(pointer, area, covered) {
-      const at = placeTip(
-        pointer,
-        { width: node.offsetWidth, height: node.offsetHeight },
-        area,
-        covered,
-      );
+      const box = node.getBoundingClientRect();
+      const size = { width: Math.ceil(box.width), height: Math.ceil(box.height) };
+      const at = placeTip(pointer, size, area, covered);
       if (!at) {
         setHidden(node, true);
         return;

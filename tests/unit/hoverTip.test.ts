@@ -47,6 +47,10 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+function sizeTip(tipNode: HTMLElement, width: number, height: number): void {
+  tipNode.getBoundingClientRect = () => ({ width, height }) as DOMRect;
+}
+
 describe("mountHoverTip", () => {
   it("shows nothing until the pointer moves over the canvas", () => {
     const { tip, node } = setup();
@@ -79,8 +83,7 @@ describe("mountHoverTip", () => {
     const panel = { left: 120, top: 0, right: 400, bottom: 400 };
     const hud = { ...noHud, boxes: () => [panel] };
     const { canvas, tip, node } = setup({ hud });
-    Object.defineProperty(node(), "offsetWidth", { value: 100 });
-    Object.defineProperty(node(), "offsetHeight", { value: 40 });
+    sizeTip(node(), 100, 40);
     mouse(canvas, "mousemove", AT);
     tip.step();
     expect(Number.parseFloat(node().style.left) + 100).toBeLessThanOrEqual(panel.left);
@@ -93,8 +96,7 @@ describe("mountHoverTip", () => {
     ];
     const hud = { ...noHud, boxes: () => gutter };
     const { canvas, tip, node } = setup({ hud });
-    Object.defineProperty(node(), "offsetWidth", { value: 100 });
-    Object.defineProperty(node(), "offsetHeight", { value: 40 });
+    sizeTip(node(), 100, 40);
     mouse(canvas, "mousemove", [104, 80]);
     tip.step();
     expect(node().hidden).toBe(true);
@@ -107,8 +109,7 @@ describe("mountHoverTip", () => {
     ];
     const hud = { ...noHud, boxes: () => boxes };
     const { canvas, tip, node } = setup({ hud });
-    Object.defineProperty(node(), "offsetWidth", { value: 100 });
-    Object.defineProperty(node(), "offsetHeight", { value: 40 });
+    sizeTip(node(), 100, 40);
     mouse(canvas, "mousemove", [104, 80]);
     tip.step();
     boxes = [];

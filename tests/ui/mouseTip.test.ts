@@ -13,6 +13,10 @@ function mounted(): { host: HTMLElement; tip: MouseTip; node: HTMLElement } {
   return { host, tip, node };
 }
 
+function measured(node: HTMLElement, width: number, height: number): void {
+  node.getBoundingClientRect = () => ({ width, height }) as DOMRect;
+}
+
 afterEach(() => {
   document.body.replaceChildren();
 });
@@ -36,18 +40,26 @@ describe("mountMouseTip", () => {
 
   it("places the tip by its real width and height, not by one for the other", () => {
     const { tip, node } = mounted();
-    Object.defineProperty(node, "offsetWidth", { value: 200 });
-    Object.defineProperty(node, "offsetHeight", { value: 40 });
+    measured(node, 200, 40);
     tip.show(["Glint: 12"]);
     tip.moveTo({ x: 790, y: 590 }, AREA, []);
     expect(node.style.left).toBe(`${String(790 - 16 - 200)}px`);
     expect(node.style.top).toBe(`${String(590 - 16 - 40)}px`);
   });
 
+  it("places by the size rounded up, so a fractional tip cannot end past the edge", () => {
+    const { tip, node } = mounted();
+    measured(node, 50.09, 26.25);
+    tip.show(["Sand"]);
+    tip.moveTo({ x: 700, y: 599 }, AREA, [{ left: 0, top: 0, right: 800, bottom: 500 }]);
+    expect(node.style.top).toBe(`${String(599 - 16 - 27)}px`);
+    tip.moveTo({ x: 790, y: 300 }, AREA, []);
+    expect(node.style.left).toBe(`${String(790 - 16 - 51)}px`);
+  });
+
   it("hides when every placement would cover a HUD box", () => {
     const { tip, node } = mounted();
-    Object.defineProperty(node, "offsetWidth", { value: 100 });
-    Object.defineProperty(node, "offsetHeight", { value: 30 });
+    measured(node, 100, 30);
     tip.show(["Glint: 12"]);
     tip.moveTo({ x: 100, y: 80 }, AREA, [AREA]);
     expect(node.hidden).toBe(true);

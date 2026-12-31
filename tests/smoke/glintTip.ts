@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Cdp } from "./cdp.ts";
 import { recordWire } from "./commandWire.ts";
 import { depletionProblems } from "./glintMining.ts";
+import { recordLastSnapshot } from "./lastSnapshot.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
 import { click, scan, type Point } from "./screenScan.ts";
 import {
@@ -99,6 +100,40 @@ async function probePoints(page: Cdp): Promise<Point[]> {
   return [...boxes.flat(), ...(await screenEdges(page))].filter(inside);
 }
 
+const TIP_RECT = `(() => {
+  const tip = document.querySelector('#ui [role="tooltip"]');
+  if (!tip || tip.hidden) return null;
+  const r = tip.getBoundingClientRect();
+  return [r.left, r.top, r.width, r.height];
+})()`;
+
+const sameRect = (a: number[], b: number[]): boolean => a.every((v, i) => Math.abs(v - b[i]) < 0.5);
+
+async function tipRect(page: Cdp, at: Point): Promise<number[] | null> {
+  await hover(page, at, QUICK_HOVER_MS);
+  return (await evaluate(page, TIP_RECT)) as number[] | null;
+}
+
+async function afterEdgeProblems(
+  page: Cdp,
+  label: string,
+  anchor: Point,
+  previous: Point,
+): Promise<string[]> {
+  const first = await tipRect(page, anchor);
+  await tipRect(page, previous);
+  const again = await tipRect(page, anchor);
+  if (!first || !again)
+    return [
+      `${label}: the tip near ${JSON.stringify(anchor)} did not come back after the tip furthest right`,
+    ];
+  return sameRect(first, again)
+    ? []
+    : [
+        `${label}: the tip near ${JSON.stringify(anchor)} moved from ${JSON.stringify(first)} to ${JSON.stringify(again)} after the tip furthest right`,
+      ];
+}
+
 interface Probed {
   readonly problems: string[];
   readonly shown: number;
@@ -106,17 +141,25 @@ interface Probed {
 
 async function probeSize(page: Cdp, label: string): Promise<Probed> {
   let shown = 0;
+  let anchor: Point | undefined;
+  let rightmost: Point | undefined;
   for (const at of await probePoints(page)) {
     const overlaps = await probeBesideHud(page, at);
     if (overlaps === null) continue;
     shown += 1;
+    anchor ??= at;
+    if (!rightmost || at.x > rightmost.x) rightmost = at;
     if (overlaps)
       return {
         shown,
         problems: [`${label}: the tip was drawn over a HUD element near ${JSON.stringify(at)}`],
       };
   }
-  return { shown, problems: [] };
+  const sequence =
+    anchor && rightmost && rightmost !== anchor
+      ? await afterEdgeProblems(page, label, anchor, rightmost)
+      : [];
+  return { shown, problems: sequence };
 }
 
 async function sizedProblems(page: Cdp, base: Point, map: MapSize): Promise<string[]> {
@@ -153,6 +196,8 @@ export async function glintTipProblems(page: Cdp): Promise<string[]> {
     playerStart: Point;
   };
   await recordWire(page);
+  if (!(await recordLastSnapshot(page)))
+    return ["no snapshot reached the page to base the glint step on"];
   await sendControl(page, { type: "control", action: "pause" });
   try {
     return [
