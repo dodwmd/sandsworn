@@ -3,7 +3,7 @@ import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 import type { Camera } from "@babylonjs/core/Cameras/camera";
 import type { Scene } from "@babylonjs/core/scene";
 import type { CameraBounds } from "./cameraMath";
-import { rayGroundCell, type Cell } from "./picking";
+import { rayGroundCell, type Cell, type Vec3 } from "./picking";
 
 export interface CssPixelPosition {
   sx: number;
@@ -18,6 +18,16 @@ interface GroundPosition {
 export type GroundProjector = (point: GroundPosition) => CssPixelPosition | null;
 
 const NEVER_VISIBLE: GroundProjector = () => null;
+
+export interface ScreenRay {
+  readonly origin: Vec3;
+  readonly direction: Vec3;
+}
+
+export function rayAtScreen(scene: Scene, screen: CssPixelPosition): ScreenRay {
+  const ray = scene.createPickingRay(screen.sx, screen.sy, null, scene.activeCamera);
+  return { origin: ray.origin, direction: ray.direction };
+}
 
 export function cellAtScreen(
   scene: Scene,

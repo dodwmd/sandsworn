@@ -158,7 +158,10 @@ function scaleToFootprint(box: Box, footprint: Footprint): Box {
   return [x0 * width, y0, z0 * depth, x1 * width, y1, z1 * depth];
 }
 
-function boxesFor(kind: MeshKind, footprint: Footprint): readonly Box[] {
+export function partBoxes(
+  kind: MeshKind,
+  footprint: Footprint = DEFAULT_FOOTPRINT,
+): readonly Box[] {
   if (!isStructure(kind)) return UNIT_BOXES[kind];
   return STRUCTURE_BOXES[kind].map((box) => scaleToFootprint(box, footprint));
 }
@@ -203,7 +206,7 @@ function appendBox(box: Box, out: MeshBuffers): void {
 
 export function meshSpec(kind: MeshKind, footprint: Footprint = DEFAULT_FOOTPRINT): MeshSpec {
   const out: MeshBuffers = { positions: [], normals: [], indices: [] };
-  for (const box of boxesFor(kind, footprint)) appendBox(box, out);
+  for (const box of partBoxes(kind, footprint)) appendBox(box, out);
   return {
     positions: Float32Array.from(out.positions),
     indices: Uint16Array.from(out.indices),

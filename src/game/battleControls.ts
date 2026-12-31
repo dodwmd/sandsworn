@@ -5,9 +5,7 @@ import type { GameScene } from "../render/scene";
 import { createGhostLayer } from "../render/ghostLayer";
 import { createSceneCursor } from "../render/sceneCursor";
 import { bindBattleInput, type BattleInput, type BattleInputPorts } from "../ui/battleInput";
-import type { PixelPoint } from "../ui/canvasPointer";
 import type { SelectionAids } from "../ui/selectionAids";
-import type { ClickTarget } from "../ui/commands";
 import { CONTROL_GUIDE } from "../ui/controlGuide";
 import type { Dispose } from "../ui/dom";
 import { mountHelpOverlay } from "../ui/helpOverlay";
@@ -16,13 +14,9 @@ import type { PlacementMode } from "../ui/placement";
 import { createPlacementLabel } from "../ui/placementLabel";
 import type { SelectionStore } from "../ui/selectionStore";
 import {
-  groundTargetAt,
   groupCentre,
-  ownStructureIdAt,
   sameTypeOnScreen,
   selectedUnitById,
-  structureTargetAt,
-  targetNear,
   unitScreenPoints,
   type PickingView,
   type ScreenBounds,
@@ -33,13 +27,17 @@ import { bindIdleHarvesterKey } from "./idleHarvesterKey";
 import { createViewReporter } from "./minimapViewReporter";
 import type { FrameView } from "./interp";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
+import type { GlintLedger } from "./glintLedger";
 import type { LevelTerrain } from "./levelTerrain";
-import { HUD_COVER_SELECTORS } from "./hudCover";
+import { HUD_COVER_SELECTORS, TIP_COVER_SELECTORS } from "./hudCover";
+import { mountHudRects, type HudBox, type HudRects } from "./hudRects";
 import { createLastBuilt, type LastBuilt } from "./lastBuilt";
 import { defOfEntity } from "./structureSelection";
 import { rallyCommand } from "./rallyControl";
 import { bindSellKeys } from "./sellControl";
 import { mountSelectionFeedback, type SelectionFeedback } from "./selectionFeedback";
+import { clickTargetAt, hoverTargetAt, pickedEntityAt, type PixelTargeting } from "./pixelTargets";
+import { mountTip, type TipHooks } from "./tipMount";
 import { createPlacementControl, type PlacementControl } from "./placementControl";
 import type { DefLookup } from "../sim/defs";
 import type { GameCommand, SnapshotMessage } from "./protocol";
@@ -63,6 +61,7 @@ export interface ControlsHooks {
   readonly slabCost: number;
   readonly selection: SelectionStore;
   readonly isRefinery: (def: number) => boolean;
+  readonly tip: TipHooks;
   readonly producesUnits: (def: number) => boolean;
 }
 
@@ -71,6 +70,7 @@ export interface ControlsDeps extends ControlsHooks {
   readonly canvas: HTMLCanvasElement;
   readonly game: GameScene;
   readonly level: LevelTerrain;
+  readonly glint: GlintLedger;
   readonly shapeOf: ShapeResolver;
   readonly snapshots: SnapshotSource;
   latest(): SnapshotMessage | undefined;
@@ -89,36 +89,17 @@ function viewOf(deps: ControlsDeps): PickingView | undefined {
   return { snapshot, project: createProjector(game.scene, engine), shapeOf, unitDefOf, isRefinery };
 }
 
-function targetAt(deps: ControlsDeps, pixel: PixelPoint): ClickTarget | null {
-  const view = viewOf(deps);
-  const unit = view && targetNear(view, pixel);
-  if (unit) return unit;
-  const cell = cellAtScreen(deps.game.scene, pixel, deps.level);
-  if (!cell) return null;
-  return (view && structureTargetAt(view, cell)) ?? groundTargetAt(deps.level, cell);
+function targeting(deps: ControlsDeps): PixelTargeting {
+  return { scene: deps.game.scene, level: deps.level, view: () => viewOf(deps) };
 }
 
-function ownStructureAt(deps: ControlsDeps, pixel: PixelPoint): number | undefined {
-  const view = viewOf(deps);
-  const ray = deps.game.scene.createPickingRay(
-    pixel.sx,
-    pixel.sy,
-    null,
-    deps.game.scene.activeCamera,
-  );
-  return view && ownStructureIdAt(view, ray, LOCAL_PLAYER);
-}
-
-function structurePorts(deps: ControlsDeps): Pick<BattleInputPorts, "ownStructureAt" | "setRally"> {
-  return {
-    ownStructureAt: (pixel) => ownStructureAt(deps, pixel),
-    setRally: (structureId, cell) => {
-      const snapshot = deps.latest();
-      const def = snapshot && defOfEntity(snapshot, structureId);
-      if (def !== undefined && deps.producesUnits(def)) {
-        deps.commands.submit([rallyCommand(structureId, cell)]);
-      }
-    },
+function setRallyPort(deps: ControlsDeps): NonNullable<BattleInputPorts["setRally"]> {
+  return (structureId, cell) => {
+    const snapshot = deps.latest();
+    const def = snapshot && defOfEntity(snapshot, structureId);
+    if (def !== undefined && deps.producesUnits(def)) {
+      deps.commands.submit([rallyCommand(structureId, cell)]);
+    }
   };
 }
 
@@ -175,21 +156,18 @@ function mountIdleHarvesterKey(deps: ControlsDeps): Dispose {
   });
 }
 
-function visibleArea(deps: ControlsDeps): Viewport {
+function visibleArea(deps: ControlsDeps, hud: HudRects): Viewport {
   const canvas = deps.canvas.getBoundingClientRect();
-  const covering = HUD_COVER_SELECTORS.flatMap((selector) => [
-    ...deps.root.querySelectorAll(selector),
-  ]);
   return {
     left: 0,
     top: 0,
     right: canvas.width,
     bottom: canvas.height,
-    covered: covering.map((element) => boundsOf(element.getBoundingClientRect(), canvas)),
+    covered: hud.boxes().map((box) => boundsOf(box, canvas)),
   };
 }
 
-function boundsOf(box: DOMRect, origin: DOMRect): ScreenBounds {
+function boundsOf(box: HudBox, origin: DOMRect): ScreenBounds {
   return {
     left: box.left - origin.left,
     top: box.top - origin.top,
@@ -198,11 +176,15 @@ function boundsOf(box: DOMRect, origin: DOMRect): ScreenBounds {
   };
 }
 
-export function selectionAids(deps: ControlsDeps, lastBuilt: LastBuilt): SelectionAids {
+export function selectionAids(
+  deps: ControlsDeps,
+  lastBuilt: LastBuilt,
+  hud: HudRects,
+): SelectionAids {
   return {
     sameType(id) {
       const view = viewOf(deps);
-      return view ? sameTypeOnScreen(view, id, visibleArea(deps), LOCAL_PLAYER) : [];
+      return view ? sameTypeOnScreen(view, id, visibleArea(deps, hud), LOCAL_PLAYER) : [];
     },
     lastBuilt: () => lastBuilt.latest(),
     focus(ids) {
@@ -217,10 +199,11 @@ interface InputParts {
   readonly placement: { readonly control: PlacementControl };
   readonly lastBuilt: LastBuilt;
   readonly feedback: SelectionFeedback;
+  readonly hud: HudRects;
 }
 
 function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
-  const { placement, lastBuilt, feedback } = parts;
+  const { placement, lastBuilt, feedback, hud } = parts;
   return bindBattleInput({
     player: LOCAL_PLAYER,
     canvas: deps.canvas,
@@ -233,19 +216,20 @@ function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
       const view = viewOf(deps);
       return view && selectedUnitById(view, id);
     },
-    targetAt: (pixel) => targetAt(deps, pixel),
+    targetAt: (pixel) => clickTargetAt(targeting(deps), pixel),
+    entityAt: (pixel) => pickedEntityAt(targeting(deps), pixel),
+    setRally: setRallyPort(deps),
     submit: (commands) => {
       deps.commands.submit(commands);
     },
     placement: placement.control,
     overlayOpen: () => helpIsOpen(deps.root),
     cursor: createSceneCursor(deps.game.scene, deps.canvas),
-    aids: selectionAids(deps, lastBuilt),
+    aids: selectionAids(deps, lastBuilt, hud),
     selection: deps.selection,
     onOrder: (command) => {
       feedback.ordered(command);
     },
-    ...structurePorts(deps),
   });
 }
 
@@ -272,11 +256,20 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const placement = mountPlacement(deps);
   const lastBuilt = createLastBuilt();
   const feedback = mountSelectionFeedback({ ...deps, scene: deps.game.scene });
-  const input = bindInput(deps, { placement, lastBuilt, feedback });
+  const hud = mountHudRects(deps.root, HUD_COVER_SELECTORS);
+  const tipHud = mountHudRects(deps.root, TIP_COVER_SELECTORS);
+  const input = bindInput(deps, { placement, lastBuilt, feedback, hud });
   const stopSell = mountSellKeys(deps);
   const stopIdleKey = mountIdleHarvesterKey(deps);
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   const stopWatch = watchOwnUnits(deps, lastBuilt, input);
+  const tip = mountTip({
+    ...deps.tip,
+    ...deps,
+    hud: tipHud,
+    targetAt: (pixel) => hoverTargetAt(targeting(deps), pixel),
+    overlayOpen: () => helpIsOpen(deps.root),
+  });
   return {
     step(deltaSeconds) {
       const snapshot = deps.latest();
@@ -284,9 +277,13 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       reportView();
       placement.control.step();
       feedback.step(deltaSeconds);
+      tip.step();
     },
     dispose() {
       stopWatch();
+      tip.dispose();
+      hud.dispose();
+      tipHud.dispose();
       stopHelp();
       stopSell();
       stopIdleKey();

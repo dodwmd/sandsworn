@@ -17,11 +17,12 @@ export interface Row {
   readonly kind?: number;
   readonly def?: number;
   readonly order?: number;
+  readonly hp?: number;
   readonly state?: number;
+  readonly cargo?: number;
 }
 
 export function snapshotOfRows(tick: number, rows: readonly Row[]): SnapshotMessage {
-  const count = rows.length;
   return {
     type: "snapshot",
     tick,
@@ -29,16 +30,17 @@ export function snapshotOfRows(tick: number, rows: readonly Row[]): SnapshotMess
       id: Uint32Array.from(rows, (r) => r.id),
       x: Float32Array.from(rows, (r) => r.x),
       y: Float32Array.from(rows, (r) => r.y),
-      hp: new Int32Array(count).fill(1),
+      hp: Int32Array.from(rows, (r) => r.hp ?? 1),
       owner: Uint8Array.from(rows, (r) => r.owner ?? 0),
       def: Uint16Array.from(rows, (r) => r.def ?? 0),
       kind: Uint8Array.from(rows, (r) => r.kind ?? 1),
       order: Uint8Array.from(rows, (r) => r.order ?? 0),
       state: Uint8Array.from(rows, (r) => r.state ?? 0),
-      cargo: new Int32Array(count),
+      cargo: Int32Array.from(rows, (r) => r.cargo ?? 0),
     },
     events: [],
     vis: new Uint8Array(0),
+    glint: new Int32Array(0),
     hud: EMPTY_HUD,
   };
 }
