@@ -2,7 +2,7 @@
 
 Builds the game mesh from lifter_geo.py, unwraps one atlas, splits it into named parts with their
 pivots, and wires one material from the baked maps in lifter_maps/ (base colour, tangent normal,
-ORM). Vertex colour: R = TEAM mask, G = wear, B = 0. Heavy-vehicle class, +Y forward, base at z 0.
+ORM). Vertex colour: R = TEAM mask, G = wear, B = 0. Flier class, +Y forward, leg pad soles at z 0.
 
 Parameters (globals before exec, or environment):
   WEAR  SANDSWORN_WEAR  100 / 60 / 25 / 0 (0 = wreck)
@@ -27,6 +27,7 @@ SEAT = str(globals().get("SEAT", os.environ.get("SANDSWORN_SEAT", "player")))
 PREFIX = "lifter"
 MAPS = os.path.join(HERE, "lifter_maps")
 TEX = 512
+WEAR_G_OFFSET, WEAR_G_SPAN, WEAR_G_NOISE, WEAR_G_HEIGHT, TEAM_G_DROP = 0.14, 0.35, 0.16, 0.06, 0.08
 
 
 def purge(prefix=PREFIX):
@@ -63,8 +64,8 @@ def paint_vertex_colour(mesh, wear):
         for li in poly.loop_indices:
             co = mesh.vertices[mesh.loops[li].vertex_index].co
             noise = geo.hsh(round(co.x, 2), round(co.y, 2), round(co.z, 2))
-            base = (1.0 - wear / 100.0) * 0.55 + 0.30 + 0.25 * noise - 0.12 * co.z
-            g = max(0.0, min(1.0, base - (0.10 if r else 0.0)))
+            base = WEAR_G_OFFSET + (1.0 - wear / 100.0) * WEAR_G_SPAN + WEAR_G_NOISE * noise - WEAR_G_HEIGHT * co.z
+            g = max(0.0, min(1.0, base - (TEAM_G_DROP if r else 0.0)))
             data.append((r, g, 0.0, 1.0))
     flat = [c for rgba in data for c in rgba]
     attr.data.foreach_set("color", flat)

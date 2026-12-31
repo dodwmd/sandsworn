@@ -12,4 +12,8 @@ assets/renders/**/*
 !assets/renders/meridian/harvester/wear_sheet.png
 !assets/renders/meridian/harvester/rts.png
 !assets/renders/meridian/harvester/glint_stages.png
-!assets/renders/meridian/lifter/*.png
+!assets/renders/meridian/lifter/hero_3q.png
+!assets/renders/meridian/lifter/contact_sheet.png
+!assets/renders/meridian/lifter/wear_sheet.png
+!assets/renders/meridian/lifter/rts.png
+!assets/renders/meridian/lifter/pose_sheet.png

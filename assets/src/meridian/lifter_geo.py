@@ -1,8 +1,10 @@
 """Meridian Lifter geometry, shared by the low-poly game mesh and the high-poly bake source.
 
-`build(hp, wear)` returns (parts, anchors). World space, +Y forward, z up, tiles; the landed pose (legs down,
-cradle hooks open) with the pad soles at z 0. Reuses the Part kit of harvester_geo; every finished part is
-rebuilt in canonical element order by Part.finish. Face layers: region (palette id), team (TEAM mask), part (index).
+`build(hp, wear)` returns (parts, anchors). World space, +Y forward, z up, tiles; the landed pose (legs down, cradle
+hooks open) with the pad soles at z 0. Reuses the Part kit of harvester_geo; every finished part is rebuilt in
+canonical element order by Part.finish. Face layers: region (palette id), team (TEAM mask), part (index).
+Every anchor is stored on the part it sits on (`part.anchors`) and moves with it through `move`. Damage comes from
+lifter_states.STATE, which only ever adds to the previous wear state.
 
 Layout: a long keel spine with a sloped prow and a stern glacis, overlapped dorsal shells (beetle elytra) and a
 raised bridge, four square cast lift housings on the corners with a notch between each fore and aft pair, one
@@ -15,6 +17,7 @@ import bmesh
 from mathutils import Matrix, Vector
 
 from harvester_geo import GLASS, IRON, LIME, OXIDE, SCORCH, SLAB, SLAG, STEEL, TEAM, Part, V, box_pts, hsh, lerp, rect_pts
+from lifter_states import STATE
 
 DUCT_X, DUCT_Y = 0.60, 0.41
 HB, HT = 0.31, 0.27
@@ -77,8 +80,10 @@ def round_ring(P, cx, cy, r, z):
     return [P.bm.verts.new((cx + r * math.cos(a), cy + r * math.sin(a), z)) for a in ANG]
 
 
-def duct_shell(P, cx, cy):
-    """The cast housing: square body, flat top, raised collar, sloped TEAM lip into a round bore, underside."""
+def duct_shell(P, cx, cy, torn=False):
+    """The cast housing: square body, flat top, raised collar, sloped TEAM lip into a round bore, underside.
+
+    A torn lip has half of its TEAM ring burnt to scorch."""
     shoulder, top = square_ring(P, cx, cy, HT - SHOULDER, Z_TOP), square_ring(P, cx, cy, HT, Z_TOP - SHOULDER)
     bot = square_ring(P, cx, cy, HB, Z_BOT)
     cb, ct = round_ring(P, cx, cy, RC0, Z_TOP), round_ring(P, cx, cy, RC1, Z_COL)
@@ -91,7 +96,8 @@ def duct_shell(P, cx, cy):
         quad(P, [shoulder[k], shoulder[k2], cb[k2], cb[k]], SLAB, up)
         quad(P, [shoulder[k], shoulder[k2], top[k2], top[k]], SLAG, V(out.x, out.y, 1.0))
         quad(P, [cb[k], cb[k2], ct[k2], ct[k]], IRON, V(out.x, out.y, 0.3))
-        quad(P, [ct[k], ct[k2], lip[k2], lip[k]], TEAM, V(-out.x * 0.5, -out.y * 0.5, 1.0), team=True)
+        burnt = torn and k < 6
+        quad(P, [ct[k], ct[k2], lip[k2], lip[k]], SCORCH if burnt else TEAM, V(-out.x * 0.5, -out.y * 0.5, 1.0), team=not burnt)
         quad(P, [lip[k], lip[k2], floor[k2], floor[k]], IRON, V(-out.x, -out.y, 0))
         quad(P, [bot[k], bot[k2], floor[k2], floor[k]], IRON, V(0, 0, -1))
         quad(P, [top[k], top[k2], bot[k2], bot[k]], IRON, V(out.x, out.y, 0.05))
@@ -106,15 +112,24 @@ def duct_details(P, cx, cy):
         P.bolt(V(cx + sx * 0.215, cy + sy * 0.215, Z_TOP), V(0, 0, 1), 0.0085, 0.006)
 
 
-def duct(hp, tag, wear):
+def duct_anchors(tag, cx, cy, st):
+    found = {}
+    if not st.get("no_downwash"):
+        found[f"anchor_downwash_{tag}"] = V(cx, cy, Z_BOT)
+    if st.get("smoke") and tag == "FL":
+        found["smoke_housing"] = V(cx, cy, Z_LIP)
+    return found
+
+
+def duct(hp, tag, st):
     sx, sy = TAGS[tag]
     cx, cy = sx * DUCT_X, sy * DUCT_Y
     P = Part(f"duct_{tag}", hp, (cx, cy, 0.30))
-    duct_shell(P, cx, cy)
+    duct_shell(P, cx, cy, tag in st.get("lip_torn", ()))
     if hp:
         duct_details(P, cx, cy)
-    for dx, dy in ((0.19, 0.016),):
-        P.hexa(box_pts(cx - dx, cx + dx, cy - dy, cy + dy, 0.30, 0.322), IRON, ch=0.0, flat_bottom=False)
+    P.hexa(box_pts(cx - 0.19, cx + 0.19, cy - 0.016, cy + 0.016, 0.30, 0.322), IRON, ch=0.0, flat_bottom=False)
+    P.anchors = duct_anchors(tag, cx, cy, st)
     return P
 
 
@@ -129,7 +144,7 @@ def end_pt(tag, u, z):
     return V(sx * DUCT_X + u * 0.2, sy * DUCT_Y + sy * half_at(z), z)
 
 
-def cladding(hp, tag, wear):
+def cladding(hp, tag):
     sx, sy = TAGS[tag]
     P = Part(f"clad_{tag}", hp, (sx * 0.89, sy * DUCT_Y, 0.30))
     z0, z1 = 0.19, 0.385
@@ -142,7 +157,7 @@ def cladding(hp, tag, wear):
     return P
 
 
-def vent(hp, tag, wear):
+def vent(hp, tag):
     sx, sy = TAGS[tag]
     P = Part(f"vent_{tag}", hp, (sx * DUCT_X, sy * (DUCT_Y + HB), 0.28))
     z0, z1 = 0.21, 0.37
@@ -167,12 +182,13 @@ def pitched(cx, cy, angle, bend):
     return m
 
 
-def rotor(hp, tag, wear, phase=0.0, missing=(), bent=None):
+def rotor(hp, tag, st):
     sx, sy = TAGS[tag]
     cx, cy = sx * DUCT_X, sy * DUCT_Y
+    phase = hsh(ord(tag[0]), ord(tag[1])) * math.pi * 2 / 3
+    missing, bent = st.get("missing", {}).get(tag, ()), st.get("bent", {}).get(tag, {})
     P = Part(f"rotor_{tag}", hp, (cx, cy, ROTOR_Z))
     open_cyl(P, V(cx, cy, ROTOR_Z - 0.004), V(cx, cy, ROTOR_Z + 0.028), 0.062, 0.05, 16 if hp else 8, STEEL if hp else IRON)
-    bent = bent or {}
     for i in range(3):
         if i in missing:
             continue
@@ -185,7 +201,7 @@ def rotor(hp, tag, wear, phase=0.0, missing=(), bent=None):
     return P
 
 
-def hull(hp, wear):
+def hull(hp):
     P = Part("hull", hp, (0.0, 0.0, 0.26))
     body = rect_pts((-SPINE_HALF, SPINE_HALF, -0.50, 0.46), 0.20, (-0.33, 0.33, -0.50, 0.46), 0.36)
     P.hexa(body, IRON, roles={"F": SLAG, "K": SLAG, "B": IRON, "L": IRON, "R": IRON}, ch=0.0, panel=0.22, bolts=0.07, drop_bottom=False)
@@ -199,7 +215,7 @@ def prow_y(z):
     return PROW_Y0 - 0.75 * (z - 0.20)
 
 
-def prow(hp, wear):
+def prow(hp):
     P = Part("prow", hp, (0.0, 0.58, 0.28))
     pts = rect_pts((-SPINE_HALF, SPINE_HALF, 0.46, PROW_Y0), 0.20, (-0.30, 0.30, 0.46, prow_y(0.36)), 0.36)
     P.hexa(pts, SLAG, roles={"B": IRON, "L": IRON, "R": IRON, "T": IRON}, ch=0.014, panel=0.2, bolts=0.06, drop_bottom=False)
@@ -220,10 +236,11 @@ def stern_pt(u, v):
     return V(lerp(-0.17, 0.17, u), stern_y(z), z)
 
 
-def stern(hp, wear):
+def stern(hp, st):
     P = Part("stern", hp, (0.0, -0.60, 0.28))
     pts = rect_pts((-SPINE_HALF, SPINE_HALF, STERN_Y1, -0.50), 0.20, (-0.30, 0.30, stern_y(0.36), -0.50), 0.36)
     P.hexa(pts, IRON, roles={"K": SLAG, "B": IRON, "L": IRON, "R": IRON, "T": IRON}, ch=0.014, panel=0.2, bolts=0.06, drop_bottom=False)
+    P.anchors = {"smoke_stern": V(0.0, (stern_y(0.36) - 0.50) / 2, 0.36)} if st.get("smoke") else {}
     return P
 
 
@@ -236,8 +253,8 @@ def team_panel(P, us, vs):
             P.recess([cells[(i, j)] for (i, j) in cells if (i, j) != (1, 1)], 0.0, 0.0)
 
 
-def stern_plate(hp, wear):
-    P = Part("stern_plate", hp, (0.0, -0.62, 0.30))
+def stern_plate(hp):
+    P = Part("stern_plate", hp, (0.0, -0.70, 0.26))
     q = [stern_pt(0, 0.20), stern_pt(1, 0.20), stern_pt(1, 0.86), stern_pt(0, 0.86)]
     P.plate(q, 0.026, SLAG, V(0, -1, 0.7), ch=0.0, roles={"T": (TEAM, True), "B": IRON}, panel=0.0)
     if hp:
@@ -245,14 +262,14 @@ def stern_plate(hp, wear):
     return P
 
 
-def elytron_aft(hp, wear):
+def elytron_aft(hp):
     P = Part("elytron_aft", hp, (0.0, -0.30, 0.38))
     pts = rect_pts((-0.31, 0.31, -0.52, -0.06), 0.355, (-0.22, 0.22, -0.48, -0.12), 0.418)
     P.hexa(pts, SLAG, roles={"T": SLAB, "B": IRON, "F": IRON}, ch=0.0, panel=0.2, bolts=0.06)
     return P
 
 
-def deck_plate(hp, wear):
+def deck_plate(hp):
     P = Part("deck_plate", hp, (0.0, -0.30, 0.418))
     P.hexa(box_pts(-0.15, 0.15, -0.46, -0.16, 0.418, 0.43), SLAG, roles={"T": (TEAM, True)}, ch=0.0, flat_bottom=False)
     if hp:
@@ -264,10 +281,11 @@ def mid_front_y(z):
     return 0.14 - 0.02 * (z - 0.355) / 0.035
 
 
-def elytron_mid(hp, wear):
+def elytron_mid(hp, st):
     P = Part("elytron_mid", hp, (0.0, 0.0, 0.37))
     pts = rect_pts((-0.30, 0.30, -0.12, 0.14), 0.355, (-0.22, 0.22, -0.10, 0.12), 0.39)
     P.hexa(pts, SLAG, roles={"T": SLAB, "B": IRON}, ch=0.0, panel=0.2, bolts=0.06)
+    P.anchors = {"smoke_spine": V(0.0, 0.01, 0.39)} if st.get("smoke") else {}
     if hp:
         for k in range(4):
             x = -0.15 + k * 0.1
@@ -277,7 +295,7 @@ def elytron_mid(hp, wear):
     return P
 
 
-def bridge(hp, wear):
+def bridge(hp):
     P = Part("bridge", hp, (0.0, 0.30, 0.40))
     pts = rect_pts((-0.24, 0.24, 0.16, 0.46), 0.355, (-0.19, 0.19, 0.22, 0.40), 0.50)
     faces = P.hexa(pts, SLAG, roles={"T": IRON, "B": IRON}, ch=0.0, panel=0.0, bolts=0.0)
@@ -289,7 +307,7 @@ def bridge(hp, wear):
     return P
 
 
-def frame_ribs(hp, wear, partial=False):
+def frame_ribs(hp, partial=False):
     P = Part("frame_ribs", hp, (0.0, -0.30, 0.38))
     ys = (-0.42, -0.30, -0.18) if partial else (-0.46, -0.36, -0.26, -0.16, -0.06)
     for y in ys:
@@ -299,22 +317,28 @@ def frame_ribs(hp, wear, partial=False):
     return P
 
 
-def stack(hp, wear, tilt=0.0):
-    P = Part("stack", hp, (0.0, -0.40, 0.40))
-    segs = 12 if hp else 6
-    for s in (-1, 1):
-        top = 0.48 if wear > 25 else (0.46 if s < 0 else 0.0)
-        if top == 0.0:
-            continue
-        n0 = len(P.bm.verts)
-        open_cyl(P, V(s * 0.23, -0.40, 0.40), V(s * 0.23, -0.40, top - 0.012), 0.032, segs=segs, region=IRON)
-        open_cyl(P, V(s * 0.23, -0.40, top - 0.012), V(s * 0.23, -0.40, top), 0.04, 0.038, segs, OXIDE)
-        if tilt and s > 0:
-            bmesh.ops.rotate(P.bm, cent=V(s * 0.23, -0.40, 0.40), matrix=Matrix.Rotation(math.radians(tilt), 3, "Y"), verts=P.bm.verts[n0:])
+def pipe(P, s, top, tilt, segs):
+    base = V(s * 0.23, -0.40, 0.40)
+    n0 = len(P.bm.verts)
+    open_cyl(P, base, V(base.x, base.y, top - 0.012), 0.032, segs=segs, region=IRON)
+    open_cyl(P, V(base.x, base.y, top - 0.012), V(base.x, base.y, top), 0.04, 0.038, segs, OXIDE)
+    lean = rot_about((0, 1, 0), tilt * s, base)
+    bmesh.ops.transform(P.bm, matrix=lean, verts=P.bm.verts[n0:])
+    return lean @ V(base.x, base.y, top)
+
+
+def stack(hp, st):
+    standing = [(n, s) for n, s in (("L", -1), ("R", 1)) if n not in st.get("pipe_gone", ())]
+    centre_x = sum(s * 0.23 for _, s in standing) / len(standing)
+    P = Part("stack", hp, (centre_x, -0.40, 0.40))
+    P.anchors = {}
+    for name, s in standing:
+        top = 0.46 if name in st.get("pipe_short", ()) else 0.48
+        P.anchors[f"anchor_exhaust_{name}"] = pipe(P, s, top, st.get("pipe_tilt", {}).get(name, 0.0), 12 if hp else 6)
     return P
 
 
-def hook(hp, tag, wear):
+def hook(hp, tag):
     sx, sy = TAGS[tag]
     y = sy * DUCT_Y
     P = Part(f"hook_{tag}", hp, (sx * HOOK_X, y, Z_BOT))
@@ -325,14 +349,14 @@ def hook(hp, tag, wear):
     return P
 
 
-def cradle(hp, side, wear):
+def cradle(hp, side):
     P = Part("cradle_L" if side < 0 else "cradle_R", hp, (side * HOOK_X, 0.0, Z_BOT))
     x = sorted((side * (HOOK_X - 0.025), side * (HOOK_X + 0.025)))
     P.hexa(box_pts(x[0], x[1], -DUCT_Y - 0.08, DUCT_Y + 0.08, 0.115, Z_BOT), IRON, ch=0.0, bolts=0.05)
     return P
 
 
-def leg(hp, tag, wear):
+def leg(hp, tag):
     sx, sy = TAGS[tag]
     hx, hy = sx * LEG_X, sy * LEG_Y
     P = Part(f"leg_{tag}", hp, (hx, hy, Z_BOT))
@@ -343,33 +367,51 @@ def leg(hp, tag, wear):
     return P
 
 
-def debris(hp, wear):
+def debris(hp):
     P = Part("debris", hp, (0.0, 0.0, 0.0))
     P.hexa([V(0.46, -0.09, 0.0), V(0.78, -0.12, 0.0), V(0.80, 0.10, 0.0), V(0.44, 0.08, 0.0),
             V(0.46, -0.09, 0.035), V(0.78, -0.12, 0.05), V(0.80, 0.10, 0.03), V(0.44, 0.08, 0.035)], SLAG, ch=0.01)
+    P.hexa([V(-0.88, -0.58, 0.0), V(-0.34, -0.60, 0.0), V(-0.36, -0.22, 0.0), V(-0.86, -0.24, 0.0),
+            V(-0.84, -0.54, 0.07), V(-0.40, -0.55, 0.05), V(-0.42, -0.28, 0.06), V(-0.82, -0.30, 0.08)], SCORCH, ch=0.01)
     return P
 
 
-STATE = {
-    100: {},
-    60: {"clad_gone": ("BL",), "bent": {"FR": {1: 38}}, "hook": {"FL": -10}, "leg_splay": {"BR": 9}, "stern_hang": 11.0,
-         "deck_yaw": 4.0, "stack_tilt": 12.0, "end_tilt": {"BR": 11, "FL": 8}, "clad_hang": {"FR": 7}},
-    25: {"clad_gone": ("FL", "BL", "BR"), "missing": {"FL": (1,), "BL": (0, 1, 2)}, "bent": {"FR": {2: 55}, "BR": {0: -40}},
-         "hook": {"FL": -11, "BR": 20}, "hook_gone": ("BL",), "leg_splay": {"BR": 20, "FL": -7}, "stern_hang": 18.0,
-         "end_gone": ("FL",), "end_tilt": {"BL": 12, "FR": 9}, "clad_hang": {"FR": 9}, "side_roll": {-1: 6.0}, "side_yaw": {-1: 2.0},
-         "no_deck": True, "stack_tilt": 22.0},
-    0: {"clad_gone": ("FL", "BL", "BR", "FR"), "missing": {"FL": (1,), "BL": (0, 1, 2), "BR": (2,)}, "bent": {"BR": {0: -60, 1: 50}},
-        "hook_gone": ("BL", "FR", "FL", "BR"), "leg_splay": {"BR": 35, "FL": 25}, "stern_hang": 30.0, "end_gone": ("FL", "BR"),
-        "end_tilt": {"BL": 14}, "side_roll": {-1: 7.0, 1: 3.0}, "side_yaw": {-1: 2.0, 1: -1.0}, "no_deck": True, "stack_tilt": 34.0,
-        "leg_gone": ("FR", "BL"), "sink": 0.14},
+
+
+FIXED_HINGES = {
+    "stern_plate": ((1, 0, 0), -1, V(0.0, -0.70, 0.26)),
+    "elytron_aft": ((1, 0, 0), -1, V(0.0, -0.06, 0.355)),
+    "elytron_mid": ((0, 0, 1), 1, V(0.0, 0.0, 0.355)),
+    "bridge": ((0, 1, 0), 1, V(0.0, 0.30, 0.355)),
+    "prow": ((1, 0, 0), -1, V(0.0, 0.46, 0.28)),
 }
 
 
-def xform(parts, pred, m):
-    for p in parts:
-        if pred(p):
-            p.transform(m)
-            p.pivot = m @ p.pivot
+def corner_hinge(kind, tag):
+    sx, sy = TAGS[tag]
+    return {
+        "hook": ((0, 1, 0), sx, V(sx * HOOK_X, sy * DUCT_Y, Z_BOT)),
+        "leg": ((0, 1, 0), sx, V(sx * LEG_X, sy * LEG_Y, Z_BOT)),
+        "vent": ((1, 0, 0), -sy, V(sx * DUCT_X, sy * (DUCT_Y + half_at(0.21)), 0.21)),
+        "clad": ((0, 1, 0), sx, V(sx * (DUCT_X + half_at(0.19)), sy * DUCT_Y, 0.19)),
+    }[kind]
+
+
+RIDERS = {"deck_plate": "elytron_aft"}
+
+
+def hinge_for(name):
+    if name in FIXED_HINGES:
+        return FIXED_HINGES[name]
+    kind, tag = name.split("_")
+    return corner_hinge(kind, tag)
+
+
+def move(part, matrix):
+    """Transform a part together with its pivot and the anchors it carries."""
+    part.transform(matrix)
+    part.pivot = matrix @ part.pivot
+    part.anchors = {name: matrix @ point for name, point in getattr(part, "anchors", {}).items()}
 
 
 def rot_about(axis, deg, origin):
@@ -382,51 +424,16 @@ def tagged(p):
     return suffix if suffix in TAGS else None
 
 
-def corner_parts(hp, wear, tag, st):
-    parts = [duct(hp, tag, wear)]
-    if tag not in st.get("clad_gone", ()) or tag in st.get("clad_hang", {}):
-        parts.append(cladding(hp, tag, wear))
-    if tag not in st.get("end_gone", ()):
-        parts.append(vent(hp, tag, wear))
-    phase = hsh(ord(tag[0]), ord(tag[1])) * math.pi * 2 / 3
-    parts.append(rotor(hp, tag, wear, phase, st.get("missing", {}).get(tag, ()), st.get("bent", {}).get(tag)))
-    if tag not in st.get("hook_gone", ()):
-        parts.append(hook(hp, tag, wear))
-    if tag not in st.get("leg_gone", ()):
-        parts.append(leg(hp, tag, wear))
+def corner_parts(hp, tag, st):
+    return [duct(hp, tag, st), cladding(hp, tag), vent(hp, tag), rotor(hp, tag, st), hook(hp, tag), leg(hp, tag)]
+
+
+def spine_parts(hp, st):
+    parts = [hull(hp), prow(hp), stern(hp, st), stern_plate(hp), bridge(hp), elytron_mid(hp, st), stack(hp, st),
+             cradle(hp, -1), cradle(hp, 1), elytron_aft(hp), deck_plate(hp)]
+    if "elytron_aft" in st.get("gone", ()):
+        parts.append(frame_ribs(hp, st.get("ribs_broken", False)))
     return parts
-
-
-def spine_parts(hp, wear, st):
-    parts = [hull(hp, wear), prow(hp, wear), stern(hp, wear), stern_plate(hp, wear), bridge(hp, wear), elytron_mid(hp, wear),
-             stack(hp, wear, st.get("stack_tilt", 0.0)), cradle(hp, -1, wear), cradle(hp, 1, wear)]
-    if st.get("no_deck"):
-        parts.append(frame_ribs(hp, wear, wear == 0))
-    else:
-        parts += [elytron_aft(hp, wear), deck_plate(hp, wear)]
-    return parts
-
-
-def damage(parts, st):
-    for tag, deg in st.get("hook", {}).items():
-        sx, sy = TAGS[tag]
-        xform(parts, lambda p, t=tag: p.name == f"hook_{t}", rot_about((0, 1, 0), deg * sx, (sx * HOOK_X, sy * DUCT_Y, Z_BOT)))
-    for tag, deg in st.get("leg_splay", {}).items():
-        sx, sy = TAGS[tag]
-        xform(parts, lambda p, t=tag: p.name == f"leg_{t}", rot_about((0, 1, 0), deg * sx, (sx * LEG_X, sy * LEG_Y, Z_BOT)))
-    for tag, deg in st.get("end_tilt", {}).items():
-        sx, sy = TAGS[tag]
-        xform(parts, lambda p, t=tag: p.name == f"vent_{t}", rot_about((1, 0, 0), -deg * sy, (sx * DUCT_X, sy * (DUCT_Y + half_at(0.21)), 0.21)))
-    for tag, deg in st.get("clad_hang", {}).items():
-        sx, sy = TAGS[tag]
-        xform(parts, lambda p, t=tag: p.name == f"clad_{t}", rot_about((0, 1, 0), deg * sx, (sx * (DUCT_X + half_at(0.19)), sy * DUCT_Y, 0.19)))
-    if st.get("stern_hang"):
-        xform(parts, lambda p: p.name == "stern_plate", rot_about((1, 0, 0), -st["stern_hang"], (0.0, -0.70, 0.26)) @ Matrix.Translation((0.02, 0, 0)))
-    if st.get("deck_yaw"):
-        xform(parts, lambda p: p.name == "deck_plate", rot_about((0, 0, 1), st["deck_yaw"], (0, -0.30, 0.42)) @ Matrix.Translation((0.012, 0, 0)))
-    for side in (-1, 1):
-        m = side_matrix(st, side)
-        xform(parts, lambda p, s=side: p.side == s, m)
 
 
 def side_matrix(st, side):
@@ -439,43 +446,65 @@ def side_matrix(st, side):
     return m
 
 
-def effect_anchors(wear, st):
-    """Anchors on the geometry that exists in this state, moved with the parts they sit on."""
-    anchors = {f"anchor_downwash_{t}": (V(sx * DUCT_X, sy * DUCT_Y, 0.10), sx) for t, (sx, sy) in TAGS.items()}
-    anchors["anchor_exhaust_L"] = (V(-0.23, -0.40, 0.46 if wear <= 25 else 0.48), -1)
-    if wear > 25:
-        tilt = rot_about((0, 1, 0), st.get("stack_tilt", 0.0), (0.23, -0.40, 0.40))
-        anchors["anchor_exhaust_R"] = (tilt @ V(0.23, -0.40, 0.48), 1)
-    if wear <= 25:
-        anchors.update(smoke_housing=(V(-0.60, 0.41, 0.44), -1), smoke_spine=(V(0.0, -0.1, 0.40), 0), smoke_stern=(V(0.2, -0.62, 0.36), 0))
-    return {k: side_matrix(st, side) @ v for k, (v, side) in anchors.items()}
+def is_leg(p):
+    return p.name.startswith("leg_")
+
+
+def ground_legs(parts):
+    """A splayed or rolled leg keeps its pad on the ground."""
+    for p in parts:
+        low = min(v.co.z for v in p.bm.verts) if is_leg(p) else 0.0
+        if abs(low) > 1e-9:
+            move(p, Matrix.Translation((0, 0, -low)))
+
+
+def damage(parts, st):
+    for p in parts:
+        host = RIDERS.get(p.name, p.name)
+        deg = st.get("hinge", {}).get(host)
+        if deg:
+            axis, sign, origin = hinge_for(host)
+            move(p, rot_about(axis, deg * sign, origin))
+    for side in (-1, 1):
+        m = side_matrix(st, side)
+        for p in parts:
+            if p.side == side:
+                move(p, m)
+    ground_legs(parts)
+
+
+def assign_sides(parts):
+    for p in parts:
+        tag = tagged(p)
+        p.side = TAGS[tag][0] if tag else {"cradle_L": -1, "cradle_R": 1}.get(p.name, 0)
+
+
+def sink(parts, hp, depth):
+    for p in parts:
+        if not is_leg(p):
+            move(p, Matrix.Translation((0, 0, -depth)))
+    parts.append(debris(hp))
 
 
 def assemble(hp, wear):
     st = STATE[wear]
-    parts = spine_parts(hp, wear, st)
+    parts = spine_parts(hp, st)
     for tag in TAGS:
-        parts += corner_parts(hp, wear, tag, st)
-    for p in parts:
-        tag = tagged(p)
-        p.side = TAGS[tag][0] if tag else {"cradle_L": -1, "cradle_R": 1}.get(p.name, 0)
+        parts += corner_parts(hp, tag, st)
+    gone = st.get("gone", ())
+    for p in [p for p in parts if p.name in gone]:
+        p.bm.free()
+    parts = [p for p in parts if p.name not in gone]
+    assign_sides(parts)
     damage(parts, st)
-    anchors = effect_anchors(wear, st)
     if st.get("sink"):
-        down = Matrix.Translation((0, 0, -st["sink"]))
-        xform(parts, lambda p: not p.name.startswith("leg_"), down)
-        anchors = {k: down @ v for k, v in anchors.items()}
-        parts.append(debris(hp, wear))
-    return parts, anchors
+        sink(parts, hp, st["sink"])
+    return parts
 
 
 def build(hp, wear):
-    parts, anchors = assemble(hp, wear)
-    dz = -min(v.co.z for p in parts for v in p.bm.verts)
-    for p in parts:
-        p.shift((0, 0, dz))
-        p.pivot = p.pivot + V(0, 0, dz)
-    anchors = {k: v + V(0, 0, dz) for k, v in anchors.items()}
+    parts = assemble(hp, wear)
+    anchors = {name: point for p in parts for name, point in getattr(p, "anchors", {}).items()}
     for i, p in enumerate(parts):
         p.finish(i)
     return parts, anchors

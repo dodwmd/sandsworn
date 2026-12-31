@@ -1,21 +1,20 @@
 """Cycles preview renders of the lifter (CPU, denoised, warm low sun, sand ground, seat tint via TEAM mask).
 
 blender -b --factory-startup --python lifter_render.py -- <outdir> [samples] [only=name,name]
-Outputs: hero_3q, contact_sheet, rts*, rts_far*, wear_sheet, pose_sheet, flight_hero, team_share.txt, hp_reference in <outdir>.
+Outputs in <outdir>: hero_3q, contact_sheet, rts*, rts_far*, wear_sheet, rts_sheet and rts_far_sheet (four wear states, centre crops),
+pose_sheet, flight_hero, team_share.txt, hp_reference.
 only= takes hero, contact, rts, team, flight, poses, hp, wear.
 The seat tint exists only in this preview material; the exported GLB keeps the neutral grey TEAM zone.
 """
 
-import json
 import math
 import os
-import struct
 import sys
 
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Matrix, Quaternion, Vector
+from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -27,16 +26,13 @@ os.makedirs(OUT, exist_ok=True)
 
 import lifter_geo as geo
 import lifter_paint as paint
+from harvester_paint import lin
 
 SEAT = "3F9BFF"
 MAPS = os.path.join(HERE, "lifter_maps")
 RTS_ELEV = math.radians(30)
 RTS_FOV = 0.8
 TILE_M = 6.0
-
-
-def lin(h):
-    return paint.lin(h)
 
 
 def setup_scene():
@@ -249,14 +245,19 @@ def rts(path, distance, az=0.0):
     render(camera("cam", off, (0, 0, 0), crop_fov), path, w, h, max(48, SAMPLES // 2))
 
 
-def tile_images(paths, cols, out, scale=1):
+def tile_images(paths, cols, out, crop=None, scale=1):
+    """2D grid of images; `crop` = (width, height) keeps the centre, `scale` enlarges by whole pixels."""
     imgs = []
     for p in paths:
         im = bpy.data.images.load(os.path.join(OUT, p))
         w, h = im.size
         buf = np.empty(w * h * 4, np.float32)
         im.pixels.foreach_get(buf)
-        imgs.append(buf.reshape(h, w, 4))
+        px = buf.reshape(h, w, 4)
+        if crop:
+            y0, x0 = (h - crop[1]) // 2, (w - crop[0]) // 2
+            px = px[y0 : y0 + crop[1], x0 : x0 + crop[0]]
+        imgs.append(px.repeat(scale, axis=0).repeat(scale, axis=1))
         bpy.data.images.remove(im)
     rows = [np.concatenate(imgs[i : i + cols], axis=1) for i in range(0, len(imgs), cols)]
     sheet = np.concatenate(rows[::-1], axis=0)
@@ -267,8 +268,9 @@ def tile_images(paths, cols, out, scale=1):
     img.save()
 
 
-HARVESTER_GLB = os.path.join(HERE, "..", "..", "..", "public", "models", "meridian", "units", "harvester.glb")
-FLIGHT = dict(legs=78, hook=14, alt=0.8)
+TAGS_BY_WEAR = ("wear100", "wear60", "wear25", "wreck")
+HOOK_SWING = 20
+FLIGHT = dict(legs=78, hook=HOOK_SWING, alt=0.8)
 LANDED = dict(legs=0, hook=0, alt=0.0)
 
 
@@ -396,83 +398,6 @@ def unspin():
             bpy.data.objects.remove(o, do_unlink=True)
 
 
-def read_glb(path):
-    data = open(path, "rb").read()
-    json_len = struct.unpack_from("<I", data, 12)[0]
-    doc = json.loads(data[20 : 20 + json_len])
-    bin_len = struct.unpack_from("<I", data, 20 + json_len)[0]
-    return doc, data[28 + json_len : 28 + json_len + bin_len]
-
-
-def glb_array(doc, binary, index):
-    acc = doc["accessors"][index]
-    view = doc["bufferViews"][acc["bufferView"]]
-    dtype = {5126: np.float32, 5123: np.uint16, 5125: np.uint32}[acc["componentType"]]
-    width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}[acc["type"]]
-    offset = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
-    return np.frombuffer(binary, dtype, acc["count"] * width, offset).reshape(acc["count"], width)
-
-
-def glb_texture(doc, binary, index):
-    view = doc["bufferViews"][doc["images"][index]["bufferView"]]
-    path = os.path.join(OUT, "_carry_base.png")
-    with open(path, "wb") as handle:
-        handle.write(binary[view.get("byteOffset", 0) : view.get("byteOffset", 0) + view["byteLength"]])
-    image = bpy.data.images.load(path)
-    image.pack()
-    return image
-
-
-def carry_material(image):
-    mat = bpy.data.materials.new("carry_mat")
-    mat.use_nodes = True
-    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
-    tex.image = image
-    mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.7
-    return mat
-
-
-def node_matrix(node):
-    t = Matrix.Translation(node.get("translation", (0, 0, 0)))
-    x, y, z, w = node.get("rotation", (0, 0, 0, 1))
-    return t @ Quaternion((w, x, y, z)).to_matrix().to_4x4()
-
-
-def attach_harvester(alt):
-    """Hang the accepted harvester GLB under the belly (preview only). The Blender importer cannot read it, so the
-    meshes are rebuilt from the glTF buffers: positions, UVs and the base colour texture."""
-    doc, binary = read_glb(os.path.abspath(HARVESTER_GLB))
-    mat = carry_material(glb_texture(doc, binary, doc["textures"][doc["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]))
-    lift = Vector((0.0, 0.0, alt - 0.66))
-    for node in doc["nodes"]:
-        if "mesh" not in node:
-            continue
-        prim = doc["meshes"][node["mesh"]]["primitives"][0]
-        m = node_matrix(node)
-        verts = [m @ Vector(p) for p in glb_array(doc, binary, prim["attributes"]["POSITION"])]
-        verts = [Vector((v.x, -v.z, v.y)) + lift for v in verts]
-        faces = glb_array(doc, binary, prim["indices"]).reshape(-1, 3).tolist()
-        mesh = bpy.data.meshes.new("carry_" + node["name"])
-        mesh.from_pydata(verts, [], faces)
-        uvs = glb_array(doc, binary, prim["attributes"]["TEXCOORD_0"])
-        layer = mesh.uv_layers.new(name="UVMap")
-        for loop in mesh.loops:
-            u, v = uvs[loop.vertex_index]
-            layer.data[loop.index].uv = (float(u), 1.0 - float(v))
-        mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
-        mesh.materials.append(mat)
-        obj = bpy.data.objects.new("carry_" + node["name"], mesh)
-        bpy.context.scene.collection.objects.link(obj)
-
-
-def clear_carry():
-    for o in list(bpy.data.objects):
-        if o.name.startswith("carry_"):
-            bpy.data.objects.remove(o, do_unlink=True)
-
-
 def frame(path, az, el, dist, z, w=400, h=300, samples=None):
     render(orbit(az, el, dist, (0, 0, z), fov=0.5), path, w, h, samples)
 
@@ -497,10 +422,10 @@ def shoot_contact(objs):
     names = []
     views = {"front": (180, 10), "side": (90, 10), "rear": (0, 12), "three_quarter": (35, 28), "top": (0, 84)}
     for tag, (az, el) in views.items():
-        frame(f"_c_{tag}.png", az, el, 3.4, 0.25, 400, 400)
+        frame(f"_c_{tag}.png", az, el, 3.4, 0.25, 320, 320)
         names.append(f"_c_{tag}.png")
     pose(objs, **FLIGHT)
-    frame("_c_below.png", 20, -8, 3.6, 0.8, 400, 400)
+    frame("_c_below.png", 20, -8, 3.6, 0.8, 320, 320)
     names.append("_c_below.png")
     pose(objs, **LANDED)
     tile_images(names, 3, "contact_sheet.png")
@@ -509,20 +434,20 @@ def shoot_contact(objs):
 
 
 def shoot_poses(objs):
-    steps = [("_p_landed.png", LANDED, (30, 24, 0.25)), ("_p_hooks_open.png", dict(LANDED, hook=-16), (30, 24, 0.25)),
-             ("_p_hooks_closed.png", dict(LANDED, hook=14), (30, 24, 0.25)), ("_p_liftoff.png", dict(legs=30, hook=14, alt=0.22), (30, 20, 0.35))]
+    raised = dict(legs=60, alt=0.6)
+    steps = [("_p_landed.png", LANDED, (30, 24, 0.25)),
+             ("_p_hooks_open.png", dict(raised, hook=-HOOK_SWING), (20, -8, 0.6)),
+             ("_p_hooks_closed.png", dict(raised, hook=HOOK_SWING), (20, -8, 0.6)),
+             ("_p_liftoff.png", dict(legs=30, hook=HOOK_SWING, alt=0.22), (30, 20, 0.35))]
     for name, state, (az, el, z) in steps:
         pose(objs, **state)
         frame(name, az, el, 3.4, z)
     pose(objs, **FLIGHT)
     spin(objs)
     frame("_p_flight.png", 30, 20, 3.6, 0.6)
+    frame("_p_flight_below.png", 20, -8, 3.6, 0.8)
     unspin()
-    pose(objs, legs=78, hook=14, alt=1.0)
-    attach_harvester(1.0)
-    frame("_p_carry.png", 30, 20, 5.0, 0.5)
-    clear_carry()
-    names = [s[0] for s in steps] + ["_p_flight.png", "_p_carry.png"]
+    names = [s[0] for s in steps] + ["_p_flight.png", "_p_flight_below.png"]
     tile_images(names, 3, "pose_sheet.png")
     for nme in names:
         os.remove(os.path.join(OUT, nme))
@@ -549,11 +474,13 @@ def shoot_wear():
         load_model(wear)
         rts(f"rts_{tag}.png", 22.0)
         rts(f"rts_far_{tag}.png", 48.0)
-        frame(f"wear_{tag}.png", 25, 28, 3.3, 0.25, 480, 480)
+        frame(f"wear_{tag}.png", 25, 28, 3.3, 0.25, 384, 384)
         sheet.append(f"wear_{tag}.png")
         clear_model()
     if len(sheet) == 4:
         tile_images(sheet, 2, "wear_sheet.png")
+        tile_images([f"rts_{t}.png" for t in TAGS_BY_WEAR], 2, "rts_sheet.png", crop=(256, 160), scale=2)
+        tile_images([f"rts_far_{t}.png" for t in TAGS_BY_WEAR], 2, "rts_far_sheet.png", crop=(128, 80), scale=4)
 
 
 def shoot_hp():
