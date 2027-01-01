@@ -64,14 +64,19 @@ class BPart(Part):
         self.pivot = matrix @ self.pivot
         self.orientation = matrix.to_quaternion() @ self.orientation
 
+    def drop_plane(self, point, normal):
+        """Delete every face lying in the plane through `point` whose normal points along `normal` (a hidden contact face)."""
+        normal, origin = Vector(normal).normalized(), Vector(point)
+        doomed = [f for f in self.bm.faces if f.normal.dot(normal) > 0.99 and all(abs((v.co - origin).dot(normal)) < 1e-4 for v in f.verts)]
+        bmesh.ops.delete(self.bm, geom=doomed, context="FACES_ONLY")
+
     def drop_face(self, pts, key):
         """Delete every face lying in the plane of the box face `key` (a hidden contact face, in low and high poly alike)."""
         corners = [Vector(pts[i]) for i in FACES[key]]
         normal = (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized()
         if normal.dot(corners[0] - sum(pts, Vector()) / len(pts)) < 0:
             normal.negate()
-        doomed = [f for f in self.bm.faces if f.normal.dot(normal) > 0.99 and all(abs((v.co - corners[0]).dot(normal)) < 1e-4 for v in f.verts)]
-        bmesh.ops.delete(self.bm, geom=doomed, context="FACES_ONLY")
+        self.drop_plane(corners[0], normal)
 
     def face(self, verts, region, team=False):
         return super().face(verts, TEAM if team else region, team)
