@@ -17,7 +17,7 @@ import { unitHp } from "./production-math";
 import type { ReliefRequest } from "./reliefNeed";
 import type { ReliefPlan } from "./reliefPlan";
 import type { Grid } from "./terrain";
-import { despawnEntity, spawnEntity, type World } from "./world";
+import { despawnEntity, siteOf, spawnEntity, type World } from "./world";
 
 function nearestEdge(grid: Grid, from: Point): Point {
   const edges = [
@@ -83,9 +83,15 @@ function setDownHere(world: World, courier: number): void {
   world.store.destY[courier] = here.y;
 }
 
+function leaveMap(world: World, courier: number): void {
+  const site = siteOf(world, courier);
+  despawnEntity(world, courier);
+  world.events.push({ type: "courierLeft", id: courier, ...site });
+}
+
 function finishLeg(world: World, courier: number): void {
   if (cargoOf(world, courier).length > 0) setDownHere(world, courier);
-  else despawnEntity(world, courier);
+  else leaveMap(world, courier);
 }
 
 function advanceCourier(world: World, courier: number): void {

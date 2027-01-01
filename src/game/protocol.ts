@@ -37,6 +37,7 @@ interface EntityColumns {
   readonly order: Uint8Array;
   readonly state: Uint8Array;
   readonly cargo: Int32Array;
+  readonly carriedBy: Int32Array;
 }
 
 export interface HudQueueEntry {
