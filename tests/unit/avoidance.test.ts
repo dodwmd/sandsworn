@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Occupancy, stepOrigin } from "../../src/sim/avoidance";
 import { Order, Stepping } from "../../src/sim/orderState";
 import { ONE, fromInt } from "../../src/sim/fixed";
+import { HarvestState } from "../../src/sim/harvestState";
 import { EntityKind } from "../../src/sim/defs";
 import type { Footprint } from "../../src/sim/footprints";
 import { createWorld, spawnEntity, type World } from "../../src/sim/world";
@@ -99,25 +100,48 @@ describe("Occupancy", () => {
     expect(stepOrigin(world, id)).toEqual({ x: 1, y: 1 });
   });
 
-  it("releases a tile only for the unit that holds it", () => {
+  it("frees a tile only when no step covers it any more", () => {
     const world = makeWorld();
     const id = spawnAt(world, fromInt(2), fromInt(2));
     const other = spawnAt(world, fromInt(5), fromInt(5));
     const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
-    occupancy.release(other, 2, 2);
+    occupancy.enter(other, 2, 2);
+    occupancy.leave(other, 2, 2);
     expect(occupancy.isFreeFor(other, 2, 2)).toBe(false);
-    occupancy.release(id, 2, 2);
+    occupancy.leave(id, 2, 2);
     expect(occupancy.isFreeFor(other, 2, 2)).toBe(true);
   });
 
-  it("ignores claims and releases outside the grid", () => {
+  it("names a tile after a body that still holds it, never after one that left", () => {
+    const world = makeWorld();
+    const first = spawnAt(world, fromInt(2), fromInt(2));
+    const second = spawnAt(world, fromInt(5), fromInt(5));
+    const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
+    occupancy.enter(second, 2, 2);
+    expect(occupancy.ownerAt(2, 2)).toBe(second);
+    occupancy.leave(second, 2, 2);
+    expect(occupancy.ownerAt(2, 2)).toBe(first);
+    expect(occupancy.holdCount(2, 2)).toBe(1);
+  });
+
+  it("ignores a release by a body that does not hold the tile", () => {
+    const world = makeWorld();
+    const holder = spawnAt(world, fromInt(2), fromInt(2));
+    const stranger = spawnAt(world, fromInt(5), fromInt(5));
+    const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
+    occupancy.leave(stranger, 2, 2);
+    expect(occupancy.ownerAt(2, 2)).toBe(holder);
+    expect(occupancy.holdCount(2, 2)).toBe(1);
+  });
+
+  it("ignores a hold outside the grid", () => {
     const world = makeWorld();
     const id = spawnAt(world, fromInt(0), fromInt(0));
     const other = spawnAt(world, fromInt(5), fromInt(5));
     const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
-    occupancy.claim(id, -1, 0);
-    occupancy.claim(id, 6, 0);
-    occupancy.release(id, 0, 6);
+    occupancy.enter(id, -1, 0);
+    occupancy.enter(id, 6, 0);
+    occupancy.enter(id, 0, 6);
     expect(occupancy.isFreeFor(id, 0, 0)).toBe(true);
     expect(occupancy.isFreeFor(other, 0, 1)).toBe(true);
   });
@@ -149,5 +173,140 @@ describe("Occupancy", () => {
     world.paths.assign(stepper, [{ x: 3, y: 1 }]);
     world.store.stepping[stepper] = Stepping.Moving;
     expect(Occupancy.from(world, NO_STRUCTURES, NO_FLIERS).parkedBlockers(a)(2, 1)).toBe(false);
+  });
+
+  describe("idle friends", () => {
+    function pair(): { world: World; mover: number; other: number } {
+      const world = makeWorld();
+      const mover = spawnAt(world, fromInt(1), fromInt(1));
+      const other = spawnAt(world, fromInt(2), fromInt(1));
+      return { world, mover, other };
+    }
+    const friendOf = (world: World, mover: number, other: number): boolean =>
+      Occupancy.from(world, footprintsOf({ w: 1, h: 1 }), NO_FLIERS).isIdleFriend(mover, other);
+
+    it("is a parked unit of the same seat with no order", () => {
+      const { world, mover, other } = pair();
+      expect(friendOf(world, mover, other)).toBe(true);
+    });
+
+    it("is not a unit of another seat", () => {
+      const { world, mover, other } = pair();
+      world.store.owner[other] = 1;
+      expect(friendOf(world, mover, other)).toBe(false);
+    });
+
+    it("is not a structure of the same seat", () => {
+      const { world, mover, other } = pair();
+      world.store.kind[other] = EntityKind.structure;
+      world.store.def[other] = STRUCTURE_DEF;
+      expect(friendOf(world, mover, other)).toBe(false);
+    });
+
+    it.each(Object.entries(HarvestState).filter(([, state]) => state !== HarvestState.Idle))(
+      "is not a harvester in the %s state",
+      (_name, state) => {
+        const { world, mover, other } = pair();
+        world.store.state[other] = state;
+        expect(friendOf(world, mover, other)).toBe(false);
+      },
+    );
+
+    it("is not a unit holding position", () => {
+      const { world, mover, other } = pair();
+      world.store.order[other] = Order.Hold;
+      expect(friendOf(world, mover, other)).toBe(false);
+    });
+
+    it("is not a unit that is mid-step after a stop", () => {
+      const { world, mover, other } = pair();
+      world.paths.assign(other, [{ x: 3, y: 1 }]);
+      world.store.stepping[other] = Stepping.Moving;
+      expect(friendOf(world, mover, other)).toBe(false);
+    });
+
+    it("leaves shovable friends out of the solid blockers", () => {
+      const { world, mover } = pair();
+      const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
+      expect(occupancy.solidBlockers(mover, () => true)(2, 1)).toBe(false);
+      expect(occupancy.solidBlockers(mover, () => false)(2, 1)).toBe(true);
+    });
+  });
+
+  it("keeps every hold of a tile, however many bodies share it, and leaves the next tile alone", () => {
+    const world = makeWorld();
+    const bodies = Array.from({ length: 7 }, (_, index) =>
+      spawnAt(world, fromInt(5), fromInt(index % 5)),
+    );
+    const neighbour = spawnAt(world, fromInt(3), fromInt(1));
+    const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
+    for (const id of bodies) occupancy.enter(id, 2, 1);
+    expect(occupancy.holdCount(2, 1)).toBe(7);
+    expect(occupancy.ownerAt(2, 1)).toBe(bodies[6]);
+    expect(occupancy.ownerAt(3, 1)).toBe(neighbour);
+    occupancy.leave(bodies[2], 2, 1);
+    expect(occupancy.holdCount(2, 1)).toBe(6);
+    expect(occupancy.ownerAt(2, 1)).toBe(bodies[6]);
+    occupancy.leave(bodies[5], 2, 1);
+    expect(occupancy.holdCount(2, 1)).toBe(5);
+    expect(occupancy.ownerAt(2, 1)).toBe(bodies[6]);
+    occupancy.leave(bodies[6], 2, 1);
+    expect(occupancy.ownerAt(2, 1)).toBe(bodies[4]);
+    occupancy.leave(bodies[4], 2, 1);
+    occupancy.leave(bodies[3], 2, 1);
+    expect(occupancy.ownerAt(2, 1)).toBe(bodies[1]);
+    expect(occupancy.holdCount(3, 1)).toBe(1);
+    expect(occupancy.ownerAt(3, 1)).toBe(neighbour);
+  });
+
+  it("names the last tile of the grid after its real holders when it is full", () => {
+    const world = makeWorld();
+    const bodies = Array.from({ length: 6 }, (_, index) => spawnAt(world, fromInt(index % 5), 0));
+    const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
+    for (const id of bodies) occupancy.enter(id, 5, 5);
+    expect(occupancy.holdCount(5, 5)).toBe(6);
+    expect(occupancy.ownerAt(5, 5)).toBe(bodies[5]);
+  });
+
+  it("lets a body that already left leave again without losing a live hold", () => {
+    const world = makeWorld();
+    const stranger = spawnAt(world, fromInt(0), fromInt(0));
+    const first = spawnAt(world, fromInt(1), fromInt(0));
+    const second = spawnAt(world, fromInt(5), fromInt(5));
+    const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
+    occupancy.enter(first, 3, 3);
+    occupancy.enter(second, 3, 3);
+    occupancy.leave(second, 3, 3);
+    occupancy.leave(second, 3, 3);
+    occupancy.leave(stranger, 3, 3);
+    expect(occupancy.holdCount(3, 3)).toBe(1);
+    expect(occupancy.ownerAt(3, 3)).toBe(first);
+  });
+
+  it("ignores a release outside the grid", () => {
+    const world = makeWorld();
+    const id = spawnAt(world, fromInt(0), fromInt(0));
+    const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
+    occupancy.enter(id, 0, 1);
+    occupancy.leave(id, 6, 0);
+    occupancy.leave(id, 0, 6);
+    occupancy.leave(id, -1, 0);
+    expect(occupancy.holdCount(0, 0)).toBe(1);
+    expect(occupancy.holdCount(0, 1)).toBe(1);
+  });
+
+  it("names a tile after the standing body, not the walker leaving or entering it", () => {
+    const world = makeWorld();
+    const leaving = spawnAt(world, fromInt(2), fromInt(2));
+    world.paths.assign(leaving, [{ x: 3, y: 2 }]);
+    world.store.stepping[leaving] = Stepping.Moving;
+    const entering = spawnAt(world, fromInt(1), fromInt(4));
+    world.paths.assign(entering, [{ x: 4, y: 4 }]);
+    world.store.stepping[entering] = Stepping.Moving;
+    const parkedOnOrigin = spawnAt(world, fromInt(2), fromInt(2));
+    const parkedOnTarget = spawnAt(world, fromInt(4), fromInt(4));
+    const occupancy = Occupancy.from(world, NO_STRUCTURES, NO_FLIERS);
+    expect(occupancy.ownerAt(2, 2)).toBe(parkedOnOrigin);
+    expect(occupancy.ownerAt(4, 4)).toBe(parkedOnTarget);
   });
 });

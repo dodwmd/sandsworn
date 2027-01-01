@@ -104,7 +104,7 @@ def joined_low(spec, wear):
 
 def node_orientation(spec, part):
     """The fire nodes carry the part's accumulated tilt as their rotation; every other node keeps identity."""
-    return part.orientation if part.name in spec.model["fire"] else Quaternion()
+    return part.orientation if part.name in spec.model.get("fire", ()) else Quaternion()
 
 
 def split_parts(spec, joined, parts, collection):

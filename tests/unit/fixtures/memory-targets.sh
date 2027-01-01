@@ -3,7 +3,7 @@ set -euo pipefail
 # Usage: memory-targets.sh <dir> <run-target script>
 # Builds <dir>/scripts with run-target.sh and fake targets: options (prints NODE_OPTIONS),
 # heap-hog (grows the JS heap without end), buffer-hog (bash runs node, whose child node holds
-# 1 GB of typed arrays) and leaves-child (starts a detached sleep, prints its pid, then
+# 1 GB of typed arrays) and leaves-child (starts a detached sleep, prints its pid once detached, then
 # waits, or exits at once with the argument exit).
 mkdir -p "$1/scripts"
 cp "$2" "$1/scripts/run-target.sh"
@@ -18,8 +18,12 @@ echo "buffer-hog: survived" >&2
 HOG
 cat >leaves-child.sh <<'LEAVE'
 #!/usr/bin/env bash
-setsid sleep 300 </dev/null >/dev/null 2>&1 &
-echo "$!"
+pidfile="child-$$.pid"
+setsid bash -c 'echo $$ >"$1"; exec sleep 300' _ "$pidfile" </dev/null >/dev/null 2>&1 &
+until [[ -s "$pidfile" ]]; do sleep 0.05; done
+child="$(<"$pidfile")"
+rm "$pidfile"
+echo "$child"
 [[ "${1:-}" == exit ]] || sleep 300
 LEAVE
 chmod +x ./*.sh
