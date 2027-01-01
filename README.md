@@ -39,7 +39,7 @@ World-hash goldens live in `tests/golden/hashes.json`, shaped `{ "<scenario id>"
 Every `make` target runs through `scripts/run-target.sh`, which bounds memory:
 
 - `SANDSWORN_NODE_HEAP_MB` (default 3072) caps the V8 heap of every node process through `NODE_OPTIONS`. A `NODE_OPTIONS` of your own comes after it and wins. Vitest and bench workers use 1024 MB (`tests/workerHeap.ts`).
-- `SANDSWORN_MEMORY_MAX` (default `8G`, `off` to disable) is a hard ceiling for the whole target, typed arrays included. It applies outside CI when a systemd user manager is available; otherwise the target says once that it runs without it. A target killed at the ceiling says so and names the variable. When the target ends or is interrupted, anything it left running is stopped.
+- `SANDSWORN_MEMORY_MAX` (default `8G`, `off` to disable) is a hard ceiling for the whole target, typed arrays included. It applies outside CI when a systemd user manager is available; otherwise the target says once that it runs without it. A target killed at the ceiling says so and names the variable. When the target ends, is interrupted or the terminal hangs up, anything it left running is stopped.
 - `pnpm <script>`, `pnpm exec` and `npx` bypass both. To cap the heap there too, add `export NODE_OPTIONS=--max-old-space-size=3072` to your shell or `.envrc`.
 
 ## How to play
