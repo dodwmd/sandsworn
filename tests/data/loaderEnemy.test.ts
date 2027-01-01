@@ -62,13 +62,17 @@ describe("opposite needs exactly two houses", () => {
 });
 
 describe("enemy build order per faction", () => {
-  it("accepts an entry for each house when the enemy is opposite", () => {
-    expect(
-      loadsWith({
-        faction: "opposite",
-        buildOrder: { ash: ["power"], ember: ["power", "turret"] },
-      }),
-    ).toBe(true);
+  it.each<[string, Raw]>([
+    [
+      "accepts an entry for each house when the enemy is opposite",
+      { faction: "opposite", buildOrder: { ash: ["power"], ember: ["power", "turret"] } },
+    ],
+    [
+      "needs only the named faction covered",
+      { faction: "ember", buildOrder: { ember: ["power"] } },
+    ],
+  ])("%s", (_name, changes) => {
+    expect(loadsWith(changes)).toBe(true);
   });
 
   it.each<[string, Raw, string[]]>([
@@ -98,10 +102,6 @@ describe("enemy build order per faction", () => {
     ).toEqual(messages);
   });
 
-  it("needs only the named faction covered", () => {
-    expect(loadsWith({ faction: "ember", buildOrder: { ember: ["power"] } })).toBe(true);
-  });
-
   it("rejects a key that is not a faction", () => {
     expectProblem((d) => {
       patchEnemy(d, { buildOrder: { ember: ["power"], ghost: ["power"] } });
@@ -129,13 +129,20 @@ describe("enemy build order per faction", () => {
 });
 
 describe("enemy waves per faction", () => {
-  it("accepts units per house", () => {
-    expect(
-      loadsWith({
+  it.each<[string, Raw]>([
+    [
+      "accepts units per house",
+      {
         faction: "opposite",
         waves: [{ tick: 20, units: { ash: ["trooper"], ember: ["trooper"] } }],
-      }),
-    ).toBe(true);
+      },
+    ],
+    [
+      "accepts an empty wave list for a house",
+      { faction: "opposite", waves: [{ tick: 20, units: { ash: ["trooper"], ember: [] } }] },
+    ],
+  ])("%s", (_name, changes) => {
+    expect(loadsWith(changes)).toBe(true);
   });
 
   it.each<[string, Raw, string]>([
@@ -155,15 +162,6 @@ describe("enemy waves per faction", () => {
         patchEnemy(d, { faction: "opposite", waves: [{ tick: 20, units }] });
       }),
     ).toEqual([message]);
-  });
-
-  it("accepts an empty wave list for a house", () => {
-    expect(
-      loadsWith({
-        faction: "opposite",
-        waves: [{ tick: 20, units: { ash: ["trooper"], ember: [] } }],
-      }),
-    ).toBe(true);
   });
 
   it("reports an unknown unit under its faction", () => {
