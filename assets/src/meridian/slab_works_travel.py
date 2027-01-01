@@ -39,13 +39,14 @@ def swept_box(local, axis, remaining):
     return low + CLEAR, high - CLEAR
 
 
-def collisions(model, name, axis, distance):
-    """Surface points of every other part inside the swept box, by part name."""
+def collisions(model, name, axis, remaining, exempt=(), verts=None):
+    """Surface points of every other part inside the swept box (`remaining` travel left), by part name; `exempt` parts are
+    embraced or sunk into by design. The box is that of `verts` (part-local), the whole part by default."""
     matrix = model.source_matrix(name)
-    low, high = swept_box(model.local_verts(name), axis, distance - lifted(model.wear, name, axis))
+    low, high = swept_box(model.local_verts(name) if verts is None else verts, axis, remaining)
     hit = {}
     for part, tris in model.triangles_by_part().items():
-        local = to_local(matrix, tris.reshape(-1, 3)).reshape(-1, 3, 3) if part != name else tris[:0]
+        local = to_local(matrix, tris.reshape(-1, 3)).reshape(-1, 3, 3) if part != name and part not in exempt else tris[:0]
         near = [t for t in local if np.all(t.max(axis=0) > low) and np.all(t.min(axis=0) < high)]
         if near:
             points = surface_points(np.array(near))
@@ -59,5 +60,5 @@ def travel_problems(model):
     problems = []
     for name, (axis, distance, label) in TRAVELS.items():
         if name in model.parts:
-            problems += [f"{label} travel of {distance} tile hits {part} ({count} surface points)" for part, count in collisions(model, name, axis, distance).items()]
+            problems += [f"{label} travel of {distance} tile hits {part} ({count} surface points)" for part, count in collisions(model, name, axis, distance - lifted(model.wear, name, axis)).items()]
     return problems
