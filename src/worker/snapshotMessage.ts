@@ -109,6 +109,7 @@ export function snapshotWith(sim: Sim, player: number, delta: StepDelta): Outgoi
     order: gatherOwn(new Uint8Array(count), store.order, rows, isOwn),
     state: gatherOwn(new Uint8Array(count), store.state, rows, isOwn),
     cargo: gatherOwn(new Int32Array(count), store.cargo, rows, isOwn),
+    carriedBy: gatherOwn(new Int32Array(count).fill(-1), store.carriedBy, rows, isOwn),
   };
   const vis = view?.vis ?? new Uint8Array(0);
   const { glint } = delta;
