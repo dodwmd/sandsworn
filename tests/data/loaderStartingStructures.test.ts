@@ -54,16 +54,52 @@ describe("starting structures checks", () => {
     expect(problemsFor(seats([]))).toEqual([]);
   });
 
-  it("rejects an unknown structure id", () => {
-    expect(problemsFor(seats([at("ghost", 2, 0)]))).toEqual([
-      `${SEAT_PATH}.player[0]: structure 'ghost' is not a structure`,
-    ]);
-  });
-
-  it("rejects a unit id used as a structure", () => {
-    expect(problemsFor(seats([at("trooper", 2, 0)]))).toEqual([
-      `${SEAT_PATH}.player[0]: structure 'trooper' is not a structure`,
-    ]);
+  it.each<[string, Raw[], Raw[], string]>([
+    [
+      "an unknown structure id",
+      [at("ghost", 2, 0)],
+      [],
+      "player[0]: structure 'ghost' is not a structure",
+    ],
+    [
+      "a unit id used as a structure",
+      [at("trooper", 2, 0)],
+      [],
+      "player[0]: structure 'trooper' is not a structure",
+    ],
+    [
+      "a footprint that leaves the map",
+      [at("power", 9, 0)],
+      [],
+      "player[0]: 'power' at (9,0) is outside the map",
+    ],
+    ["a footprint on sand", [at("power", 8, 6)], [], "player[0]: 'power' at (8,6) is not on rock"],
+    [
+      "a footprint over the yard",
+      [at("power", 1, 1)],
+      [],
+      "player[0]: 'power' at (1,1) overlaps the yard",
+    ],
+    [
+      "a footprint over an earlier entry",
+      [power, at("power", 3, 1)],
+      [],
+      "player[1]: 'power' at (3,1) overlaps player[0]",
+    ],
+    [
+      "a player footprint over the enemy yard",
+      [at("power", 6, 4)],
+      [],
+      "player[0]: 'power' at (6,4) overlaps the enemy yard",
+    ],
+    [
+      "an enemy footprint over the player yard",
+      [],
+      [at("power", 0, 0)],
+      "enemy[0]: 'power' at (0,0) overlaps the player yard",
+    ],
+  ])("rejects %s", (_name, player, enemy, message) => {
+    expect(problemsFor(seats(player, enemy))).toEqual([`${SEAT_PATH}.${message}`]);
   });
 
   it("rejects a structure a house cannot field", () => {
@@ -76,18 +112,6 @@ describe("starting structures checks", () => {
     );
   });
 
-  it("rejects a footprint that leaves the map", () => {
-    expect(problemsFor(seats([at("power", 9, 0)]))).toEqual([
-      `${SEAT_PATH}.player[0]: 'power' at (9,0) is outside the map`,
-    ]);
-  });
-
-  it("rejects a footprint on sand", () => {
-    expect(problemsFor(seats([at("power", 8, 6)]))).toEqual([
-      `${SEAT_PATH}.player[0]: 'power' at (8,6) is not on rock`,
-    ]);
-  });
-
   it("rejects a footprint off the starting slabs", () => {
     const problems = problemsFor((d) => {
       seats([power])(d);
@@ -95,27 +119,6 @@ describe("starting structures checks", () => {
     });
     expect(problems).toEqual([
       `${SEAT_PATH}.player[0]: 'power' at (2,0) is not on a starting slab`,
-    ]);
-  });
-
-  it("rejects a footprint over the yard", () => {
-    expect(problemsFor(seats([at("power", 1, 1)]))).toEqual([
-      `${SEAT_PATH}.player[0]: 'power' at (1,1) overlaps the yard`,
-    ]);
-  });
-
-  it("rejects a footprint over an earlier entry", () => {
-    expect(problemsFor(seats([power, at("power", 3, 1)]))).toEqual([
-      `${SEAT_PATH}.player[1]: 'power' at (3,1) overlaps player[0]`,
-    ]);
-  });
-
-  it("rejects a footprint over the other seat's yard", () => {
-    expect(problemsFor(seats([at("power", 6, 4)]))).toEqual([
-      `${SEAT_PATH}.player[0]: 'power' at (6,4) overlaps the enemy yard`,
-    ]);
-    expect(problemsFor(seats([], [at("power", 0, 0)]))).toEqual([
-      `${SEAT_PATH}.enemy[0]: 'power' at (0,0) overlaps the player yard`,
     ]);
   });
 
