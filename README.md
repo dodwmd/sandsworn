@@ -6,7 +6,7 @@ All names, art, audio and story text are original. The original-IP rule is in `.
 
 ## Prerequisites
 
-- Node.js 22, pnpm and jq (the `make overlap` tests use it). `nix-shell` (see `shell.nix`) provides them, plus Blender for asset work. `.envrc` enables direnv; run `direnv allow` once to load it.
+- Node.js 22, pnpm, jq (the `make overlap` tests use it), util-linux (`setsid`, `flock`), procps (`ps`) and the GitHub CLI (`gh`). `nix-shell` (see `shell.nix`) provides them, plus Blender for asset work. `.envrc` enables direnv; run `direnv allow` once to load it.
 - Install dependencies with `make setup`.
 
 ## Commands
