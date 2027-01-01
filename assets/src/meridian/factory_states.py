@@ -7,16 +7,18 @@ rubble (fallen pieces present). The wall chain runs counter-clockwise from the e
 west edge (station 10); every strip stands under exactly one roof section (LID_OF_STRIP). The middle roof section spans the gate
 and its frame jambs (to x = JOINT), so the side sections begin where the jamb ends.
 
-A sagged roof section hinges about the bottom edge it shares with the middle section and its free end drops onto the walls:
-the wall tops under it follow its underside (`seat_height`), the roof never lifts clear of them. The section is cut
+A roof section is never lifted or shifted. It is settled, or it sags: it hinges about the bottom edge it shares with the middle
+section and its free end drops onto the walls, the wall tops under it follow its underside (`seat_height`). The state declares
+that support for every moved roof (`roof_support_problems` fails otherwise) and factory_roofs measures it on the GLBs. The section is cut
 LID_REACH long at its free end, so the turned end lands on the wall's outer face instead of short of it. The pose keys `rests` and
 `hinges_on` (structure_pose) declare that contact and that hinge wedge as designed.
 
 The bay gate is four leaves that part sideways and telescope into the wall wings beside the opening. The clear opening is
 0.92 tile tall (the harvester is 0.89), and no pocket under a 1.4 tile roof could take a lifted door of that height. Each side
 has an outer leaf on the gate frame and a leading leaf on the outer leaf. The leaves hang in three layers inside the wall
-thickness (outer leaves in the front one, the west leading leaf in the middle, the east one behind) and lap 0.03 tile over the
-next leaf at every joint, so the closed door has no slit; the poses are node moves along X.
+thickness (the west outer leaf in front, the west leading leaf and the east outer leaf in the middle, the east leading leaf
+behind) and lap 0.03 tile over the next leaf at every joint. Every pair that laps sits one layer (0.01) apart, so no ray up to 60
+degrees off the gate normal gets between them (factory_gate); the poses are node moves along X.
 """
 
 import math
@@ -35,6 +37,7 @@ LID_TOP = WALL_TOP + FLANK_RISE
 PLINTH_OUTSETS, PLINTH_RUN = (0.20, 0.12), 0.18
 STACK_CENTRE, STACK_SIZE, STACK_TOP = (0.85, 0.18), 0.24, 1.50
 Y_AXIS = (0.0, 1.0, 0.0)
+ROOFS = ("roof_0", "roof_1", "roof_2")
 SAGGING_ROOF = "roof_2"
 STATIONS = (
     (0.62, -0.44), (JOINT, -0.44), (1.10, -0.44), (1.10, 0.64), (JOINT, 0.64), (-JOINT, 0.64),
@@ -47,7 +50,7 @@ EAST_WING, WEST_WING = (0, 1, 2), (10, 9, 8)
 DOOR_SETBACK, DOOR_LAYER, DOOR_GAP, DOOR_SPILL, DOOR_SINK = 0.03, 0.025, 0.01, 0.03, 0.04
 DOOR_LEAVES = {
     "gate_door_w0": (-0.65, -0.31, 0), "gate_door_w1": (-0.34, 0.03, 1),
-    "gate_door_e0": (0.31, 0.65, 0), "gate_door_e1": (-0.03, 0.34, 2),
+    "gate_door_e0": (0.31, 0.65, 1), "gate_door_e1": (-0.03, 0.34, 2),
 }
 DOOR_OPEN = {
     "gate_door_w0": (-0.34, 0.0, 0.0), "gate_door_w1": (-0.28, 0.0, 0.0),
@@ -71,7 +74,7 @@ DELTAS = {
     100: {},
     60: {
         "gone": ("vent_1",),
-        "shift": {"gate_door_w0": (-0.02, 0.0, 0.0), "gate_door_e0": (0.02, 0.0, 0.0), "crane": (0.05, 0.0, 0.0), "roof_0": (-0.05, 0.0, 0.05)},
+        "shift": {"gate_door_w0": (-0.02, 0.0, 0.0), "gate_door_e0": (0.02, 0.0, 0.0), "crane": (0.05, 0.0, 0.0)},
         "pilaster": {"pilaster_N0": 0.80},
     },
     25: {
@@ -160,6 +163,27 @@ def orphans():
     """Children standing on a part that is gone in that state but still present themselves."""
     return [f"{wear}: {child} stands on gone {parent}" for wear in ORDER for child, parent in PARENT.items()
             if is_gone(wear, parent) and not is_gone(wear, child)]
+
+
+def roof_support_problems():
+    """A moved roof only hinges (never a lift or a shift) on a neighbour, rests on walls cut to its underside, and is the one roof
+    whose walls `seat_height` follows."""
+    problems = []
+    for wear in ORDER:
+        state = STATE[wear]
+        for roof in ROOFS:
+            if is_gone(wear, roof) or not (state.get("hinge", {}).get(roof) or roof in state.get("shift", {})):
+                continue
+            problems += [f"{wear}: {roof} {why}" for why in roof_faults(state, roof)]
+    return problems
+
+
+def roof_faults(state, roof):
+    faults = ["is shifted, a roof only hinges"] if roof in state.get("shift", {}) else []
+    faults += [] if "walls" in state.get("rests", {}).get(roof, ()) else ["rests on no walls"]
+    faults += [] if state.get("hinges_on", {}).get(roof) else ["hinges on no neighbour"]
+    faults += [] if roof == SAGGING_ROOF else ["has no wall cut to its underside"]
+    return faults
 
 
 def jamb_problems():

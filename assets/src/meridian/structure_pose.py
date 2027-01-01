@@ -6,12 +6,15 @@ face-dropping rule: a moved part keeps every face, and a face is dropped only wh
 part that hides it is settled or is a moved part that rests on it. State key `rests` is {mover: supports}: the support is
 built to the mover's pose (a wall top stepped down under a sagged roof), so that contact is designed, and the mover's faces
 are never dropped. Key `hinges_on` is {mover: neighbours}: the mover turns about an edge it shares with the neighbour, so
-the wedge that opens between them is the damage itself. Both kinds of pair are designed contacts for the clearance check.
+the wedge that opens between them is the damage itself. `is_hinge_wedge` is the only clearance exemption: a GAP finding between
+those two parts on a face within HINGE_REACH of the hinge line; every contact and every other face of the pair is reported.
 """
 
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 import structure_kit as kit
+
+HINGE_REACH = 0.05
 
 
 def is_gone(state, name):
@@ -34,11 +37,18 @@ def resting(state, part, faces, *covers):
     return tuple(faces) if is_settled(state, part) and all(hides(state, cover, part) for cover in covers) else ()
 
 
-def is_designed_pair(state, own, other):
-    """True when one of the two is a moved part that rests on, or hinges on, the other."""
-    return any(
-        {own, other} == {mover, partner}
-        for key in ("rests", "hinges_on") for mover, partners in state.get(key, {}).items() for partner in partners
+def hinge_distance(part, axis, centre):
+    """Distance from `centre` to the part's hinge line (through its pivot, along `axis`)."""
+    offset, direction = Vector(centre) - Vector(part.pivot), Vector(axis)
+    return (offset - direction * offset.dot(direction)).length
+
+
+def is_hinge_wedge(state, parts, axis_of, finding):
+    """True for a GAP `finding` (kind, own, other, centre) between a hinged part and its neighbour, at the hinge line."""
+    kind, own, other, centre = finding
+    return kind == "GAP" and any(
+        {own, other} == {mover, partner} and mover in parts and hinge_distance(parts[mover], axis_of(mover), centre) <= HINGE_REACH
+        for mover, partners in state.get("hinges_on", {}).items() for partner in partners
     )
 
 

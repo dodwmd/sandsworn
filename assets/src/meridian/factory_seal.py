@@ -59,7 +59,7 @@ def parallel_problems(triangles):
     problems = []
     for elevation in ELEVATIONS:
         for index, direction in enumerate(parallel_directions(elevation)):
-            count, spots = raster.view_defects(triangles, direction)
+            count, spots = raster.view_defects(triangles, raster.parallel_view(direction))
             if count:
                 problems.append(f"{count} pixels see the inside of the model from azimuth {index * 360 // AZIMUTHS}, elevation {elevation}, e.g. at {[s.tolist() for s in spots]}")
     return problems
@@ -70,7 +70,7 @@ def perspective_problems(triangles):
     problems = []
     for azimuth in range(0, 360, 360 // CAMERA_AZIMUTHS):
         for spot in SCREEN_SPOTS:
-            count, _ = raster.view_defects(perspective_soup(triangles, centre + eye_offset(azimuth, spot), centre), DOWN_AXIS)
+            count, _ = raster.view_defects(perspective_soup(triangles, centre + eye_offset(azimuth, spot), centre), raster.parallel_view(DOWN_AXIS))
             if count:
                 problems.append(f"{count} pixels see the inside of the model from the RTS camera at azimuth {azimuth}, screen spot {spot}")
     return problems

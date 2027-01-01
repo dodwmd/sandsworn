@@ -12,7 +12,8 @@ reshaped part keeps the pivot on it), the door and crane node transforms equal t
 state's band with the TEAM zone at least 0.10 lower, at most 3 TEAM islands in every state (the gate jamb pair counts as one).
 No ray from the RTS camera sees the inside of the model, at rest or with the door open and the crane run out (factory_seal),
 and the door leaves (0.34 and 0.62 tile, sideways) and the crane (0.5 tile) have room for their full travel in every state
-(factory_travel). Across the GLBs: the damage table only grows, parts only disappear, wall tops only fall.
+(factory_travel). Every roof section sits on its wall tops and meets its neighbour at the same height in every state (factory_roofs),
+and the closed door lets no ray through the gate at up to 60 degrees off its normal, either side (factory_gate). Across the GLBs: the damage table only grows, parts only disappear, wall tops only fall.
 Prints CHECK_PASS and exits 0, or one FAIL line per problem and exits 1. glTF axes: x width, y up, -z forward; sources use
 x width, y forward, z up, so points are converted first.
 """
@@ -25,6 +26,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
 sys.path.insert(0, HERE)
+import factory_gate as gate
+import factory_roofs as roofs
 import factory_seal as seal
 import factory_states as layout
 import factory_travel as travel
@@ -175,14 +178,14 @@ def model_problems(model, rest):
     wear_problems, mean = base.check_wear(model)
     islands = base.team_islands(model)
     found += seal.seal_problems(model.world_triangles()) + [f"working pose: {p}" for p in seal.seal_problems(travel.posed_triangles(model))]
-    found += travel.travel_problems(model) + box + wear_problems
+    found += travel.travel_problems(model) + roofs.roof_problems(model) + gate.gate_problems(model) + box + wear_problems
     found += [f"{islands} TEAM islands, at most {MAX_ISLANDS}"] if islands > MAX_ISLANDS else []
     print(f"MODEL wear={model.wear} parts={len(model.parts)} tris={model.triangles()} size={size['x']:.3f}x{size['y']:.3f}x{size['z']:.3f} team_islands={islands}")
     return found, mean
 
 
 def main(folder):
-    problems = [f"STATE table: {p}" for p in layout.regressions() + layout.dead_entries() + layout.orphans() + layout.buried_pilasters() + layout.jamb_problems() + layout.pocket_problems()]
+    problems = [f"STATE table: {p}" for p in layout.regressions() + layout.dead_entries() + layout.orphans() + layout.buried_pilasters() + layout.roof_support_problems() + layout.jamb_problems() + layout.pocket_problems()]
     models = {w: base.Model(os.path.join(folder, f), w, PREFIX) for w, f in FILES.items()}
     rest, means = models[100], []
     problems += [f"wear 100: {p}" for p in check_rest_joints(rest)]

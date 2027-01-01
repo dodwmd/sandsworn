@@ -28,8 +28,8 @@ PARENT, ANCHOR_HOSTS, NODE_PARTS = layout.PARENT, layout.ANCHOR_HOSTS, layout.NO
 node_transforms = pose.node_transforms
 
 
-def is_designed_pair(wear, own, other):
-    return pose.is_designed_pair(layout.STATE[wear], own, other)
+def is_designed_finding(wear, parts, finding):
+    return pose.is_hinge_wedge(layout.STATE[wear], parts, layout.axis_of, finding)
 
 
 BEAM_YS, BEAM_Z, BEAM_HALF = (-0.14, 0.34), (1.40, 1.47), 0.04
