@@ -27,19 +27,21 @@ describe("battle hud producer panel placement, help and hint", () => {
     expect(submit).toHaveBeenCalledExactlyOnceWith([{ type: "cancelQueue", player: 0, itemId: 7 }]);
   });
 
-  it("places the producer panel after the Structures list so the list never moves", () => {
+  it("keeps the status and the Structures list in a top region and the panels in a bottom slot", () => {
     const { root, stop, deliver } = setup();
     stopAll = stop;
     deliver();
-    const order = [...(root.querySelector(".ui-side")?.children ?? [])].map(
-      (node) => node.className,
-    );
-    const list = order.findIndex((name) => name.includes("ui-structures"));
-    const panel = order.findIndex(
-      (name) => name.includes("ui-structure") && !name.includes("ui-structures"),
-    );
-    expect(list).toBeGreaterThanOrEqual(0);
-    expect(panel).toBeGreaterThan(list);
+    const column = root.querySelector(".ui-side");
+    const regions = [...(column?.children ?? [])].map((node) => node.className);
+    expect(regions).toEqual(["ui-side-top", "ui-side-slot"]);
+    const top = (selector: string): Element | null =>
+      root.querySelector(`.ui-side-top > ${selector}`);
+    const slot = (selector: string): Element | null =>
+      root.querySelector(`.ui-side-slot > ${selector}`);
+    expect(top(".ui-hud")).not.toBeNull();
+    expect(top(".ui-structures")).not.toBeNull();
+    expect(slot(".ui-structure")).not.toBeNull();
+    expect(slot(".ui-selection")).not.toBeNull();
   });
 
   it("does nothing on U while the help dialog is open", () => {

@@ -21,7 +21,6 @@ const PROBE = `(() => {
     const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
     return box.top >= 0 && box.bottom <= innerHeight && hit !== null && node.contains(hit);
   };
-  side.scrollTop = 0;
   const status = [...hud.querySelectorAll("p:not([hidden]):not(.ui-hud-hint):not(.ui-hud-notice)")];
   const lastLine = status.at(-1);
   if (!lastLine || lastLine.getBoundingClientRect().bottom > innerHeight) {
@@ -40,19 +39,27 @@ const PROBE = `(() => {
   const hidden = [...header.filter((node) => !visible(node)), ...listed.filter((node) => !inSlot(node))];
   scroller.scrollTop = 0;
   if (hidden.length > 0) problems.push(hidden.length + " panel controls are not under the pointer without scrolling the column");
-  if (side.scrollTop !== 0) problems.push("the side column scrolled");
   const controls = [...panel.querySelectorAll(".ui-structure-units button, .ui-structure-queue button, .ui-structure-sell")];
   const panelBox = panel.getBoundingClientRect();
   const wide = controls.filter((node) => node.getBoundingClientRect().right > panelBox.right);
   if (wide.length > 0) problems.push(wide.length + " panel controls spill out sideways");
   const clipped = [...panel.querySelectorAll(".ui-hud-entry-label")].filter((l) => l.scrollWidth > l.clientWidth);
   if (clipped.length > 0) problems.push(clipped.length + " queue labels are clipped");
+  const listItems = [...document.querySelectorAll("#ui .ui-structures .ui-production-item")];
+  const unreachable = listItems.filter((node) => {
+    node.scrollIntoView({ block: "nearest" });
+    return !visible(node);
+  });
+  if (unreachable.length > 0) problems.push(unreachable.length + " Structures list items cannot be scrolled into reach");
+  listItems.forEach((node) => {
+    node.closest(".ui-structures").scrollTop = 0;
+    node.closest(".ui-side-top").scrollTop = 0;
+  });
   const small = [...panel.querySelectorAll(".ui-structure-queue button")].filter((b) => {
     const box = b.getBoundingClientRect();
     return box.width < 28 || box.height < 28;
   });
   if (small.length > 0) problems.push(small.length + " cancel buttons are too small to hit");
-  side.scrollTop = 0;
   return problems;
 })()`;
 

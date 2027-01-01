@@ -4,7 +4,7 @@ const TALL_VIEWPORT = 700;
 export const PROBE_LAYOUT = `(async () => {
   const queue = document.querySelector(".ui-hud-queue");
   const hud = document.querySelector(".ui-hud");
-  const menus = [...document.querySelectorAll(".ui-side > .ui-production")];
+  const menus = [...document.querySelectorAll(".ui-side-top > .ui-production")];
   const menu = menus[0];
   const lastMenu = menus[menus.length - 1];
   const structures = document.querySelector(".ui-structures");
@@ -23,13 +23,13 @@ export const PROBE_LAYOUT = `(async () => {
     return a.top >= b.top && a.bottom <= b.bottom && a.left >= b.left && a.right <= b.right;
   };
   const selection = document.querySelector(".ui-selection");
-  side.style.paddingBottom = "0";
   if (selection) selection.hidden = true;
   const wasHidden = queue.hidden;
   queue.hidden = true;
   await Promise.resolve();
   const remSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const roomBelow = innerHeight - 5.5 * remSize - lastMenu.getBoundingClientRect().bottom;
+  const slotTop = document.querySelector(".ui-side-slot").getBoundingClientRect().top;
+  const roomBelow = slotTop - lastMenu.getBoundingClientRect().bottom;
   const roomyListsScroll = menus.filter(
     (panel) => roomBelow > remSize && panel.scrollHeight > panel.clientHeight + 1,
   ).length;
@@ -167,7 +167,6 @@ export const PROBE_LAYOUT = `(async () => {
   menus.forEach((panel) => {
     panel.scrollTop = 0;
   });
-  side.style.paddingBottom = "";
   const resting = spots();
   return {
     ...result,

@@ -143,12 +143,8 @@
 }
 
 .ui-side {
-  --structure-slot: clamp(10rem, calc((100vh - 5.5rem) * 0.4), 22rem);
+  --structure-slot: clamp(10rem, calc((100vh - 5.5rem) * 0.26), 20rem);
   position: absolute;
-  box-sizing: border-box;
-  padding-bottom: var(--structure-slot);
-  overflow-y: auto;
-  scrollbar-width: thin;
   top: 1rem;
   right: 1rem;
   display: flex;
@@ -162,7 +158,25 @@
   pointer-events: none;
 }
 
-.ui-side > * {
+.ui-side-top {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.ui-side-slot {
+  display: flex;
+  flex: 0 0 var(--structure-slot);
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ui-side-top > *,
+.ui-side-slot > * {
   pointer-events: auto;
 }
 
@@ -489,32 +503,22 @@
   flex: 0 1 28rem;
 }
 
-.ui-side > .ui-hud {
+.ui-side-top > .ui-hud {
   min-height: 6.5rem;
 }
 
-.ui-side > .ui-hud:has(.ui-hud-queue:not([hidden])) {
+.ui-side-top > .ui-hud:has(.ui-hud-queue:not([hidden])) {
   min-height: 9.5rem;
 }
 
 @media (max-height: 31.25rem) {
-  .ui-side > .ui-structures {
+  .ui-side-top > .ui-structures {
     min-height: 3.5rem;
-  }
-
-  .ui-structure-lines {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 0.5rem;
   }
 }
 
-.ui-structure {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: calc(var(--structure-slot) - 0.5rem);
+.ui-side-slot > .ui-structure {
+  flex: 1 1 0;
   overflow: hidden;
 }
 

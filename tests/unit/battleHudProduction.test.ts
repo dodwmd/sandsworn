@@ -161,21 +161,6 @@ describe("battle hud unit production lives on the selected producer", () => {
     expect(statusRows()).toBe(2);
   });
 
-  it("places the producer panel below the Battle status so the status stays on top", () => {
-    const { root, stop, deliver } = setup();
-    stopAll = stop;
-    deliver();
-    const order = [...(root.querySelector(".ui-side")?.children ?? [])].map(
-      (node) => node.className,
-    );
-    const status = order.findIndex((name) => name.includes("ui-hud"));
-    const panel = order.findIndex(
-      (name) => name.includes("ui-structure") && !name.includes("ui-structures"),
-    );
-    expect(status).toBeGreaterThanOrEqual(0);
-    expect(panel).toBeGreaterThan(status);
-  });
-
   it("marks a full producer queue as full for that producer only", () => {
     const { root, selection, stop, deliver } = setup();
     stopAll = stop;

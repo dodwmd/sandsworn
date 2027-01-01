@@ -3,12 +3,14 @@ import { recordWire, sentCommands, waitFor } from "./commandWire.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
 import { pauseSim } from "./workerProbe.ts";
 import { BARRACKS, buildBarracks } from "./producerBuild.ts";
+import { structureQueuedProblems } from "./producerStructureQueued.ts";
 import { producerLayoutProblems } from "./producerLayout.ts";
 import { leftClick, type Point } from "./producerMouse.ts";
 import { readPanel, selectBarracks, selectOtherStructure } from "./producerPanel.ts";
 import {
   cancelAll,
   fillQueueProblems,
+  shiftEnterProblems,
   listingProblems,
   queueFlowProblems,
 } from "./producerQueue.ts";
@@ -18,6 +20,7 @@ const HOOK_SNAPSHOTS = `(() => {
   window.__simWorkers[0].addEventListener("message", (event) => {
     const data = event.data;
     if (!data || data.type !== "snapshot") return;
+    window.__simTick = data.tick;
     data.entities.owner.forEach((owner, row) => {
       if (owner === 0) window.__ownDefs.set(data.entities.id[row], data.entities.def[row]);
     });
@@ -72,6 +75,9 @@ async function inspectProducer(page: Cdp, placedAt: Point): Promise<string[]> {
   problems.push(...(await fillQueueProblems(page)));
   problems.push(...(await producerLayoutProblems(page, () => cancelAll(page))));
   await cancelAll(page);
+  problems.push(...(await shiftEnterProblems(page)));
+  await cancelAll(page);
+  problems.push(...(await structureQueuedProblems(page)));
   problems.push(...(await nonProducerProblems(page)));
   problems.push(...(await sellBarracks(page, placedAt)));
   return problems;

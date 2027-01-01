@@ -1,5 +1,5 @@
 import { LOCAL_PLAYER } from "../shared/localPlayer";
-import { element, type Dispose } from "../ui/dom";
+import { type Dispose } from "../ui/dom";
 import { helpIsOpen } from "../ui/helpState";
 import { mountHudPanel, type HudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
@@ -22,6 +22,7 @@ import { cancelQueued, queueOnSelected } from "./producerControl";
 import type { ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
 import { createHudNotice, type HudNotice, type HudNoticeText } from "./hudNotice";
+import { mountSideColumn } from "./sideColumn";
 import { createProducerHint, type ProducerHint } from "./producerHint";
 import { createReadyNotice } from "./readyNotice";
 import { wasRejected } from "./rejectNotice";
@@ -265,17 +266,16 @@ export function mountBattleHud(
   const producerHint = createProducerHint(context.defs, LOCAL_PLAYER);
   const readiness = createReadyNotice(context.defs, LOCAL_PLAYER);
   const pending = createPendingStructures(context);
-  const column = element("div", "ui-side");
-  root.append(column);
+  const { column, top, slot } = mountSideColumn(root);
   const toast = mountToast(root);
-  const units = mountSelectionPanel(column);
-  const panel = mountHudPanel(column, (itemId) => {
+  const units = mountSelectionPanel(slot);
+  const panel = mountHudPanel(top, (itemId) => {
     cancelQueued((commands) => {
       context.submit(commands);
     }, itemId);
   });
-  const structures = mountStructureMenu(column, context, pending, () => latest?.hud);
-  const structure = mountStructureControls(column, context, () => latest);
+  const structures = mountStructureMenu(top, context, pending, () => latest?.hud);
+  const structure = mountStructureControls(slot, context, () => latest);
   const { show, showSelection } = createRefresh(context, { units, structure, panel }, () => latest);
   const stopSelection = context.selection.subscribe(showSelection);
   const unsubscribeSnapshot = source.onSnapshot((snapshot) => {
