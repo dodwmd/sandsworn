@@ -38,12 +38,10 @@ After a session restart, rebuild state from GitHub, not memory: open PRs, the la
 
 ## Content recipe
 
-Content is JSON under `src/data`, loaded in two ways, each with tests in `tests/data`.
+Content is JSON under `src/data`, loaded in two ways.
 
-1. Collections (`units.json`, `structures.json`, `factions.json`, `levels/`, `story/`): `schema.ts` defines the shapes and `loader.ts` (`loadGameData`) parses them, indexes by id and runs the cross-checks in `refChecks.ts` and the `*Checks.ts` files. Problems go through the `Report` callback and `fail()` in `loader.ts`; `issues.ts` only formats zod schema issues.
-2. Single objects (`rules.json`, `damageMultipliers.json`, `seatColors.json`): each has its own module (`rules.ts`, `damageMultipliers.ts`, `seatColors.ts`) with its own zod schema, parsed by `parseOrThrow.ts`.
-
-Add the JSON, extend the schema or a check only when a new rule needs it, and add a `tests/data` case.
+1. Collections (`units.json`, `structures.json`, `factions.json`, `levels/`, `story/`): `schema.ts` defines the shapes and `loader.ts` (`loadGameData`) parses them, indexes by id and runs `refChecks.ts` and the `*Checks.ts` cross-checks; problems go through the `Report` callback and `fail()`. A new file only loads once `content.ts` imports it into `rawGameContent` (`levels` is an array, `story` is one file). `src/main.ts` and `src/worker/simFactory.ts` pass that object to `loadGameData`. Update `tests/data/bundledContent.test.ts`, which pins the level ids and the two faction ids, and add `tests/data` cases.
+2. Single objects (`rules.json`, `damageMultipliers.json`, `seatColors.json`): each has its own module (`rules.ts`, `damageMultipliers.ts`, `seatColors.ts`) with a zod schema and `parseOrThrow.ts`. The JSON is imported where it is used and parsed by `loadRules` (`sim/gameSystems.ts`, `game/battleHost.ts`), `loadDamageMultipliers` (`sim/gameSystems.ts`) or `loadSeatColors` (`render/meshes.ts`). Tests are `tests/data/rules.test.ts`, `damageMultipliers.test.ts` and `seatColors.test.ts`.
 
 ## Determinism
 
