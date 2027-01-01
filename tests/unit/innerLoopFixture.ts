@@ -58,7 +58,7 @@ const installScripts = (repo: string, dir: string): void => {
   writeFileSync(join(dir, "git.sh"), '#!/bin/sh\nexec git "$@"\n');
   chmodSync(join(dir, "git.sh"), 0o755);
   mkdirSync(join(dir, "bin"));
-  writeFileSync(join(dir, "bin/pnpm"), '#!/bin/sh\necho "$@"\n');
+  writeFileSync(join(dir, "bin/pnpm"), '#!/bin/sh\necho "$@"\nexit "${PNPM_STATUS:-0}"\n');
   chmodSync(join(dir, "bin/pnpm"), 0o755);
 };
 
@@ -96,6 +96,7 @@ interface Options {
   env?: Settings;
   args?: string[];
   hold?: string[];
+  pnpmStatus?: number;
 }
 
 interface Result {
@@ -123,25 +124,25 @@ done
 exec "$@"
 `;
 
-const buildEnv = (settings: Settings): NodeJS.ProcessEnv => {
-  const inherited = Object.entries(process.env).filter(
-    ([name]) => !(SETTING_NAMES as readonly string[]).includes(name),
-  );
+const buildEnv = (settings: Settings, pnpmStatus: number): NodeJS.ProcessEnv => {
   const chosen = SETTING_NAMES.map((name): [string, string | undefined] => [
     name,
     name in settings ? settings[name] : NON_DEFAULTS[name],
   ]);
   const defined = chosen.filter((entry) => entry[1] !== undefined);
   return {
-    ...Object.fromEntries([...inherited, ...defined]),
+    ...Object.fromEntries(defined),
     PATH: `${join(fx.dir, "bin")}:${process.env.PATH ?? ""}`,
+    HOME: process.env.HOME ?? fx.dir,
+    TMPDIR: fx.dir,
     XDG_RUNTIME_DIR: fx.dir,
     HELD: "",
+    PNPM_STATUS: String(pnpmStatus),
   };
 };
 
 export const run = (script: string, options: Options = {}): Result => {
-  const env = buildEnv(options.env ?? {});
+  const env = buildEnv(options.env ?? {}, options.pnpmStatus ?? 0);
   env.HELD = (options.hold ?? []).join(" ");
   mkdirSync(join(fx.dir, "sandsworn-slots"), { recursive: true });
   const result = spawnSync(

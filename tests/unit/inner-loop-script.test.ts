@@ -20,6 +20,7 @@ describe("fixture", () => {
     const head = git("rev-parse", "HEAD");
     expect(git("merge-base", "origin/main", "HEAD")).toBe(fx.fork);
     expect(new Set([fx.fork, head, fx.upstream]).size).toBe(3);
+    expect(git("rev-parse", "origin/main")).toBe(fx.upstream);
   });
 
   it("uses non-default values for every setting the scripts read", () => {
@@ -66,6 +67,15 @@ describe("test-changed", () => {
     expect(out).toBe(
       `exec vitest run --maxWorkers=${String(share(3))} --changed ${fx.fork} --passWithNoTests tests/unit/x.test.ts\n`,
     );
+  });
+
+  it("counts vitest slots from SANDSWORN_VITEST_SLOTS", () => {
+    const third = run("test-changed.sh", {
+      env: { SANDSWORN_VITEST_SLOTS: "3" },
+      hold: ["vitest.1", "vitest.2"],
+    });
+    expect(third.status).toBe(0);
+    expect(slotTaken("vitest.3")).toBe(true);
   });
 
   it("runs without a slot or worker cap in CI", () => {
@@ -176,6 +186,15 @@ describe("lint-changed", () => {
       "exec eslint --no-warn-ignored --max-warnings=0 src/branch.ts\n",
     );
   });
+});
+
+describe("exit status", () => {
+  it.each(["lint-changed.sh", "test-changed.sh", "watch.sh"])(
+    "%s passes on the status of the tool it runs",
+    (script) => {
+      expect(run(script, { pnpmStatus: 7 }).status).toBe(7);
+    },
+  );
 });
 
 describe("without origin/main", () => {
