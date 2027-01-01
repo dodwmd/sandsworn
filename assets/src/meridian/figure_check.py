@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Checks on the committed infantry GLBs and their clips (plain Python with numpy, no Blender).
 
-nix-shell -p python3Packages.numpy --run "python3 assets/src/meridian/figure_check.py public/models/meridian/units"
+nix-shell -p python3Packages.numpy --run "python3 assets/src/meridian/figure_check.py public/models/meridian/units [model key ...]"
+Model keys: the Meridian ids (default all) or `tessarine/<name>` (figure_data.model_for).
 
 Per model and state: GLB contract (one material, three 128 px maps, COLOR_0 R/G only, no animation, skin or morph
 target, triangle cap, class envelope, soles on z 0, +Y forward), node tree, pivots on the joints through every state,
@@ -38,19 +39,6 @@ MAX_TEAM_ISLANDS = 3
 FOOT_CLEARANCE = 0.06
 FOOT_REACH = (0.25, 0.32)
 WALK_WEAR = (100, 60, 25)
-JOINTS = {
-    "infantry": {
-        "hips": (0, 0, 0.44), "leg_L": (-0.085, 0, 0.44), "leg_R": (0.085, 0, 0.44), "torso": (0, 0, 0.47), "head": (0, 0, 0.725),
-        "mantle": (0, 0, 0.725), "backpack": (0, -0.185, 0.50), "shoulder_plate": (-0.15, 0, 0.742), "arm_L": (-0.16, 0, 0.70),
-        "arm_R": (0.16, 0, 0.70), "rifle": (0.18, 0, 0.46),
-    },
-    "meridian-rampart-guard": {
-        "hips": (0, 0, 0.44), "leg_L": (-0.09, 0, 0.44), "leg_R": (0.09, 0, 0.44), "torso": (0, 0, 0.47), "head": (0, 0, 0.725),
-        "backpack": (0, -0.18, 0.52), "arm_L": (-0.19, 0, 0.70), "arm_R": (0.19, 0, 0.70), "shield": (0, 0.205, 0.50),
-    },
-}
-
-
 def to_source(points):
     points = np.atleast_2d(points)
     return np.c_[points[:, 0], -points[:, 2], points[:, 1]]
@@ -178,7 +166,7 @@ def stats_drift(stats, rest, worn):
 
 
 def pivot_problems(glb, rest, wear, label):
-    problems, joints = [], JOINTS[glb.model["id"]]
+    problems, joints = [], glb.model["joints"]
     for name, node in glb.parts().items():
         if name in joints and wear == 100 and np.abs(glb.origin(node) - joints[name]).max() > TOLERANCE:
             problems.append(f"{label}: {name} pivot {glb.origin(node).round(4)} is off its joint {joints[name]}")
@@ -359,7 +347,11 @@ def clip_problems(directory, model):
 
 
 def fire_node_key(model):
-    return "infantry_rifle" if model["id"] == "infantry" else "meridian_rampart_guard_shield"
+    return f"{model['prefix']}_{next(iter(model['fire']))}"
+
+
+def fires_along_barrel(model):
+    return next(iter(model["fire"])) == "rifle"
 
 
 def front_normal(glb, node):
@@ -373,7 +365,7 @@ def front_normal(glb, node):
 
 def reference_axis(glb, model, node):
     """World direction (source space) that a fire move must follow: the barrel for the rifle, the shield face normal."""
-    if model["id"] == "infantry":
+    if fires_along_barrel(model):
         axis = glb.origin(glb.index["anchor_muzzle"]) - glb.origin(node)
     else:
         axis = front_normal(glb, node)
@@ -391,14 +383,14 @@ def axis_problems(glb, model, label):
     dot = float(np.dot(reference_axis(glb, model, node), node_forward(glb, node)))
     angle = math.degrees(math.acos(min(1.0, dot)))
     print(f"FIRE_AXIS {label} {angle:.3f} deg")
-    target = "barrel" if model["id"] == "infantry" else "shield plane"
+    target = "barrel" if fires_along_barrel(model) else "shield plane"
     return [f"{label}: fire node axis is {angle:.2f} deg off the {target}"] if angle > AXIS_TOLERANCE_DEG else []
 
 
 def fire_problems(directory, document, model, label):
     problems, fire = [], document["fire"]["translation"]
     key = fire_node_key(model)
-    expected = np.array([0.0, 0.0, 0.03]) if model["id"] == "infantry" else np.array([0.0, -0.04, 0.0])
+    expected = np.array(clip.to_gltf(next(iter(model["fire"].values()))[1]))
     if key not in fire or np.abs(np.array(fire[key]) - expected).max() > 1e-6:
         problems.append(f"{label}: fire move {fire.get(key)} is not {expected.tolist()} (glTF, node axes)")
     for wear in data.STATE_ORDER:
@@ -413,7 +405,7 @@ def fire_problems(directory, document, model, label):
 def main():
     directory = sys.argv[1]
     problems = []
-    for model in data.MODELS.values():
+    for model in (data.model_for(key) for key in sys.argv[2:] or data.MODELS):
         problems += damage_problems(model) + state_problems(directory, model) + clip_problems(directory, model)
     for line in problems:
         print("FAIL", line)
@@ -421,4 +413,5 @@ def main():
     sys.exit(1 if problems else 0)
 
 
-main()
+if __name__ == "__main__":
+    main()

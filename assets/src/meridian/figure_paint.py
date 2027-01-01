@@ -3,7 +3,11 @@
 Reads the per-face `region` attribute (palette id from harvester_geo) and layers: enamel spall, edge
 chipping, rust streaks, soot, scorch fans, settled dust, storm frosting. `bake_mode` Value nodes pick
 what the emission outputs: 0 base colour, 1 roughness, 2 metallic. TEAM faces end as luminance-only grey.
+A `Look` carries everything a house changes (palette, the soft regions that never chip, spall or rust, weathering colours,
+soot and scorch placement); MERIDIAN is the look of both Meridian figures.
 """
+
+from dataclasses import dataclass
 
 import bpy
 
@@ -39,7 +43,36 @@ SCORCH_FANS = {
 }
 
 
-def build_material(model_id, wear, shaded=False, seat=None):
+@dataclass(frozen=True)
+class Look:
+    palette: dict
+    soft: tuple
+    glass: int | None
+    soot_centre: dict
+    scorch_fans: dict
+    tint: tuple = (0.5, 0.78)
+    under: tuple = ("211E1B", "5E382D")
+    rust: str = "5B3A2E"
+    frost: tuple = (0.55, 0.52, 0.46)
+    chip: str = "948E84"
+    dust: str = "A09685"
+    dust_shield: float = 0.65
+    ground_dust: float = 0.7
+    team_scorch: float = 1.0
+    team_grey: float = 0.6
+
+
+MERIDIAN = Look(PALETTE, (geo.RUBBER,), geo.GLASS, SOOT_CENTRE, SCORCH_FANS)
+
+
+def any_region(g, region, ids):
+    mask = g.is_region(region, ids[0])
+    for k in ids[1:]:
+        mask = g.math("MAXIMUM", mask, g.is_region(region, k))
+    return mask
+
+
+def build_material(model_id, wear, shaded=False, seat=None, look=MERIDIAN):
     mat = bpy.data.materials.new("figure_hp_paint")
     mat.use_nodes = True
     tree = mat.node_tree
@@ -69,8 +102,9 @@ def build_material(model_id, wear, shaded=False, seat=None):
     ao = g.node("ShaderNodeAmbientOcclusion", samples=12).outputs["AO"]
     g.n[-1].inputs["Distance"].default_value = 0.03
 
-    is_team, is_glass = (g.is_region(region, k) for k in (geo.TEAM, geo.GLASS))
-    is_rubber = g.is_region(region, geo.RUBBER)
+    is_team = g.is_region(region, geo.TEAM)
+    is_glass = g.is_region(region, look.glass) if look.glass is not None else 0.0
+    is_rubber = any_region(g, region, look.soft)
     plain = g.math("SUBTRACT", 1.0, is_glass, clamp=True)
     metalish = g.math("SUBTRACT", 1.0, is_rubber, clamp=True)
 
@@ -82,33 +116,33 @@ def build_material(model_id, wear, shaded=False, seat=None):
     metal_v = g.node("ShaderNodeValue")
     metal_v.outputs[0].default_value = 0.0
     rough, metal = rough_v.outputs[0], metal_v.outputs[0]
-    for key, (hexv, r, m) in PALETTE.items():
+    for key, (hexv, r, m) in look.palette.items():
         mask = g.is_region(region, key)
-        c = lin(hexv) if hexv else (0.6, 0.6, 0.6)
+        c = lin(hexv) if hexv else (look.team_grey,) * 3
         col = g.mix(mask, col, (*c, 1.0))
         rough = g.mix(mask, rough, r, "FLOAT")
         metal = g.mix(mask, metal, m, "FLOAT")
 
-    tint = g.math("MULTIPLY_ADD", n_mid, 0.5, 0.78)
+    tint = g.math("MULTIPLY_ADD", n_mid, *look.tint)
     col = g.vmath("MULTIPLY", col, tint).outputs[0]
 
     frost = g.math("SUBTRACT", 1.0, g.ramp(pits, 0.04, 0.2))
     frost = g.math("MULTIPLY", frost, g.math("MULTIPLY", g.math("MULTIPLY", plain, metalish), 0.10 + 0.14 * wt))
-    col = g.mix(frost, col, (0.55, 0.52, 0.46, 1.0))
+    col = g.mix(frost, col, (*look.frost, 1.0))
     rough = g.mix(g.math("MULTIPLY", frost, 2.0, clamp=True), rough, 0.7, "FLOAT")
 
     score = g.math("ADD", g.math("MULTIPLY", n_mid, 0.55), g.math("MULTIPLY", edge, 0.55))
     score = g.math("ADD", score, g.math("MULTIPLY", n_fine, 0.2))
     spall = g.ramp(score, 0.98 - wt * 0.78, 1.02 - wt * 0.78 + 0.05)
     spall = g.math("MULTIPLY", spall, g.math("SUBTRACT", 1.0, g.math("MAXIMUM", is_rubber, is_glass)))
-    under = g.mix(g.ramp(n_coarse, 0.45, 0.55), (*lin("211E1B"), 1.0), (*lin("5E382D"), 1.0))
+    under = g.mix(g.ramp(n_coarse, 0.45, 0.55), (*lin(look.under[0]), 1.0), (*lin(look.under[1]), 1.0))
     col = g.mix(spall, col, under)
     rough = g.mix(spall, rough, 0.72, "FLOAT")
     metal = g.mix(spall, metal, 0.0, "FLOAT")
 
     chip = g.math("MULTIPLY", g.ramp(edge, 0.25, 0.7), g.ramp(g.math("ADD", n_fine, g.math("MULTIPLY", n_mid, 0.5)), 0.45 - wt * 0.35, 0.8 - wt * 0.35))
     chip = g.math("MULTIPLY", chip, g.math("MULTIPLY", plain, metalish))
-    col = g.mix(chip, col, (*lin("948E84"), 1.0))
+    col = g.mix(chip, col, (*lin(look.chip), 1.0))
     rough = g.mix(chip, rough, 0.34, "FLOAT")
     metal = g.mix(chip, metal, 1.0, "FLOAT")
 
@@ -116,24 +150,28 @@ def build_material(model_id, wear, shaded=False, seat=None):
     rust_m = g.math("MULTIPLY", g.ramp(n_streak, 0.52, 0.66), g.math("ADD", g.math("MULTIPLY", crev, 0.9), 0.15 + wt * 0.35))
     rust_m = g.math("MULTIPLY", rust_m, g.math("MULTIPLY", plain, g.math("SUBTRACT", 1.0, g.math("MULTIPLY", is_team, 0.7))))
     rust_m = g.math("MULTIPLY", g.math("MULTIPLY", rust_m, metalish), wt * 1.2, clamp=True)
-    col = g.mix(rust_m, col, (*lin("5B3A2E"), 1.0))
+    col = g.mix(rust_m, col, (*lin(look.rust), 1.0))
     rough = g.mix(rust_m, rough, 0.86, "FLOAT")
     metal = g.mix(rust_m, metal, 0.0, "FLOAT")
 
-    soot_d = g.dist_to(pos, SOOT_CENTRE[model_id])
+    soot_d = g.dist_to(pos, look.soot_centre[model_id])
     soot = g.math("MULTIPLY", g.math("SUBTRACT", 1.0, g.ramp(soot_d, 0.02, 0.24)), 0.8 + 0.2 * wt)
     soot = g.math("MULTIPLY", soot, g.math("MULTIPLY", plain, g.ramp(n_mid, 0.3, 0.6)))
+    if wear and look.team_scorch < 1.0:
+        soot = g.math("MULTIPLY", soot, g.math("SUBTRACT", 1.0, g.math("MULTIPLY", is_team, 1.0 - look.team_scorch)))
     col = g.mix(soot, col, (*lin("161412"), 1.0))
     rough = g.mix(soot, rough, 0.95, "FLOAT")
 
     scorch = 0.0
-    for centre, radius in SCORCH_FANS[model_id][wear]:
+    for centre, radius in look.scorch_fans[model_id][wear]:
         d = g.dist_to(pos, centre)
         wob = g.math("MULTIPLY", g.math("SUBTRACT", n_mid, 0.5), 0.5)
         m = g.math("SUBTRACT", 1.0, g.ramp(g.math("ADD", d, wob), radius * 0.35, radius))
         scorch = m if scorch == 0.0 else g.math("MAXIMUM", scorch, m)
     if scorch != 0.0:
         scorch = g.math("MULTIPLY", scorch, plain)
+        if wear and look.team_scorch < 1.0:
+            scorch = g.math("MULTIPLY", scorch, g.math("SUBTRACT", 1.0, g.math("MULTIPLY", is_team, 1.0 - look.team_scorch)))
         col = g.mix(g.math("MULTIPLY", scorch, 0.92), col, (*lin("1C1A18"), 1.0))
         rough = g.mix(scorch, rough, 0.92, "FLOAT")
         metal = g.mix(scorch, metal, 0.0, "FLOAT")
@@ -141,10 +179,10 @@ def build_material(model_id, wear, shaded=False, seat=None):
     dust = g.math("MULTIPLY", g.ramp(up, 0.35, 0.9), g.math("ADD", g.math("MULTIPLY", n_mid, 0.8), 0.25))
     dust = g.math("ADD", dust, g.math("MULTIPLY", crev, 0.45))
     ground = g.math("SUBTRACT", 1.0, g.ramp(z, 0.02, 0.16))
-    dust = g.math("ADD", dust, g.math("MULTIPLY", ground, 0.7 if wear else 0.2))
+    dust = g.math("ADD", dust, g.math("MULTIPLY", ground, look.ground_dust if wear else 0.2))
     dust = g.math("MULTIPLY", dust, g.math("MULTIPLY", plain, 0.35 + 0.4 * wt), clamp=True)
-    dust = g.math("MULTIPLY", dust, g.math("SUBTRACT", 1.0, g.math("MAXIMUM", g.math("MULTIPLY", is_team, 0.55), g.math("MULTIPLY", is_rubber, 0.65))))
-    col = g.mix(dust, col, (*lin("A09685"), 1.0))
+    dust = g.math("MULTIPLY", dust, g.math("SUBTRACT", 1.0, g.math("MAXIMUM", g.math("MULTIPLY", is_team, 0.55), g.math("MULTIPLY", is_rubber, look.dust_shield))))
+    col = g.mix(dust, col, (*lin(look.dust), 1.0))
     rough = g.mix(dust, rough, 0.93, "FLOAT")
     metal = g.mix(dust, metal, 0.0, "FLOAT")
 

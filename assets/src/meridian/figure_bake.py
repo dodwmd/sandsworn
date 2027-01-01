@@ -1,12 +1,14 @@
 """Bake an infantry high poly onto the low poly atlas: tangent normal, AO, curvature/edge-aware painted
 base colour, roughness and metallic. Writes <model>_maps/wear<N>_{base,normal,orm}.png (128 px).
 
-blender -b --factory-startup --python figure_bake.py -- <infantry|meridian-rampart-guard> <wear: 100|60|25|0> [samples]
+blender -b --factory-startup --python-exit-code 1 --python figure_bake.py -- <model key> <wear: 100|60|25|0> [samples]
+Model keys: infantry, meridian-rampart-guard or tessarine/<name> (figure_data.model_for).
 The low poly is built in a fixed order and its UVs come from the committed wear<N>_uv.npy, which is applied only when
 its stored vertex positions match the built mesh. Cycles uses a fixed seed; pixel values can still differ between
 machines. Run once per wear state.
 """
 
+import importlib
 import os
 import sys
 
@@ -21,12 +23,12 @@ WEAR = int(args[1]) if len(args) > 1 else 100
 SAMPLES = int(args[2]) if len(args) > 2 else 64
 TEX = 128
 
-import figure_paint as paint
-from figure_data import MODELS
+from figure_data import SOURCE_ROOT, model_for
 from harvester_geo import tri_count
 
-ENTRY = MODELS[MODEL]["prefix"]
-ns = {"__file__": os.path.join(HERE, f"{ENTRY}.py"), "WEAR": WEAR, "BUILD": False}
+SPEC = model_for(MODEL)
+paint = importlib.import_module(SPEC["paint"])
+ns = {"__file__": os.path.join(SOURCE_ROOT, SPEC["entry"]), "WEAR": WEAR, "BUILD": False}
 exec(open(ns["__file__"]).read(), ns)
 geo = ns["geo"]
 MAPS = ns["MAPS"]
@@ -128,7 +130,7 @@ def hidden_faces(low, normal, parts):
 def main():
     os.makedirs(MAPS, exist_ok=True)
     scene_setup()
-    material = paint.build_material(MODEL, WEAR)
+    material = paint.build_material(SPEC["id"], WEAR)
     hps = hp_objects(material)
     low, parts, _ = ns["joined_low"](WEAR)
     print(f"LOWPOLY triangles={sum(tri_count(p) for p in parts)}")
@@ -152,7 +154,7 @@ def main():
     metal_node.outputs[0].default_value = 0.0
     occ = np.clip(ao[..., 0], 0, 1)
     base = colour.copy()
-    base[..., :3] *= (1.0 - 0.45 * (1.0 - occ))[..., None]
+    base[..., :3] *= (1.0 - SPEC.get("ao_strength", 0.45) * (1.0 - occ))[..., None]
     orm = np.stack([occ, np.clip(rough[..., 0], 0, 1), np.clip(metal[..., 0], 0, 1), np.ones_like(occ)], axis=-1)
     save(base, "base", "sRGB")
     save(normal, "normal", "Non-Color")
