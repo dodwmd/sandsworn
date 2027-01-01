@@ -24,6 +24,7 @@ TEAM_GREY = (0.45, 0.75)
 TEAM_GREY_MEAN = 0.08
 TAPE_LUMINANCE = 0.6
 WRECK_TEAM_SLACK = 0.01
+WRECK_CLOTH_MAX = 0.12
 TEAM_CHANNEL_SPREAD = 0.03
 CLOTH_NODES = ("harvester_sling", "harvester_lid", "harvester_cab_shade", "harvester_flap_L", "harvester_flap_R")
 
@@ -162,6 +163,13 @@ def team_grey_problems(glb, wear):
     if spread >= TEAM_CHANNEL_SPREAD:
         problems.append(f"TEAM channel spread {spread:.3f}")
     return problems
+
+
+def wreck_cloth_problems(glb):
+    """Messages when an untagged texel of a cloth node at the wreck is brighter than scorch (chapter 11 section 5: no untagged cloth survives)."""
+    texels = srgb_to_linear(Maps(glb).base_colour()[eroded(node_texels(glb, CLOTH_NODES, team=False))])
+    brightest = float(luminance(texels).max())
+    return [f"untagged texel luminance {brightest:.3f} above {WRECK_CLOTH_MAX}"] if brightest > WRECK_CLOTH_MAX else []
 
 
 def corner_wear(glb):

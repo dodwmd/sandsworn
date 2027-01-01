@@ -127,11 +127,13 @@ def void(glb, wear, report):
 
 def contacts(glb, wear, report):
     parts = contact.part_triangles(glb)
-    floating = contact.floating_parts(parts)
-    report(f"wear {wear}: every part reaches the frame through contacts of at most {contact.CONTACT} tile (floating {floating})", not floating)
+    floating = contact.floating_pieces(parts)
+    report(f"wear {wear}: every welded piece reaches the ground through contacts of at most {contact.CONTACT} tile (floating {floating})", not floating)
     off = contact.wheels_off_ground(parts)
     report(f"wear {wear}: every wheel stands on the ground (off {off})", not off)
     if wear in OPERATING:
+        for label, pieces in contact.posed_floating(glb, parts).items():
+            report(f"wear {wear}: {label}: every welded piece still reaches the ground (floating {pieces})", not pieces)
         for beat, problems in contact.beat_problems(glb, parts).items():
             report(f"wear {wear}: {beat} crosses no static part, at rest or in any pose ({problems})", not problems)
 
@@ -261,6 +263,9 @@ def colour_rules(glb, wear, report):
     report(f"wear {wear}: baked base colour has {maps.amber_pixels(image)} amber pixels", maps.amber_pixels(image) == 0)
     team = maps.team_grey_problems(glb, wear)
     report(f"wear {wear}: TEAM albedo is neutral grey in its band ({team})", not team)
+    if wear == 0:
+        scorched = maps.wreck_cloth_problems(glb)
+        report(f"wear 0: every untagged cloth texel at the wreck is scorched ({scorched})", not scorched)
     problems = maps.wear_problems(glb, wear)
     report(f"wear {wear}: wear G bands {problems}", not problems)
 

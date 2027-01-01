@@ -42,14 +42,52 @@ ANCHOR_HOSTS = {
 # cloth name: (part, low-poly cells)
 CLOTHS = {"sling": ("sling", (5, 2)), "funnel": ("header", (5, 2)), "floor": ("cab", (2, 2)), "flap_L": ("flap_L", (3, 2)),
           "flap_R": ("flap_R", (3, 2)), "lid": ("lid", (3, 3)), "shade": ("cab_shade", (4, 3))}
-# what stays of a TEAM cloth at the wreck: a scorched block at its own hinge or seam
-STUBS = {"funnel": {(i, 0) for i in range(5)}, "shade": {(i, j) for i in (1, 2) for j in (1, 2)}, "flap_L": {(i, 0) for i in range(3)},
-         "flap_R": {(i, 0) for i in range(3)}, "lid": {(1, 0), (1, 1)}}
+TINE_X = (-0.40, -0.14, 0.14, 0.40)
+TINE_ROOT_CELLS = dict(zip(TINE_X, ((0, 0), (1, 0), (3, 0), (4, 0))))
+WRECK_GONE = ("sling", "cab", "load_50", "load_100", "ribbon_L1", "ribbon_R1")
+
+
+def cell_block(name, columns, rows):
+    return {(i, j) for i in columns for j in rows if i < CLOTHS[name][1][0] and j < CLOTHS[name][1][1]}
+
+
+# low-poly cells carrying the TEAM tag; a cloth absent here is not TEAM
+TEAM_CELLS = {
+    "lid": cell_block("lid", (1,), (0, 1)),
+    "shade": cell_block("shade", (1, 2), (0, 1)),
+    "flap_L": cell_block("flap_L", range(3), range(2)),
+    "flap_R": cell_block("flap_R", range(3), range(2)),
+}
+# the cells a cloth is tied to its tube by, where that is fewer than its TEAM cells (or it has none)
+ATTACH_CELLS = {
+    "funnel": {(0, 0), (4, 0)},
+    "flap_L": cell_block("flap_L", range(3), (0,)),
+    "flap_R": cell_block("flap_R", range(3), (0,)),
+}
+
+
+def wreck_cells(name):
+    """What stays of a cloth at the wreck: the cells it is attached by, else its TEAM cells (a scorched block at its own seam)."""
+    return ATTACH_CELLS.get(name, TEAM_CELLS.get(name, set()))
+
+
+def team_cell(name):
+    cells = TEAM_CELLS.get(name)
+    return None if cells is None else (lambda i, j: (i, j) in cells)
+
+
+def wreck_tines():
+    """The tines whose root cell of the funnel survives the wreck."""
+    return tuple(x for x in TINE_X if TINE_ROOT_CELLS[x] in wreck_cells("funnel"))
 
 
 def cells_except(name, kept):
     columns, rows = CLOTHS[name][1]
     return tuple((i, j) for j in range(rows) for i in range(columns) if (i, j) not in kept)
+
+
+def wreck_holes():
+    return {name: cells_except(name, wreck_cells(name)) for name, (part, _) in CLOTHS.items() if part not in WRECK_GONE}
 
 
 DELTAS = {
@@ -66,10 +104,9 @@ DELTAS = {
         "smoke": True,
     },
     0: {
-        "gone": ("sling", "cab", "load_50", "load_100", "ribbon_L1", "ribbon_R1"),
+        "gone": WRECK_GONE,
         "hinge": {"hopper": 9, "lid": -9, "cab_shade": 10, "header": -14},
-        "holes": {"funnel": cells_except("funnel", STUBS["funnel"]), "shade": cells_except("shade", STUBS["shade"]), "flap_L": cells_except("flap_L", STUBS["flap_L"]),
-                  "flap_R": cells_except("flap_R", STUBS["flap_R"]), "lid": cells_except("lid", STUBS["lid"])},
+        "holes": wreck_holes(),
     },
 }
 

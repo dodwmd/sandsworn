@@ -1,6 +1,6 @@
 """Committed-UV guard for the Tessarine harvester: the stored layout applies to the built mesh and a perturbed one is rejected.
 
-blender -b --factory-startup --python-exit-code 1 --python tess_harvester_uv_check.py
+blender -b --factory-startup --threads 6 --python-exit-code 1 --python tess_harvester_uv_check.py
 For each wear state: the committed wear<N>_uv.npy must be accepted by harvester_uv.load_uv on the freshly built low poly,
 and a copy with one stored vertex position moved by 0.001 tile must be refused. Prints UV_GUARD_OK or exits non-zero.
 """

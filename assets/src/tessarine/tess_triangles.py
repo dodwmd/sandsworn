@@ -96,3 +96,26 @@ def crossing_pairs(a, b):
         j = (i + 1) % 3
         crossed |= segments_pierce(ta[:, i], ta[:, j], tb) | segments_pierce(tb[:, i], tb[:, j], ta)
     return int(crossed.sum())
+
+
+WELD = 1e-5
+
+
+def welded_pieces(triangles):
+    """The triangle soup split into pieces that share vertices (welded at WELD), as a list of (n, 3, 3) arrays."""
+    keys = np.round(triangles.reshape(-1, 3) / WELD).astype(np.int64)
+    _, vertex = np.unique(keys, axis=0, return_inverse=True)
+    corners = vertex.reshape(-1, 3)
+    parent = np.arange(corners.max() + 1)
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for a, b, c in corners:
+        parent[find(b)] = find(a)
+        parent[find(c)] = find(a)
+    roots = np.array([find(a) for a in corners[:, 0]])
+    return [triangles[roots == root] for root in np.unique(roots)]

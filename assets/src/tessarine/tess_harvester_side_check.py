@@ -9,7 +9,7 @@ Side view axes: rows are z (up), columns are y (forward).
 import numpy as np
 
 import meridian_bulwark_tank_check as kit
-import slab_works_seal as raster
+import structure_seal as raster
 
 CELL = 0.005
 WHEEL_PREFIX = "harvester_wheel_"

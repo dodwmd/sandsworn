@@ -1,9 +1,10 @@
 """Seal check for the Tessarine harvester GLBs: no ray from the RTS camera may see the inside of the model.
 
 python3 tess_harvester_seal.py <glb...>
-The Meridian sweeps (parallel rays at 5, 7, 10, 15, 30 and 45 degrees, the perspective RTS camera with the model at the top,
-middle and bottom of the screen) run here over 16 azimuths instead of 8, so a hole whose sightline lies between two of eight is
-also found. The Meridian module is used as is: its view builders and pixel test are called, its azimuth count is not changed.
+Built on structure_seal's public view builders (`parallel_view`, `perspective_view`, `view_defects`). Each GLB is sealed at rest
+and with the header, the shade and the sling at both ends of their beat (tess_harvester_contact_check), so a moved part that
+opens a gap is found. Views: parallel rays at 5, 7, 10, 15, 30 and 45 degrees, and the perspective RTS camera at 14, 22 and 48
+tiles with the model at the top, middle and bottom of the screen, each over 16 azimuths, at a grid spacing of SPACING tiles.
 Cloth is closed slabs, so a holed state is its own sealed geometry.
 """
 
@@ -13,11 +14,18 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "meridian"))
 import meridian_bulwark_tank_check as glb_reader
-import slab_works_seal as seal
+import structure_seal as seal
+import tess_harvester_contact_check as contact
 
 AZIMUTHS = 16
+ELEVATIONS = (5, 7, 10, 15, 30, 45)
+DISTANCES = (14.0, 22.0, 48.0)
+SCREEN_POSITIONS = (1.0, 0.0, -1.0)
+CAMERA_PITCH_DEGREES, CAMERA_FOV = 30.0, 0.8
+SPACING = 0.008
 
 
 def view_directions(elevation_degrees):
@@ -27,23 +35,28 @@ def view_directions(elevation_degrees):
     return -towards_camera
 
 
-def perspective_directions(centre_position):
-    elevation = seal.CAMERA_PITCH_DEGREES - np.degrees(np.arctan(centre_position * np.tan(seal.CAMERA_FOV / 2)))
-    return view_directions(elevation)
+def perspective_elevation(screen_position):
+    return CAMERA_PITCH_DEGREES - np.degrees(np.arctan(screen_position * np.tan(CAMERA_FOV / 2)))
+
+
+def finer(view):
+    """The same camera on a grid of SPACING tiles at the model."""
+    return view._replace(spacing=view.spacing * SPACING / seal.SPACING)
 
 
 def seal_views():
-    """(label, view) for every swept camera, AZIMUTHS per elevation and per screen position."""
-    for elevation in seal.ELEVATIONS:
+    """(label, view) for every swept camera, AZIMUTHS per elevation, distance and screen position."""
+    for elevation in ELEVATIONS:
         for direction in view_directions(elevation):
-            yield f"elevation {elevation}", seal.parallel_view(direction)
-    for position in seal.SCREEN_POSITIONS:
-        for direction in perspective_directions(position):
-            yield f"perspective camera, model at screen position {position}", seal.perspective_view(direction)
+            yield f"elevation {elevation}", finer(seal.parallel_view(direction))
+    for distance in DISTANCES:
+        for position in SCREEN_POSITIONS:
+            for direction in view_directions(perspective_elevation(position)):
+                yield f"perspective camera at {distance:g} tiles, screen position {position}", finer(seal.perspective_view(direction, distance))
 
 
 def view_count():
-    return (len(seal.ELEVATIONS) + len(seal.SCREEN_POSITIONS)) * AZIMUTHS
+    return (len(ELEVATIONS) + len(DISTANCES) * len(SCREEN_POSITIONS)) * AZIMUTHS
 
 
 def seal_problems(triangles):
@@ -56,27 +69,23 @@ def seal_problems(triangles):
     return problems
 
 
-def model_triangles(path, pose=None):
-    """World triangles of the GLB; `pose(glb, name) -> 4x4 matrix or None` moves whole nodes for the posed seal checks."""
-    glb = glb_reader.Glb(path)
-    parts = []
-    for index in glb.mesh_nodes():
-        triangles = glb_reader.world_triangles(glb, index)
-        matrix = pose(glb, glb.nodes[index]["name"]) if pose else None
-        if matrix is not None:
-            triangles = triangles @ matrix[:3, :3].T + matrix[:3, 3]
-        parts.append(triangles)
-    return np.concatenate(parts)
+def soups(glb):
+    """(pose label, triangle soup) at rest and at both ends of every beat."""
+    parts = contact.part_triangles(glb)
+    yield "rest", np.concatenate(list(parts.values()))
+    for label, moved in contact.posed_parts(glb, parts):
+        yield label, np.concatenate(list(moved.values()))
 
 
 def main():
     failed = False
     for path in sys.argv[1:]:
-        problems = seal_problems(model_triangles(path))
-        print(f"{'FAIL' if problems else 'PASS'} seal {os.path.basename(path)}: {view_count()} views, {len(problems)} leaking")
-        for line in problems[:6]:
-            print("  " + line)
-        failed = failed or bool(problems)
+        for label, triangles in soups(glb_reader.Glb(path)):
+            problems = seal_problems(triangles)
+            print(f"{'FAIL' if problems else 'PASS'} seal {os.path.basename(path)} {label}: {view_count()} views, {len(problems)} leaking", flush=True)
+            for line in problems[:6]:
+                print("  " + line)
+            failed = failed or bool(problems)
     sys.exit(1 if failed else 0)
 
 

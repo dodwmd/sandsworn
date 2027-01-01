@@ -12,7 +12,6 @@ funnel-rake header on a cross beam. The engine cover and the mud ribbons are can
 
 import math
 
-import bmesh
 from mathutils import Matrix
 
 import tess_harvester_states as states
@@ -36,7 +35,6 @@ SHADE_Y, SHADE_HALF_WIDTH, SHADE_PEAK = (0.0, 0.46), 0.28, 0.885
 SLING_Y = (-0.60, -0.22)
 SLING_HALF_WIDTH, SLING_DEPTH, SLING_RIM_Z, SLING_SAG = 0.22, 0.18, 0.56, 0.04
 FUNNEL_Y = (0.58, 0.72)
-TINE_X = (-0.40, -0.14, 0.14, 0.40)
 RIBBONS = {"L1": -0.10, "L2": -0.265, "R1": 0.10, "R2": 0.265}
 LOAD_CENTRE, LOAD_BASE_Z, LOAD_RADII = (0.0, -0.38), 0.44, (0.19, 0.155)
 LOAD_TOPS = {50: 0.62, 100: 0.78}
@@ -150,7 +148,7 @@ def flap(hp, side, wear):
     name = "flap_R" if side > 0 else "flap_L"
     P = TPart(name, hp, (side * 0.232, -0.30, 0.59))
     surface, outward = bowed_patch(V(side * 0.232, -0.45, 0.59), V(side * 0.232, -0.15, 0.59), V(side * 0.47, -0.45, 0.56), V(side * 0.47, -0.15, 0.56), -0.02, V(side * 0.3, 0, 0.95))
-    P.cloth(Cloth(surface, (3, 2), pal.CANVAS, outward, team=True, keep=states.cell_kept(wear, name), span=(0.30, 0.22)))
+    P.cloth(Cloth(surface, (3, 2), skin(wear), outward, team=True, keep=states.cell_kept(wear, name), span=(0.30, 0.22), team_cells=states.team_cell(name)))
     if wear == 0:
         stub_tie(P, (side,), 0.23, 0.27, -0.55, -0.43, 0.54, 0.60)
     return P
@@ -163,7 +161,7 @@ def lid(hp, wear):
         y, z = surface_point(HOOD, v)
         return V(-HOOD_HALF_WIDTH + 2 * HOOD_HALF_WIDTH * u, y, z - HOOD_DROOP * (2 * u - 1) ** 2)
 
-    P.cloth(Cloth(surface, (3, 3), pal.CANVAS, lambda u, v: V(0, -0.3, 1), team=True, keep=states.cell_kept(wear, "lid"), span=(0.78, 0.36), team_cells=lambda i, j: i == 1 and j < 2))
+    P.cloth(Cloth(surface, (3, 3), skin(wear), lambda u, v: V(0, -0.3, 1), team=True, keep=states.cell_kept(wear, "lid"), span=(0.78, 0.36), team_cells=states.team_cell("lid")))
     if wear == 0:
         stub_tie(P, (-1, 1), 0.12, 0.27, -0.60, -0.54, 0.74, 0.79)
     return P
@@ -175,7 +173,7 @@ def shade(hp, wear):
     def surface(u, v):
         return V(-SHADE_HALF_WIDTH + 2 * SHADE_HALF_WIDTH * u, lerp(SHADE_Y[0], SHADE_Y[1], v), SHADE_PEAK - 0.075 * (2 * v - 1) ** 2 - 0.03 * (2 * u - 1) ** 2)
 
-    P.cloth(Cloth(surface, (4, 3), pal.CANVAS, lambda u, v: V(0, 0, 1), team=True, keep=states.cell_kept(wear, "shade"), span=(0.56, 0.46), team_cells=lambda i, j: i in (1, 2) and j < 2))
+    P.cloth(Cloth(surface, (4, 3), skin(wear), lambda u, v: V(0, 0, 1), team=True, keep=states.cell_kept(wear, "shade"), span=(0.56, 0.46), team_cells=states.team_cell("shade")))
     if wear == 0:
         stub_tie(P, (-1, 1), 0.12, 0.27, 0.19, 0.25, 0.80, 0.85)
     return P
@@ -218,9 +216,9 @@ def header(hp, wear):
     return P
 
 
-def tines(hp):
+def tines(hp, wear):
     P = TPart("tines", hp, states.HINGES["header"][0])
-    for x in TINE_X:
+    for x in states.wreck_tines() if wear == 0 else states.TINE_X:
         lip = 0.54 - 0.30 * math.sqrt(1 - (x / 0.52) ** 2)
         root = V(x, 0.645, lip + 0.05)
         P.box(rotated_box(box_pts(x - 0.075, x + 0.075, 0.645, 0.785, root.z - 0.025, root.z + 0.025), root, -12), pal.STEEL, drop=())
@@ -229,13 +227,12 @@ def tines(hp):
 
 def load_stage(hp, stage):
     P = TPart(f"load_{stage}", hp, (LOAD_CENTRE[0], LOAD_CENTRE[1], LOAD_BASE_Z))
-    faces = mound(P, *LOAD_CENTRE, *LOAD_RADII, LOAD_BASE_Z, LOAD_TOPS[stage], 24 if hp else 8, 6 if hp else 3, stage)
-    bmesh.ops.delete(P.bm, geom=[faces[-1]], context="FACES_ONLY")
+    mound(P, *LOAD_CENTRE, *LOAD_RADII, LOAD_BASE_Z, LOAD_TOPS[stage], 24 if hp else 8, 6 if hp else 2, stage)
     return P
 
 
 def rest_parts(hp, wear):
-    parts = [frame(hp), hopper(hp), header(hp, wear), tines(hp)]
+    parts = [frame(hp), hopper(hp), header(hp, wear), tines(hp, wear)]
     parts += [wheel(hp, tag, wear) for tag in states.WHEEL_AXLES]
     parts += [sling(hp, wear), flap(hp, -1, wear), flap(hp, 1, wear), lid(hp, wear), shade(hp, wear), cab(hp, wear), engine(hp, wear)]
     parts += [ribbon(hp, tag) for tag in RIBBONS]
