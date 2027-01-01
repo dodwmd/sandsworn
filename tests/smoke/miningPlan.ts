@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Point } from "./screenScan.ts";
 
-export const MILLI = 1000;
+const MILLI = 1000;
 const ROUTE_DETOUR = 2;
 const DATA = "src/data";
 
