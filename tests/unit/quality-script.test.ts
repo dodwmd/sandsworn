@@ -30,22 +30,22 @@ const addStep = (name: string, body: string): void => {
 const slowDone = join(dir, "slow-done");
 const ranLog = join(dir, "ran.log");
 const HUNG_STEPS = ["hung-a", "hung-b"];
+const PIDS_PER_STEP = 3;
 const pidFiles = (name: string): string[] =>
   ["step", "child", "grandchild"].map((kind) => join(pidDir, `${name}.${kind}`));
 
 const addHungStep = (name: string): void => {
-  const [step, child, grandchild] = pidFiles(name);
-  const record = (file: string, value: string): string =>
-    `echo ${value} > ${file}.tmp && mv ${file}.tmp ${file}`;
-  const inner = `sleep 30 & ${record(grandchild, "$!")}; wait`;
-  addStep(name, `bash -c '${inner}' &\n${record(child, "$!")}\n${record(step, "$$")}\nwait`);
+  const record = (kind: string, value: string): string =>
+    `echo ${value} > "$PID_DIR/${name}.${kind}.tmp" && mv "$PID_DIR/${name}.${kind}.tmp" "$PID_DIR/${name}.${kind}"`;
+  const inner = `sleep 30 & ${record("grandchild", "$!")}; wait`;
+  addStep(name, `bash -c '${inner}' &\n${record("child", "$!")}\n${record("step", "$$")}\nwait`);
 };
 
 addStep("good", "echo good-output");
-addStep("slow", `sleep 0.5; touch ${slowDone}; echo slow-output`);
+addStep("slow", 'sleep 0.5; touch "$SLOW_DONE"; echo slow-output');
 HUNG_STEPS.forEach(addHungStep);
 for (const name of ["typecheck", "lint", "format-check", "deps", "dead", "dup"]) {
-  addStep(name, `sleep 0.5; echo ${name} >> ${ranLog}`);
+  addStep(name, `sleep 0.5; echo ${name} >> "$RAN_LOG"`);
 }
 addStep("bad-one", "echo bad-one-output; exit 3");
 addStep("bad-two", "echo bad-two-output; exit 4");
@@ -56,6 +56,13 @@ const isAlive = (pid: number): boolean => {
     return true;
   } catch {
     return false;
+  }
+};
+const killQuietly = (pid: number): void => {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    // already gone
   }
 };
 const readPid = (file: string): number | undefined => {
@@ -71,29 +78,33 @@ const until = async (condition: () => boolean, budgetMs = 2000): Promise<boolean
   }
   return condition();
 };
+const recordedPids = (names: readonly string[]): number[] =>
+  names.flatMap(pidFiles).flatMap((file) => readPid(file) ?? []);
 const forgetPids = (names: readonly string[]): void => {
   for (const file of names.flatMap(pidFiles)) rmSync(file, { force: true });
 };
-const killStepGroup = (name: string): void => {
-  const stepPid = readPid(pidFiles(name)[0]);
-  if (stepPid === undefined) return;
-  try {
-    process.kill(-stepPid, "SIGKILL");
-  } catch {
-    // group already gone
-  }
-};
 
-const runners: ChildProcess[] = [];
-const startedSteps: string[] = [];
-const cleanUp = async (): Promise<void> => {
-  for (const runner of runners.splice(0)) runner.kill("SIGKILL");
-  const names = startedSteps.splice(0);
-  for (const name of names) {
-    await until(() => readPid(pidFiles(name)[0]) !== undefined);
-    killStepGroup(name);
+interface RunnerHandle {
+  readonly runner: ChildProcess;
+  readonly names: readonly string[];
+  readonly exited: Promise<number | null>;
+  stopped: boolean;
+}
+
+const handles: RunnerHandle[] = [];
+const killRunning = async (handle: RunnerHandle): Promise<void> => {
+  if (handle.runner.pid !== undefined) killQuietly(-handle.runner.pid);
+  await until(() => recordedPids(handle.names).length === handle.names.length * PIDS_PER_STEP);
+  for (const pid of recordedPids(handle.names)) {
+    killQuietly(-pid);
+    killQuietly(pid);
   }
-  forgetPids(names);
+  forgetPids(handle.names);
+};
+const cleanUp = async (): Promise<void> => {
+  for (const handle of handles.splice(0)) {
+    if (!handle.stopped) await killRunning(handle);
+  }
 };
 afterAll(async () => {
   await cleanUp();
@@ -108,6 +119,9 @@ const hermeticEnv = (steps: string): NodeJS.ProcessEnv => ({
   PATH: process.env.PATH,
   HOME: home,
   TMPDIR: home,
+  PID_DIR: pidDir,
+  SLOW_DONE: slowDone,
+  RAN_LOG: ranLog,
   SANDSWORN_QUALITY_STEPS: steps,
 });
 
@@ -118,34 +132,34 @@ const run = (steps: string): SpawnSyncReturns<string> =>
     env: hermeticEnv(steps),
   });
 
-interface StartedRunner {
-  readonly runner: ChildProcess;
-  readonly exited: Promise<number | null>;
-  readonly pids: number[];
-}
-
-const recordedPids = (names: readonly string[]): number[] =>
-  names.flatMap(pidFiles).flatMap((file) => readPid(file) ?? []);
-
-const startRunner = async (names: readonly string[]): Promise<StartedRunner> => {
-  startedSteps.push(...names);
+const startRunner = async (names: readonly string[]): Promise<RunnerHandle> => {
   const runner = spawn(join(scripts, "quality.sh"), {
     cwd: dir,
+    detached: true,
     env: hermeticEnv(names.join(" ")),
   });
-  runners.push(runner);
   const exited = new Promise<number | null>((done) => runner.on("exit", done));
-  const expected = names.length * 3;
-  expect(await until(() => recordedPids(names).length === expected)).toBe(true);
-  return { runner, exited, pids: recordedPids(names) };
+  const handle: RunnerHandle = { runner, names, exited, stopped: false };
+  handles.push(handle);
+  const allRecorded = (): boolean => recordedPids(names).length === names.length * PIDS_PER_STEP;
+  expect(await until(allRecorded)).toBe(true);
+  return handle;
 };
 
+const exitStatusWithin = (
+  handle: RunnerHandle,
+  budgetMs: number,
+): Promise<number | null | string> =>
+  Promise.race([handle.exited, delay(budgetMs, "still running")]);
+
 const expectStopped = async (signal: NodeJS.Signals, status: number): Promise<void> => {
-  const started = await startRunner(HUNG_STEPS);
-  started.runner.kill(signal);
-  expect(await started.exited).toBe(status);
-  expect(await until(() => started.pids.every((pid) => !isAlive(pid)))).toBe(true);
-  forgetPids(HUNG_STEPS);
+  const handle = await startRunner(HUNG_STEPS);
+  const pids = recordedPids(handle.names);
+  handle.runner.kill(signal);
+  expect(await exitStatusWithin(handle, 2000)).toBe(status);
+  expect(await until(() => pids.every((pid) => !isAlive(pid)))).toBe(true);
+  handle.stopped = true;
+  forgetPids(handle.names);
 };
 
 describe("quality runner", () => {
