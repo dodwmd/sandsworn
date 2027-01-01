@@ -2,17 +2,19 @@
 
 `build(hp, wear)` returns Part objects (bmesh, world space, +Y forward, z up, tiles) and effect anchors. Every part is built
 at rest: the parts that animate or bend (sail, jib, launcher mount, runners) take their damage as a node transform
-from ridge_skiff_states, so only the parts whose shape really changes (jib holes, scorched stubs) are rebuilt per state.
+from ridge_skiff_states, so only the parts whose shape really changes (jib holes, slack stay, scorched stubs) are rebuilt per state.
 
 Height budget (tiles, the class box is 0.50 high): 0.00-0.15 air under the middle of each arched runner (T4), the runner
-tube 0.15 thick above it (centre 0.225 at the middle, 0.075 at the contacts), hull belly 0.16, well floor 0.20, gunwale rim
-0.31, sponson top 0.40, launcher top 0.46, mast head 0.50. The TEAM sail stands from 0.25 to 0.50: 0.25 tall.
-Face layers: region, team, part (harvester_geo). Every finished part is rebuilt in canonical element order.
+tube 0.15 thick above it (centre 0.225 at the middle, 0.075 at the contacts), hull belly 0.16 and deck 0.26, sponson 0.21-0.36,
+launcher top 0.465, mast head 0.50. The raked TEAM sail stands on the deck from 0.26 to 0.50, 0.54 long at its foot.
+Face layers: region, team, part (harvester_geo). TEAM is a property of the region (TEAM and TEAM_HEM). Every finished part is
+rebuilt in canonical element order.
 """
 
 import math
 import os
 import sys
+from collections import namedtuple
 
 import bmesh
 from mathutils import Matrix, Vector
@@ -23,26 +25,29 @@ import ridge_skiff_states as states
 from harvester_geo import Part, V, lerp
 
 SPAR, CANVAS, CORD, STEEL, RUST, SAGE, SALT, SCORCH, TEAM, TEAM_HEM = range(10)
+TEAM_REGIONS = (TEAM, TEAM_HEM)
 
-HALF_WIDTH = 0.35
 RUNNER_X = 0.20
 RUNNER_APOTHEM = 0.075
-RUNNER_Y0, RUNNER_Y1 = -0.47, 0.43
+MAST_APOTHEM = 0.08
+RUNNER_Y0, RUNNER_Y1 = -0.44, 0.40
 AIR_UNDER_MIDDLE = 0.15
-HULL_BELLY, HULL_TOP, WELL_FLOOR = 0.16, 0.31, 0.20
-MAST_Y, MAST_TOP = 0.10, 0.50
-SAIL_FOOT_Z = 0.25
-SAIL_CLEW_Y = -0.335
-SAIL_BULGE = 0.05
+HULL_BELLY, HULL_DECK = 0.16, 0.256
+MAST_FOOT, MAST_HEAD = (0.0, 0.14, 0.20), (0.0, 0.03, 0.50)
+SAIL_FOOT_Z = 0.235
+SAIL_CLEW_Y = -0.37
+SAIL_BULGE = 0.065
 SLAB = 0.04
-MUZZLE_Y, BARREL_Z, BARREL_R = 0.55, 0.385, 0.035
-MOUNT_Y0, MOUNT_Y1 = 0.23, 0.38
-FLOAT_Y = (-0.25, 0.30)
-FLOAT_STATIONS = (0.0, 0.14, 0.3, 0.5, 0.7, 0.86, 1.0)
+MUZZLE_Y, BARREL_Z, BARREL_R = 0.545, 0.385, 0.035
+MOUNT_Y, BARREL_ROOT = 0.33, 0.02
+MOUNT_RINGS = ((0.22, 0.085), (0.40, 0.085), (0.44, 0.065), (0.465, 0.03))
+FLOAT_Y = (-0.30, 0.36)
+FLOAT_STATIONS = (0.0, 0.12, 0.26, 0.5, 0.72, 0.88, 1.0)
 FLOAT_SCALE = (0.5, 0.82, 0.96, 1.0, 0.96, 0.82, 0.45)
-FLOAT_RIBS = (1, 4)
-JIB_HEAD_X, JIB_TACK = -0.07, (-0.245, 0.24, 0.395)
-JIB_FOOT_Z = 0.38
+JIB_HEAD_X = -0.07
+JIB_TACK = (-0.245, 0.24, 0.35)
+JIB_FOOT_Z = 0.30
+Loft = namedtuple("Loft", "caps ribs team_span hem", defaults=((SPAR, SPAR), (), None, ()))
 
 
 def ring_points(centre, frame, radius, segs, offset):
@@ -56,8 +61,8 @@ class SkiffPart(Part):
         super().__init__(name, hp, pivot)
         self.markers = {}
 
-    def face(self, verts, region, team=False):
-        return super().face(verts, TEAM if team and region != TEAM_HEM else region, team)
+    def face(self, verts, region):
+        return super().face(verts, region, region in TEAM_REGIONS)
 
     def transform(self, matrix):
         super().transform(matrix)
@@ -80,6 +85,10 @@ class SkiffPart(Part):
             caps["end"] = self.face(verts[-1], region_of(len(verts) - 2))
         bmesh.ops.recalc_face_normals(self.bm, faces=made + list(caps.values()))
         return caps
+
+    def triangulate(self):
+        """Warped quads put their centre off the surface, so the lofted solids are cut into triangles."""
+        bmesh.ops.triangulate(self.bm, faces=list(self.bm.faces), quad_method="SHORT_EDGE")
 
     def drop_face_of(self, face):
         bmesh.ops.delete(self.bm, geom=[face], context="FACES_ONLY")
@@ -130,67 +139,55 @@ def runner(hp, side):
     return P
 
 
-BOW_Y = (0.22, 0.38)
-STERN_Y = (-0.53, -0.38)
-FLOOR_HALF_WIDTH = 0.12
-
-
 HULL_STATIONS = (
-    (STERN_Y[0], 0.105, 0.115, HULL_TOP),
-    (STERN_Y[1], 0.13, 0.14, HULL_TOP),
-    (STERN_Y[1], FLOOR_HALF_WIDTH, FLOOR_HALF_WIDTH, WELL_FLOOR),
-    (BOW_Y[0], FLOOR_HALF_WIDTH, FLOOR_HALF_WIDTH, WELL_FLOOR),
-    (BOW_Y[0], 0.13, 0.14, HULL_TOP),
-    (BOW_Y[1], 0.07, 0.08, HULL_TOP),
+    (-0.53, 0.035, 0.07), (-0.45, 0.085, 0.09), (-0.30, 0.115, 0.10), (-0.05, 0.125, 0.10), (0.15, 0.115, 0.10), (0.30, 0.095, 0.10),
+    (0.39, 0.06, 0.085), (0.44, 0.025, 0.07),
 )
-HULL_STEP_SEGMENTS = (1, 3)
-FLOOR_SEGMENT = 2
+HULL_RING = 8
 
 
-def hull_ring(y, half_bottom, half_top, top):
-    return [V(-half_bottom, y, HULL_BELLY), V(half_bottom, y, HULL_BELLY), V(half_top, y, top), V(-half_top, y, top)]
-
-
-def hull_region(segment, edge):
-    """Bottom and top edges show the frame, the floor between the blocks is hide, the rest is canvas."""
-    if edge == 0 or (edge == 2 and segment not in HULL_STEP_SEGMENTS and segment != FLOOR_SEGMENT):
-        return SPAR
-    return CORD if segment == FLOOR_SEGMENT else CANVAS
+def hull_ring(y, half_width, height):
+    """Eight-sided rounded section on a flat keel, its belly at HULL_BELLY."""
+    centre = V(0.0, y, HULL_BELLY + height / 2)
+    return ring_points(centre, (V(half_width, 0, 0), V(0, 0, height / 2)), 1.0, HULL_RING, -math.pi / 2 + math.pi / HULL_RING)
 
 
 def hull(hp):
-    """Stern block, hide floor and bow block as one closed stepped solid: the runners are the gunwales."""
+    """A canvas canoe hull as one closed solid: rounded sections, the runners carry it."""
     P = SkiffPart("hull", hp, (0.0, 0.0, HULL_BELLY))
-    P.markers["smoke_hull"] = V(0.0, -0.45, HULL_TOP + 0.02)
-    loft(P, [hull_ring(*station) for station in HULL_STATIONS], hull_region, (TEAM, TEAM))
+    P.markers["smoke_hull"] = V(0.0, -0.45, HULL_DECK + 0.02)
+    loft(P, [hull_ring(*station) for station in HULL_STATIONS], lambda i, j: CANVAS, Loft(caps=(CANVAS, CANVAS)))
+    P.triangulate()
     return P
 
 
-def loft(P, stations, regions, caps=(SPAR, SPAR), ribs=(), team_span=None):
-    """Closed solid between equally sized station rings; regions[j] (or regions(segment, j)) is the region of cross-section edge j, and the
-    skin between the stations listed in `ribs` shows the frame (spar) except where it is TEAM. TEAM only shows between
-    the stations of `team_span` (first, last); outside it the TEAM edge is canvas."""
+def loft(P, stations, regions, spec):
+    """Closed solid between equally sized station rings; regions(segment, edge) or regions[edge] is the region of each cross-section
+    edge. `spec.ribs` lists stations whose canvas shows the frame (spar); TEAM shows only between the stations of
+    `spec.team_span` (first, last) and is canvas outside it, with a hem on the segments listed in `spec.hem`."""
     verts = [[P.bm.verts.new(p) for p in ring] for ring in stations]
     made = []
     for i in range(len(verts) - 1):
         for j in range(len(verts[i])):
             k = (j + 1) % len(verts[i])
             region = regions(i, j) if callable(regions) else regions[j]
-            region = SPAR if i in ribs and region == CANVAS else region
-            if region == TEAM and team_span and not team_span[0] <= i < team_span[1]:
+            region = SPAR if i in spec.ribs and region == CANVAS else region
+            if region == TEAM and spec.team_span and not spec.team_span[0] <= i < spec.team_span[1]:
                 region = CANVAS
-            made.append(P.face([verts[i][j], verts[i][k], verts[i + 1][k], verts[i + 1][j]], region, region == TEAM))
-    for ring, region, flip in ((verts[0], caps[0], True), (verts[-1], caps[1], False)):
-        made.append(P.face(ring[::-1] if flip else ring, region, region == TEAM))
+            region = TEAM_HEM if region == TEAM and i in spec.hem else region
+            made.append(P.face([verts[i][j], verts[i][k], verts[i + 1][k], verts[i + 1][j]], region))
+    for ring, region, flip in ((verts[0], spec.caps[0], True), (verts[-1], spec.caps[1], False)):
+        made.append(P.face(ring[::-1] if flip else ring, region))
     bmesh.ops.recalc_face_normals(P.bm, faces=made)
     return made
 
 
-FLOAT_SECTION = ((0.19, 0.25), (0.33, 0.25), (0.35, 0.29), (0.285, 0.40), (0.21, 0.40), (0.19, 0.33))
-FLOAT_CENTRE = (0.27, 0.325)
+FLOAT_SECTION = ((0.19, 0.21), (0.33, 0.21), (0.35, 0.25), (0.285, 0.36), (0.21, 0.36), (0.19, 0.29))
+FLOAT_CENTRE = (0.27, 0.285)
 STUB_Y, STUB_SQUASH = (-0.10, 0.12), 0.7
-FLOAT_TEAM_SPAN = (2, 4)
 FLOAT_REGIONS = (CANVAS, CANVAS, TEAM, CANVAS, CANVAS, CANVAS)
+FLOAT_SPEC = Loft(team_span=(2, 4), hem=(2, 3))
+STUB_SPEC = Loft(caps=(SCORCH, SCORCH), team_span=(2, 4))
 
 
 def float_pod(hp, side, variant):
@@ -205,20 +202,24 @@ def float_pod(hp, side, variant):
         stations.append([V(side * (FLOAT_CENTRE[0] + (x - FLOAT_CENTRE[0]) * s), lerp(y0, y1, frac), FLOAT_CENTRE[1] + (z - FLOAT_CENTRE[1]) * s)
                          for x, z in FLOAT_SECTION])
     regions = tuple(SCORCH if stub and r == CANVAS else r for r in FLOAT_REGIONS)
-    loft(P, stations, regions, (SCORCH if stub else SPAR,) * 2, () if stub else FLOAT_RIBS, FLOAT_TEAM_SPAN)
+    loft(P, stations, regions, STUB_SPEC if stub else FLOAT_SPEC)
     return P
 
 
 def mast(hp):
-    P = SkiffPart("mast", hp, (0.0, MAST_Y, WELL_FLOOR))
-    caps = straight_tube(P, (0.0, MAST_Y, WELL_FLOOR), (0.0, MAST_Y, MAST_TOP), RUNNER_APOTHEM, 16 if hp else 6, SPAR, math.pi / 6)
+    """A raked spar cut square to the deck: its horizontal sections are 0.16 across flats, 0.15 square to the rake."""
+    P = SkiffPart("mast", hp, MAST_FOOT)
+    segs = 16 if hp else 6
+    radius = MAST_APOTHEM / math.cos(math.pi / segs)
+    rings = [ring_points(V(*end), (V(1, 0, 0), V(0, 1, 0)), radius, segs, math.pi / 6) for end in (MAST_FOOT, MAST_HEAD)]
+    caps = P.tube(rings, lambda i: SPAR)
     P.drop_face_of(caps["start"])
     return P
 
 
 def sail_outline():
-    """Tack on the mast foot, head on the mast top, clew aft along the well floor."""
-    return V(0.0, MAST_Y, SAIL_FOOT_Z), V(0.0, MAST_Y, MAST_TOP), V(0.0, SAIL_CLEW_Y, SAIL_FOOT_Z)
+    """Tack on the mast foot, head on the mast top, clew aft along the deck."""
+    return V(0.0, MAST_FOOT[1], SAIL_FOOT_Z), V(*MAST_HEAD), V(0.0, SAIL_CLEW_Y, SAIL_FOOT_Z)
 
 
 def bulge(a, b, amount):
@@ -226,7 +227,7 @@ def bulge(a, b, amount):
     return 27.0 * amount * a * b * (1.0 - a - b)
 
 
-def slab_triangle(P, corners, cells, amount, thick, regions, team, hem=False, holes=()):
+def slab_triangle(P, corners, cells, amount, thick, regions, hem=False, holes=()):
     """A closed thin cloth slab over a triangle: two bowed faces on a triangular grid and a wall along every edge that has a
     cell on one side only (the rim, and the cut edge around a hole cell). `regions` is (faces, rim); a hole cell is ("u" or "d", i, j)."""
     tack, head, clew = corners
@@ -251,8 +252,8 @@ def slab_triangle(P, corners, cells, amount, thick, regions, team, hem=False, ho
         for p, q in zip(ids, ids[1:] + ids[:1]):
             edge_count.setdefault(frozenset((p, q)), []).append((p, q))
     for *_, ids in present:
-        made.append(P.face([top[k] for k in ids], region_of(ids), team))
-        made.append(P.face([bottom[k] for k in reversed(ids)], region_of(ids), team))
+        made.append(P.face([top[k] for k in ids], region_of(ids)))
+        made.append(P.face([bottom[k] for k in reversed(ids)], region_of(ids)))
     for pairs in edge_count.values():
         if len(pairs) == 1:
             p, q = pairs[0]
@@ -268,14 +269,13 @@ def cell_sets(i, j, cells):
 
 
 def sail(hp, variant):
-    P = SkiffPart("sail", hp, (0.0, MAST_Y, WELL_FLOOR))
+    P = SkiffPart("sail", hp, MAST_FOOT)
     tack, head, clew = sail_outline()
-    if variant == "stub":
+    stub = variant == "stub"
+    if stub:
         head = tack + V(0.0, 0.0, 0.07)
         clew = tack + V(0.0, -0.13, 0.0)
-    amount = 0.012 if variant == "stub" else SAIL_BULGE
-    stub = variant == "stub"
-    slab_triangle(P, (tack, head, clew), 8 if hp else 4, amount, SLAB, (TEAM, SCORCH if stub else SALT), True, hem=hp and not stub)
+    slab_triangle(P, (tack, head, clew), 8 if hp else 4, 0.012 if stub else SAIL_BULGE, SLAB, (TEAM, TEAM), hem=hp and not stub)
     return P
 
 
@@ -284,27 +284,55 @@ JIB_HOLES = (("u", 2, 0),)
 
 def jib(hp, variant):
     """Cloth from the mast head to the port float nose: luff along the mast, tack lashed to the float."""
-    head = V(JIB_HEAD_X, MAST_Y + 0.03, MAST_TOP - 0.005)
+    head = V(JIB_HEAD_X, MAST_HEAD[1] + 0.03, MAST_HEAD[2] - 0.005)
     P = SkiffPart("jib", hp, tuple(head))
-    corners = (V(*JIB_TACK), head, V(JIB_HEAD_X, MAST_Y + 0.03, JIB_FOOT_Z))
+    corners = (V(*JIB_TACK), head, V(JIB_HEAD_X, MAST_HEAD[1] + 0.06, JIB_FOOT_Z))
     holes = JIB_HOLES if variant == "holed" else ()
-    slab_triangle(P, corners, 3, -0.02, SLAB, (SAGE, SAGE), False, holes=holes)
+    slab_triangle(P, corners, 3, -0.02, SLAB, (SAGE, SAGE), holes=holes)
+    return P
+
+
+STAY_START, STAY_END = (0.07, 0.05, 0.43), (0.25, 0.20, 0.36)
+STAY_SAG = {None: 0.01, "slack": 0.045}
+STAY_SEGMENTS = 4
+STAY_APOTHEM = 0.075
+
+
+def stay_ring(centre, direction, segs):
+    """Hexagonal ring 0.15 across flats, square to the bundle direction."""
+    across = direction.cross(V(0, 0, 1)).normalized()
+    return ring_points(centre, (across, across.cross(direction).normalized()), STAY_APOTHEM / math.cos(math.pi / segs), segs, 0.0)
+
+
+def stay(hp, variant):
+    """One bundled canvas-taped stay 0.15 across from the mast head to the starboard float nose, hanging in a shallow sag (deeper when slack)."""
+    start, end = V(*STAY_START), V(*STAY_END)
+    P = SkiffPart("stay", hp, tuple(start))
+    sag = STAY_SAG[variant]
+    path = [start.lerp(end, k / STAY_SEGMENTS) - V(0, 0, 4 * sag * k / STAY_SEGMENTS * (1 - k / STAY_SEGMENTS)) for k in range(STAY_SEGMENTS + 1)]
+    segs = 12 if hp else 6
+    rings = [stay_ring(point, (path[min(k + 1, STAY_SEGMENTS)] - path[max(k - 1, 0)]).normalized(), segs) for k, point in enumerate(path)]
+    P.tube(rings, lambda i: CANVAS)
+    P.triangulate()
     return P
 
 
 def mount(hp):
-    P = SkiffPart("mount", hp, (0.0, (MOUNT_Y0 + MOUNT_Y1) / 2, HULL_TOP))
-    P.hexa([V(-0.08, MOUNT_Y0, HULL_TOP), V(0.08, MOUNT_Y0, HULL_TOP), V(0.08, MOUNT_Y1, HULL_TOP), V(-0.08, MOUNT_Y1, HULL_TOP),
-            V(-0.075, MOUNT_Y0, HULL_TOP + 0.15), V(0.075, MOUNT_Y0, HULL_TOP + 0.15), V(0.075, MOUNT_Y1, HULL_TOP + 0.15),
-            V(-0.075, MOUNT_Y1, HULL_TOP + 0.15)], SPAR, roles={"F": RUST, "T": STEEL}, ch=0.012, flat_bottom=False)
+    """A rounded launcher pedestal on the deck under a canvas cover: rings that narrow to a domed top."""
+    P = SkiffPart("mount", hp, (0.0, MOUNT_Y, HULL_DECK))
+    segs = 12 if hp else 8
+    rings = [ring_points(V(0.0, MOUNT_Y, z), (V(1, 0, 0), V(0, 1, 0)), r / math.cos(math.pi / segs), segs, math.pi / segs) for z, r in MOUNT_RINGS]
+    caps = P.tube(rings, lambda i: CANVAS)
+    P.drop_face_of(caps["start"])
     return P
 
 
 def barrel(hp):
-    P = SkiffPart("barrel", hp, (0.0, MOUNT_Y1, BARREL_Z))
+    muzzle_start = MOUNT_Y + BARREL_ROOT
+    P = SkiffPart("barrel", hp, (0.0, muzzle_start, BARREL_Z))
     P.markers["anchor_muzzle"] = V(0.0, MUZZLE_Y, BARREL_Z)
     segs = 16 if hp else 8
-    start = straight_tube(P, (0.0, MOUNT_Y1, BARREL_Z), (0.0, MUZZLE_Y - 0.04, BARREL_Z), BARREL_R, segs, STEEL)
+    start = straight_tube(P, (0.0, muzzle_start, BARREL_Z), (0.0, MUZZLE_Y - 0.04, BARREL_Z), BARREL_R, segs, STEEL)
     P.drop_face_of(start["start"])
     straight_tube(P, (0.0, MUZZLE_Y - 0.04, BARREL_Z), (0.0, MUZZLE_Y, BARREL_Z), BARREL_R + 0.008, segs, SPAR)
     return P
@@ -314,7 +342,10 @@ def parts_for(hp, wear):
     """Every part standing at this wear state, in a fixed order."""
     made = [hull(hp), runner(hp, -1), runner(hp, 1), float_pod(hp, -1, states.variant(wear, "float_L")), float_pod(hp, 1, states.variant(wear, "float_R"))]
     made.append(sail(hp, states.variant(wear, "sail")))
-    optional = (("mast", mast), ("jib", lambda h: jib(h, states.variant(wear, "jib"))))
+    optional = (
+        ("mast", mast), ("jib", lambda h: jib(h, states.variant(wear, "jib"))),
+        ("stay", lambda h: stay(h, states.variant(wear, "stay"))),
+    )
     made += [build_part(hp) for name, build_part in optional if not states.is_gone(wear, name)]
     return made + [mount(hp), barrel(hp)]
 
@@ -340,5 +371,4 @@ def build(hp, wear):
     anchors = {}
     for part in parts:
         anchors.update(part.markers)
-    anchors["smoke_hull"] = anchors.get("smoke_hull", V(0.0, -0.30, HULL_TOP + 0.02))
     return parts, anchors

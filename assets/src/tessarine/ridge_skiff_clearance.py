@@ -36,6 +36,7 @@ JOINTS = {
     frozenset(pair) for pair in (
         ("hull", "runner_L"), ("hull", "runner_R"), ("float_L", "runner_L"), ("float_R", "runner_R"), ("mast", "sail"),
         ("mast", "hull"), ("mount", "hull"), ("barrel", "mount"), ("float_L", "hull"), ("float_R", "hull"), ("jib", "mast"), ("jib", "float_L"),
+        ("sail", "hull"), ("stay", "mast"), ("stay", "sail"), ("stay", "float_R"), ("stay", "runner_R"), ("stay", "jib"),
     )
 }
 VERBOSE = "verbose" in sys.argv

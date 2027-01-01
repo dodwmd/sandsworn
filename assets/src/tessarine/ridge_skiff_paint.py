@@ -4,7 +4,8 @@ Reads the per-face `region` attribute (ridge_skiff_geo palette ids) and layers: 
 edge chipping, rust wash, muzzle soot, scorch fans and settled dust. `bake_rough` and `bake_metal` Value nodes pick what the
 emission outputs: 0 base colour, 1 roughness, 2 metallic. TEAM faces end as luminance-only grey, range 0.45 to 0.75.
 Dust and bleach on canvas drift at most `ridge_skiff_colour.CANVAS_DRIFT` (CIEDE2000) from the canvas base, so the canvas
-keeps its margin against sand (chapter 11 section 3).
+keeps its margin against sand (chapter 11 section 3); the drift never falls below `DRIFT_FLOOR`, so the skin is the lighter dust
+shade everywhere and stays over the 0.35 luminance of the value split.
 """
 
 import bpy
@@ -25,6 +26,7 @@ PALETTE = {
     geo.TEAM: (None, 0.90, 0.0),
     geo.TEAM_HEM: (None, 0.90, 0.0),
 }
+DRIFT_FLOOR = 0.6
 TEAM_GREY = 0.60
 TEAM_HEM_GREY = 0.72
 TEAM_FLOOR = {100: 0.46, 60: 0.46, 25: 0.46, 0: 0.22}
@@ -128,14 +130,14 @@ def build_material(wear, shaded=False, seat=None):
     is_frame = g.math("MAXIMUM", g.is_region(region, geo.SPAR), g.is_region(region, geo.STEEL))
 
     col, rough, metal = base_layers(g, region, pos)
-    cloth_tone = g.math("SUBTRACT", g.math("MULTIPLY_ADD", weave(g, pos), 0.10, 0.90), g.math("MULTIPLY", seam_lines(g, pos), 0.22))
-    col = g.mix(is_cloth, col, g.vmath("MULTIPLY", col, cloth_tone).outputs[0])
 
     crev = g.math("MULTIPLY", g.math("SUBTRACT", 1.0, ao), 0.8)
     bleach = g.math("MULTIPLY", g.ramp(west, 0.1, 0.9), g.math("ADD", g.math("MULTIPLY", n_mid, 0.6), 0.3))
-    drift = g.math("MULTIPLY", g.math("MAXIMUM", bleach, g.math("MULTIPLY", g.ramp(up, 0.3, 0.9), 0.5)), 0.85, clamp=True)
+    drift = g.math("MULTIPLY_ADD", g.math("MAXIMUM", bleach, g.math("MULTIPLY", g.ramp(up, 0.3, 0.9), 0.5)), 0.4, DRIFT_FLOOR, clamp=True)
     col = g.mix(g.math("MULTIPLY", drift, is_canvas), col, (*lin(colour.CANVAS_DUST), 1.0))
     rough = g.mix(g.math("MULTIPLY", drift, is_canvas), rough, 0.97, "FLOAT")
+    cloth_tone = g.math("SUBTRACT", g.math("MULTIPLY_ADD", weave(g, pos), 0.03, 0.97), g.math("MULTIPLY", seam_lines(g, pos), 0.06))
+    col = g.mix(is_cloth, col, g.vmath("MULTIPLY", col, cloth_tone).outputs[0])
 
     chip = g.math("MULTIPLY", g.ramp(edge, 0.25, 0.7), g.ramp(g.math("ADD", n_fine, g.math("MULTIPLY", n_mid, 0.5)), 0.45 - wt * 0.35, 0.8 - wt * 0.35))
     chip = g.math("MULTIPLY", chip, is_frame)

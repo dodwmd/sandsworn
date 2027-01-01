@@ -1,8 +1,11 @@
 """Cycles preview renders of the ridge skiff (CPU, denoised, warm low sun, sand ground, seat tint through the TEAM mask).
 
 blender -b --factory-startup --threads 6 --python-exit-code 1 --python ridge_skiff_render.py -- <outdir> [samples] [only=name,...]
-only picks from hero, contact, wear, pose, rts (default all). Outputs in <outdir>:
-  hero_3q, contact_sheet, wear_sheet, pose_sheet, rts (22 tiles, next to the Meridian scout buggy), rts_far (48 tiles).
+only picks from hero, contact, wear, pose, rts, far (default all). Outputs in <outdir>:
+  hero_3q, contact_sheet, wear_sheet, pose_sheet, rts (22 tiles, next to the Meridian scout buggy), rts_far (48 tiles),
+  rts_far_outline (the same frame with the skiff filled black, the T1 to T6 far check).
+The far step also prints FAR_CANVAS: the CIEDE2000 distance (chapter 11 section 3, at least 20) between the mean lit colour of the
+skiff's canvas pixels at 48 tiles and the mean colour of the sand behind the same pixels.
 The seat tint exists only in this preview material; the exported GLBs keep the neutral grey TEAM zone. The Meridian scout
 buggy is imported from its committed GLB so the two houses can be compared at the same camera.
 """
@@ -27,6 +30,7 @@ ONLY = set(args[2].split("=")[1].split(",")) if len(args) > 2 and args[2].starts
 os.makedirs(OUT, exist_ok=True)
 
 from harvester_paint import lin
+import ridge_skiff_colour as colour
 
 SEAT = "3F9BFF"
 MAPS = os.path.join(HERE, "ridge_skiff_maps")
@@ -36,6 +40,9 @@ STATES = {100: "wear100", 60: "wear60", 25: "wear25", 0: "wreck"}
 HERO_SIZE, TILE, POSE_TILE = (1200, 750), 450, (600, 450)
 SAIL_TRIM_DEGREES, RECOIL, FLASH_LENGTH = 12.0, 0.08, 0.16
 TARGET = (0.0, 0.0, 0.24)
+FAR_DISTANCE, FAR_AZIMUTH, FAR_TARGET = 48.0, 135.0, (0.0, 0.0, 0.2)
+FAR_CANVAS_LUMINANCE = 0.33
+MIN_FAR_DELTA = 20.0
 
 
 def sky_world():
@@ -367,7 +374,103 @@ def render_rts_pair(buggy):
     show(buggy, True)
     for name, distance in (("rts.png", 22.0), ("rts_far.png", 48.0)):
         rts(name, distance, 135.0, 480, 300, target=(-0.75, 0.0, 0.2))
+    outline = flat_material("outline_black", (0.0, 0.0, 0.0))
+    with skiff_material(outline):
+        rts("rts_far_outline.png", FAR_DISTANCE, 135.0, 480, 300, target=(-0.75, 0.0, 0.2))
     show(buggy, False)
+
+
+def flat_material(name, colour_rgb):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    t = mat.node_tree
+    t.nodes.clear()
+    emission, out = t.nodes.new("ShaderNodeEmission"), t.nodes.new("ShaderNodeOutputMaterial")
+    emission.inputs["Color"].default_value = (*colour_rgb, 1.0)
+    t.links.new(emission.outputs["Emission"], out.inputs["Surface"])
+    return mat
+
+
+def canvas_mask_material(base):
+    """White on the light non-TEAM skin (base map luminance over FAR_CANVAS_LUMINANCE, vertex R under one half), black elsewhere."""
+    mat = bpy.data.materials.new("canvas_mask")
+    mat.use_nodes = True
+    t = mat.node_tree
+    t.nodes.clear()
+    n, link = t.nodes.new, t.links.new
+    tex, bw, light, vertex, split, skin, product = n("ShaderNodeTexImage"), n("ShaderNodeRGBToBW"), n("ShaderNodeMath"), n("ShaderNodeVertexColor"), n("ShaderNodeSeparateColor"), n("ShaderNodeMath"), n("ShaderNodeMath")
+    emission, out = n("ShaderNodeEmission"), n("ShaderNodeOutputMaterial")
+    tex.image, vertex.layer_name = base, "Color"
+    light.operation, skin.operation, product.operation = "GREATER_THAN", "LESS_THAN", "MULTIPLY"
+    light.inputs[1].default_value, skin.inputs[1].default_value = FAR_CANVAS_LUMINANCE, 0.5
+    link(tex.outputs["Color"], bw.inputs["Color"])
+    link(bw.outputs["Val"], light.inputs[0])
+    link(vertex.outputs["Color"], split.inputs["Color"])
+    link(split.outputs["Red"], skin.inputs[0])
+    link(light.outputs[0], product.inputs[0])
+    link(skin.outputs[0], product.inputs[1])
+    link(product.outputs[0], emission.inputs["Color"])
+    link(emission.outputs["Emission"], out.inputs["Surface"])
+    return mat
+
+
+class skiff_material:
+    """Context manager: every skiff mesh shows `material`, and its own materials come back on exit."""
+
+    def __init__(self, material):
+        self.material, self.saved = material, {}
+
+    def __enter__(self):
+        for obj in skiff_objects():
+            if obj.type == "MESH":
+                self.saved[obj] = list(obj.data.materials)
+                obj.data.materials.clear()
+                obj.data.materials.append(self.material)
+
+    def __exit__(self, *exc):
+        for obj, materials in self.saved.items():
+            obj.data.materials.clear()
+            for mat in materials:
+                obj.data.materials.append(mat)
+
+
+def read_pixels(path):
+    """(height, width, 4) array of the stored PNG values, without colour management."""
+    image = bpy.data.images.load(os.path.join(OUT, path), check_existing=False)
+    image.colorspace_settings.name = "Non-Color"
+    w, h = image.size
+    buf = np.empty(w * h * 4, np.float32)
+    image.pixels.foreach_get(buf)
+    bpy.data.images.remove(image)
+    os.remove(os.path.join(OUT, path))
+    return buf.reshape(h, w, 4)
+
+
+def far_frame(name, transparent=False):
+    scene = bpy.context.scene
+    ground_obj = bpy.data.objects["ground"]
+    scene.render.film_transparent, ground_obj.hide_render = transparent, transparent
+    rts(name, FAR_DISTANCE, FAR_AZIMUTH, 480, 300, target=FAR_TARGET)
+    scene.render.film_transparent, ground_obj.hide_render = False, False
+    return read_pixels(name)
+
+
+def render_far_canvas(buggy):
+    """Mean lit colour of the canvas pixels against the mean sand colour behind the same pixels at 48 tiles."""
+    show(buggy, False)
+    lit = far_frame("_far_lit.png")
+    with skiff_material(canvas_mask_material(bpy.data.images["skiff_wear100_base"])):
+        mask = far_frame("_far_mask.png", transparent=True)
+    objects = skiff_objects()
+    show(objects, False)
+    sand = far_frame("_far_sand.png")
+    show(objects, True)
+    canvas = (mask[..., 3] > 0.99) & (mask[..., 0] > 0.5)
+    canvas_mean, sand_mean = lit[canvas][:, :3].mean(axis=0), sand[canvas][:, :3].mean(axis=0)
+    delta = colour.delta_e(colour.to_lab(tuple(canvas_mean)), colour.to_lab(tuple(sand_mean)))
+    print(f"FAR_CANVAS pixels={int(canvas.sum())} canvas={np.round(canvas_mean, 3)} sand={np.round(sand_mean, 3)} CIEDE2000={delta:.2f}")
+    if delta < MIN_FAR_DELTA:
+        raise SystemExit(f"FAR_CANVAS_FAILED {delta:.2f} under {MIN_FAR_DELTA}")
 
 
 def render_wear_states():
@@ -390,6 +493,8 @@ def main():
             step()
     if want("rts"):
         render_rts_pair(buggy)
+    if want("far"):
+        render_far_canvas(buggy)
     clear_skiff()
     if want("wear"):
         render_wear_states()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the four ridge skiff GLBs: format, budget, envelope, node tree, pivots, recoil axis, damage order, wear, T4, TEAM.
+"""Validate the four ridge skiff GLBs: format, budget, envelope, node tree, pivots, recoil axis, damage order, wear row, T2, T4, T5, TEAM, value split.
 
 nix-shell -p python3Packages.numpy --run "python3 assets/src/tessarine/ridge_skiff_check.py public/models/tessarine/units"
 Prints one FAIL line per finding and CHECK_OK when there is none. Model axes: x width, y forward, z up (see ridge_skiff_glb).
@@ -16,6 +16,7 @@ sys.path.insert(0, HERE)
 import ridge_skiff_glb as glb
 import ridge_skiff_states as states
 import ridge_skiff_team as team
+import ridge_skiff_value as value
 import ridge_skiff_wear as wear_spec
 
 BOX = np.array([0.70, 1.10, 0.50])
@@ -27,10 +28,16 @@ MAP_SIZE = 512
 GROUND_GAP = 0.15
 GROUND_TOLERANCE = 0.005
 MIN_TEAM_SHARE, MAX_TEAM_SHARE = 0.10, 0.14
-MAX_ISLANDS = 3
+MAX_ISLANDS = 2
+MIN_ISLAND_EXTENT = 0.25
+STUB_FRACTION = 0.6
+MIN_MEMBER = 0.15
+RUNNER_OFFSET, OFFSET_SLACK = 0.05, 0.005
+SLACK_SAG = 0.015
 PIVOT_SLACK = 0.02
 AXIS_DEGREES = 1.0
 VOID_SHARE = 0.10
+GROUND_CONTACT = 0.02
 ROOT_PARTS = ("hull", "runner_L", "runner_R")
 PRESENT = set(ROOT_PARTS) | set(states.PARENT) | {"sail", "barrel"}
 ATTRIBUTES = {"POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"}
@@ -105,11 +112,6 @@ def check_pivots(model):
     return found
 
 
-def node_axis(model, node):
-    """The node's local +Y in model axes (Blender local +Y is glTF local -Z)."""
-    return glb.to_model(-model.world[node][:3, 2][None, :])[0]
-
-
 def principal_axis(points):
     centred = points - points.mean(axis=0)
     return np.linalg.svd(centred, full_matrices=False)[2][0]
@@ -119,7 +121,7 @@ def check_barrel(model):
     barrel = model.parts().get("barrel")
     if barrel is None:
         return []
-    axis, long_axis = node_axis(model, barrel), principal_axis(model.world_vertices(barrel))
+    axis, long_axis = model.axis(barrel), principal_axis(model.world_vertices(barrel))
     degrees = math.degrees(math.acos(min(1.0, abs(float(axis @ long_axis)))))
     found = [f"barrel node axis is {degrees:.2f} degrees off the barrel" ] if degrees > AXIS_DEGREES else []
     verts, muzzle = model.world_vertices(barrel), model.anchor("anchor_muzzle")
@@ -160,11 +162,11 @@ def check_rest_parts(models):
     """Parts without a rebuilt variant keep the same local geometry in every state."""
     found = []
     base = dict(models)[100]
+    rebuilt = {name for wear in states.ORDER for name in states.VARIANT[wear]}
     for name, node in base.parts().items():
         for wear, model in models:
-            if name in model.parts() and not states.variant(wear, name) and not states.variant(100, name):
-                same = same_points(sorted_rows(model.local_vertices(model.parts()[name])), sorted_rows(base.local_vertices(node)))
-                if not same and not any(states.variant(w, name) for w, _ in models):
+            if name not in rebuilt and name in model.parts():
+                if not same_points(sorted_rows(model.local_vertices(model.parts()[name])), sorted_rows(base.local_vertices(node))):
                     found.append(f"{name} local geometry differs at wear {wear}")
     return found
 
@@ -179,7 +181,7 @@ def check_wear(model, wear):
     skin, frame = greens[reds < team.TEAM_LEVEL].mean(), greens[reds >= team.TEAM_LEVEL].mean()
     if abs(skin - wear_spec.TARGET_MEAN[wear]) > wear_spec.TOLERANCE:
         found.append(f"wear {wear}: non-TEAM G mean {skin:.3f} vs {wear_spec.TARGET_MEAN[wear]}")
-    if wear and skin - frame < wear_spec.TEAM_DROP_MIN - 0.005:
+    if skin - frame < wear_spec.TEAM_DROP_MIN - 0.005:
         found.append(f"wear {wear}: TEAM G {frame:.3f} is not {wear_spec.TEAM_DROP_MIN} below {skin:.3f}")
     return found
 
@@ -201,17 +203,43 @@ def check_ground(model, wear):
     return found
 
 
-def side_void(model):
+SIDE_CELLS = 200
+
+
+def side_silhouette(model):
+    """Boolean grid (z rows, y columns) of the side view, and the y range of the ground contacts."""
     triangles = model.all_triangles()
     low, high = triangles.reshape(-1, 3).min(axis=0), triangles.reshape(-1, 3).max(axis=0)
-    cells = 200
-    xs = np.linspace(low[1], high[1], cells)
-    zs = np.linspace(low[2], high[2], cells)
-    grid = np.zeros((cells, cells), bool)
+    ys, zs = np.linspace(low[1], high[1], SIDE_CELLS), np.linspace(low[2], high[2], SIDE_CELLS)
+    grid = np.zeros((SIDE_CELLS, SIDE_CELLS), bool)
     for tri in triangles:
         y0, y1, z0, z1 = tri[:, 1].min(), tri[:, 1].max(), tri[:, 2].min(), tri[:, 2].max()
-        grid[np.ix_((zs >= z0) & (zs <= z1), (xs >= y0) & (xs <= y1))] |= _fill(tri, xs, zs)
-    return 1.0 - grid.mean()
+        grid[np.ix_((zs >= z0) & (zs <= z1), (ys >= y0) & (ys <= y1))] |= _fill(tri, ys, zs)
+    on_ground = triangles.reshape(-1, 3)[triangles.reshape(-1, 3)[:, 2] < GROUND_CONTACT]
+    return grid, (np.searchsorted(ys, on_ground[:, 1].min()), np.searchsorted(ys, on_ground[:, 1].max()))
+
+
+def outside_cells(grid):
+    """Background cells connected to the border of the grid."""
+    reached = np.zeros_like(grid)
+    todo = [(r, c) for r in range(SIDE_CELLS) for c in (0, SIDE_CELLS - 1)] + [(r, c) for c in range(SIDE_CELLS) for r in (0, SIDE_CELLS - 1)]
+    while todo:
+        r, c = todo.pop()
+        if 0 <= r < SIDE_CELLS and 0 <= c < SIDE_CELLS and not grid[r, c] and not reached[r, c]:
+            reached[r, c] = True
+            todo += [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)]
+    return reached
+
+
+def side_void(model):
+    """T2: background cells enclosed by the silhouette, plus background under the chassis between the ground contacts, over the
+    side view bounding rectangle. Space outside the outline and above the hull does not count."""
+    grid, (first, last) = side_silhouette(model)
+    enclosed = ~grid & ~outside_cells(grid)
+    covered_above = np.flip(np.cumsum(np.flip(grid, axis=0), axis=0), axis=0) > 0
+    under = ~grid & covered_above
+    under[:, :first] = under[:, last + 1 :] = False
+    return float((enclosed | under).mean())
 
 
 def _fill(tri, xs, zs):
@@ -228,19 +256,67 @@ def _fill(tri, xs, zs):
 def check_team(model, wear):
     found, values = [], team.shares(model)
     rear, mean = values[0], sum(values.values()) / len(values)
-    print(f"TEAM_SHARE wear={wear} rear={rear:.3f} mean8={mean:.3f} islands={team.island_count(model)}")
+    extents = team.island_extents(model)
+    print(f"TEAM_SHARE wear={wear} rear={rear:.3f} mean8={mean:.3f} islands={len(extents)} extents={[round(e, 2) for e in extents]}")
     if wear in (100, 60) and not all(MIN_TEAM_SHARE <= v <= MAX_TEAM_SHARE for v in (rear, mean)):
         found.append(f"wear {wear}: TEAM share rear {rear:.3f} mean {mean:.3f} outside {MIN_TEAM_SHARE}-{MAX_TEAM_SHARE}")
-    if team.island_count(model) > MAX_ISLANDS:
-        found.append(f"wear {wear}: {team.island_count(model)} TEAM islands")
+    if len(extents) > MAX_ISLANDS:
+        found.append(f"wear {wear}: {len(extents)} TEAM islands")
+    if wear and any(e < MIN_ISLAND_EXTENT for e in extents):
+        found.append(f"wear {wear}: a TEAM island is {min(extents):.3f} across, under {MIN_ISLAND_EXTENT}")
+    outside = sorted(set(team.part_team_extents(model)) - set(states.TEAM_PARTS))
+    return found + ([f"wear {wear}: TEAM faces on {outside}, not a TEAM part"] if outside else [])
+
+
+def check_stubs(models):
+    """At the wreck every TEAM part is a stub: its TEAM area is a fraction of the intact extent."""
+    by_wear = {wear: team.part_team_extents(model) for wear, model in models}
+    found = []
+    for name in states.TEAM_PARTS:
+        intact, wreck = by_wear[100].get(name), by_wear[0].get(name)
+        if wreck is None:
+            found.append(f"wear 0: TEAM part {name} is gone, it must remain as a stub")
+        elif wreck > STUB_FRACTION * intact:
+            found.append(f"wear 0: TEAM part {name} spans {wreck:.3f} of {intact:.3f}, not a stub")
     return found
+
+
+def stay_section(points):
+    """Across-flats and across-corners widths of a long thin part, square to its long axis."""
+    centred = points - points.mean(axis=0)
+    axes = np.linalg.svd(centred, full_matrices=False)[2]
+    return [float(np.ptp(centred @ axes[k])) for k in (1, 2)]
+
+
+def check_wear_row(models):
+    """Chapter 11 skiff row: one bundled stay (slack at 60, gone at 25) and one runner offset 0.05 at wear 25."""
+    by_wear = dict(models)
+    found = []
+    if any("stay" not in by_wear[w].parts() for w in (100, 60)) or any("stay" in by_wear[w].parts() for w in (25, 0)):
+        return ["stay must stand at wear 100 and 60 and be gone at wear 25 and 0"]
+    width = min(stay_section(by_wear[100].world_vertices(by_wear[100].parts()["stay"])))
+    if width < MIN_MEMBER - EDGE:
+        found.append(f"stay is {width:.3f} across, under the {MIN_MEMBER} class minimum")
+    heights = [by_wear[w].world_vertices(by_wear[w].parts()["stay"])[:, 2].mean() for w in (100, 60)]
+    if heights[0] - heights[1] < SLACK_SAG:
+        found.append(f"stay hangs {heights[0] - heights[1]:.3f} lower on average at wear 60, not slack (under {SLACK_SAG})")
+    shifts = [by_wear[w].pivot(by_wear[w].parts()["runner_R"])[0] - by_wear[100].pivot(by_wear[100].parts()["runner_R"])[0] for w in (60, 25)]
+    if abs(shifts[0]) > OFFSET_SLACK or abs(shifts[1] - RUNNER_OFFSET) > OFFSET_SLACK:
+        found.append(f"runner_R offset {shifts[0]:.3f} at wear 60 and {shifts[1]:.3f} at wear 25, wanted 0 and {RUNNER_OFFSET}")
+    return found
+
+
+def check_void(model):
+    share = side_void(model)
+    print(f"SIDE_VOID {share:.3f}")
+    return [f"side view void {share:.3f} under {VOID_SHARE}"] if share < VOID_SHARE else []
 
 
 def check_state(model, wear):
     found = check_format(model, wear) + check_envelope(model, wear) + check_tree(model, wear) + check_pivots(model)
     found += check_barrel(model) + check_wear(model, wear) + check_ground(model, wear) + check_team(model, wear)
-    if wear == 100 and side_void(model) < VOID_SHARE:
-        found.append(f"side view void {side_void(model):.3f} under {VOID_SHARE}")
+    if wear == 100:
+        found += value.check_value(model, wear) + check_void(model)
     return [f"wear {wear}: {line}" if not line.startswith("wear") else line for line in found]
 
 
@@ -249,7 +325,7 @@ def main(directory):
     found = []
     for wear, model in models:
         found += check_state(model, wear)
-    found += check_damage(models)
+    found += check_damage(models) + check_stubs(models) + check_wear_row(models)
     print("\n".join(f"FAIL {line}" for line in found))
     print("CHECK_OK" if not found else f"CHECK_FAILED {len(found)}")
     return 1 if found else 0

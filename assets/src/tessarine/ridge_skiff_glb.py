@@ -64,6 +64,10 @@ class Model:
     def pivot(self, node):
         return to_model(self.world[node][:3, 3][None, :])[0]
 
+    def axis(self, node):
+        """The node's local +Y in model axes (Blender local +Y is glTF local -Z)."""
+        return to_model(-self.world[node][:3, 2][None, :])[0]
+
     def anchor(self, name):
         return self.pivot(self.index[name])
 

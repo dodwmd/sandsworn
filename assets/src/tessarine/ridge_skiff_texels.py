@@ -4,7 +4,8 @@
 nix-shell -p python3Packages.numpy --run "python3 assets/src/tessarine/ridge_skiff_texels.py public/models/tessarine/units"
 Amber rule (chapter 11): hue 15 to 50 degrees with saturation above 0.35 and value above 0.55 is forbidden outside the TEAM
 zone, and the committed base map holds TEAM as neutral grey, so no texel may match. Canvas rule: CIEDE2000 of the canvas
-base colour, and of its dust drift, against each sand of chapter 01 is at least 20. Decodes 8-bit PNGs itself (no PIL).
+base colour, and of its dust drift, against each sand of chapter 01 is at least 20. Decodes 8-bit PNGs itself (no PIL): the
+maps Blender writes use the Paeth row filter, which assets/src/terrain/pngio.py does not read (issue #551).
 """
 
 import os

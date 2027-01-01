@@ -12,25 +12,25 @@ NO_SHIFT = (0.0, 0.0, 0.0)
 GONE = {
     100: (),
     60: (),
-    25: ("jib",),
-    0: ("jib", "mast"),
+    25: ("jib", "stay"),
+    0: ("jib", "mast", "stay"),
 }
 VARIANT = {
     100: {},
-    60: {"jib": "holed"},
+    60: {"jib": "holed", "stay": "slack"},
     25: {},
     0: {"sail": "stub", "float_L": "stub", "float_R": "stub"},
 }
 NODE = {
     "jib": {60: (-7.0, 0.0, 0.0, NO_SHIFT)},
     "sail": {25: (0.0, 0.0, 4.0, NO_SHIFT), 0: (0.0, 0.0, 9.0, NO_SHIFT)},
-    "runner_R": {25: (0.0, 0.0, 0.0, (0.03, 0.0, 0.0)), 0: (0.0, 0.0, 0.0, (0.03, 0.0, 0.0))},
+    "runner_R": {25: (0.0, 0.0, 0.0, (0.05, 0.0, 0.0)), 0: (0.0, 0.0, 0.0, (0.05, 0.0, 0.0))},
     "runner_L": {0: (4.0, 0.0, 0.0, (0.0, 0.0, 0.005))},
     "mount": {25: (-6.0, 0.0, 0.0, NO_SHIFT), 0: (-7.0, 0.0, 0.0, (0.0, 0.0, -0.04))},
 }
 TEAM_PARTS = ("sail", "float_L", "float_R")
 PARENT = {
-    "mast": "hull", "sail": "hull", "jib": "hull", "mount": "hull",
+    "mast": "hull", "sail": "hull", "jib": "hull", "mount": "hull", "stay": "hull",
     "float_L": "hull", "float_R": "hull", "barrel": "mount",
 }
 ANCHOR_HOSTS = {
