@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  renameSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -128,6 +129,20 @@ const HASH_PROPERTIES: HashProperty[] = [
     name: "file added 4 levels under public",
     mutate: () => {
       addFile("public/x/y/z/new.png");
+    },
+    hashChanges: true,
+  },
+  {
+    name: "rename of public/logo.svg, content unchanged",
+    mutate: () => {
+      renameSync(join(repo, "public/logo.svg"), join(repo, "public/logo2.svg"));
+    },
+    hashChanges: true,
+  },
+  {
+    name: "rename of src/main.ts, content unchanged",
+    mutate: () => {
+      renameSync(join(repo, "src/main.ts"), join(repo, "src/main2.ts"));
     },
     hashChanges: true,
   },
