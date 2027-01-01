@@ -14,7 +14,6 @@ export interface Command {
 const RECORD = `(() => {
   window.__sentCommands = [];
   window.__simEvents ??= [];
-  window.__harvesterDefs ??= {};
   if (window.__wired) return;
   window.__wired = true;
   window.__worked = {};
@@ -31,9 +30,6 @@ const RECORD = `(() => {
       if (["commandRejected", "unitDevoured", "unitDied"].includes(event.type))
         window.__simEvents.push({ tick: data.tick, ...event });
     }
-    data.entities.id.forEach((id, row) => {
-      if (data.entities.state[row] !== 0) window.__harvesterDefs[data.entities.def[row]] = true;
-    });
     for (let i = 0; i < data.glint.length; i += 2) window.__glint[data.glint[i]] = data.glint[i + 1];
     data.entities.id.forEach((id, row) => {
       if (data.entities.state[row] !== 0) window.__worked[id] = true;
