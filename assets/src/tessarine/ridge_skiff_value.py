@@ -15,6 +15,7 @@ LIGHT = 0.35
 MID = (0.10, 0.30)
 MIN_LIGHT_SHARE = 0.40
 MAX_MID_SHARE = 0.25
+MAX_SCORCHED_MEAN, MAX_SCORCHED_P90, MAX_SCORCHED_SPREAD = 0.10, 0.14, 0.02
 SAMPLES = np.array([[1 / 3, 1 / 3, 1 / 3], [0.7, 0.15, 0.15], [0.15, 0.7, 0.15], [0.15, 0.15, 0.7]])
 LUMA = np.array([0.2126729, 0.7151522, 0.0721750])
 
@@ -27,10 +28,11 @@ def relative_luminance(pixels):
     return linear(pixels[..., :3] / 255.0) @ LUMA
 
 
-def part_samples(model, node, image):
-    """(luminance of each sample, triangle area repeated per sample) over the part's non-TEAM triangles."""
+def part_samples(model, node, image, team_zone=False):
+    """(sample texels, triangle area repeated per sample) over the part's non-TEAM triangles, or its TEAM triangles."""
     indices = model.indices(node)
-    skin = (model.corner_colours(node)[:, 0][indices] < team.TEAM_LEVEL).any(axis=1)
+    reds = model.corner_colours(node)[:, 0][indices]
+    skin = (reds >= team.TEAM_LEVEL).all(axis=1) if team_zone else (reds < team.TEAM_LEVEL).any(axis=1)
     corners = model.world_vertices(node)[indices][skin]
     uvs = model.uvs(node)[indices][skin]
     areas = np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1) / 2
@@ -38,18 +40,47 @@ def part_samples(model, node, image):
     points = np.einsum("sk,tkc->tsc", SAMPLES, uvs)
     columns = np.clip((points[..., 0] * width).astype(int), 0, width - 1)
     rows = np.clip((points[..., 1] * height).astype(int), 0, height - 1)
-    return relative_luminance(image[rows, columns]).ravel(), np.repeat(areas, len(SAMPLES))
+    return image[rows, columns].reshape(-1, image.shape[2]), np.repeat(areas, len(SAMPLES))
+
+
+def zone_samples(model, team_zone=False):
+    """Base-map texels and area weights over every triangle of the non-TEAM surface, or of the TEAM zone."""
+    image = texels.base_image(model)
+    rows, weights = [], []
+    for node in model.parts().values():
+        part_rows, part_weights = part_samples(model, node, image, team_zone)
+        rows.append(part_rows)
+        weights.append(part_weights)
+    return np.concatenate(rows), np.concatenate(weights)
+
+
+def team_luminance(model):
+    """(area-weighted mean and 90th percentile of the relative luminance, mean channel spread in 0..1) of the TEAM texels."""
+    rows, weights = zone_samples(model, team_zone=True)
+    values = relative_luminance(rows)
+    order = np.argsort(values)
+    cumulative = np.cumsum(weights[order]) / weights.sum()
+    p90 = float(values[order][np.searchsorted(cumulative, 0.9)])
+    spread = float((weights * (rows[:, :3].max(axis=1).astype(float) - rows[:, :3].min(axis=1))).sum() / weights.sum() / 255.0)
+    return float((values * weights).sum() / weights.sum()), p90, spread
+
+
+def check_scorched_team(model):
+    """Wreck TEAM stubs are scorched neutral dark grey (chapter 11 section 4)."""
+    mean, p90, spread = team_luminance(model)
+    print(f"WRECK_TEAM mean={mean:.3f} p90={p90:.3f} spread={spread:.3f}")
+    found = []
+    if mean > MAX_SCORCHED_MEAN or p90 > MAX_SCORCHED_P90:
+        found.append(f"wear 0: TEAM stubs are not scorched dark, luminance mean {mean:.3f} p90 {p90:.3f} over {MAX_SCORCHED_MEAN} and {MAX_SCORCHED_P90}")
+    if spread > MAX_SCORCHED_SPREAD:
+        found.append(f"wear 0: TEAM stubs are not neutral grey, channel spread {spread:.3f} over {MAX_SCORCHED_SPREAD}")
+    return found
 
 
 def value_split(model):
     """Area-weighted share of the non-TEAM surface that is light (0.35 and up) and mid (0.10 to 0.30)."""
-    image = texels.base_image(model)
-    values, weights = [], []
-    for node in model.parts().values():
-        part_values, part_weights = part_samples(model, node, image)
-        values.append(part_values)
-        weights.append(part_weights)
-    values, weights = np.concatenate(values), np.concatenate(weights)
+    texel_rows, weights = zone_samples(model)
+    values = relative_luminance(texel_rows)
     light = float(weights[values >= LIGHT].sum() / weights.sum())
     mid = float(weights[(values >= MID[0]) & (values <= MID[1])].sum() / weights.sum())
     return light, mid

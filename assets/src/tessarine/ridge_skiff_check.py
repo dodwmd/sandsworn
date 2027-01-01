@@ -271,7 +271,7 @@ def check_team(model, wear):
 def check_stubs(models):
     """At the wreck every TEAM part is a stub: its TEAM area is a fraction of the intact extent."""
     by_wear = {wear: team.part_team_extents(model) for wear, model in models}
-    found = []
+    found = value.check_scorched_team(dict(models)[0])
     for name in states.TEAM_PARTS:
         intact, wreck = by_wear[100].get(name), by_wear[0].get(name)
         if wreck is None:
