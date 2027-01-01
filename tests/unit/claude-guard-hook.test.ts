@@ -1,4 +1,4 @@
-import { symlinkSync } from "node:fs";
+import { mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { newDir, runHook, writeText, type HookRun } from "./helpers/claudeHookHarness";
@@ -37,6 +37,15 @@ describe("guard-edits hook", () => {
     expect(run.status).toBe(2);
     expect(run.stderr).toContain("make golden-update");
     expect(run.stdout).toBe("");
+  });
+
+  it("blocks a new hashes.json written through a symlink to its directory", () => {
+    const tree = newDir("linked-");
+    mkdirSync(join(tree, "tests/golden"), { recursive: true });
+    symlinkSync(join(tree, "tests/golden"), join(tree, "golden-link"));
+    const run = runGuard("Write", { file_path: join(tree, "golden-link/hashes.json") });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain("make golden-update");
   });
 
   it("blocks a Write of a hashes.json whose directory does not exist yet", () => {

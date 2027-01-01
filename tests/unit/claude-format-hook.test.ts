@@ -76,6 +76,19 @@ describe("format-edited hook", () => {
     expect(formatted()).toHaveLength(1);
   });
 
+  it("formats when the project directory is a symlink", () => {
+    const link = join(newDir("link-"), "checkout");
+    symlinkSync(project, link);
+    runFormat(touch("src/a.ts"), { projectDir: link });
+    expect(formatted()).toHaveLength(1);
+  });
+
+  it("does not treat a .claude/worktrees directory below another directory as a worktree", () => {
+    installPrettier(join(project, ".claude/worktrees/w"));
+    runFormat(touch("sub/.claude/worktrees/w/src/a.ts"));
+    expect(formatted()).toEqual([]);
+  });
+
   it.each([
     "docs/a.ts",
     "src/a.md",

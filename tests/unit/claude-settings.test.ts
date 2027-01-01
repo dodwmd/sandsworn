@@ -3,24 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ROOT } from "./helpers/claudeHookHarness";
 
-interface HookCommand {
-  type: string;
-  command: string;
-  args?: string[];
-  onFailure?: string;
-}
-
-interface HookGroup {
-  matcher: string;
-  hooks: HookCommand[];
-}
-
-interface Settings {
-  enabledPlugins: Record<string, boolean>;
-  permissions: { allow: string[] };
-  hooks: Record<string, HookGroup[]>;
-}
-
 const ALLOWED = [
   "Bash(gh pr view:*)",
   "Bash(gh pr list:*)",
@@ -56,39 +38,48 @@ const ALLOWED = [
   "Bash(make overlap)",
 ];
 
-const HOOK_TABLE = [
-  [
-    "PreToolUse",
-    "Write|Edit",
-    "node",
-    ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-edits.mjs"],
-    "block",
-  ],
-  [
-    "PostToolUse",
-    "Write|Edit",
-    "node",
-    ["${CLAUDE_PROJECT_DIR}/.claude/hooks/format-edited.mjs"],
-    undefined,
-  ],
-];
+const PROJECT_DIR = "${CLAUDE_PROJECT_DIR}";
+
+const EXPECTED_SETTINGS = {
+  enabledPlugins: {
+    "typescript-lsp@claude-plugins-official": true,
+    "frontend-design@claude-plugins-official": true,
+  },
+  permissions: { allow: ALLOWED },
+  hooks: {
+    PreToolUse: [
+      {
+        matcher: "Write|Edit",
+        hooks: [
+          {
+            type: "command",
+            command: "node",
+            args: [`${PROJECT_DIR}/.claude/hooks/guard-edits.mjs`],
+            onFailure: "block",
+          },
+        ],
+      },
+    ],
+    PostToolUse: [
+      {
+        matcher: "Write|Edit",
+        hooks: [
+          {
+            type: "command",
+            command: "node",
+            args: [`${PROJECT_DIR}/.claude/hooks/format-edited.mjs`],
+          },
+        ],
+      },
+    ],
+  },
+};
+
+const settings: unknown = JSON.parse(readFileSync(join(ROOT, ".claude/settings.json"), "utf8"));
 
 describe(".claude/settings.json", () => {
-  const settings = JSON.parse(
-    readFileSync(join(ROOT, ".claude/settings.json"), "utf8"),
-  ) as Settings;
-
-  it("has exactly the pinned keys and plugins", () => {
-    expect(Object.keys(settings)).toEqual(["enabledPlugins", "permissions", "hooks"]);
-    expect(Object.keys(settings.permissions)).toEqual(["allow"]);
-    expect(settings.enabledPlugins).toEqual({
-      "typescript-lsp@claude-plugins-official": true,
-      "frontend-design@claude-plugins-official": true,
-    });
-  });
-
-  it("allows exactly the pinned commands", () => {
-    expect(settings.permissions.allow).toEqual(ALLOWED);
+  it("equals the one pinned literal, key for key", () => {
+    expect(settings).toStrictEqual(EXPECTED_SETTINGS);
   });
 
   it("allows make targets that exist, by exact name", () => {
@@ -100,21 +91,13 @@ describe(".claude/settings.json", () => {
     expect(named.every((target) => target !== undefined && targets.includes(target))).toBe(true);
   });
 
-  it("wires exactly the pinned hooks, in order, to scripts that exist", () => {
-    const wired = Object.entries(settings.hooks).flatMap(([event, groups]) =>
-      groups.flatMap((group) =>
-        group.hooks.map((hook) => [event, group.matcher, hook.command, hook.args, hook.onFailure]),
-      ),
-    );
-    expect(wired).toEqual(HOOK_TABLE);
-    expect(
-      Object.values(settings.hooks)
-        .flat()
-        .flatMap((group) => group.hooks.map((h) => h.type)),
-    ).toEqual(["command", "command"]);
-    for (const [, , , args] of HOOK_TABLE) {
-      const script = (args as string[])[0]?.replace("${CLAUDE_PROJECT_DIR}", ROOT) ?? "";
-      expect(existsSync(script)).toBe(true);
+  it("wires hook scripts that exist", () => {
+    const scripts = Object.values(EXPECTED_SETTINGS.hooks)
+      .flat()
+      .flatMap((group) => group.hooks.flatMap((hook) => hook.args));
+    expect(scripts).toHaveLength(2);
+    for (const script of scripts) {
+      expect(existsSync(script.replace(PROJECT_DIR, ROOT))).toBe(true);
     }
   });
 });
