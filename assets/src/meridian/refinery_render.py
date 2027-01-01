@@ -6,7 +6,7 @@ only picks from hero, contact, rts, pose, team, hp, wear (default all). Outputs 
   scale), rts_far, rts_zoom, pose_rest, pose_working, pose_sheet, team_mask_rts, hp_reference, wear_<state>, rts*_<state>,
   wear_sheet.
 The TEAM share (pixels at the RTS camera, rear view and the mean of 8 azimuths per wear state) and the TEAM surface area share
-are printed as TEAM_SHARE and TEAM_AREA lines. The pose sheet parks the harvester under the gantry and lowers the head node
+are printed as TEAM_SHARE and TEAM_AREA lines. The harvester stands on anchor_dock, backed in under the gantry; the pose sheet lowers the head node
 0.15 tile along Z. The harvester and the factory are the committed GLBs, imported as they ship.
 """
 
@@ -29,12 +29,13 @@ PREFIX = "refinery_"
 MODELS = os.path.join(HERE, "..", "..", "..", "public", "models", "meridian")
 HARVESTER = os.path.join(MODELS, "units", "harvester.glb")
 FACTORY = os.path.join(MODELS, "structures", "factory.glb")
-HARVESTER_AT, HARVESTER_YAW = (1.42, 0.0, layout.DECK), math.pi / 2
+HARVESTER_AT, HARVESTER_YAW = (*layout.DOCK_AT, layout.DECK), math.radians(layout.DOCK_YAW_DEGREES)
 FACTORY_AT = (-4.6, 0.0, 0.0)
 STATES = {100: "wear100", 60: "wear60", 25: "wear25", 0: "wreck"}
 CENTRE = (-0.1, 0.0, 0.62)
 RTS_SIZE = (720, 360)
 RTS_TARGET = (-1.0, 0.0, 0.3)
+POSE_TARGET = (0.8, 0.0, 0.6)
 
 
 def load_model(wear):
@@ -143,8 +144,8 @@ def render_pose():
     names = {"front": [], "top": []}
     for label, working in (("rest", False), ("working", True)):
         pose(working)
-        studio.render(orbit(70, 14, 5.6, target=(0.6, 0.0, 0.6)), f"pose_{label}.png", *studio.POSE_TILE)
-        studio.render(orbit(150, 30, 6.2, target=(0.4, 0.0, 0.7)), f"pose_{label}_top.png", *studio.POSE_TILE)
+        studio.render(orbit(335, 14, 7.0, target=POSE_TARGET), f"pose_{label}.png", *studio.POSE_TILE)
+        studio.render(orbit(35, 30, 6.6, target=POSE_TARGET), f"pose_{label}_top.png", *studio.POSE_TILE)
         names["front"].append(f"pose_{label}.png")
         names["top"].append(f"pose_{label}_top.png")
     pose(False)

@@ -1,10 +1,13 @@
 """Refinery layout constants and damage states as data (no Blender imports, so checks run in plain Python).
 
 Plan (+X east, +Y north, tiles, z 0 at the slab underside). A raised plinth carries the process line on the west side: the silo at
-the west end, the intake tower at the east end, a conveyor gallery between them over an open plaza with two process tanks, a long
-shed on the north strip, a shorter one on the south strip and an open ingot bay in the south-west. East of the plinth the deck is
-the dock apron: the harvester pulls in over the footing curb and parks under the intake gantry (two posts on the deck), whose head
-(hood, cross beam and two sleeves round the posts) is the one animated node and lowers 0.15 tile to the harvester.
+the west end, the intake tower at the east end, a conveyor gallery between them over an open plaza with two process tanks, and a
+long shed on each of the north and south strips. East of the plinth the deck is the dock apron. The harvester backs in (cab east,
+hopper west, yaw -90 degrees) with its centre on `anchor_dock` (DOCK_AT) and its hopper under the intake gantry, a portal of two
+posts on the deck; its rear wheels stop short of the footing curb and its front half stands beyond the footprint on the ring tile.
+The head of the gantry (hood over the hopper, cross beam, two sleeves round the posts, and a chute that carries the glint west over
+the harvester's tail and down onto the intake bin on the tower) is the one animated node and lowers 0.15 tile to the load. The
+ingot stacks stand on the deck south of the dock lane.
 
 Every mass is a closed solid standing on its support, and every part has one declared support (`SUPPORTS`): the seating check
 (refinery_seating) fails in any state when a part's lowest ring is not on its support. A roof sits exactly on the top rectangle of its
@@ -27,23 +30,23 @@ ROOF_FASCIA, ROOF_RISE, ROOF_RUN = 0.10, 0.06, 0.07
 
 MASSES = {
     "shed_n": (-1.20, 0.44, 0.42, 0.74),
-    "shed_s": (-0.24, 0.44, -0.74, -0.36),
+    "shed_s": (-1.20, 0.09, -0.74, -0.38),
     "tower": (0.06, 0.44, -0.24, 0.24),
 }
 ROOF_OF = {"shed_n": "roof_n", "shed_s": "roof_s", "tower": "tower_roof", "silo": "silo_cap"}
-BODY_TOPS = {"shed_n": 0.70, "shed_s": 0.56, "tower": 0.98, "silo": 1.10, "bay_walls": 0.54}
+BODY_TOPS = {"shed_n": 0.70, "shed_s": 0.56, "tower": 0.98, "silo": 1.10}
 
 SILO_CENTRE, SILO_RADIUS, SILO_SEGS = (-0.87, 0.0), 0.34, 12
 CAP_TOP, CAP_RADIUS_TOP, VENT_TOP = 1.32, 0.17, 1.39
 TANK_SITES = {"tank_0": (-0.34, 0.15), "tank_1": (-0.34, -0.15)}
 TANK_RADIUS, TANK_TOP, TANK_DOME, TANK_SEGS = 0.085, 0.50, 0.58, 8
 
-BAY = {"west": (-1.20, -1.08, -0.74, -0.46), "north": (-1.20, -0.32, -0.46, -0.38), "east": (-0.44, -0.32, -0.74, -0.46)}
-INGOT_SITES = {"ingot_0": (-0.97, -0.61), "ingot_1": (-0.76, -0.61), "ingot_2": (-0.55, -0.61)}
+INGOT_SITES = {"ingot_0": (0.70, -0.78), "ingot_1": (0.89, -0.78), "ingot_2": (1.27, -0.78)}
 INGOT_HEIGHTS = {"ingot_0": (0.20, 0.10), "ingot_1": (0.14, 0.10), "ingot_2": (0.18, 0.08)}
 VENT_SITES = {"vent_0": (0.12, 0.58), "vent_1": (0.28, 0.58)}
 MONITOR = (-0.92, -0.02, 0.52, 0.62, 0.12)
-STACK_CENTRE, STACK_SIZE, STACK_TOP = (0.24, -0.55), 0.18, 1.16
+STACK_CENTRE, STACK_SIZE, STACK_TOP = (-0.55, -0.56), 0.18, 1.16
+GUY_SITES = ((-1.00, -0.56), (-0.10, -0.56))
 
 GALLERY_X, GALLERY_HALF = (-0.60, 0.12), 0.08
 GALLERY_BOTTOM = (0.94, 0.70)
@@ -51,20 +54,31 @@ GALLERY_DEPTH = 0.12
 POST_SITES = (-0.10, -0.38)
 POST_HALF = 0.035
 
-LEG_X, LEG_Y, LEG_HALF, LEG_TOP = 1.16, 0.66, 0.06, 1.36
-SLEEVE_HALF, SLEEVE_Z = 0.11, (1.10, 1.30)
-BEAM_HALF_X, BEAM_Z = 0.07, (1.16, 1.28)
-HOOD_BOTTOM, HOOD_TOP = (1.05, 1.27, -0.28, 0.28), (1.00, 1.32, -0.34, 0.34)
-HOOD_Z = (1.10, 1.20)
+LEG_X, LEG_Y, LEG_HALF, LEG_TOP = 1.06, 0.66, 0.06, 1.39
+SLEEVE_HALF, SLEEVE_Z = 0.11, (1.21, 1.35)
+BEAM_HALF_X, BEAM_Z = 0.07, (1.27, 1.35)
+HOOD_BOTTOM, HOOD_TOP = (0.88, 1.24, -0.30, 0.30), (0.84, 1.28, -0.36, 0.36)
+HOOD_Z = (1.22, 1.30)
+CHUTE_HALF, CHUTE_DEPTH = 0.09, 0.08
+CHUTE_LEVEL_X, CHUTE_BOTTOM = (0.72, 0.90), 1.21
+CHUTE_RAMP_X, CHUTE_RAMP_END_BOTTOM = (0.50, 0.72), 0.92
 GANTRY_TRAVEL = 0.15
-GRATE = (0.44, 0.485, -0.17, 0.17, 0.36, 0.60)
+GRATE = (0.44, 0.56, -0.17, 0.17, 0.42, 0.66)
+DOCK_AT, DOCK_YAW_DEGREES = (1.54, 0.0), -90.0
 
 RUBBLE = (
     ("rubble_cap", (-0.28, 0.08), (0.44, 0.34, 0.11), 16.0, "team"),
     ("rubble_0", (-0.12, -0.25), (0.22, 0.12, 0.08), 24.0, "slab"),
-    ("rubble_1", (-0.76, -0.62), (0.24, 0.14, 0.08), 20.0, "slab"),
+    ("rubble_1", (-0.44, -0.27), (0.24, 0.12, 0.08), 8.0, "slab"),
 )
 SLAB_RUBBLE = tuple(name for name, *_ in RUBBLE)
+
+def head_pivot():
+    """The centre of the head's box: its node origin."""
+    x_low, x_high = CHUTE_RAMP_X[0], max(HOOD_TOP[1], LEG_X + SLEEVE_HALF)
+    z_low, z_high = CHUTE_RAMP_END_BOTTOM, max(SLEEVE_Z[1], BEAM_Z[1])
+    return ((x_low + x_high) / 2, 0.0, (z_low + z_high) / 2)
+
 
 NODE_PARTS = ("gantry_head",)
 PARENT = {"gantry_head": "gantry_legs"}
@@ -76,8 +90,8 @@ GROUND = {"footing": 0.0, "plinth": DECK, "gantry_legs": DECK}
 SUPPORTS = {
     "plinth": "@", "gantry_legs": "@", "silo": "plinth", "silo_cap": "silo", "tower": "plinth", "tower_roof": "tower",
     "shed_n": "plinth", "roof_n": "shed_n", "monitor": "roof_n", "vent_0": "roof_n", "vent_1": "roof_n",
-    "shed_s": "plinth", "roof_s": "shed_s", "stack": "roof_s", "bay_walls": "plinth", "tank_0": "plinth", "tank_1": "plinth",
-    "ingot_0": "plinth", "ingot_1": "plinth", "ingot_2": "plinth", "gallery_posts": "plinth",
+    "shed_s": "plinth", "roof_s": "shed_s", "stack": "roof_s", "stack_guys": "roof_s", "tank_0": "plinth", "tank_1": "plinth",
+    "ingot_0": "footing", "ingot_1": "footing", "ingot_2": "footing", "gallery_posts": "plinth",
     **{name: "plinth" for name in SLAB_RUBBLE},
 }
 SIDE_MOUNTED = {"intake_grate": "tower"}
@@ -88,11 +102,11 @@ DELTAS = {
     100: {},
     60: {
         "gone": ("vent_1", "ingot_2"),
-        "shift": {"gantry_head": (0.0, 0.0, -0.03)},
+        "shift": {"gantry_head": (0.0, 0.0, -0.02)},
     },
     25: {
         "gone": ("roof_n", "monitor", "vent_0", "tower_roof", "gallery", "gallery_posts", "tank_0", "tank_1"),
-        "shift": {"gantry_head": (0.0, 0.0, -0.10)},
+        "shift": {"gantry_head": (0.0, 0.0, -0.04)},
         "top": {"shed_n": 0.46, "tower": 0.80},
         "tilt": {"shed_n": (0.10, -0.12), "tower": (-0.40, 0.20)},
         "stack_top": 1.02,
@@ -100,9 +114,9 @@ DELTAS = {
         "rubble": ("rubble_0",),
     },
     0: {
-        "gone": ("roof_s", "silo_cap", "stack", "intake_grate", "gantry_legs", "gantry_head", "ingot_0", "ingot_1"),
-        "top": {"shed_n": 0.42, "shed_s": 0.34, "tower": 0.46, "silo": 0.66, "bay_walls": 0.30},
-        "tilt": {"shed_n": (0.12, -0.14), "shed_s": (-0.12, 0.10), "tower": (-0.60, 0.30), "silo": (0.30, 0.12)},
+        "gone": ("roof_s", "silo_cap", "stack", "stack_guys", "intake_grate", "gantry_legs", "gantry_head", "ingot_0", "ingot_1"),
+        "top": {"shed_n": 0.42, "shed_s": 0.34, "tower": 0.46, "silo": 0.66},
+        "tilt": {"shed_n": (0.12, -0.14), "shed_s": (-0.07, 0.10), "tower": (-0.60, 0.30), "silo": (0.30, 0.12)},
         "rubble": SLAB_RUBBLE,
     },
 }
@@ -124,8 +138,6 @@ def tilt_of(wear, name):
 def centre_of(name):
     if name == "silo":
         return SILO_CENTRE
-    if name == "bay_walls":
-        return (-0.76, -0.54)
     x0, x1, y0, y1 = MASSES[name]
     return ((x0 + x1) / 2, (y0 + y1) / 2)
 

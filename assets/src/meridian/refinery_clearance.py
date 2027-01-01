@@ -26,7 +26,7 @@ DESIGNED_CROSSINGS = {
     )
 }
 PLANTED_WEAR = 100
-PLANTED_AT = (-0.02, -0.56)
+PLANTED_AT = (-0.30, -0.56)
 PLANTED_SIZE = 0.05
 HOST = "roof_s"
 REPLACED = "vent_0"

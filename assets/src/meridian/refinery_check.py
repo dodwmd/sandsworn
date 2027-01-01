@@ -10,7 +10,9 @@ anchors under their host), anchors on their host's geometry, pivots on their joi
 vertex, a reshaped mass keeps the pivot on it), the head's node transform equal to the damage table, vertex wear (G) in each
 state's band with the TEAM zone at least 0.10 lower, at most 3 TEAM islands in every state. Every present part stands on its
 declared support in every state (refinery_seating). No ray from the RTS camera sees the inside of the model, at rest or with the
-head lowered (refinery_seal), and the head has room for its full travel (refinery_travel). Across the GLBs: the damage table only
+head lowered (refinery_seal), the head has room for its full travel (refinery_travel: swept surface points, and exact triangle
+crossings with the head lowered), and the shipped harvester GLB parked on anchor_dock touches no part, with the head at its pose and
+lowered (refinery_dock: exact triangle crossings against every harvester part, and the lowered head with 0.02 to spare). Across the GLBs: the damage table only
 grows, parts only disappear, mass tops only fall. The seating and the seal checks are proved on planted faults first.
 Prints CHECK_PASS and exits 0, or one FAIL line per problem and exits 1. glTF axes: x width, y up, -z forward; sources use
 x width, y forward, z up, so points are converted first.
@@ -24,6 +26,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
 sys.path.insert(0, HERE)
+import refinery_dock as dock
 import refinery_seal as seal
 import refinery_seating as seating
 import refinery_states as layout
@@ -36,7 +39,9 @@ PREFIX = "refinery_"
 BOX = {"x": 3.0, "y": 2.0, "z": 1.4}
 TOLERANCE = base.TOLERANCE
 MAX_ISLANDS = 3
-RESHAPED = ("silo", "shed_", "tower", "bay_walls", "stack")
+HARVESTER_RAISED = 0.10
+HARVESTER_GLB = os.path.join("..", "units", "harvester.glb")
+RESHAPED = ("silo", "shed_", "tower", "stack")
 SPAWNED = ("rubble_",)
 REACH = {
     "anchor_unload_dust": 0.05, "anchor_dock": 0.05, "anchor_ingot_slot": 0.03, "anchor_stack_dust": 0.03, "smoke_shed": 0.30,
@@ -44,7 +49,7 @@ REACH = {
 }
 SMOKE = {"smoke_shed": (25, 0), "smoke_tower": (25, 0), "smoke_silo": (0,)}
 HOSTED = {"anchor_unload_dust": "gantry_head", "anchor_ingot_slot": "ingot_1", "anchor_stack_dust": "stack"}
-MASS_NAMES = ("silo", "shed_n", "shed_s", "tower", "bay_walls")
+MASS_NAMES = ("silo", "shed_n", "shed_s", "tower")
 
 
 def check_orientation(model):
@@ -86,6 +91,15 @@ def check_anchor_reach(model):
     return problems
 
 
+def dock_anchor_problems(model):
+    """anchor_dock is the centre of the parked harvester, on the deck."""
+    if "anchor_dock" not in model.index:
+        return ["anchor_dock is missing"]
+    point = base.to_blender(model.matrices[model.index["anchor_dock"]][:3, 3][None, :])[0]
+    expected = np.array([*layout.DOCK_AT, layout.DECK])
+    return [] if np.abs(point - expected).max() <= TOLERANCE else [f"anchor_dock is at {point.round(3).tolist()}, the harvester stands at {expected.tolist()}"]
+
+
 def check_anchors(model):
     problems = check_anchor_reach(model)
     for anchor, wears in SMOKE.items():
@@ -94,8 +108,7 @@ def check_anchors(model):
     for anchor, host in HOSTED.items():
         if (host in model.parts) != (anchor in model.index):
             problems.append(f"{anchor}: present={anchor in model.index} but {host} present={host in model.parts}")
-    if "anchor_dock" not in model.index:
-        problems.append("anchor_dock is missing")
+    problems += dock_anchor_problems(model)
     return problems
 
 
@@ -132,7 +145,7 @@ def check_rest_joints(rest):
     return problems
 
 
-def own_matrix(rest, name, wear):
+def own_matrix(name, wear):
     state = layout.STATE[wear]
     matrix = np.eye(4)
     matrix[:3, 3] = state.get("shift", {}).get(name, (0.0, 0.0, 0.0))
@@ -145,7 +158,7 @@ def check_node_damage(model, rest):
     for name in layout.NODE_PARTS:
         if name not in model.parts:
             continue
-        matrix = own_matrix(rest, layout.PARENT[name], model.wear) @ own_matrix(rest, name, model.wear)
+        matrix = own_matrix(layout.PARENT[name], model.wear) @ own_matrix(name, model.wear)
         expected = (np.c_[rest.verts(name), np.ones(len(rest.verts(name)))] @ matrix.T)[:, :3]
         gaps = np.array([np.linalg.norm(model.verts(name) - point, axis=1).min() for point in expected])
         if gaps.max() > TOLERANCE:
@@ -185,7 +198,7 @@ class PlantedObstacle:
 
     def triangles_by_part(self):
         by_part = self.model.triangles_by_part()
-        by_part["planted"] = box_triangles((1.10, 1.22), (-0.10, 0.10), (0.97, 1.04))
+        by_part["planted"] = box_triangles((1.00, 1.12), (-0.10, 0.10), (1.10, 1.17))
         return by_part
 
 
@@ -195,8 +208,8 @@ def box_triangles(xs, ys, zs):
     return np.array([corners[[a, b, c]] for a, b, c, d in faces for a, b, c in ((a, b, c), (a, c, d))])
 
 
-def selftests(model):
-    """The seating check must fail a lifted roof and a sunk cap, the seal a roof without its top, the travel a box under the hood."""
+def selftests(model, harvester):
+    """The seating check must fail a lifted roof and a sunk cap, the seal a roof without its top, the travel a box under the hood, the dock a harvester standing too high."""
     by_part = model.triangles_by_part()
     lifted = {**by_part, "roof_s": by_part["roof_s"] + np.array([0.0, 0.0, 0.05])}
     sunk = {**by_part, "silo_cap": by_part["silo_cap"] - np.array([0.0, 0.0, 0.03])}
@@ -210,17 +223,24 @@ def selftests(model):
         problems.append("seal check misses a roof without its top")
     if not travel.travel_problems(PlantedObstacle(model)):
         problems.append("travel check misses a box in the path of the head")
+    if not dock.dock_problems(model, harvester, HARVESTER_RAISED):
+        problems.append(f"dock check misses a harvester standing {HARVESTER_RAISED} too high")
     return problems
 
 
-def model_problems(model, rest):
+def lowered_triangles(model):
+    return np.concatenate(list(dock.lowered(model.triangles_by_part()).values()))
+
+
+def model_problems(model, rest, harvester):
     found = base.check_contract(model) + check_orientation(model) + check_tree(model) + check_anchors(model)
     found += check_pivots(model, rest) + check_node_damage(model, rest)
     box, size = base.check_box(model, BOX)
     wear_problems, mean = base.check_wear(model)
     islands = base.team_islands(model)
-    found += seating.model_problems(model) + travel.travel_problems(model)
+    found += seating.model_problems(model) + travel.travel_problems(model) + travel.lowered_crossings(model) + dock.dock_problems(model, harvester)
     found += seal.seal_problems(model.world_triangles()) + [f"working pose: {p}" for p in seal.seal_problems(travel.posed_triangles(model))]
+    found += [f"head 0.15 below its pose: {p}" for p in seal.seal_problems(lowered_triangles(model))] if layout.shift_along(model.wear, "gantry_head", 2) else []
     found += box + wear_problems
     found += [f"{islands} TEAM islands, at most {MAX_ISLANDS}"] if islands > MAX_ISLANDS else []
     print(f"MODEL wear={model.wear} parts={len(model.parts)} tris={model.triangles()} size={size['x']:.3f}x{size['y']:.3f}x{size['z']:.3f} team_islands={islands}")
@@ -236,9 +256,10 @@ def main(folder):
     problems = state_problems()
     models = {w: base.Model(os.path.join(folder, f), w, PREFIX) for w, f in FILES.items()}
     rest, means = models[100], []
-    problems += [f"wear 100: {p}" for p in check_rest_joints(rest) + selftests(rest)]
+    harvester = base.Model(os.path.join(folder, HARVESTER_GLB), 100, "harvester_")
+    problems += [f"wear 100: {p}" for p in check_rest_joints(rest) + selftests(rest, harvester)]
     for wear, model in models.items():
-        found, mean = model_problems(model, rest)
+        found, mean = model_problems(model, rest, harvester)
         means.append(mean)
         problems += [f"wear {wear}: {p}" for p in found]
     problems += check_parts_and_tops(models)

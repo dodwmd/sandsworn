@@ -4,8 +4,8 @@
 anchors. The plan, the supports and the damage states are refinery_states'. Every mass is a closed solid on its support: a roof
 or cap sits exactly on the top ring of its body and both contact faces are dropped only while both are settled
 (structure_pose.resting); a body whose roof is gone keeps its top. Silo, tanks and cap are revolved rings (`drum`), so the cap's
-bottom ring is the silo's top ring vertex for vertex. Only the gantry head moves (a node move along Z); its sleeves, beam and
-hood overlap the posts, so no face of the head lies on a face of another part. Face layers: region, team, part (harvester_geo).
+bottom ring is the silo's top ring vertex for vertex. Only the gantry head moves (a node move along Z); its sleeves, beam, hood and chute
+overlap each other or the posts, and no face of the head lies on a face of another part. Face layers: region, team, part (harvester_geo).
 """
 
 import math
@@ -15,7 +15,7 @@ import structure_kit as kit
 import structure_pose as pose
 from harvester_geo import GLASS, IRON, SLAB, TEAM, V, box_pts, rect_pts
 from refinery_states import (
-    BEAM_HALF_X, BEAM_Z, CAP_RADIUS_TOP, CAP_TOP, CORE, DECK, FLOOR, FOOTPRINT, GALLERY_BOTTOM, GALLERY_DEPTH, GALLERY_HALF, GALLERY_X, GRATE, HOOD_BOTTOM,
+    BEAM_HALF_X, BEAM_Z, CAP_RADIUS_TOP, CAP_TOP, CHUTE_BOTTOM, CHUTE_DEPTH, CHUTE_HALF, CHUTE_LEVEL_X, CHUTE_RAMP_END_BOTTOM, CHUTE_RAMP_X, CORE, DOCK_AT, DECK, FLOOR, FOOTPRINT, GALLERY_BOTTOM, GALLERY_DEPTH, GALLERY_HALF, GALLERY_X, GRATE, HOOD_BOTTOM,
     HOOD_TOP, HOOD_Z, LEG_HALF, LEG_TOP, LEG_X, LEG_Y, MASSES, ROOF_FASCIA, ROOF_OF, ROOF_RISE, ROOF_RUN, SILO_CENTRE, SILO_RADIUS, SILO_SEGS,
     SLEEVE_HALF, SLEEVE_Z, STACK_CENTRE, STACK_SIZE, STEP_OUTSET, STEP_RISE, TANK_DOME, TANK_RADIUS, TANK_SEGS, TANK_SITES, TANK_TOP,
     VENT_TOP,
@@ -24,7 +24,7 @@ from structure_kit import GROOVE, StructPart
 
 PARENT, ANCHOR_HOSTS, NODE_PARTS = layout.PARENT, layout.ANCHOR_HOSTS, layout.NODE_PARTS
 node_transforms = pose.node_transforms
-INGOT_BOX, INGOT_TOP_BOX = (0.14, 0.22), (0.10, 0.17)
+INGOT_BOX, INGOT_TOP_BOX = (0.14, 0.12), (0.10, 0.08)
 SILO_TURN = math.pi / 12
 VENT_HALF, VENT_BOTTOM = 0.07, 1.30
 TEAM_SIDES = {key: (TEAM, True) for key in "KFLR"}
@@ -73,7 +73,7 @@ def plinth_outer():
 
 def footing(hp, wear):
     part = kit.footing_course(hp, FOOTPRINT, plinth_outer())
-    part.markers["anchor_dock"] = V(0.95, 0.0, DECK)
+    part.markers["anchor_dock"] = V(*DOCK_AT, DECK)
     return part
 
 
@@ -159,6 +159,10 @@ def stack(hp, wear):
                           base_drop=pose.resting(state, "stack", ("B",)))
 
 
+def stack_guys(hp, wear):
+    return kit.guy_anchors(hp, layout.GUY_SITES, roof_top("shed_s"), name="stack_guys")
+
+
 def silo_top(wear):
     return lambda x, y: layout.top_at(wear, "silo", x, y)
 
@@ -206,26 +210,16 @@ def ingot_stack(hp, wear, name):
     """A stepped stack of cast ingots: a wide base course and a narrower top course."""
     x, y = layout.INGOT_SITES[name]
     base_h, top_h = layout.INGOT_HEIGHTS[name]
-    part = StructPart(name, hp, pivot=(x, y, FLOOR))
+    part = StructPart(name, hp, pivot=(x, y, DECK))
     (bx, by), (tx, ty) = INGOT_BOX, INGOT_TOP_BOX
-    base = part.box(box_pts(x - bx / 2, x + bx / 2, y - by / 2, y + by / 2, FLOOR, FLOOR + base_h), GROOVE, drop=("B",), ch=0.0)
-    top = part.box(box_pts(x - tx / 2, x + tx / 2, y - ty / 2, y + ty / 2, FLOOR + base_h, FLOOR + base_h + top_h), GROOVE, drop=("B",), ch=0.0)
+    base = part.box(box_pts(x - bx / 2, x + bx / 2, y - by / 2, y + by / 2, DECK, DECK + base_h), GROOVE, drop=("B",), ch=0.0)
+    top = part.box(box_pts(x - tx / 2, x + tx / 2, y - ty / 2, y + ty / 2, DECK + base_h, DECK + base_h + top_h), GROOVE, drop=("B",), ch=0.0)
     if part.hp:
         for faces, courses in ((base, 4), (top, 2)):
             for key in "KF":
                 course_grooves(part, faces[key], courses)
     if name == SLOT_INGOT:
-        part.markers["anchor_ingot_slot"] = V(x, y, FLOOR + base_h + top_h)
-    return part
-
-
-def bay_walls(hp, wear):
-    """Three low walls round the ingot bay (west, north, east), open to the south; the butt joints are one closed surface."""
-    z1 = layout.top_of(wear, "bay_walls")
-    part = StructPart("bay_walls", hp, pivot=(-0.76, -0.38, FLOOR))
-    drops = {"west": ("B", "F"), "north": ("B",), "east": ("B", "F")}
-    for key, (x0, x1, y0, y1) in layout.BAY.items():
-        part.box(box_pts(x0, x1, y0, y1, FLOOR, z1), SLAB, drop=drops[key], ch=0.0, relief=MASS_RELIEF)
+        part.markers["anchor_ingot_slot"] = V(x, y, DECK + base_h + top_h)
     return part
 
 
@@ -270,14 +264,29 @@ def gantry_legs(hp, wear):
     return part
 
 
+def chute_box(part, x_span, bottom_at, drop):
+    """A chute piece of constant depth, bottom rising from west to east along `bottom_at`; a sloped box."""
+    west, east = x_span
+    bottom = [V(x, y, bottom_at(x)) for x, y in ((west, -CHUTE_HALF), (east, -CHUTE_HALF), (east, CHUTE_HALF), (west, CHUTE_HALF))]
+    part.box(bottom + [V(p.x, p.y, p.z + CHUTE_DEPTH) for p in bottom], IRON, drop=drop, ch=0.0)
+
+
+def ramp_bottom(x):
+    (x_west, x_east), (z_west, z_east) = CHUTE_RAMP_X, (CHUTE_RAMP_END_BOTTOM, CHUTE_BOTTOM)
+    return z_west + (z_east - z_west) * (x - x_west) / (x_east - x_west)
+
+
 def gantry_head(hp, wear):
-    """Sleeves round both posts, the cross beam through them and the funnel hood under the beam (one moving part)."""
-    part = StructPart("gantry_head", hp, pivot=(LEG_X, 0.0, sum(SLEEVE_Z) / 2))
+    """Sleeves round both posts, the cross beam through them, the funnel hood over the hopper and the chute running west from it
+    (one moving part): a level run over the harvester's tail, then a ramp to the intake bin on the tower."""
+    part = StructPart("gantry_head", hp, pivot=layout.head_pivot())
     for side in (-1, 1):
         y = side * LEG_Y
         part.box(box_pts(LEG_X - SLEEVE_HALF, LEG_X + SLEEVE_HALF, y - SLEEVE_HALF, y + SLEEVE_HALF, *SLEEVE_Z), IRON, drop=(), ch=0.0, bolts=0.08)
     part.box(box_pts(LEG_X - BEAM_HALF_X, LEG_X + BEAM_HALF_X, -LEG_Y, LEG_Y, *BEAM_Z), IRON, drop=(), ch=0.0, bolts=0.1)
     part.box(rect_pts(HOOD_BOTTOM, HOOD_Z[0], HOOD_TOP, HOOD_Z[1]), IRON, drop=(), ch=0.0, bolts=0.1)
+    chute_box(part, CHUTE_LEVEL_X, lambda _x: CHUTE_BOTTOM, ("L",))
+    chute_box(part, CHUTE_RAMP_X, ramp_bottom, ("R",))
     part.markers["anchor_unload_dust"] = V(LEG_X, 0.0, HOOD_Z[0])
     return part
 
@@ -301,7 +310,7 @@ def rest_parts(hp, wear):
     parts += [mass_body(hp, wear, "tower"), roof(hp, wear, "tower"), intake_grate(hp, wear), gallery_posts(hp, wear), gallery(hp, wear)]
     parts += [mass_body(hp, wear, "shed_n"), roof(hp, wear, "shed_n"), monitor(hp, wear)]
     parts += [roof_vent(hp, wear, name) for name in layout.VENT_SITES]
-    parts += [mass_body(hp, wear, "shed_s"), roof(hp, wear, "shed_s"), stack(hp, wear), bay_walls(hp, wear)]
+    parts += [mass_body(hp, wear, "shed_s"), roof(hp, wear, "shed_s"), stack(hp, wear), stack_guys(hp, wear)]
     parts += [ingot_stack(hp, wear, name) for name in layout.INGOT_SITES]
     parts += [tank(hp, wear, name) for name in TANK_SITES]
     parts += [gantry_legs(hp, wear), gantry_head(hp, wear)]

@@ -1,18 +1,21 @@
 """Working-beat check: the gantry head must have room for its full travel, in every state.
 
-The head (sleeves, cross beam and hood) lowers 0.15 tile along Z (chapter 10, appendix D). From the pose a state gives it (the
+The head (sleeves, cross beam, hood and chute) lowers 0.15 tile along Z (chapter 10, appendix D). From the pose a state gives it (the
 damage table's shift), the swept box of each connected piece of the head runs to its lowered pose, in the part's own axes. Any
 surface of another part inside the box is a collision, except the designed overlap: each sleeve and the beam end pass over the
-post they ride on. The exempt volumes are the two posts, nothing else.
+post they ride on. The exempt volumes are the two posts, nothing else. The sweep tests surface points on a 0.01 grid in the swept box; the
+lowered head is also tested against every other part as exact triangle crossings (lowered_crossings), which is the solid test.
 """
 
 import numpy as np
 
 import factory_travel
+import refinery_dock as dock
 import refinery_states as layout
 import structure_travel as sweep
 
 POST_MARGIN = 0.002
+DESIGNED = ("gantry_legs",)
 AXIS_Z = 2
 
 
@@ -54,3 +57,12 @@ def posed_triangles(model):
     for name, axis, travel, _ in movers(model):
         by_part[name] = by_part[name] + np.eye(3)[axis] * travel
     return np.concatenate(list(by_part.values()))
+
+
+def lowered_crossings(model):
+    """The head at the end of its travel against every other part, as exact triangle crossings; the posts it rides are designed."""
+    if "gantry_head" not in model.parts:
+        return []
+    by_part = dock.lowered(model.triangles_by_part())
+    head = by_part.pop("gantry_head")
+    return [f"gantry head lowered crosses {name}" for name, triangles in by_part.items() if name not in DESIGNED and dock.soups_cross(head, triangles)]
