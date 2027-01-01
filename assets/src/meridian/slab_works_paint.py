@@ -36,7 +36,7 @@ SCORCH_FANS = {
 }
 
 
-def build_material(wear, shaded=False, seat=None):
+def build_material(wear, shaded=False, seat=None, soot_at=STACK_TOP, fans=SCORCH_FANS):
     mat = bpy.data.materials.new("slab_works_hp_paint")
     mat.use_nodes = True
     tree = mat.node_tree
@@ -123,14 +123,14 @@ def build_material(wear, shaded=False, seat=None):
     rough = g.mix(stain, rough, 0.90, "FLOAT")
     metal = g.mix(rust, metal, 0.0, "FLOAT")
 
-    soot_d = g.dist_to(pos, STACK_TOP)
+    soot_d = g.dist_to(pos, soot_at)
     soot = g.math("MULTIPLY", g.math("SUBTRACT", 1.0, g.ramp(soot_d, 0.02, 0.36)), 0.8 + 0.2 * wt)
     soot = g.math("MULTIPLY", soot, g.math("MULTIPLY", plain, g.ramp(n_mid, 0.3, 0.6)))
     col = g.mix(soot, col, (*lin("161412"), 1.0))
     rough = g.mix(soot, rough, 0.95, "FLOAT")
 
     scorch = 0.0
-    for centre, radius in SCORCH_FANS[wear]:
+    for centre, radius in fans[wear]:
         d = g.dist_to(pos, centre)
         wob = g.math("MULTIPLY", g.math("SUBTRACT", n_mid, 0.5), 0.5)
         m = g.math("SUBTRACT", 1.0, g.ramp(g.math("ADD", d, wob), radius * 0.35, radius))

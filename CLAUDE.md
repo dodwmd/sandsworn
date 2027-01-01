@@ -27,3 +27,30 @@ The main session manages agents and merges PRs. It does not write feature code.
 Independent issues may run as parallel builder agents. Before starting a builder, compare the issue's likely `src` modules with the open PRs' files; on overlap, start it from `origin/main` after the first PR merges. Before merging, run `make overlap`; when it shows a shared golden test file, merge one PR, then the other merges `origin/main` and re-pins, which needs green CI and a fresh QA round (step 6). Never merge with red CI or an open major or blocker finding; minors are handled as in step 4.
 
 After a session restart, rebuild state from GitHub, not memory: open PRs, the latest `QA round` comment on each, `blocked-owner` PRs and their decision comment, `gh pr checks`, and `git worktree list`.
+
+## Code map
+
+- `src/sim`: deterministic simulation (`fixed.ts` fixed-point maths, `rng.ts` seeded `Rng`, `defs.ts` def lookup). `src/ai`: enemy AI; consumes snapshots, emits commands.
+- `src/worker`: runs the sim and AI off the main thread (`sim.worker.ts`). `src/game`: main-thread shell; `simClient.ts` talks to the worker, presenters feed render and UI.
+- `src/render`: Babylon.js scene, camera, meshes. `src/ui`: DOM HUD, menus, input, audio. `src/shared`: neutral ids, terrain codes, tick rate. `src/main.ts`: entry.
+- Runtime data flow: the sim (with the AI) runs in the worker, posts snapshots, and `game` hands them to `render` and `ui`; `src/game/protocol.ts` is the worker message contract. Imports differ from this flow (`game` imports `sim` directly), and the bans are in `guardrails.cjs`.
+- Other: `tests/` (`unit`, `integration`, `data`, `golden`, `ui`, `perf`, `smoke`), `scripts/` (one script per make target, plus helpers that are not targets such as `slot.sh`, `vitest-slot.sh`, `run-target.sh`, `changed-files.sh`, `slow-tests.sh`, `source-hash.sh`), `specs/`, `docs/art-bible/`, `assets/README.md` (Blender to GLB).
+
+## Content recipe
+
+Content is JSON under `src/data`, loaded in two ways.
+
+1. Collections (`units.json`, `structures.json`, `factions.json`, `levels/`, `story/`): `schema.ts` defines the shapes and `loader.ts` (`loadGameData`) parses them, indexes by id and runs `refChecks.ts` and the `*Checks.ts` cross-checks; problems go through the `Report` callback and `fail()`. A new file only loads once `content.ts` imports it into `rawGameContent` (`levels` is an array, `story` is one file; spread a new story file into it). Each level needs a briefing, a debrief-win and a debrief-lose per faction in `story/`, listed in the level's `storyRefs`. `src/main.ts` and `src/worker/simFactory.ts` pass that object to `loadGameData`. Update `tests/data/bundledContent.test.ts`, which pins the level ids and the two faction ids, and add `tests/data` cases.
+2. Single objects (`rules.json`, `damageMultipliers.json`, `seatColors.json`): each has its own module (`rules.ts`, `damageMultipliers.ts`, `seatColors.ts`) with a zod schema and `parseOrThrow.ts`. The JSON is imported where it is used and parsed by `loadRules` (`sim/gameSystems.ts`, `game/battleHost.ts`), `loadDamageMultipliers` (`sim/gameSystems.ts`) or `loadSeatColors` (`render/meshes.ts`). Tests are `tests/data/rules.test.ts`, `damageMultipliers.test.ts` and `seatColors.test.ts`.
+
+## Determinism
+
+Sim, AI, shared and data code must be reproducible: use `sim/fixed.ts` and `sim/rng.ts`, never clocks, random, timers or DOM globals. `guardrails.cjs` is the single source of the banned APIs and layer bans; do not restate them. `tests/unit/purityLint.test.ts` and `tests/unit/layerRules.test.ts` check that ESLint and dependency-cruiser enforce them.
+
+## Tests
+
+Layout is `tests/<kind>/`. Fast tier is everything except the globs in `scripts/slow-tests.txt`; `make test-fast`, `make test-slow`, `make test` (both), `make test-changed`. Iterate with `make test ARGS=<file>`. Long gates go through `run_in_background`, not long foreground timeouts.
+
+Golden hashes live in `tests/golden/hashes.json`. `make golden-update` refuses a dirty working tree and refuses to run when `CI` is set; it prints the moved ids and flags `control.*` moves. Merge `origin/main` first, then re-pin in its own commit that says why the hashes moved.
+
+Owner-decision comments say "pending" until the owner answers, never "accepted".
