@@ -72,6 +72,11 @@ export const PROBE_STRUCTURE_LAYOUT = `(async () => {
   unitsMenu.hidden = false;
   unitsQueue.hidden = false;
   clearRally.hidden = false;
+  const slot = panel.closest(".ui-side-slot");
+  const askedUnits = slot.style.getPropertyValue("--slot-units");
+  const askedQueue = slot.style.getPropertyValue("--slot-queue");
+  slot.style.setProperty("--slot-units", "5");
+  slot.style.setProperty("--slot-queue", "5");
   panel.hidden = false;
   sell.textContent = "Keep at least one structure";
   sell.disabled = true;
@@ -111,6 +116,8 @@ export const PROBE_STRUCTURE_LAYOUT = `(async () => {
   unitsQueue.hidden = saved.queueListHidden;
   clearRally.hidden = saved.clearHidden;
   queue.hidden = saved.queueHidden;
+  slot.style.setProperty("--slot-units", askedUnits);
+  slot.style.setProperty("--slot-queue", askedQueue);
   sell.textContent = saved.text;
   sell.disabled = saved.off;
   added.forEach((node) => node.remove());

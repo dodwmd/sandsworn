@@ -22,7 +22,7 @@ import { cancelQueued, queueOnSelected } from "./producerControl";
 import type { ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
 import { createHudNotice, type HudNotice, type HudNoticeText } from "./hudNotice";
-import { mountSideColumn } from "./sideColumn";
+import { mountSideColumn } from "../ui/sideColumn";
 import { createProducerHint, type ProducerHint } from "./producerHint";
 import { createReadyNotice } from "./readyNotice";
 import { wasRejected } from "./rejectNotice";
@@ -159,13 +159,13 @@ function bindHudKeys({ context, pending, structures, structure, root, hud }: Hud
 }
 
 function mountStructureMenu(
-  column: HTMLElement,
+  top: HTMLElement,
   context: BattleHudContext,
   pending: PendingStructures,
   hud: () => HudRecord | undefined,
 ): ProductionMenu {
   return mountProductionMenu(
-    column,
+    top,
     (structureId, clickDetail) => {
       if (clickDetail <= 1) pickStructure(context, pending, hud(), structureId);
     },
@@ -187,7 +187,7 @@ function structureOf(
 }
 
 function mountStructureControls(
-  column: HTMLElement,
+  slot: HTMLElement,
   context: BattleHudContext,
   latest: () => SnapshotMessage | undefined,
 ): StructurePanel {
@@ -195,7 +195,7 @@ function mountStructureControls(
     context.submit(commands);
   };
   const ports = { context, selection: context.selection, latest, submit };
-  return mountStructurePanel(column, {
+  return mountStructurePanel(slot, {
     onSell: () => {
       sellSelected(ports);
     },

@@ -99,6 +99,7 @@ export function structurePanelView(
     hp: snapshot.entities.hp[row],
     maxHp: def.hp,
     units: producerItems(context, snapshot.hud, id, def),
+    queueLimit: context.queueLimit,
     queue: snapshot.hud.queue
       .filter((entry) => entry.producer === id)
       .map((entry) => queueRow(context.defs, entry)),

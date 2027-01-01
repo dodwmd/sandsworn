@@ -143,7 +143,11 @@
 }
 
 .ui-side {
-  --structure-slot: clamp(10rem, calc((100vh - 5.5rem) * 0.26), 20rem);
+  --slot-rest: 6.5rem;
+  --slot-cap: calc((100vh - 5.5rem) * 0.6);
+  --slot-header: 8.5rem;
+  --slot-unit-row: 2.75rem;
+  --slot-queue-row: 2rem;
   position: absolute;
   top: 1rem;
   right: 1rem;
@@ -170,9 +174,20 @@
 
 .ui-side-slot {
   display: flex;
-  flex: 0 0 var(--structure-slot);
+  flex: 0 0 var(--slot-rest);
   flex-direction: column;
   min-height: 0;
+}
+
+.ui-side-slot:has(.ui-structure:not([hidden])),
+.ui-side-slot[data-hold] {
+  flex-basis: min(
+    var(--slot-cap),
+    calc(
+      var(--slot-header) + var(--slot-units) * var(--slot-unit-row) + var(--slot-queue) *
+        var(--slot-queue-row)
+    )
+  );
 }
 
 .ui-side-top > *,
@@ -464,18 +479,21 @@
 }
 
 .ui-production[data-more-below],
+.ui-structure-scroll[data-more-below],
 .ui-help-body[data-more-below],
 .ui-hud-queue[data-more-below] {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
 }
 
 .ui-production[data-more-above],
+.ui-structure-scroll[data-more-above],
 .ui-help-body[data-more-above],
 .ui-hud-queue[data-more-above] {
   mask-image: linear-gradient(to top, #000 calc(100% - 2rem), transparent);
 }
 
 .ui-production[data-more-above][data-more-below],
+.ui-structure-scroll[data-more-above][data-more-below],
 .ui-help-body[data-more-above][data-more-below],
 .ui-hud-queue[data-more-above][data-more-below] {
   mask-image: linear-gradient(
@@ -509,6 +527,10 @@
 
 .ui-side-top > .ui-hud:has(.ui-hud-queue:not([hidden])) {
   min-height: 9.5rem;
+}
+
+.ui-side-top > .ui-structures {
+  overscroll-behavior: contain;
 }
 
 @media (max-height: 31.25rem) {

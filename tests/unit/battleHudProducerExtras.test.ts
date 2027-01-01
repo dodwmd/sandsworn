@@ -41,7 +41,7 @@ describe("battle hud producer panel placement, help and hint", () => {
     expect(top(".ui-hud")).not.toBeNull();
     expect(top(".ui-structures")).not.toBeNull();
     expect(slot(".ui-structure")).not.toBeNull();
-    expect(slot(".ui-selection")).not.toBeNull();
+    expect(slot(".ui-selection:not(.ui-structure)")).not.toBeNull();
   });
 
   it("does nothing on U while the help dialog is open", () => {

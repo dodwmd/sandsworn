@@ -13,6 +13,7 @@ const view: StructurePanelView = {
   maxHp: 300,
   units: [],
   queue: [],
+  queueLimit: 5,
   refund: 75,
 };
 
@@ -203,5 +204,58 @@ describe("the order of the panel", () => {
     panel.dispose();
     expect(root.querySelector(".ui-production")).toBeNull();
     expect(section()).toBeNull();
+  });
+});
+
+describe("the slot the panel asks for", () => {
+  const asked = (name: string): string => root.style.getPropertyValue(name);
+
+  it("asks for room for every unit button and the full queue of a producer", () => {
+    panel.update({ ...view, units: [trooper, medic], queueLimit: 5 });
+    expect(asked("--slot-units")).toBe("2");
+    expect(asked("--slot-queue")).toBe("5");
+  });
+
+  it("keeps the request while the queue grows and shrinks", () => {
+    panel.update({ ...view, units: [trooper], queueLimit: 5 });
+    const queue = [{ id: 1, label: "Trooper 10%", cancelLabel: "Cancel Trooper" }];
+    panel.update({ ...view, units: [trooper], queue, queueLimit: 5 });
+    expect([asked("--slot-units"), asked("--slot-queue")]).toEqual(["1", "5"]);
+  });
+
+  it("asks for no queue room when the structure trains nothing and drops the request when closed", () => {
+    panel.update({ ...view, units: [] });
+    expect([asked("--slot-units"), asked("--slot-queue")]).toEqual(["0", "0"]);
+    panel.update(undefined);
+    expect(asked("--slot-units")).toBe("");
+  });
+
+  it("keeps the room while the pointer is still over the closed panel, then lets go", () => {
+    panel.update({ ...view, units: [trooper], queueLimit: 5 });
+    section()?.dispatchEvent(new Event("pointerenter"));
+    panel.update(undefined);
+    expect(root.hasAttribute("data-hold")).toBe(true);
+    expect(asked("--slot-units")).toBe("1");
+    panel.update(undefined);
+    expect(root.hasAttribute("data-hold")).toBe(true);
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 9, clientY: 9 }));
+    expect(root.hasAttribute("data-hold")).toBe(false);
+    expect(asked("--slot-units")).toBe("");
+  });
+
+  it("lets go at once when the pointer was not over the panel", () => {
+    panel.update({ ...view, units: [trooper], queueLimit: 5 });
+    panel.update(undefined);
+    expect(root.hasAttribute("data-hold")).toBe(false);
+    expect(asked("--slot-units")).toBe("");
+  });
+
+  it("ends the hold when a structure is selected again", () => {
+    panel.update({ ...view, units: [trooper], queueLimit: 5 });
+    section()?.dispatchEvent(new Event("pointerenter"));
+    panel.update(undefined);
+    panel.update({ ...view, units: [trooper, medic], queueLimit: 5 });
+    expect(root.hasAttribute("data-hold")).toBe(false);
+    expect(asked("--slot-units")).toBe("2");
   });
 });

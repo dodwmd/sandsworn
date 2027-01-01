@@ -3,6 +3,7 @@ import { recordWire, sentCommands, waitFor } from "./commandWire.ts";
 import { evaluate, sendControl, sleep } from "./page.ts";
 import { pauseSim } from "./workerProbe.ts";
 import { BARRACKS, buildBarracks } from "./producerBuild.ts";
+import { widePanelProblems } from "./producerWide.ts";
 import { structureQueuedProblems } from "./producerStructureQueued.ts";
 import { producerLayoutProblems } from "./producerLayout.ts";
 import { leftClick, type Point } from "./producerMouse.ts";
@@ -40,6 +41,7 @@ const SELL_CENTRE = `(() => {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 })()`;
 const SETTLE_MS = 700;
+const AWAY_FROM_PANEL = { x: 20, y: 20 };
 const PANEL_GONE_MS = 3000;
 
 async function sellBarracks(page: Cdp, placedAt: Point): Promise<string[]> {
@@ -63,6 +65,7 @@ async function sellBarracks(page: Cdp, placedAt: Point): Promise<string[]> {
           ]),
     ];
   } finally {
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...AWAY_FROM_PANEL });
     await page.send("Emulation.clearDeviceMetricsOverride");
     await sleep(SETTLE_MS);
   }
@@ -78,6 +81,7 @@ async function inspectProducer(page: Cdp, placedAt: Point): Promise<string[]> {
   problems.push(...(await shiftEnterProblems(page)));
   await cancelAll(page);
   problems.push(...(await structureQueuedProblems(page)));
+  problems.push(...(await widePanelProblems(page)));
   problems.push(...(await nonProducerProblems(page)));
   problems.push(...(await sellBarracks(page, placedAt)));
   return problems;

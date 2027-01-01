@@ -167,7 +167,7 @@ export async function shiftEnterProblems(page: Cdp): Promise<string[]> {
   await pressKey(page, "u", "KeyU", KEY_U);
   await pressEnter(page, true);
   const sent = await sentSince(page, before, "queueUnit");
-  return sent >= 1 && sent <= QUEUE_LIMIT
+  return sent === QUEUE_LIMIT
     ? []
-    : [`U then Shift+Enter sent ${String(sent)} queueUnit commands`];
+    : [`U then Shift+Enter sent ${String(sent)} queueUnit commands, not ${String(QUEUE_LIMIT)}`];
 }

@@ -10,6 +10,7 @@ const VIEWPORTS = [
 ];
 const RESIZE_MS = 600;
 const WAIT_MS = 6000;
+const WHEEL_MS = 200;
 const STRUCTURE = "Power Plant";
 
 const QUEUE_STRUCTURE = `(() => {
@@ -56,6 +57,49 @@ const SCROLL_SLOT_TO_TOP = `(() => {
   if (scroller) scroller.scrollTop = 0;
 })()`;
 
+const COLUMN = `(() => {
+  const side = document.querySelector("#ui .ui-side");
+  const top = document.querySelector("#ui .ui-side-top");
+  const slot = document.querySelector("#ui .ui-side-slot");
+  const list = document.querySelector('#ui section[aria-label="Structures"]');
+  if (!side || !list) return null;
+  const box = list.getBoundingClientRect();
+  return {
+    overflow: side.scrollHeight - side.clientHeight,
+    scrolled: side.scrollTop,
+    regionsOverlap: Boolean(top && slot) && top.getBoundingClientRect().bottom > slot.getBoundingClientRect().top + 1,
+    scrolledRegion: top ? top.scrollTop : 0,
+    at: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+  };
+})()`;
+
+interface ColumnState {
+  overflow: number;
+  scrolled: number;
+  regionsOverlap: boolean;
+  at: Point;
+}
+
+async function columnProblems(page: Cdp, name: string): Promise<string[]> {
+  const before = (await evaluate(page, COLUMN)) as ColumnState | null;
+  if (!before) return [`${name}: no side column`];
+  await page.send("Input.dispatchMouseEvent", {
+    type: "mouseWheel",
+    ...before.at,
+    deltaX: 0,
+    deltaY: 400,
+  });
+  await sleep(WHEEL_MS);
+  const after = (await evaluate(page, COLUMN)) as ColumnState;
+  return [
+    ...(before.overflow > 1
+      ? [`${name}: the side column overflows by ${String(before.overflow)} px`]
+      : []),
+    ...(before.regionsOverlap ? [`${name}: the list region runs under the panel slot`] : []),
+    ...(after.scrolled > 0 ? [`${name}: a wheel over the list scrolled the column`] : []),
+  ];
+}
+
 interface State {
   tops: number[];
   covered: string[];
@@ -95,6 +139,7 @@ async function oneViewport(page: Cdp, viewport: (typeof VIEWPORTS)[number]): Pro
   await waitFor(async () => (await read(page)).hudQueue > 0, WAIT_MS);
   const start = await read(page);
   const problems = await measureProblems(page, `${name}, at rest`, []);
+  problems.push(...(await columnProblems(page, name)));
   await click(page, ".ui-structure-units button");
   await waitFor(async () => (await read(page)).queue > 0, WAIT_MS);
   problems.push(...(await measureProblems(page, `${name}, unit queued`, start.tops)));

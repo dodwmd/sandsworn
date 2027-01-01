@@ -22,6 +22,9 @@ export const PROBE_LAYOUT = `(async () => {
     const b = outer.getBoundingClientRect();
     return a.top >= b.top && a.bottom <= b.bottom && a.left >= b.left && a.right <= b.right;
   };
+  const structurePanel = document.querySelector(".ui-structure");
+  const structureWasHidden = structurePanel ? structurePanel.hidden : true;
+  if (structurePanel) structurePanel.hidden = true;
   const selection = document.querySelector(".ui-selection");
   if (selection) selection.hidden = true;
   const wasHidden = queue.hidden;
@@ -160,6 +163,7 @@ export const PROBE_LAYOUT = `(async () => {
   };
   rowsOf.forEach((row) => row.remove());
   queue.hidden = wasHidden;
+  if (structurePanel) structurePanel.hidden = structureWasHidden;
   if (selection) {
     [...selection.children].filter((line) => !selectionLines.includes(line)).forEach((line) => line.remove());
     selection.hidden = true;

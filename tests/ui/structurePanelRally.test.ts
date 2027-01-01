@@ -13,6 +13,7 @@ const producer: StructurePanelView = {
   maxHp: 300,
   units: [],
   queue: [],
+  queueLimit: 5,
   refund: 75,
   canRally: true,
 };

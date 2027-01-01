@@ -2,6 +2,8 @@ import { button, element, resizeLines, setHidden, setText, type Dispose } from "
 import { syncKeyedRows } from "./keyedRows";
 import { mountProductionMenu, type ProductionItemView, type QueueHandler } from "./productionMenu";
 import { queueRowSpec, type QueueRow, type QueueRowView } from "./queueRows";
+import { attachScrollCue } from "./scrollCue";
+import { createSlotReserve } from "./slotReserve";
 
 export interface StructurePanelView {
   readonly name: string;
@@ -9,6 +11,7 @@ export interface StructurePanelView {
   readonly maxHp: number;
   readonly units: readonly ProductionItemView[];
   readonly queue: readonly QueueRowView[];
+  readonly queueLimit: number;
   readonly refund: number;
   readonly sellBlocked?: string;
   readonly canRally?: boolean;
@@ -35,6 +38,13 @@ function rallyLines(view: StructurePanelView): string[] {
 
 export function structureLines(view: StructurePanelView): string[] {
   return [view.name, `Health ${String(view.hp)} / ${String(view.maxHp)}`, ...rallyLines(view)];
+}
+
+function showLines(lines: HTMLElement, rows: HTMLElement[], text: readonly string[]): void {
+  resizeLines(lines, rows, text.length, "ui-selection-line");
+  text.forEach((line, index) => {
+    setText(rows[index], line);
+  });
 }
 
 const sellLabel = (refund: number): string => `Sell: +${String(refund)} glint`;
@@ -75,15 +85,17 @@ export function mountStructurePanel(
   panel.append(scroll);
   const rows: HTMLElement[] = [];
   root.append(panel);
+  const cue = attachScrollCue(scroll);
+  const reserve = createSlotReserve(root, panel);
   return {
     update(view) {
       setHidden(panel, view === undefined);
-      if (!view) return;
-      const text = structureLines(view);
-      resizeLines(lines, rows, text.length, "ui-selection-line");
-      text.forEach((line, index) => {
-        setText(rows[index], line);
-      });
+      if (!view) {
+        reserve.close();
+        return;
+      }
+      reserve.show(view.units.length, view.units.length > 0 ? view.queueLimit : 0);
+      showLines(lines, rows, structureLines(view));
       setHidden(clearRally, view.canRally !== true);
       clearRally.disabled = view.rally === undefined;
       setHidden(units.wrapper, view.units.length === 0);
@@ -92,12 +104,15 @@ export function mountStructurePanel(
       setHidden(queue, view.queue.length === 0);
       sell.disabled = view.sellBlocked !== undefined;
       setText(sell, view.sellBlocked ?? sellLabel(view.refund));
+      cue.refresh();
     },
     focusUnits() {
       units.menu.focusNext();
     },
     dispose() {
       lifetime.abort();
+      cue.dispose();
+      reserve.dispose();
       units.menu.dispose();
       panel.remove();
     },
