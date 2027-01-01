@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   NON_DEFAULTS,
+  findOnPath,
   cpus,
   fx,
   git,
@@ -69,7 +70,7 @@ describe("fixture hermeticity", () => {
 
   it("sorts differently in a UTF-8 locale than in the C locale", () => {
     const sorted = (locale: string): string =>
-      spawnSync("sort", [], {
+      spawnSync(findOnPath("sort"), [], {
         input: "B\na\n",
         env: { PATH: process.env.PATH, LC_ALL: locale },
         encoding: "utf8",

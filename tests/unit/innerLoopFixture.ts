@@ -49,9 +49,20 @@ const assertInsideFixture = (cwd: string): void => {
   }
 };
 
+export const findOnPath = (tool: string): string => {
+  const dirs = (process.env.PATH ?? "").split(":");
+  const found = dirs.map((dir) => join(dir, tool)).find((candidate) => existsSync(candidate));
+  if (found === undefined) throw new Error(`${tool} is not on PATH`);
+  return found;
+};
+
 export const git = (...args: string[]): string => {
   assertInsideFixture(fx.repo);
-  const result = spawnSync("git", args, { cwd: fx.repo, env: buildEnv({}, 0), encoding: "utf8" });
+  const result = spawnSync(findOnPath("git"), args, {
+    cwd: fx.repo,
+    env: buildEnv({}, 0),
+    encoding: "utf8",
+  });
   if (result.status !== 0) {
     throw new Error(`git ${args.join(" ")} exited ${String(result.status)}: ${result.stderr}`);
   }
