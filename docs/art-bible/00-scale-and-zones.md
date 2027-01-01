@@ -173,7 +173,7 @@ No damage overlay exists in the renderer today. Rules so one can be added withou
 | Carried by | the TEAM zone only                                                            | silhouette, materials, trim palette, one small part      |
 | Rule       | the same two houses may meet at any seat; a seat colour never implies a house | never uses saturated seat hues outside the zone          |
 
-Faction palette outside the zone (P): Meridian: cast-concrete grey, gunmetal, bone-white trim; hard rectilinear chamfered panels, slab walls (brutalist concrete). Tessarine: sun-bleached canvas, rope, bare steel and rust-ochre trim; curved sails, awnings, lashings (dhow and tent). Outside the TEAM zone no pixel may exceed saturation 0.45 at value >= 0.5 within 30 deg of a seat hue (blue, red, teal, magenta), so team colour stays the only loud colour.
+Faction palette outside the zone (P): Meridian: cast-concrete grey, gunmetal, bone-white trim; hard rectilinear chamfered panels, slab walls (brutalist concrete). Tessarine: sun-bleached canvas, rope, bare steel and dark rust-brown trim (chapter 11); curved sails, awnings, lashings (dhow and tent). Outside the TEAM zone no pixel may exceed saturation 0.45 at value >= 0.5 within 30 deg of a seat hue (blue, red, teal, magenta), so team colour stays the only loud colour.
 
 ### 2.6 Skin delta on common units
 
