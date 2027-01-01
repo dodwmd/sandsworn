@@ -10,7 +10,7 @@ import { centreCameraOn, type MapSize } from "./tipProbe.ts";
 
 const LOCAL_PLAYER = 0;
 const UNIT_KIND = 1;
-const MINE_TICKS = 2400;
+const MINE_TICKS = 1000;
 const NEAR_TILES = 6;
 const CLEAR_TICKS = 400;
 const CLEAR_DISTANCE = 3;
@@ -76,7 +76,8 @@ const WORKER_ROWS = (ids: number[]): string => `(() => {
   const e = window.__glintLast.entities;
   return ${JSON.stringify(ids)}.map((id) => {
     const row = Array.from(e.id).indexOf(id);
-    return [id, e.x[row].toFixed(1), e.y[row].toFixed(1), e.state[row], e.order[row], e.cargo[row]].join("/");
+    if (row < 0) return id + "/gone";
+    return [id, e.x[row].toFixed(1), e.y[row].toFixed(1), e.state[row], e.order[row], e.cargo[row], e.hp[row]].join("/");
   });
 })()`;
 
@@ -98,7 +99,7 @@ async function mineOut(page: Cdp, targets: Target[], workers: number[]): Promise
     (t) => `${JSON.stringify(t.cell)} ${String(t.amount)}->${String(pairs[String(t.tile)])}`,
   );
   const rows = (await evaluate(page, WORKER_ROWS(workers))) as string[] | undefined;
-  return `no glint tile near the base emptied in ${String(ticks)} ticks after a harvest order for ${JSON.stringify(first.cell)}: tiles [${left.join(" ")}], harvesters id/x/y/state/order/cargo [${(rows ?? []).join(" ")}]`;
+  return `no glint tile near the base emptied in ${String(ticks)} ticks after a harvest order for ${JSON.stringify(first.cell)}: tiles [${left.join(" ")}], harvesters id/x/y/state/order/cargo/hp [${(rows ?? []).join(" ")}]`;
 }
 
 async function minedTileProblems(page: Cdp, map: MapSize, base: Point): Promise<string[]> {
