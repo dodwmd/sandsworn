@@ -4,9 +4,11 @@ blender -b --factory-startup --threads 6 --python-exit-code 1 --python boulder_r
 only picks from hero, contact, state, rts, sequence (default all). Curated outputs in <outdir>:
   hero_3q (intact on a rock tile), contact_sheet (front, side, rear, 3/4 of the intact boulder), state_sheet (intact,
   cracked, destruction at its start pose and at four beats), rts (22 tiles, 1080p density: sand, a rock corridor with
-  chasm mock on both sides, three boulders and a 0.9 tile stand-in for infantry), destruction_sequence (the 12 clip frames
-  from public/models/world/props/boulder-destruction-anim.json on a rock tile).
-The blast, chip and dust particles of chapter 01 1c.5 are not part of the model; the sequence shows the chunks only.
+  chasm mock on both sides, intact, cracked and intact boulders, a 0.9 tile stand-in for infantry and two outcrop mocks
+  for comparison), destruction_sequence (the standing cracked boulder, then the 12 clip frames from
+  public/models/world/props/boulder-destruction-anim.json on a rock tile, with a blast flash mock on the first two).
+The blast sprite, chip and dust particles of chapter 01 1c.5 are not part of the model; the flash in the sequence is a
+stand-in sphere of the sprite's size, and there is no dust.
 """
 
 import json
@@ -27,6 +29,7 @@ ONLY = set(args[2].split("=")[1].split(",")) if len(args) > 2 and args[2].starts
 os.makedirs(OUT, exist_ok=True)
 
 import boulder_scene as scene
+from harvester_geo import hsh
 
 CLIP = os.path.join(HERE, "..", "..", "..", "public", "models", "world", "props", "boulder-destruction-anim.json")
 INTACT, CRACKED, DESTRUCTION = 100, 60, 0
@@ -75,7 +78,7 @@ def blender_quaternion(gltf):
 
 
 def pose(chunks, rest, frame_index, clip):
-    block = clip["destruction"]
+    block = clip["clips"]["destruction"]
     for name, obj in chunks.items():
         obj.location = rest[name] + blender_vector(block["translation"][name][frame_index])
         obj.rotation_quaternion = blender_quaternion(block["rotation"][name][frame_index])
@@ -127,23 +130,79 @@ def state_sheet():
 
 
 def nearest_frame(clip, time):
-    times = clip["destruction"]["times"]
+    times = clip["clips"]["destruction"]["times"]
     return min(range(len(times)), key=lambda k: abs(times[k] - time))
+
+
+FLASH_RADIUS = {0.0: 0.3, 0.1: 0.18}
+FLASH_CENTRE = (0.0, 0.0, 0.55)
+
+
+def flash_material():
+    material = bpy.data.materials.new("blast_flash")
+    material.use_nodes = True
+    bsdf = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Emission Color"].default_value = (1.0, 0.92, 0.6, 1.0)
+    bsdf.inputs["Emission Strength"].default_value = 8.0
+    return material
+
+
+def add_flash():
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1.0, location=FLASH_CENTRE)
+    flash = bpy.context.object
+    flash.data.materials.append(flash_material())
+    return flash
+
+
+def show(objs, visible):
+    for obj in objs:
+        obj.hide_render = not visible
 
 
 def sequence():
     clip = json.load(open(CLIP))
+    block = clip["clips"]["destruction"]
     scene.add_ground([], scene.tile_block(-9, 9, -9, 9), [])
+    standing = place(CRACKED)
     chunks = place(DESTRUCTION)
+    flash = add_flash()
     rest = {name: obj.location.copy() for name, obj in chunks.items()}
     paths = []
-    for k in range(clip["destruction"]["frames"]):
-        pose(chunks, rest, k, clip)
-        path = path_of(f"_frame_{k:02d}")
+    for k in range(-1, block["frames"]):
+        lead_in = k < 0
+        show(standing.values(), lead_in)
+        show(chunks.values(), not lead_in)
+        radius = 0.0 if lead_in else FLASH_RADIUS.get(block["times"][k], 0.0)
+        show([flash], radius > 0)
+        flash.scale = (max(radius, 0.01),) * 3
+        if not lead_in:
+            pose(chunks, rest, k, clip)
+        path = path_of(f"_frame_{k + 1:02d}")
         scene.render(scene.rts_camera((0, -0.2, 0.2), 7.5, 540), path, 400, 400)
         paths.append(path)
-    scene.stitch(paths, 6, path_of("destruction_sequence"))
+    scene.stitch(paths, 7, path_of("destruction_sequence"))
     cleanup(paths)
+
+
+OUTCROPS = ((3.2, 0.0, (0.34, 0.30, 0.20)), (-5.0, -3.6, (0.30, 0.26, 0.17)))
+
+
+def add_outcrop(x, y, radii):
+    """A decorative outcrop for comparison: darker, smaller, rounded and unbroken (chapter 01 1c.1)."""
+    mesh = bpy.data.meshes.new("outcrop")
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+    for v in bm.verts:
+        bump = 1.0 + 0.10 * (hsh(v.co.x * 3, v.co.y * 3, v.co.z * 3) - 0.5)
+        v.co = Vector((v.co.x * radii[0] * bump, v.co.y * radii[1] * bump, max(v.co.z, -0.3) * radii[2] * bump))
+    bmesh.ops.translate(bm, vec=(x, y, radii[2] * 0.3), verts=bm.verts)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(scene.ground_material("outcrop", "3A342E", "4F4841", 6.0))
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    obj = bpy.data.objects.new("outcrop", mesh)
+    bpy.context.scene.collection.objects.link(obj)
 
 
 def rts():
@@ -154,6 +213,8 @@ def rts():
     scene.add_ground(sand, corridor, chasm)
     for wear, x in ((INTACT, -1), (CRACKED, 0), (INTACT, 1)):
         place(wear, (float(x), 0.0))
+    for x, y, radii in OUTCROPS:
+        add_outcrop(x, y, radii)
     stand_in = bpy.data.objects.new("infantry_stand_in", bpy.data.meshes.new("stand_in"))
     bpy.context.scene.collection.objects.link(stand_in)
     build_stand_in(stand_in, (-3.0, 0.0))

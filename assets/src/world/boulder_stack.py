@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from mathutils import Vector
 
-from boulder_shape import TOP_Z, dome_point, surface
+from boulder_shape import HALF, TOP_Z, dome_point, surface
 
 STEPS = 16
 FULL = (0, STEPS)
@@ -56,15 +56,15 @@ def tangent(index, res):
 class Shell:
     """Rings of one part over the angle steps `span` (LP step indices), with an optional dome on top."""
 
-    def __init__(self, part, levels, span, res, dome=False):
-        self.part, self.res, self.dome = part, res, dome
+    def __init__(self, part, levels, span, res, dome=False, half=HALF):
+        self.part, self.res, self.dome, self.half = part, res, dome, half
         self.first, self.last = span[0] * res.around, span[1] * res.around
         self.count = STEPS * res.around
         self.full = self.last - self.first == self.count
         ids = range(self.first, self.last) if self.full else range(self.first, self.last + 1)
         self.ids = list(ids)
         self.levels = split_levels(levels, res)
-        self.rings = [self.ring(lambda theta, z=z: surface(theta, z)) for z in self.levels]
+        self.rings = [self.ring(lambda theta, z=z: surface(theta, z, half)) for z in self.levels]
         self.crown = None
         self.top_rings = []
 
@@ -90,7 +90,7 @@ class Shell:
         rings = [self.rings[-1]]
         for j in range(1, self.res.dome):
             t = j / self.res.dome
-            rings.append(self.ring(lambda theta, t=t: dome_point(theta, t)))
+            rings.append(self.ring(lambda theta, t=t: dome_point(theta, t, self.half)))
         for lower, upper in zip(rings, rings[1:]):
             self.join(lower, upper, region)
         self.crown = self.part.bm.verts.new(Vector((0.0, 0.0, TOP_Z)))
@@ -99,6 +99,14 @@ class Shell:
             a, b = k % n, (k + 1) % n
             self.part.face([rings[-1][a], rings[-1][b], self.crown], region)
         self.top_rings = rings
+
+    def close_bottom(self, region=ROCK):
+        """Downward floor over the lowest ring of a sector, closed on the axis."""
+        ring = self.rings[0]
+        axis = self.part.bm.verts.new(Vector((0.0, 0.0, ring[self.first % self.count].co.z)))
+        n = self.count
+        for k in self.columns():
+            oriented(self.part, [ring[k % n], ring[(k + 1) % n], axis], Vector((0.0, 0.0, -1.0)), region)
 
     def outer_column(self, index):
         """Outer points of one angle step from the lowest ring up to the crown (dome rings included)."""

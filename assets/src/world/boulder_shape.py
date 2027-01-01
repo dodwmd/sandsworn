@@ -17,8 +17,9 @@ CAP_TOP_Z = 1.06
 TILT = 0.07
 AMPLITUDE = 0.16
 SQUARENESS = 3.4
+WEDGE = 0.13
 PROFILE = (
-    (0.00, 0.39), (0.15, 0.353), (0.30, 0.38), (0.44, 0.44), (0.58, 0.49), (0.72, 0.47),
+    (0.00, 0.39), (0.15, 0.353), (0.30, 0.38), (0.44, 0.41), (0.58, 0.44), (0.72, 0.45),
     (0.82, 0.52), (0.92, 0.51), (1.01, 0.45), (1.06, 0.37),
 )
 PEDESTAL_LEVELS = (0.00, 0.15, 0.30)
@@ -64,31 +65,42 @@ def section(theta):
     return (c**SQUARENESS + s**SQUARENESS) ** (-1.0 / SQUARENESS)
 
 
+def waist(z):
+    """0 at the foot and under the cap, 1 in the middle of the body: where the west side of the wedge falls away."""
+    return fade(max(0.0, min(1.0, (z - 0.2) / 0.3))) * (1.0 - fade(max(0.0, min(1.0, (z - 0.55) / 0.27))))
+
+
+def wedge(theta, z):
+    return -WEDGE * 0.5 * (1.0 - math.cos(theta)) * waist(z)
+
+
 def mass_radius(theta, z):
-    return profile_radius(z) * section(theta) * (1.0 + AMPLITUDE * (grain(theta, z) - 0.4))
+    return profile_radius(z) * section(theta) * (1.0 + AMPLITUDE * (grain(theta, z) - 0.4) + wedge(theta, z))
 
 
 def tilted_z(theta, z):
     return z - TILT * math.sin(theta) * (z / TOP_Z) ** 2
 
 
-def clamp_to_box(x, y):
-    return max(-HALF, min(HALF, x)), max(-HALF, min(HALF, y))
+def clamp_to_box(x, y, half=HALF):
+    return max(-half, min(half, x)), max(-half, min(half, y))
 
 
-def surface(theta, z):
+def surface(theta, z, half=HALF):
     r = mass_radius(theta, z)
-    x, y = clamp_to_box(r * math.cos(theta), r * math.sin(theta))
+    x, y = clamp_to_box(r * math.cos(theta), r * math.sin(theta), half)
     return Vector((x, y, tilted_z(theta, z)))
 
 
-def dome_point(theta, t):
+def dome_point(theta, t, half=HALF):
     """Point on the cap top: t = 0 at the top ring, 1 at the crown (a gentle dome)."""
-    rim = surface(theta, CAP_TOP_Z)
+    rim = surface(theta, CAP_TOP_Z, half)
     arch = 1.0 - (1.0 - t) ** 2
     return Vector((lerp(rim.x, 0.0, t), lerp(rim.y, 0.0, t), lerp(rim.z, TOP_Z, arch)))
 
 
-def inside_mass(point, margin=0.95):
+def inside_mass(point, depth):
+    """True when the point lies at least `depth` inside the clamped mass (the low-poly facets sit about 0.01 inside)."""
     theta = math.atan2(point.y, point.x)
-    return math.hypot(point.x, point.y) < margin * mass_radius(theta, point.z)
+    limit = HALF - depth
+    return abs(point.x) < limit and abs(point.y) < limit and math.hypot(point.x, point.y) < mass_radius(theta, point.z) - depth

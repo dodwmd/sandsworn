@@ -1,6 +1,7 @@
 """Export a model to GLB with the assets/README.md settings and check its budget.
 
 blender -b --python-exit-code 1 --python export_glb.py -- <model.blend|model.py> <size_class> <out.glb>
+<size_class> is a key of scene_kit.SIZE_CLASSES (prop-1x1 for a neutral one-tile prop: the boulder's intact and cracked states).
 Exits non-zero, without writing the GLB, when over budget, outside the class bounding-box envelope,
 with more than one material or off the ground.
 In the wreck state (int(SANDSWORN_WEAR) == 0, parsed as the model scripts do) only the lower height bound

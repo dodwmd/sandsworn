@@ -11,8 +11,8 @@ from mathutils import Vector
 
 from boulder_shape import clamp_to_box, inside_mass, value_noise
 
-GROUND_EPSILON = 0.02
-BURIED_MARGIN = 1.06
+GROUND_EPSILON = 1e-4
+BURIED_DEPTH = 0.03
 
 
 @dataclass(frozen=True)
@@ -63,8 +63,8 @@ def add_lump(part, lump, segments, rings, region):
 
 
 def drop_hidden(part, faces, lump):
-    """Delete faces buried in the standing mass and faces flat on the ground (hidden contact)."""
-    buried = [f for f in faces if inside_mass(f.calc_center_median(), BURIED_MARGIN)]
+    """Delete faces whose corners all lie inside the standing mass and faces flat on the ground (hidden contact)."""
+    buried = [f for f in faces if all(inside_mass(v.co, BURIED_DEPTH) for v in f.verts)]
     flat = [f for f in faces if lump.on_ground and all(v.co.z < GROUND_EPSILON for v in f.verts)]
     doomed = list(dict.fromkeys(buried + flat))
     bmesh.ops.delete(part.bm, geom=doomed, context="FACES")

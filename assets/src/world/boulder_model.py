@@ -1,7 +1,7 @@
 """Builds the boulder game model: one atlas, one material, named part nodes on their pivots, the state's node tree.
 
 Reuses the figure pipeline for the parts that are not boulder-specific (merge, split on pivots, material wiring,
-parenting). Vertex colour: R = 0 (no TEAM zone), G = wear from height, B = 0.
+parenting). Vertex colour: R = 0 (no TEAM zone), G = wear (from height on weathered rock, low on a fresh break face), B = 0.
 """
 
 import os
@@ -11,9 +11,10 @@ import bpy
 
 import figure_model as figures
 import harvester_uv as uvstore
+from boulder_stack import FRESH
 from harvester_geo import hsh
 
-WEAR_BASE, WEAR_TOP, WEAR_NOISE, TOP_HEIGHT = 0.5, 0.8, 0.04, 1.1
+WEAR_BASE, WEAR_TOP, WEAR_NOISE, TOP_HEIGHT, FRESH_WEAR = 0.5, 0.8, 0.04, 1.1, 0.1
 STANDING_TREE = {
     "parent": {"body": None, "pedestal": "body", "cap": "body", "shoulder": "body", "foot_pile": "body",
                "chunk_shifted": "body"},
@@ -24,20 +25,23 @@ LOOSE_TREE = {"parent": {f"chunk_{i}": None for i in range(1, 6)}, "anchor_owner
 
 def spec_for(geo, maps, wear):
     tree = LOOSE_TREE if wear == geo.DESTRUCTION else STANDING_TREE
-    return figures.Spec("boulder", geo, {"id": "boulder", "fire": {}, **tree}, maps)
+    return figures.Spec("boulder", geo, {"id": "boulder", **tree}, maps)
 
 
-def corner_wear(co):
+def corner_wear(co, fresh):
     height = max(0.0, min(1.0, co.z / TOP_HEIGHT))
     noise = hsh(round(co.x, 2), round(co.y, 2), round(co.z, 2)) - 0.5
-    return max(0.0, min(1.0, WEAR_BASE + (WEAR_TOP - WEAR_BASE) * height + WEAR_NOISE * noise))
+    base = FRESH_WEAR if fresh else WEAR_BASE + (WEAR_TOP - WEAR_BASE) * height
+    return max(0.0, min(1.0, base + WEAR_NOISE * noise))
 
 
 def paint_vertex_colour(mesh):
     flat = []
+    region = mesh.attributes["region"].data
     for poly in mesh.polygons:
+        fresh = round(region[poly.index].value) == FRESH
         for li in poly.loop_indices:
-            flat += [0.0, corner_wear(mesh.vertices[mesh.loops[li].vertex_index].co), 0.0, 1.0]
+            flat += [0.0, corner_wear(mesh.vertices[mesh.loops[li].vertex_index].co, fresh), 0.0, 1.0]
     attr = mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
     attr.data.foreach_set("color", flat)
     mesh.color_attributes.active_color = attr
