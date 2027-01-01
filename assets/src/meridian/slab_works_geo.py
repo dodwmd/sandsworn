@@ -110,15 +110,10 @@ def walls(hp, wear):
     return part
 
 
-def header_covered(wear):
-    """The header top is hidden only while the band over it and both roof panels beside it are in place."""
-    return all(is_settled(name, wear) for name in ("band_S1", "roof_0", "roof_1"))
-
-
 def wall_header(hp, wear):
     part = StructPart("wall_header", hp, pivot=((GATE[0] + GATE[1]) / 2, HALL[2] + WALL_THICKNESS / 2, GATE_TOP))
     y0 = HALL[2]
-    drop = ("L", "R", "B") + (("T",) if header_covered(wear) else ())
+    drop = ("L", "R", "B") + resting(wear, ("T",), "band_S1", "roof_0", "roof_1")
     part.box(box_pts(GATE[0], GATE[1], y0, y0 + WALL_THICKNESS, GATE_TOP, WALL_TOP), SLAB, drop=drop, ch=0.0, relief=0.36)
     return part
 
@@ -135,18 +130,23 @@ def band_ends(name):
 
 
 def is_settled(name, wear):
-    """Present and not moved at all: its contact faces with a settled neighbour stay hidden."""
+    """Present and not moved at all."""
     state = states.STATE[wear]
     return not states.is_gone(wear, name) and name not in state.get("shift", {}) and not state.get("hinge", {}).get(name)
 
 
-def band_end_hidden(name, wear, at_start):
-    """True when the neighbouring run is settled too: the shared mitre face is a hidden contact face."""
+def resting(wear, faces, *covers):
+    """The one face-dropping rule: faces are dropped only while every part that hides them (the neighbour, and the part
+    itself when nothing else covers a free underside) is settled. A moved part keeps every face."""
+    return tuple(faces) if all(is_settled(part, wear) for part in covers) else ()
+
+
+def run_beside(name, at_start):
     first, last = BAND_RUNS[name][:2]
     for other, (o_first, o_last, _, _) in BAND_RUNS.items():
         if (o_last == first) if at_start else (o_first == last):
-            return is_settled(name, wear) and is_settled(other, wear)
-    return False
+            return other
+    return name
 
 
 def band_segment(hp, wear, name):
@@ -163,22 +163,19 @@ def band_segment(hp, wear, name):
     if part.hp:
         part.bolt_ring(face, 0.12, inset=0.03)
     part.face([d, c, f, e][::-1], SLAB)
-    if not is_settled(name, wear):
+    if not resting(wear, ("B",), name):
         part.face([a, d, c, b], SLAB)
-    if not band_end_hidden(name, wear, True):
+    if not resting(wear, ("S",), name, run_beside(name, True)):
         part.face([a, e, d], SLAB)
-    if not band_end_hidden(name, wear, False):
+    if not resting(wear, ("E",), name, run_beside(name, False)):
         part.face([b, c, f], SLAB)
     return part
 
 
-def roof_side_covered(index, side, wear):
-    """True when whatever stands against the L or R side of the panel is in place, so the side is a hidden contact face."""
-    x0, x1, _, _ = ROOF
+def side_neighbour(index, side):
+    """The part standing against the L or R side of a roof panel."""
     other = index - 1 if side == "L" else index + 1
-    if 0 <= other < ROOF_COLUMNS:
-        return is_settled(f"roof_{other}", wear)
-    return is_settled(BAND_SIDE_RUNS[side][0], wear)
+    return f"roof_{other}" if 0 <= other < ROOF_COLUMNS else BAND_SIDE_RUNS[side][0]
 
 
 def uncovered_spans(side, low, high, wear):
@@ -195,10 +192,9 @@ def uncovered_spans(side, low, high, wear):
 
 def roof_panel_drops(index, wear):
     """Contact faces of a panel: its K and F ends (rebuilt where no band stands) and the L and R sides against a settled neighbour."""
-    if not is_settled(f"roof_{index}", wear):
-        return ("K", "F")
-    sides = [side for side in "LR" if roof_side_covered(index, side, wear)]
-    return ("B", "K", "F") + tuple(sides)
+    name = f"roof_{index}"
+    sides = tuple(side for side in "LR" if resting(wear, (side,), name, side_neighbour(index, side)))
+    return ("K", "F") + resting(wear, ("B",), name) + sides
 
 
 def roof_end_faces(part, index, wear, a, b):
@@ -227,7 +223,7 @@ def skylight_rib(hp, wear, index):
     y = (-0.06, 0.20)[index]
     part = StructPart(f"rib_{index}", hp, pivot=(-0.20, y, BAND_TOP))
     pts = rect_pts((-0.80, 0.40, y - 0.06, y + 0.06), BAND_TOP, (-0.80, 0.40, y - 0.04, y + 0.04), BAND_TOP + 0.06)
-    part.box(pts, SLAB, drop=("B",), roles={"T": GLASS}, ch=0.0)
+    part.box(pts, SLAB, drop=resting(wear, ("B",), "roof_0", "roof_1"), roles={"T": GLASS}, ch=0.0)
     return part
 
 
@@ -266,7 +262,7 @@ def gate_door(hp, wear):
 def gantry_rail(hp, wear):
     part = StructPart("gantry_rail", hp, pivot=(RAIL_X, HALL[3] - WALL_THICKNESS, RAIL_Z + 0.07))
     pts = box_pts(RAIL_X - 0.035, RAIL_X + 0.035, HALL[2] + WALL_THICKNESS - 0.005, HALL[3] - WALL_THICKNESS + 0.02, RAIL_Z, RAIL_Z + 0.07)
-    part.box(pts, IRON, drop=("B",), ch=0.0, bolts=0.1)
+    part.box(pts, IRON, drop=resting(wear, ("B",), "gantry_rail"), ch=0.0, bolts=0.1)
     return part
 
 
@@ -280,7 +276,7 @@ def gantry(hp, wear):
 
 def stack(hp, wear):
     top = states.STATE[wear].get("stack_top")
-    return kit.stub_stack(hp, STACK_CENTRE, BAND_TOP, STACK_SIZE, top or STACK_TOP, cap=top is None)
+    return kit.stub_stack(hp, STACK_CENTRE, BAND_TOP, STACK_SIZE, top or STACK_TOP, cap=top is None, base_drop=resting(wear, ("B",), "roof_2"))
 
 
 def guy_anchors(hp, wear):

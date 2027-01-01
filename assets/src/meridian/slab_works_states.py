@@ -29,7 +29,7 @@ DELTAS = {
     },
     25: {
         "gone": ("roof_0", "band_S2", "band_N1", "rib_0", "rib_1", "buttress_N1"),
-        "hinge": {"roof_1": -9, "vent_1": 14, "vent_0": 5, "stack": 8, "gantry_rail": 5, "stockpile": 5},
+        "hinge": {"roof_1": -9, "vent_1": 14, "vent_0": 5, "stack": 8, "stockpile": 5},
         "shift": {"gate_door": (0.0, 0.0, 0.10), "gantry": (0.0, 0.15, 0.0)},
         "wall": {1: 0.62, 3: 0.86, 6: 0.46},
         "buttress": {"buttress_S1": 0.60},
@@ -38,8 +38,8 @@ DELTAS = {
     0: {
         "gone": ("roof_1", "roof_2", "guy_anchors", "vent_0", "vent_1", "gate_door", "gantry", "wall_header", "band_E", "band_N2",
                  "band_S1", "band_S0", "buttress_S1", "buttress_S0"),
-        "hinge": {"band_W": 24, "band_N0": 32, "gantry_rail": 22, "stack": 14, "stockpile": 9},
-        "shift": {"band_W": (-0.06, 0.0, -0.44), "band_N0": (0.0, 0.16, -0.62),
+        "hinge": {"band_W": 24, "band_N0": 32, "gantry_rail": 15, "stack": 14, "stockpile": 9},
+        "shift": {"band_W": (-0.06, 0.0, -0.44), "band_N0": (0.0, 0.16, -0.62), "gantry_rail": (0.0, 0.0, -0.13),
                   "stack": (-0.05, 0.0, -0.66)},
         "wall": {0: 0.52, 1: 0.40, 2: 0.58, 3: 0.46, 4: 0.66, 5: 0.44, 6: 0.34, 7: 0.50, 8: 0.62, 9: 0.42, 10: 0.55, 11: 0.38,
                  12: 0.48},

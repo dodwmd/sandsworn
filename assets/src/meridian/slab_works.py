@@ -6,8 +6,10 @@ B = 0. Structure-medium class, +Y forward, gate bay south, slab underside at z 0
 
 Node tree: the gate door rides on the gate frame, the gantry carriage on the gantry rail, the roof vents on the roof panel
 they stand on. Anchors sit under their host part: anchor_gate_dust on the frame, anchor_stack_dust on the stack,
-anchor_gantry_hook on the carriage, smoke_hall on the walls. The door and the carriage animate, so their meshes stay at rest
-around their pivot and their damage is the node transform; every other part carries its damage in its geometry.
+anchor_gantry_hook on the carriage (not in the wreck), smoke_hall and smoke_break on the walls and smoke_roof on roof_1
+(wear 25; the wreck keeps the first two). The guy_anchors part stands on the roof around the stack and is gone in the wreck.
+The door and the carriage animate, so their meshes stay at rest around their pivot and their damage is the node transform;
+every other part carries its damage in its geometry.
 
 Parameters (globals before exec, or environment):
   WEAR  SANDSWORN_WEAR  100 / 60 / 25 / 0 (0 = wreck)

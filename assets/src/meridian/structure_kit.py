@@ -346,14 +346,14 @@ def slab_door(hp, wall_y, gate, z0, z1, thickness=0.05, name="gate_door"):
     return part
 
 
-def stub_stack(hp, centre, base_z, size, shaft_top, cap=True, name="stack"):
+def stub_stack(hp, centre, base_z, size, shaft_top, cap=True, name="stack", base_drop=("B",)):
     """Square base block, tapering shaft and a lipped cap (no wider on top than 15% over the shaft)."""
     cx, cy = centre
     part = StructPart(name, hp, pivot=(cx, cy, base_z))
     block_top = base_z + 0.12
     shaft_in = 0.14 * size
     taper_top = shaft_top - (0.04 if cap else 0.0)
-    part.box(box_pts(cx - size / 2, cx + size / 2, cy - size / 2, cy + size / 2, base_z, block_top), SLAB, ch=0.02, relief=0.3)
+    part.box(box_pts(cx - size / 2, cx + size / 2, cy - size / 2, cy + size / 2, base_z, block_top), SLAB, drop=base_drop, ch=0.02, relief=0.3)
     lower, upper = size * 0.82, size * 0.82 - shaft_in
     part.box(_frustum(cx, cy, lower, upper, block_top, taper_top), SLAB, drop=("B",), ch=0.015, relief=0.3)
     if cap:
