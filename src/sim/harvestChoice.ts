@@ -1,4 +1,5 @@
 import { squaredDistance } from "./economySearch";
+import { UNREACHED, pathCosts } from "./pathCosts";
 import type { Point } from "./pathfinding";
 import type { ReachView } from "./reachView";
 import type { World } from "./world";
@@ -34,18 +35,27 @@ function glintCells(world: World): Point[] {
   return cells;
 }
 
+function walkingCost(cell: Point, costs: Int32Array, grid: World["grid"]): number {
+  let best = UNREACHED;
+  for (const { x, y } of approaches(cell)) {
+    if (grid.inBounds(x, y)) best = Math.min(best, costs[grid.idx(x, y)]);
+  }
+  return best;
+}
+
 function nearestMatching(
   cells: readonly Point[],
-  from: Point,
+  rank: (cell: Point) => readonly [number, number],
   accepts: (cell: Point) => boolean,
 ): Point | null {
   let best: Point | null = null;
-  let bestDistance = Infinity;
+  let bestRank: readonly [number, number] = [Infinity, Infinity];
   for (const cell of cells) {
-    const distance = squaredDistance(cell, from);
-    if (distance < bestDistance && accepts(cell)) {
+    const [walking, straight] = rank(cell);
+    const closer = walking < bestRank[0] || (walking === bestRank[0] && straight < bestRank[1]);
+    if (closer && accepts(cell)) {
       best = cell;
-      bestDistance = distance;
+      bestRank = [walking, straight];
     }
   }
   return best;
@@ -60,9 +70,15 @@ export function glintChoice(
   const { grid } = world;
   const cells = glintCells(world);
   const now = view.reacher(harvester, "now");
+  const costs = pathCosts(grid, from, (x, y) => view.underStructure(x, y));
+  const byWalking = (cell: Point): readonly [number, number] => [
+    walkingCost(cell, costs, grid),
+    squaredDistance(cell, from),
+  ];
   const open = cells.filter((cell) => !failed.includes(grid.idx(cell.x, cell.y)));
-  const target = nearestMatching(open, from, (cell) => now(approaches(cell)));
+  const target = nearestMatching(open, byWalking, (cell) => now(approaches(cell)));
   if (target) return { kind: "go", target };
   const structures = view.reacher(harvester, "structures");
-  return nearestMatching(cells, from, (cell) => structures(approaches(cell))) ? WAIT : GIVE_UP;
+  const reachable = nearestMatching(cells, byWalking, (cell) => structures(approaches(cell)));
+  return reachable ? WAIT : GIVE_UP;
 }

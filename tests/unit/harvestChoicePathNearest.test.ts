@@ -6,7 +6,13 @@ import type { Point } from "../../src/sim/pathfinding";
 import { ReachView } from "../../src/sim/reachView";
 import type { Sim } from "../../src/sim/tick";
 import { NO_FLIERS } from "./support/noFliers";
-import { HARVESTER_DEF, TABLES, TURRET_DEF, makeEconomySim, spawnAt } from "./helpers/economyFixture";
+import {
+  HARVESTER_DEF,
+  TABLES,
+  TURRET_DEF,
+  makeEconomySim,
+  spawnAt,
+} from "./helpers/economyFixture";
 
 const FOOTPRINTS = footprintTable(TABLES, createDefLookup(TABLES));
 const ORIGIN: Point = { x: 2, y: 6 };
