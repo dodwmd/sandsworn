@@ -3,9 +3,7 @@
 Strata run along u (horizontal), so planes stack in v; the layer index wraps so the seam stays continuous.
 """
 
-import numpy as np
-
-from salt_pan import plate_field
+from clasts import clast_field
 from tiling import Surface
 
 BED_LAYERS = 22
@@ -58,40 +56,27 @@ def bedrock(g):
     return Surface(tone, height, 0.004)
 
 
-CLAST_CELLS = (6, 16)
-CLAST_SEEDS = (71, 72)
-CLAST_JITTER = 0.95
-FACET_STRENGTH = 0.8
-
-
-def clast_layer(size, cells, seed):
-    """Edge distance (px), rock value and planar facet tilt of each angular clast: the tilt is the offset from the clast point along a direction drawn from its value."""
-    field = plate_field(size, cells, seed, CLAST_JITTER)
-    angle = field.plate * 2.0 * np.pi * 7.0
-    tilt = (field.offset_east * np.cos(angle) + field.offset_north * np.sin(angle)) * cells * FACET_STRENGTH
-    return field.edge_px, field.plate, tilt
-
-
-def clast_fields(g):
-    """Blend the coarse and the fine clast layers by a slow noise, so boulders-and-rubble areas differ in clast size."""
-    rubble = g.smoothstep(0.42, 0.58, g.noise(3, 3, 73, detail=2.0))
-    coarse, fine = (clast_layer(g.size, cells, seed) for cells, seed in zip(CLAST_CELLS, CLAST_SEEDS, strict=True))
-    return tuple(g.lerp(g.field(a), g.field(b), rubble) for a, b in zip(coarse, fine, strict=True))
+CLAST_SEED = 71
+MATRIX_TONE, CLAST_TONE = 0.7, 0.36
+CONTACT_REACH_PX = 5.0
 
 
 def scree(g):
-    """Angular loose clasts of uneven size, lit by per-clast facets, in a paler sand-filled matrix; the gap is a thin shadow, not a dark cell wall."""
-    edge, rock_value, facet = clast_fields(g)
-    gap = g.sub(1.0, g.smoothstep(0.0, 2.4, edge))
-    top = g.smoothstep(0.0, 3.0, edge)
-    matrix = g.noise(90, 90, 40, detail=1.0)
+    """Loose angular clasts of three sizes scattered on a paler sand and gravel matrix: separate stones, planar facets, a contact shadow at each foot."""
+    field = clast_field(g.size, CLAST_SEED)
+    signed, value, facet = (g.field(a) for a in (field.signed_px, field.value, field.tilt))
+    cover = g.smoothstep(0.0, 1.5, signed)
+    crown = g.smoothstep(0.0, 5.0, signed)
+    foot = g.mul(g.sub(1.0, cover), g.smoothstep(-CONTACT_REACH_PX, 0.0, signed))
+    gravel = g.noise(90, 90, 40, detail=1.0)
     macro = g.noise(3, 3, 28, detail=3.0)
-    height = g.add(g.add(g.mul(top, g.add(0.5, g.mul(rock_value, 0.3))), facet), g.mul(matrix, 0.1))
-    tone = g.add(0.55, g.mul(g.sub(rock_value, 0.5), 0.3))
-    tone = g.add(tone, g.mul(facet, 0.7))
-    tone = g.add(tone, g.mul(g.sub(macro, 0.5), 0.35))
-    tone = g.add(tone, g.mul(g.sub(matrix, 0.5), 0.3))
-    tone = g.sub(tone, g.mul(gap, 0.42))
+    matrix_height = g.mul(gravel, 0.25)
+    clast_height = g.add(g.add(0.55, g.mul(value, 0.3)), g.add(g.mul(crown, 0.25), facet))
+    height = g.lerp(matrix_height, clast_height, cover)
+    clast_tone = g.add(CLAST_TONE, g.add(g.mul(g.sub(value, 0.5), 0.4), g.mul(facet, 1.1)))
+    tone = g.lerp(g.add(MATRIX_TONE, g.mul(g.sub(gravel, 0.5), 0.4)), clast_tone, cover)
+    tone = g.add(tone, g.mul(g.sub(macro, 0.5), 0.3))
+    tone = g.sub(tone, g.mul(foot, 0.4))
     return Surface(tone, height, 0.012)
 
 

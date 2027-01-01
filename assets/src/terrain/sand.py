@@ -90,28 +90,29 @@ def packed_sand(g):
     return Surface(tone, height, 0.004)
 
 
-PAN_PLATES_PER_REPEAT = 6
-PAN_CRACK_HALF_PX = (1.2, 2.6)
+PAN_PLATES_PER_REPEAT = 3
+PAN_JITTER = 0.8
+HAIRLINE_PX, OPEN_CRACK_PX = 1.4, 3.2
 
 
 def dust_pan(g):
-    """Dried clay: shrinkage cracks on true plate borders (no torus ghost arcs), some closed, over a soft dust film."""
-    plates = plate_field(g.size, PAN_PLATES_PER_REPEAT, 611, 0.9)
+    """Dried clay: a few broad crowned plates, hairline shrinkage cracks that are open only in short stretches, a soft dust film."""
+    plates = plate_field(g.size, PAN_PLATES_PER_REPEAT, 611, PAN_JITTER)
     edge = g.field(plates.edge_px)
     plate_tone = g.field(plates.plate)
-    open_crack = g.smoothstep(0.3, 0.45, g.noise(3, 3, 12, detail=1.0))
-    width = g.lerp(PAN_CRACK_HALF_PX[0], PAN_CRACK_HALF_PX[1], g.noise(20, 20, 33, detail=1.0))
-    crack = g.mul(g.sub(1.0, g.smoothstep(0.0, width, edge)), open_crack)
-    curl = g.mul(g.sub(1.0, g.smoothstep(1.0, 6.0, edge)), g.mul(g.smoothstep(0.45, 0.6, g.noise(4, 4, 34, detail=1.0)), 0.35))
+    open_stretch = g.smoothstep(0.5, 0.62, g.noise(2, 2, 12, detail=1.0))
+    hairline = g.mul(g.sub(1.0, g.smoothstep(0.0, HAIRLINE_PX, edge)), g.smoothstep(0.5, 0.58, g.noise(4, 4, 35, detail=1.0)))
+    opened = g.mul(g.sub(1.0, g.smoothstep(0.0, OPEN_CRACK_PX, edge)), open_stretch)
     fine = g.noise(70, 70, 13, detail=2.0)
     dust = g.noise(8, 8, 32, detail=4.0)
     macro = g.noise(2, 2, 14, detail=3.0)
-    height = g.add(g.sub(g.smoothstep(0.0, 9.0, edge), g.mul(crack, 1.5)), g.add(curl, g.add(g.mul(fine, 0.15), g.mul(dust, 0.25))))
-    tone = g.add(0.6, g.mul(g.sub(plate_tone, 0.5), 0.16))
+    crown = g.smoothstep(0.0, 60.0, edge)
+    height = g.sub(g.add(g.mul(crown, 0.5), g.add(g.mul(fine, 0.12), g.mul(dust, 0.2))), g.add(g.mul(hairline, 0.5), g.mul(opened, 1.2)))
+    tone = g.add(0.6, g.mul(g.sub(plate_tone, 0.5), 0.12))
     tone = g.add(tone, g.add(g.mul(g.sub(macro, 0.5), 0.5), g.mul(g.sub(dust, 0.5), 0.5)))
-    tone = g.sub(tone, g.mul(crack, 0.32))
+    tone = g.sub(tone, g.add(g.mul(hairline, 0.14), g.mul(opened, 0.3)))
     tone = g.add(tone, g.mul(g.sub(fine, 0.5), 0.3))
-    return Surface(tone, height, 0.005)
+    return Surface(tone, height, 0.004)
 
 
 BUILDERS = {
