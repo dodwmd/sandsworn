@@ -20,6 +20,7 @@ import preview_materials as materials
 RTS_PX_PER_TILE = 58.0
 OVERVIEW_PX_PER_TILE = 40.0
 FAR_PX_PER_TILE = 27.0
+FARTHEST_PX_PER_TILE = 12.0
 REFERENCE_HEIGHT = 1080
 REFERENCE_DISTANCE = 22.0
 PATCH_CENTRE = tuple(origin + level.PATCH_SIZE / 2 for origin in level.PATCH_ORIGIN)
@@ -104,6 +105,10 @@ def blender_vector(gltf):
     return Vector((gltf[0], -gltf[2], gltf[1]))
 
 
+def blender_scale(gltf):
+    return Vector((gltf[0], gltf[2], gltf[1]))
+
+
 def blender_quaternion(gltf):
     x, y, z, w = gltf
     return Quaternion((w, x, -z, y))
@@ -114,13 +119,14 @@ class DestructionDemo:
 
     def __init__(self):
         self.tile = level.DEMO_TILE
-        self.clip = json.load(open(level.CLIP_JSON))["clips"]["destruction"]
+        with open(level.CLIP_JSON) as clip_file:
+            self.clip = json.load(clip_file)["clips"]["destruction"]
         self.pad = self.rock_pad()
         self.intact, self.intact_objects = place_prop("intact", self.tile)
         self.cracked, self.cracked_objects = place_prop("cracked", self.tile)
         self.chunks_anchor, chunk_objects = place_prop("destruction", self.tile)
         self.chunks = {obj.name.split(".")[0]: obj for obj in chunk_objects if obj.name.startswith("boulder_chunk")}
-        self.rest = {name: (obj.location.copy(), obj.rotation_quaternion.copy()) for name, obj in self.chunks.items()}
+        self.rest = {name: (obj.location.copy(), obj.rotation_quaternion.copy(), obj.scale.copy()) for name, obj in self.chunks.items()}
         self.groups = [self.intact_objects, self.cracked_objects, list(self.chunks.values())]
         self.show(None)
 
@@ -141,10 +147,10 @@ class DestructionDemo:
     def pose(self, time):
         frame = min(range(len(self.clip["times"])), key=lambda k: abs(self.clip["times"][k] - time))
         for name, obj in self.chunks.items():
-            rest_location, rest_rotation = self.rest[name]
-            obj.location = rest_location + blender_vector(self.clip["translation"][name][frame])
+            rest_location, rest_rotation, rest_scale = self.rest[name]
+            obj.location = rest_location + rest_rotation @ blender_vector(self.clip["translation"][name][frame])
             obj.rotation_quaternion = rest_rotation @ blender_quaternion(self.clip["rotation"][name][frame])
-            obj.scale = (self.clip["scale"][name][frame][0],) * 3
+            obj.scale = rest_scale * blender_scale(self.clip["scale"][name][frame])
 
 
 def crop_fov(height):

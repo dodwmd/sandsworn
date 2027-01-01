@@ -3,7 +3,7 @@
 blender -b --factory-startup --threads 6 --python-exit-code 1 --python assets/src/terrain/preview_render.py -- <render dir> [samples] [percent]
 
 Writes preview_overview.png (RTS camera, 40 px per tile (the game zooms 27 to 58), with the boulder destruction beats as a strip under it),
-preview_azimuths.png (2 by 2, azimuths 0, 90, 180 and 270), preview_rts_far.png (27 px per tile) and preview_materials.png
+preview_azimuths.png (2 by 2, azimuths 0, 90, 180 and 270), preview_rts_far.png (27 px per tile), preview_rts_12px.png (12 px per tile, the crack as a depression) and preview_materials.png
 (every ground material side by side with hex swatches). The level is preview_level.py. percent scales every resolution
 (the determinism check renders small); the committed sheets use 100.
 """
@@ -22,12 +22,14 @@ import chasm_render
 import pngio
 import preview_glint
 import preview_level as level
+import preview_markers
 import preview_scene as scene_kit
 import preview_sheet
 
 OVERVIEW = (1600, 900)
 PANEL = (960, 540)
 FAR = (1280, 720)
+FARTHEST = (640, 360)
 BEAT_PANEL = 200
 AZIMUTHS = (0, 90, 180, 270)
 AZIMUTH_PX_PER_TILE = 38.0
@@ -75,7 +77,8 @@ def beat_frames(scene, work, demo, percent):
 def write_overview(scene, work, demo, outdir, percent):
     overview = shoot(scene, work, Shot("overview", 0, scene_kit.OVERVIEW_PX_PER_TILE, OVERVIEW), percent)
     strip = np.concatenate(beat_frames(scene, work, demo, percent), axis=1)
-    pngio.write_png(os.path.join(outdir, "preview_overview.png"), np.concatenate([overview, strip], axis=0))
+    markers = preview_markers.marker_strip(overview.shape[1], percent)
+    pngio.write_png(os.path.join(outdir, "preview_overview.png"), np.concatenate([overview, strip, markers], axis=0))
 
 
 def write_azimuths(scene, work, outdir, percent):
@@ -88,6 +91,11 @@ def write_far(scene, work, outdir, percent):
     pngio.write_png(os.path.join(outdir, "preview_rts_far.png"), frame)
 
 
+def write_farthest(scene, work, outdir, percent):
+    frame = shoot(scene, work, Shot("farthest", 0, scene_kit.FARTHEST_PX_PER_TILE, FARTHEST), percent)
+    pngio.write_png(os.path.join(outdir, "preview_rts_12px.png"), frame)
+
+
 def build_level_sheets(outdir, work, samples, percent):
     cells = level.level_cells()
     glint_path = scene_kit.write_glint_image(preview_glint.compose_field(preview_glint.load_glint_set()), os.path.join(work, "glint-field.png"))
@@ -96,6 +104,7 @@ def build_level_sheets(outdir, work, samples, percent):
     write_overview(scene, work, demo, outdir, percent)
     write_azimuths(scene, work, outdir, percent)
     write_far(scene, work, outdir, percent)
+    write_farthest(scene, work, outdir, percent)
 
 
 def main():

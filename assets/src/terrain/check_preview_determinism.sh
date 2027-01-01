@@ -9,7 +9,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
 samples="${1:-8}"
 percent="${2:-25}"
-sheets=(preview_overview preview_azimuths preview_rts_far preview_materials)
+sheets=(preview_overview preview_azimuths preview_rts_far preview_rts_12px preview_materials)
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 for run in a b; do
