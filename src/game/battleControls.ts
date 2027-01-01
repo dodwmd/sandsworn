@@ -176,11 +176,7 @@ function boundsOf(box: HudBox, origin: DOMRect): ScreenBounds {
   };
 }
 
-export function selectionAids(
-  deps: ControlsDeps,
-  lastBuilt: LastBuilt,
-  hud: HudRects,
-): SelectionAids {
+function selectionAids(deps: ControlsDeps, lastBuilt: LastBuilt, hud: HudRects): SelectionAids {
   return {
     sameType(id) {
       const view = viewOf(deps);

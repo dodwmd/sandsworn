@@ -1,4 +1,5 @@
 import { FREE, type Occupancy } from "./avoidance";
+import { Stepping } from "./orderState";
 import type { World } from "./world";
 
 const MAX_RING = 8;
@@ -40,6 +41,7 @@ export class DeadlockBreaker {
     const { paths } = this.world;
     if (paths.exhausted(id)) return FREE;
     const tile = paths.next(id);
-    return this.occupancy.ownerAt(tile.x, tile.y);
+    const owner = this.occupancy.ownerAt(tile.x, tile.y);
+    return owner !== FREE && this.world.store.stepping[owner] !== Stepping.Idle ? FREE : owner;
   }
 }
