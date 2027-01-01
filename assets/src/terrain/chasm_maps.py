@@ -1,4 +1,4 @@
-"""The review maps for the chasm renders: a crack, a valley, and a tight junction case. Pure Python.
+"""The review maps for the chasm renders: a crack, a valley, a tight junction case, and the mirrored pieces. Pure Python.
 
 Rows run north to south. check_chasm_maps.py assembles every map and requires the rows each one is meant to show.
 """
@@ -58,4 +58,26 @@ def junction_map():
     return rows_of(grid)
 
 
-MAPS = {"crack": crack_map, "valley": valley_map, "junction": junction_map}
+STEP_INNER_CORNER = ["~~..", "~~~~", "..~~"]
+STEP_MOUTH = ["~~~~", "..~~"]
+
+
+def stamp(grid, shape, x0, y0, flipped):
+    """Draw a shape with its south-west corner at (x0, y0); a flipped shape is the mirror image, so it takes the mirrored node."""
+    for row, line in enumerate(reversed(shape)):
+        for column, char in enumerate(line):
+            if char == ca.CHASM:
+                paint(grid, ca.CHASM, x0 + (len(line) - 1 - column if flipped else column), y0 + row, x0 + (len(line) - 1 - column if flipped else column), y0 + row)
+
+
+def mirror_map():
+    """V7a (valley edge with an inner corner) and V7b (with a crack mouth beside it), each as drawn and as its mirror image."""
+    grid = blank(14, 11)
+    stamp(grid, STEP_INNER_CORNER, 2, 6, False)
+    stamp(grid, STEP_INNER_CORNER, 8, 6, True)
+    stamp(grid, STEP_MOUTH, 2, 2, False)
+    stamp(grid, STEP_MOUTH, 8, 2, True)
+    return rows_of(grid)
+
+
+MAPS = {"crack": crack_map, "valley": valley_map, "junction": junction_map, "mirror": mirror_map}

@@ -1,7 +1,7 @@
 """Export gate and edge profiles for chasm piece meshes (art bible 1b.4, 1b.5). Pure Python.
 
 The gate is the one-tile counterpart of assets/tools/export_glb.py: at most 80 triangles, inside the tile footprint, ground at z 0,
-no inverted faces, the whole tile covered once from above, and every ground-level edge sample reachable.
+no inverted faces, every wall facing the opening by its winding, the whole tile covered once from above, and every ground-level edge sample reachable.
 An edge profile is the height of the top surface sampled along a tile edge; two pieces that share an edge must have equal profiles.
 """
 
@@ -10,6 +10,7 @@ SAMPLES = 160
 TOLERANCE = 1e-6
 FOOTPRINT = 0.5 + 1e-9
 RIM_RISE = 0.03
+FACE_PROBE = 0.01
 SIDES = ((1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0))
 
 
@@ -59,4 +60,35 @@ def gate_failures(name, triangles):
     covered = sum(area(*t) for t in triangles)
     if abs(covered - 1.0) > 1e-6:
         failures.append(f"{name}: top view covers {covered:.6f} of the tile")
-    return failures
+    return failures + wall_failures(name, triangles)
+
+
+def is_wall(triangle):
+    a, b, c = triangle
+    flat_in_plan = abs(area(a, b, c)) <= 1e-12
+    return flat_in_plan and any(abs(a[i] - b[i]) + abs(b[i] - c[i]) > 1e-9 for i in range(3))
+
+
+def horizontal_normal(a, b, c):
+    """Unit horizontal part of the winding normal of a vertical face, in game axes."""
+    ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+    vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+    nx, ny = uy * vz - uz * vy, uz * vx - ux * vz
+    length = (nx * nx + ny * ny) ** 0.5
+    return nx / length, ny / length
+
+
+def wall_faces_opening(wall, surface):
+    """True when the winding normal points to the lower side: the surface in front is below the wall, the one behind is above its centre."""
+    centre = tuple(sum(v[i] for v in wall) / 3.0 for i in range(3))
+    nx, ny = horizontal_normal(*wall)
+    front = height_at(surface, centre[0] + FACE_PROBE * nx, centre[1] + FACE_PROBE * ny)
+    behind = height_at(surface, centre[0] - FACE_PROBE * nx, centre[1] - FACE_PROBE * ny)
+    return front is not None and behind is not None and front < centre[2] < behind
+
+
+def wall_failures(name, triangles):
+    surface = [t for t in triangles if not is_wall(t)]
+    walls = [t for t in triangles if is_wall(t)]
+    bad = [t for t in walls if not wall_faces_opening(t, surface)]
+    return [f"{name}: {len(bad)} of {len(walls)} wall faces do not face the opening by their winding"] if bad else []

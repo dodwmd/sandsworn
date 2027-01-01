@@ -1,6 +1,7 @@
 """Depth and AO mask of 5.7, 256 px RGBA, seamless: R floor depth shading, G crack width noise, B rim wear, A spare (255).
 
-The mask covers 4 by 4 tiles like the floor. Channels are periodic fractal noise from chasm_field.
+R is the only channel a shader reads: it shades the crack floor (the valley floor is not multiplied). G and B are baked for the
+backlog and are spare today. The mask covers 4 by 4 tiles like the floor. Channels are periodic fractal noise from chasm_field.
 """
 
 import numpy as np

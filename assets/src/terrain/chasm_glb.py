@@ -1,9 +1,9 @@
 """Write and read the chasm piece GLB (glTF 2.0 binary) without Blender, so the file is byte-for-byte reproducible.
 
 Axes follow assets/README.md (glTF Y up): game (x, y, z) with z up is stored as (x, z, -y); one unit is one tile.
-Vertex attributes: POSITION, NORMAL (flat), TEXCOORD_0 (ground plane over 4 tiles), TEXCOORD_1 (wall texture) and
+Vertex attributes: POSITION, NORMAL (flat), TEXCOORD_0 (authored frame, ignored: the shader samples the world position), TEXCOORD_1 (wall texture) and
 COLOR_0 = (wall or lip 1, baked ambient occlusion, ground face 1). The single material carries no embedded textures; its
-extras name the shared maps under public/textures/terrain so the 15 pieces and the three maps are counted once (5.5).
+extras name the shared maps under public/textures/terrain so the nodes and the three maps are counted once (5.5).
 """
 
 import json
@@ -16,12 +16,19 @@ MAPS = {
     "depth": "textures/terrain/chasm-depth.png",
     "normal": "textures/terrain/pit-normal.png",
 }
+CRACK_FLOOR_FACTOR = 0.29
+VALUE_FLOOR_LINEAR = 0.0197
 MATERIAL_EXTRAS = {
     "maps": MAPS,
-    "texcoord0": "ground plane, one repeat per 4 tiles, offset by the tile index modulo 4: floor and depth mask",
+    "texcoord0": "IGNORED, authored frame only: a rotated node keeps it. Sample ground, floor and depth at the world position: u = x / 4, v = y / 4 (x east, y north = -glTF z, v up), wrapped",
     "texcoord1": "wall texture: u once per tile along the run, v from the lip so strata line up across pieces",
     "color0": "r 1 on wall and lip, g baked ambient occlusion, b 1 on ground faces",
-    "crackFloorFactor": 0.236,
+    "crackFloorFactor": CRACK_FLOOR_FACTOR,
+    "crackFloor": "floor deeper than 0.65 tile: max(floor x crackFloorFactor x depth.r, valueFloorLinear) per channel",
+    "valleyFloor": "the floor map unchanged, depth.r does not apply",
+    "valueFloorLinear": VALUE_FLOOR_LINEAR,
+    "depthChannels": "r shades the crack floor; g crack width and b rim wear are spare, no shader reads them; a is 255",
+    "placement": "rotation: quarter turns counter-clockwise from above, +angle about glTF +Y, about the node origin; no mirror, no scale: the mirrored pieces are their own nodes",
 }
 JSON_CHUNK, BIN_CHUNK = 0x4E4F534A, 0x004E4942
 FLOAT, UNSIGNED_SHORT = 5126, 5123

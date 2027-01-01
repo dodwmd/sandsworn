@@ -27,6 +27,23 @@ EXPECTED_ROWS = {
     "V7b": 32,
     "V9": 32,
 }
+EXPECTED_ROW_MASKS = {
+    "C1": 16,
+    "C2": 64,
+    "C3": 32,
+    "C4": 32,
+    "C5": 16,
+    "C6": 1,
+    "V1": 1,
+    "V2": 4,
+    "V3": 4,
+    "V4": 2,
+    "V5": 4,
+    "V6": 16,
+    "V7a": 16,
+    "V7b": 32,
+    "V9": 32,
+}
 EXPECTED_MASKS = {"crack": 161, "valley": 95}
 EXPECTED_KEYS = {"crack": 335, "valley": 111}
 EXPECTED_TOTAL = 446
@@ -38,6 +55,16 @@ def row_counts(keys):
         row = chasm_keys.classify(key).row
         rows[row] = rows.get(row, 0) + 1
     return rows
+
+
+def row_mask_failures(keys):
+    masks = {}
+    for key in keys:
+        masks.setdefault(chasm_keys.classify(key).row, set()).add(key.mask)
+    failures = [f"row {row}: {len(masks.get(row, ()))} masks, expected {count}" for row, count in EXPECTED_ROW_MASKS.items() if len(masks.get(row, ())) != count]
+    if not masks.get("V7a", set()) <= masks.get("V7b", set()):
+        failures.append("V7a has a mask that is not in V7b (1b.5: its 16 masks are in V7b)")
+    return failures
 
 
 def variant_counts(keys):
@@ -54,7 +81,8 @@ def check():
     keys = chasm_keys.reachable_keys()
     rows = row_counts(keys)
     keys_per, masks_per = variant_counts(keys)
-    failures = [f"row {row}: {rows.get(row, 0)} keys, expected {count}" for row, count in EXPECTED_ROWS.items() if rows.get(row, 0) != count]
+    failures = row_mask_failures(keys)
+    failures += [f"row {row}: {rows.get(row, 0)} keys, expected {count}" for row, count in EXPECTED_ROWS.items() if rows.get(row, 0) != count]
     failures += [f"unexpected row {extra}" for extra in sorted(set(rows) - set(EXPECTED_ROWS))]
     if keys_per != EXPECTED_KEYS:
         failures.append(f"keys per variant {keys_per}, expected {EXPECTED_KEYS}")

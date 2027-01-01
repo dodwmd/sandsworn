@@ -9,7 +9,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 expected=(chasm-floor chasm-wall chasm-depth)
 for run in a b; do
-  (cd "$repo" && timeout 600 nix-shell --run "blender -b --factory-startup --python-exit-code 1 --python '$here/chasm_bake.py' -- '$work/$run'") \
+  (cd "$repo" && timeout 600 nix-shell --run "blender -b --factory-startup --threads 6 --python-exit-code 1 --python '$here/chasm_bake.py' -- '$work/$run'") \
     >"$work/$run.log" 2>&1 || { cat "$work/$run.log"; echo "BLENDER FAILED in run $run" >&2; exit 1; }
   python3 "$here/chasm_build.py" "$work/$run/chasm.glb" >/dev/null || { echo "GLB BUILD FAILED in run $run" >&2; exit 1; }
 done

@@ -5,6 +5,7 @@ with different seeds. `build_piece_mesh(name, variant)` returns triangles in the
 """
 
 from chasm_arms import ArmSpec, arm_chain, ellipse_loop
+from chasm_keys import HASH_VARIANTS
 from chasm_mesh import build_piece
 from chasm_shape import Chain
 from chasm_valley import (
@@ -95,30 +96,49 @@ BUILDERS = {
     "inner_corner": valley_inner_corner,
     "crack_mouth": valley_crack_mouth,
 }
-VARIANT_COUNTS = {"straight": 2, "edge": 2}
 PIECE_NAMES = tuple(BUILDERS)
-
-
+MIRRORED_PIECES = ("edge_inner_corner", "edge_mouth")
 CRACK_PIECES = ("isolated", "end_cap", "straight", "corner", "t", "cross")
 
 
-def node_name(piece, variant):
+def variant_count(piece):
+    return HASH_VARIANTS.get(piece, 1)
+
+
+def node_name(piece, variant, mirror=False):
     prefix = "crack" if piece in CRACK_PIECES else "valley"
-    suffix = "_" + "ab"[variant] if VARIANT_COUNTS.get(piece, 1) > 1 else ""
-    return f"{prefix}_{piece}{suffix}"
+    suffix = "_" + "ab"[variant] if variant_count(piece) > 1 else ""
+    return f"{prefix}_{piece}{suffix}{'_mirrored' if mirror else ''}"
+
+
+def node_specs():
+    """(piece, variant, mirror) of every GLB node: the 15 pieces plus the mirrored V7a and V7b, so no loader needs a negative scale."""
+    specs = [(piece, variant, False) for piece in PIECE_NAMES for variant in range(variant_count(piece))]
+    return specs + [(piece, 0, True) for piece in MIRRORED_PIECES]
 
 
 def node_names():
-    return [node_name(piece, variant) for piece in PIECE_NAMES for variant in range(VARIANT_COUNTS.get(piece, 1))]
+    return [node_name(*spec) for spec in node_specs()]
 
 
 def all_piece_meshes():
-    return [(node_name(piece, variant), build_piece_mesh(piece, variant)) for piece in PIECE_NAMES for variant in range(VARIANT_COUNTS.get(piece, 1))]
+    return [(node_name(*spec), build_piece_mesh(*spec)) for spec in node_specs()]
 
 
-def build_piece_mesh(name, variant=0):
+def mirrored_vertex(vertex):
+    x = -vertex[0]
+    return (x, vertex[1], vertex[2], (x + 0.5) / 4.0, vertex[4], *vertex[5:])
+
+
+def mirrored(triangles):
+    """Reflect in x and reverse the winding, so the faces still point outward."""
+    return [(mirrored_vertex(a), mirrored_vertex(c), mirrored_vertex(b)) for a, b, c in triangles]
+
+
+def build_piece_mesh(name, variant=0, mirror=False):
     chains, depth = BUILDERS[name](variant)
-    return build_piece(chains, depth)
+    mesh = build_piece(chains, depth)
+    return mirrored(mesh) if mirror else mesh
 
 
-__all__ = ["all_piece_meshes", "build_piece_mesh", "node_names"]
+__all__ = ["all_piece_meshes", "build_piece_mesh", "node_name", "node_names", "node_specs"]

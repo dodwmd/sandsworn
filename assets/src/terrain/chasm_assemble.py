@@ -1,12 +1,13 @@
-"""Assemble chasm pieces on a tile map for the review renders. Pure Python.
+"""Assemble chasm pieces on a tile map for the review renders and checks. Pure Python.
 
-Map rows run north to south; '~' is chasm, '.' sand, 'r' rock. Each chasm tile gets the piece its key selects (chasm_keys),
-placed at the tile centre with the floor and depth UVs offset by the tile index modulo 4, as the renderer must do.
+Map rows run north to south; '~' is chasm, '.' sand, 'r' rock. Each chasm tile gets the GLB node its key selects (chasm_keys),
+rotated and moved exactly as the game must (chasm_instance); floor and depth sampling come from the world position.
 """
 
-from chasm_instance import piece_instance
+import chasm_glb
+from chasm_instance import placed_triangles, placed_vertex
 from chasm_keys import classify, hash_variant, key_at
-from chasm_shape import GROUND_REPEAT_TILES
+from chasm_pieces import node_name
 
 SAND, ROCK, CHASM = ".", "r", "~"
 
@@ -31,28 +32,25 @@ class TileMap:
         return sorted(tile for tile, char in self.cells.items() if char == CHASM)
 
 
-def placed_vertex(vertex, tile):
-    x, y = tile
-    local_u, local_v = vertex[3] * GROUND_REPEAT_TILES, vertex[4] * GROUND_REPEAT_TILES
-    offset = ((x % 4) + local_u) / GROUND_REPEAT_TILES, ((y % 4) + local_v) / GROUND_REPEAT_TILES
-    return (vertex[0] + x + 0.5, vertex[1] + y + 0.5, vertex[2], offset[0], offset[1], *vertex[5:])
+def glb_nodes(path):
+    """Node name to triangles in game axes, read back from the GLB."""
+    _, meshes = chasm_glb.read_glb(path)
+    return {name: chasm_glb.mesh_to_triangles(mesh) for name, mesh in meshes.items()}
 
 
-def tile_triangles(tile_map, tile):
-    key = key_at(tile_map.is_chasm, *tile)
-    placement = classify(key)
+def tile_triangles(tile_map, tile, nodes, place):
+    placement = classify(key_at(tile_map.is_chasm, *tile))
     if placement.piece is None:
         raise ValueError(f"tile {tile} has an unsupported key ({placement.row}); the map author must avoid it")
-    variant = hash_variant(placement.piece, *tile)
-    mesh = piece_instance(placement.piece, variant, placement.rotation, placement.mirror)
-    return [tuple(placed_vertex(v, tile) for v in triangle) for triangle in mesh], placement
+    node = nodes[node_name(placement.piece, hash_variant(placement.piece, *tile), placement.mirror)]
+    return placed_triangles(node, placement.rotation, tile, place), placement
 
 
-def assemble(tile_map):
+def assemble(tile_map, nodes, place=placed_vertex):
     """Every chasm tile's triangles, each tagged with the ground kind of its tile, plus the placement of every tile."""
     triangles, placements = [], {}
     for tile in tile_map.chasm_tiles():
-        faces, placements[tile] = tile_triangles(tile_map, tile)
+        faces, placements[tile] = tile_triangles(tile_map, tile, nodes, place)
         ground = tile_map.ground_kind(*tile)
         triangles += [(face, ground) for face in faces]
     return triangles, placements
