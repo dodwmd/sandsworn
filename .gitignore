@@ -85,5 +85,10 @@ assets/renders/**/*
 !assets/renders/tessarine/ridge-skiff/pose_sheet.png
 !assets/renders/tessarine/ridge-skiff/rts.png
 !assets/renders/tessarine/ridge-skiff/rts_far.png
+!assets/renders/terrain/preview_overview.png
+!assets/renders/terrain/preview_azimuths.png
+!assets/renders/terrain/preview_rts_far.png
+!assets/renders/terrain/preview_rts_12px.png
+!assets/renders/terrain/preview_materials.png
 dist.source-hash
 dist.source-hash.tmp
