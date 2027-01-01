@@ -44,72 +44,132 @@ const at = (structure: string, x: number, y: number): Raw => ({ structure, x, y 
 const power = at("power", 2, 0);
 const refinery = at("refinery", 4, 0);
 
+interface Tweaked {
+  tweak: (d: RawData) => void;
+  player: Raw[];
+  enemy: Raw[];
+  message: string;
+}
+
 describe("starting structures checks", () => {
-  it("accepts a power plant and a refinery beside each yard", () => {
-    const enemy = [at("power", 4, 4), at("refinery", 4, 6)];
-    expect(problemsFor(seats([power, refinery], enemy))).toEqual([]);
+  it.each<[string, Raw[], Raw[]]>([
+    [
+      "accepts a power plant and a refinery beside each yard",
+      [power, refinery],
+      [at("power", 4, 4), at("refinery", 4, 6)],
+    ],
+    ["accepts a seat that starts with nothing", [], []],
+    ["accepts a requirement listed after the structure that needs it", [refinery, power], []],
+  ])("%s", (_name, player, enemy) => {
+    expect(problemsFor(seats(player, enemy))).toEqual([]);
   });
 
-  it("accepts a seat that starts with nothing", () => {
-    expect(problemsFor(seats([]))).toEqual([]);
-  });
-
-  it.each<[string, Raw[], Raw[], string]>([
+  it.each<[string, Raw[], Raw[], string[]]>([
     [
       "an unknown structure id",
       [at("ghost", 2, 0)],
       [],
-      "player[0]: structure 'ghost' is not a structure",
+      ["player[0]: structure 'ghost' is not a structure"],
     ],
     [
       "a unit id used as a structure",
       [at("trooper", 2, 0)],
       [],
-      "player[0]: structure 'trooper' is not a structure",
+      ["player[0]: structure 'trooper' is not a structure"],
     ],
     [
       "a footprint that leaves the map",
       [at("power", 9, 0)],
       [],
-      "player[0]: 'power' at (9,0) is outside the map",
+      ["player[0]: 'power' at (9,0) is outside the map"],
     ],
-    ["a footprint on sand", [at("power", 8, 6)], [], "player[0]: 'power' at (8,6) is not on rock"],
+    [
+      "a footprint on sand",
+      [at("power", 8, 6)],
+      [],
+      ["player[0]: 'power' at (8,6) is not on rock"],
+    ],
     [
       "a footprint over the yard",
       [at("power", 1, 1)],
       [],
-      "player[0]: 'power' at (1,1) overlaps the yard",
+      ["player[0]: 'power' at (1,1) overlaps the yard"],
     ],
     [
       "a footprint over an earlier entry",
       [power, at("power", 3, 1)],
       [],
-      "player[1]: 'power' at (3,1) overlaps player[0]",
+      ["player[1]: 'power' at (3,1) overlaps player[0]"],
     ],
     [
       "a player footprint over the enemy yard",
       [at("power", 6, 4)],
       [],
-      "player[0]: 'power' at (6,4) overlaps the enemy yard",
+      ["player[0]: 'power' at (6,4) overlaps the enemy yard"],
     ],
     [
       "an enemy footprint over the player yard",
       [],
       [at("power", 0, 0)],
-      "enemy[0]: 'power' at (0,0) overlaps the player yard",
+      ["enemy[0]: 'power' at (0,0) overlaps the player yard"],
     ],
-  ])("rejects %s", (_name, player, enemy, message) => {
-    expect(problemsFor(seats(player, enemy))).toEqual([`${SEAT_PATH}.${message}`]);
+    [
+      "an enemy footprint over a player entry",
+      [power],
+      [at("power", 3, 1)],
+      ["enemy[0]: 'power' at (3,1) overlaps player[0]"],
+    ],
+    [
+      "an unknown structure id on the enemy seat",
+      [],
+      [at("ghost", 8, 4)],
+      ["enemy[0]: structure 'ghost' is not a structure"],
+    ],
+    [
+      "a structure whose requirement the seat does not start with",
+      [refinery],
+      [],
+      [
+        "player[0]: 'refinery' requires 'power', which the seat does not start with",
+        "player: draws 30 power but produces 0",
+      ],
+    ],
+  ])("rejects %s", (_name, player, enemy, messages) => {
+    expect(problemsFor(seats(player, enemy))).toEqual(
+      messages.map((message) => `${SEAT_PATH}.${message}`),
+    );
   });
 
-  it("rejects a structure a house cannot field", () => {
+  it.each<[string, Tweaked]>([
+    [
+      "rejects a structure a house cannot field",
+      {
+        tweak: (d) => {
+          patch(d.factions, 0, { structures: ["yard"] });
+        },
+        player: [power],
+        enemy: [],
+        message: "player[0]: faction 'ash' cannot field starting structure 'power'",
+      },
+    ],
+    [
+      "checks the enemy seat against every house when the level says opposite",
+      {
+        tweak: (d) => {
+          patch(d.levels, 0, { enemy: enemyOf(d, { faction: "opposite" }) });
+          patch(d.factions, 1, { structures: ["yard"] });
+        },
+        player: [],
+        enemy: [at("power", 8, 4)],
+        message: "enemy[0]: faction 'ember' cannot field starting structure 'power'",
+      },
+    ],
+  ])("%s", (_name, { tweak, player, enemy, message }) => {
     const problems = problemsFor((d) => {
-      seats([power])(d);
-      patch(d.factions, 0, { structures: ["yard"] });
+      seats(player, enemy)(d);
+      tweak(d);
     });
-    expect(problems).toContain(
-      `${SEAT_PATH}.player[0]: faction 'ash' cannot field starting structure 'power'`,
-    );
+    expect(problems).toContain(`${SEAT_PATH}.${message}`);
   });
 
   it("rejects a footprint off the starting slabs", () => {
@@ -122,23 +182,6 @@ describe("starting structures checks", () => {
     ]);
   });
 
-  it("rejects an enemy footprint over a player entry", () => {
-    expect(problemsFor(seats([power], [at("power", 3, 1)]))).toEqual([
-      `${SEAT_PATH}.enemy[0]: 'power' at (3,1) overlaps player[0]`,
-    ]);
-  });
-
-  it("rejects a structure whose requirement the seat does not start with", () => {
-    expect(problemsFor(seats([refinery]))).toEqual([
-      `${SEAT_PATH}.player[0]: 'refinery' requires 'power', which the seat does not start with`,
-      `${SEAT_PATH}.player: draws 30 power but produces 0`,
-    ]);
-  });
-
-  it("accepts a requirement listed after the structure that needs it", () => {
-    expect(problemsFor(seats([refinery, power]))).toEqual([]);
-  });
-
   it("rejects a seat that draws more power than it produces", () => {
     const second = at("refinery", 6, 0);
     expect(problemsFor(seats([power, refinery, second]))).toEqual([]);
@@ -147,22 +190,5 @@ describe("starting structures checks", () => {
       patch(d.structures, 2, { power: -60 });
     };
     expect(problemsFor(heavy)).toEqual([`${SEAT_PATH}.player: draws 120 power but produces 100`]);
-  });
-
-  it("checks the enemy seat the same way", () => {
-    expect(problemsFor(seats([], [at("ghost", 8, 4)]))).toEqual([
-      `${SEAT_PATH}.enemy[0]: structure 'ghost' is not a structure`,
-    ]);
-  });
-
-  it("checks the enemy seat against every house when the level says opposite", () => {
-    const problems = problemsFor((d) => {
-      seats([], [at("power", 8, 4)])(d);
-      patch(d.levels, 0, { enemy: enemyOf(d, { faction: "opposite" }) });
-      patch(d.factions, 1, { structures: ["yard"] });
-    });
-    expect(problems).toContain(
-      `${SEAT_PATH}.enemy[0]: faction 'ember' cannot field starting structure 'power'`,
-    );
   });
 });

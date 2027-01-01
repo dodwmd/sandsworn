@@ -22,44 +22,49 @@ function withHauler(data: RawData): void {
 const gate = { homeRadius: 8, fallbackTick: 1000 };
 
 describe("enemy.restraint references", () => {
-  it("accepts a probe of a unit the yard produces and a known defence", () => {
-    expect(
-      problemsFor((d) => {
+  it.each<[string, Raw, string[]]>([
+    [
+      "rejects an unknown probe unit",
+      { probe: { tick: 100, units: ["ghost"] } },
+      ["levels[0].enemy.restraint.probe.units", "ghost"],
+    ],
+    [
+      "rejects an unknown defence structure",
+      { defence: { structure: "ghost", max: 1 } },
+      ["levels[0].enemy.restraint.defence.structure"],
+    ],
+  ])("%s", (_name, restraint, fragments) => {
+    const problems = problemsFor((d) => {
+      patchRestraint(d, { ...gate, ...restraint });
+    });
+    expect(problems).toHaveLength(1);
+    for (const fragment of fragments) expect(problems[0]).toContain(fragment);
+  });
+
+  it.each<[string, (d: RawData) => void, string[]]>([
+    [
+      "accepts a probe of a unit the yard produces and a known defence",
+      (d) => {
         patchRestraint(d, {
           ...gate,
           probe: { tick: 100, units: ["trooper"] },
           defence: { structure: "turret", max: 2 },
         });
-      }),
-    ).toEqual([]);
-  });
-
-  it("rejects an unknown probe unit", () => {
-    const problems = problemsFor((d) => {
-      patchRestraint(d, { ...gate, probe: { tick: 100, units: ["ghost"] } });
-    });
-    expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("levels[0].enemy.restraint.probe.units");
-    expect(problems[0]).toContain("ghost");
-  });
-
-  it("rejects an unknown defence structure", () => {
-    const problems = problemsFor((d) => {
-      patchRestraint(d, { ...gate, defence: { structure: "ghost", max: 1 } });
-    });
-    expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("levels[0].enemy.restraint.defence.structure");
-  });
-
-  it("rejects a probe unit with no producer in the build order", () => {
-    expect(
-      problemsFor((d) => {
+      },
+      [],
+    ],
+    [
+      "rejects a probe unit with no producer in the build order",
+      (d) => {
         withHauler(d);
         patchRestraint(d, { ...gate, probe: { tick: 100, units: [HAULER] } });
         patch(d.levels, 0, { enemy: { ...(d.levels[0].enemy as Raw), buildOrder: ["power"] } });
-      }),
-    ).toEqual([
-      "levels[0].enemy.restraint.probe.units: 'hauler' has no producer in the build order or starting structures of 'ember'",
-    ]);
+      },
+      [
+        "levels[0].enemy.restraint.probe.units: 'hauler' has no producer in the build order or starting structures of 'ember'",
+      ],
+    ],
+  ])("%s", (_name, mutate, messages) => {
+    expect(problemsFor(mutate)).toEqual(messages);
   });
 });
