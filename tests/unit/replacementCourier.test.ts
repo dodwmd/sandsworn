@@ -157,6 +157,16 @@ describe("courier flight", () => {
     expect(last.y).toBeLessThanOrEqual(1);
   });
 
+  it("announces its departure with its id and owner when it leaves the map", () => {
+    const sim = newSim();
+    const { courier } = deliver(sim);
+    const events = runUntil(sim, settledTick + 600);
+    const left = events.filter((event) => event.type === "courierLeft");
+    expect(left).toHaveLength(1);
+    expect(left[0]).toMatchObject({ id: courier, owner: 0 });
+    expect(sim.world.store.isAlive(courier)).toBe(false);
+  });
+
   it("starts at the east edge when the refinery is nearest to it", () => {
     const sim = newSim({ refineryAt: EASTERN_REFINERY });
     runUntil(sim, callTick + 1);
