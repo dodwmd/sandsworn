@@ -19,16 +19,37 @@ const level = {
 };
 const TICKS = 160;
 const STOP_TICK = 20;
+const SETTLED_TICK = STOP_TICK + 20;
 const HOLD_TICK = 60;
 const RELEASE_TICK = 100;
-const HOME = { x: 16, y: 78 };
+const HARVEST_TICK = 2;
+const PLAYER = 0;
+const COMPUTER = 1;
+const SEATS = [
+  { owner: PLAYER, x: 16, y: 78 },
+  { owner: PLAYER, x: 16, y: 80 },
+  { owner: COMPUTER, x: 80, y: 16 },
+];
+
+function ordersFor(
+  ids: readonly number[],
+  tick: number,
+  type: "stop" | "holdPosition" | "harvest",
+) {
+  return SEATS.map((seat, index) => {
+    const unitIds = [ids[index]];
+    const command =
+      type === "harvest" ? { type, unitIds, x: seat.x, y: seat.y } : { type, unitIds };
+    return { tick, player: seat.owner, command };
+  });
+}
 
 function scenario(ids: readonly number[]): LoggedCommand[] {
-  const unitIds = [...ids];
   return [
-    { tick: STOP_TICK, player: 0, command: { type: "stop", unitIds } },
-    { tick: HOLD_TICK, player: 0, command: { type: "holdPosition", unitIds } },
-    { tick: RELEASE_TICK, player: 0, command: { type: "harvest", unitIds, x: HOME.x, y: HOME.y } },
+    ...ordersFor(ids, HARVEST_TICK, "harvest"),
+    ...ordersFor(ids, STOP_TICK, "stop"),
+    ...ordersFor(ids, HOLD_TICK, "holdPosition"),
+    ...ordersFor(ids, RELEASE_TICK, "harvest"),
   ];
 }
 
@@ -54,9 +75,7 @@ function play(): {
     { type: "init", level: level.id, factions: ["meridian", "tessarine"], seed: 7 },
     level,
   );
-  const ids = [HOME, { x: HOME.x, y: HOME.y + 2 }].map((at) =>
-    spawnShipped(sim, defs, "harvester", { owner: 0, ...at }),
-  );
+  const ids = SEATS.map((seat) => spawnShipped(sim, defs, "harvester", seat));
   const commands = scenario(ids);
   const hashes: string[] = [];
   let justHeld: Posture[] = [];
@@ -67,7 +86,7 @@ function play(): {
     }
     sim.step();
     hashes.push(hashWorld(sim.world));
-    if (tick === STOP_TICK + 1) justHeld = postureOf(sim, ids);
+    if (tick === SETTLED_TICK) justHeld = postureOf(sim, ids);
     if (tick === RELEASE_TICK - 1) held = postureOf(sim, ids);
   }
   return { sim, ids, hashes, held, justHeld };
