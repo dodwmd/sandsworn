@@ -178,7 +178,7 @@ Faction palette outside the zone (P): Meridian: cast-concrete grey, gunmetal, bo
 
 ### 2.6 Skin delta on common units
 
-Common ids (`infantry`, `scout-buggy`, `medium-tank`, `artillery`, `harvester`, `lifter`, and the shared structures `yard`, `power`, `refinery`, `barracks`, `factory`, `emplacement`) are used by both houses. A house skin delta may change at most:
+Common ids (`infantry`, `scout-buggy`, `medium-tank`, `artillery`, `harvester`, `lifter`, and the shared structures `yard`, `power`, `refinery`, `barracks`, `factory`, `emplacement`) are used by both houses, and each house gets its own full model of every common id on the same box, pivots, node names, TEAM placement and class tri budget (owner decision; Tessarine in chapter 11). The skin delta cap below applies only where a faction deliberately shares a model (none now). A shared-model skin delta may change at most:
 
 | Allowed                               | Budget                                                                        |
 | ------------------------------------- | ----------------------------------------------------------------------------- |
@@ -189,7 +189,7 @@ Common ids (`infantry`, `scout-buggy`, `medium-tank`, `artillery`, `harvester`, 
 
 Forbidden in a delta: the TEAM zone, the bounding box, the pivot, mesh topology of the base model, material count, any change to the silhouette of more than 5%. Same UVs and same tri count. Faction-only ids (`meridian-*`, `tessarine-*`) are full models and are exempt; they must still follow the class table.
 
-Code note: each faction ships its own GLB per id under `public/models/<faction>/<units|structures>/<id>.glb` (assets/README.md, Naming convention), so a faction skin delta is a texture change inside that faction's file, with the same UVs and tri count as the base. Still open: whether the shared base (infantry, harvester) is one authored model with per-faction texture variants, and how the loader maps a def id and faction to a path (no loader exists yet). Decide both before authoring deltas.
+Code note: each faction ships its own GLB per id under `public/models/<faction>/<units|structures>/<id>.glb` (assets/README.md, Naming convention), so a faction skin delta is a texture change inside that faction's file, with the same UVs and tri count as the base. Per-faction full models settle whether the shared base is one authored model; how the loader maps a def id and faction to a path is still open (no loader exists yet).
 
 ### 2.7 Per-id zone placement (all ids)
 
