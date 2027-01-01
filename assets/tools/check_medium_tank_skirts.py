@@ -1,6 +1,6 @@
 """Regression check for the medium tank skirt segments (recipe 3b: no identity-keyed state).
 
-blender -b --factory-startup --python check_medium_tank_skirts.py
+blender -b --factory-startup --python-exit-code 1 --python check_medium_tank_skirts.py
 Builds every wear state at low and high poly and asserts that each skirt part holds exactly the faces of its
 standalone segments, and that unswung segments stay in their z band 0.13..0.31 whatever swings beside them.
 """
