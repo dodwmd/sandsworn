@@ -30,28 +30,27 @@ describe("starting units checks", () => {
     ]);
   });
 
-  it("rejects a unit that a house cannot field", () => {
+  it.each<[string, number, Raw, string]>([
+    [
+      "a unit that a house cannot field",
+      0,
+      trooperId,
+      "faction 'ash' cannot field starting unit 'trooper'",
+    ],
+    [
+      "a role that a house has no unit for",
+      1,
+      trooperRole,
+      "faction 'ember' cannot field starting role 'trooper'",
+    ],
+  ])("rejects %s", (_name, house, entry, message) => {
     const problems = problemsFor((d) => {
-      patch(d.factions, 0, { units: ["harvester"] });
+      patch(d.factions, house, { units: ["harvester"] });
       patch(d.levels, 0, {
-        startingUnits: { player: [harvester, trooperId], enemy: [harvester] },
+        startingUnits: { player: [harvester, entry], enemy: [harvester] },
       });
     });
-    expect(problems).toEqual([
-      "levels[0].startingUnits.player[1]: faction 'ash' cannot field starting unit 'trooper'",
-    ]);
-  });
-
-  it("rejects a role that a house has no unit for", () => {
-    const problems = problemsFor((d) => {
-      patch(d.factions, 1, { units: ["harvester"] });
-      patch(d.levels, 0, {
-        startingUnits: { player: [harvester, trooperRole], enemy: [harvester] },
-      });
-    });
-    expect(problems).toEqual([
-      "levels[0].startingUnits.player[1]: faction 'ember' cannot field starting role 'trooper'",
-    ]);
+    expect(problems).toEqual([`levels[0].startingUnits.player[1]: ${message}`]);
   });
 
   it("rejects a seat without a harvester", () => {
