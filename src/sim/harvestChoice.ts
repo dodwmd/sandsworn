@@ -43,42 +43,50 @@ function walkingCost(cell: Point, costs: Int32Array, grid: World["grid"]): numbe
   return best;
 }
 
-function nearestMatching(
-  cells: readonly Point[],
-  rank: (cell: Point) => readonly [number, number],
-  accepts: (cell: Point) => boolean,
-): Point | null {
-  let best: Point | null = null;
-  let bestRank: readonly [number, number] = [Infinity, Infinity];
+function approachTiles(grid: World["grid"], cells: readonly Point[]): Uint8Array {
+  const tiles = new Uint8Array(grid.width * grid.height);
   for (const cell of cells) {
-    const [walking, straight] = rank(cell);
-    const closer = walking < bestRank[0] || (walking === bestRank[0] && straight < bestRank[1]);
-    if (closer && accepts(cell)) {
+    for (const { x, y } of approaches(cell)) if (grid.inBounds(x, y)) tiles[grid.idx(x, y)] = 1;
+  }
+  return tiles;
+}
+
+function nearestByWalking(
+  { world, view }: GlintContext,
+  from: Point,
+  candidates: readonly Point[],
+): Point | null {
+  const { grid } = world;
+  const goals = approachTiles(grid, candidates);
+  const costs = pathCosts(grid, from, (x, y) => view.underStructure(x, y), goals);
+  let best: Point | null = null;
+  let bestWalking = UNREACHED;
+  let bestStraight = Infinity;
+  for (const cell of candidates) {
+    const walking = walkingCost(cell, costs, grid);
+    const straight = squaredDistance(cell, from);
+    if (walking < bestWalking || (walking === bestWalking && straight < bestStraight)) {
       best = cell;
-      bestRank = [walking, straight];
+      bestWalking = walking;
+      bestStraight = straight;
     }
   }
   return best;
 }
 
 export function glintChoice(
-  { world, view }: GlintContext,
+  context: GlintContext,
   harvester: number,
   from: Point,
   failed: readonly number[],
 ): Choice {
-  const { grid } = world;
-  const cells = glintCells(world);
-  const now = view.reacher(harvester, "now");
-  const costs = pathCosts(grid, from, (x, y) => view.underStructure(x, y));
-  const byWalking = (cell: Point): readonly [number, number] => [
-    walkingCost(cell, costs, grid),
-    squaredDistance(cell, from),
-  ];
-  const open = cells.filter((cell) => !failed.includes(grid.idx(cell.x, cell.y)));
-  const target = nearestMatching(open, byWalking, (cell) => now(approaches(cell)));
+  const { grid } = context.world;
+  const cells = glintCells(context.world);
+  const now = context.view.reacher(harvester, "now");
+  const reachable = cells.filter((cell) => now(approaches(cell)));
+  const open = reachable.filter((cell) => !failed.includes(grid.idx(cell.x, cell.y)));
+  const target = nearestByWalking(context, from, open);
   if (target) return { kind: "go", target };
-  const structures = view.reacher(harvester, "structures");
-  const reachable = nearestMatching(cells, byWalking, (cell) => structures(approaches(cell)));
-  return reachable ? WAIT : GIVE_UP;
+  const structures = context.view.reacher(harvester, "structures");
+  return cells.some((cell) => structures(approaches(cell))) ? WAIT : GIVE_UP;
 }

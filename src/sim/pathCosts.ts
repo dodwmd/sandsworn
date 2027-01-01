@@ -29,15 +29,18 @@ class CostField {
     this.costs = new Int32Array(grid.width * grid.height).fill(UNREACHED);
   }
 
-  spread(from: Point): void {
+  spread(from: Point, goals: Uint8Array): void {
     const start = this.grid.idx(from.x, from.y);
     this.costs[start] = 0;
     this.open.push(start, 0);
     const closed = new Uint8Array(this.costs.length);
+    let nearestGoal = UNREACHED;
     while (!this.open.isEmpty()) {
       const current = this.open.pop();
       if (closed[current] === 1) continue;
+      if (this.costs[current] > nearestGoal) break;
       closed[current] = 1;
+      if (goals[current] === 1) nearestGoal = this.costs[current];
       this.expand(current);
     }
   }
@@ -72,8 +75,9 @@ export function pathCosts(
   grid: Grid,
   from: Point,
   isBlocked: (x: number, y: number) => boolean,
+  goals: Uint8Array,
 ): Int32Array {
   const field = new CostField(grid, isBlocked);
-  if (grid.inBounds(from.x, from.y)) field.spread(from);
+  if (grid.inBounds(from.x, from.y)) field.spread(from, goals);
   return field.costs;
 }
