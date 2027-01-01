@@ -2,5 +2,65 @@
   "enabledPlugins": {
     "typescript-lsp@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true
+  },
+  "permissions": {
+    "allow": [
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr diff:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh issue list:*)",
+      "Bash(gh issue view:*)",
+      "Bash(git fetch)",
+      "Bash(git fetch origin)",
+      "Bash(git fetch origin main)",
+      "Bash(git status)",
+      "Bash(git status --short)",
+      "Bash(git diff)",
+      "Bash(git diff --stat)",
+      "Bash(git diff --name-only)",
+      "Bash(git diff origin/main...HEAD)",
+      "Bash(git diff --stat origin/main...HEAD)",
+      "Bash(git diff --name-only origin/main...HEAD)",
+      "Bash(git worktree list)",
+      "Bash(git worktree list --porcelain)",
+      "Bash(make test)",
+      "Bash(make test-fast)",
+      "Bash(make test-slow)",
+      "Bash(make test-changed)",
+      "Bash(make lint-changed)",
+      "Bash(make quality)",
+      "Bash(make typecheck)",
+      "Bash(make lint)",
+      "Bash(make format-check)",
+      "Bash(make deps)",
+      "Bash(make dead)",
+      "Bash(make dup)",
+      "Bash(make overlap)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-edits.mjs\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-edited.mjs\""
+          }
+        ]
+      }
+    ]
   }
 }
