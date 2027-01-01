@@ -87,8 +87,8 @@ def contacts(parts, bm, wear, found):
                 record(found, "CONTACT", wear, own, name, hit[3] - 1e-3, centre)
 
 
-def findings(model, wear):
-    parts, _ = model.build(False, wear)
+def findings(wear):
+    parts, _ = geo.build(False, wear)
     for part in parts:
         if part.node_matrix is not None:
             part.transform(part.node_matrix)
@@ -100,10 +100,10 @@ def findings(model, wear):
     return found
 
 
-def main(model=geo):
+def main():
     total = 0
     for wear in ORDER:
-        for (kind, _, own, other), (distance, count, centre) in sorted(findings(model, wear).items()):
+        for (kind, _, own, other), (distance, count, centre) in sorted(findings(wear).items()):
             total += 1
             where = f" at {[round(c, 3) for c in centre]}" if VERBOSE else ""
             print(f"{kind} wear={wear} {own} -> {other} nearest {distance:.4f} faces {count}{where}")
