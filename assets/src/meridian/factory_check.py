@@ -124,7 +124,8 @@ def check_rest_joints(rest):
             "crane_frame": at_base(pivot, low),
         }
         if name.startswith("roof_"):
-            found[name] = abs(pivot[2] - high[2]) <= TOLERANCE and abs(pivot[1] - low[1] - layout.FLANK_RUN) <= TOLERANCE
+            edge = {"roof_0": high[0], "roof_1": (low[0] + high[0]) / 2, "roof_2": low[0]}[name]
+            found[name] = abs(pivot[2] - layout.WALL_TOP) <= TOLERANCE and abs(pivot[0] - edge) <= TOLERANCE and abs(pivot[1] - low[1] - layout.FLANK_RUN) <= TOLERANCE
         if not found.get("door_leaf" if name in layout.DOOR_LEAVES else name, True):
             problems.append(f"{name}: pivot is not on its joint")
     return problems

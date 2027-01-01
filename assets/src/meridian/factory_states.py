@@ -4,13 +4,22 @@ Each wear state is the previous one plus new damage (structure_states). Keys: go
 about the part's own pivot, shift {part: (x, y, z)}, wall {station: top height}, pilaster {name: top height}, frame_top
 (jamb height, head removed when set), stack_top (shaft height, cap removed when set), smoke (smoke anchors present),
 rubble (fallen pieces present). The wall chain runs counter-clockwise from the east edge of the gate bay (station 0) to its
-west edge (station 9); every strip stands under exactly one roof section (LID_OF_STRIP).
+west edge (station 10); every strip stands under exactly one roof section (LID_OF_STRIP). The middle roof section spans the gate
+and its frame jambs (to x = JOINT), so the side sections begin where the jamb ends.
+
+A sagged roof section hinges about the bottom edge it shares with the middle section and its free end drops onto the walls:
+the wall tops under it follow its underside (`seat_height`), the roof never lifts clear of them. The section is cut
+LID_REACH long at its free end, so the turned end lands on the wall's outer face instead of short of it. The pose keys `rests` and
+`hinges_on` (structure_pose) declare that contact and that hinge wedge as designed.
 
 The bay gate is four leaves that part sideways and telescope into the wall wings beside the opening. The clear opening is
-0.94 tile tall (the harvester is 0.89), and no pocket under a 1.4 tile roof could take a lifted door of that height. Each side
-has an outer leaf on the gate frame and a leading leaf on the outer leaf, in two layers inside the wall thickness; the poses
-are node moves along X.
+0.92 tile tall (the harvester is 0.89), and no pocket under a 1.4 tile roof could take a lifted door of that height. Each side
+has an outer leaf on the gate frame and a leading leaf on the outer leaf. The leaves hang in three layers inside the wall
+thickness (outer leaves in the front one, the west leading leaf in the middle, the east one behind) and lap 0.03 tile over the
+next leaf at every joint, so the closed door has no slit; the poses are node moves along X.
 """
+
+import math
 
 import structure_states as engine
 
@@ -18,25 +27,27 @@ ORDER = (100, 60, 25, 0)
 HALL = (-1.10, 1.10, -0.44, 0.64)
 WALL_THICKNESS = 0.14
 GATE = (-0.62, 0.62)
-FLOOR, GATE_TOP, WALL_TOP = 0.20, 1.14, 1.22
-FRAME_WIDTH = 0.08
-FLANK_RUN, FLANK_RISE = 0.12, 0.08
+FLOOR, GATE_TOP, WALL_TOP = 0.20, 1.12, 1.22
+FRAME_WIDTH = 0.10
+JOINT = GATE[1] + FRAME_WIDTH
+FLANK_RUN, FLANK_RISE = 0.10, 0.06
 LID_TOP = WALL_TOP + FLANK_RISE
 PLINTH_OUTSETS, PLINTH_RUN = (0.20, 0.12), 0.18
-STACK_CENTRE, STACK_SIZE, STACK_TOP = (0.78, 0.18), 0.28, 1.50
-X_AXIS, Y_AXIS = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)
+STACK_CENTRE, STACK_SIZE, STACK_TOP = (0.85, 0.18), 0.24, 1.50
+Y_AXIS = (0.0, 1.0, 0.0)
+SAGGING_ROOF = "roof_2"
 STATIONS = (
-    (0.62, -0.44), (1.10, -0.44), (1.10, 0.64), (0.70, 0.64), (0.62, 0.64),
-    (-0.62, 0.64), (-0.70, 0.64), (-1.10, 0.64), (-1.10, -0.44), (-0.62, -0.44),
+    (0.62, -0.44), (JOINT, -0.44), (1.10, -0.44), (1.10, 0.64), (JOINT, 0.64), (-JOINT, 0.64),
+    (-0.80, 0.64), (-1.10, 0.64), (-1.10, -0.44), (-JOINT, -0.44), (-0.62, -0.44),
 )
-LID_OF_STRIP = (2, 2, 2, 2, 1, 0, 0, 0, 0)
-PILASTER_STRIP = {"pilaster_S1": 0, "pilaster_E": 1, "pilaster_N2": 2, "pilaster_N0": 6, "pilaster_S0": 8}
+LID_OF_STRIP = (1, 2, 2, 2, 1, 0, 0, 0, 0, 1)
+PILASTER_STRIP = {"pilaster_S1": 1, "pilaster_E": 2, "pilaster_N2": 3, "pilaster_N0": 6, "pilaster_S0": 8}
 PILASTER_TOP = 1.04
-WING_STATIONS = (0, 1, 8, 9)
-DOOR_SETBACK, DOOR_LAYER, DOOR_GAP, DOOR_SPILL, DOOR_SINK = 0.05, 0.03, 0.01, 0.03, 0.04
+EAST_WING, WEST_WING = (0, 1, 2), (10, 9, 8)
+DOOR_SETBACK, DOOR_LAYER, DOOR_GAP, DOOR_SPILL, DOOR_SINK = 0.03, 0.025, 0.01, 0.03, 0.04
 DOOR_LEAVES = {
-    "gate_door_w0": (-0.65, -0.31, 0), "gate_door_w1": (-0.31, -0.02, 1),
-    "gate_door_e0": (0.31, 0.65, 0), "gate_door_e1": (0.02, 0.31, 1),
+    "gate_door_w0": (-0.65, -0.31, 0), "gate_door_w1": (-0.34, 0.03, 1),
+    "gate_door_e0": (0.31, 0.65, 0), "gate_door_e1": (-0.03, 0.34, 2),
 }
 DOOR_OPEN = {
     "gate_door_w0": (-0.34, 0.0, 0.0), "gate_door_w1": (-0.28, 0.0, 0.0),
@@ -53,6 +64,9 @@ ANCHOR_HOSTS = {
     "smoke_hall": "walls", "smoke_break": "walls", "smoke_roof": "roof_1",
 }
 
+SAG_DEGREES = 14
+LID_REACH = (HALL[1] - JOINT) * (1 / math.cos(math.radians(SAG_DEGREES)) - 1)
+
 DELTAS = {
     100: {},
     60: {
@@ -62,16 +76,18 @@ DELTAS = {
     },
     25: {
         "gone": ("roof_0", "vent_0", "pilaster_N0", "pilaster_S0", "side_stair"),
-        "hinge": {"roof_2": -6},
-        "shift": {"gate_door_w0": (-0.10, 0.0, 0.0), "gate_door_e0": (0.10, 0.0, 0.0), "crane": (0.15, 0.0, 0.0), "roof_2": (0.05, 0.0, 0.08)},
-        "wall": {2: 1.10, 3: 1.10, 6: 0.86, 7: 0.66},
+        "hinge": {SAGGING_ROOF: SAG_DEGREES},
+        "rests": {SAGGING_ROOF: ("walls",)},
+        "hinges_on": {SAGGING_ROOF: ("roof_1",)},
+        "shift": {"gate_door_w0": (-0.10, 0.0, 0.0), "gate_door_e0": (0.10, 0.0, 0.0), "crane": (0.15, 0.0, 0.0)},
+        "wall": {6: 0.86, 7: 0.66},
         "stack_top": 1.46,
         "smoke": True,
     },
     0: {
         "gone": ("roof_1", "roof_2", "crane_frame", "runway", "crane", "wall_header", "stack", "pilaster_N2", "pilaster_E", "pilaster_S1",
                  *DOOR_LEAVES),
-        "wall": {0: 0.52, 1: 0.40, 2: 0.58, 3: 0.46, 4: 0.66, 5: 0.44, 6: 0.34, 7: 0.50, 8: 0.62, 9: 0.42},
+        "wall": {0: 0.52, 1: 0.46, 2: 0.40, 3: 0.58, 4: 0.56, 5: 0.44, 6: 0.34, 7: 0.50, 8: 0.62, 9: 0.50, 10: 0.42},
         "frame_top": 0.40,
         "rubble": True,
     },
@@ -80,12 +96,26 @@ STATE = engine.running_states(DELTAS, ORDER)
 
 
 def axis_of(name):
-    return X_AXIS if name.startswith("roof_") else Y_AXIS
+    return Y_AXIS
+
+
+def sag_drop(wear, x):
+    """How far the sagged roof's underside is below its rest height at x (it turns about the joint edge at x = JOINT)."""
+    state = STATE[wear]
+    degrees = state.get("hinge", {}).get(SAGGING_ROOF, 0.0)
+    if "walls" not in state.get("rests", {}).get(SAGGING_ROOF, ()):
+        return 0.0
+    return max(0.0, x - JOINT) * math.tan(math.radians(degrees))
+
+
+def seat_height(wear, x):
+    """Height of the roof underside at x: where a wall top must end to meet the roof above it."""
+    return WALL_TOP - sag_drop(wear, x)
 
 
 def wall_heights(wear):
     given = STATE[wear].get("wall", {})
-    return [given.get(i, WALL_TOP) for i in range(len(STATIONS))]
+    return [given.get(i, seat_height(wear, STATIONS[i][0])) for i in range(len(STATIONS))]
 
 
 def pilaster_top(wear, name):
@@ -138,20 +168,36 @@ def jamb_problems():
     for wear in ORDER:
         heights = wall_heights(wear)
         top = STATE[wear].get("frame_top", GATE_TOP + FRAME_WIDTH)
-        for x, (a, b), (xa, xb) in ((GATE[0] - FRAME_WIDTH, (8, 9), (HALL[0], GATE[0])), (GATE[1] + FRAME_WIDTH, (1, 0), (HALL[1], GATE[1]))):
-            wall = heights[a] + (heights[b] - heights[a]) * (x - xa) / (xb - xa)
-            if wall < top - 1e-9:
-                problems.append(f"{wear}: jamb at x {x} is {top}, the wall beside it {wall:.3f}")
+        for x, station in ((GATE[0] - FRAME_WIDTH, 9), (GATE[1] + FRAME_WIDTH, 1)):
+            if heights[station] < top - 1e-9:
+                problems.append(f"{wear}: jamb at x {x} is {top}, the wall beside it {heights[station]:.3f}")
     return problems
 
 
+def wing_top(wear, x):
+    """Height of the south wall wing beside the gate at x, between its stations."""
+    heights = wall_heights(wear)
+    wing = EAST_WING if x > 0 else WEST_WING
+    for a, b in zip(wing, wing[1:]):
+        xa, xb = STATIONS[a][0], STATIONS[b][0]
+        if min(xa, xb) - 1e-9 <= x <= max(xa, xb) + 1e-9:
+            return heights[a] + (heights[b] - heights[a]) * (x - xa) / (xb - xa)
+    return heights[wing[-1]]
+
+
 def pocket_problems():
-    """The door leaves slide into the wall wings beside the gate: while a door is present the wings stay at the door top."""
-    return [
-        f"{wear}: wall station {i} is {heights[i]}, under the door top {GATE_TOP}"
-        for wear in ORDER if door_present(wear)
-        for heights in (wall_heights(wear),) for i in WING_STATIONS if heights[i] < GATE_TOP
-    ]
+    """The door leaves slide into the wall wings beside the gate: while a door is present the wing stays at the door top."""
+    problems = []
+    for wear in ORDER:
+        if not door_present(wear):
+            continue
+        for name, (x0, x1, _) in DOOR_LEAVES.items():
+            travel = open_shift(name)
+            far = (x1 if travel > 0 else x0) + travel
+            top = wing_top(wear, far)
+            if top < GATE_TOP - 1e-9:
+                problems.append(f"{wear}: the wing over {name} at x {far:.2f} is {top:.3f}, under the door top {GATE_TOP}")
+    return problems
 
 
 def buried_pilasters():

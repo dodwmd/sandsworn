@@ -2,8 +2,11 @@
 
 A part is settled when it is present and has no hinge or shift of its own. A child rides its parent rigidly, so the parent's
 motion never opens a gap between them and the parent is not a neighbour for contact faces. `resting` is the one
-face-dropping rule: a moved part keeps every face, and a face is dropped only while the part itself and every other part
-that hides it are settled.
+face-dropping rule: a moved part keeps every face, and a face is dropped only while the part itself is settled and every
+part that hides it is settled or is a moved part that rests on it. State key `rests` is {mover: supports}: the support is
+built to the mover's pose (a wall top stepped down under a sagged roof), so that contact is designed, and the mover's faces
+are never dropped. Key `hinges_on` is {mover: neighbours}: the mover turns about an edge it shares with the neighbour, so
+the wedge that opens between them is the damage itself. Both kinds of pair are designed contacts for the clearance check.
 """
 
 from mathutils import Matrix
@@ -19,8 +22,24 @@ def is_settled(state, name):
     return not is_gone(state, name) and name not in state.get("shift", {}) and not state.get("hinge", {}).get(name)
 
 
-def resting(state, part, faces, *neighbours):
-    return tuple(faces) if all(is_settled(state, name) for name in (part, *neighbours)) else ()
+def rests_on(state, mover, support):
+    return support in state.get("rests", {}).get(mover, ())
+
+
+def hides(state, cover, part):
+    return is_settled(state, cover) or rests_on(state, cover, part)
+
+
+def resting(state, part, faces, *covers):
+    return tuple(faces) if is_settled(state, part) and all(hides(state, cover, part) for cover in covers) else ()
+
+
+def is_designed_pair(state, own, other):
+    """True when one of the two is a moved part that rests on, or hinges on, the other."""
+    return any(
+        {own, other} == {mover, partner}
+        for key in ("rests", "hinges_on") for mover, partners in state.get(key, {}).items() for partner in partners
+    )
 
 
 def local_transform(part, state, axis_of):

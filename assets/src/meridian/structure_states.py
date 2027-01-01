@@ -5,6 +5,7 @@ order. Hinge angles and shifts only grow, wall heights only fall, part names in 
 """
 
 GROWING = ("hinge", "shift")
+MOVER_KEYED = ("rests", "hinges_on")
 FALLING = ("wall", "pilaster")
 SHRINKING = ("frame_top", "stack_top")
 
@@ -23,10 +24,10 @@ def merged(base, extra):
 
 
 def pruned(state):
-    """The state without hinge and shift entries of parts that are gone."""
+    """The state without hinge, shift, rests and hinges_on entries of parts that are gone."""
     gone = state.get("gone", ())
     out = dict(state)
-    for key in GROWING:
+    for key in GROWING + MOVER_KEYED:
         if key in out:
             out[key] = {name: value for name, value in out[key].items() if name not in gone}
     return out
