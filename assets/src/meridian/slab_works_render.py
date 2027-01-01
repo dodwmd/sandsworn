@@ -363,8 +363,8 @@ def pose(working):
 
 
 def render_hero():
-    render(orbit(145, 24, 7.5), "hero_3q.png", *HERO_SIZE, SAMPLES * 2)
-    render(orbit(-35, 24, 7.5), "hero_rear.png", *HERO_SIZE, SAMPLES * 2)
+    render(orbit(-35, 24, 7.5), "hero_3q.png", *HERO_SIZE, SAMPLES * 2)
+    render(orbit(145, 24, 7.5), "hero_rear.png", *HERO_SIZE, SAMPLES * 2)
 
 
 def render_contact():
