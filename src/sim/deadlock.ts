@@ -4,14 +4,19 @@ import { Stepping } from "./orderState";
 import type { World } from "./world";
 
 export class DeadlockBreaker {
+  private readonly ringless = new Set<number>();
+
   constructor(
     private readonly world: World,
     private readonly occupancy: Occupancy,
   ) {}
 
   breakRing(id: number): void {
+    if (this.ringless.has(id)) return;
     const ring = this.ringThrough(id);
-    if (ring) this.rotate(ring);
+    if (!ring) return;
+    this.rotate(ring);
+    this.ringless.clear();
   }
 
   private rotate(ring: readonly number[]): void {
@@ -30,15 +35,21 @@ export class DeadlockBreaker {
   }
 
   private ringThrough(id: number): number[] | null {
-    const ring = [id];
-    const members = new Set(ring);
+    const chain = [id];
+    const positions = new Map([[id, 0]]);
     let next = this.blockerOf(id);
-    while (next !== id && next !== FREE && !members.has(next)) {
-      ring.push(next);
-      members.add(next);
+    while (next !== id && next !== FREE && !positions.has(next) && !this.ringless.has(next)) {
+      positions.set(next, chain.length);
+      chain.push(next);
       next = this.blockerOf(next);
     }
-    return next === id ? ring : null;
+    if (next === id) return chain;
+    this.markRingless(chain.slice(0, positions.get(next) ?? chain.length));
+    return null;
+  }
+
+  private markRingless(units: readonly number[]): void {
+    for (const unit of units) this.ringless.add(unit);
   }
 
   private blockerOf(id: number): number {
