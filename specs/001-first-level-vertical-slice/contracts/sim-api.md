@@ -36,7 +36,7 @@ main -> worker: {type:'init', level, factions, seed} | {type:'commands', cmds[]}
 worker -> main: {type:'snapshot', tick, entities(typed arrays), events[], vis, glint, hud}
 ```
 
-Snapshots are transferred each tick; the renderer interpolates the last two. Headless tests use `Sim` directly.
+The worker posts one snapshot per wake that ran at least one step (#366): the state after the last step, with the events of every step in that wake in order, filtered per player as below. A late wake runs up to `MAX_STEPS_PER_WAKE` catch-up steps and still posts once, so `tick` can jump by more than one between snapshots and no event is lost. The renderer interpolates the last two. Headless tests use `Sim` directly.
 
 ### Snapshot events per player
 
@@ -58,7 +58,7 @@ The enemy AI does not read events, so its view is unchanged.
 
 ### Worker host
 
-- `src/worker/sim.worker.ts` wires the worker global scope to `attachSimHost` (`src/worker/attach.ts`); the logic lives in `SimHost` (message handling, one snapshot per tick) and `FixedStepLoop` (accumulator).
+- `src/worker/sim.worker.ts` wires the worker global scope to `attachSimHost` (`src/worker/attach.ts`); the logic lives in `SimHost` (message handling, one snapshot per wake) and `FixedStepLoop` (accumulator).
 - The loop wakes every 25 ms on an injected monotonic clock, runs one tick per 50 ms of elapsed time and at most 5 ticks per wake; backlog beyond that is dropped, keeping only the sub-step remainder.
 - Commands from the page are submitted for player 0, the local player; seat 1's commands come from the enemy AI system inside the sim, never from a message. Commands before `init`, malformed messages and failed inits answer `{type:'error', message}`; the host keeps running.
 - `control` drives the step loop: `pause` stops ticking, `resume` restarts it from the current clock (no catch-up burst; at most 5 ticks per wake still applies), `speed` takes a finite `value` in (0, 8] (`SimClient.setSpeed`). Only own `action` and `value` fields are read; a missing, non-numeric, non-finite, zero, negative or over-8 value, or an unknown action, answers `{type:'error'}` and leaves the loop unchanged. Control works before `init`. Commands submitted while paused are accepted and queued in the sim; they are applied, and their events reported, on the first tick after resume.
@@ -71,4 +71,4 @@ The enemy AI does not read events, so its view is unchanged.
 - A system that throws inside a step posts `{type:'error'}`, drops the sim and stops stepping until a new `init`. Worker `onerror` and `onmessageerror` are mapped by `createWorkerTransport` into the same `{type:'error'}` message, so `SimClient.onError` is the single error path.
 - `init` builds its level and faction registry lazily from the shared game data (`loadGameData`); an invalid data set or an unknown level or faction answers an error message.
 - The main thread starts the worker with `createWorkerTransport()` from `src/game/workerTransport.ts` and passes it to `new SimClient(...)`.
-- The snapshot carries no slab layer. The client starts from the level's own slabs (`levelTerrain`) and applies each `slabPlaced{player,x,y}` event in `events` (`src/game/slabLedger.ts`), then redraws the terrain colours (`GameScene.setGround`, #247); every sim step produces one snapshot, so no event is skipped. The ghost for the slab row uses `canBuildSlab` from the sim, so the colouring and the `placeSlab` handler share one rule (#301).
+- The snapshot carries no slab layer. The client starts from the level's own slabs (`levelTerrain`) and applies each `slabPlaced{player,x,y}` event in `events` (`src/game/slabLedger.ts`), then redraws the terrain colours (`GameScene.setGround`, #247); every wake that steps posts one snapshot carrying the events of all its steps, so no event is skipped. The ghost for the slab row uses `canBuildSlab` from the sim, so the colouring and the `placeSlab` handler share one rule (#301).
