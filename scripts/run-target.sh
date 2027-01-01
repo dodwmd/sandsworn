@@ -5,7 +5,7 @@ set -euo pipefail
 # your own comes after it and wins). A heap cap does not bound typed arrays, so outside CI, when a
 # systemd user manager is available, the target also runs in a scope with MemoryMax set to
 # SANDSWORN_MEMORY_MAX (default 8G; "off" disables it). The scope is stopped when the target
-# ends or this script is interrupted, so nothing the target left behind keeps running.
+# ends or this script is interrupted or hung up, so nothing the target left behind keeps running.
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 target="$1"
 shift
@@ -32,9 +32,12 @@ finish() {
   systemctl --user stop "$unit" 2>/dev/null || true
   systemctl --user reset-failed "$unit" 2>/dev/null || true
 }
+pid=0
+trap finish EXIT
 # Ctrl-C reaches the target too: let it finish its own cleanup before the scope is stopped.
-trap 'wait "$pid" || true; finish; exit 130' INT
-trap 'finish; exit 143' TERM
+trap 'wait "$pid" || true; exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 # A background command of a script ignores Ctrl-C unless it is reset; it keeps the terminal input.
 status=0
@@ -42,5 +45,4 @@ env --default-signal=INT,QUIT systemd-run --user --scope --quiet --unit="$unit" 
   -p MemoryMax="$ceiling" -p MemorySwapMax=0 -p TimeoutStopSec=15s "./scripts/$target.sh" "$@" <&0 &
 pid=$!
 wait "$pid" || status=$?
-finish
 exit "$status"

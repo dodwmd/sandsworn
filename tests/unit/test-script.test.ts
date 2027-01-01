@@ -16,6 +16,7 @@ for (const name of ["test.sh", "vitest-slot.sh", "slot.sh"]) {
 }
 writeFileSync(join(repo, "tests/unit/a.test.ts"), "");
 writeFileSync(join(repo, "tests/unit/b.test.ts"), "");
+writeFileSync(join(repo, "package.json"), "{}");
 writeFileSync(join(dir, "bin/pnpm"), '#!/bin/sh\necho "$@"\n');
 chmodSync(join(dir, "bin/pnpm"), 0o755);
 afterAll(() => {
@@ -44,6 +45,10 @@ describe("scripts/test.sh", () => {
     [["tests/unit/missing.ts"]],
     [["tests/unit/a.test.ts", "tests/unit"]],
     [["tests/unit/a.test.ts", "unknown"]],
+    [["--diff", "package.json"]],
+    [["-p", "package.json"]],
+    [["package.json"]],
+    [["tests/unit/a.test.ts", "package.json"]],
   ])("runs %j as a whole-suite run in a vitest slot", (args) => {
     expect(vitestArgs(args)).toMatch(/^exec vitest run --maxWorkers=\d+/);
   });
@@ -53,6 +58,7 @@ describe("scripts/test.sh", () => {
     [["tests/unit/a.test.ts", "tests/unit/b.test.ts"]],
     [["tests/unit/*.test.ts"]],
     [["b.test.ts"]],
+    [["-p", "x", "tests/unit/a.test.ts"]],
     [["-t", "x", "tests/unit/a.test.ts"]],
     [["--reporter", "dot", "--project", "unit", "tests/unit/a.test.ts"]],
   ])("runs %j directly, without a slot", (args) => {
