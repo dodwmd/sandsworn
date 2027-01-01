@@ -575,7 +575,7 @@ Factions must stay distinct from these. Do not use them as primary faction colou
 Existing colours: Meridian `#5b8fd1` (blue), Tessarine `#d98a2b` (amber), seat colours player `#3f9bff` and enemy `#e0392b` (`factions.json`, `seatColors.json`).
 
 - The world is warm: sand, rock and glint sit in hues 25 to 45 degrees. A cool house colour (Meridian) separates from them by hue. Slab grey `#9FA7AF` sits near Meridian blue in value; keep Meridian accent saturation at or above 0.45 so the blue reads as paint, not concrete.
-- Tessarine amber `#d98a2b` is almost the glint colour `#DF8020`. This is a real clash. Keep Tessarine's amber to small accent patches and cloth, never to large panels, and keep glint's cool sparkle and crust pattern as the discriminator. Recommend a faction-chapter decision (see Conflicts).
+- Tessarine amber `#d98a2b` is almost the glint colour `#DF8020`. Resolved by the owner's decision, recorded in chapter 11 section 3: glint amber belongs to the world only, no Tessarine model colour is amber, orange or ochre, and `#d98a2b` is UI only.
 - Seat colour (player/enemy) overlays are UI rings and team markings at the standard zone, and should be applied after the faction palette: blue and red, both cooler than the terrain. The seat blue `#3f9bff` is separate from the slab grey by saturation.
 - No faction uses grey-blue `#9FA7AF` or the wyrm's browns as a main body colour.
 
@@ -590,7 +590,7 @@ Existing colours: Meridian `#5b8fd1` (blue), Tessarine `#d98a2b` (amber), seat c
 ## 7. Conflicts and open points
 
 - **Storm direction versus one wind**: level 01 storms travel `dir` 0, 90, 225, 180. This chapter fixes the scour to a west wind (the dir 0 storm). The other storms do not rewrite weathering.
-- **Glint versus Tessarine amber**: `#DF8020` against `#d98a2b` is nearly the same hue and value. Needs a decision by whoever owns the faction chapter, or a hue change of glint. Not changed in code.
+- **Glint versus Tessarine amber**: resolved by the owner's decision, recorded in chapter 11 section 3 (no amber in any Tessarine model colour). Not changed in code.
 - **Glint stages are not in the code**: the render uses one flat colour for a glint tile and a tile becomes sand at 0. The four stages here need a per-tile amount passed to the renderer, which does not exist yet. Per-tile amounts are in the sim.
 - **Terrain is flat vertex colour**: texture families, splat blending and decals are future work; the model-side rules do not depend on them. The chasm is the exception: its depth is geometry (1b.4), so it needs a recessed one-tile mesh per `~` tile, a render addition beyond flat quads.
 - **Chasm and boulder are proposed**: row character `~` for chasm (the variant is derived from run width, not a second character), awaiting schema, sim and render work. The boulder is a prop on a rock tile, with intact and cracked standing states and a destruction animation that ends as flat rock; no row character is proposed for it, since the tile under it is plain rock. If the code side wants a map character, that is its own decision. The cracked threshold and the destruction trigger are code decisions.
