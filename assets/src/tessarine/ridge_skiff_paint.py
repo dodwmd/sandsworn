@@ -1,36 +1,35 @@
 """Procedural painted-and-weathered shader for the ridge skiff high poly (bake source only).
 
-Reads the per-face `region` attribute (ridge_skiff_geo palette ids) and layers: canvas weave and seams, windward bleach, spar
+Reads the per-face `region` attribute (ridge_skiff_geo palette ids) and layers: canvas weave and seams, spar
 edge chipping, rust wash, muzzle soot, scorch fans and settled dust. `bake_rough` and `bake_metal` Value nodes pick what the
-emission outputs: 0 base colour, 1 roughness, 2 metallic. TEAM faces end as luminance-only grey, range 0.45 to 0.75.
-Dust and bleach on canvas drift at most `ridge_skiff_colour.CANVAS_DRIFT` (CIEDE2000) from the canvas base, so the canvas
-keeps its margin against sand (chapter 11 section 3); the drift never falls below `DRIFT_FLOOR`, so the skin is the lighter dust
-shade everywhere and stays over the 0.35 luminance of the value split.
+emission outputs: 0 base colour, 1 roughness, 2 metallic. TEAM faces end as luminance-only grey, range 0.45 to 0.75 (0.03 to 0.09 at the wreck).
+The canvas is painted in `ridge_skiff_colour.CANVAS_DUST`, the lightest shade within `CANVAS_DRIFT` (CIEDE2000) of the palette
+canvas that keeps its margin against sand (chapter 11 section 3); the value split has to hold with the baked AO in the base map.
+The wreck TEAM stubs are scorched to a dark neutral grey.
 """
 
 import bpy
 
 import ridge_skiff_colour as colour
 import ridge_skiff_geo as geo
+import ridge_skiff_part as ids
 from harvester_paint import Graph, lin
 
 PALETTE = {
-    geo.SPAR: (colour.PALETTE["spar"], 0.55, 0.25),
-    geo.CANVAS: (colour.PALETTE["canvas"], 0.95, 0.0),
-    geo.CORD: (colour.PALETTE["cord"], 0.80, 0.0),
-    geo.STEEL: (colour.PALETTE["steel"], 0.40, 0.85),
-    geo.RUST: (colour.PALETTE["rust"], 0.85, 0.0),
-    geo.SAGE: (colour.PALETTE["sage"], 0.92, 0.0),
-    geo.SALT: (colour.PALETTE["salt"], 0.90, 0.0),
-    geo.SCORCH: (colour.PALETTE["scorch"], 0.90, 0.0),
-    geo.TEAM: (None, 0.90, 0.0),
-    geo.TEAM_HEM: (None, 0.90, 0.0),
+    ids.SPAR: (colour.PALETTE["spar"], 0.55, 0.25),
+    ids.CANVAS: (colour.CANVAS_DUST, 0.97, 0.0),
+    ids.CORD: (colour.PALETTE["cord"], 0.80, 0.0),
+    ids.STEEL: (colour.PALETTE["steel"], 0.40, 0.85),
+    ids.RUST: (colour.PALETTE["rust"], 0.85, 0.0),
+    ids.SAGE: (colour.PALETTE["sage"], 0.92, 0.0),
+    ids.SALT: (colour.PALETTE["salt"], 0.90, 0.0),
+    ids.SCORCH: (colour.PALETTE["scorch"], 0.90, 0.0),
+    ids.TEAM: (None, 0.90, 0.0),
+    ids.TEAM_HEM: (None, 0.90, 0.0),
 }
-DRIFT_FLOOR = 0.6
 TEAM_GREY = 0.60
 TEAM_HEM_GREY = 0.72
-TEAM_FLOOR = {100: 0.46, 60: 0.46, 25: 0.46, 0: 0.22}
-TEAM_CEILING = 0.74
+TEAM_BAND = {100: (0.46, 0.74), 60: (0.46, 0.74), 25: (0.46, 0.74), 0: (0.03, 0.09)}
 WEAR_STRENGTH = {100: 0.42, 60: 0.62, 25: 0.80, 0: 0.94}
 MUZZLE = (0.0, geo.MUZZLE_Y, geo.BARREL_Z)
 SCORCH_FANS = {
@@ -72,10 +71,10 @@ def band(g, coordinate, centre, half):
 
 
 def lashings(g, xyz):
-    """Cord wraps where the frame is tied: round each runner near the sponson lashings and round the mast."""
+    """Cord wraps where the frame is tied: round each runner where the floats sit on it, and round the mast."""
     x, y, z = xyz.outputs["X"], xyz.outputs["Y"], xyz.outputs["Z"]
     side = g.ramp(g.math("ABSOLUTE", x), 0.10, 0.12)
-    runner_wraps = g.math("MAXIMUM", band(g, y, -0.08, 0.02), band(g, y, 0.20, 0.02))
+    runner_wraps = g.math("MAXIMUM", band(g, y, -0.16, 0.02), band(g, y, 0.14, 0.02))
     middle = g.math("SUBTRACT", 1.0, side)
     mast_wraps = g.math("MAXIMUM", band(g, z, 0.31, 0.016), band(g, z, 0.44, 0.016))
     return g.math("MAXIMUM", g.math("MULTIPLY", runner_wraps, side), g.math("MULTIPLY", mast_wraps, middle))
@@ -90,7 +89,7 @@ def base_layers(g, region, pos):
     rough, metal = rough_v.outputs[0], metal_v.outputs[0]
     for key, (hexv, r, m) in PALETTE.items():
         mask = g.is_region(region, key)
-        grey = TEAM_HEM_GREY if key == geo.TEAM_HEM else TEAM_GREY
+        grey = TEAM_HEM_GREY if key == ids.TEAM_HEM else TEAM_GREY
         c = lin(hexv) if hexv else (grey, grey, grey)
         col = g.mix(mask, col, (*c, 1.0))
         rough = g.mix(mask, rough, r, "FLOAT")
@@ -111,8 +110,6 @@ def build_material(wear, shaded=False, seat=None):
     xyz = g.node("ShaderNodeSeparateXYZ")
     g.l.new(pos, xyz.inputs[0])
     z = xyz.outputs["Z"]
-    west = g.vmath("DOT_PRODUCT", nrm, (-1, 0, 0.3)).outputs["Value"]
-    up = g.vmath("DOT_PRODUCT", nrm, (0, 0, 1)).outputs["Value"]
     n_mid, n_fine = g.noise(pos, 24.0, 4.0), g.noise(pos, 110.0, 2.0)
     n_streak = g.noise(g.vmath("MULTIPLY", pos, (1.0, 1.0, 0.1)).outputs[0], 45.0, 3.0)
 
@@ -124,19 +121,15 @@ def build_material(wear, shaded=False, seat=None):
     ao = g.node("ShaderNodeAmbientOcclusion", samples=12).outputs["AO"]
     g.n[-1].inputs["Distance"].default_value = 0.06
 
-    is_team = g.math("MAXIMUM", g.is_region(region, geo.TEAM), g.is_region(region, geo.TEAM_HEM))
-    is_canvas = g.is_region(region, geo.CANVAS)
-    is_cloth = g.math("MAXIMUM", g.math("MAXIMUM", is_canvas, g.is_region(region, geo.SAGE)), g.math("MAXIMUM", is_team, g.is_region(region, geo.SALT)))
-    is_frame = g.math("MAXIMUM", g.is_region(region, geo.SPAR), g.is_region(region, geo.STEEL))
+    is_team = g.math("MAXIMUM", g.is_region(region, ids.TEAM), g.is_region(region, ids.TEAM_HEM))
+    is_canvas = g.is_region(region, ids.CANVAS)
+    is_cloth = g.math("MAXIMUM", g.math("MAXIMUM", is_canvas, g.is_region(region, ids.SAGE)), g.math("MAXIMUM", is_team, g.is_region(region, ids.SALT)))
+    is_frame = g.math("MAXIMUM", g.is_region(region, ids.SPAR), g.is_region(region, ids.STEEL))
 
     col, rough, metal = base_layers(g, region, pos)
 
     crev = g.math("MULTIPLY", g.math("SUBTRACT", 1.0, ao), 0.8)
-    bleach = g.math("MULTIPLY", g.ramp(west, 0.1, 0.9), g.math("ADD", g.math("MULTIPLY", n_mid, 0.6), 0.3))
-    drift = g.math("MULTIPLY_ADD", g.math("MAXIMUM", bleach, g.math("MULTIPLY", g.ramp(up, 0.3, 0.9), 0.5)), 0.4, DRIFT_FLOOR, clamp=True)
-    col = g.mix(g.math("MULTIPLY", drift, is_canvas), col, (*lin(colour.CANVAS_DUST), 1.0))
-    rough = g.mix(g.math("MULTIPLY", drift, is_canvas), rough, 0.97, "FLOAT")
-    cloth_tone = g.math("SUBTRACT", g.math("MULTIPLY_ADD", weave(g, pos), 0.03, 0.97), g.math("MULTIPLY", seam_lines(g, pos), 0.06))
+    cloth_tone = g.math("SUBTRACT", g.math("MULTIPLY_ADD", weave(g, pos), 0.03, 0.985), g.math("MULTIPLY", seam_lines(g, pos), 0.03))
     col = g.mix(is_cloth, col, g.vmath("MULTIPLY", col, cloth_tone).outputs[0])
 
     chip = g.math("MULTIPLY", g.ramp(edge, 0.25, 0.7), g.ramp(g.math("ADD", n_fine, g.math("MULTIPLY", n_mid, 0.5)), 0.45 - wt * 0.35, 0.8 - wt * 0.35))
@@ -177,7 +170,7 @@ def build_material(wear, shaded=False, seat=None):
 
     lum = g.node("ShaderNodeRGBToBW")
     g.l.new(col, lum.inputs["Color"])
-    team_lum = g.math("MAXIMUM", g.math("MINIMUM", lum.outputs["Val"], TEAM_CEILING), TEAM_FLOOR[wear])
+    team_lum = g.math("MAXIMUM", g.math("MINIMUM", lum.outputs["Val"], TEAM_BAND[wear][1]), TEAM_BAND[wear][0])
     grey_col = g.node("ShaderNodeCombineColor")
     for name in ("Red", "Green", "Blue"):
         g.l.new(team_lum, grey_col.inputs[name])

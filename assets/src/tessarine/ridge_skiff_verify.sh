@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: assets/src/tessarine/ridge_skiff_verify.sh
 # Runs every ridge skiff check against the committed GLBs: format, envelope, tree, pivots, damage, wear, ground gap and TEAM
-# (ridge_skiff_check), seal, colour rules, UV files, clearance, determinism of the built mesh, and a clean rebuild that must
+# (ridge_skiff_check), piece connectivity, seal, colour rules, UV files, clearance, determinism of the built mesh, and a clean rebuild that must
 # export the same GLBs (GLB_SAME). Exits non-zero when any step fails.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -17,6 +17,7 @@ blender_run() { (cd "$repo" && nix-shell --run "blender -b --factory-startup --t
 step() { local label="$1"; shift; if "$@"; then echo "PASS $label"; else echo "FAIL $label"; status=1; fi; }
 
 step check numpy_run "$here/ridge_skiff_check.py" "$units"
+step connect numpy_run "$here/ridge_skiff_connect.py" "$units"
 step seal numpy_run "$here/ridge_skiff_seal.py" "$units"
 step colour numpy_run "$here/ridge_skiff_texels.py" "$units"
 step uv blender_run "$here/ridge_skiff_uv_check.py"

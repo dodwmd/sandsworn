@@ -3,10 +3,10 @@
 blender -b --factory-startup --python-exit-code 1 --python ridge_skiff_clearance.py [-- verbose]
 GAP: a face whose outward ray meets another face closer than the bake cage extrusion (0.035 tile), so the cage of one face
 samples the other. CONTACT: a face with another part's surface within 2 mm behind it, a hidden contact face that was not
-deleted. SWEEP: the sail turned +-12 degrees about the mast foot, and the barrel slid back 0.08 along its own axis, in the damaged
-pose of each state, must not meet any other part (the barrel telescopes into its own mount, the sail hangs on its mast).
-JOINTS lists the part pairs that are lashed or laced together by design: their surfaces overlap or meet in a seam, and no
-other pair may.
+deleted. SWEEP: the sail turned +-12 degrees about the mast foot, and the barrel slid back 0.08 along its own axis (the axis of the
+mount's damaged pose), must not meet any other part (the barrel telescopes into its own mount, the sail hangs on its mast).
+JOINTS lists the part pairs that are lashed or laced together by design: their surfaces overlap, and every listed pair must
+touch in at least one state (an unused entry is reported); no other pair may touch.
 Prints CLEARANCE_OK, or one line per finding, and exits non-zero.
 """
 
@@ -34,9 +34,10 @@ SAIL_STEP = 3
 RECOIL = 0.08
 JOINTS = {
     frozenset(pair) for pair in (
-        ("hull", "runner_L"), ("hull", "runner_R"), ("float_L", "runner_L"), ("float_R", "runner_R"), ("mast", "sail"),
-        ("mast", "hull"), ("mount", "hull"), ("barrel", "mount"), ("float_L", "hull"), ("float_R", "hull"), ("jib", "mast"), ("jib", "float_L"),
-        ("sail", "hull"), ("stay", "mast"), ("stay", "sail"), ("stay", "float_R"), ("stay", "runner_R"), ("stay", "jib"),
+        ("hull", "runner_L"), ("hull", "runner_R"),
+        ("float_L", "runner_L"), ("float_R", "runner_R"), ("mast", "sail"), ("mast", "hull"),
+        ("mount", "hull"), ("barrel", "mount"), ("sail", "hull"),
+        ("jib", "mast"), ("jib", "stay"), ("stay", "mast"), ("stay", "float_L"), ("stay", "runner_L"), ("jib", "float_L"), ("jib", "sail"), ("stay", "sail"),
     )
 }
 VERBOSE = "verbose" in sys.argv
@@ -44,7 +45,7 @@ VERBOSE = "verbose" in sys.argv
 
 def posed(parts, wear, extra=None):
     """Bmesh copies of the parts in their damaged pose; `extra` maps a part name to one more matrix applied first."""
-    transforms = geo.node_transforms(parts, wear)
+    transforms = geo.world_transforms(parts, wear)
     out = {}
     for part in parts:
         bm = part.bm.copy()
@@ -64,35 +65,47 @@ def hits(tree_a, tree_b):
     return len(tree_a.overlap(tree_b))
 
 
+def sweep_steps(name):
+    if name == "sail":
+        return list(range(-SAIL_TRIM_DEGREES, SAIL_TRIM_DEGREES + 1, SAIL_STEP))
+    return [k / 4 * RECOIL for k in range(5)]
+
+
+def sweep_matrix(part, step):
+    """One more matrix applied to the part at rest, before its posed transform: the sail turns about its pivot, the barrel
+    slides back along its own -Y, which the posed transform of its mount carries onto the tilted barrel axis."""
+    if part.name == "sail":
+        pivot = Vector(part.pivot)
+        return Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(step), 4, "Z") @ Matrix.Translation(-pivot)
+    return Matrix.Translation(V_BACK * step)
+
+
+V_BACK = Vector((0.0, -1.0, 0.0))
+
+
 def sweep_problems(parts, wear):
     problems = []
-    names = {p.name for p in parts}
     by_name = {p.name: p for p in parts}
-    for name, angles in (("sail", range(-SAIL_TRIM_DEGREES, SAIL_TRIM_DEGREES + 1, SAIL_STEP)), ("barrel", None)):
-        if name not in names:
-            continue
-        steps = angles if angles is not None else [k / 4 * RECOIL for k in range(5)]
-        for step in steps:
-            extra = {name: sweep_matrix(by_name[name], step)}
-            bms = posed(parts, wear, extra)
+    for name in ("sail", "barrel"):
+        for step in sweep_steps(name):
+            bms = posed(parts, wear, {name: sweep_matrix(by_name[name], step)})
             tree = trees(bms)
-            for other, other_tree in tree.items():
-                if other != name and frozenset((name, other)) not in JOINTS and hits(tree[name], other_tree):
-                    problems.append(f"SWEEP wear={wear} {name} at {step:+.3f} meets {other}")
+            problems += [f"SWEEP wear={wear} {name} at {step:+.3f} meets {other}" for other, other_tree in tree.items()
+                         if other != name and frozenset((name, other)) not in JOINTS and hits(tree[name], other_tree)]
             for bm in bms.values():
                 bm.free()
     return problems
 
 
-def sweep_matrix(part, step):
-    pivot = Vector(part.pivot)
-    if part.name == "sail":
-        rotation = Matrix.Rotation(math.radians(step), 4, "Z")
-        return Matrix.Translation(pivot) @ rotation @ Matrix.Translation(-pivot)
-    return Matrix.Translation(V_BACK * step)
-
-
-V_BACK = Vector((0.0, -1.0, 0.0))
+def touching_joints(parts, wear):
+    """The declared joint pairs whose surfaces really meet in this state."""
+    bms = posed(parts, wear)
+    tree = trees(bms)
+    names = sorted(tree)
+    met = {frozenset((a, b)) for i, a in enumerate(names) for b in names[i + 1 :] if hits(tree[a], tree[b])}
+    for bm in bms.values():
+        bm.free()
+    return met & JOINTS
 
 
 def combined(parts, bms):
@@ -141,14 +154,18 @@ def cage_findings(parts, wear):
 
 
 def main():
-    total = 0
+    total, met = 0, set()
     for wear in states.ORDER:
         parts, _ = geo.build(False, wear)
+        met |= touching_joints(parts, wear)
         lines = [f"{kind} wear={w} {own} -> {other} nearest {d:.4f} faces {count}" + (f" at {[round(c, 3) for c in centre]}" if VERBOSE else "")
                  for (kind, w, own, other), (d, count, centre) in sorted(cage_findings(parts, wear).items())]
         lines += sweep_problems(parts, wear)
         total += len(lines)
         print("\n".join(lines))
+    unused = sorted(tuple(sorted(pair)) for pair in JOINTS - met)
+    total += len(unused)
+    print("\n".join(f"JOINT never touches: {pair}" for pair in unused))
     print("CLEARANCE_OK" if not total else f"CLEARANCE_FAILED {total}")
     sys.exit(1 if total else 0)
 

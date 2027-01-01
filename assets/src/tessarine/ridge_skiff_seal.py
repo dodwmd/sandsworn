@@ -6,7 +6,7 @@ A ray that meets a back face before any front face has passed through a hole in 
 10, 15, 30 and 45 degrees over 16 azimuths, and the RTS perspective camera (pitch 30, vertical fov 0.8) at 14, 22 and 48 tiles
 with the model at the top, middle and bottom of the screen over 8 azimuths. Each state is tried at rest, with the sail turned
 +12 and -12 degrees about its pivot, and with the barrel slid back 0.08 along its axis. The pixel grid is 0.01, finer than the
-structure default because the skiff cloth is 0.04 thick. The scan is slab_works_seal's `view_defects`, used read-only: the views,
+structure default because the skiff cloth is 0.04 thick. The scan is structure_seal's `view_defects`, used read-only: the views,
 spacing, azimuths and distances are built here and passed in, no module setting of the Meridian check is changed.
 """
 
@@ -21,6 +21,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "meridian"))
 import ridge_skiff_glb as glb
 import slab_works_seal as seal
+import structure_seal as raster
 
 SPACING = 0.01
 PARALLEL_AZIMUTHS, PERSPECTIVE_AZIMUTHS = 16, 8
@@ -38,11 +39,11 @@ def directions(elevation_degrees, count):
 
 
 def parallel_view(direction):
-    return seal.parallel_view(direction)._replace(spacing=SPACING)
+    return raster.parallel_view(direction)._replace(spacing=SPACING)
 
 
 def perspective_view(direction, distance):
-    side, up = seal.screen_basis(direction)
+    side, up = raster.screen_basis(direction)
     origin = -distance * direction
 
     def project(points):
@@ -50,7 +51,7 @@ def perspective_view(direction, distance):
         z = relative @ direction
         return np.c_[(relative @ side) / z, (relative @ up) / z, -1.0 / z]
 
-    return seal.View(
+    return raster.View(
         project=project,
         depth=lambda stored: -1.0 / stored,
         unproject=lambda s, t, depth: origin + depth * (direction + s * side + t * up),
@@ -91,7 +92,7 @@ def posed_triangles(model):
 def problems(triangles, label):
     found = []
     for index, (view_label, view) in enumerate(views()):
-        count, spots = seal.view_defects(triangles, view)
+        count, spots = raster.view_defects(triangles, view)
         if count:
             found.append(f"{label}: {count} pixels see the inside of the model, {view_label}, view {index}, e.g. at {[s.tolist() for s in spots]}")
     return found

@@ -19,13 +19,13 @@ VARIANT = {
     100: {},
     60: {"jib": "holed", "stay": "slack"},
     25: {},
-    0: {"sail": "stub", "float_L": "stub", "float_R": "stub"},
+    0: {"sail": "stub", "float_L": "stub", "float_R": "stub", "mount": "frame", "runner_L": "bare", "runner_R": "bare"},
 }
 NODE = {
-    "jib": {60: (-7.0, 0.0, 0.0, NO_SHIFT)},
+    "jib": {60: (-2.5, 0.0, 0.0, NO_SHIFT)},
     "sail": {25: (0.0, 0.0, 4.0, NO_SHIFT), 0: (0.0, 0.0, 9.0, NO_SHIFT)},
-    "runner_R": {25: (0.0, 0.0, 0.0, (0.05, 0.0, 0.0)), 0: (0.0, 0.0, 0.0, (0.05, 0.0, 0.0))},
-    "runner_L": {0: (4.0, 0.0, 0.0, (0.0, 0.0, 0.005))},
+    "runner_R": {25: (0.0, 0.0, 0.0, (0.0, 0.05, 0.0)), 0: (0.0, 0.0, 0.0, (0.0, 0.05, 0.0))},
+    "runner_L": {0: (4.0, 0.0, 0.0, NO_SHIFT)},
     "mount": {25: (-6.0, 0.0, 0.0, NO_SHIFT), 0: (-7.0, 0.0, 0.0, (0.0, 0.0, -0.04))},
 }
 TEAM_PARTS = ("sail", "float_L", "float_R")

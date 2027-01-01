@@ -32,6 +32,7 @@ MAX_ISLANDS = 2
 MIN_ISLAND_EXTENT = 0.25
 STUB_FRACTION = 0.6
 MIN_MEMBER = 0.15
+MIN_SLAB = 0.04
 RUNNER_OFFSET, OFFSET_SLACK = 0.05, 0.005
 SLACK_SAG = 0.015
 PIVOT_SLACK = 0.02
@@ -282,25 +283,26 @@ def check_stubs(models):
 
 
 def stay_section(points):
-    """Across-flats and across-corners widths of a long thin part, square to its long axis."""
+    """The two widths of a long thin part (the ribbon's thickness and its face-on width), square to its long axis."""
     centred = points - points.mean(axis=0)
     axes = np.linalg.svd(centred, full_matrices=False)[2]
     return [float(np.ptp(centred @ axes[k])) for k in (1, 2)]
 
 
 def check_wear_row(models):
-    """Chapter 11 skiff row: one bundled stay (slack at 60, gone at 25) and one runner offset 0.05 at wear 25."""
+    """Chapter 11 skiff row: one stay ribbon (slack at 60, gone at 25) and one runner offset 0.05 at wear 25."""
     by_wear = dict(models)
     found = []
     if any("stay" not in by_wear[w].parts() for w in (100, 60)) or any("stay" in by_wear[w].parts() for w in (25, 0)):
         return ["stay must stand at wear 100 and 60 and be gone at wear 25 and 0"]
-    width = min(stay_section(by_wear[100].world_vertices(by_wear[100].parts()["stay"])))
-    if width < MIN_MEMBER - EDGE:
-        found.append(f"stay is {width:.3f} across, under the {MIN_MEMBER} class minimum")
+    thick, wide = sorted(stay_section(by_wear[100].world_vertices(by_wear[100].parts()["stay"])))
+    if wide < MIN_MEMBER - EDGE or thick < MIN_SLAB - EDGE:
+        found.append(f"stay ribbon is {wide:.3f} wide and {thick:.3f} thick, under the {MIN_MEMBER} face-on minimum or the {MIN_SLAB} slab")
     heights = [by_wear[w].world_vertices(by_wear[w].parts()["stay"])[:, 2].mean() for w in (100, 60)]
     if heights[0] - heights[1] < SLACK_SAG:
         found.append(f"stay hangs {heights[0] - heights[1]:.3f} lower on average at wear 60, not slack (under {SLACK_SAG})")
-    shifts = [by_wear[w].pivot(by_wear[w].parts()["runner_R"])[0] - by_wear[100].pivot(by_wear[100].parts()["runner_R"])[0] for w in (60, 25)]
+    rest = by_wear[100].pivot(by_wear[100].parts()["runner_R"])
+    shifts = [float(np.linalg.norm(by_wear[w].pivot(by_wear[w].parts()["runner_R"]) - rest)) for w in (60, 25)]
     if abs(shifts[0]) > OFFSET_SLACK or abs(shifts[1] - RUNNER_OFFSET) > OFFSET_SLACK:
         found.append(f"runner_R offset {shifts[0]:.3f} at wear 60 and {shifts[1]:.3f} at wear 25, wanted 0 and {RUNNER_OFFSET}")
     return found
