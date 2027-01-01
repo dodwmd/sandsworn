@@ -147,7 +147,7 @@ def ground():
     mesh.materials.append(mat)
 
 
-def preview_material(maps_prefix, tint=True):
+def preview_material(maps_prefix, tint=True, maps=MAPS):
     mat = bpy.data.materials.new(f"slab_works_preview_{maps_prefix}_{int(tint)}")
     mat.use_nodes = True
     t = mat.node_tree
@@ -158,7 +158,7 @@ def preview_material(maps_prefix, tint=True):
 
     def tex(name, colour):
         node = n("ShaderNodeTexImage")
-        img = bpy.data.images.load(os.path.join(MAPS, f"{maps_prefix}_{name}.png"), check_existing=True)
+        img = bpy.data.images.load(os.path.join(maps, f"{maps_prefix}_{name}.png"), check_existing=True)
         img.colorspace_settings.name = "sRGB" if colour else "Non-Color"
         node.image = img
         node.interpolation = "Linear"
