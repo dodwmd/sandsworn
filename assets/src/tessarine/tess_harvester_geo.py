@@ -5,8 +5,9 @@
 and anchors stay on its joint. Cloth is closed slabs (tess_kit), holes are that state's geometry. Face layers: region,
 team, part (see harvester_geo).
 
-Layout, +Y forward: six balloon wheels under two side rails, a cab hoop with a bowed shade over an open seat, a hopper
-hoop carrying a hood (lid and rear panel in one sheet) over a canvas sling, and a funnel-rake header on a cross beam.
+Layout, +Y forward: six canvas balloon wheels hung from two side rails on spring arms under a raised belly, a cab hoop with a
+bowed shade over an open seat, a hopper hoop carrying a hood (lid and rear panel in one sheet) behind a canvas sling, and a
+funnel-rake header on a cross beam. The engine cover and the mud ribbons are canvas too; the tread band and the frame are iron.
 """
 
 import math
@@ -24,17 +25,21 @@ __all__ = ["ANCHOR_HOSTS", "build", "node_transforms", "parents", "tri_count"]
 ANCHOR_HOSTS, parents = states.ANCHOR_HOSTS, states.parents
 TUBE_R = 0.075
 RAIL_X = 0.30
-RAIL_Z = 0.30
+RAIL_Z = 0.42
+POST_TOP = 0.85
 WHEEL_HALF = 0.07
-HOOD = ((-0.50, 0.785), (-0.56, 0.87), (-0.635, 0.81), (-0.69, 0.71), (-0.73, 0.63), (-0.76, 0.565))
-HOOD_HALF_WIDTH, HOOD_DROOP = 0.39, 0.065
-SHADE_Y, SHADE_HALF_WIDTH, SHADE_PEAK = (0.03, 0.47), 0.225, 0.885
-SLING_Y = (-0.64, -0.22)
-SLING_HALF_WIDTH, SLING_DEPTH, SLING_RIM_Z, SLING_SAG = 0.24, 0.22, 0.50, 0.04
-FUNNEL_Y = (0.50, 0.68)
+ARM_R = 0.045
+HOPPER_Y, CAB_Y = -0.56, 0.22
+HOOD = ((-0.56, 0.80), (-0.60, 0.83), (-0.66, 0.80), (-0.71, 0.72), (-0.745, 0.64), (-0.765, 0.58))
+HOOD_HALF_WIDTH, HOOD_DROOP = 0.385, 0.065
+SHADE_Y, SHADE_HALF_WIDTH, SHADE_PEAK = (0.0, 0.46), 0.28, 0.885
+SLING_Y = (-0.60, -0.22)
+SLING_HALF_WIDTH, SLING_DEPTH, SLING_RIM_Z, SLING_SAG = 0.22, 0.18, 0.56, 0.04
+FUNNEL_Y = (0.58, 0.72)
 TINE_X = (-0.40, -0.14, 0.14, 0.40)
 RIBBONS = {"L1": -0.10, "L2": -0.265, "R1": 0.10, "R2": 0.265}
-LOAD_TOPS = {50: 0.56, 100: 0.62}
+LOAD_CENTRE, LOAD_BASE_Z, LOAD_RADII = (0.0, -0.38), 0.44, (0.19, 0.155)
+LOAD_TOPS = {50: 0.62, 100: 0.78}
 
 
 def segs(hp):
@@ -46,13 +51,12 @@ def frame(hp):
     n = segs(hp)
     for x in (-RAIL_X, RAIL_X):
         P.polytube([V(x, -0.76, RAIL_Z), V(x, 0.42, RAIL_Z), V(x, 0.50, 0.55)], TUBE_R, pal.SPAR, n)
-        P.tube(V(x, 0.22, RAIL_Z), V(x, 0.22, 0.85), TUBE_R, pal.SPAR, n, caps=(False, True))
+        P.tube(V(x, CAB_Y, RAIL_Z), V(x, CAB_Y, POST_TOP), TUBE_R, pal.SPAR, n, caps=(False, True))
     P.tube(V(-RAIL_X, -0.68, RAIL_Z), V(RAIL_X, -0.68, RAIL_Z), TUBE_R, pal.SPAR, n, caps=(False, False))
-    P.tube(V(-RAIL_X - TUBE_R, 0.22, 0.775), V(RAIL_X + TUBE_R, 0.22, 0.775), TUBE_R, pal.SPAR, n)
     for x in (-RAIL_X, RAIL_X):
-        for y in (-0.5, -0.1, 0.22, 0.42):
+        for y in (-0.5, -0.1, CAB_Y, 0.42):
             P.lashing(V(x, y, RAIL_Z), (0, 1, 0), TUBE_R)
-        P.lashing(V(x, 0.22, 0.55), (0, 0, 1), TUBE_R)
+        P.lashing(V(x, CAB_Y, 0.59), (0, 0, 1), TUBE_R)
     P.markers["anchor_dust_L"] = V(-states.WHEEL_X, -0.77, 0.03)
     P.markers["anchor_dust_R"] = V(states.WHEEL_X, -0.77, 0.03)
     return P
@@ -62,27 +66,41 @@ def hopper(hp):
     P = TPart("hopper", hp, states.HINGES["hopper"][0])
     n = segs(hp)
     for x in (-RAIL_X, RAIL_X):
-        P.tube(V(x, -0.56, RAIL_Z), V(x, -0.56, 0.84), TUBE_R, pal.SPAR, n, caps=(False, True))
-    P.tube(V(-RAIL_X - TUBE_R, -0.56, 0.765), V(RAIL_X + TUBE_R, -0.56, 0.765), TUBE_R, pal.SPAR, n)
-    P.tube(V(0, -0.68, RAIL_Z), V(0, -0.68, 0.54), TUBE_R, pal.SPAR, n, caps=(False, True))
-    for x in (-RAIL_X, RAIL_X):
-        P.lashing(V(x, -0.56, 0.55), (0, 0, 1), TUBE_R)
-    P.lashing(V(0, -0.68, 0.52), (0, 0, 1), TUBE_R)
+        P.tube(V(x, HOPPER_Y, RAIL_Z), V(x, HOPPER_Y, POST_TOP), TUBE_R, pal.SPAR, n, caps=(False, True))
+        P.lashing(V(x, HOPPER_Y, 0.59), (0, 0, 1), TUBE_R)
     P.markers["smoke_hopper"] = V(0.0, -0.34, 0.92)
     return P
 
 
-def wheel(hp, tag):
+def skin(wear):
+    """Canvas, or the scorched remnant of it at the wreck (chapter 11 section 5: no untagged cloth survives)."""
+    return pal.SCORCH if wear == 0 else pal.CANVAS
+
+
+def wheel_region(wear):
+    """The balloon is skin; only the narrow tread band of the high poly (both ends on the crest) is spar iron."""
+    return lambda a, b: pal.SPAR if a[1] == b[1] == states.WHEEL_R else skin(wear)
+
+
+def wheel_arm(P, side, y):
+    """Spring arm from the rail axis down to the hub, inside the inner tyre face."""
+    rail = V(side * RAIL_X, y, RAIL_Z)
+    hub = V(side * (states.WHEEL_X - WHEEL_HALF + 0.02), y, states.WHEEL_R)
+    P.tube(rail, hub, ARM_R, pal.SPAR, 8 if P.hp else 4, caps=(False, False))
+
+
+def wheel(hp, tag, wear):
     side, y = states.WHEEL_AXLES[tag]
     centre = V(side * states.WHEEL_X, y, states.WHEEL_R)
     P = TPart(f"wheel_{tag}", hp, centre)
     h, R = WHEEL_HALF, states.WHEEL_R
     if hp:
-        half = [(h, R - 0.04), (h - 0.012, R - 0.022), (h - 0.028, R - 0.008), (h - 0.05, R)]
+        half = [(h, R - 0.04), (h - 0.014, R - 0.022), (h - 0.034, R - 0.008), (h - 0.06, R)]
         profile = [(side * x, r) for x, r in half + [(-x, r) for x, r in reversed(half)]]
     else:
         profile = [(side * h, R - 0.04), (0.0, R), (-side * h, R - 0.04)]
-    P.revolve_x(profile, centre, 32 if hp else 10, lambda a, b: pal.SPAR)
+    P.revolve_x(profile, centre, 32 if hp else 12, wheel_region(wear))
+    wheel_arm(P, side, y)
     if hp:
         boss = centre + V(side * h, 0, 0)
         P.tube(boss, boss + V(side * 0.016, 0, 0), 0.07, pal.STEEL, 16)
@@ -117,15 +135,24 @@ def trough(y_range, half_width, depth, rim_z, sag):
 def sling(hp, wear):
     P = TPart("sling", hp, states.SLING_PIVOT)
     surface, outward = trough(SLING_Y, lambda v: SLING_HALF_WIDTH, lambda v: SLING_DEPTH, lambda v: SLING_RIM_Z, SLING_SAG)
-    P.cloth(Cloth(surface, (5, 2), pal.CANVAS, outward, inner_visible=True, keep=states.cell_kept(wear, "sling"), span=(1.3, 0.42)))
+    P.cloth(Cloth(surface, (5, 2), pal.CANVAS, outward, inner_visible=True, keep=states.cell_kept(wear, "sling"), span=(1.1, 0.38)))
     return P
+
+
+def stub_tie(P, sides, x0, x1, y0, y1, z0, z1):
+    """Wreck only: a cord tie from a scorched stub to the post beside it, so the stub hangs from a tube (x0..x1 on the +X side)."""
+    for side in sides:
+        near, far = sorted((side * x0, side * x1))
+        P.box(box_pts(near, far, y0, y1, z0, z1), pal.CORD, drop=())
 
 
 def flap(hp, side, wear):
     name = "flap_R" if side > 0 else "flap_L"
-    P = TPart(name, hp, (side * 0.23, -0.31, 0.62))
-    surface, outward = bowed_patch(V(side * 0.30, -0.45, 0.54), V(side * 0.30, -0.18, 0.54), V(side * 0.16, -0.45, 0.70), V(side * 0.16, -0.18, 0.70), -0.035, V(side * 0.7, 0, 0.7))
-    P.cloth(Cloth(surface, (3, 2), pal.CANVAS, outward, team=True, keep=states.cell_kept(wear, name), span=(0.27, 0.21)))
+    P = TPart(name, hp, (side * 0.232, -0.30, 0.59))
+    surface, outward = bowed_patch(V(side * 0.232, -0.45, 0.59), V(side * 0.232, -0.15, 0.59), V(side * 0.47, -0.45, 0.56), V(side * 0.47, -0.15, 0.56), -0.02, V(side * 0.3, 0, 0.95))
+    P.cloth(Cloth(surface, (3, 2), pal.CANVAS, outward, team=True, keep=states.cell_kept(wear, name), span=(0.30, 0.22)))
+    if wear == 0:
+        stub_tie(P, (side,), 0.23, 0.27, -0.55, -0.43, 0.54, 0.60)
     return P
 
 
@@ -136,7 +163,9 @@ def lid(hp, wear):
         y, z = surface_point(HOOD, v)
         return V(-HOOD_HALF_WIDTH + 2 * HOOD_HALF_WIDTH * u, y, z - HOOD_DROOP * (2 * u - 1) ** 2)
 
-    P.cloth(Cloth(surface, (3, 5), pal.CANVAS, lambda u, v: V(0, -0.3, 1), team=True, keep=states.cell_kept(wear, "lid"), span=(0.78, 0.42), team_cells=lambda i, j: i == 1 and 1 <= j <= 3))
+    P.cloth(Cloth(surface, (3, 3), pal.CANVAS, lambda u, v: V(0, -0.3, 1), team=True, keep=states.cell_kept(wear, "lid"), span=(0.78, 0.36), team_cells=lambda i, j: i == 1 and j < 2))
+    if wear == 0:
+        stub_tie(P, (-1, 1), 0.12, 0.27, -0.60, -0.54, 0.74, 0.79)
     return P
 
 
@@ -146,43 +175,45 @@ def shade(hp, wear):
     def surface(u, v):
         return V(-SHADE_HALF_WIDTH + 2 * SHADE_HALF_WIDTH * u, lerp(SHADE_Y[0], SHADE_Y[1], v), SHADE_PEAK - 0.075 * (2 * v - 1) ** 2 - 0.03 * (2 * u - 1) ** 2)
 
-    P.cloth(Cloth(surface, (4, 3), pal.CANVAS, lambda u, v: V(0, 0, 1), team=True, keep=states.cell_kept(wear, "shade"), span=(0.45, 0.44), team_cells=lambda i, j: i in (1, 2) and j >= 1))
+    P.cloth(Cloth(surface, (4, 3), pal.CANVAS, lambda u, v: V(0, 0, 1), team=True, keep=states.cell_kept(wear, "shade"), span=(0.56, 0.46), team_cells=lambda i, j: i in (1, 2) and j < 2))
+    if wear == 0:
+        stub_tie(P, (-1, 1), 0.12, 0.27, 0.19, 0.25, 0.80, 0.85)
     return P
 
 
 def cab(hp, wear):
     P = TPart("cab", hp)
-    surface, outward = bowed_patch(V(-0.30, -0.18, 0.375), V(0.30, -0.18, 0.375), V(-0.30, 0.46, 0.375), V(0.30, 0.46, 0.375), -0.03, V(0, 0, 1))
-    P.cloth(Cloth(surface, (2, 3), pal.SAGE, outward, keep=states.cell_kept(wear, "floor"), span=(0.6, 0.64)))
-    P.box(box_pts(-0.24, -0.02, 0.08, 0.30, 0.345, 0.44), pal.CORD)
-    P.box(box_pts(-0.24, -0.02, 0.05, 0.09, 0.44, 0.66), pal.CORD)
+    surface, outward = bowed_patch(V(-0.30, -0.18, 0.435), V(0.30, -0.18, 0.435), V(-0.30, 0.46, 0.435), V(0.30, 0.46, 0.435), -0.03, V(0, 0, 1))
+    P.cloth(Cloth(surface, (2, 2), pal.CANVAS, outward, keep=states.cell_kept(wear, "floor"), span=(0.6, 0.64)))
+    P.box(box_pts(-0.24, -0.02, 0.105, 0.30, 0.39, 0.50), pal.CANVAS)
+    P.box(box_pts(-0.24, -0.02, 0.105, 0.145, 0.50, 0.64), pal.CANVAS)
     return P
 
 
-def engine(hp):
+def engine(hp, wear):
     P = TPart("engine", hp)
-    P.box(box_pts(0.08, 0.24, -0.15, 0.02, 0.36, 0.56), pal.STEEL)
-    P.tube(V(0.16, -0.075, 0.56), V(0.16, -0.075, 0.86), TUBE_R, pal.SPAR, segs(hp), caps=(False, True))
-    P.lashing(V(0.16, -0.075, 0.70), (0, 0, 1), TUBE_R)
-    P.markers["anchor_exhaust"] = V(0.16, -0.075, 0.87)
-    P.markers["smoke_engine"] = V(0.04, -0.075, 0.62)
+    P.box(box_pts(0.075, 0.225, 0.30, 0.40, 0.40, 0.54), skin(wear))
+    P.tube(V(0.15, 0.33, 0.54), V(0.15, 0.33, 0.72), TUBE_R, pal.STEEL, segs(hp), caps=(False, True))
+    P.lashing(V(0.15, 0.33, 0.64), (0, 0, 1), TUBE_R)
+    P.markers["anchor_exhaust"] = V(0.15, 0.33, 0.73)
+    P.markers["smoke_engine"] = V(0.0, 0.33, 0.62)
     return P
 
 
 def ribbon(hp, tag):
     P = TPart(f"ribbon_{tag}", hp)
     x = RIBBONS[tag]
-    P.box(box_pts(x - 0.075, x + 0.075, -0.755, -0.715, 0.20, 0.545), pal.CORD, drop=("B",))
+    P.box(box_pts(x - 0.075, x + 0.075, -0.755, -0.715, 0.20, 0.585), pal.CANVAS, drop=())
     return P
 
 
 def header(hp, wear):
     P = TPart("header", hp, states.HINGES["header"][0])
-    P.tube(V(-0.44, 0.50, 0.55), V(0.44, 0.50, 0.55), TUBE_R, pal.SPAR, segs(hp))
+    P.tube(V(-0.44, 0.50, 0.55), V(0.44, 0.50, 0.55), TUBE_R, skin(wear), segs(hp))
     for x in (-0.30, 0.30):
         P.lashing(V(x, 0.50, 0.55), (1, 0, 0), TUBE_R)
     surface, outward = trough(FUNNEL_Y, lambda v: 0.40 + 0.12 * v, lambda v: 0.16 + 0.14 * v, lambda v: 0.58 - 0.04 * v, 0.0)
-    P.cloth(Cloth(surface, (5, 2), pal.CANVAS, outward, inner_visible=True, keep=states.cell_kept(wear, "funnel"), span=(1.1, 0.2)))
+    P.cloth(Cloth(surface, (5, 2), skin(wear), outward, inner_visible=True, keep=states.cell_kept(wear, "funnel"), span=(1.0, 0.14)))
     P.markers["anchor_intake"] = V(0.0, 0.80, 0.34)
     return P
 
@@ -197,17 +228,16 @@ def tines(hp):
 
 
 def load_stage(hp, stage):
-    P = TPart(f"load_{stage}", hp, (0.0, -0.40, 0.40))
-    radii = (0.20, 0.15) if stage == 50 else (0.21, 0.17)
-    faces = mound(P, 0.0, -0.40, radii[0], radii[1], 0.40, LOAD_TOPS[stage], 24 if hp else 8, 6 if hp else 3, stage)
+    P = TPart(f"load_{stage}", hp, (LOAD_CENTRE[0], LOAD_CENTRE[1], LOAD_BASE_Z))
+    faces = mound(P, *LOAD_CENTRE, *LOAD_RADII, LOAD_BASE_Z, LOAD_TOPS[stage], 24 if hp else 8, 6 if hp else 3, stage)
     bmesh.ops.delete(P.bm, geom=[faces[-1]], context="FACES_ONLY")
     return P
 
 
 def rest_parts(hp, wear):
     parts = [frame(hp), hopper(hp), header(hp, wear), tines(hp)]
-    parts += [wheel(hp, tag) for tag in states.WHEEL_AXLES]
-    parts += [sling(hp, wear), flap(hp, -1, wear), flap(hp, 1, wear), lid(hp, wear), shade(hp, wear), cab(hp, wear), engine(hp)]
+    parts += [wheel(hp, tag, wear) for tag in states.WHEEL_AXLES]
+    parts += [sling(hp, wear), flap(hp, -1, wear), flap(hp, 1, wear), lid(hp, wear), shade(hp, wear), cab(hp, wear), engine(hp, wear)]
     parts += [ribbon(hp, tag) for tag in RIBBONS]
     parts += [load_stage(hp, 50), load_stage(hp, 100)]
     return [part for part in parts if not states.is_gone(wear, part.name)]

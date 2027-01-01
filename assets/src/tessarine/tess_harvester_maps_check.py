@@ -22,6 +22,9 @@ from tess_atlas import VISIBLE_SCALE
 MAP_SIZE = 512
 TEAM_GREY = (0.45, 0.75)
 TEAM_GREY_MEAN = 0.08
+TAPE_LUMINANCE = 0.6
+WRECK_TEAM_SLACK = 0.01
+TEAM_CHANNEL_SPREAD = 0.03
 CLOTH_NODES = ("harvester_sling", "harvester_lid", "harvester_cab_shade", "harvester_flap_L", "harvester_flap_R")
 
 
@@ -106,12 +109,25 @@ def node_texels(glb, nodes, team):
     return uv_mask(np.concatenate(parts)) & ~patch_mask() if parts else np.zeros((MAP_SIZE, MAP_SIZE), bool)
 
 
-def canvas_distances(glb):
-    """CIEDE2000 of the mean canvas albedo (linear average, as the GPU mip chain sees it) to each sand swatch."""
+def canvas_texels(glb):
+    """sRGB texels of the visible untagged cloth, without the salt seam tape (its own palette colour, luminance 0.75)."""
     mask = node_texels(glb, CLOTH_NODES, team=False)
-    mean = linear_to_srgb(srgb_to_linear(Maps(glb).base_colour()[mask]).mean(axis=0))
+    texels = Maps(glb).base_colour()[mask]
+    return texels[luminance(srgb_to_linear(texels)) < TAPE_LUMINANCE]
+
+
+def canvas_mean(glb):
+    """Mean canvas colour, averaged in linear light as the GPU mip chain sees it."""
+    return linear_to_srgb(srgb_to_linear(canvas_texels(glb)).mean(axis=0))
+
+
+def canvas_distances(glb):
+    """CIEDE2000 of the mean canvas albedo to each sand swatch, and to the palette canvas; the mean itself."""
+    mean = canvas_mean(glb)
     lab = color.to_lab(mean)
-    return {sand: float(color.delta_e_2000(lab, color.to_lab(pal.hex_rgb(sand)))) for sand in pal.SAND}, mean
+    sand = {hex_: float(color.delta_e_2000(lab, color.to_lab(pal.hex_rgb(hex_)))) for hex_ in pal.SAND}
+    base = float(color.delta_e_2000(lab, color.to_lab(pal.hex_rgb(pal.HEX[pal.CANVAS]))))
+    return sand, base, mean
 
 
 def eroded(mask, texels=2):
@@ -128,6 +144,24 @@ def team_grey(glb):
     texels = srgb_to_linear(Maps(glb).base_colour()[eroded(node_texels(glb, every, team=True))])
     lum = luminance(texels)
     return float(lum.mean()), float(np.percentile(lum, 1)), float(np.percentile(lum, 99)), float((texels.max(axis=1) - texels.min(axis=1)).max())
+
+
+def team_grey_problems(glb, wear):
+    """Messages when the TEAM albedo leaves its band: neutral grey 0.60 +- 0.08 (range 0.45-0.75), dark scorched grey at the wreck."""
+    mean, low, high, spread = team_grey(glb)
+    problems = []
+    if wear == 0:
+        floor, ceiling = pal.WRECK_TEAM_GREY
+        if not floor <= mean <= ceiling + WRECK_TEAM_SLACK:
+            problems.append(f"wreck TEAM luminance mean {mean:.3f} outside {floor}-{ceiling + WRECK_TEAM_SLACK}")
+    else:
+        if abs(mean - pal.TEAM_GREY) > TEAM_GREY_MEAN:
+            problems.append(f"TEAM luminance mean {mean:.3f} not {pal.TEAM_GREY} +- {TEAM_GREY_MEAN}")
+        if low < TEAM_GREY[0] - 0.05 or high > TEAM_GREY[1] + 0.05:
+            problems.append(f"TEAM luminance p1 {low:.3f} p99 {high:.3f} outside {TEAM_GREY}")
+    if spread >= TEAM_CHANNEL_SPREAD:
+        problems.append(f"TEAM channel spread {spread:.3f}")
+    return problems
 
 
 def corner_wear(glb):

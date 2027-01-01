@@ -1,8 +1,9 @@
 """Cycles preview renders of the Tessarine harvester (CPU, denoised, warm low sun, sand ground, seat tint via TEAM mask).
 
-blender -b --factory-startup --python tess_harvester_render.py -- <outdir> [samples] [only=name,name]
+blender -b --factory-startup --threads 6 --python-exit-code 1 --python assets/src/tessarine/tess_harvester_render.py -- <outdir> [samples] [only=name,name]
 Outputs: hero_3q, contact_sheet, wear_sheet, pose_sheet, rts, rts_far in <outdir>. `rts` stands the Meridian harvester next to
-it at wear 100 for the faction contrast check; that needs harvester_maps baked locally (gitignored, see harvester_bake.py).
+it at wear 100 for the faction contrast check; that needs the Meridian maps, which are gitignored. Bake them first with
+blender -b --factory-startup --threads 6 --python-exit-code 1 --python assets/src/meridian/harvester_bake.py -- 100
 The scene, camera and tiling helpers are harvester_render's; the seat tint exists only in this preview material.
 """
 
@@ -33,9 +34,9 @@ def load_entry(folder, entry, wear):
     return namespace["build"](wear)
 
 
-def dress(objs, maps):
+def dress(objs, maps, tag):
     scene_kit.MAPS = maps
-    material = scene_kit.preview_material(f"wear{100}")
+    material = scene_kit.preview_material(tag)
     for obj in objs:
         obj.data.materials.clear()
         obj.data.materials.append(material)
@@ -43,18 +44,14 @@ def dress(objs, maps):
 
 def load_model(wear):
     objs = load_entry(HERE, "tess_harvester.py", wear)
-    scene_kit.MAPS = TESS_MAPS
-    material = scene_kit.preview_material(f"wear{wear}")
-    for obj in objs:
-        obj.data.materials.clear()
-        obj.data.materials.append(material)
+    dress(objs, TESS_MAPS, f"wear{wear}")
     return objs
 
 
 def add_rival():
     """The Meridian harvester at wear 100 beside the origin, its objects renamed so the Tessarine build does not purge them."""
     objs = load_entry(MERIDIAN, "harvester.py", 100)
-    dress(objs, MERIDIAN_MAPS)
+    dress(objs, MERIDIAN_MAPS, "wear100")
     scene_kit.set_load(objs, 100)
     for obj in bpy.data.objects:
         if obj.name.startswith("harvester_") or obj.name.startswith(("smoke_", "anchor_")):

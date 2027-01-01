@@ -2,8 +2,10 @@
 
 Reads the per-face `region` attribute (tess_palette) and layers: canvas weave and tonal patches, rust on iron, scorch fans,
 drifted sand, salt bloom at the seams. `bake_rough` and `bake_metal` Value nodes pick what the emission outputs (structure_bake).
-TEAM faces end as luminance-only grey, mean 0.6, range 0.45-0.75. The sand tint on cloth stays within CIEDE2000 3 of the canvas
-so the canvas keeps its 20 units from sand (chapter 11 section 3, checked by tess_harvester_check).
+TEAM faces end as luminance-only grey, mean 0.6, range 0.45-0.75; at the wreck they are scorched to the dark band of
+tess_palette.WRECK_TEAM_GREY. The canvas texture is mild and lifted by `CANVAS_BAKE_LIFT` so that, after the bake multiplies the
+base colour by its ambient occlusion (structure_bake.pack), the baked canvas mean stays within CIEDE2000 3 of the palette value
+(chapter 11 section 3; tess_harvester_check measures it on the exported GLB).
 """
 
 import bpy
@@ -13,14 +15,15 @@ from harvester_paint import Graph, lin
 
 DUST = "98A89C"
 WEAR_STRENGTH = {100: 0.30, 60: 0.55, 25: 0.78, 0: 0.95}
-TEAM_LUMINANCE = (0.45, 0.75)
+TEAM_LUMINANCE = {wear: (0.45, 0.75) for wear in (100, 60, 25)}
+TEAM_LUMINANCE[0] = pal.WRECK_TEAM_GREY
 TEAM_BASE_GREY = 0.64
 CLOTH = (pal.CANVAS, pal.SAGE, pal.HIDDEN)
 SCORCH_FANS = {
     100: [],
-    60: [((0.16, -0.08, 0.60), 0.24), ((0.0, 0.55, 0.40), 0.20)],
-    25: [((0.16, -0.08, 0.60), 0.32), ((0.0, 0.58, 0.40), 0.30), ((0.0, -0.40, 0.50), 0.26), ((-0.3, 0.2, 0.40), 0.20)],
-    0: [((0.16, -0.08, 0.60), 0.55), ((0.0, 0.55, 0.40), 0.50), ((0.0, -0.40, 0.50), 0.55), ((0.0, 0.2, 0.50), 0.55), ((0.0, -0.7, 0.7), 0.40)],
+    60: [((0.135, 0.33, 0.55), 0.24), ((0.0, 0.55, 0.40), 0.20)],
+    25: [((0.135, 0.33, 0.55), 0.32), ((0.0, 0.58, 0.40), 0.30), ((0.0, -0.40, 0.50), 0.26), ((-0.3, 0.2, 0.40), 0.20)],
+    0: [((0.135, 0.33, 0.55), 0.55), ((0.0, 0.55, 0.40), 0.50), ((0.0, -0.40, 0.50), 0.55), ((0.0, 0.2, 0.50), 0.55), ((0.0, -0.7, 0.7), 0.40)],
 }
 BURN = {100: 0.0, 60: 0.0, 25: 0.05, 0: 0.12}
 
@@ -46,6 +49,7 @@ class Layers:
         self.streak = g.noise(streak_vec, 40.0, 3.0)
         self.is_team = g.math("MAXIMUM", g.is_region(self.region, pal.TEAM), g.is_region(self.region, pal.HIDDEN_TEAM))
         self.is_cloth = self.any_region(CLOTH)
+        self.is_canvas = self.any_region((pal.CANVAS, pal.HIDDEN))
         self.is_iron = self.any_region((pal.SPAR, pal.STEEL))
         self.colour, self.rough, self.metal = self.base_layers()
 
@@ -82,8 +86,9 @@ class Layers:
 
     def tonal_patches(self):
         g = self.g
-        tint = g.math("MULTIPLY_ADD", self.mid, 0.30, 0.85)
-        self.colour = g.vmath("MULTIPLY", self.colour, tint).outputs[0]
+        tint = g.math("MULTIPLY_ADD", self.mid, 0.16, 0.92)
+        lift = g.math("MULTIPLY_ADD", self.is_canvas, pal.CANVAS_BAKE_LIFT - 1.0, 1.0)
+        self.colour = g.vmath("MULTIPLY", self.colour, g.math("MULTIPLY", tint, lift)).outputs[0]
 
     def weave(self):
         g = self.g
@@ -94,7 +99,7 @@ class Layers:
             node.inputs["Distortion"].default_value = 1.5
             g.l.new(self.pos, node.inputs["Vector"])
         cross = g.math("MULTIPLY", g.math("ADD", warp.outputs["Fac"], weft.outputs["Fac"]), 0.5)
-        shade = g.math("MULTIPLY_ADD", cross, 0.14, 0.93)
+        shade = g.math("MULTIPLY_ADD", cross, 0.08, 0.96)
         factor = g.math("MULTIPLY", self.is_cloth, 1.0)
         woven = g.vmath("MULTIPLY", self.colour, g.math("MULTIPLY_ADD", factor, g.math("SUBTRACT", shade, 1.0), 1.0)).outputs[0]
         self.colour = woven
@@ -130,7 +135,7 @@ class Layers:
         amount = g.math("MULTIPLY", amount, g.math("SUBTRACT", 1.0, g.math("MULTIPLY", self.is_team, 0.55)))
         if scorch != 0.0:
             amount = g.math("MULTIPLY", amount, g.math("SUBTRACT", 1.0, g.math("MULTIPLY", scorch, 0.75)))
-        cloth_dust = g.math("MULTIPLY", amount, g.math("MULTIPLY_ADD", self.is_cloth, -0.7, 1.0))
+        cloth_dust = g.math("MULTIPLY", amount, g.math("MULTIPLY_ADD", self.is_cloth, 1.0 - pal.IRON_DUST, pal.IRON_DUST))
         self.blend(cloth_dust, (*lin(DUST), 1.0), 0.93, 0.0)
 
     def team_grey(self):
@@ -139,7 +144,7 @@ class Layers:
             self.colour = g.vmath("MULTIPLY", self.colour, (1.0 - BURN[self.wear],) * 3).outputs[0]
         lum = g.node("ShaderNodeRGBToBW")
         g.l.new(self.colour, lum.inputs["Color"])
-        low, high = TEAM_LUMINANCE
+        low, high = TEAM_LUMINANCE[self.wear]
         grey = g.math("MAXIMUM", g.math("MINIMUM", lum.outputs["Val"], high), low)
         combine = g.node("ShaderNodeCombineColor")
         for name in ("Red", "Green", "Blue"):

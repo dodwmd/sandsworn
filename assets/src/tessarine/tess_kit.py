@@ -21,7 +21,7 @@ assert (pal.SPAR, pal.SCORCH, pal.TEAM, pal.STEEL, pal.ORE) == (IRON, SCORCH, TE
 HP_SUB = 6
 NORMAL_STEP = 1e-3
 CLOTH_THICKNESS = 0.045
-TAPE_WIDTH, TAPE_HEIGHT, SALT_HEM = 0.05, 0.004, 0.018
+TAPE_WIDTH, TAPE_HEIGHT, SALT_HEM = 0.05, 0.004, 0.03
 SEAM_PITCH, SEAM_WIDTH, SEAM_DEPTH = 0.25, 0.016, 0.003
 
 
@@ -108,13 +108,19 @@ class SlabBuilder:
                 self.cell(i, j, self.hem_region(i, j, outer_region), inner_region)
 
     def hem_region(self, i, j, region):
-        """High poly only: the outer skin along the free border is salt seam tape on canvas and sage cloth."""
+        """High poly only: the outer skin along the free border and along a canvas/TEAM seam is salt seam tape on canvas and sage cloth."""
         spec = self.spec
         if not self.part.hp or region == pal.TEAM or spec.region not in (pal.CANVAS, pal.SAGE):
             return region
         u, v = (i + 0.5) / self.nu, (j + 0.5) / self.nv
         edge = min(u * spec.span[0], (1 - u) * spec.span[0], v * spec.span[1], (1 - v) * spec.span[1])
-        return pal.SALT if edge < SALT_HEM else region
+        return pal.SALT if edge < SALT_HEM or self.beside_team(i, j) else region
+
+    def beside_team(self, i, j):
+        """True when a neighbouring cell of another low-poly cell is TEAM: this cell is the canvas side of the seam."""
+        own = (i // self.sub, j // self.sub)
+        neighbours = ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1))
+        return any((a // self.sub, b // self.sub) != own and self.kept(a, b) and self.is_team(a, b) for a, b in neighbours)
 
     def cell(self, i, j, outer_region, inner_region):
         ring = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]

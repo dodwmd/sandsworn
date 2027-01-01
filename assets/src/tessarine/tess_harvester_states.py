@@ -15,19 +15,19 @@ ALL = "all"
 
 # part: (pivot, hinge axis). The pivot is the real joint and moves with the part in every state.
 HINGES = {
-    "hopper": ((0.0, -0.68, 0.40), (1.0, 0.0, 0.0)),
-    "lid": ((0.0, -0.50, 0.785), (1.0, 0.0, 0.0)),
+    "hopper": ((0.30, -0.56, 0.44), (1.0, 0.0, 0.0)),
+    "lid": ((0.0, -0.56, 0.80), (1.0, 0.0, 0.0)),
     "cab_shade": ((0.0, 0.47, 0.81), (1.0, 0.0, 0.0)),
     "header": ((0.0, 0.50, 0.55), (1.0, 0.0, 0.0)),
 }
-SLING_PIVOT = (0.0, -0.49, 0.50)
+SLING_PIVOT = (0.0, -0.41, 0.56)
 # chapter 11 T6 soft beats a runtime drives about the node pivots; tess_harvester_check measures the tip travel on the mesh
 BEATS = {
     "header_shudder": {"part": "header", "range": (-10.0, 10.0)},
     "sling_rise": {"part": "sling", "per_step": 0.06, "steps": 2},
     "shade_swing": {"part": "cab_shade", "range": (-10.0, 0.0)},
 }
-WHEEL_X, WHEEL_R = 0.47, 0.19
+WHEEL_X, WHEEL_R = 0.47, 0.16
 WHEEL_AXLES = {"FL": (-1, 0.44), "FR": (1, 0.44), "ML": (-1, -0.06), "MR": (1, -0.06), "BL": (-1, -0.56), "BR": (1, -0.56)}
 PARENT = {
     "sling": "hopper", "flap_L": "sling", "flap_R": "sling", "lid": "hopper",
@@ -40,11 +40,11 @@ ANCHOR_HOSTS = {
     "smoke_engine": "engine", "smoke_hopper": "hopper",
 }
 # cloth name: (part, low-poly cells)
-CLOTHS = {"sling": ("sling", (5, 2)), "funnel": ("header", (5, 2)), "floor": ("cab", (2, 3)), "flap_L": ("flap_L", (3, 2)),
-          "flap_R": ("flap_R", (3, 2)), "lid": ("lid", (3, 5)), "shade": ("cab_shade", (4, 3))}
+CLOTHS = {"sling": ("sling", (5, 2)), "funnel": ("header", (5, 2)), "floor": ("cab", (2, 2)), "flap_L": ("flap_L", (3, 2)),
+          "flap_R": ("flap_R", (3, 2)), "lid": ("lid", (3, 3)), "shade": ("cab_shade", (4, 3))}
 # what stays of a TEAM cloth at the wreck: a scorched block at its own hinge or seam
-STUBS = {"funnel": {(i, 1) for i in range(5)}, "shade": {(i, j) for i in (1, 2) for j in (1, 2)}, "flap_L": {(i, 0) for i in range(3)},
-         "flap_R": {(i, 0) for i in range(3)}, "lid": {(i, j) for i in range(2) for j in (1, 2, 3)}}
+STUBS = {"funnel": {(i, 0) for i in range(5)}, "shade": {(i, j) for i in (1, 2) for j in (1, 2)}, "flap_L": {(i, 0) for i in range(3)},
+         "flap_R": {(i, 0) for i in range(3)}, "lid": {(1, 0), (1, 1)}}
 
 
 def cells_except(name, kept):
@@ -56,19 +56,18 @@ DELTAS = {
     100: {},
     60: {
         "gone": ("ribbon_R2",),
-        "holes": {"sling": ((2, 0), (4, 1))},
+        "holes": {"sling": ((1, 0), (3, 0))},
     },
     25: {
         "gone": ("ribbon_L2",),
         "hinge": {"hopper": 6, "lid": -5, "cab_shade": 5, "header": -10},
-        "shift": {"wheel_BR": (0.0, 0.0, 0.04)},
-        "holes": {"sling": ((1, 0), (2, 1), (3, 0)), "funnel": ((0, 0), (4, 0)), "floor": ((1, 2),)},
+        "shift": {"wheel_BR": (0.0, 0.04, 0.0)},
+        "holes": {"sling": ((2, 0),), "funnel": ((1, 1), (3, 1)), "floor": ((0, 0),)},
         "smoke": True,
     },
     0: {
         "gone": ("sling", "cab", "load_50", "load_100", "ribbon_L1", "ribbon_R1"),
         "hinge": {"hopper": 9, "lid": -9, "cab_shade": 10, "header": -14},
-        "shift": {"wheel_BR": (0.0, -0.02, 0.07)},
         "holes": {"funnel": cells_except("funnel", STUBS["funnel"]), "shade": cells_except("shade", STUBS["shade"]), "flap_L": cells_except("flap_L", STUBS["flap_L"]),
                   "flap_R": cells_except("flap_R", STUBS["flap_R"]), "lid": cells_except("lid", STUBS["lid"])},
     },
