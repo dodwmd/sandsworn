@@ -8,8 +8,8 @@ cover) are rebuilt per state. The mast, sail, stay and jib are one composition i
 Frame and skin: the runners are dark at both shoes and sleeved in canvas between them, like the mast.
 Height budget (tiles, the class box is 0.50 high): 0.00-0.15 air under the middle of each arched runner (T4), the runner
 tube 0.15 thick above it (centre 0.225 at the middle, 0.075 at the contacts), hull belly 0.16 and deck 0.28, floats 0.17-0.315,
-launcher top 0.42, mast head and sail head 0.50. The hull sits in the runners (its sides overlap their inner faces by 0.03) and the floats sit on
-the runners (0.04 overlap), so the frame carries every part and no part hangs on cloth.
+launcher top 0.42, mast head and sail head 0.50. The hull sits in the runners (its sides overlap their inner faces by 0.025) and the floats sit on
+the runners (0.045 overlap), so the frame carries every part and no part hangs on cloth.
 Every finished part is rebuilt in canonical element order.
 """
 
