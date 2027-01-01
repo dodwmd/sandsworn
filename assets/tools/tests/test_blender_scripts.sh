@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Usage: assets/tools/tests/test_blender_scripts.sh
 # Runs real headless Blender through nix-shell: each wrapper must exit nonzero, with the expected message in its log,
-# on a script exception; the export gate must skip the height floor only in the wreck state; check_determinism.sh
+# on a script exception; the export gate must skip the height floor only in the wreck state; the prop-1x1 class must pass
+# a boulder-sized block and fail one outside its envelope while structure-medium passes small chunks; check_determinism.sh
 # must pass a good run and fail a run whose outputs are missing, mismatched, empty or followed by a crash.
 # CHECK_DETERMINISM_SCRIPT=<file> tests another copy of check_determinism.sh (for example origin/main's).
 set -uo pipefail
@@ -36,6 +37,11 @@ in_nix_shell() {
 export_lying_figure() {
   SANDSWORN_WEAR="$1" in_nix_shell blender -b --factory-startup --threads 6 --python-exit-code 1 \
     --python "$tools/export_glb.py" -- "$here/lying_figure.py" infantry "$scratch/lying-$1.glb"
+}
+
+export_prop_block() {
+  SANDSWORN_PROP_SIZE="$1" in_nix_shell blender -b --factory-startup --threads 6 --python-exit-code 1 \
+    --python "$tools/export_glb.py" -- "$here/prop_block.py" "$2" "$scratch/prop.glb"
 }
 
 # Copies the tools into their own repo root and, when given, applies one text replacement to dump_corners.py there.
@@ -76,6 +82,14 @@ expect zero "EXPORTED" "export gate accepts a lying figure in the wreck state" e
 expect zero "EXPORTED" "export gate reads wear 00 as the wreck state, as the model scripts do" export_lying_figure 00
 expect zero "EXPORTED" "export gate reads wear ' 0' as the wreck state, as the model scripts do" export_lying_figure " 0"
 expect nonzero "invalid literal" "export gate fails on a wear value the model scripts cannot parse" export_lying_figure abc
+expect zero "EXPORTED" "export gate accepts a boulder-sized block as prop-1x1" export_prop_block 0.98,0.98,1.1 prop-1x1
+expect nonzero "height 0.90 outside class envelope 1.00-1.20" "prop-1x1 rejects a block lower than the 1.0 height floor" \
+  export_prop_block 0.98,0.98,0.9 prop-1x1
+expect nonzero "width 0.90 outside class envelope 0.95-1.00" "prop-1x1 rejects a footprint under 0.95" \
+  export_prop_block 0.9,0.98,1.1 prop-1x1
+expect nonzero "length 1.10 outside class envelope 0.95-1.00" "prop-1x1 rejects a footprint over 1.0" \
+  export_prop_block 0.98,1.1,1.1 prop-1x1
+expect zero "EXPORTED" "structure-medium has no envelope, so a destruction chunk set exports" export_prop_block 0.4,0.4,0.24 structure-medium
 expect zero "DETERMINISTIC wear=100 CORNERS wear=100 count=4" "check_determinism.sh passes a deterministic builder" \
   check_stub "$(determinism_sandbox good)"
 expect nonzero "NOT DETERMINISTIC wear=100" "check_determinism.sh fails a nondeterministic builder" \
