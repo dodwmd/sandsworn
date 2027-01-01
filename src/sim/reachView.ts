@@ -34,6 +34,10 @@ export class ReachView {
       });
   }
 
+  underStructure(x: number, y: number): boolean {
+    return this.isBlocked(this.world.grid.idx(x, y), "structures");
+  }
+
   isOccupiedByOther(id: number, tile: Point): boolean {
     const holder = this.standing().get(this.world.grid.idx(tile.x, tile.y));
     return holder !== undefined && holder !== id;
