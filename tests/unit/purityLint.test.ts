@@ -3,7 +3,7 @@ import { lintPurity, warmUpPurityLint } from "./support/purityLint";
 
 beforeAll(warmUpPurityLint);
 
-const PURE_LAYERS = ["src/shared", "src/sim", "src/ai"];
+const PURE_LAYERS = ["src/shared", "src/sim", "src/ai", "src/data"];
 
 const filePathIn = (layer: string): string => `${layer}/purityProbe.ts`;
 
@@ -35,6 +35,50 @@ const EXPECTED = [
   ["no-restricted-globals", "'document'"],
   ["no-restricted-globals", "'window'"],
   ["no-restricted-globals", "'localStorage'"],
+] as const;
+
+const BARREL_SNIPPET = `
+import "../render";
+import "../ui";
+import "../game";
+import "../worker";
+`;
+
+const BARREL_EXPECTED = [
+  ["no-restricted-imports", "'../render'"],
+  ["no-restricted-imports", "'../ui'"],
+  ["no-restricted-imports", "'../game'"],
+  ["no-restricted-imports", "'../worker'"],
+] as const;
+
+const NONDETERMINISM_SNIPPET = `
+export const violations = [
+  navigator,
+  fetch("/x"),
+  crypto.getRandomValues(new Uint8Array(1)),
+  crypto.randomUUID(),
+  setTimeout(() => 0, 1),
+  setInterval(() => 0, 1),
+  requestAnimationFrame(() => 0),
+  globalThis.Math.random(),
+  globalThis.Date.now(),
+  new Date(),
+  Date(),
+];
+`;
+
+const NONDETERMINISM_EXPECTED = [
+  ["no-restricted-globals", "'navigator'"],
+  ["no-restricted-globals", "'fetch'"],
+  ["no-restricted-globals", "'crypto'"],
+  ["no-restricted-globals", "'crypto'"],
+  ["no-restricted-globals", "'setTimeout'"],
+  ["no-restricted-globals", "'setInterval'"],
+  ["no-restricted-globals", "'requestAnimationFrame'"],
+  ["no-restricted-globals", "'globalThis'"],
+  ["no-restricted-globals", "'globalThis'"],
+  ["no-restricted-syntax", "No wall-clock time in the sim."],
+  ["no-restricted-syntax", "No wall-clock time in the sim."],
 ] as const;
 
 const SIM_IMPORT = ["no-restricted-imports", "'../sim/x'"] as const;
@@ -81,6 +125,39 @@ describe.each(PURE_LAYERS)("purity rules in %s", (layer) => {
   });
 });
 
+describe.each(PURE_LAYERS)("nondeterminism rules in %s", (layer) => {
+  it("reports ambient time, network, timers, crypto and globalThis access as errors", async () => {
+    const { severe, found } = await reportedAs(NONDETERMINISM_SNIPPET, filePathIn(layer));
+    expect(severe).toBe(true);
+    expectReported(found, NONDETERMINISM_EXPECTED);
+  });
+
+  it("reports barrel imports of render, ui, game and worker as errors", async () => {
+    const { severe, found } = await reportedAs(BARREL_SNIPPET, filePathIn(layer));
+    expect(severe).toBe(true);
+    expectReported(found, BARREL_EXPECTED);
+  });
+
+  it("ignores a local function named fetch and a Date built from an argument", async () => {
+    const snippet = `function fetch(n: number): number {\n  return n;\n}\nexport const T = [fetch(1), new Date(0)];\n`;
+    expect(await lintPurity(snippet, filePathIn(layer))).toEqual([]);
+  });
+});
+
+describe("src/data is pure", () => {
+  it("reports imports of the sim and the ai as errors", async () => {
+    const snippet = 'import "../sim/x";\nimport "../ai/x";\nimport "../sim";\nimport "../ai";\n';
+    const { severe, found } = await reportedAs(snippet, filePathIn("src/data"));
+    expect(severe).toBe(true);
+    expectReported(found, [
+      ["no-restricted-imports", "'../sim/x'"],
+      ["no-restricted-imports", "'../ai/x'"],
+      ["no-restricted-imports", "'../sim'"],
+      ["no-restricted-imports", "'../ai'"],
+    ]);
+  });
+});
+
 describe("ai may not import the sim", () => {
   it("reports an import from the sim as an error", async () => {
     const { severe, found } = await reportedAs('import "../sim/x";\n', filePathIn("src/ai"));
@@ -91,6 +168,12 @@ describe("ai may not import the sim", () => {
   it("leaves the sim free to import from the sim", async () => {
     const messages = await lintPurity('import "../sim/x";\n', filePathIn("src/sim"));
     expect(messages).toEqual([]);
+  });
+
+  it("reports the barrel import of the sim as an error", async () => {
+    const { severe, found } = await reportedAs('import "../sim";\n', filePathIn("src/ai"));
+    expect(severe).toBe(true);
+    expectReported(found, [["no-restricted-imports", "'../sim'"]]);
   });
 
   it.each(["../data/x", "../shared/x"])("allows ai to import %s", async (specifier) => {

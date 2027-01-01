@@ -3,12 +3,30 @@ import tseslint from "typescript-eslint";
 import sonarjs from "eslint-plugin-sonarjs";
 import prettier from "eslint-config-prettier";
 
-const PURE_IMPORT_PATTERNS = ["@babylonjs/*", "**/render/*", "**/ui/*", "**/game/*", "**/worker/*"];
+import guardrails from "./guardrails.cjs";
+
+const {
+  BABYLON_PACKAGE,
+  PURE_LAYER_NAMES,
+  NONDETERMINISTIC_GLOBALS,
+  CLOCK_AND_RANDOM_PROPERTIES,
+  WALL_CLOCK_DATE_SYNTAX,
+  layerGlobs,
+} = guardrails;
+
+const PURE_IMPORT_PATTERNS = [`${BABYLON_PACKAGE}/*`, ...layerGlobs(PURE_LAYER_NAMES)];
+const DATA_IMPORT_PATTERNS = [...PURE_IMPORT_PATTERNS, ...layerGlobs(["sim", "ai"])];
+const PURE_RULES = {
+  "no-restricted-globals": ["error", ...NONDETERMINISTIC_GLOBALS],
+  "no-restricted-properties": ["error", ...CLOCK_AND_RANDOM_PROPERTIES],
+  "no-restricted-syntax": ["error", ...WALL_CLOCK_DATE_SYNTAX],
+};
 
 export default tseslint.config(
   {
     ignores: [
       ".dependency-cruiser.cjs",
+      "guardrails.cjs",
       "dist/**",
       "coverage/**",
       "node_modules/**",
@@ -50,20 +68,24 @@ export default tseslint.config(
   {
     files: ["src/sim/**/*.ts", "src/ai/**/*.ts", "src/shared/**/*.ts"],
     rules: {
-      "no-restricted-globals": ["error", "window", "document", "localStorage"],
-      "no-restricted-properties": [
-        "error",
-        { object: "Math", property: "random", message: "Use the seeded Rng." },
-        { object: "Date", property: "now", message: "No wall-clock time in the sim." },
-        { object: "performance", property: "now", message: "No wall-clock time in the sim." },
-      ],
+      ...PURE_RULES,
       "no-restricted-imports": ["error", { patterns: PURE_IMPORT_PATTERNS }],
+    },
+  },
+  {
+    files: ["src/data/**/*.ts"],
+    rules: {
+      ...PURE_RULES,
+      "no-restricted-imports": ["error", { patterns: DATA_IMPORT_PATTERNS }],
     },
   },
   {
     files: ["src/ai/**/*.ts"],
     rules: {
-      "no-restricted-imports": ["error", { patterns: [...PURE_IMPORT_PATTERNS, "**/sim/*"] }],
+      "no-restricted-imports": [
+        "error",
+        { patterns: [...PURE_IMPORT_PATTERNS, ...layerGlobs(["sim"])] },
+      ],
     },
   },
   {
@@ -75,7 +97,10 @@ export default tseslint.config(
         { object: "Math", property: "random", message: "Use the seeded Rng." },
         { object: "Date", property: "now", message: "No wall-clock time; use the injected clock." },
       ],
-      "no-restricted-imports": ["error", { patterns: ["@babylonjs/*", "**/render/*", "**/ui/*"] }],
+      "no-restricted-imports": [
+        "error",
+        { patterns: [`${BABYLON_PACKAGE}/*`, ...layerGlobs(["render", "ui"])] },
+      ],
     },
   },
   {
