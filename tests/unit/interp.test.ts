@@ -20,6 +20,7 @@ function snapshot(tick: number, entities: readonly [number, number, number][]): 
       order: new Uint8Array(count),
       state: new Uint8Array(count),
       cargo: new Int32Array(count),
+      carriedBy: new Int32Array(count).fill(-1),
     },
     events: [],
     vis: new Uint8Array(count),
