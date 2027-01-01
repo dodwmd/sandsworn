@@ -16,29 +16,40 @@ import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../scripts");
-const dir = mkdtempSync(join(tmpdir(), "quality-"));
+const dir = mkdtempSync(join(resolve(tmpdir()), "quality-"));
 const scripts = join(dir, "scripts");
-mkdirSync(scripts);
+const pidDir = join(dir, "pids");
+const home = join(dir, "home");
+for (const made of [scripts, pidDir, home]) mkdirSync(made);
 copyFileSync(join(SCRIPTS, "quality.sh"), join(scripts, "quality.sh"));
 chmodSync(join(scripts, "quality.sh"), 0o755);
 const addStep = (name: string, body: string): void => {
   writeFileSync(join(scripts, `${name}.sh`), `#!/usr/bin/env bash\n${body}\n`);
   chmodSync(join(scripts, `${name}.sh`), 0o755);
 };
-addStep("good", "echo good-output");
 const slowDone = join(dir, "slow-done");
-const pidFile = join(dir, "hung.pid");
-const childPidFile = join(dir, "hung-child.pid");
-const home = join(dir, "home");
-mkdirSync(home);
 const ranLog = join(dir, "ran.log");
+const HUNG_STEPS = ["hung-a", "hung-b"];
+const pidFiles = (name: string): string[] =>
+  ["step", "child", "grandchild"].map((kind) => join(pidDir, `${name}.${kind}`));
+
+const addHungStep = (name: string): void => {
+  const [step, child, grandchild] = pidFiles(name);
+  const record = (file: string, value: string): string =>
+    `echo ${value} > ${file}.tmp && mv ${file}.tmp ${file}`;
+  const inner = `sleep 30 & ${record(grandchild, "$!")}; wait`;
+  addStep(name, `bash -c '${inner}' &\n${record(child, "$!")}\n${record(step, "$$")}\nwait`);
+};
+
+addStep("good", "echo good-output");
 addStep("slow", `sleep 0.5; touch ${slowDone}; echo slow-output`);
-addStep("hung", `sleep 30 & echo $! > ${childPidFile}; echo $$ > ${pidFile}; wait`);
+HUNG_STEPS.forEach(addHungStep);
 for (const name of ["typecheck", "lint", "format-check", "deps", "dead", "dup"]) {
   addStep(name, `sleep 0.5; echo ${name} >> ${ranLog}`);
 }
 addStep("bad-one", "echo bad-one-output; exit 3");
 addStep("bad-two", "echo bad-two-output; exit 4");
+
 const isAlive = (pid: number): boolean => {
   try {
     process.kill(pid, 0);
@@ -47,25 +58,51 @@ const isAlive = (pid: number): boolean => {
     return false;
   }
 };
-const readPid = (file: string): number | undefined =>
-  existsSync(file) ? Number(readFileSync(file, "utf8")) : undefined;
-const runners: ChildProcess[] = [];
-const killLeftovers = (): void => {
-  for (const runner of runners.splice(0)) runner.kill("SIGKILL");
-  for (const file of [pidFile, childPidFile]) {
-    const pid = readPid(file);
-    if (pid !== undefined && isAlive(pid)) process.kill(pid, "SIGKILL");
+const readPid = (file: string): number | undefined => {
+  if (!existsSync(file)) return undefined;
+  const pid = Number(readFileSync(file, "utf8").trim());
+  return Number.isInteger(pid) && pid > 0 ? pid : undefined;
+};
+const until = async (condition: () => boolean, budgetMs = 2000): Promise<boolean> => {
+  const deadline = Date.now() + budgetMs;
+  while (Date.now() < deadline) {
+    if (condition()) return true;
+    await delay(20);
+  }
+  return condition();
+};
+const forgetPids = (names: readonly string[]): void => {
+  for (const file of names.flatMap(pidFiles)) rmSync(file, { force: true });
+};
+const killStepGroup = (name: string): void => {
+  const stepPid = readPid(pidFiles(name)[0]);
+  if (stepPid === undefined) return;
+  try {
+    process.kill(-stepPid, "SIGKILL");
+  } catch {
+    // group already gone
   }
 };
-afterAll(() => {
-  killLeftovers();
+
+const runners: ChildProcess[] = [];
+const startedSteps: string[] = [];
+const cleanUp = async (): Promise<void> => {
+  for (const runner of runners.splice(0)) runner.kill("SIGKILL");
+  const names = startedSteps.splice(0);
+  for (const name of names) {
+    await until(() => readPid(pidFiles(name)[0]) !== undefined);
+    killStepGroup(name);
+  }
+  forgetPids(names);
+};
+afterAll(async () => {
+  await cleanUp();
   rmSync(dir, { recursive: true, force: true });
 });
-
 beforeEach(() => {
-  for (const file of [slowDone, pidFile, childPidFile, ranLog]) rmSync(file, { force: true });
+  for (const file of [slowDone, ranLog]) rmSync(file, { force: true });
 });
-afterEach(killLeftovers);
+afterEach(cleanUp);
 
 const hermeticEnv = (steps: string): NodeJS.ProcessEnv => ({
   PATH: process.env.PATH,
@@ -81,44 +118,34 @@ const run = (steps: string): SpawnSyncReturns<string> =>
     env: hermeticEnv(steps),
   });
 
-const until = async (condition: () => boolean, what: string): Promise<void> => {
-  for (let attempt = 0; attempt < 250; attempt++) {
-    if (condition()) return;
-    await delay(20);
-  }
-  throw new Error(`gave up waiting for ${what}`);
-};
-
-interface HungRun {
-  readonly exited: Promise<number | null>;
+interface StartedRunner {
   readonly runner: ChildProcess;
-  readonly stepPid: number;
-  readonly childPid: number;
+  readonly exited: Promise<number | null>;
+  readonly pids: number[];
 }
 
-const startHung = async (): Promise<HungRun> => {
-  const runner = spawn(join(scripts, "quality.sh"), { cwd: dir, env: hermeticEnv("hung") });
+const recordedPids = (names: readonly string[]): number[] =>
+  names.flatMap(pidFiles).flatMap((file) => readPid(file) ?? []);
+
+const startRunner = async (names: readonly string[]): Promise<StartedRunner> => {
+  startedSteps.push(...names);
+  const runner = spawn(join(scripts, "quality.sh"), {
+    cwd: dir,
+    env: hermeticEnv(names.join(" ")),
+  });
   runners.push(runner);
   const exited = new Promise<number | null>((done) => runner.on("exit", done));
-  await until(() => existsSync(pidFile), "the hung step to start");
-  return {
-    exited,
-    runner,
-    stepPid: Number(readFileSync(pidFile, "utf8")),
-    childPid: Number(readFileSync(childPidFile, "utf8")),
-  };
+  const expected = names.length * 3;
+  expect(await until(() => recordedPids(names).length === expected)).toBe(true);
+  return { runner, exited, pids: recordedPids(names) };
 };
 
 const expectStopped = async (signal: NodeJS.Signals, status: number): Promise<void> => {
-  const hung = await startHung();
-  hung.runner.kill(signal);
-  expect(await hung.exited).toBe(status);
-  await until(
-    () => !isAlive(hung.stepPid) && !isAlive(hung.childPid),
-    "the step tree to die",
-  ).catch(() => undefined);
-  expect(isAlive(hung.stepPid)).toBe(false);
-  expect(isAlive(hung.childPid)).toBe(false);
+  const started = await startRunner(HUNG_STEPS);
+  started.runner.kill(signal);
+  expect(await started.exited).toBe(status);
+  expect(await until(() => started.pids.every((pid) => !isAlive(pid)))).toBe(true);
+  forgetPids(HUNG_STEPS);
 };
 
 describe("quality runner", () => {
@@ -157,11 +184,11 @@ describe("quality runner", () => {
     expect(ran).toEqual(["format-check", "lint", "typecheck"]);
   });
 
-  it("stops every step and its children when the runner receives SIGTERM", async () => {
+  it("stops every step, its child and grandchild when the runner receives SIGTERM", async () => {
     await expectStopped("SIGTERM", 143);
   });
 
-  it("stops every step and its children when the runner receives SIGINT", async () => {
+  it("stops every step, its child and grandchild when the runner receives SIGINT", async () => {
     await expectStopped("SIGINT", 130);
   });
 });
