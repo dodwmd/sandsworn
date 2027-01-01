@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from mathutils import Vector
 
-from boulder_shape import HALF, TOP_Z, dome_point, surface
+from boulder_shape import HALF, axis_point, crown_point, dome_point, surface
 
 STEPS = 16
 FULL = (0, STEPS)
@@ -93,7 +93,7 @@ class Shell:
             rings.append(self.ring(lambda theta, t=t: dome_point(theta, t, self.half)))
         for lower, upper in zip(rings, rings[1:]):
             self.join(lower, upper, region)
-        self.crown = self.part.bm.verts.new(Vector((0.0, 0.0, TOP_Z)))
+        self.crown = self.part.bm.verts.new(crown_point())
         n = self.count
         for k in self.columns():
             a, b = k % n, (k + 1) % n
@@ -103,7 +103,7 @@ class Shell:
     def close_bottom(self, region=ROCK):
         """Downward floor over the lowest ring of a sector, closed on the axis."""
         ring = self.rings[0]
-        axis = self.part.bm.verts.new(Vector((0.0, 0.0, ring[self.first % self.count].co.z)))
+        axis = self.part.bm.verts.new(axis_point(ring[self.first % self.count].co.z))
         n = self.count
         for k in self.columns():
             oriented(self.part, [ring[k % n], ring[(k + 1) % n], axis], Vector((0.0, 0.0, -1.0)), region)
@@ -121,11 +121,11 @@ class Shell:
         """Planar wall on the radial plane of `index`, closed on the axis. `toward` is +1 or -1 along the tangent."""
         chain = self.outer_column(index)
         away = tangent(index * self.res.around, self.res) * toward
-        low = self.part.bm.verts.new(Vector((0.0, 0.0, chain[0].co.z)))
+        low = self.part.bm.verts.new(axis_point(chain[0].co.z))
         for a, b in zip(chain, chain[1:]):
             oriented(self.part, [low, a, b], away, region)
         if not self.dome:
-            top = self.part.bm.verts.new(Vector((0.0, 0.0, chain[-1].co.z)))
+            top = self.part.bm.verts.new(axis_point(chain[-1].co.z))
             oriented(self.part, [low, chain[-1], top], away, region)
 
 
@@ -137,7 +137,7 @@ def complement(span):
 def floor_fan(part, shell, span, region=FRESH):
     """Upward floor over a sector of the top ring of `shell`, closed on the axis (the bed of a removed chunk)."""
     ring = shell.rings[-1]
-    centre = part.bm.verts.new(Vector((0.0, 0.0, ring[span[0] * shell.res.around % shell.count].co.z)))
+    centre = part.bm.verts.new(axis_point(ring[span[0] * shell.res.around % shell.count].co.z))
     n = shell.count
     for k in range(span[0] * shell.res.around, span[1] * shell.res.around):
         oriented(part, [ring[k % n], ring[(k + 1) % n], centre], Vector((0.0, 0.0, 1.0)), region)
