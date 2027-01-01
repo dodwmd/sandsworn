@@ -3,8 +3,6 @@ import { toInt } from "./fixed";
 import { Stepping } from "./orderState";
 import type { World } from "./world";
 
-const MAX_RING = 8;
-
 export class DeadlockBreaker {
   constructor(
     private readonly world: World,
@@ -33,13 +31,14 @@ export class DeadlockBreaker {
 
   private ringThrough(id: number): number[] | null {
     const ring = [id];
-    for (let hops = 0; hops < MAX_RING; hops++) {
-      const next = this.blockerOf(ring[ring.length - 1]);
-      if (next === id) return ring;
-      if (next === FREE) return null;
+    const members = new Set(ring);
+    let next = this.blockerOf(id);
+    while (next !== id && next !== FREE && !members.has(next)) {
       ring.push(next);
+      members.add(next);
+      next = this.blockerOf(next);
     }
-    return null;
+    return next === id ? ring : null;
   }
 
   private blockerOf(id: number): number {

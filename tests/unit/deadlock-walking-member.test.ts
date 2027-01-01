@@ -2,20 +2,11 @@ import { describe, expect, it } from "vitest";
 import { Occupancy } from "../../src/sim/avoidance";
 import { DeadlockBreaker } from "../../src/sim/deadlock";
 import { ONE } from "../../src/sim/fixed";
-import { Order, Stepping } from "../../src/sim/orderState";
+import { Stepping } from "../../src/sim/orderState";
 import { NO_FLIERS } from "./support/noFliers";
-import { makeSim, tile, unit } from "./support/orderFixture";
-import type { Sim } from "../../src/sim/tick";
+import { makeSim, sendAlong, tile, unit } from "./support/orderFixture";
 
 const NO_STRUCTURES: never[] = [];
-
-function sendAlong(sim: Sim, id: number, step: { x: number; y: number }): void {
-  const { store, paths } = sim.world;
-  store.order[id] = Order.Move;
-  store.destX[id] = step.x;
-  store.destY[id] = step.y;
-  paths.assign(id, [step]);
-}
 
 describe("the ring breaker", () => {
   it("leaves a unit that is mid-step on its last tile out of a ring", () => {
