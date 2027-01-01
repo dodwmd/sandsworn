@@ -3,12 +3,33 @@ import tseslint from "typescript-eslint";
 import sonarjs from "eslint-plugin-sonarjs";
 import prettier from "eslint-config-prettier";
 
-const PURE_IMPORT_PATTERNS = ["@babylonjs/*", "**/render/*", "**/ui/*", "**/game/*", "**/worker/*"];
+import guardrails from "./guardrails.cjs";
+
+const {
+  DETERMINISTIC_LAYERS,
+  WORKER_LAYERS,
+  WORKER_GLOBALS,
+  WORKER_CLOCK_AND_RANDOM_PROPERTIES,
+  NONDETERMINISTIC_GLOBALS,
+  CLOCK_AND_RANDOM_PROPERTIES,
+  WALL_CLOCK_DATE_SYNTAX,
+  bannedImportPatterns,
+  layerFiles,
+  layersWithBans,
+} = guardrails;
+
+const layerImportBans = layersWithBans().map((layer) => ({
+  files: layerFiles([layer]),
+  rules: {
+    "no-restricted-imports": ["error", { patterns: bannedImportPatterns(layer) }],
+  },
+}));
 
 export default tseslint.config(
   {
     ignores: [
       ".dependency-cruiser.cjs",
+      "guardrails.cjs",
       "dist/**",
       "coverage/**",
       "node_modules/**",
@@ -47,35 +68,20 @@ export default tseslint.config(
       "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
     },
   },
+  ...layerImportBans,
   {
-    files: ["src/sim/**/*.ts", "src/ai/**/*.ts", "src/shared/**/*.ts"],
+    files: layerFiles(DETERMINISTIC_LAYERS),
     rules: {
-      "no-restricted-globals": ["error", "window", "document", "localStorage"],
-      "no-restricted-properties": [
-        "error",
-        { object: "Math", property: "random", message: "Use the seeded Rng." },
-        { object: "Date", property: "now", message: "No wall-clock time in the sim." },
-        { object: "performance", property: "now", message: "No wall-clock time in the sim." },
-      ],
-      "no-restricted-imports": ["error", { patterns: PURE_IMPORT_PATTERNS }],
+      "no-restricted-globals": ["error", ...NONDETERMINISTIC_GLOBALS],
+      "no-restricted-properties": ["error", ...CLOCK_AND_RANDOM_PROPERTIES],
+      "no-restricted-syntax": ["error", ...WALL_CLOCK_DATE_SYNTAX],
     },
   },
   {
-    files: ["src/ai/**/*.ts"],
+    files: layerFiles(WORKER_LAYERS),
     rules: {
-      "no-restricted-imports": ["error", { patterns: [...PURE_IMPORT_PATTERNS, "**/sim/*"] }],
-    },
-  },
-  {
-    files: ["src/worker/**/*.ts"],
-    rules: {
-      "no-restricted-globals": ["error", "window", "document", "localStorage"],
-      "no-restricted-properties": [
-        "error",
-        { object: "Math", property: "random", message: "Use the seeded Rng." },
-        { object: "Date", property: "now", message: "No wall-clock time; use the injected clock." },
-      ],
-      "no-restricted-imports": ["error", { patterns: ["@babylonjs/*", "**/render/*", "**/ui/*"] }],
+      "no-restricted-globals": ["error", ...WORKER_GLOBALS],
+      "no-restricted-properties": ["error", ...WORKER_CLOCK_AND_RANDOM_PROPERTIES],
     },
   },
   {
