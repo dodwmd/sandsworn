@@ -71,31 +71,31 @@ describe("enemy build order per faction", () => {
     ).toBe(true);
   });
 
-  it("needs every house covered when the enemy is opposite", () => {
+  it.each<[string, Raw, string[]]>([
+    [
+      "needs every house covered when the enemy is opposite",
+      { ash: ["power"] },
+      ["levels[0].enemy.buildOrder: no entry for faction 'ember'"],
+    ],
+    [
+      "reports every house when the build order is empty and the enemy is opposite",
+      {},
+      [
+        "levels[0].enemy.buildOrder: no entry for faction 'ash'",
+        "levels[0].enemy.buildOrder: no entry for faction 'ember'",
+      ],
+    ],
+    [
+      "reports the first house when only the last has a build order",
+      { ember: ["power"] },
+      ["levels[0].enemy.buildOrder: no entry for faction 'ash'"],
+    ],
+  ])("%s", (_name, buildOrder, messages) => {
     expect(
       problemsFor((d) => {
-        patchEnemy(d, { faction: "opposite", buildOrder: { ash: ["power"] } });
+        patchEnemy(d, { faction: "opposite", buildOrder });
       }),
-    ).toEqual(["levels[0].enemy.buildOrder: no entry for faction 'ember'"]);
-  });
-
-  it("reports every house when the build order is empty and the enemy is opposite", () => {
-    expect(
-      problemsFor((d) => {
-        patchEnemy(d, { faction: "opposite", buildOrder: {} });
-      }),
-    ).toEqual([
-      "levels[0].enemy.buildOrder: no entry for faction 'ash'",
-      "levels[0].enemy.buildOrder: no entry for faction 'ember'",
-    ]);
-  });
-
-  it("reports the first house when only the last has a build order", () => {
-    expect(
-      problemsFor((d) => {
-        patchEnemy(d, { faction: "opposite", buildOrder: { ember: ["power"] } });
-      }),
-    ).toEqual(["levels[0].enemy.buildOrder: no entry for faction 'ash'"]);
+    ).toEqual(messages);
   });
 
   it("needs only the named faction covered", () => {
@@ -138,23 +138,23 @@ describe("enemy waves per faction", () => {
     ).toBe(true);
   });
 
-  it("needs every house covered in each wave when the enemy is opposite", () => {
+  it.each<[string, Raw, string]>([
+    [
+      "needs every house covered in each wave when the enemy is opposite",
+      { ash: ["trooper"] },
+      "levels[0].enemy.waves[0].units: no entry for faction 'ember'",
+    ],
+    [
+      "reports the first house when only the last has wave units",
+      { ember: ["trooper"] },
+      "levels[0].enemy.waves[0].units: no entry for faction 'ash'",
+    ],
+  ])("%s", (_name, units, message) => {
     expect(
       problemsFor((d) => {
-        patchEnemy(d, { faction: "opposite", waves: [{ tick: 20, units: { ash: ["trooper"] } }] });
+        patchEnemy(d, { faction: "opposite", waves: [{ tick: 20, units }] });
       }),
-    ).toEqual(["levels[0].enemy.waves[0].units: no entry for faction 'ember'"]);
-  });
-
-  it("reports the first house when only the last has wave units", () => {
-    expect(
-      problemsFor((d) => {
-        patchEnemy(d, {
-          faction: "opposite",
-          waves: [{ tick: 20, units: { ember: ["trooper"] } }],
-        });
-      }),
-    ).toEqual(["levels[0].enemy.waves[0].units: no entry for faction 'ash'"]);
+    ).toEqual([message]);
   });
 
   it("accepts an empty wave list for a house", () => {

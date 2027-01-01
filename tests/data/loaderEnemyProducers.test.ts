@@ -27,15 +27,33 @@ function waveOf(...units: string[]): Raw[] {
 }
 
 describe("enemy wave units need a producer", () => {
-  it("rejects a wave unit whose producer is not in the build order", () => {
+  it.each<[string, Raw, string]>([
+    [
+      "rejects a wave unit whose producer is not in the build order",
+      { buildOrder: ["power"], waves: waveOf(HAULER) },
+      "levels[0].enemy.waves[0].units: 'hauler' has no producer in the build order or starting structures of 'ember'",
+    ],
+    [
+      "names each house that lacks a producer when the enemy is opposite",
+      {
+        faction: "opposite",
+        buildOrder: { ash: ["power", "barracks"], ember: ["power"] },
+        waves: waveOf(HAULER),
+      },
+      "levels[0].enemy.waves[0].units: 'hauler' has no producer in the build order or starting structures of 'ember'",
+    ],
+    [
+      "holds the surplus units to the same rule",
+      { buildOrder: ["power"], surplus: { ...SURPLUS, units: [HAULER] } },
+      "levels[0].enemy.surplus.units: 'hauler' has no producer in the build order or starting structures of 'ember'",
+    ],
+  ])("%s", (_name, changes, message) => {
     expect(
       problemsFor((d) => {
         withHauler(d, "barracks");
-        patchEnemy(d, { buildOrder: ["power"], waves: waveOf(HAULER) });
+        patchEnemy(d, changes);
       }),
-    ).toEqual([
-      "levels[0].enemy.waves[0].units: 'hauler' has no producer in the build order or starting structures of 'ember'",
-    ]);
+    ).toEqual([message]);
   });
 
   it("accepts a wave unit whose producer is in the build order", () => {
@@ -53,32 +71,6 @@ describe("enemy wave units need a producer", () => {
         patchEnemy(d, { buildOrder: ["power"], waves: waveOf("trooper") });
       }),
     ).toEqual([]);
-  });
-
-  it("names each house that lacks a producer when the enemy is opposite", () => {
-    const lists = { ash: ["power", "barracks"], ember: ["power"] };
-    expect(
-      problemsFor((d) => {
-        withHauler(d, "barracks");
-        patchEnemy(d, { faction: "opposite", buildOrder: lists, waves: waveOf(HAULER) });
-      }),
-    ).toEqual([
-      "levels[0].enemy.waves[0].units: 'hauler' has no producer in the build order or starting structures of 'ember'",
-    ]);
-  });
-
-  it("holds the surplus units to the same rule", () => {
-    expect(
-      problemsFor((d) => {
-        withHauler(d, "barracks");
-        patchEnemy(d, {
-          buildOrder: ["power"],
-          surplus: { ...SURPLUS, units: [HAULER] },
-        });
-      }),
-    ).toEqual([
-      "levels[0].enemy.surplus.units: 'hauler' has no producer in the build order or starting structures of 'ember'",
-    ]);
   });
 
   it("rejects an unknown surplus unit", () => {
