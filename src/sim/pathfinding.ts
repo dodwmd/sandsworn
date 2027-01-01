@@ -1,5 +1,6 @@
-import { ONE, fromInt, fsqrt } from "./fixed";
+import { ONE } from "./fixed";
 import { NodeHeap } from "./nodeHeap";
+import { DIAGONAL_COST, DIRECTIONS, cornerIsClear, isDiagonal } from "./stepRules";
 import type { Grid } from "./terrain";
 
 export interface Point {
@@ -22,20 +23,8 @@ export interface PathOptions {
 
 type Walkable = (x: number, y: number) => boolean;
 
-const DIAGONAL_COST = fsqrt(fromInt(2));
 const SOFT_PENALTY = 32 * ONE;
 const UNSEEN = 0x7fffffff;
-
-const DIRECTIONS: readonly (readonly [number, number])[] = [
-  [0, -1],
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-  [1, -1],
-  [1, 1],
-  [-1, 1],
-  [-1, -1],
-];
 
 const KIND_FIRM = 1;
 const KIND_SOFT = 2;
@@ -118,16 +107,15 @@ class AStar {
     const cx = index % this.width;
     const cy = Math.floor(index / this.width);
     for (const [dx, dy] of DIRECTIONS) {
-      if (this.canStep(cx, cy, dx, dy)) this.relax(index, cx + dx, cy + dy, dx !== 0 && dy !== 0);
+      if (this.canStep(cx, cy, dx, dy)) this.relax(index, cx + dx, cy + dy, isDiagonal(dx, dy));
     }
   }
 
   private canStep(cx: number, cy: number, dx: number, dy: number): boolean {
     if (this.kindAt(cx + dx, cy + dy) === KIND_BLOCKED) return false;
-    const diagonal = dx !== 0 && dy !== 0;
     return (
-      !diagonal ||
-      (this.kindAt(cx + dx, cy) === KIND_FIRM && this.kindAt(cx, cy + dy) === KIND_FIRM)
+      !isDiagonal(dx, dy) ||
+      cornerIsClear(this.kindAt(cx + dx, cy) === KIND_FIRM, this.kindAt(cx, cy + dy) === KIND_FIRM)
     );
   }
 
