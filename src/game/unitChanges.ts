@@ -5,6 +5,7 @@ import { ownerFromWire, type SnapshotMessage } from "./protocol";
 const DEATH_EVENTS: readonly string[] = [
   "unitDied",
   "unitDevoured",
+  "courierLeft",
   "structureDestroyed",
   "structureSold",
 ];

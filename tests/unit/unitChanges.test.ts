@@ -38,6 +38,17 @@ describe("unitChangesOf", () => {
     expect(unitChangesOf(snapshotOfRows(1, rows), OWN).structures).toEqual([6]);
   });
 
+  it("lists a relief courier that left the map as gone, only for its owner", () => {
+    const snapshot = withEvents(
+      [unit(4)],
+      [
+        { type: "courierLeft", id: 8, owner: OWN, x: 0, y: 0 },
+        { type: "courierLeft", id: 9, owner: ENEMY, x: 0, y: 0 },
+      ],
+    );
+    expect(unitChangesOf(snapshot, OWN).died).toEqual([8]);
+  });
+
   it("lists the ids named by the player's own sale and destruction events", () => {
     const snapshot = withEvents(
       [unit(4)],
