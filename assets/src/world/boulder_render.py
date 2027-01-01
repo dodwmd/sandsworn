@@ -5,8 +5,9 @@ only picks from hero, contact, state, rts, sequence (default all). Curated outpu
   hero_3q (intact on a rock tile), contact_sheet (front, side, rear, 3/4 of the intact boulder), state_sheet (intact,
   cracked, destruction at its start pose and at four beats), rts (22 tiles, 1080p density: sand, a rock corridor with
   chasm mock on both sides, intact, cracked and intact boulders, a 0.9 tile stand-in for infantry and two outcrop mocks
-  for comparison), destruction_sequence (the standing cracked boulder, then the 12 clip frames from
-  public/models/world/props/boulder-destruction-anim.json on a rock tile, with a blast flash mock on the first two).
+  for comparison), destruction_sequence (the standing cracked boulder, the 12 clip frames from
+  public/models/world/props/boulder-destruction-anim.json on a rock tile with a blast flash mock on the first two, then the
+  flat rock tile the prop leaves behind: 14 cells in 2 rows of 7).
 The blast sprite, chip and dust particles of chapter 01 1c.5 are not part of the model; the flash in the sequence is a
 stand-in sphere of the sprite's size, and there is no dust.
 """
@@ -159,6 +160,12 @@ def show(objs, visible):
         obj.hide_render = not visible
 
 
+def sequence_frame(number):
+    path = path_of(f"_frame_{number:02d}")
+    scene.render(scene.rts_camera((0, -0.2, 0.2), 7.5, 540), path, 400, 400)
+    return path
+
+
 def sequence():
     clip = json.load(open(CLIP))
     block = clip["clips"]["destruction"]
@@ -177,9 +184,11 @@ def sequence():
         flash.scale = (max(radius, 0.01),) * 3
         if not lead_in:
             pose(chunks, rest, k, clip)
-        path = path_of(f"_frame_{k + 1:02d}")
-        scene.render(scene.rts_camera((0, -0.2, 0.2), 7.5, 540), path, 400, 400)
-        paths.append(path)
+        paths.append(sequence_frame(k + 1))
+    show(standing.values(), False)
+    show(chunks.values(), False)
+    show([flash], False)
+    paths.append(sequence_frame(block["frames"] + 1))
     scene.stitch(paths, 7, path_of("destruction_sequence"))
     cleanup(paths)
 
