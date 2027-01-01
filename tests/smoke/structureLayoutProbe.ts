@@ -107,8 +107,9 @@ export const PROBE_STRUCTURE_LAYOUT = `(async () => {
     return box.left < panelBox.left || box.right > panelBox.right;
   });
   if (unitsOutside.length > 0) problems.push("a unit button spills sideways out of the panel");
-  if (hud.getBoundingClientRect().bottom > panel.getBoundingClientRect().top + 1) {
-    problems.push("the producer panel overlaps the Battle status");
+  const region = hud.closest(".ui-side-top");
+  if (region.getBoundingClientRect().bottom > panel.getBoundingClientRect().top + 1) {
+    problems.push("the producer panel overlaps the region holding the Battle status");
   }
   panel.hidden = saved.hidden;
   unitsBox.hidden = saved.unitsHidden;
