@@ -167,16 +167,16 @@ No damage overlay exists in the renderer today. Rules so one can be added withou
 
 ### 2.5 Team colour versus faction identity
 
-|            | Team colour                                                                   | Faction identity                                         |
-| ---------- | ----------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Varies by  | seat (up to 4)                                                                | house (`meridian`, `tessarine`)                          |
-| Source     | `seatColors`                                                                  | `factions.json` (`color` #5b8fd1 / #d98a2b; `playStyle`) |
-| Carried by | the TEAM zone only                                                            | silhouette, materials, trim palette, one small part      |
-| Rule       | the same two houses may meet at any seat; a seat colour never implies a house | never uses saturated seat hues outside the zone          |
+|            | Team colour                                                                   | Faction identity                                                |
+| ---------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Varies by  | seat (up to 4)                                                                | house (`meridian`, `tessarine`)                                 |
+| Source     | `seatColors`                                                                  | `factions.json` (`color` #5b8fd1 / #d98a2b; `playStyle`)        |
+| Carried by | the TEAM zone only                                                            | silhouette, materials, trim palette (full model per house, 2.6) |
+| Rule       | the same two houses may meet at any seat; a seat colour never implies a house | never uses saturated seat hues outside the zone                 |
 
 Faction palette outside the zone (P): Meridian: cast-concrete grey, gunmetal, bone-white trim; hard rectilinear chamfered panels, slab walls (brutalist concrete). Tessarine: sun-bleached canvas, rope, bare steel and dark rust-brown trim (chapter 11); curved sails, awnings, lashings (dhow and tent). Outside the TEAM zone no pixel may exceed saturation 0.45 at value >= 0.5 within 30 deg of a seat hue (blue, red, teal, magenta), so team colour stays the only loud colour.
 
-### 2.6 Skin delta on common units
+### 2.6 Common ids: a full model per house
 
 Common ids (`infantry`, `scout-buggy`, `medium-tank`, `artillery`, `harvester`, `lifter`, and the shared structures `yard`, `power`, `refinery`, `barracks`, `factory`, `emplacement`) are used by both houses, and each house gets its own full model of every common id on the same box, pivots, node names, TEAM placement and class tri budget (owner decision; Tessarine in chapter 11). The skin delta cap below applies only where a faction deliberately shares a model (none now). A shared-model skin delta may change at most:
 
@@ -189,7 +189,7 @@ Common ids (`infantry`, `scout-buggy`, `medium-tank`, `artillery`, `harvester`, 
 
 Forbidden in a delta: the TEAM zone, the bounding box, the pivot, mesh topology of the base model, material count, any change to the silhouette of more than 5%. Same UVs and same tri count. Faction-only ids (`meridian-*`, `tessarine-*`) are full models and are exempt; they must still follow the class table.
 
-Code note: each faction ships its own GLB per id under `public/models/<faction>/<units|structures>/<id>.glb` (assets/README.md, Naming convention), so a faction skin delta is a texture change inside that faction's file, with the same UVs and tri count as the base. Per-faction full models settle whether the shared base is one authored model; how the loader maps a def id and faction to a path is still open (no loader exists yet).
+Code note: each faction ships its own GLB per id under `public/models/<faction>/<units|structures>/<id>.glb` (assets/README.md, Naming convention), so a shared-model skin delta, where one is ever used, is a texture change inside that faction's file, with the same UVs and tri count as the base. Per-faction full models settle that there is no shared base model; how the loader maps a def id and faction to a path is still open (no loader exists yet).
 
 ### 2.7 Per-id zone placement (all ids)
 
@@ -197,7 +197,7 @@ Code note: each faction ships its own GLB per id under `public/models/<faction>/
 | ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------ |
 | infantry                 | 14     | shoulder mantle and backpack cover, front chest flap                                                                     |
 | meridian-rampart-guard   | 12     | the face of the body shield (both sides: front slab and rear slab)                                                       |
-| tessarine-gale-marksman  | 14     | headwrap and the long back cloak                                                                                         |
+| tessarine-gale-marksman  | 14     | neck cloth of the sun shade and the cloak pinned at one shoulder                                                         |
 | scout-buggy              | 12     | bonnet, both door panels (one mirrored island), roll-bar cap; 3 islands                                                  |
 | tessarine-ridge-skiff    | 14     | the sail panel (double sided) and both sponson sides                                                                     |
 | medium-tank              | 10     | turret roof wedge, a small box on each stowage node at the turret rear corners, one quad on each hatch (4 islands, #412) |
@@ -242,14 +242,14 @@ Mood: scarcity, heat, protective gear, function over decoration. Reference real-
 5. Vertex colours: R = TEAM mask, hard-split edges; G = wear mask; B = 0. Zone size and placement per 2.3 and 2.7.
 6. Zone albedo greyscale at luminance 0.60 mean; no saturated seat hues outside it (2.5).
 7. Silhouette reads at the far zoom from three of four rotations; zone visible in each.
-8. Faction skin delta (if any) within 2.6 budget; same UVs.
+8. A common id is this faction's own full model (2.6); a skin delta applies only to a deliberately shared model, within the 2.6 budget and the same UVs.
 9. Wear and damage are luminance only; no decals on the zone.
 10. Original work only; no traced or imported assets; record author and licence beside the .blend.
 
 ## 4. Conflicts and open items found in the code
 
 - C1 Forward axis: RESOLVED, `+Y` forward in Blender (README and chapters 01 and 10 follow it). Original problem: README said `-Y`. The glTF exporter turns that into glTF `+Z`, but Babylon's glTF loader (left-handed conversion) flips it to Babylon `-Z`, while the placeholders point forward along Babylon `+Z` (tank barrel at z up to 1.0). Also no instance has a rotation today, so facing is not used. The `+Y` choice still needs a loader test when `src/render/models.ts` lands.
-- C2 RESOLVED for file layout: models are per faction (`public/models/<faction>/...`). Still true in code: the game applies the SEAT colour, not a faction colour (`FACTION_PALETTE` is misnamed; it is indexed by owner, not by house). Open: the skin delta mechanism above.
+- C2 RESOLVED for file layout: models are per faction (`public/models/<faction>/...`). Still true in code: the game applies the SEAT colour, not a faction colour (`FACTION_PALETTE` is misnamed; it is indexed by owner, not by house). The skin delta mechanism is moot: each house ships its own full model (2.6). Open: the loader mapping of def id and faction to a path.
 - C3 Whole-mesh instance tint contradicts a "zone only" recolour; needs the mask shader (2.1).
 - C4 Camera is 30 deg above horizon, not top-down; zone placement rules assume the real angle.
 - C5 Seat schema, `SEATS` and palette are hard-limited to two seats.
