@@ -1,12 +1,13 @@
 """Seal check on a structure triangle soup: no ray from the RTS camera may see the inside of the model.
 
 A ray that meets a back face before any front face has passed through a hole in the outside skin (an open plinth, a missing
-riser, a gap under a wall). Rays are parallel, 30 degrees above the ground, from 8 azimuths; points are source axes (x, y, z up).
+riser, a gap under a wall, an open underside of a moved part). Rays are parallel, from 8 azimuths at 10, 15, 30 and 45 degrees above
+the ground: the RTS perspective camera sees rays down to about 7 degrees at the top of the screen. Points are source axes (x, y, z up).
 """
 
 import numpy as np
 
-ELEVATION = np.radians(30)
+ELEVATIONS = (10, 15, 30, 45)
 AZIMUTHS = 8
 SPACING = 0.02
 DEPTH_EPS = 1e-4
@@ -14,9 +15,10 @@ EDGE_EPS = 1e-9
 GRID_PHASE = 0.37
 
 
-def view_directions():
+def view_directions(elevation_degrees):
+    elevation = np.radians(elevation_degrees)
     angles = np.arange(AZIMUTHS) * 2 * np.pi / AZIMUTHS
-    towards_camera = np.c_[np.cos(ELEVATION) * np.cos(angles), np.cos(ELEVATION) * np.sin(angles), np.full(AZIMUTHS, np.sin(ELEVATION))]
+    towards_camera = np.c_[np.cos(elevation) * np.cos(angles), np.cos(elevation) * np.sin(angles), np.full(AZIMUTHS, np.sin(elevation))]
     return -towards_camera
 
 
@@ -80,8 +82,10 @@ def first_positions(mask, depth, origin, direction):
 
 def seal_problems(triangles):
     problems = []
-    for index, direction in enumerate(view_directions()):
-        count, spots = view_defects(triangles, direction)
-        if count:
-            problems.append(f"{count} pixels see the inside of the model from azimuth {index * 360 // AZIMUTHS}, e.g. at {[s.tolist() for s in spots]}")
+    for elevation in ELEVATIONS:
+        for index, direction in enumerate(view_directions(elevation)):
+            count, spots = view_defects(triangles, direction)
+            if count:
+                where = [s.tolist() for s in spots]
+                problems.append(f"{count} pixels see the inside of the model from azimuth {index * 360 // AZIMUTHS}, elevation {elevation}, e.g. at {where}")
     return problems
