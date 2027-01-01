@@ -5,14 +5,14 @@ const POLL_MS = 100;
 const STALLED_POLLS = 100;
 const RUN_SPEED = 8;
 
-export type RunEnd = "done" | "budget" | "stalled";
+type RunEnd = "done" | "budget" | "stalled";
 
 export interface RunResult {
   readonly end: RunEnd;
   readonly ticks: number;
 }
 
-export async function latestTick(page: Cdp): Promise<number> {
+async function latestTick(page: Cdp): Promise<number> {
   return ((await evaluate(page, "window.__glintLast?.tick")) as number | undefined) ?? -1;
 }
 
