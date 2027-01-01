@@ -1,4 +1,6 @@
+import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -15,9 +17,12 @@ import {
 
 useFixture();
 
+const UTF8_LOCALE = "en_US.UTF-8";
+
 describe("fixture", () => {
   it("has a fork point different from HEAD and origin/main", () => {
     const head = git("rev-parse", "HEAD");
+    expect(fx.fork).toMatch(/^[0-9a-f]{40}$/);
     expect(git("merge-base", "origin/main", "HEAD")).toBe(fx.fork);
     expect(new Set([fx.fork, head, fx.upstream]).size).toBe(3);
     expect(git("rev-parse", "origin/main")).toBe(fx.upstream);
@@ -27,6 +32,57 @@ describe("fixture", () => {
     expect(NON_DEFAULTS.SANDSWORN_VITEST_SLOTS).not.toBe("2");
     expect(NON_DEFAULTS.SANDSWORN_WATCH_SLOTS).not.toBe("1");
     expect(NON_DEFAULTS.SANDSWORN_SLOT_WAIT_S).not.toBe("3600");
+  });
+});
+
+describe("fixture hermeticity", () => {
+  it("refuses to run git outside its own directory", () => {
+    const repo = fx.repo;
+    fx.repo = tmpdir();
+    try {
+      expect(() => git("status")).toThrow("refusing to run outside the fixture directory");
+    } finally {
+      fx.repo = repo;
+    }
+  });
+
+  it("refuses to run a script outside its own directory", () => {
+    const repo = fx.repo;
+    fx.repo = tmpdir();
+    try {
+      expect(() => run("changed-files.sh")).toThrow(
+        "refusing to run outside the fixture directory",
+      );
+    } finally {
+      fx.repo = repo;
+    }
+  });
+
+  it("throws when git fails", () => {
+    expect(() => git("rev-parse", "no-such-ref")).toThrow("exited 128");
+  });
+
+  it("does not see the caller's git environment", () => {
+    expect(git("config", "--show-origin", "--list")).not.toContain("gpgsign");
+    expect(git("var", "GIT_AUTHOR_IDENT")).toContain("t <t@t>");
+  });
+
+  it("sorts differently in a UTF-8 locale than in the C locale", () => {
+    const sorted = (locale: string): string =>
+      spawnSync("sort", [], {
+        input: "B\na\n",
+        env: { PATH: process.env.PATH, LC_ALL: locale },
+        encoding: "utf8",
+      }).stdout;
+    expect(sorted(UTF8_LOCALE)).not.toBe(sorted("C"));
+  });
+
+  it("keeps a deleted file from being paired with an added one as a rename", () => {
+    git("rm", "-q", "src/gone.ts");
+    git("commit", "-q", "-m", "delete");
+    const status = git("diff", "-M", "--name-status", fx.fork, "HEAD");
+    expect(status).toContain("D\tsrc/gone.ts");
+    expect(status).not.toMatch(/^R/m);
   });
 });
 
@@ -76,6 +132,20 @@ describe("test-changed", () => {
     });
     expect(third.status).toBe(0);
     expect(slotTaken("vitest.3")).toBe(true);
+  });
+
+  it("defaults to two vitest slots when SANDSWORN_VITEST_SLOTS is unset", () => {
+    const second = run("test-changed.sh", {
+      env: { SANDSWORN_VITEST_SLOTS: undefined },
+      hold: ["vitest.1"],
+    });
+    expect(second.status).toBe(0);
+    expect(slotTaken("vitest.2")).toBe(true);
+    const third = run("test-changed.sh", {
+      env: { SANDSWORN_VITEST_SLOTS: undefined },
+      hold: ["vitest.1", "vitest.2"],
+    });
+    expect(third.status).toBe(75);
   });
 
   it("runs without a slot or worker cap in CI", () => {
@@ -149,6 +219,13 @@ describe("changed-files", () => {
     );
   });
 
+  it("sorts by byte order whatever the caller's locale", () => {
+    for (const file of ["src/a.ts", "src/B.ts"]) write(file);
+    expect(run("changed-files.sh", { env: { LC_ALL: UTF8_LOCALE } }).out).toBe(
+      "src/B.ts\nsrc/a.ts\nsrc/branch.ts\n",
+    );
+  });
+
   it("leaves out a file deleted from the working tree without staging", () => {
     rmSync(join(fx.repo, "src/gone.ts"));
     expect(run("changed-files.sh").out).toBe("src/branch.ts\n");
@@ -158,6 +235,11 @@ describe("changed-files", () => {
     git("rm", "-q", "src/gone.ts");
     git("commit", "-q", "-m", "delete");
     expect(run("changed-files.sh").out).toBe("src/branch.ts\n");
+  });
+
+  it("lists a file once when it is both a deleted tracked path and untracked", () => {
+    git("rm", "-q", "--cached", "src/old.ts");
+    expect(run("changed-files.sh").out).toBe("src/branch.ts\nsrc/old.ts\n");
   });
 
   it("lists only the branch commit when the tree is clean", () => {

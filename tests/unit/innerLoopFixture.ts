@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach } from "vitest";
 
@@ -34,11 +34,29 @@ interface Fixture {
 
 export const fx: Fixture = { dir: "", repo: "", fork: "", upstream: "" };
 
-export const git = (...args: string[]): string =>
-  spawnSync(join(fx.dir, "git.sh"), ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
-    cwd: fx.repo,
-    encoding: "utf8",
-  }).stdout.trim();
+const IDENTITY = {
+  GIT_AUTHOR_NAME: "t",
+  GIT_AUTHOR_EMAIL: "t@t",
+  GIT_AUTHOR_DATE: "2020-01-01T00:00:00Z",
+  GIT_COMMITTER_NAME: "t",
+  GIT_COMMITTER_EMAIL: "t@t",
+  GIT_COMMITTER_DATE: "2020-01-01T00:00:00Z",
+};
+
+const assertInsideFixture = (cwd: string): void => {
+  if (fx.dir === "" || !resolve(cwd).startsWith(fx.dir + sep)) {
+    throw new Error(`refusing to run outside the fixture directory: ${cwd}`);
+  }
+};
+
+export const git = (...args: string[]): string => {
+  assertInsideFixture(fx.repo);
+  const result = spawnSync("git", args, { cwd: fx.repo, env: buildEnv({}, 0), encoding: "utf8" });
+  if (result.status !== 0) {
+    throw new Error(`git ${args.join(" ")} exited ${String(result.status)}: ${result.stderr}`);
+  }
+  return result.stdout.trim();
+};
 
 const contentOf = (file: string): string =>
   Array.from({ length: 30 }, (_, line) => `${file} line ${String(line)}`).join("\n") + "\n";
@@ -55,8 +73,6 @@ const installScripts = (repo: string, dir: string): void => {
   }
   writeFileSync(join(dir, "holder.sh"), HOLDER);
   chmodSync(join(dir, "holder.sh"), 0o755);
-  writeFileSync(join(dir, "git.sh"), '#!/bin/sh\nexec git "$@"\n');
-  chmodSync(join(dir, "git.sh"), 0o755);
   mkdirSync(join(dir, "bin"));
   writeFileSync(join(dir, "bin/pnpm"), '#!/bin/sh\necho "$@"\nexit "${PNPM_STATUS:-0}"\n');
   chmodSync(join(dir, "bin/pnpm"), 0o755);
@@ -72,6 +88,7 @@ const buildHistory = (): void => {
   git("add", ".");
   git("commit", "-q", "-m", "base");
   fx.fork = git("rev-parse", "HEAD");
+  if (!/^[0-9a-f]{40}$/.test(fx.fork)) throw new Error(`fork point is not a commit: ${fx.fork}`);
   git("switch", "-q", "-c", "upstream");
   write("src/upstream.ts");
   write("src/shared.ts", "upstream\n");
@@ -90,6 +107,7 @@ export interface Settings {
   SANDSWORN_WATCH_SLOTS?: string;
   SANDSWORN_SLOT_WAIT_S?: string;
   CI?: string;
+  LC_ALL?: string;
 }
 
 interface Options {
@@ -115,6 +133,7 @@ const SETTING_NAMES = [
   "SANDSWORN_WATCH_SLOTS",
   "SANDSWORN_SLOT_WAIT_S",
   "CI",
+  "LC_ALL",
 ] as const;
 const HOLDER = `#!/usr/bin/env bash
 for name in $HELD; do
@@ -133,7 +152,10 @@ const buildEnv = (settings: Settings, pnpmStatus: number): NodeJS.ProcessEnv => 
   return {
     ...Object.fromEntries(defined),
     PATH: `${join(fx.dir, "bin")}:${process.env.PATH ?? ""}`,
-    HOME: process.env.HOME ?? fx.dir,
+    ...IDENTITY,
+    HOME: join(fx.dir, "home"),
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
     TMPDIR: fx.dir,
     XDG_RUNTIME_DIR: fx.dir,
     HELD: "",
@@ -142,6 +164,7 @@ const buildEnv = (settings: Settings, pnpmStatus: number): NodeJS.ProcessEnv => 
 };
 
 export const run = (script: string, options: Options = {}): Result => {
+  assertInsideFixture(fx.repo);
   const env = buildEnv(options.env ?? {}, options.pnpmStatus ?? 0);
   env.HELD = (options.hold ?? []).join(" ");
   mkdirSync(join(fx.dir, "sandsworn-slots"), { recursive: true });
@@ -166,6 +189,7 @@ export const useFixture = (): void => {
     const dir = mkdtempSync(join(tmpdir(), "inner-loop-"));
     Object.assign(fx, { dir, repo: join(dir, "repo"), fork: "", upstream: "" });
     mkdirSync(fx.repo);
+    mkdirSync(join(dir, "home"));
     installScripts(fx.repo, dir);
     buildHistory();
   });
