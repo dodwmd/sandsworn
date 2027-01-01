@@ -39,6 +39,8 @@ MAX_TEAM_ISLANDS = 3
 FOOT_CLEARANCE = 0.06
 FOOT_REACH = (0.25, 0.32)
 WALK_WEAR = (100, 60, 25)
+
+
 def to_source(points):
     points = np.atleast_2d(points)
     return np.c_[points[:, 0], -points[:, 2], points[:, 1]]

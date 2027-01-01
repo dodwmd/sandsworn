@@ -4,7 +4,8 @@ Reads the per-face `region` attribute (palette id from harvester_geo) and layers
 chipping, rust streaks, soot, scorch fans, settled dust, storm frosting. `bake_mode` Value nodes pick
 what the emission outputs: 0 base colour, 1 roughness, 2 metallic. TEAM faces end as luminance-only grey.
 A `Look` carries everything a house changes (palette, the soft regions that never chip, spall or rust, weathering colours,
-soot and scorch placement); MERIDIAN is the look of both Meridian figures.
+soot and scorch placement, the AO strength of the base map, a luminance ceiling per region, the grey range of the TEAM zone at
+the wreck); MERIDIAN is the look of both Meridian figures.
 """
 
 from dataclasses import dataclass
@@ -60,6 +61,9 @@ class Look:
     ground_dust: float = 0.7
     team_scorch: float = 1.0
     team_grey: float = 0.6
+    team_wreck: tuple = (0.28, 0.74)
+    ao_strength: float = 0.45
+    ceilings: tuple = ()
 
 
 MERIDIAN = Look(PALETTE, (geo.RUBBER,), geo.GLASS, SOOT_CENTRE, SCORCH_FANS)
@@ -70,6 +74,18 @@ def any_region(g, region, ids):
     for k in ids[1:]:
         mask = g.math("MAXIMUM", mask, g.is_region(region, k))
     return mask
+
+
+def limit_regions(g, col, region, ceilings):
+    """Scale the colour of each listed region down until its luminance is at most the region's ceiling."""
+    for key, ceiling in ceilings:
+        lum = g.node("ShaderNodeRGBToBW")
+        g.l.new(col, lum.inputs["Color"])
+        scale = g.math("MINIMUM", g.math("DIVIDE", ceiling, g.math("MAXIMUM", lum.outputs["Val"], 1e-6)), 1.0)
+        scaled = g.vmath("SCALE", col)
+        g.l.new(scale, scaled.inputs["Scale"])
+        col = g.mix(g.is_region(region, key), col, scaled.outputs[0])
+    return col
 
 
 def build_material(model_id, wear, shaded=False, seat=None, look=MERIDIAN):
@@ -186,9 +202,11 @@ def build_material(model_id, wear, shaded=False, seat=None, look=MERIDIAN):
     rough = g.mix(dust, rough, 0.93, "FLOAT")
     metal = g.mix(dust, metal, 0.0, "FLOAT")
 
+    col = limit_regions(g, col, region, look.ceilings)
     lum = g.node("ShaderNodeRGBToBW")
     g.l.new(col, lum.inputs["Color"])
-    grey = g.math("MAXIMUM", g.math("MINIMUM", lum.outputs["Val"], 0.74), 0.40 if wear else 0.28)
+    floor, cap = (0.40, 0.74) if wear else look.team_wreck
+    grey = g.math("MAXIMUM", g.math("MINIMUM", lum.outputs["Val"], cap), floor)
     grey_col = g.node("ShaderNodeCombineColor")
     for name in ("Red", "Green", "Blue"):
         g.l.new(grey, grey_col.inputs[name])

@@ -28,6 +28,7 @@ from harvester_geo import tri_count
 
 SPEC = model_for(MODEL)
 paint = importlib.import_module(SPEC["paint"])
+LOOK = getattr(paint, "LOOK", None) or paint.MERIDIAN
 ns = {"__file__": os.path.join(SOURCE_ROOT, SPEC["entry"]), "WEAR": WEAR, "BUILD": False}
 exec(open(ns["__file__"]).read(), ns)
 geo = ns["geo"]
@@ -154,7 +155,7 @@ def main():
     metal_node.outputs[0].default_value = 0.0
     occ = np.clip(ao[..., 0], 0, 1)
     base = colour.copy()
-    base[..., :3] *= (1.0 - SPEC.get("ao_strength", 0.45) * (1.0 - occ))[..., None]
+    base[..., :3] *= (1.0 - LOOK.ao_strength * (1.0 - occ))[..., None]
     orm = np.stack([occ, np.clip(rough[..., 0], 0, 1), np.clip(metal[..., 0], 0, 1), np.ones_like(occ)], axis=-1)
     save(base, "base", "sRGB")
     save(normal, "normal", "Non-Color")

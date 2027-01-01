@@ -5,10 +5,14 @@ nix-shell -p python3Packages.numpy --run "python3 assets/src/tessarine/tess_infa
 Runs the shared figure checks of the Meridian pipeline (GLB contract, node tree, pivots, wear bands, walk and fire clip), then
 the Tessarine rules of docs/art-bible/11-tessarine.md: TEAM share at the RTS camera (rear view and 8-azimuth mean inside the
 infantry band at wear 100 and 60), TEAM parts present in every state and never smaller at wear 60 and 25, at most 3 TEAM islands,
-the mantle beat of at least 0.06 tile (T6), the anchors of each state, the palette (no amber, canvas at least CIEDE2000 20 from
-every sand) and the baked base colour map of every state. Prints CHECK_PASS and exits 0, or one FAIL line per problem and exits 1.
+every TEAM panel at least 0.12 across the cloth, the mantle beat of at least 0.06 tile (T6), the anchors of each state, the
+triangle budget (580), the palette (no amber, canvas at least CIEDE2000 20 from every sand), the baked base colour map of every
+state (value split by visible area, TEAM grey, a scorched neutral wreck) and, in the rest pose and in every walk and fire pose,
+a sealed skin, no floating piece, a mantle hem that clears the body and TEAM cloth that nothing cuts.
+Prints CHECK_PASS and exits 0, or one FAIL line per problem and exits 1.
 """
 
+import json
 import os
 import sys
 
@@ -20,23 +24,31 @@ for folder in (HERE, os.path.join(HERE, "..", "meridian")):
 import figure_check as shared
 import figure_clip as clip
 import figure_data as data
+import tess_infantry_clearance as clearance
 import tess_infantry_color as color
 import tess_infantry_maps_check as maps
 import tess_infantry_palette as pal
+import tess_infantry_panels as panels
+import tess_infantry_pieces as pieces
+import tess_infantry_rig as rig
+import tess_infantry_seal as seal
 import tess_infantry_team as team
+import tess_infantry_value as value
 
 MODEL = data.model_for("tessarine/infantry")
 TEAM_BAND = (0.12, 0.18)
 BAND_STATES = (100, 60)
-TRI_TARGET = 600
+TRI_TARGET = 580
 MIN_BEAT = 0.06
-MIN_PANEL = (0.25, 0.12)
-PANEL_SLACK = 0.005
 SMOKE_STATES = (25, 0)
 
 
 def state_glb(directory, wear):
     return shared.Glb(os.path.join(directory, MODEL["id"] + data.STATE_FILES[wear] + ".glb"), MODEL)
+
+
+def state_label(wear):
+    return f"{MODEL['id']}{data.STATE_FILES[wear] or ' (wear 100)'}"
 
 
 def team_triangles(glb):
@@ -90,24 +102,11 @@ def survival_problems(directory):
     return problems
 
 
-def panel_problems(glb, label):
-    corners, flags, owners = team_triangles(glb)
-    problems = []
-    for name in MODEL["team_parts"]:
-        points = corners[flags & (owners == name)].reshape(-1, 3)
-        extent = np.sort(points.max(axis=0) - points.min(axis=0))[::-1]
-        print(f"TEAM_PANEL {label} {name} extent {extent[0]:.3f} x {extent[1]:.3f}")
-        if extent[0] < MIN_PANEL[0] - PANEL_SLACK or extent[1] < MIN_PANEL[1] - PANEL_SLACK:
-            problems.append(f"{label}: TEAM part {name} is {extent[0]:.3f} x {extent[1]:.3f}, under {MIN_PANEL[0]} x {MIN_PANEL[1]}")
-    return problems
-
-
 def beat_tip(glb):
     """Largest distance any mantle vertex moves between rest and the walk peak (T6)."""
     node = glb.parts()["mantle"]
     points = glb.world_vertices(node)
-    pivot = glb.origin(node)
-    moved = clip.rotate_about_x(points, pivot, MODEL["walk_mantle"])
+    moved = clip.rotate_about_x(points, glb.origin(node), MODEL["walk_mantle"])
     return float(np.linalg.norm(moved - points, axis=1).max())
 
 
@@ -130,7 +129,7 @@ def triangle_problems(glb, label):
 
 
 def palette_problems():
-    problems = [f"palette {name} {value} is amber" for name, value in pal.HEX.items() if pal.is_amber(pal.hex_rgb(value))]
+    problems = [f"palette {name} {hex_value} is amber" for name, hex_value in pal.HEX.items() if maps.is_amber(np.array(pal.hex_rgb(hex_value)))]
     canvas = color.to_lab(pal.hex_rgb(pal.HEX[pal.CANVAS]))
     for sand in pal.SAND:
         delta = float(color.delta_e_2000(canvas, color.to_lab(pal.hex_rgb(sand))))
@@ -140,34 +139,65 @@ def palette_problems():
     return problems
 
 
+def canvas_problems(glb, label):
+    if "coat" not in glb.parts():
+        return []
+    distances, mean = maps.canvas_distances(glb)
+    print(f"CANVAS {label} mean {np.round(mean, 3).tolist()} CIEDE2000 " + " ".join(f"{sand}:{delta:.2f}" for sand, delta in distances.items()))
+    return [f"{label}: canvas mean is {delta:.2f} from sand {sand}" for sand, delta in distances.items() if delta < pal.SAND_DELTA_E_MIN]
+
+
+def team_grey_problems(glb, wear, label):
+    grey, low, high, texels, kept = maps.team_grey(glb)
+    saturation = maps.team_saturation(glb)
+    print(f"TEAM_GREY {label} mean {grey:.3f} p1 {low:.3f} p99 {high:.3f} texels {texels} kept {kept:.2f} saturation {saturation:.3f}")
+    if wear == 0:
+        return wreck_grey_problems(label, grey, saturation)
+    problems = [f"{label}: TEAM grey mean {grey:.3f} outside {maps.TEAM_GREY_MEAN}"] if not maps.TEAM_GREY_MEAN[0] <= grey <= maps.TEAM_GREY_MEAN[1] else []
+    return problems + ([f"{label}: only {kept:.2f} of the TEAM zone keeps half its luminance, under {maps.TEAM_KEEP_SHARE}"] if kept < maps.TEAM_KEEP_SHARE else [])
+
+
+def wreck_grey_problems(label, grey, saturation):
+    low, high = maps.WRECK_TEAM_GREY_MEAN
+    problems = [f"{label}: wreck TEAM stubs have luminance {grey:.3f}, outside {low}-{high} (scorched dark)"] if not low <= grey <= high else []
+    return problems + ([f"{label}: wreck TEAM stubs have saturation {saturation:.3f}, not neutral grey"] if saturation > maps.WRECK_TEAM_SATURATION else [])
+
+
 def map_problems(glb, wear, label):
-    problems = []
     amber = maps.amber_texels(glb)
     print(f"AMBER {label} texels {amber}")
-    problems += [f"{label}: {amber} amber texels outside the TEAM zone"] if amber else []
-    if "coat" in glb.parts():
-        distances, mean = maps.canvas_distances(glb)
-        print(f"CANVAS {label} mean {np.round(mean, 3).tolist()} CIEDE2000 " + " ".join(f"{sand}:{delta:.2f}" for sand, delta in distances.items()))
-        problems += [f"{label}: canvas mean is {delta:.2f} from sand {sand}" for sand, delta in distances.items() if delta < pal.SAND_DELTA_E_MIN]
-    grey, low, high, texels, kept = maps.team_grey(glb)
-    print(f"TEAM_GREY {label} mean {grey:.3f} p1 {low:.3f} p99 {high:.3f} texels {texels} kept {kept:.2f}")
-    if wear and not maps.TEAM_GREY_MEAN[0] <= grey <= maps.TEAM_GREY_MEAN[1]:
-        problems.append(f"{label}: TEAM grey mean {grey:.3f} outside {maps.TEAM_GREY_MEAN}")
-    if wear and kept < maps.TEAM_KEEP_SHARE:
-        problems.append(f"{label}: only {kept:.2f} of the TEAM zone keeps half its luminance, under {maps.TEAM_KEEP_SHARE}")
+    problems = [f"{label}: {amber} amber texels outside the TEAM zone"] if amber else []
+    return problems + canvas_problems(glb, label) + team_grey_problems(glb, wear, label) + value.value_problems(glb, wear, label)
+
+
+def geometry_problems(glb, document, wear, label):
+    """Seal, floating pieces, mantle hem and TEAM cloth in the rest pose and in every clip pose (walk is valid for wear 100, 60, 25)."""
+    problems, skeleton = [], rig.rig_from_glb(glb)
+    for pose, soup in rig.poses(skeleton, document, wear):
+        where = f"{label} {pose}"
+        problems += seal.seal_problems(rig.all_triangles(soup), where) + pieces.floating_problems(soup, where)
+        problems += clearance.clearance_problems(soup, skeleton.team, where, wear)
     return problems
 
 
+def panel_problems(glb, label):
+    skeleton = rig.rig_from_glb(glb)
+    return panels.width_problems(skeleton.triangles, skeleton.team, MODEL["team_parts"], label)
+
+
+def state_problems(directory, wear, document):
+    label, glb = state_label(wear), state_glb(directory, wear)
+    problems = share_problems(glb, wear, label) + part_problems(glb, label) + anchor_problems(glb, wear, label)
+    problems += (panel_problems(glb, label) if wear else []) + triangle_problems(glb, label) + map_problems(glb, wear, label)
+    problems += geometry_problems(glb, document, wear, label)
+    return problems + (beat_problems(glb, label) if wear == 100 else [])
+
+
 def tessarine_problems(directory):
+    document = json.load(open(os.path.join(directory, MODEL["id"] + "-anim.json")))
     problems = palette_problems() + survival_problems(directory)
     for wear in data.STATE_ORDER:
-        label = f"{MODEL['id']}{data.STATE_FILES[wear] or ' (wear 100)'}"
-        glb = state_glb(directory, wear)
-        problems += share_problems(glb, wear, label) + part_problems(glb, label) + anchor_problems(glb, wear, label)
-        problems += panel_problems(glb, label) if wear else []
-        problems += triangle_problems(glb, label) + map_problems(glb, wear, label)
-        if wear == 100:
-            problems += beat_problems(glb, label)
+        problems += state_problems(directory, wear, document)
     return problems
 
 

@@ -1,7 +1,7 @@
-"""Closed cloth solids for the Tessarine infantry: lofted octagon rings and bowed hung panels (T3, chapter 11 section 2).
+"""Closed cloth solids for the Tessarine infantry: lofted rings and bowed hung panels (T3, chapter 11 section 2).
 
-Every piece is a closed slab (no zero-thickness sheet). A face pressed against the body is given the HIDDEN region, so
-tess_infantry_uv maps it onto the shared texel patch; the edge walls are the hem tape (SALT).
+Every piece is a closed solid (no zero-thickness sheet, no open end). A face pressed against the body is given the HIDDEN
+region, so tess_infantry_uv maps it onto the shared texel patch; the edge walls are the hem tape.
 """
 
 import math
@@ -9,49 +9,77 @@ from dataclasses import dataclass
 from typing import Callable
 
 import bmesh
-from mathutils import Vector
 
 from harvester_geo import V
 from tess_infantry_palette import CANVAS, HIDDEN, SALT
 
+OCTAGON = tuple(math.radians(22.5 + 45.0 * k) for k in range(8))
+HEXAGON = tuple(math.radians(60.0 * k) for k in range(6))
+FLAT_FACE = {8: math.cos(math.radians(22.5)), 6: math.cos(math.radians(30.0))}
+
 
 @dataclass(frozen=True)
 class PanelSpec:
-    surface: Callable
-    inward: Vector
-    thickness: float
+    """A bowed slab between two surfaces of (u, v) in 0..1; the columns in `team_columns` are the TEAM panel, the rest is its border."""
+
+    outer: Callable
+    inner: Callable
     us: tuple
     vs: tuple
     team_columns: tuple
+    cloth: int = CANVAS
+    tape: int = SALT
 
 
-OCTAGON = tuple(math.radians(22.5 + 45.0 * k) for k in range(8))
-FLAT_FACE = math.cos(math.radians(22.5))
+def ring(count, hx, hy, z, lift=None):
+    """Points around the axis with flat faces toward the axes (octagon) or the front and back (hexagon). `lift` is a height per corner."""
+    angles = OCTAGON if count == 8 else HEXAGON
+    lift = lift or (0.0,) * count
+    scale = 1.0 / FLAT_FACE[count]
+    return [V(hx * math.cos(a) * scale, hy * math.sin(a) * scale, z + lift[k]) for k, a in enumerate(angles)]
 
 
 def octagon(hx, hy, z, lift=None):
-    """Eight points around the axis, flat faces toward +-X and +-Y. `lift` gives each corner its own height offset."""
+    return ring(8, hx, hy, z, lift)
+
+
+def chamfered(hx, hy, chamfer, z, lift=None):
+    """A rectangle with cut corners as eight points in the octagon's order: the +X face ends, the front face, the -X face, the back face."""
     lift = lift or (0.0,) * 8
-    return [V(hx * math.cos(a) / FLAT_FACE, hy * math.sin(a) / FLAT_FACE, z + lift[k]) for k, a in enumerate(OCTAGON)]
+    x, y, cx, cy = hx, hy, hx - chamfer, hy - chamfer
+    corners = [(x, cy), (cx, y), (-cx, y), (-x, cy), (-x, -cy), (-cx, -y), (cx, -y), (x, -cy)]
+    return [V(px, py, z + lift[k]) for k, (px, py) in enumerate(corners)]
 
 
-def loft(part, rings, bands, closed=False):
-    """Join matching rings with one (region, team) entry per band, close a solid with caps (or back to the first ring)."""
-    verts = [[part.bm.verts.new(p) for p in ring] for ring in rings]
-    faces = []
-    for index, (region, team) in enumerate(bands):
-        upper = verts[(index + 1) % len(verts)]
-        faces += ring_faces(part, verts[index], upper, region, team)
-    if not closed:
-        faces.append(part.face(verts[0][::-1], HIDDEN))
-        faces.append(part.face(verts[-1], HIDDEN))
-    bmesh.ops.recalc_face_normals(part.bm, faces=faces)
-    return faces
+def hexagon(hx, hy, z):
+    return ring(6, hx, hy, z)
 
 
 def ring_faces(part, lower, upper, region, team):
+    """The quads between two rings. `team` is a flag for the whole band or the set of face indices that are TEAM."""
     count = len(lower)
-    return [part.face([lower[k], lower[(k + 1) % count], upper[(k + 1) % count], upper[k]], region, team) for k in range(count)]
+    flag = (lambda k: k in team) if isinstance(team, (set, frozenset)) else (lambda k: team)
+    return [part.face([lower[k], lower[(k + 1) % count], upper[(k + 1) % count], upper[k]], region, flag(k)) for k in range(count)]
+
+
+def fan(part, verts, apex, region):
+    """Triangles from a ring to a point above it, wound outward."""
+    tip = part.bm.verts.new(apex)
+    count = len(verts)
+    return [part.face([verts[k], verts[(k + 1) % count], tip], region) for k in range(count)]
+
+
+def loft(part, rings, bands, caps=(HIDDEN, HIDDEN), apex=None):
+    """Join matching rings with one (region, team) entry per band (team: a flag, or the set of TEAM face indices) and close the solid: a cap under the first ring and a cap
+    (or a fan to `apex`) over the last one. `caps` are the regions of those two ends."""
+    verts = [[part.bm.verts.new(p) for p in ring_points] for ring_points in rings]
+    faces = []
+    for index, (region, team) in enumerate(bands):
+        faces += ring_faces(part, verts[index], verts[index + 1], region, team)
+    faces.append(part.face(verts[0][::-1], caps[0]))
+    faces += fan(part, verts[-1], apex, caps[1]) if apex is not None else [part.face(verts[-1], caps[1])]
+    bmesh.ops.recalc_face_normals(part.bm, faces=faces)
+    return faces
 
 
 def surface_grid(part, us, vs, point):
@@ -59,22 +87,18 @@ def surface_grid(part, us, vs, point):
 
 
 def hung_panel(part, spec):
-    """A bowed closed slab: outer skin (CANVAS with a TEAM panel sewn into it), inner skin (HIDDEN), hem-tape walls (SALT).
-
-    `spec.surface(u, v)` gives the outer point for u and v in 0..1, `spec.inward` is the unit direction the inner skin is
-    offset along by `spec.thickness`; the columns in `spec.team_columns` are the TEAM panel, the rest is its hem border."""
+    """A bowed closed slab: outer skin (cloth with a TEAM panel sewn into it), inner skin (HIDDEN), hem-tape walls."""
     columns, rows = len(spec.us) - 1, len(spec.vs) - 1
-    outer = surface_grid(part, spec.us, spec.vs, spec.surface)
-    inner = surface_grid(part, spec.us, spec.vs, lambda u, v: spec.surface(u, v) + spec.inward * spec.thickness)
+    outer = surface_grid(part, spec.us, spec.vs, spec.outer)
+    inner = surface_grid(part, spec.us, spec.vs, spec.inner)
     faces = []
     for j in range(rows):
         for i in range(columns):
             quad = [(j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)]
-            team = i in spec.team_columns
-            faces.append(part.face([outer[a][b] for a, b in quad], CANVAS, team))
+            faces.append(part.face([outer[a][b] for a, b in quad], spec.cloth, i in spec.team_columns))
             faces.append(part.face([inner[a][b] for a, b in quad[::-1]], HIDDEN))
     for (a0, b0), (a1, b1) in boundary_edges(columns, rows):
-        faces.append(part.face([outer[a0][b0], outer[a1][b1], inner[a1][b1], inner[a0][b0]], SALT))
+        faces.append(part.face([outer[a0][b0], outer[a1][b1], inner[a1][b1], inner[a0][b0]], spec.tape))
     bmesh.ops.recalc_face_normals(part.bm, faces=faces)
     return faces
 

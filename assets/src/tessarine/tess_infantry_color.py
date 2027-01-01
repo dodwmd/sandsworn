@@ -60,3 +60,13 @@ def delta_e_2000(lab1, lab2):
     rt = -np.sin(np.radians(60 * np.exp(-(((hbar - 275) / 25) ** 2)))) * 2 * np.sqrt(cbar**7 / (cbar**7 + POW7))
     dc, dl = (c2 - c1) / sc, (l2 - l1) / sl
     return np.sqrt(dl**2 + dc**2 + (dhp / sh) ** 2 + rt * dc * (dhp / sh))
+
+
+def hue_saturation_value(image):
+    """Hue (degrees), saturation and value of sRGB floats shaped (..., 3)."""
+    image = np.asarray(image, float)
+    high, low = image.max(axis=-1), image.min(axis=-1)
+    spread = np.maximum(high - low, 1e-12)
+    r, g, b = image[..., 0], image[..., 1], image[..., 2]
+    hue = np.where(high == r, ((g - b) / spread) % 6, np.where(high == g, (b - r) / spread + 2, (r - g) / spread + 4)) * 60.0
+    return hue, np.where(high > 0, (high - low) / np.maximum(high, 1e-12), 0.0), high

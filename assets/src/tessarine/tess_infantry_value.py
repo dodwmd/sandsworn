@@ -1,0 +1,84 @@
+"""Value split of the baked base colour map (chapter 11 section 3, and the section 4 wreck), under two area weightings.
+
+Each triangle is read at four points of its UV triangle. `visible` weights it by the area the RTS camera angles see of it
+(tess_infantry_visible), so hidden faces count for nothing; `textured` weights it by its surface area, every triangle that owns
+texels (the shared hidden patch is excluded), which is the stricter reading because interior faces count. Wear 100, 60 and 25
+pass when, under both weightings, at least 40% of the surface has linear luminance 0.35 or higher and at most 25% lies in 0.10
+to 0.30, and at most 3% of the frame parts (legs, belt, torso, water-skin) reach 0.07. The wreck has its own band: at most 10%
+at 0.35 or higher (no pale cloth left) and at least 60% under 0.10.
+"""
+
+import numpy as np
+
+import tess_infantry_color as color
+import tess_infantry_maps_check as maps
+import tess_infantry_visible as visible
+
+BARYCENTRIC = np.array([[1 / 3, 1 / 3, 1 / 3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]])
+LIGHT, MID, FRAME_CEILING = 0.35, (0.10, 0.30), 0.07
+LIGHT_SHARE_MIN, MID_SHARE_MAX, FRAME_EXCESS_MAX = 0.40, 0.25, 0.03
+WRECK_LIGHT_MAX, WRECK_DARK_MIN, DARK = 0.10, 0.60, 0.10
+FRAME_PARTS = ("leg_L", "leg_R", "hips", "torso", "water_skin")
+WEIGHTINGS = ("visible", "textured")
+
+
+def texel_positions(uv):
+    points = np.einsum("sk,nkc->nsc", BARYCENTRIC, uv) * maps.MAP_SIZE
+    return np.clip(points[..., 1].astype(int), 0, maps.MAP_SIZE - 1), np.clip(points[..., 0].astype(int), 0, maps.MAP_SIZE - 1)
+
+
+def surface(glb):
+    """Per part: the weight of each triangle under each weighting and its (n, 4) luminance samples; hidden-patch triangles weigh 0."""
+    image_luminance, patch = color.luminance(maps.base_colour(glb)), maps.patch_mask()
+    parts = glb.parts()
+    triangles = {name: glb.world_vertices(node)[glb.triangles(node)] for name, node in parts.items()}
+    seen = visible.visible_area(np.concatenate(list(triangles.values())))
+    result, start = {}, 0
+    for name, node in parts.items():
+        rows, columns = texel_positions(maps.triangle_uvs(glb, node)[0])
+        owned = ~patch[rows[:, 0], columns[:, 0]]
+        count = len(triangles[name])
+        weights = {"visible": seen[start : start + count] * owned, "textured": visible.triangle_areas(triangles[name]) * owned}
+        result[name] = (weights, image_luminance[rows, columns])
+        start += count
+    return result
+
+
+def share(parts, weighting, test):
+    total = sum(weights[weighting].sum() for weights, _ in parts.values())
+    hit = sum((weights[weighting] * test(samples).mean(axis=1)).sum() for weights, samples in parts.values())
+    return float(hit / total)
+
+
+def frame_excess(parts, weighting):
+    frame = {name: entry for name, entry in parts.items() if name in FRAME_PARTS}
+    return share(frame, weighting, lambda samples: samples >= FRAME_CEILING)
+
+
+def split(parts, weighting):
+    light = share(parts, weighting, lambda samples: samples >= LIGHT)
+    mid = share(parts, weighting, lambda samples: (samples >= MID[0]) & (samples < MID[1]))
+    dark = share(parts, weighting, lambda samples: samples < DARK)
+    return light, mid, dark, frame_excess(parts, weighting)
+
+
+def rules(wear, light, mid, dark, excess):
+    if wear == 0:
+        return [
+            (light <= WRECK_LIGHT_MAX, f"{100 * light:.1f}% of the surface is at {LIGHT} or higher, over {100 * WRECK_LIGHT_MAX:.0f}%"),
+            (dark >= WRECK_DARK_MIN, f"{100 * dark:.1f}% of the surface is under {DARK}, under {100 * WRECK_DARK_MIN:.0f}%"),
+        ]
+    return [
+        (light >= LIGHT_SHARE_MIN, f"{100 * light:.1f}% of the surface is at {LIGHT} or higher, under {100 * LIGHT_SHARE_MIN:.0f}%"),
+        (mid <= MID_SHARE_MAX, f"{100 * mid:.1f}% of the surface is in {MID[0]} to {MID[1]}, over {100 * MID_SHARE_MAX:.0f}%"),
+        (excess <= FRAME_EXCESS_MAX, f"{100 * excess:.1f}% of the frame reaches luminance {FRAME_CEILING}, over {100 * FRAME_EXCESS_MAX:.0f}%"),
+    ]
+
+
+def value_problems(glb, wear, label):
+    parts, problems = surface(glb), []
+    for weighting in WEIGHTINGS:
+        light, mid, dark, excess = split(parts, weighting)
+        print(f"VALUE_SPLIT {label} {weighting}: light {100 * light:.1f}% mid {100 * mid:.1f}% dark {100 * dark:.1f}% frame over {100 * excess:.1f}%")
+        problems += [f"{label}: {weighting} weighting, {message}" for holds, message in rules(wear, light, mid, dark, excess) if not holds]
+    return problems

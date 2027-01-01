@@ -11,15 +11,14 @@ from harvester_paint import lin
 from tess_infantry_data import MODEL
 
 __all__ = ["lin", "build_material", "LOOK"]
-TEAM = 7
 PALETTE = {region: (pal.HEX[region], pal.ROUGHNESS[region], pal.METAL.get(region, 0.0)) for region in pal.HEX}
-PALETTE[TEAM] = (None, 0.95, 0.0)
-MUZZLE = (0.17, 0.24, 0.465)
+PALETTE[pal.TEAM] = (None, 0.95, 0.0)
+MUZZLE = (0.155, 0.24, 0.465)
 SCORCH_FANS = {
     MODEL["id"]: {
         100: [],
         60: [((-0.1, -0.12, 0.5), 0.14), ((0.1, 0.1, 0.32), 0.12)],
-        25: [((-0.1, -0.12, 0.5), 0.2), ((0.1, 0.1, 0.32), 0.18), ((0.0, 0.1, 0.62), 0.14)],
+        25: [((-0.1, -0.12, 0.5), 0.14), ((0.1, 0.1, 0.32), 0.12), ((0.0, 0.1, 0.62), 0.1)],
         0: [((0.0, 0.0, 0.4), 0.4), ((0.0, 0.15, 0.2), 0.3)],
     }
 }
@@ -29,7 +28,7 @@ LOOK = base.Look(
     glass=None,
     soot_centre={MODEL["id"]: MUZZLE},
     scorch_fans=SCORCH_FANS,
-    tint=(0.2, 1.2),
+    tint=(0.2, 1.9),
     under=("2A2622", "4A2F26"),
     rust=pal.HEX[pal.RUST],
     frost=(0.30, 0.34, 0.32),
@@ -39,6 +38,9 @@ LOOK = base.Look(
     ground_dust=0.25,
     team_scorch=0.0,
     team_grey=0.46,
+    team_wreck=(0.04, 0.09),
+    ao_strength=0.15,
+    ceilings=((pal.SPAR, 0.06), (pal.CORD, 0.064)),
 )
 
 

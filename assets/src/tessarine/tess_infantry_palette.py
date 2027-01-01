@@ -24,23 +24,3 @@ PATCH_SIZE = 0.06
 
 def hex_rgb(value):
     return tuple(int(value[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
-
-
-def hue_saturation_value(rgb):
-    high, low = max(rgb), min(rgb)
-    spread = high - low
-    if spread == 0:
-        return 0.0, 0.0, high
-    r, g, b = rgb
-    if high == r:
-        hue = ((g - b) / spread) % 6
-    elif high == g:
-        hue = (b - r) / spread + 2
-    else:
-        hue = (r - g) / spread + 4
-    return hue * 60.0, spread / high, high
-
-
-def is_amber(rgb):
-    hue, saturation, value = hue_saturation_value(rgb)
-    return AMBER_HUE[0] <= hue <= AMBER_HUE[1] and saturation > AMBER_SATURATION and value > AMBER_VALUE

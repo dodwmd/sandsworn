@@ -19,13 +19,12 @@ MODEL = {
     "paint": "tess_infantry_paint",
     "size_class": "infantry",
     "box": (0.40, 0.48, 0.90),
-    "ao_strength": 0.15,
     "hip_z": 0.44,
     "joints": {
         "hips": (0, 0, 0.44), "leg_L": (-0.085, 0, 0.44), "leg_R": (0.085, 0, 0.44), "torso": (0, 0, 0.47), "coat": (0, 0, 0.47),
-        "head": (0, 0, 0.725), "mantle": (0, 0, 0.725), "chest_flap": (0, 0.115, 0.60), "sash": (0, 0, 0.52), "backpack": (0, -0.125, 0.62),
-        "bedroll": (0, -0.20, 0.36), "water_skin": (-0.05, -0.20, 0.30), "arm_L": (-0.125, 0, 0.70), "arm_R": (0.125, 0, 0.70),
-        "rifle": (0.17, 0, 0.46),
+        "head": (0, 0, 0.725), "mantle": (0, 0, 0.725), "chest_flap": (0, 0.115, 0.50), "sash": (0, 0, 0.52), "backpack": (0, -0.125, 0.50),
+        "bedroll": (0, -0.19, 0.235), "water_skin": (-0.135, -0.17, 0.23), "arm_L": (-0.11, 0, 0.70), "arm_R": (0.11, 0, 0.70),
+        "rifle": (0.155, 0, 0.46),
     },
     "parent": {
         "hips": None, "leg_L": "hips", "leg_R": "hips", "torso": "hips", "coat": "torso", "head": "torso", "mantle": "torso",
@@ -50,6 +49,6 @@ MODEL = {
     "worn": ("coat", "mantle", "chest_flap", "backpack"),
     "fire": {"rifle": (0.0, (0.0, -0.06, 0.0))},
     "walk_arms": {"arm_L": -20.0, "arm_R": 5.0},
-    "walk_mantle": 25.0,
+    "walk_mantle": 15.0,
     "team_parts": ("mantle", "chest_flap", "backpack"),
 }

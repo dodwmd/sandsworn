@@ -15,11 +15,14 @@ for folder in (HERE, os.path.join(HERE, "..", "world"), os.path.join(HERE, "..",
 import check_sandwyrm_glb as png_reader
 import tess_infantry_color as color
 import tess_infantry_palette as pal
+import tess_infantry_team as raster
 from compare_glb import accessor
 
 MAP_SIZE = 128
 CANVAS_HEIGHTS = (0.43, 0.56)
 TEAM_GREY_MEAN = (0.45, 0.75)
+WRECK_TEAM_GREY_MEAN = (0.0, 0.10)
+WRECK_TEAM_SATURATION = 0.02
 TEAM_KEEP_LUMINANCE = 0.30
 TEAM_KEEP_SHARE = 0.40
 ERODE = 1
@@ -49,12 +52,10 @@ def triangle_mask(corners):
     x0, x1 = int(corners[:, 0].min()), int(np.ceil(corners[:, 0].max()))
     y0, y1 = int(corners[:, 1].min()), int(np.ceil(corners[:, 1].max()))
     gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
-    a, b, c = corners
-    det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
-    if abs(det) < 1e-9:
+    weights = raster.barycentric(corners, gx, gy)
+    if weights is None:
         return mask
-    u = ((gx - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (gy - a[1])) / det
-    v = ((b[0] - a[0]) * (gy - a[1]) - (gx - a[0]) * (b[1] - a[1])) / det
+    u, v = weights
     inside = (u >= 0) & (v >= 0) & (u + v <= 1)
     rows, cols = np.clip(gy.astype(int), 0, MAP_SIZE - 1), np.clip(gx.astype(int), 0, MAP_SIZE - 1)
     mask[rows[inside], cols[inside]] = True
@@ -72,7 +73,7 @@ def patch_mask():
     """The shared hidden-face patch in image rows (glTF v runs down, Blender v up)."""
     mask = np.zeros((MAP_SIZE, MAP_SIZE), bool)
     lo, hi = pal.PATCH_ORIGIN[0], pal.PATCH_ORIGIN[0] + pal.PATCH_SIZE
-    rows = slice(int((1 - hi) * MAP_SIZE) - 1, int((1 - lo) * MAP_SIZE) + 1)
+    rows = slice(max(0, int((1 - hi) * MAP_SIZE) - 1), int((1 - lo) * MAP_SIZE) + 1)
     mask[rows, int(lo * MAP_SIZE) - 1 :] = True
     return mask
 
@@ -106,20 +107,16 @@ def canvas_body(glb, node):
     return (height > CANVAS_HEIGHTS[0]) & (height < CANVAS_HEIGHTS[1])
 
 
-def hue_saturation_value(image):
-    high, low = image.max(axis=-1), image.min(axis=-1)
-    spread = np.maximum(high - low, 1e-12)
-    r, g, b = image[..., 0], image[..., 1], image[..., 2]
-    hue = np.where(high == r, ((g - b) / spread) % 6, np.where(high == g, (b - r) / spread + 2, (r - g) / spread + 4)) * 60.0
-    return hue, np.where(high > 0, (high - low) / np.maximum(high, 1e-12), 0.0), high
+def is_amber(rgb):
+    """Per colour: hue 15 to 50, S over 0.35 and V over 0.55 (sRGB floats shaped (..., 3))."""
+    hue, saturation, value = color.hue_saturation_value(rgb)
+    return (hue >= pal.AMBER_HUE[0]) & (hue <= pal.AMBER_HUE[1]) & (saturation > pal.AMBER_SATURATION) & (value > pal.AMBER_VALUE)
 
 
 def amber_texels(glb):
-    """Texels outside the TEAM zone whose colour is in the forbidden amber range (hue 15 to 50, S over 0.35, V over 0.55)."""
+    """Texels outside the TEAM zone whose colour is in the forbidden amber range."""
     nodes = list(glb.parts().values())
-    mask = texels_of(glb, nodes, team=False)
-    hue, saturation, value = hue_saturation_value(base_colour(glb)[mask])
-    return int(((hue >= pal.AMBER_HUE[0]) & (hue <= pal.AMBER_HUE[1]) & (saturation > pal.AMBER_SATURATION) & (value > pal.AMBER_VALUE)).sum())
+    return int(is_amber(base_colour(glb)[texels_of(glb, nodes, team=False)]).sum())
 
 
 def canvas_distances(glb):
@@ -130,9 +127,18 @@ def canvas_distances(glb):
     return {sand: float(color.delta_e_2000(lab, color.to_lab(pal.hex_rgb(sand)))) for sand in pal.SAND}, mean
 
 
-def team_grey(glb):
-    """Linear luminance of the TEAM texels one texel in from their island edge: mean, 1st and 99th percentile, texels, share kept."""
+def team_texels(glb):
+    """sRGB colours of the TEAM texels one texel in from their island edge."""
     nodes = list(glb.parts().values())
-    mask = eroded(texels_of(glb, nodes, team=True))
-    lum = color.luminance(base_colour(glb)[mask])
-    return float(lum.mean()), float(np.percentile(lum, 1)), float(np.percentile(lum, 99)), int(mask.sum()), float((lum >= TEAM_KEEP_LUMINANCE).mean())
+    return base_colour(glb)[eroded(texels_of(glb, nodes, team=True))]
+
+
+def team_grey(glb):
+    """Linear luminance of the TEAM texels: mean, 1st and 99th percentile, texels, share kept."""
+    lum = color.luminance(team_texels(glb))
+    return float(lum.mean()), float(np.percentile(lum, 1)), float(np.percentile(lum, 99)), len(lum), float((lum >= TEAM_KEEP_LUMINANCE).mean())
+
+
+def team_saturation(glb):
+    """Largest HSV saturation of any TEAM texel."""
+    return float(color.hue_saturation_value(team_texels(glb))[1].max())
