@@ -39,12 +39,13 @@ SPALL_STONES = (
     lumps.Lump((0.25, -0.445, 0.04), (0.09, 0.08, 0.07), 31.0, on_ground=True, size=(6, 4)),
     lumps.Lump((0.39, -0.24, 0.035), (0.07, 0.07, 0.06), 32.0, on_ground=True, size=(6, 4)),
 )
+NO_TILT = (0.0, 0.0, 0.0, 0.0)
 CELLS = (
-    fracture.Cell((297.0, 335.0), (0.46, 0.65), 0.50, 41.0),
-    fracture.Cell((136.0, 168.0), (0.78, 0.985), 0.46, 42.0),
-    fracture.Cell((50.0, 88.0), (0.82, 1.09), 0.44, 43.0, dome=True),
-    fracture.Cell((182.0, 236.0), (0.36, 0.565), 0.34, 44.0),
-    fracture.Cell((240.0, 290.0), (0.0, 0.215), 0.30, 45.0),
+    fracture.Cell((293.0, 327.0), (0.42, 0.66), 0.62, 41.0, NO_TILT),
+    fracture.Cell((-34.0, 18.0), (0.56, 0.80), 0.30, 42.0, NO_TILT),
+    fracture.Cell((113.0, 157.0), (0.84, 1.05), 0.38, 43.0, (0.0, 0.05, 0.0, -0.05), dome=True),
+    fracture.Cell((178.0, 222.0), (0.36, 0.60), 0.24, 44.0, NO_TILT),
+    fracture.Cell((228.0, 288.0), (0.0, 0.24), 0.24, 45.0, NO_TILT),
 )
 LUMP_HIGH = (48, 30)
 ANCHORS = {"anchor_blast": Vector((0.0, 0.0, 0.55)), "anchor_dust": Vector((0.0, 0.0, 0.02))}

@@ -18,6 +18,7 @@ FROST, SAND = "D8D2C4", "CFAF76"
 ROUGHNESS = 0.88
 FRESH_ROUGHNESS = 0.78
 CRACK_ROUGHNESS = 0.95
+FACET_TONE, FRESH_SHARE = 0.3, 0.7
 
 
 def colour(hexstring):
@@ -36,6 +37,13 @@ def weathered_rock(g, pos, normal, height):
     up = g.ramp(g.vmath("DOT_PRODUCT", normal, (0, 0, 1)).outputs["Value"], 0.4, 1.0)
     bleach = g.math("MULTIPLY", g.ramp(height, 0.5, 1.05), g.math("MULTIPLY_ADD", up, 0.5, 0.35))
     return g.mix(g.math("MULTIPLY", bleach, 0.6), col, colour(BLEACHED_CAP))
+
+
+def fracture_facets(g, col, facet):
+    """Each planar face has its own tone; the fracture planes (facet 1) are fresh rock."""
+    col = g.vmath("MULTIPLY", col, g.math("MULTIPLY_ADD", facet, FACET_TONE, 1.0)).outputs[0]
+    fresh = g.ramp(facet, 0.7, 1.0)
+    return g.mix(g.math("MULTIPLY", fresh, FRESH_SHARE), col, colour(FRESH_LIGHT))
 
 
 def west_exposure(g, normal):
@@ -68,8 +76,8 @@ def build_material(shaded=False):
     g.l.new(pos, xyz.inputs[0])
     height = xyz.outputs["Z"]
     region = attribute(g, "region")
-    crack, pit = attribute(g, "crack"), attribute(g, "pit")
-    col = weathered_rock(g, pos, normal, height)
+    crack, pit, facet = attribute(g, "crack"), attribute(g, "pit"), attribute(g, "facet")
+    col = fracture_facets(g, weathered_rock(g, pos, normal, height), facet)
     col = frost_and_sand(g, col, pos, normal, height)
     col = marks(g, col, crack, pit)
     is_fresh = g.is_region(region, FRESH)

@@ -1,20 +1,22 @@
-"""Surface detail of the boulder high poly: stress cracks, the joint line, tafoni pits and chipped relief.
+"""Surface detail of the boulder high poly: stress cracks, the oblique joint, fracture facets, tafoni pits and chipped relief.
 
 Pure numpy over vertex positions (n, 3) plus the cracks' knot paths. The high poly is displaced along its normals by
-`relief` and carries `crack` and `pit` point attributes that the bake shader reads for colour. Cracks are paths of
-(angle in degrees, height) knots on the standing surface; width and depth are per state: the intact boulder has fine
-surface cracks (colour only) and the cracked one has deep fracture lines about 0.06 tile wide, which is 2 px at the far zoom of 27 px per tile and more at the RTS zoom.
+`relief` and carries `crack`, `pit` and `facet` point attributes that the bake shader reads for colour. Cracks are paths
+of (angle in degrees, height) knots on the standing surface that taper to hairlines at both ends; width and depth are per
+state: the intact boulder has fine surface cracks (colour only) and the cracked one has deep fracture lines 0.03 tile wide
+at the middle, 1 px at the far zoom of 27 px per tile and more at the RTS zoom. `facet` is the tone of the planar face a
+point lies on, with the fracture planes lit as fresh rock.
 """
 
 import math
 
 import numpy as np
 
-from boulder_shape import lerp, surface
+from boulder_shape import FACES, binding_face, lerp, surface
 from harvester_geo import hsh
 
 INTACT, CRACKED = 100, 60
-JOINT = ((150, 0.52), (210, 0.53), (280, 0.51), (340, 0.53), (400, 0.52), (460, 0.51), (510, 0.52))
+JOINT = ((196, 0.30), (214, 0.47), (236, 0.60), (262, 0.74), (290, 0.83))
 FINE_CRACKS = (
     ((284, 0.97), (279, 0.84), (286, 0.66)),
     ((22, 0.93), (352, 0.70), (358, 0.55)),
@@ -23,14 +25,17 @@ FINE_CRACKS = (
 DEEP_CRACKS = (
     ((248, 0.98), (252, 0.84), (246, 0.62), (250, 0.40)),
     ((206, 0.97), (212, 0.80), (202, 0.58), (208, 0.38)),
-    ((268, 0.98), (272, 0.76), (266, 0.58)),
+    ((256, 0.72), (268, 0.64), (282, 0.52), (298, 0.42)),
     ((12, 0.96), (8, 0.72), (14, 0.50)),
     ((100, 0.97), (106, 0.74), (98, 0.50)),
 )
-FINE_HALF_WIDTH, DEEP_HALF_WIDTH, JOINT_HALF_WIDTH = 0.005, 0.03, 0.006
-DEEP_GROOVE, JOINT_GROOVE, PIT_DEPTH = 0.02, 0.006, 0.012
+FINE_HALF_WIDTH, DEEP_HALF_WIDTH, JOINT_HALF_WIDTH = 0.005, 0.015, 0.006
+TIP_WIDTH = 0.2
+DEEP_GROOVE, JOINT_GROOVE, PIT_DEPTH = 0.022, 0.006, 0.012
 PIT_COUNT, PIT_SEED = 18, 7.0
-CHIP_AMPLITUDE, FACET_AMPLITUDE, BEDDING_AMPLITUDE = 0.004, 0.012, 0.0025
+CHIP_AMPLITUDE, FACET_AMPLITUDE = 0.004, 0.012
+FRACTURE_FACES = (1, 6)
+FACET_SPREAD = 0.9
 
 
 def path_points(knots, seed):
@@ -47,21 +52,38 @@ def path_points(knots, seed):
     return np.array(points)
 
 
-def distance_to_path(points, path):
-    """Smallest distance of each point (n, 3) to the polyline `path` (m, 3)."""
-    starts, ends = path[:-1], path[1:]
-    along = ends - starts
-    length2 = np.maximum((along**2).sum(axis=1), 1e-12)
-    rel = points[:, None, :] - starts[None, :, :]
-    t = np.clip((rel * along[None]).sum(axis=2) / length2[None], 0.0, 1.0)
-    nearest = starts[None] + t[..., None] * along[None]
-    return np.sqrt(((points[:, None, :] - nearest) ** 2).sum(axis=2)).min(axis=1)
+def path_fractions(path):
+    """Position of each polyline vertex along the polyline, 0 at the start and 1 at the end."""
+    steps = np.sqrt(((path[1:] - path[:-1]) ** 2).sum(axis=1))
+    return np.concatenate([[0.0], np.cumsum(steps)]) / steps.sum()
 
 
-def groove(points, paths, half_width):
+def nearest_on_path(points, path):
+    """(distance, fraction along the path) of the nearest point of the polyline `path` (m, 3) for each point (n, 3)."""
+    fractions = path_fractions(path)
+    best = np.full(len(points), np.inf)
+    where = np.zeros(len(points))
+    for start, end, f0, f1 in zip(path[:-1], path[1:], fractions[:-1], fractions[1:]):
+        along = end - start
+        t = np.clip(((points - start) @ along) / max(float(along @ along), 1e-12), 0.0, 1.0)
+        distance = np.sqrt(((points - (start + t[:, None] * along)) ** 2).sum(axis=1))
+        closer = distance < best
+        best = np.where(closer, distance, best)
+        where = np.where(closer, f0 + t * (f1 - f0), where)
+    return best, where
+
+
+def taper(fraction):
+    """Width factor along a crack: a hairline at both ends, full in the middle."""
+    return TIP_WIDTH + (1.0 - TIP_WIDTH) * np.sin(np.pi * np.clip(fraction, 0.0, 1.0)) ** 0.6
+
+
+def groove(points, paths, half_width, tapered=False):
     field = np.zeros(len(points))
     for path in paths:
-        field = np.maximum(field, np.exp(-((distance_to_path(points, path) / half_width) ** 2)))
+        distance, fraction = nearest_on_path(points, path)
+        width = half_width * (taper(fraction) if tapered else 1.0)
+        field = np.maximum(field, np.exp(-((distance / width) ** 2)))
     return field
 
 
@@ -69,9 +91,9 @@ def crack_fields(points, wear):
     """(mask, depth): crack mask in 0..1 for colour and the groove depth in tiles, per point."""
     joint = groove(points, [path_points(JOINT, 3.0)], JOINT_HALF_WIDTH)
     if wear == CRACKED:
-        deep = groove(points, [path_points(k, 10.0 + i) for i, k in enumerate(DEEP_CRACKS)], DEEP_HALF_WIDTH)
+        deep = groove(points, [path_points(k, 10.0 + i) for i, k in enumerate(DEEP_CRACKS)], DEEP_HALF_WIDTH, True)
         return np.maximum(deep, joint), DEEP_GROOVE * deep + JOINT_GROOVE * joint
-    fine = groove(points, [path_points(k, 20.0 + i) for i, k in enumerate(FINE_CRACKS)], FINE_HALF_WIDTH)
+    fine = groove(points, [path_points(k, 20.0 + i) for i, k in enumerate(FINE_CRACKS)], FINE_HALF_WIDTH, True)
     return np.maximum(fine, joint), JOINT_GROOVE * joint
 
 
@@ -116,15 +138,27 @@ def smooth_noise(points, scale, seed):
 
 
 def chipped(points):
-    """Relief in tiles: broad facets, chipping and bedding strata."""
+    """Relief in tiles: broad facets and chipping."""
     facets = smooth_noise(points, 9.0, 1.0) - 0.5
     chips = smooth_noise(points, 38.0, 2.0) - 0.5
-    bedding = np.sin(points[:, 2] * 52.0 + smooth_noise(points, 6.0, 3.0) * 6.0)
-    return FACET_AMPLITUDE * 2 * facets + CHIP_AMPLITUDE * 2 * chips + BEDDING_AMPLITUDE * bedding
+    return FACET_AMPLITUDE * 2 * facets + CHIP_AMPLITUDE * 2 * chips
+
+
+def facet_tones():
+    tones = [FACET_SPREAD * (hsh(index, 5.0, 2.0) - 0.5) for index in range(len(FACES))]
+    for index in FRACTURE_FACES:
+        tones[index] = 1.0
+    return tones
+
+
+def facet_field(points):
+    """Tone of the planar face under each point: about 0 on weathered faces, 1 on the fracture planes."""
+    tones = facet_tones()
+    return np.array([tones[binding_face(x, y, z)[0]] for x, y, z in points])
 
 
 def relief(points, wear):
-    """(displacement along the normal, crack mask, pit mask) for the high-poly vertices."""
+    """(displacement along the normal, crack mask, pit mask, facet tone) for the high-poly vertices."""
     mask, depth = crack_fields(points, wear)
     pits = pit_field(points)
-    return chipped(points) - depth - PIT_DEPTH * pits, mask, pits
+    return chipped(points) - depth - PIT_DEPTH * pits, mask, pits, facet_field(points)

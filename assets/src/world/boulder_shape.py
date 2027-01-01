@@ -6,6 +6,7 @@ Tiles, z up, +Y north; the camera looks from the south. The whole mass stays ins
 """
 
 import math
+from typing import NamedTuple
 
 from mathutils import Vector
 
@@ -14,27 +15,39 @@ from harvester_geo import hsh
 HALF = 0.49
 TOP_Z = 1.10
 CAP_TOP_Z = 1.00
-TILT = -0.09
-AMPLITUDE = 0.2
-SQUARENESS = 2.6
-WEDGE = 0.30
-PROFILE = (
-    (0.00, 0.38), (0.15, 0.34), (0.30, 0.40), (0.44, 0.47), (0.58, 0.52), (0.72, 0.53),
-    (0.82, 0.53), (0.90, 0.47), (0.96, 0.38), (1.00, 0.29),
-)
-LOBES = ((2, 0.07, 0.6, 1.3), (3, 0.05, 2.1, -1.7))
-FRACTURE_PLANES = (
-    (205.0, 0.44, 0.55, 1.02),
-    (335.0, 0.45, 0.55, 1.02),
-    (268.0, 0.36, 0.30, 0.70),
-    (35.0, 0.37, 0.34, 0.78),
-    (150.0, 0.38, 0.22, 0.62),
-    (300.0, 0.32, 0.02, 0.30),
-)
-PLANE_SOFTNESS = 0.12
+AMPLITUDE = 0.05
+SOFTNESS = 40.0
+MIN_RADIUS = 0.02
+FOOT_RATIO, FOOT_HEIGHT = 0.90, 0.40
+LEAN = (-0.12, 0.09)
+LEAN_START = 0.30
+LOBES = ((2, 0.03, 0.6, 1.3), (3, 0.025, 2.1, -1.7))
 PEDESTAL_LEVELS = (0.00, 0.15, 0.30)
-BODY_LEVELS = (0.30, 0.44, 0.58, 0.72)
-CAP_LEVELS = (0.72, 0.82, 0.90, 0.96, 1.00)
+BODY_LEVELS = (0.30, 0.40, 0.50)
+CAP_LEVELS = (0.50, 0.64, 0.78, 0.90, 1.00)
+
+
+class Face(NamedTuple):
+    """A planar face of the mass: its azimuth (degrees), its distance at the widest height, that height, and the
+    slopes (distance lost per unit of height) below and above it."""
+
+    azimuth: float
+    reach: float
+    widest: float
+    below: float
+    above: float
+
+
+FACES = (
+    Face(0.0, 0.46, 0.45, 0.30, 1.00),
+    Face(45.0, 0.66, 0.62, 0.22, 1.20),
+    Face(90.0, 0.51, 0.80, 0.30, 1.30),
+    Face(140.0, 0.66, 0.90, 0.25, 1.50),
+    Face(185.0, 0.50, 0.85, 0.40, 1.20),
+    Face(230.0, 0.64, 0.62, 0.22, 1.00),
+    Face(270.0, 0.52, 0.60, 0.20, 1.00),
+    Face(315.0, 0.62, 0.50, 0.28, 1.20),
+)
 
 
 def lerp(a, b, t):
@@ -58,53 +71,67 @@ def value_noise(u, v, seed, period):
     return lerp(low, high, fv)
 
 
+def smoothstep_between(z, low, high):
+    return fade(max(0.0, min(1.0, (z - low) / (high - low))))
+
+
+def spine(z):
+    """Centre of the cross-section at height z: on the axis up to the pedestal, then leaning west and north."""
+    t = max(0.0, (z - LEAN_START) / (TOP_Z - LEAN_START)) ** 1.5
+    return LEAN[0] * t, LEAN[1] * t
+
+
+def axis_point(z):
+    cx, cy = spine(z)
+    return Vector((cx, cy, z))
+
+
+def face_support(face, z):
+    """Distance of the face from the origin at height z: widest at `widest`, dropping on both sides."""
+    return face.reach - face.below * max(0.0, face.widest - z) - face.above * max(0.0, z - face.widest)
+
+
+def face_radius(face, theta, z):
+    """Radius from the spine at which the ray at theta meets the face, or None when the ray runs away from it."""
+    facing = math.cos(theta - math.radians(face.azimuth))
+    if facing < 0.1:
+        return None
+    cx, cy = spine(z)
+    offset = cx * math.cos(math.radians(face.azimuth)) + cy * math.sin(math.radians(face.azimuth))
+    return max(face_support(face, z) - offset, 0.0) / facing
+
+
+def binding_face(x, y, z):
+    """(index of the face a point lies on, whether it is on the crown slope above the widest height)."""
+    gaps = [x * math.cos(math.radians(f.azimuth)) + y * math.sin(math.radians(f.azimuth)) - face_support(f, z) for f in FACES]
+    index = max(range(len(FACES)), key=gaps.__getitem__)
+    return index, z > FACES[index].widest
+
+
+def blended_minimum(radii):
+    """Smooth minimum: exactly the nearest face far from an edge, a small rounding where two faces meet."""
+    return sum(max(r, 1e-3) ** -SOFTNESS for r in radii) ** (-1.0 / SOFTNESS)
+
+
 def grain(theta, z, seed=1.0):
     u = theta / (2 * math.pi)
     return 0.7 * value_noise(u * 8, z * 5, seed, 8) + 0.3 * value_noise(u * 16, z * 11, seed + 3, 16)
 
 
-def profile_radius(z):
-    for (z0, r0), (z1, r1) in zip(PROFILE, PROFILE[1:]):
-        if z <= z1:
-            return lerp(r0, r1, (z - z0) / (z1 - z0))
-    return PROFILE[-1][1]
-
-
-def section(theta):
-    c, s = abs(math.cos(theta)), abs(math.sin(theta))
-    return (c**SQUARENESS + s**SQUARENESS) ** (-1.0 / SQUARENESS)
-
-
-def wedge(theta, z):
-    """The west face leans in as it rises: a blunt wedge that is widest at its foot."""
-    lean = fade(max(0.0, min(1.0, (z - 0.15) / 0.55))) * (1.0 - fade(max(0.0, min(1.0, (z - 0.74) / 0.14))))
-    return -WEDGE * 0.5 * (1.0 - math.cos(theta)) * lean
-
-
 def lobes(theta, z):
     """Low-order bulges whose phase turns with height, so the mass is not the same shape at every level."""
-    body = fade(max(0.0, min(1.0, (z - 0.2) / 0.3)))
+    body = smoothstep_between(z, 0.2, 0.5)
     return body * sum(size * math.cos(order * theta + phase + twist * z) for order, size, phase, twist in LOBES)
 
 
-def plane_limit(theta, z):
-    """Radius allowed by the fracture planes that cut the mass at this height: a flat face seen from its normal."""
-    limit = 10.0
-    for direction, distance, low, high in FRACTURE_PLANES:
-        facing = math.cos(theta - math.radians(direction))
-        window = fade(max(0.0, min(1.0, (z - low) / PLANE_SOFTNESS))) * (1.0 - fade(max(0.0, min(1.0, (z - high) / PLANE_SOFTNESS))))
-        if facing > 0.15 and window > 0.0:
-            limit = min(limit, lerp(10.0, distance / facing, window))
-    return limit
+def foot(z):
+    return lerp(FOOT_RATIO, 1.0, smoothstep_between(z, 0.0, FOOT_HEIGHT))
 
 
 def mass_radius(theta, z):
-    raw = profile_radius(z) * section(theta) * (1.0 + AMPLITUDE * (grain(theta, z) - 0.4) + wedge(theta, z) + lobes(theta, z))
-    return min(raw, plane_limit(theta, z))
-
-
-def tilted_z(theta, z):
-    return z - TILT * math.sin(theta) * (z / TOP_Z) ** 2
+    radii = [r for r in (face_radius(face, theta, z) for face in FACES) if r is not None]
+    rough = 1.0 + AMPLITUDE * (grain(theta, z) - 0.4) + lobes(theta, z)
+    return max(blended_minimum(radii) * foot(z) * rough, MIN_RADIUS)
 
 
 def clamp_to_box(x, y, half=HALF):
@@ -113,19 +140,24 @@ def clamp_to_box(x, y, half=HALF):
 
 def surface(theta, z, half=HALF):
     r = mass_radius(theta, z)
-    x, y = clamp_to_box(r * math.cos(theta), r * math.sin(theta), half)
-    return Vector((x, y, tilted_z(theta, z)))
+    cx, cy = spine(z)
+    x, y = clamp_to_box(cx + r * math.cos(theta), cy + r * math.sin(theta), half)
+    return Vector((x, y, z))
+
+
+def crown_point():
+    return axis_point(TOP_Z)
 
 
 def dome_point(theta, t, half=HALF):
-    """Point on the cap top: t = 0 at the top ring, 1 at the crown (a gentle dome)."""
-    rim = surface(theta, CAP_TOP_Z, half)
-    arch = 1.0 - (1.0 - t) ** 2
-    return Vector((lerp(rim.x, 0.0, t), lerp(rim.y, 0.0, t), lerp(rim.z, TOP_Z, arch)))
+    """Point on the crown: t = 0 at the top ring, 1 at the crown peak (straight facets up to the peak)."""
+    rim, peak = surface(theta, CAP_TOP_Z, half), crown_point()
+    return rim.lerp(peak, t)
 
 
 def inside_mass(point, depth):
     """True when the point lies at least `depth` inside the clamped mass (the low-poly facets sit about 0.01 inside)."""
-    theta = math.atan2(point.y, point.x)
+    cx, cy = spine(point.z)
+    theta = math.atan2(point.y - cy, point.x - cx)
     limit = HALF - depth
-    return abs(point.x) < limit and abs(point.y) < limit and math.hypot(point.x, point.y) < mass_radius(theta, point.z) - depth
+    return abs(point.x) < limit and abs(point.y) < limit and math.hypot(point.x - cx, point.y - cy) < mass_radius(theta, point.z) - depth
