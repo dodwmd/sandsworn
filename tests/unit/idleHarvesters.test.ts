@@ -86,21 +86,22 @@ describe("idle harvesters out of row order and in flight", () => {
     ]);
   });
 
-  it("skips a harvester an own lifter carries, but not one beside it", () => {
+  it("skips a harvester a lifter carries, but not one beside it", () => {
     const base = snapshot([{ id: 2 }, { id: 4, def: LIFTER }, { id: 5 }]);
-    const entities = { ...base.entities, cargo: Int32Array.from([0, 5, 0]) };
+    const entities = { ...base.entities, carriedBy: Int32Array.from([-1, -1, 4]) };
     expect(idleHarvesterIds({ ...base, entities }, unitDefOf)).toEqual([2]);
   });
 
-  it("treats a lifter with nothing aboard as carrying nobody, harvester id zero included", () => {
-    const rows = [{ id: 0 }, { id: 1, def: LIFTER }];
-    expect(idleHarvesterIds(snapshot(rows), unitDefOf)).toEqual([0]);
+  it("skips a harvester carried by the lifter with id zero", () => {
+    const base = snapshot([{ id: 0, def: LIFTER }, { id: 1 }]);
+    const entities = { ...base.entities, carriedBy: Int32Array.from([-1, 0]) };
+    expect(idleHarvesterIds({ ...base, entities }, unitDefOf)).toEqual([]);
   });
 
-  it("does not mistake a harvester's glint cargo for a carried id", () => {
-    const base = snapshot([{ id: 2 }, { id: 3 }]);
-    const entities = { ...base.entities, cargo: Int32Array.from([3, 0]) };
-    expect(idleHarvesterIds({ ...base, entities }, unitDefOf)).toEqual([2, 3]);
+  it("lists a harvester set down while its courier still names it as cargo", () => {
+    const base = snapshot([{ id: 2 }, { id: 4, def: LIFTER }]);
+    const entities = { ...base.entities, cargo: Int32Array.from([0, 2]) };
+    expect(idleHarvesterIds({ ...base, entities }, unitDefOf)).toEqual([2]);
   });
 });
 

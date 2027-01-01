@@ -19,7 +19,7 @@ function relevant(event: SimEvent, view: EventLens = lens()): PlayerEvent[] {
   return eventsForPlayer([event], view);
 }
 
-describe.each(["unitDied", "unitDevoured"] as const)("%s", (type) => {
+describe.each(["unitDied", "unitDevoured", "courierLeft"] as const)("%s", (type) => {
   it("reaches the owner wherever it happened", () => {
     const event = { type, id: 1, owner: ME, ...HIDDEN };
     expect(relevant(event)).toEqual([event]);
