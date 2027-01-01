@@ -1,8 +1,8 @@
 """Blender scene pieces for the chasm review renders: meshes from piece triangles, the chasm and ground materials, sun, sky, camera.
 
 The chasm material is the contract the game renderer has to reproduce (see the GLB material extras): ground, floor and depth mask
-are sampled at the world position divided by 4 (TEXCOORD_0 is not read), wall by TEXCOORD_1, COLOR_0 r picks wall over floor,
-g is baked AO, and a floor deeper than 0.65 tile is a crack floor: max(floor x crack factor x depth R, value floor), per channel.
+are sampled at the world position divided by 4 (no attribute), wall by TEXCOORD_0, COLOR_0 r picks wall over floor,
+g is baked AO, and a floor deeper than 0.65 tile is a crack floor: chasm_crack_floor.FORMULA as nodes.
 Light is the world sun only.
 """
 
@@ -12,7 +12,7 @@ import os
 import bpy
 from mathutils import Vector
 
-import chasm_glb
+import chasm_crack_floor
 import chasm_shape
 import palette
 
@@ -25,10 +25,11 @@ CAMERA_ELEVATION = 30.0
 CAMERA_FOV = 0.8
 GROUND_TEXTURES = {".": "sand-open", "r": "rock-bedrock"}
 CRACK_DEPTH_RANGE = (-0.55, -0.75)
-CRACK_FACTOR = chasm_glb.CRACK_FLOOR_FACTOR
-VALUE_FLOOR = chasm_glb.VALUE_FLOOR_LINEAR
+CRACK_FACTOR = chasm_crack_floor.FACTOR
+VALUE_FLOOR = chasm_crack_floor.VALUE_FLOOR_LINEAR
 GROUND_SCALE = 1.0 / chasm_shape.GROUND_REPEAT_TILES
 AMBIENT = 0.35
+WALL_UV_LAYER = "TEXCOORD_0"
 
 
 def load_image(texdir, name, colorspace):
@@ -95,13 +96,16 @@ def separate(nodes, links, socket):
     return node
 
 
-def at_least(nodes, links, colour, minimum):
-    """The colour with every channel raised to the minimum: the value floor of the crack floor."""
+def value_floor_scale(nodes, links, colour):
+    """max(1, valueFloorLinear / max(r, g, b)): the hue-preserving value clamp of chasm_crack_floor, as nodes."""
     parts = separate(nodes, links, colour)
-    combined = nodes.new("ShaderNodeCombineColor")
-    for channel in ("Red", "Green", "Blue"):
-        links.new(math_node(nodes, "MAXIMUM", parts.outputs[channel], minimum), combined.inputs[channel])
-    return combined.outputs["Color"]
+    peak = math_node(nodes, "MAXIMUM", math_node(nodes, "MAXIMUM", parts.outputs["Red"], parts.outputs["Green"]), parts.outputs["Blue"])
+    return math_node(nodes, "MAXIMUM", 1.0, math_node(nodes, "DIVIDE", VALUE_FLOOR, math_node(nodes, "MAXIMUM", peak, 1e-6)))
+
+
+def crack_floor_colour(nodes, links, floor, shade):
+    darkened = scaled(nodes, scaled(nodes, floor, CRACK_FACTOR), shade)
+    return scaled(nodes, darkened, value_floor_scale(nodes, links, darkened))
 
 
 def crack_floor_mask(nodes, links, wall_flag):
@@ -121,14 +125,14 @@ def chasm_material(texdir):
     nodes, links = material.node_tree.nodes, material.node_tree.links
     nodes.clear()
     floor = texture_node(nodes, texdir, "chasm-floor")
-    wall = texture_node(nodes, texdir, "chasm-wall", uv_map="UV1")
+    wall = texture_node(nodes, texdir, "chasm-wall", uv_map=WALL_UV_LAYER)
     depth = texture_node(nodes, texdir, "chasm-depth", "Non-Color")
     colour = nodes.new("ShaderNodeVertexColor")
     colour.layer_name = "Color"
     flags = separate(nodes, links, colour.outputs["Color"])
     cracked = crack_floor_mask(nodes, links, flags.outputs["Red"])
     depth_shade = separate(nodes, links, depth.outputs["Color"]).outputs["Red"]
-    crack_floor = at_least(nodes, links, scaled(nodes, scaled(nodes, floor.outputs["Color"], CRACK_FACTOR), depth_shade), VALUE_FLOOR)
+    crack_floor = crack_floor_colour(nodes, links, floor.outputs["Color"], depth_shade)
     shaded = mix_node(nodes, "MIX", cracked, floor.outputs["Color"], crack_floor)
     albedo = mix_node(nodes, "MIX", flags.outputs["Red"], shaded, wall.outputs["Color"])
     occluded = math_node(nodes, "ADD", flags.outputs["Green"], math_node(nodes, "MULTIPLY", math_node(nodes, "SUBTRACT", 1.0, flags.outputs["Green"]), cracked))
@@ -158,7 +162,7 @@ def ground_material(texdir, kind):
 
 def set_attribute_layers(mesh, faces):
     loops = [vertex for face in faces for vertex in face]
-    layer = mesh.uv_layers.new(name="UV1")
+    layer = mesh.uv_layers.new(name=WALL_UV_LAYER)
     layer.data.foreach_set("uv", [c for v in loops for c in (v[5], v[6])])
     colours = mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
     colours.data.foreach_set("color", [c for v in loops for c in (v[7], v[8], v[9], 1.0)])

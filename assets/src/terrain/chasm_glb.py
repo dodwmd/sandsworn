@@ -1,7 +1,7 @@
 """Write and read the chasm piece GLB (glTF 2.0 binary) without Blender, so the file is byte-for-byte reproducible.
 
 Axes follow assets/README.md (glTF Y up): game (x, y, z) with z up is stored as (x, z, -y); one unit is one tile.
-Vertex attributes: POSITION, NORMAL (flat), TEXCOORD_0 (authored frame, ignored: the shader samples the world position), TEXCOORD_1 (wall texture) and
+Vertex attributes: POSITION, NORMAL (flat), TEXCOORD_0 (the wall texture; ground, floor and depth have no attribute, the shader samples the world position) and
 COLOR_0 = (wall or lip 1, baked ambient occlusion, ground face 1). The single material carries no embedded textures; its
 extras name the shared maps under public/textures/terrain so the nodes and the three maps are counted once (5.5).
 """
@@ -10,23 +10,25 @@ import json
 import math
 import struct
 
+import chasm_crack_floor
+import chasm_shape
+
 MAPS = {
     "floor": "textures/terrain/chasm-floor.png",
     "wall": "textures/terrain/chasm-wall.png",
     "depth": "textures/terrain/chasm-depth.png",
     "normal": "textures/terrain/pit-normal.png",
 }
-CRACK_FLOOR_FACTOR = 0.29
-VALUE_FLOOR_LINEAR = 0.0197
 MATERIAL_EXTRAS = {
     "maps": MAPS,
-    "texcoord0": "IGNORED, authored frame only: a rotated node keeps it. Sample ground, floor and depth at the world position: u = x / 4, v = y / 4 (x east, y north = -glTF z, v up), wrapped",
-    "texcoord1": "wall texture: u once per tile along the run, v from the lip so strata line up across pieces",
+    "texcoord0": "wall texture: u once per tile along the run, v from the lip so strata line up across pieces; the only coordinate in the file",
+    "groundFloorDepthSampling": "no attribute: sample ground, floor and depth at the world position, u = x / 4, v = y / 4 (x east, y north = -glTF z, v up), wrapped",
+    "groundKind": "ground faces take the splat of the neighbour families (art bible 3.6, which also covers the deferred sand drift); the review renders use the nearest non-chasm neighbour's kind as a placeholder",
     "color0": "r 1 on wall and lip, g baked ambient occlusion, b 1 on ground faces",
-    "crackFloorFactor": CRACK_FLOOR_FACTOR,
-    "crackFloor": "floor deeper than 0.65 tile: max(floor x crackFloorFactor x depth.r, valueFloorLinear) per channel",
+    "crackFloorFactor": chasm_crack_floor.FACTOR,
+    "crackFloor": "floor deeper than 0.65 tile: " + chasm_crack_floor.FORMULA + " (a value clamp that keeps the hue)",
     "valleyFloor": "the floor map unchanged, depth.r does not apply",
-    "valueFloorLinear": VALUE_FLOOR_LINEAR,
+    "valueFloorLinear": chasm_crack_floor.VALUE_FLOOR_LINEAR,
     "depthChannels": "r shades the crack floor; g crack width and b rim wear are spare, no shader reads them; a is 255",
     "placement": "rotation: quarter turns counter-clockwise from above, +angle about glTF +Y, about the node origin; no mirror, no scale: the mirrored pieces are their own nodes",
 }
@@ -49,14 +51,13 @@ def to_gltf(x, y, z):
 
 
 def attribute_arrays(triangles):
-    arrays = {name: [] for name in ("POSITION", "NORMAL", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0")}
+    arrays = {name: [] for name in ("POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0")}
     for triangle in triangles:
         normal = to_gltf(*flat_normal(*triangle))
         for v in triangle:
             arrays["POSITION"].append(to_gltf(v[0], v[1], v[2]))
             arrays["NORMAL"].append(normal)
-            arrays["TEXCOORD_0"].append((v[3], 1.0 - v[4]))
-            arrays["TEXCOORD_1"].append((v[5], 1.0 - v[6]))
+            arrays["TEXCOORD_0"].append((v[5], 1.0 - v[6]))
             arrays["COLOR_0"].append((v[7], v[8], v[9]))
     return arrays
 
@@ -85,7 +86,7 @@ class Builder:
 def add_mesh(builder, triangles):
     arrays = attribute_arrays(triangles)
     count = len(arrays["POSITION"])
-    kinds = {"POSITION": "VEC3", "NORMAL": "VEC3", "TEXCOORD_0": "VEC2", "TEXCOORD_1": "VEC2", "COLOR_0": "VEC3"}
+    kinds = {"POSITION": "VEC3", "NORMAL": "VEC3", "TEXCOORD_0": "VEC2", "COLOR_0": "VEC3"}
     attributes = {}
     for name, values in arrays.items():
         bounds = None
@@ -172,12 +173,12 @@ def read_mesh(document, blob, mesh_index):
 
 
 def mesh_to_triangles(mesh):
-    """Triangles in the 10-field vertex layout of chasm_shape, in game axes, from a mesh read back by read_glb."""
+    """Triangles in the 10-field vertex layout of chasm_shape, in game axes, from a mesh read back by read_glb; the file has no ground coordinate, so u0 v0 are the authored frame."""
     vertices = []
     for index in range(len(mesh["POSITION"])):
         gx, gy, gz = mesh["POSITION"][index]
-        u0, v0 = mesh["TEXCOORD_0"][index]
-        u1, v1 = mesh["TEXCOORD_1"][index]
+        u1, v1 = mesh["TEXCOORD_0"][index]
+        u0, v0 = chasm_shape.authored_ground_uv(gx, -gz)
         kind, ao, ground = mesh["COLOR_0"][index]
-        vertices.append((gx, -gz, gy, u0, 1.0 - v0, u1, 1.0 - v1, kind, ao, ground))
+        vertices.append((gx, -gz, gy, u0, v0, u1, 1.0 - v1, kind, ao, ground))
     return [tuple(vertices[i] for i in mesh["indices"][n : n + 3]) for n in range(0, len(mesh["indices"]), 3)]

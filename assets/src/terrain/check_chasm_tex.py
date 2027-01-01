@@ -17,7 +17,7 @@ sys.path.insert(0, HERE)
 
 import check_memory
 import check_pixels
-import chasm_glb
+import chasm_crack_floor
 import chasm_palette as cp
 import pngio
 
@@ -25,8 +25,10 @@ MIB = 1024 * 1024
 CHASM_CHANNELS = {"chasm-floor": 3, "chasm-wall": 3, "chasm-depth": 4}
 INTERIOR_LIMIT = 75.0
 CRACK_LIMIT = 30.0
-CRACK_FLOOR_FACTOR = chasm_glb.CRACK_FLOOR_FACTOR
-VALUE_FLOOR_LINEAR = chasm_glb.VALUE_FLOOR_LINEAR
+CRACK_FLOOR_FACTOR = chasm_crack_floor.FACTOR
+MAX_HUE_TURN = 3.0
+MAX_SATURATION_LOSS = 0.03
+MIN_SPREAD_KEPT = 0.6
 MIN_VALUE = 0.15
 MAX_CLAMPED_SHARE = 0.20
 CRACK_DOC_PERCENT = 17.0
@@ -95,20 +97,50 @@ def percent_of_linear(linear):
     return 100.0 * (linear @ np.array([0.2126, 0.7152, 0.0722])).mean() / cp.luminance(cp.ROCK)
 
 
-def composed_crack_floor(floor, depth):
-    """The crack floor as the shader composes it, per texel: floor x factor x depth R, raised to the value floor. Returns (raw, clamped)."""
-    shade = np.repeat(np.repeat(depth[..., 0].astype(np.float64) / 255.0, 2, axis=0), 2, axis=1)[..., None]
-    raw = to_linear(floor) * CRACK_FLOOR_FACTOR * shade
-    return raw, np.maximum(raw, VALUE_FLOOR_LINEAR)
+def crack_floor_texels(images):
+    """Linear floor texels and depth R shades, flattened in the same order: the depth mask covers the floor at half the resolution."""
+    shade = np.repeat(np.repeat(images["chasm-depth"][..., 0].astype(np.float64) / 255.0, 2, axis=0), 2, axis=1)
+    return to_linear(images["chasm-floor"]).reshape(-1, 3), shade.reshape(-1)
 
 
-def composition_failures(images):
-    floor, depth = images["chasm-floor"], images["chasm-depth"]
-    raw, clamped = composed_crack_floor(floor, depth)
+def per_channel_floor(floor, shade):
+    """The round 2 mistake, kept as a breakage for the selftest: every channel raised to the value floor, which greys the colour."""
+    return tuple(max(channel, chasm_crack_floor.VALUE_FLOOR_LINEAR) for channel in chasm_crack_floor.darkened(floor, shade))
+
+
+def composed_crack_floor(images, compose):
+    """Per texel: (the crack floor before the value floor, the composed crack floor), both linear, shape (n, 3)."""
+    floor, shade = crack_floor_texels(images)
+    raw = np.array([chasm_crack_floor.darkened(texel, s) for texel, s in zip(floor, shade, strict=True)])
+    return raw, np.array([compose(texel, s) for texel, s in zip(floor, shade, strict=True)])
+
+
+def encoded(linear):
+    return 255.0 * np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.maximum(linear, 1e-12) ** (1 / 2.4) - 0.055)
+
+
+def colour_shift(raw, clamped):
+    """(mean hue change in degrees, mean saturation change) over the texels the value floor altered."""
+    altered = (clamped != raw).any(axis=-1)
+    hue_before, sat_before, _ = check_pixels.hue_saturation_value(encoded(raw[altered]))
+    hue_after, sat_after, _ = check_pixels.hue_saturation_value(encoded(clamped[altered]))
+    turn = np.abs(hue_after - hue_before)
+    return float(np.minimum(turn, 360.0 - turn).mean()), float((sat_before - sat_after).mean())
+
+
+def relative_spread(linear):
+    luminance = linear @ np.array([0.2126, 0.7152, 0.0722])
+    return float(luminance.std() / luminance.mean())
+
+
+def composition_failures(images, compose=chasm_crack_floor.crack_floor):
+    raw, clamped = composed_crack_floor(images, compose)
     value = to_value(clamped)
     share = float((to_value(raw) < MIN_VALUE).mean())
-    valley = percent_of_linear(to_linear(floor))
-    print(f"COMPOSED crack floor: {percent_of_linear(raw):.1f} percent of rock before the value floor (doc {CRACK_DOC_PERCENT:.0f}), {percent_of_linear(clamped):.1f} after; {100 * share:.1f} percent of texels raised, min V {value.min():.3f}; valley floor {valley:.1f} (doc {VALLEY_DOC_PERCENT:.0f}, depth R does not apply)")
+    valley = percent_of_linear(to_linear(images["chasm-floor"]))
+    hue_turn, saturation_loss = colour_shift(raw, clamped)
+    spread = relative_spread(clamped) / relative_spread(raw)
+    print(f"COMPOSED crack floor: {percent_of_linear(raw):.1f} percent of rock before the value floor (doc {CRACK_DOC_PERCENT:.0f}), {percent_of_linear(clamped):.1f} after; {100 * share:.1f} percent of texels raised, min V {value.min():.3f}; hue turned {hue_turn:.2f} deg and saturation lost {saturation_loss:.3f} on the raised texels; luminance spread kept {100 * spread:.0f} percent; valley floor {valley:.1f} (doc {VALLEY_DOC_PERCENT:.0f}, depth R does not apply)")
     failures = []
     if value.min() < MIN_VALUE - 1e-3:
         failures.append(f"composed crack floor: a texel has V {value.min():.3f}, under {MIN_VALUE}")
@@ -116,6 +148,10 @@ def composition_failures(images):
         failures.append(f"composed crack floor: {percent_of_linear(raw):.1f} percent of rock before the value floor, the doc says {CRACK_DOC_PERCENT:.0f}")
     if share > MAX_CLAMPED_SHARE:
         failures.append(f"composed crack floor: {100 * share:.0f} percent of texels need the value floor, over {100 * MAX_CLAMPED_SHARE:.0f}")
+    if hue_turn > MAX_HUE_TURN or saturation_loss > MAX_SATURATION_LOSS:
+        failures.append(f"composed crack floor: the value floor turns the hue by {hue_turn:.1f} deg and takes {saturation_loss:.2f} of the saturation (limits {MAX_HUE_TURN}, {MAX_SATURATION_LOSS})")
+    if spread < MIN_SPREAD_KEPT:
+        failures.append(f"composed crack floor: the value floor keeps only {100 * spread:.0f} percent of the luminance variation, under {100 * MIN_SPREAD_KEPT:.0f}")
     if abs(valley - VALLEY_DOC_PERCENT) > LUMINANCE_TOLERANCE:
         failures.append(f"valley floor: {valley:.1f} percent of rock, the doc says {VALLEY_DOC_PERCENT:.0f}")
     return failures
@@ -270,10 +306,19 @@ def composition_variants(images):
     }
 
 
+def composer_variants():
+    return {"value floor applied per channel, which greys the crack floor": per_channel_floor}
+
+
 def selftest(images):
     missed = []
     for label, variant in composition_variants(images).items():
         failures = quiet(composition_failures, variant)
+        print(f"SELFTEST {label}: {'caught' if failures else 'MISSED'} {failures[:2]}")
+        if not failures:
+            missed.append(label)
+    for label, compose in composer_variants().items():
+        failures = quiet(composition_failures, images, compose)
         print(f"SELFTEST {label}: {'caught' if failures else 'MISSED'} {failures[:2]}")
         if not failures:
             missed.append(label)

@@ -1,8 +1,8 @@
 """Place a chasm node the way the game must. Pure Python.
 
 A node is rotated in quarter turns counter-clockwise seen from above (+angle about glTF +Y) about the tile centre, then moved to
-the tile. Mirrored placements use the mirrored nodes, so no negative scale and no winding flip exist. TEXCOORD_0 is the authored
-frame and is ignored: ground, floor and depth sampling come from the world position, divided by 4 tiles (ground_uv).
+the tile. Mirrored placements use the mirrored nodes, so no negative scale and no winding flip exist. The GLB has no ground coordinate:
+ground, floor and depth sampling come from the world position, divided by 4 tiles (ground_uv).
 """
 
 from functools import lru_cache
@@ -29,7 +29,7 @@ def placed_vertex(vertex, rotation, tile):
 
 
 def authored_vertex(vertex, rotation, tile):
-    """What a loader that trusts TEXCOORD_0 would do: the position moves, the authored coordinates stay."""
+    """What a loader that kept an authored ground coordinate would do: the position moves, the coordinate stays. A synthetic negative case, not a real loader."""
     x, y = turned(vertex[0], vertex[1], rotation)
     return (x + tile[0] + 0.5, y + tile[1] + 0.5, *vertex[2:])
 

@@ -3,7 +3,7 @@
 python3 assets/src/terrain/check_chasm_glb.py [chasm.glb]
 
 One material, no embedded images, 17 named nodes (the 15 pieces plus mirrored V7a and V7b), at most 80 triangles each and 1,200 in all, inside one tile, ground at z 0,
-the attributes the renderer needs, and the file equals a clean rebuild from the sources byte for byte.
+the attributes the renderer reads and no others (TEXCOORD_0 is the wall coordinate), the README states the crack floor formula of chasm_crack_floor, and the file equals a clean rebuild from the sources byte for byte.
 """
 
 import os
@@ -12,12 +12,14 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+import chasm_crack_floor
 import chasm_gate
 import chasm_glb
 import chasm_pieces
 
 DEFAULT_PATH = os.path.join(HERE, "..", "..", "..", "public", "models", "world", "terrain", "chasm.glb")
-ATTRIBUTES = {"POSITION", "NORMAL", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0"}
+ATTRIBUTES = {"POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"}
+README = os.path.join(HERE, "README.md")
 TOTAL_LIMIT = 1200
 PIECE_LIMIT = 80
 
@@ -31,7 +33,10 @@ def structure_failures(document):
     if sorted(node["name"] for node in document["nodes"]) != sorted(chasm_pieces.node_names()):
         failures.append("node names differ from the 15 pieces of 1b.5 plus the two mirrored nodes")
     if set(document["meshes"][0]["primitives"][0]["attributes"]) != ATTRIBUTES:
-        failures.append("attributes differ from the renderer contract")
+        failures.append("attributes differ from the renderer contract: every attribute must be one the renderer reads")
+    with open(README, encoding="utf-8") as handle:
+        if chasm_crack_floor.FORMULA not in handle.read():
+            failures.append("the README does not state the crack floor formula of chasm_crack_floor")
     return failures
 
 

@@ -4,7 +4,10 @@ python3 assets/src/terrain/check_chasm_sampling.py [chasm.glb]
 
 Every review map is assembled from the GLB nodes, rotated and moved as the game must. The ground, floor and depth coordinate at a
 world point must not depend on the tile that draws it: two faces that meet on a shared edge sample the same texel. The same maps
-placed by a loader that keeps the authored TEXCOORD_0 must fail, which proves the check can see the defect.
+placed by a loader that keeps an authored ground coordinate must fail, which proves the check can see the defect.
+
+This check demonstrates the contract rather than testing the artefact: placed_vertex derives the coordinate from its own output
+position, so the placed-path assertions cannot fail for any GLB. The real tests of the file are the edge, winding and attribute checks.
 """
 
 import os
@@ -55,10 +58,10 @@ def check(glb):
         placed = map_triangles(name, nodes, chasm_instance.placed_vertex)
         split = conflicts(placed)
         authored = conflicts(map_triangles(name, nodes, chasm_instance.authored_vertex))
-        print(f"SAMPLING {name}: {len(placed)} faces, {len(split)} split points; a loader that keeps the authored UV0 splits {len(authored)}")
+        print(f"SAMPLING {name}: {len(placed)} faces, {len(split)} split points; a loader that keeps an authored ground coordinate splits {len(authored)}")
         failures += stated_contract_failures(name, placed)
         failures += [f"{name}: {len(split)} points sample different texels from the two sides of an edge"] if split else []
-        failures += [] if authored else [f"{name}: the check cannot see an authored-UV0 loader"]
+        failures += [] if authored else [f"{name}: the check cannot see an authored-coordinate loader"]
     return failures
 
 

@@ -27,8 +27,13 @@ class Chain(NamedTuple):
     closed: bool = False
 
 
+def authored_ground_uv(x, y):
+    """The ground coordinate in the node's own frame: not stored in the GLB, because a rotated node would keep it."""
+    return (x + HALF) / GROUND_REPEAT_TILES, (y + HALF) / GROUND_REPEAT_TILES
+
+
 def vertex(x, y, z, kind, ao, ground=0.0, u1=0.0, v1=0.0):
-    return (x, y, z, (x + HALF) / GROUND_REPEAT_TILES, (y + HALF) / GROUND_REPEAT_TILES, u1, v1, kind, ao, ground)
+    return (x, y, z, *authored_ground_uv(x, y), u1, v1, kind, ao, ground)
 
 
 def on_boundary(point):
