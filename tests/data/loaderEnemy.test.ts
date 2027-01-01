@@ -34,22 +34,30 @@ describe("enemy faction", () => {
 describe("opposite needs exactly two houses", () => {
   const houseAt = (id: string): Raw => ({ ...validData().factions[0], id });
 
-  it("rejects a roster of one", () => {
-    expect(
-      problemsFor((d) => {
-        patchEnemy(d, { faction: "opposite" });
+  it.each<[string, (d: RawData) => void, number]>([
+    [
+      "a roster of one",
+      (d) => {
         d.factions.splice(1);
-      }),
-    ).toContain("levels[0].enemy.faction: 'opposite' needs exactly one other faction, found 0");
-  });
-
-  it("rejects a roster of three", () => {
+      },
+      0,
+    ],
+    [
+      "a roster of three",
+      (d) => {
+        d.factions.push(houseAt("dust"));
+      },
+      2,
+    ],
+  ])("rejects %s", (_name, reshape, found) => {
     expect(
       problemsFor((d) => {
         patchEnemy(d, { faction: "opposite" });
-        d.factions.push(houseAt("dust"));
+        reshape(d);
       }),
-    ).toContain("levels[0].enemy.faction: 'opposite' needs exactly one other faction, found 2");
+    ).toContain(
+      `levels[0].enemy.faction: 'opposite' needs exactly one other faction, found ${String(found)}`,
+    );
   });
 });
 
@@ -100,20 +108,23 @@ describe("enemy build order per faction", () => {
     }, "levels[0].enemy.buildOrder.ghost: unknown faction 'ghost'");
   });
 
-  it("reports an unknown structure under its faction", () => {
+  it.each<[string, Raw | string[], string]>([
+    [
+      "reports an unknown structure under its faction",
+      { ash: ["nope"], ember: ["power"] },
+      "levels[0].enemy.buildOrder.ash: unknown structure 'nope'",
+    ],
+    [
+      "reports an unknown structure in a shared list at the list path",
+      ["nope"],
+      "levels[0].enemy.buildOrder: unknown structure 'nope'",
+    ],
+  ])("%s", (_name, buildOrder, message) => {
     expect(
       problemsFor((d) => {
-        patchEnemy(d, { faction: "opposite", buildOrder: { ash: ["nope"], ember: ["power"] } });
+        patchEnemy(d, { faction: "opposite", buildOrder });
       }),
-    ).toEqual(["levels[0].enemy.buildOrder.ash: unknown structure 'nope'"]);
-  });
-
-  it("reports an unknown structure in a shared list at the list path", () => {
-    expect(
-      problemsFor((d) => {
-        patchEnemy(d, { faction: "opposite", buildOrder: ["nope"] });
-      }),
-    ).toEqual(["levels[0].enemy.buildOrder: unknown structure 'nope'"]);
+    ).toEqual([message]);
   });
 });
 

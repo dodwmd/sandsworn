@@ -98,6 +98,18 @@ describe("starting structures checks", () => {
       [at("power", 0, 0)],
       "enemy[0]: 'power' at (0,0) overlaps the player yard",
     ],
+    [
+      "an enemy footprint over a player entry",
+      [power],
+      [at("power", 3, 1)],
+      "enemy[0]: 'power' at (3,1) overlaps player[0]",
+    ],
+    [
+      "an unknown structure id on the enemy seat",
+      [],
+      [at("ghost", 8, 4)],
+      "enemy[0]: structure 'ghost' is not a structure",
+    ],
   ])("rejects %s", (_name, player, enemy, message) => {
     expect(problemsFor(seats(player, enemy))).toEqual([`${SEAT_PATH}.${message}`]);
   });
@@ -122,12 +134,6 @@ describe("starting structures checks", () => {
     ]);
   });
 
-  it("rejects an enemy footprint over a player entry", () => {
-    expect(problemsFor(seats([power], [at("power", 3, 1)]))).toEqual([
-      `${SEAT_PATH}.enemy[0]: 'power' at (3,1) overlaps player[0]`,
-    ]);
-  });
-
   it("rejects a structure whose requirement the seat does not start with", () => {
     expect(problemsFor(seats([refinery]))).toEqual([
       `${SEAT_PATH}.player[0]: 'refinery' requires 'power', which the seat does not start with`,
@@ -147,12 +153,6 @@ describe("starting structures checks", () => {
       patch(d.structures, 2, { power: -60 });
     };
     expect(problemsFor(heavy)).toEqual([`${SEAT_PATH}.player: draws 120 power but produces 100`]);
-  });
-
-  it("checks the enemy seat the same way", () => {
-    expect(problemsFor(seats([], [at("ghost", 8, 4)]))).toEqual([
-      `${SEAT_PATH}.enemy[0]: structure 'ghost' is not a structure`,
-    ]);
   });
 
   it("checks the enemy seat against every house when the level says opposite", () => {

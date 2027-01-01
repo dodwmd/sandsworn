@@ -70,24 +70,36 @@ describe("glint fields", () => {
         });
       });
 
-    it("counts a glint tile in column 0 for a field on the left edge", () => {
-      expect(edgeProblems([0, 3], { x: 0, y: 3, radius: 1, amount: 1 })).toEqual([]);
+    it.each<[string, [number, number], object]>([
+      [
+        "counts a glint tile in column 0 for a field on the left edge",
+        [0, 3],
+        { x: 0, y: 3, radius: 1, amount: 1 },
+      ],
+      [
+        "counts a glint tile in row 0 for a field on the top edge",
+        [2, 0],
+        { x: 2, y: 0, radius: 1, amount: 1 },
+      ],
+    ])("%s", (_name, glintAt, field) => {
+      expect(edgeProblems(glintAt, field)).toEqual([]);
     });
 
-    it("counts a glint tile in row 0 for a field on the top edge", () => {
-      expect(edgeProblems([2, 0], { x: 2, y: 0, radius: 1, amount: 1 })).toEqual([]);
-    });
-
-    it("does not read a glint tile wrapped from the right edge", () => {
-      expect(edgeProblems([0, 2], { x: 4, y: 1, radius: 1, amount: 1 })).toEqual([
+    it.each<[string, [number, number], object, string]>([
+      [
+        "does not read a glint tile wrapped from the right edge",
+        [0, 2],
+        { x: 4, y: 1, radius: 1, amount: 1 },
         "levels[0].glintFields[0]: no glint tile within radius 1 of (4,1)",
-      ]);
-    });
-
-    it("does not read a glint tile wrapped from the left edge", () => {
-      expect(edgeProblems([4, 2], { x: 0, y: 3, radius: 1, amount: 1 })).toEqual([
+      ],
+      [
+        "does not read a glint tile wrapped from the left edge",
+        [4, 2],
+        { x: 0, y: 3, radius: 1, amount: 1 },
         "levels[0].glintFields[0]: no glint tile within radius 1 of (0,3)",
-      ]);
+      ],
+    ])("%s", (_name, glintAt, field, message) => {
+      expect(edgeProblems(glintAt, field)).toEqual([message]);
     });
   });
 });

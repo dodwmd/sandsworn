@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { patch } from "./loaderFixtures";
+import { patch, type Raw } from "./loaderFixtures";
 import { expectProblem, messageFor, patchLevelMap, problemsFor } from "./loaderHelpers";
 
 describe("loadGameData map errors", () => {
@@ -11,22 +11,26 @@ describe("loadGameData map errors", () => {
     expect(message).not.toContain("Invalid input");
   });
 
-  it("rejects a row of the wrong width", () => {
+  it.each<[string, Raw, string]>([
+    [
+      "a row of the wrong width",
+      { width: 4, height: 3, rows: ["##..", "#..", "..gg"] },
+      "levels[0].map.rows[1]: row is 3 characters wide, expected 4",
+    ],
+    [
+      "a row count that differs from the height",
+      { width: 4, height: 3, rows: ["##..", "#..g"] },
+      "levels[0].map.rows: 2 rows, expected 3",
+    ],
+    [
+      "more rows than the height",
+      { width: 2, height: 1, rows: ["..", ".."] },
+      "levels[0].map.rows: 2 rows, expected 1",
+    ],
+  ])("rejects %s", (_name, map, message) => {
     expectProblem((d) => {
-      patch(d.levels, 0, { map: { width: 4, height: 3, rows: ["##..", "#..", "..gg"] } });
-    }, "levels[0].map.rows[1]: row is 3 characters wide, expected 4");
-  });
-
-  it("rejects a row count that differs from the height", () => {
-    expectProblem((d) => {
-      patch(d.levels, 0, { map: { width: 4, height: 3, rows: ["##..", "#..g"] } });
-    }, "levels[0].map.rows: 2 rows, expected 3");
-  });
-
-  it("rejects more rows than the height", () => {
-    expectProblem((d) => {
-      patch(d.levels, 0, { map: { width: 2, height: 1, rows: ["..", ".."] } });
-    }, "levels[0].map.rows: 2 rows, expected 1");
+      patch(d.levels, 0, { map });
+    }, message);
   });
 
   it("names the bad field when a generator map is invalid", () => {

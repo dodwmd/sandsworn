@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "../../src/data/loader";
-import { patch, tiles, validData, type RawData } from "./loaderFixtures";
+import { patch, tiles, validData, type Raw, type RawData } from "./loaderFixtures";
 import { expectProblem, patchLevelMap, problemsFor } from "./loaderHelpers";
 
 describe("levels", () => {
@@ -161,28 +161,28 @@ describe("starting slabs", () => {
     expect(() => loadGameData(data)).not.toThrow();
   });
 
-  it("rejects a slab that covers sand", () => {
+  it.each<[string, Raw, string]>([
+    [
+      "a slab that covers sand",
+      { x: 0, y: 0, w: 3, h: 1 },
+      "levels[0].startingSlabs[0]: slab at (0,0) 3x1 covers non-rock tile (2,0)",
+    ],
+    [
+      "a slab that leaves the map",
+      { x: 3, y: 2, w: 2, h: 1 },
+      "levels[0].startingSlabs[0]: slab at (3,2) 2x1 is outside the map",
+    ],
+    [
+      "a slab that leaves only through the bottom edge",
+      { x: 0, y: 2, w: 1, h: 2 },
+      "levels[0].startingSlabs[0]: slab at (0,2) 1x2 is outside the map",
+    ],
+  ])("rejects %s", (_name, slab, message) => {
     expect(
       problemsFor((d) => {
-        patch(d.levels, 0, { startingSlabs: [{ x: 0, y: 0, w: 3, h: 1 }] });
+        patch(d.levels, 0, { startingSlabs: [slab] });
       }),
-    ).toEqual(["levels[0].startingSlabs[0]: slab at (0,0) 3x1 covers non-rock tile (2,0)"]);
-  });
-
-  it("rejects a slab that leaves the map", () => {
-    expect(
-      problemsFor((d) => {
-        patch(d.levels, 0, { startingSlabs: [{ x: 3, y: 2, w: 2, h: 1 }] });
-      }),
-    ).toEqual(["levels[0].startingSlabs[0]: slab at (3,2) 2x1 is outside the map"]);
-  });
-
-  it("rejects a slab that leaves only through the bottom edge", () => {
-    expect(
-      problemsFor((d) => {
-        patch(d.levels, 0, { startingSlabs: [{ x: 0, y: 2, w: 1, h: 2 }] });
-      }),
-    ).toEqual(["levels[0].startingSlabs[0]: slab at (0,2) 1x2 is outside the map"]);
+    ).toEqual([message]);
   });
 
   it("reports each bad slab by index", () => {

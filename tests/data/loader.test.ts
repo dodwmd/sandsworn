@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "../../src/data/loader";
-import { beat, kinds, level, patch, unit, validData } from "./loaderFixtures";
+import {
+  beat,
+  kinds,
+  level,
+  patch,
+  unit,
+  validData,
+  type Raw,
+  type RawData,
+} from "./loaderFixtures";
 import { expectProblem, messageFor, problemsFor } from "./loaderHelpers";
 
 describe("loadGameData", () => {
@@ -75,40 +84,47 @@ describe("loadGameData", () => {
   });
 
   describe("cross references", () => {
-    it("rejects faction referencing unknown structure", () => {
+    it.each<[string, [keyof RawData, number], Raw, string]>([
+      [
+        "faction referencing unknown structure",
+        ["factions", 0],
+        { structures: ["yard", "refinery", "barracks", "turret", "tower"] },
+        "factions[0].structures: unknown structure 'tower'",
+      ],
+      [
+        "faction referencing unknown unit",
+        ["factions", 1],
+        { units: ["harvester", "trooper", "drone"] },
+        "factions[1].units: unknown unit 'drone'",
+      ],
+      [
+        "structure producing unknown unit",
+        ["structures", 3],
+        { produces: ["trooper", "golem"] },
+        "structures[3].produces: unknown unit 'golem'",
+      ],
+      [
+        "structure requiring unknown structure",
+        ["structures", 2],
+        { requires: ["reactor"] },
+        "structures[2].requires: unknown structure 'reactor'",
+      ],
+      [
+        "structure factionOnly unknown faction",
+        ["structures", 4],
+        { factionOnly: "frost" },
+        "structures[4].factionOnly: unknown faction 'frost'",
+      ],
+      [
+        "unit producedBy unknown structure",
+        ["units", 1],
+        { producedBy: ["barracks", "hangar"] },
+        "units[1].producedBy: unknown structure 'hangar'",
+      ],
+    ])("rejects %s", (_name, [collection, index], change, message) => {
       expectProblem((d) => {
-        patch(d.factions, 0, { structures: ["yard", "refinery", "barracks", "turret", "tower"] });
-      }, "factions[0].structures: unknown structure 'tower'");
-    });
-
-    it("rejects faction referencing unknown unit", () => {
-      expectProblem((d) => {
-        patch(d.factions, 1, { units: ["harvester", "trooper", "drone"] });
-      }, "factions[1].units: unknown unit 'drone'");
-    });
-
-    it("rejects structure producing unknown unit", () => {
-      expectProblem((d) => {
-        patch(d.structures, 3, { produces: ["trooper", "golem"] });
-      }, "structures[3].produces: unknown unit 'golem'");
-    });
-
-    it("rejects structure requiring unknown structure", () => {
-      expectProblem((d) => {
-        patch(d.structures, 2, { requires: ["reactor"] });
-      }, "structures[2].requires: unknown structure 'reactor'");
-    });
-
-    it("rejects structure factionOnly unknown faction", () => {
-      expectProblem((d) => {
-        patch(d.structures, 4, { factionOnly: "frost" });
-      }, "structures[4].factionOnly: unknown faction 'frost'");
-    });
-
-    it("rejects unit producedBy unknown structure", () => {
-      expectProblem((d) => {
-        patch(d.units, 1, { producedBy: ["barracks", "hangar"] });
-      }, "units[1].producedBy: unknown structure 'hangar'");
+        patch(d[collection], index, change);
+      }, message);
     });
 
     it("rejects level enemy faction, build order and waves with unknown ids", () => {
