@@ -33,12 +33,17 @@ After a session restart, rebuild state from GitHub, not memory: open PRs, the la
 - `src/sim`: deterministic simulation (`fixed.ts` fixed-point maths, `rng.ts` seeded `Rng`, `defs.ts` def lookup). `src/ai`: enemy AI; consumes snapshots, emits commands.
 - `src/worker`: runs the sim and AI off the main thread (`sim.worker.ts`). `src/game`: main-thread shell; `simClient.ts` talks to the worker, presenters feed render and UI.
 - `src/render`: Babylon.js scene, camera, meshes. `src/ui`: DOM HUD, menus, input, audio. `src/shared`: neutral ids, terrain codes, tick rate. `src/main.ts`: entry.
-- Flow: data -> sim (+ ai) in the worker -> snapshots -> `game` -> `render` and `ui`. The import bans are in `guardrails.cjs`.
-- Other: `tests/` (`unit`, `integration`, `data`, `golden`, `ui`, `perf`, `smoke`), `scripts/` (one per make target), `specs/`, `docs/art-bible/`, `assets/README.md` (Blender to GLB).
+- Runtime data flow: the sim (with the AI) runs in the worker, posts snapshots, and `game` hands them to `render` and `ui`; `src/game/protocol.ts` is the worker message contract. Imports differ from this flow (`game` imports `sim` directly), and the bans are in `guardrails.cjs`.
+- Other: `tests/` (`unit`, `integration`, `data`, `golden`, `ui`, `perf`, `smoke`), `scripts/` (one script per make target, plus helpers that are not targets such as `slot.sh`, `vitest-slot.sh`, `run-target.sh`, `changed-files.sh`, `slow-tests.sh`, `source-hash.sh`), `specs/`, `docs/art-bible/`, `assets/README.md` (Blender to GLB).
 
 ## Content recipe
 
-Content is JSON under `src/data` (`units.json`, `structures.json`, `factions.json`, `rules.json`, `levels/`, `story/`). `schema.ts` defines the shapes, `loader.ts` parses them and runs the cross-checks in the `*Checks.ts` files and reports problems through `issues.ts`. Tests for each live in `tests/data`. Add the JSON, extend the schema or a check only when a new rule needs it, and add a `tests/data` case.
+Content is JSON under `src/data`, loaded in two ways, each with tests in `tests/data`.
+
+1. Collections (`units.json`, `structures.json`, `factions.json`, `levels/`, `story/`): `schema.ts` defines the shapes and `loader.ts` (`loadGameData`) parses them, indexes by id and runs the cross-checks in `refChecks.ts` and the `*Checks.ts` files. Problems go through the `Report` callback and `fail()` in `loader.ts`; `issues.ts` only formats zod schema issues.
+2. Single objects (`rules.json`, `damageMultipliers.json`, `seatColors.json`): each has its own module (`rules.ts`, `damageMultipliers.ts`, `seatColors.ts`) with its own zod schema, parsed by `parseOrThrow.ts`.
+
+Add the JSON, extend the schema or a check only when a new rule needs it, and add a `tests/data` case.
 
 ## Determinism
 

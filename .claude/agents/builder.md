@@ -38,4 +38,4 @@ Pre-QA checklist, before handing over:
 - Every changed `src` file has a changed test, and the test fails against a mutant of the change. Script tests must not use stub commands that always succeed.
 - Merge `origin/main` and re-run what the merge touches.
 - Check every PR body section against the current head, not only the counts.
-- No closing keyword (close, closes, fix, fixes, resolve, resolves) followed by an issue number in the PR title, body or commit messages unless that issue should close. A negated sentence such as "does not close #N" still links it; write `Refs #N`.
+- No closing keyword (close, closes, closed, fix, fixes, fixed, resolve, resolves, resolved) followed by an issue number in the PR title, body or commit messages unless that issue should close. A negated sentence such as "does not close #N" still links it; write `Refs #N`.
