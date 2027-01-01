@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 
-TARGETS := setup run preview build smoke test test-fast test-slow test-changed watch lint-changed bench coverage typecheck lint format format-check deps dead dup quality ci clean clean-procs clean-worktrees overlap package golden-update
+TARGETS := setup run preview build bundle smoke test test-fast test-slow test-changed watch lint-changed bench coverage typecheck lint format format-check deps dead dup quality ci clean clean-procs clean-worktrees overlap package golden-update
 
 .PHONY: help $(TARGETS)
 
