@@ -66,3 +66,5 @@ assets/renders/**/*
 !assets/renders/terrain/glint_sheet.png
 !assets/renders/terrain/tiling_glint.png
 !assets/renders/terrain/glint_stages.png
+!assets/renders/terrain/glint_rts_preview.png
+!assets/renders/terrain/glint_field_lip.png

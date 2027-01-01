@@ -15,6 +15,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+import check_composite
+import check_composite_variants
 import check_glint
 import check_memory
 import check_normal
@@ -46,7 +48,7 @@ def check_all(paths, images):
     failures = []
     for name, pixels in terrain_images(images).items():
         failures += texture_failures(name, pixels)
-    return failures + check_glint.glint_failures(images) + check_memory.memory_report(paths)
+    return failures + check_glint.glint_failures(images) + check_composite.composite_failures(images) + check_memory.memory_report(paths)
 
 
 def quiet(call, *args):
@@ -124,7 +126,7 @@ def main():
     args = sys.argv[sys.argv.index("--") + 1 :]
     paths, images = load(os.path.abspath(args[-1]))
     if "--selftest" in args:
-        missed = selftest(images) + check_glint.selftest(images, quiet)
+        missed = selftest(images) + check_glint.selftest(images, quiet) + check_composite_variants.selftest(images, quiet)
         print("SELFTEST " + ("FAIL: " + ", ".join(missed) if missed else "OK: every breakage was caught"))
         raise SystemExit(1 if missed else 0)
     failures = check_all(paths, images)
