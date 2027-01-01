@@ -12,7 +12,14 @@ mkdirSync(join(repo, "scripts"), { recursive: true });
 mkdirSync(join(repo, "tests/unit"), { recursive: true });
 mkdirSync(join(repo, "tests/integration/deep"), { recursive: true });
 mkdirSync(join(dir, "bin"));
-for (const name of ["slow-tests.sh", "test-fast.sh", "test-slow.sh", "vitest-slot.sh", "slot.sh"]) {
+for (const name of [
+  "slow-tests.sh",
+  "test-fast.sh",
+  "test-slow.sh",
+  "vitest-slot.sh",
+  "vitest-workers.sh",
+  "slot.sh",
+]) {
   copyFileSync(join(SCRIPTS, name), join(repo, "scripts", name));
   chmodSync(join(repo, "scripts", name), 0o755);
 }
