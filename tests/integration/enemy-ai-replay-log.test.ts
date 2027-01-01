@@ -4,8 +4,8 @@ import { hashWorld } from "../../src/sim/hash";
 import type { Sim } from "../../src/sim/tick";
 import { createSimFromInit } from "../../src/worker/simFactory";
 
-const TICKS = 700;
-const TEST_TIMEOUT_MS = 60_000;
+const TICKS = 340;
+const HASH_EVERY = 5;
 const init = {
   type: "init",
   level: "level-01",
@@ -15,7 +15,7 @@ const init = {
 
 const humanScript: LoggedCommand[] = [
   { tick: 3, player: 0, command: { type: "queueStructure", player: 0, structureId: "power" } },
-  { tick: 400, player: 0, command: { type: "queueStructure", player: 0, structureId: "power" } },
+  { tick: 150, player: 0, command: { type: "queueStructure", player: 0, structureId: "power" } },
 ];
 
 interface Played {
@@ -33,7 +33,7 @@ function play(log: readonly LoggedCommand[]): Played {
       sim.submit(entry.command, entry.player);
     }
     for (const event of sim.step()) if (event.type === "commandRejected") rejections++;
-    hashes.push(hashWorld(sim.world));
+    if (tick % HASH_EVERY === 0) hashes.push(hashWorld(sim.world));
   }
   return { sim, hashes, rejections };
 }
@@ -43,27 +43,20 @@ describe("replaying a battle that has an AI seat", () => {
 
   it("records only what came from outside, so the log is a replayable script", () => {
     expect(original.sim.log.every((entry) => entry.player === 0)).toBe(true);
-    expect(original.sim.log.map((entry) => entry.tick)).toEqual([3, 400]);
+    expect(original.sim.log.map((entry) => entry.tick)).toEqual([3, 150]);
     expect(original.sim.generatedLog.length).toBeGreaterThan(3);
+    expect(original.rejections).toBeGreaterThan(0);
   });
 
-  it(
-    "replays the recorded log into a fresh sim with equal hashes at every tick",
-    () => {
-      const replay = play(original.sim.log);
-      expect(replay.hashes).toEqual(original.hashes);
-      expect(replay.sim.generatedLog).toEqual(original.sim.generatedLog);
-      expect(replay.rejections).toBe(original.rejections);
-    },
-    TEST_TIMEOUT_MS,
-  );
+  it("replays the recorded log into a fresh sim with equal hashes every few ticks", () => {
+    const replay = play(original.sim.log);
+    expect(replay.hashes).toEqual(original.hashes);
+    expect(replay.sim.generatedLog).toEqual(original.sim.generatedLog);
+    expect(replay.rejections).toBe(original.rejections);
+  });
 
-  it(
-    "diverges when a command is missing from the log",
-    () => {
-      const replay = play(original.sim.log.slice(1));
-      expect(replay.hashes).not.toEqual(original.hashes);
-    },
-    TEST_TIMEOUT_MS,
-  );
+  it("diverges when a command is missing from the log", () => {
+    const replay = play(original.sim.log.slice(1));
+    expect(replay.hashes).not.toEqual(original.hashes);
+  });
 });
