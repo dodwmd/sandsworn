@@ -3,7 +3,7 @@
 blender -b --factory-startup --python-exit-code 1 --python slab_works_clearance.py [-- verbose]
 Two defects are reported. GAP: a face whose outward ray meets another face closer than the bake cage extrusion (0.035 tile),
 so the cage of one face samples the other. CONTACT: a face with another part's surface within 2 mm behind it, a hidden contact
-face that was not deleted. The door and the gantry carriage are checked in their damaged pose (their node transform). Prints CLEARANCE_OK, or one line per (part, other part) pair with the nearest distance and the face
+face that was not deleted. The door and the gantry carriage are checked in their damaged pose (their node transform). The underside of a moved vent or stack over its support (OPEN_WEDGES) is not reported. Prints CLEARANCE_OK, or one line per (part, other part) pair with the nearest distance and the face
 count, and exits non-zero. `verbose` adds the face centre of every finding.
 """
 
@@ -24,6 +24,7 @@ MIN_AREA = 0.002
 SURFACE_OFFSET = 1e-4
 CONTACT_REACH = 2e-3
 ORDER = (100, 60, 25, 0)
+OPEN_WEDGES = {("vent_0", "roof_1"), ("vent_1", "roof_1"), ("stack", "roof_2")}
 VERBOSE = "verbose" in sys.argv
 
 
@@ -44,7 +45,14 @@ def part_trees(parts):
     return trees
 
 
+def is_open_wedge(wear, own, other):
+    """A moved part keeps its underside over its support, so the opening between them is the damage, not a cage defect."""
+    return any({own, other} == {mover, support} and not geo.is_settled(mover, wear) for mover, support in OPEN_WEDGES)
+
+
 def record(found, kind, wear, own, other, distance, centre):
+    if is_open_wedge(wear, own, other):
+        return
     entry = found.setdefault((kind, wear, own, other), [distance, 0, centre])
     entry[1] += 1
     if distance < entry[0]:
