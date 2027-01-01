@@ -29,7 +29,22 @@ PALETTES = {
     "slab": SLAB,
 }
 
-GLINT_AMBER = "DF8020"
+GLINT_BASE = "DF8020"
+GLINT_CRUST = "B87A32"
+GLINT_BODY = "E3A24A"
+GLINT_SPARK = "F4DFA8"
+GLINT_COLD = "BFE6E8"
+GLINT_SHADOW = "5A3A1C"
+LEEWARD_LIP = "8C7048"
+STAGE_TINTS = {"full": "DF8020", "medium": "C9742A", "thin": "B8803E", "spent": "C9A66C"}
+STAGES = tuple(STAGE_TINTS)
+GLINT_SIZES = {
+    "glint": 1024,
+    "glint-normal": 128,
+    **{f"glint-mask-{stage}": 256 for stage in STAGES},
+}
+GLINT_TILES_PER_REPEAT = 2
+SAND_HIGHLIGHT_LUMA_MARGIN = 0.9
 
 
 def hex_to_srgb(code):
