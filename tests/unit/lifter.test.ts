@@ -65,15 +65,28 @@ describe("liftPickup", () => {
     expect(sim.world.store.stepping[tank]).toBe(Stepping.Idle);
   });
 
-  it("keeps a held unit on hold while it is carried", () => {
+  it.each([
+    ["harvester", DEFS.harvester],
+    ["tank", DEFS.tank],
+  ])("keeps a held %s on hold while it is carried", (_name, def) => {
     const sim = liftRig();
     const lifter = spawn(sim, DEFS.lifter, 4, 4);
-    const tank = spawn(sim, DEFS.harvester, 4, 4);
-    sim.world.store.order[tank] = Order.Hold;
+    const held = spawn(sim, def, 4, 4);
+    sim.world.store.order[held] = Order.Hold;
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: held }, 0);
+    stepTimes(sim, 3);
+    expect(sim.world.store.carriedBy[held]).toBe(lifter);
+    expect(sim.world.store.order[held]).toBe(Order.Hold);
+  });
+
+  it("drops the order of a carried unit that was not held", () => {
+    const sim = liftRig();
+    const lifter = spawn(sim, DEFS.lifter, 4, 4);
+    const tank = spawn(sim, DEFS.tank, 4, 4);
+    sim.world.store.order[tank] = Order.AttackMove;
     sim.submit({ type: "liftPickup", lifterId: lifter, targetId: tank }, 0);
     stepTimes(sim, 3);
-    expect(sim.world.store.carriedBy[tank]).toBe(lifter);
-    expect(sim.world.store.order[tank]).toBe(Order.Hold);
+    expect(sim.world.store.order[tank]).toBe(Order.Idle);
   });
 
   it("flies each axis independently and stops on the target row", () => {

@@ -32,7 +32,24 @@ function scenario(ids: readonly number[]): LoggedCommand[] {
   ];
 }
 
-function play(): { sim: Sim; ids: number[]; hashes: string[] } {
+interface Posture {
+  x: number;
+  y: number;
+  order: number;
+}
+
+function postureOf(sim: Sim, ids: readonly number[]): Posture[] {
+  const { x, y, order } = sim.world.store;
+  return ids.map((id) => ({ x: x[id], y: y[id], order: order[id] }));
+}
+
+function play(): {
+  sim: Sim;
+  ids: number[];
+  hashes: string[];
+  held: Posture[];
+  justHeld: Posture[];
+} {
   const sim = createSimFromLevel(
     { type: "init", level: level.id, factions: ["meridian", "tessarine"], seed: 7 },
     level,
@@ -42,18 +59,29 @@ function play(): { sim: Sim; ids: number[]; hashes: string[] } {
   );
   const commands = scenario(ids);
   const hashes: string[] = [];
+  let justHeld: Posture[] = [];
+  let held: Posture[] = [];
   for (let tick = 0; tick < TICKS; tick++) {
     for (const entry of commands.filter((candidate) => candidate.tick === tick)) {
       sim.submit(entry.command, entry.player);
     }
     sim.step();
     hashes.push(hashWorld(sim.world));
+    if (tick === STOP_TICK + 1) justHeld = postureOf(sim, ids);
+    if (tick === RELEASE_TICK - 1) held = postureOf(sim, ids);
   }
-  return { sim, ids, hashes };
+  return { sim, ids, hashes, held, justHeld };
 }
 
 describe("a held harvester through stop, holdPosition and release", () => {
   const first = play();
+
+  it("stays still and on Order.Hold from the stop until the release", () => {
+    const { ids, held, justHeld } = first;
+    expect(held).toEqual(justHeld);
+    expect(held).toHaveLength(ids.length);
+    expect(held.map((posture) => posture.order)).toEqual(ids.map(() => Order.Hold));
+  });
 
   it("is held until the harvest order and works after it", () => {
     const { sim, ids } = first;
