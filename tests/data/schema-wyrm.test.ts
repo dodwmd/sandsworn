@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
+import units from "../../src/data/units.json";
+import { rawGameContent } from "../../src/data/content";
+import { MAX_HP } from "../../src/data/limits";
+import { loadGameData } from "../../src/data/loader";
 import { UnitDefSchema, type UnitDef } from "../../src/data/schema";
+import { createDefLookup } from "../../src/sim/defs";
+import { defSpeedTable } from "../../src/sim/unitSpeeds";
+import { wyrmParamsOf, wyrmTable } from "../../src/sim/wyrmParams";
 
 const unit: UnitDef = {
   id: "scout",
@@ -147,5 +154,120 @@ describe("wyrm behavior", () => {
   it("reports the missing or stray block on the wyrm path", () => {
     expect(failingPaths(withoutWyrm)).toContain("wyrm");
     expect(failingPaths({ ...unit, wyrm })).toContain("wyrm");
+  });
+});
+
+const WYRM_HP_FACTOR = 50;
+type Shipped = ReturnType<typeof loadGameData>;
+let shippedCache: Shipped | undefined;
+
+function shipped(): Shipped {
+  shippedCache ??= loadGameData(rawGameContent);
+  return shippedCache;
+}
+
+function highestOtherHp(): number {
+  const data = shipped();
+  const others = [
+    ...[...data.units.values()].filter((entry) => entry.class !== "worm"),
+    ...data.structures.values(),
+  ];
+  return Math.max(...others.map((entry) => entry.hp));
+}
+
+describe("wyrm hit points", () => {
+  it("are 50 times the highest hit points of any other unit or structure", () => {
+    const wyrms = [...shipped().units.values()].filter((entry) => entry.class === "worm");
+    expect(wyrms.length).toBeGreaterThan(0);
+    for (const wyrm of wyrms) expect(wyrm.hp, wyrm.id).toBe(WYRM_HP_FACTOR * highestOtherHp());
+  });
+
+  it("stay within the validated hit point limit", () => {
+    expect(WYRM_HP_FACTOR * highestOtherHp()).toBeLessThanOrEqual(MAX_HP);
+  });
+});
+
+const THOUSANDTHS = 1000;
+
+interface SpeedFacts {
+  sandwyrm: NonNullable<UnitDef["wyrm"]>;
+  slowestHouseModifier: number;
+  movers: UnitDef[];
+}
+
+function speedFacts(): SpeedFacts {
+  const data = shipped();
+  const sandwyrm = data.units.get("sandwyrm")?.wyrm;
+  if (!sandwyrm) throw new Error("shipped data has no sandwyrm");
+  const houses = [...data.factions.values()];
+  const slowestHouseModifier = Math.min(...houses.map((house) => house.modifiers.unitSpeed));
+  const movers = [...data.units.values()].filter((entry) => entry.class !== "worm");
+  return { sandwyrm, slowestHouseModifier, movers };
+}
+
+describe("sandwyrm speed in the unit speed scale", () => {
+  it("turns the same thousandths into the same fixed-point speed for a unit and a wyrm", () => {
+    const { sandwyrm } = speedFacts();
+    const data = shipped();
+    const harvester = data.units.get("harvester");
+    if (!harvester) throw new Error("shipped data has no harvester");
+    const tables = {
+      ...data,
+      units: new Map(data.units).set("harvester", { ...harvester, speed: sandwyrm.huntSpeed }),
+    };
+    const lookup = createDefLookup(tables);
+    const unitSpeed = defSpeedTable(tables, lookup)[lookup.unit("harvester")?.index ?? -1];
+    const wyrmSpeed = wyrmParamsOf(wyrmTable(tables), lookup.unit("sandwyrm")?.index ?? -1);
+    expect(unitSpeed).toBeGreaterThan(0);
+    expect(wyrmSpeed?.huntSpeed).toBe(unitSpeed);
+  });
+
+  it("hunts slower than every unit", () => {
+    const { sandwyrm, movers } = speedFacts();
+    for (const mover of movers) expect(sandwyrm.huntSpeed, mover.id).toBeLessThan(mover.speed);
+  });
+
+  it("hunts slower than every unit at the slowest house speed modifier", () => {
+    const { sandwyrm, movers, slowestHouseModifier } = speedFacts();
+    for (const mover of movers) {
+      const slowed = (mover.speed * slowestHouseModifier) / THOUSANDTHS;
+      expect(sandwyrm.huntSpeed, mover.id).toBeLessThan(slowed);
+    }
+  });
+
+  it("roams no faster than it hunts", () => {
+    const { sandwyrm } = speedFacts();
+    expect(sandwyrm.roamSpeed).toBeLessThanOrEqual(sandwyrm.huntSpeed);
+  });
+});
+
+type SubmergeField = "submergeTicks" | "respawnMinPlayerDistance";
+
+function contentWith(field: SubmergeField, value: number): unknown {
+  const patched = units.map((entry) =>
+    entry.id === "sandwyrm" && entry.wyrm
+      ? { ...entry, wyrm: { ...entry.wyrm, [field]: value } }
+      : entry,
+  );
+  return { ...(rawGameContent as object), units: patched };
+}
+
+const bounds: readonly [SubmergeField, number, number][] = [
+  ["submergeTicks", 1, 12_000],
+  ["respawnMinPlayerDistance", 0, 1024],
+];
+
+describe("loading the wyrm submerge fields", () => {
+  it.each(bounds)("accepts %s at both bounds", (field, low, high) => {
+    for (const value of [low, high]) {
+      const loaded = loadGameData(contentWith(field, value));
+      expect(loaded.units.get("sandwyrm")?.wyrm?.[field]).toBe(value);
+    }
+  });
+
+  it.each(bounds)("rejects %s one past each bound", (field, low, high) => {
+    for (const value of [low - 1, high + 1]) {
+      expect(() => loadGameData(contentWith(field, value))).toThrow(field);
+    }
   });
 });
