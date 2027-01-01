@@ -51,16 +51,16 @@ def seam_deltas(pixels):
     return out
 
 
-def check_normal_seams(pixels):
+def check_normal_seams(name, pixels):
     failures = []
     for label, (wrap, interior) in seam_deltas(pixels).items():
         print(f"NORMAL seam {label}: wrap delta {wrap:.2f} against interior mean {interior:.2f}")
         if wrap > SEAM_INTERIOR_RATIO * interior + SEAM_FLOOR:
-            failures.append(f"pit-normal: seam on {label} axis")
+            failures.append(f"{name}: seam on {label} axis")
     return failures
 
 
-def check_pit_normal(pixels):
+def check_pit_normal(pixels, name="pit-normal"):
     normal = decode(pixels)
     length = np.linalg.norm(normal, axis=-1)
     means = normal.reshape(-1, 3).mean(axis=0)
@@ -69,15 +69,15 @@ def check_pit_normal(pixels):
     print(f"NORMAL length {length.min():.3f}-{length.max():.3f}, z min {normal[..., 2].min():.3f}, mean xy {means[0]:+.4f} {means[1]:+.4f}")
     print(f"NORMAL green up: gradient field {correct:.2f} irrotational, flipped green {flipped:.2f}")
     print(f"NORMAL tilt: max {tilt_degrees(normal).max():.1f} degrees, rms per mip {[round(t, 1) for t in tilts]} degrees")
-    failures = check_normal_seams(pixels)
+    failures = check_normal_seams(name, pixels)
     if length.min() < LENGTH_RANGE[0] or length.max() > LENGTH_RANGE[1]:
-        failures.append("pit-normal: vectors are not unit length")
+        failures.append(f"{name}: vectors are not unit length")
     if normal[..., 2].min() < MIN_Z:
-        failures.append("pit-normal: z below 0.9")
+        failures.append(f"{name}: z below 0.9")
     if np.abs(means[:2]).max() > MAX_MEAN_XY:
-        failures.append("pit-normal: mean x or y is not centred")
+        failures.append(f"{name}: mean x or y is not centred")
     if correct < MIN_IRROTATIONAL or correct - flipped < IRROTATIONAL_GAP:
-        failures.append("pit-normal: green channel is not up (not a consistent OpenGL height gradient)")
+        failures.append(f"{name}: green channel is not up (not a consistent OpenGL height gradient)")
     if tilts[MIP_LEVELS] < MIN_MIP_RMS_DEGREES:
-        failures.append(f"pit-normal: relief fades at mip {MIP_LEVELS} (rms tilt {tilts[MIP_LEVELS]:.2f} degrees)")
+        failures.append(f"{name}: relief fades at mip {MIP_LEVELS} (rms tilt {tilts[MIP_LEVELS]:.2f} degrees)")
     return failures
