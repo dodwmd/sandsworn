@@ -1,4 +1,5 @@
 import { FREE, type Occupancy } from "./avoidance";
+import { toInt } from "./fixed";
 import { Stepping } from "./orderState";
 import type { World } from "./world";
 
@@ -19,9 +20,13 @@ export class DeadlockBreaker {
     const { store, paths } = this.world;
     const tiles = ring.map((id) => ({ x: store.x[id], y: store.y[id] }));
     ring.forEach((id, index) => {
+      this.occupancy.leave(id, toInt(tiles[index].x), toInt(tiles[index].y));
+    });
+    ring.forEach((id, index) => {
       const next = tiles[(index + 1) % ring.length];
       store.x[id] = next.x;
       store.y[id] = next.y;
+      this.occupancy.enter(id, toInt(next.x), toInt(next.y));
       paths.advance(id);
     });
   }
