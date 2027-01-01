@@ -259,3 +259,40 @@ describe("the slot the panel asks for", () => {
     expect(asked("--slot-units")).toBe("2");
   });
 });
+
+describe("the scroll cue and the slot request", () => {
+  const scroller = (): HTMLElement => {
+    const node = root.querySelector<HTMLElement>(".ui-structure-scroll");
+    if (!node) throw new Error("no scroll area");
+    return node;
+  };
+  const overflow = (node: HTMLElement): void => {
+    Object.defineProperty(node, "scrollHeight", { configurable: true, value: 200 });
+    Object.defineProperty(node, "clientHeight", { configurable: true, value: 100 });
+  };
+
+  it("shows the more-below cue when an update leaves the list overflowing", () => {
+    panel.update({ ...view, units: [trooper] });
+    overflow(scroller());
+    panel.update({ ...view, units: [trooper, medic] });
+    expect(scroller().hasAttribute("data-more-below")).toBe(true);
+  });
+
+  it("stops following the scroll area once disposed", () => {
+    panel.update({ ...view, units: [trooper] });
+    const area = scroller();
+    panel.dispose();
+    overflow(area);
+    area.dispatchEvent(new Event("scroll"));
+    expect(area.hasAttribute("data-more-below")).toBe(false);
+  });
+
+  it("drops the slot request and an unfinished hold when disposed", () => {
+    panel.update({ ...view, units: [trooper], queueLimit: 5 });
+    section()?.dispatchEvent(new Event("pointerenter"));
+    panel.update(undefined);
+    panel.dispose();
+    expect(root.hasAttribute("data-hold")).toBe(false);
+    expect(root.style.getPropertyValue("--slot-units")).toBe("");
+  });
+});

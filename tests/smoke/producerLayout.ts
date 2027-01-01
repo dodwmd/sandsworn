@@ -1,9 +1,12 @@
 import type { Cdp } from "./cdp.ts";
 import { saveScreenshot } from "./failureShot.ts";
 import { evaluate, sleep } from "./page.ts";
+import { TOP_REGION_PROBE } from "./topRegion.ts";
 
 const VIEWPORTS = [
   { width: 1280, height: 434 },
+  { width: 1280, height: 450 },
+  { width: 1280, height: 510 },
   { width: 1280, height: 577 },
   { width: 1280, height: 720 },
   { width: 1920, height: 1080 },
@@ -29,32 +32,29 @@ const PROBE = `(() => {
   if (hud.getBoundingClientRect().bottom > panel.getBoundingClientRect().top + 1) {
     problems.push("the producer panel overlaps the Battle status");
   }
-  const scroller = panel.querySelector(".ui-structure-scroll");
-  const header = [...panel.querySelectorAll(".ui-structure > button")].filter((node) => !node.hidden);
-  const listed = [...panel.querySelectorAll(".ui-structure-units button, .ui-structure-queue button")];
-  const inSlot = (node) => {
-    scroller.scrollTop += node.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-    return visible(node);
-  };
-  const hidden = [...header.filter((node) => !visible(node)), ...listed.filter((node) => !inSlot(node))];
-  scroller.scrollTop = 0;
-  if (hidden.length > 0) problems.push(hidden.length + " panel controls are not under the pointer without scrolling the column");
-  const controls = [...panel.querySelectorAll(".ui-structure-units button, .ui-structure-queue button, .ui-structure-sell")];
+  const controls = [...panel.querySelectorAll(".ui-structure > button:not([hidden]), .ui-structure-units button, .ui-structure-queue button")];
+  const unreachable = controls.filter((node) => {
+    node.scrollIntoView({ block: "nearest" });
+    return !visible(node);
+  });
+  panel.querySelector(".ui-structure-scroll").scrollTop = 0;
+  panel.scrollTop = 0;
+  if (unreachable.length > 0) problems.push(unreachable.length + " panel controls cannot be reached by scrolling the panel");
+  const slot = panel.closest(".ui-side-slot");
+  const units = panel.querySelectorAll(".ui-structure-units button").length;
+  if (Number(slot.style.getPropertyValue("--slot-units")) !== units) {
+    problems.push("the slot was sized for " + slot.style.getPropertyValue("--slot-units") + " units, the panel lists " + units);
+  }
+  const queueRows = panel.querySelectorAll(".ui-structure-queue li").length;
+  if (Number(slot.style.getPropertyValue("--slot-queue")) < queueRows) {
+    problems.push("the slot was sized for fewer queue rows than the panel shows");
+  }
   const panelBox = panel.getBoundingClientRect();
   const wide = controls.filter((node) => node.getBoundingClientRect().right > panelBox.right);
   if (wide.length > 0) problems.push(wide.length + " panel controls spill out sideways");
   const clipped = [...panel.querySelectorAll(".ui-hud-entry-label")].filter((l) => l.scrollWidth > l.clientWidth);
   if (clipped.length > 0) problems.push(clipped.length + " queue labels are clipped");
-  const listItems = [...document.querySelectorAll("#ui .ui-structures .ui-production-item")];
-  const unreachable = listItems.filter((node) => {
-    node.scrollIntoView({ block: "nearest" });
-    return !visible(node);
-  });
-  if (unreachable.length > 0) problems.push(unreachable.length + " Structures list items cannot be scrolled into reach");
-  listItems.forEach((node) => {
-    node.closest(".ui-structures").scrollTop = 0;
-    node.closest(".ui-side-top").scrollTop = 0;
-  });
+  problems.push(...${TOP_REGION_PROBE});
   const small = [...panel.querySelectorAll(".ui-structure-queue button")].filter((b) => {
     const box = b.getBoundingClientRect();
     return box.width < 28 || box.height < 28;

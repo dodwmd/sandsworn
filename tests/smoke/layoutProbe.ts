@@ -1,3 +1,5 @@
+import { TOP_REGION_PROBE } from "./topRegion.ts";
+
 const SHORT_QUEUE = 6;
 const CROWDED_QUEUE = 15;
 const TALL_VIEWPORT = 700;
@@ -71,6 +73,7 @@ export const PROBE_LAYOUT = `(async () => {
   }
   const rowsOf = crowd(${String(CROWDED_QUEUE)});
   await Promise.resolve();
+  const topRegion = ${TOP_REGION_PROBE};
   const cancels = rowsOf.map((row) => row.querySelector(".ui-hud-cancel"));
   const labels = rowsOf.map((row) => row.querySelector(".ui-hud-entry-label"));
   const queueOverflows = queue.scrollHeight > queue.clientHeight + 1;
@@ -128,6 +131,7 @@ export const PROBE_LAYOUT = `(async () => {
   const reaches = (point) => document.elementFromPoint(point.x, point.y) === canvas;
   const crowded = spots();
   const result = {
+    topRegion,
     roomyListsScroll,
     selectionMissing: !selection,
     resourcesClipped: ["glint", "available"].some((name) => {

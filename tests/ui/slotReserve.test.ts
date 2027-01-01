@@ -56,4 +56,57 @@ describe("slot reserve", () => {
     move(500, 500);
     expect(holding()).toBe(false);
   });
+
+  it("stops a finished hold from reacting to later moves", () => {
+    vi.spyOn(slot, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 10, 100, 100));
+    reserve.show(1, 5);
+    panel.dispatchEvent(new Event("pointerenter"));
+    reserve.close();
+    reserve.show(3, 4);
+    move(500, 500);
+    expect(slot.style.getPropertyValue("--slot-units")).toBe("3");
+    expect(slot.style.getPropertyValue("--slot-queue")).toBe("4");
+  });
+
+  it("lets go when the pointer leaves the slot above or below it", () => {
+    vi.spyOn(slot, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 10, 100, 100));
+    reserve.show(1, 5);
+    panel.dispatchEvent(new Event("pointerenter"));
+    reserve.close();
+    move(50, 200);
+    expect(holding()).toBe(false);
+    reserve.show(1, 5);
+    panel.dispatchEvent(new Event("pointerenter"));
+    reserve.close();
+    move(50, 5);
+    expect(holding()).toBe(false);
+  });
+
+  it("forgets that the pointer was over the panel once the hold ends", () => {
+    vi.spyOn(slot, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 10, 100, 100));
+    reserve.show(1, 5);
+    panel.dispatchEvent(new Event("pointerenter"));
+    reserve.close();
+    move(500, 500);
+    reserve.show(1, 5);
+    reserve.close();
+    expect(holding()).toBe(false);
+  });
+
+  it("listens for moves once however often it is closed", () => {
+    const listen = vi.spyOn(window, "addEventListener");
+    reserve.show(1, 5);
+    panel.dispatchEvent(new Event("pointerenter"));
+    reserve.close();
+    reserve.close();
+    expect(listen.mock.calls.filter(([type]) => type === "pointermove")).toHaveLength(1);
+  });
+
+  it("ignores the pointer entering the panel after it is disposed", () => {
+    reserve.show(1, 5);
+    reserve.dispose();
+    panel.dispatchEvent(new Event("pointerenter"));
+    reserve.close();
+    expect(holding()).toBe(false);
+  });
 });
