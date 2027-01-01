@@ -19,41 +19,88 @@ const level = {
 };
 const TICKS = 160;
 const STOP_TICK = 20;
+const SETTLED_TICK = STOP_TICK + 20;
 const HOLD_TICK = 60;
 const RELEASE_TICK = 100;
-const HOME = { x: 16, y: 78 };
+const HARVEST_TICK = 2;
+const PLAYER = 0;
+const COMPUTER = 1;
+const SEATS = [
+  { owner: PLAYER, x: 16, y: 78 },
+  { owner: PLAYER, x: 16, y: 80 },
+  { owner: COMPUTER, x: 80, y: 16 },
+];
+
+function ordersFor(
+  ids: readonly number[],
+  tick: number,
+  type: "stop" | "holdPosition" | "harvest",
+): LoggedCommand[] {
+  return SEATS.map((seat, index) => {
+    const unitIds = [ids[index]];
+    const command =
+      type === "harvest" ? { type, unitIds, x: seat.x, y: seat.y } : { type, unitIds };
+    return { tick, player: seat.owner, command };
+  });
+}
 
 function scenario(ids: readonly number[]): LoggedCommand[] {
-  const unitIds = [...ids];
   return [
-    { tick: STOP_TICK, player: 0, command: { type: "stop", unitIds } },
-    { tick: HOLD_TICK, player: 0, command: { type: "holdPosition", unitIds } },
-    { tick: RELEASE_TICK, player: 0, command: { type: "harvest", unitIds, x: HOME.x, y: HOME.y } },
+    ...ordersFor(ids, HARVEST_TICK, "harvest"),
+    ...ordersFor(ids, STOP_TICK, "stop"),
+    ...ordersFor(ids, HOLD_TICK, "holdPosition"),
+    ...ordersFor(ids, RELEASE_TICK, "harvest"),
   ];
 }
 
-function play(): { sim: Sim; ids: number[]; hashes: string[] } {
+interface Posture {
+  x: number;
+  y: number;
+  order: number;
+}
+
+function postureOf(sim: Sim, ids: readonly number[]): Posture[] {
+  const { x, y, order } = sim.world.store;
+  return ids.map((id) => ({ x: x[id], y: y[id], order: order[id] }));
+}
+
+function play(): {
+  sim: Sim;
+  ids: number[];
+  hashes: string[];
+  held: Posture[];
+  justHeld: Posture[];
+} {
   const sim = createSimFromLevel(
     { type: "init", level: level.id, factions: ["meridian", "tessarine"], seed: 7 },
     level,
   );
-  const ids = [HOME, { x: HOME.x, y: HOME.y + 2 }].map((at) =>
-    spawnShipped(sim, defs, "harvester", { owner: 0, ...at }),
-  );
+  const ids = SEATS.map((seat) => spawnShipped(sim, defs, "harvester", seat));
   const commands = scenario(ids);
   const hashes: string[] = [];
+  let justHeld: Posture[] = [];
+  let held: Posture[] = [];
   for (let tick = 0; tick < TICKS; tick++) {
     for (const entry of commands.filter((candidate) => candidate.tick === tick)) {
       sim.submit(entry.command, entry.player);
     }
     sim.step();
     hashes.push(hashWorld(sim.world));
+    if (tick === SETTLED_TICK) justHeld = postureOf(sim, ids);
+    if (tick === RELEASE_TICK - 1) held = postureOf(sim, ids);
   }
-  return { sim, ids, hashes };
+  return { sim, ids, hashes, held, justHeld };
 }
 
 describe("a held harvester through stop, holdPosition and release", () => {
   const first = play();
+
+  it("stays still and on Order.Hold from the stop until the release", () => {
+    const { ids, held, justHeld } = first;
+    expect(held).toEqual(justHeld);
+    expect(held).toHaveLength(ids.length);
+    expect(held.map((posture) => posture.order)).toEqual(ids.map(() => Order.Hold));
+  });
 
   it("is held until the harvest order and works after it", () => {
     const { sim, ids } = first;
