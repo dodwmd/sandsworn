@@ -11,7 +11,7 @@ const repo = join(dir, "repo");
 mkdirSync(join(repo, "scripts"), { recursive: true });
 mkdirSync(join(repo, "tests/unit"), { recursive: true });
 mkdirSync(join(dir, "bin"));
-for (const name of ["test.sh", "vitest-slot.sh", "slot.sh"]) {
+for (const name of ["test.sh", "vitest-slot.sh", "vitest-workers.sh", "slot.sh"]) {
   copyFileSync(join(SCRIPTS, name), join(repo, "scripts", name));
 }
 writeFileSync(join(repo, "tests/unit/a.test.ts"), "");
