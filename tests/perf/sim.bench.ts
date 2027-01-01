@@ -4,6 +4,8 @@ import { buildColumn } from "../unit/support/column";
 import { buildIdleHarvesters } from "./economyScenario";
 import { buildFullContact, buildSkirmish } from "./combatScenario";
 import { buildScenario, queryNeighbours, routeAll, vibrateAll } from "./scenario";
+import { buildShoveLanes } from "../unit/support/shoveLanes";
+import { buildBlobToEnclosedGoal, buildSpacedUnitsToEnclosedGoal } from "./shoveScenario";
 import { formatTiming, measure } from "./timing";
 
 const QUERY_RADIUS_TILES = 6;
@@ -13,6 +15,7 @@ const TICK_BUDGET_MS = 25;
 const FULL_CONTACT_TICK_BUDGET_MS = 50;
 const FULL_CONTACT_ARMY = 150;
 const FULL_CONTACT_LARGE_ARMY = 500;
+const LANES_TICKS = 20;
 const IDLE_HARVESTERS = 200;
 const IDLE_HARVESTER_TICK_BUDGET_MS = 5;
 const IDLE_HARVESTER_TICKS = 100;
@@ -46,6 +49,21 @@ it("reports ms per operation for 300 units on a 96x96 grid", () => {
     IDLE_HARVESTER_TICKS,
     stepper(buildIdleHarvesters(IDLE_HARVESTERS)),
   );
+  const enclosedGoal = measure(
+    "sim tick, 200 spaced units, enclosed goal",
+    COLUMN_TICKS,
+    stepper(buildSpacedUnitsToEnclosedGoal()),
+  );
+  const blob = measure(
+    "sim tick, 200 ordered inside an idle blob, enclosed goal",
+    COLUMN_TICKS,
+    stepper(buildBlobToEnclosedGoal()),
+  );
+  const lanes = measure(
+    "sim tick, 16 movers shoving through idle friends",
+    LANES_TICKS,
+    stepper(buildShoveLanes()),
+  );
   const timings = [
     measure("spatial hash rebuild + radius query, 300 units", ITERATIONS, () => {
       queryNeighbours(scenario, QUERY_RADIUS_TILES);
@@ -61,6 +79,9 @@ it("reports ms per operation for 300 units on a 96x96 grid", () => {
     contact,
     crowd,
     idleHarvesters,
+    enclosedGoal,
+    blob,
+    lanes,
   ];
   process.stdout.write(`\n${timings.map(formatTiming).join("")}\n`);
   expect(column.meanMs).toBeLessThan(TICK_BUDGET_MS);
@@ -68,5 +89,8 @@ it("reports ms per operation for 300 units on a 96x96 grid", () => {
   expect(contact.meanMs).toBeLessThan(FULL_CONTACT_TICK_BUDGET_MS);
   expect(crowd.meanMs).toBeLessThan(FULL_CONTACT_TICK_BUDGET_MS);
   expect(idleHarvesters.meanMs).toBeLessThan(IDLE_HARVESTER_TICK_BUDGET_MS);
+  expect(enclosedGoal.meanMs).toBeLessThan(TICK_BUDGET_MS);
+  expect(blob.meanMs).toBeLessThan(TICK_BUDGET_MS);
+  expect(lanes.meanMs).toBeLessThan(TICK_BUDGET_MS);
   expect(timings.every(({ meanMs }) => Number.isFinite(meanMs))).toBe(true);
 });

@@ -16,11 +16,14 @@ export interface PathOptions {
   blocked?: (x: number, y: number) => boolean;
   safeOnly?: boolean;
   closest?: boolean;
+  /** Passable at a penalty; a closest-point fallback never ends on or beyond one. */
+  soft?: (x: number, y: number) => boolean;
 }
 
 type Walkable = (x: number, y: number) => boolean;
 
 const DIAGONAL_COST = fsqrt(fromInt(2));
+const SOFT_PENALTY = 32 * ONE;
 const UNSEEN = 0x7fffffff;
 
 const DIRECTIONS: readonly (readonly [number, number])[] = [
@@ -34,6 +37,10 @@ const DIRECTIONS: readonly (readonly [number, number])[] = [
   [-1, -1],
 ];
 
+const KIND_FIRM = 1;
+const KIND_SOFT = 2;
+const KIND_BLOCKED = 3;
+
 const UNREACHABLE: PathResult = { reachable: false, steps: [] };
 
 class AStar {
@@ -41,6 +48,10 @@ class AStar {
   private readonly cost: Int32Array;
   private readonly previous: Int32Array;
   private readonly closed: Uint8Array;
+  private readonly viaSoft: Uint8Array | undefined;
+  private readonly height: number;
+  private readonly soft: Walkable | undefined;
+  private readonly kinds: Uint8Array;
   private readonly open = new NodeHeap();
   private nearest = -1;
 
@@ -48,13 +59,17 @@ class AStar {
     grid: Grid,
     private readonly goal: Point,
     private readonly walkable: Walkable,
-    private readonly settleForClosest: boolean,
+    private readonly settings: { closest: boolean; soft: Walkable | undefined },
   ) {
     const size = grid.width * grid.height;
     this.width = grid.width;
+    this.height = grid.height;
+    this.kinds = new Uint8Array(size);
     this.cost = new Int32Array(size).fill(UNSEEN);
     this.previous = new Int32Array(size).fill(-1);
     this.closed = new Uint8Array(size);
+    this.soft = settings.soft;
+    this.viaSoft = settings.soft ? new Uint8Array(size) : undefined;
   }
 
   run(from: Point): PathResult {
@@ -74,12 +89,13 @@ class AStar {
   }
 
   private closestOrUnreachable(start: number): PathResult {
-    if (!this.settleForClosest || this.nearest === start) return UNREACHABLE;
+    if (!this.settings.closest || this.nearest === start) return UNREACHABLE;
     return { reachable: true, steps: this.buildPath(start, this.nearest) };
   }
 
   private trackNearest(index: number): void {
     const best = this.nearest;
+    if (this.viaSoft?.[index] === 1) return;
     const closer = best < 0 || this.distanceToGoal(index) < this.distanceToGoal(best);
     if (closer) this.nearest = index;
   }
@@ -107,17 +123,35 @@ class AStar {
   }
 
   private canStep(cx: number, cy: number, dx: number, dy: number): boolean {
-    if (!this.walkable(cx + dx, cy + dy)) return false;
+    if (this.kindAt(cx + dx, cy + dy) === KIND_BLOCKED) return false;
     const diagonal = dx !== 0 && dy !== 0;
-    return !diagonal || (this.walkable(cx + dx, cy) && this.walkable(cx, cy + dy));
+    return (
+      !diagonal ||
+      (this.kindAt(cx + dx, cy) === KIND_FIRM && this.kindAt(cx, cy + dy) === KIND_FIRM)
+    );
+  }
+
+  private kindAt(x: number, y: number): number {
+    if (x < 0 || y < 0 || x >= this.width || y >= this.height) return KIND_BLOCKED;
+    const index = this.indexOf(x, y);
+    if (this.kinds[index] === 0) this.kinds[index] = this.classify(x, y);
+    return this.kinds[index];
+  }
+
+  private classify(x: number, y: number): number {
+    if (!this.walkable(x, y)) return KIND_BLOCKED;
+    return this.soft?.(x, y) ? KIND_SOFT : KIND_FIRM;
   }
 
   private relax(from: number, nx: number, ny: number, diagonal: boolean): void {
     const next = this.indexOf(nx, ny);
     if (this.closed[next] === 1) return;
-    const newCost = this.cost[from] + (diagonal ? DIAGONAL_COST : ONE);
+    const isSoft = this.kindAt(nx, ny) === KIND_SOFT;
+    const newCost =
+      this.cost[from] + (diagonal ? DIAGONAL_COST : ONE) + (isSoft ? SOFT_PENALTY : 0);
     if (newCost >= this.cost[next]) return;
     this.cost[next] = newCost;
+    if (this.viaSoft) this.viaSoft[next] = isSoft || this.viaSoft[from] === 1 ? 1 : 0;
     this.previous[next] = from;
     this.open.push(next, newCost + this.heuristic(nx, ny));
   }
@@ -146,5 +180,8 @@ export function findPath(
   if (from.x === to.x && from.y === to.y) return { reachable: true, steps: [] };
   const walkable = walkability(grid, options);
   if (!options.closest && !walkable(to.x, to.y)) return UNREACHABLE;
-  return new AStar(grid, to, walkable, options.closest ?? false).run(from);
+  return new AStar(grid, to, walkable, {
+    closest: options.closest ?? false,
+    soft: options.soft,
+  }).run(from);
 }

@@ -73,16 +73,27 @@ describe("move orders", () => {
     expect(tile(sim, id)).toEqual([2, 2]);
   });
 
-  it("gives up when the unit is boxed in", () => {
+  it("gives up when the unit is boxed in by another seat's units", () => {
     const sim = makeSim(ONE, 6);
     const trapped = unit(sim, 0, 0);
-    unit(sim, 1, 0);
-    unit(sim, 0, 1);
-    unit(sim, 1, 1);
+    unit(sim, 1, 0, 1);
+    unit(sim, 0, 1, 1);
+    unit(sim, 1, 1, 1);
     order(sim, { type: "move", unitIds: [trapped], x: 5, y: 5 });
     sim.step();
     expect(sim.world.store.order[trapped]).toBe(Order.Idle);
     expect(tile(sim, trapped)).toEqual([0, 0]);
+  });
+
+  it("shoves out through idle units of its own seat when boxed in", () => {
+    const sim = makeSim(ONE, 6);
+    const trapped = unit(sim, 0, 0);
+    const friends = [unit(sim, 1, 0), unit(sim, 0, 1), unit(sim, 1, 1)];
+    order(sim, { type: "move", unitIds: [trapped], x: 5, y: 5 });
+    ticksUntil(sim, () => sim.world.store.order[trapped] === Order.Idle);
+    expect(tile(sim, trapped)).toEqual([5, 5]);
+    for (const friend of friends) expect(sim.world.store.order[friend]).toBe(Order.Idle);
+    assertNoSharedTiles(sim, [trapped, ...friends]);
   });
 
   it("does not move units whose definition has no speed", () => {
