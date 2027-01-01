@@ -42,6 +42,11 @@ assets/renders/**/*
 !assets/renders/meridian/slab-works/wear_sheet.png
 !assets/renders/meridian/slab-works/pose_sheet.png
 !assets/renders/meridian/slab-works/rts.png
+!assets/renders/meridian/factory/hero_3q.png
+!assets/renders/meridian/factory/contact_sheet.png
+!assets/renders/meridian/factory/wear_sheet.png
+!assets/renders/meridian/factory/pose_sheet.png
+!assets/renders/meridian/factory/rts.png
 !assets/renders/world/sandwyrm/hero_3q.png
 !assets/renders/world/sandwyrm/contact_sheet.png
 !assets/renders/world/sandwyrm/wear_sheet.png
