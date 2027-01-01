@@ -245,11 +245,11 @@ Silhouette as named volumes (chapter 20 step 1): `body` (a blunt wedge, the mass
 
 Names are `boulder_intact`, `boulder_cracked`, `boulder_destruction`, one GLB each, with the export class, envelope, triangles and pose in the table of 1c.3. Which is shown is the code's decision; the art defines the looks. The cracked state is a damage stage, the look of a boulder that has taken damage but still stands. A threshold (such as half remaining) is for the code issue.
 
-| State       | Look                                                                                                           | Parts                                                                           |
-| ----------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Intact      | One mass, undercut base, fine stress cracks, a joint line                                                      | `body`, `cap`, `pedestal`, `shoulder`, `foot_pile`                              |
-| Cracked     | Deep fracture lines 0.01 tile wide in `#3A342E`, a split face in fresh `#8A8072`, one chunk shifted 0.05 tile  | Same parts, `chunk_shifted` offset, fracture lines in the texture               |
-| Destruction | One-shot animation (1c.5): the mass is replaced by 3 to 5 chunks that are thrown, fall, settle and are removed | `chunk_1` to `chunk_5` (3 to 5 present), each 0.15 to 0.4 tile, under 0.25 tall |
+| State       | Look                                                                                                                                                                                       | Parts                                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Intact      | One mass, undercut base, fine stress cracks, a joint line                                                                                                                                  | `body`, `cap`, `pedestal`, `shoulder`, `foot_pile`                              |
+| Cracked     | Deep fracture lines 0.03 tile wide at the middle and tapering to hairlines at the ends (1 px at 27 px per tile) in `#3A342E`, a split face in fresh `#8A8072`, one chunk shifted 0.05 tile | Same parts, `chunk_shifted` offset, fracture lines in the texture               |
+| Destruction | One-shot animation (1c.5): the mass is replaced by 3 to 5 chunks that are thrown, fall, settle and are removed                                                                             | `chunk_1` to `chunk_5` (3 to 5 present), each 0.15 to 0.4 tile, under 0.25 tall |
 
 The final frame is not a state: the prop is removed and the tile draws as flat rock.
 
