@@ -6,25 +6,24 @@ import prettier from "eslint-config-prettier";
 import guardrails from "./guardrails.cjs";
 
 const {
-  BABYLON_PACKAGE,
-  PURE_LAYER_NAMES,
-  SIM_LAYER_NAMES,
-  WORKER_BANNED_LAYER_NAMES,
+  DETERMINISTIC_LAYERS,
+  WORKER_LAYERS,
   WORKER_GLOBALS,
   WORKER_CLOCK_AND_RANDOM_PROPERTIES,
   NONDETERMINISTIC_GLOBALS,
   CLOCK_AND_RANDOM_PROPERTIES,
   WALL_CLOCK_DATE_SYNTAX,
-  layerGlobs,
+  bannedImportPatterns,
+  layerFiles,
+  layersWithBans,
 } = guardrails;
 
-const PURE_IMPORT_PATTERNS = [`${BABYLON_PACKAGE}/*`, ...layerGlobs(PURE_LAYER_NAMES)];
-const DATA_IMPORT_PATTERNS = [...PURE_IMPORT_PATTERNS, ...layerGlobs(["sim", "ai"])];
-const PURE_RULES = {
-  "no-restricted-globals": ["error", ...NONDETERMINISTIC_GLOBALS],
-  "no-restricted-properties": ["error", ...CLOCK_AND_RANDOM_PROPERTIES],
-  "no-restricted-syntax": ["error", ...WALL_CLOCK_DATE_SYNTAX],
-};
+const layerImportBans = layersWithBans().map((layer) => ({
+  files: layerFiles([layer]),
+  rules: {
+    "no-restricted-imports": ["error", { patterns: bannedImportPatterns(layer) }],
+  },
+}));
 
 export default tseslint.config(
   {
@@ -69,38 +68,20 @@ export default tseslint.config(
       "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
     },
   },
+  ...layerImportBans,
   {
-    files: ["src/sim/**/*.ts", "src/ai/**/*.ts", "src/shared/**/*.ts"],
+    files: layerFiles(DETERMINISTIC_LAYERS),
     rules: {
-      ...PURE_RULES,
-      "no-restricted-imports": ["error", { patterns: PURE_IMPORT_PATTERNS }],
+      "no-restricted-globals": ["error", ...NONDETERMINISTIC_GLOBALS],
+      "no-restricted-properties": ["error", ...CLOCK_AND_RANDOM_PROPERTIES],
+      "no-restricted-syntax": ["error", ...WALL_CLOCK_DATE_SYNTAX],
     },
   },
   {
-    files: ["src/data/**/*.ts"],
-    rules: {
-      ...PURE_RULES,
-      "no-restricted-imports": ["error", { patterns: DATA_IMPORT_PATTERNS }],
-    },
-  },
-  {
-    files: ["src/ai/**/*.ts"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        { patterns: [...PURE_IMPORT_PATTERNS, ...layerGlobs(SIM_LAYER_NAMES)] },
-      ],
-    },
-  },
-  {
-    files: ["src/worker/**/*.ts"],
+    files: layerFiles(WORKER_LAYERS),
     rules: {
       "no-restricted-globals": ["error", ...WORKER_GLOBALS],
       "no-restricted-properties": ["error", ...WORKER_CLOCK_AND_RANDOM_PROPERTIES],
-      "no-restricted-imports": [
-        "error",
-        { patterns: [`${BABYLON_PACKAGE}/*`, ...layerGlobs(WORKER_BANNED_LAYER_NAMES)] },
-      ],
     },
   },
   {
