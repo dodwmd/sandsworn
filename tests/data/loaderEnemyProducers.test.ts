@@ -27,58 +27,60 @@ function waveOf(...units: string[]): Raw[] {
 }
 
 describe("enemy wave units need a producer", () => {
-  it.each<[string, Raw, string]>([
+  it.each<[string, boolean, Raw, string[]]>([
     [
       "rejects a wave unit whose producer is not in the build order",
+      true,
       { buildOrder: ["power"], waves: waveOf(HAULER) },
-      "levels[0].enemy.waves[0].units: 'hauler' has no producer in the build order or starting structures of 'ember'",
+      [
+        "levels[0].enemy.waves[0].units: 'hauler' has no producer in the build order or starting structures of 'ember'",
+      ],
     ],
     [
       "names each house that lacks a producer when the enemy is opposite",
+      true,
       {
         faction: "opposite",
         buildOrder: { ash: ["power", "barracks"], ember: ["power"] },
         waves: waveOf(HAULER),
       },
-      "levels[0].enemy.waves[0].units: 'hauler' has no producer in the build order or starting structures of 'ember'",
+      [
+        "levels[0].enemy.waves[0].units: 'hauler' has no producer in the build order or starting structures of 'ember'",
+      ],
     ],
     [
       "holds the surplus units to the same rule",
+      true,
       { buildOrder: ["power"], surplus: { ...SURPLUS, units: [HAULER] } },
-      "levels[0].enemy.surplus.units: 'hauler' has no producer in the build order or starting structures of 'ember'",
+      [
+        "levels[0].enemy.surplus.units: 'hauler' has no producer in the build order or starting structures of 'ember'",
+      ],
     ],
-  ])("%s", (_name, changes, message) => {
+    [
+      "accepts a wave unit whose producer is in the build order",
+      true,
+      { buildOrder: ["power", "barracks"], waves: waveOf(HAULER) },
+      [],
+    ],
+    [
+      "accepts a wave unit that the starting yard produces",
+      false,
+      { buildOrder: ["power"], waves: waveOf("trooper") },
+      [],
+    ],
+    [
+      "rejects an unknown surplus unit",
+      false,
+      { surplus: { ...SURPLUS, units: ["ghost"] } },
+      ["levels[0].enemy.surplus.units: unknown unit 'ghost'"],
+    ],
+  ])("%s", (_name, hauled, changes, messages) => {
     expect(
       problemsFor((d) => {
-        withHauler(d, "barracks");
+        if (hauled) withHauler(d, "barracks");
         patchEnemy(d, changes);
       }),
-    ).toEqual([message]);
-  });
-
-  it("accepts a wave unit whose producer is in the build order", () => {
-    expect(
-      problemsFor((d) => {
-        withHauler(d, "barracks");
-        patchEnemy(d, { buildOrder: ["power", "barracks"], waves: waveOf(HAULER) });
-      }),
-    ).toEqual([]);
-  });
-
-  it("accepts a wave unit that the starting yard produces", () => {
-    expect(
-      problemsFor((d) => {
-        patchEnemy(d, { buildOrder: ["power"], waves: waveOf("trooper") });
-      }),
-    ).toEqual([]);
-  });
-
-  it("rejects an unknown surplus unit", () => {
-    expect(
-      problemsFor((d) => {
-        patchEnemy(d, { surplus: { ...SURPLUS, units: ["ghost"] } });
-      }),
-    ).toEqual(["levels[0].enemy.surplus.units: unknown unit 'ghost'"]);
+    ).toEqual(messages);
   });
 });
 

@@ -3,101 +3,95 @@ import { patch, type Raw } from "./loaderFixtures";
 import { expectProblem, messageFor, patchLevelMap, problemsFor } from "./loaderHelpers";
 
 describe("loadGameData map errors", () => {
-  it("names the bad row and column when a tiled map has one unknown legend character", () => {
+  it.each<[string, Raw, string[], string[]]>([
+    [
+      "names the bad row and column when a tiled map has one unknown legend character",
+      { width: 4, height: 3, rows: ["##..", "#.x.", "..gg"] },
+      ["levels[0].map.rows[1]: unknown legend character 'x' at column 2"],
+      ["Invalid input"],
+    ],
+    [
+      "names the bad field when a generator map is invalid",
+      { width: 4, height: 3, generator: "noise", seed: 1.5 },
+      ["levels[0].map.seed:"],
+      [],
+    ],
+    [
+      "reports row paths, not generator fields, when every row of a tiled map is invalid",
+      { width: 4, height: 3, rows: ["RRRR", "RRRR", "RRRR"] },
+      ["levels[0].map.rows[0]:", "levels[0].map.rows[2]:"],
+      ["generator", "seed"],
+    ],
+    [
+      "reports generator fields, not rows, when a generator map has two bad fields",
+      { width: 4, height: 3, generator: "", seed: 1.5 },
+      ["levels[0].map.generator:", "levels[0].map.seed:"],
+      ["rows"],
+    ],
+    [
+      "asks for rows when a map has neither rows nor a generator",
+      { width: 4, height: 3 },
+      ["levels[0].map.rows: Invalid input: expected array"],
+      [],
+    ],
+  ])("%s", (_name, map, present, absent) => {
     const message = messageFor((d) => {
-      patch(d.levels, 0, { map: { width: 4, height: 3, rows: ["##..", "#.x.", "..gg"] } });
+      patchLevelMap(d, map);
     });
-    expect(message).toContain("levels[0].map.rows[1]: unknown legend character 'x' at column 2");
-    expect(message).not.toContain("Invalid input");
+    for (const fragment of present) expect(message).toContain(fragment);
+    for (const fragment of absent) expect(message).not.toContain(fragment);
   });
 
   it.each<[string, Raw, string]>([
     [
-      "a row of the wrong width",
+      "rejects a row of the wrong width",
       { width: 4, height: 3, rows: ["##..", "#..", "..gg"] },
       "levels[0].map.rows[1]: row is 3 characters wide, expected 4",
     ],
     [
-      "a row count that differs from the height",
+      "rejects a row count that differs from the height",
       { width: 4, height: 3, rows: ["##..", "#..g"] },
       "levels[0].map.rows: 2 rows, expected 3",
     ],
     [
-      "more rows than the height",
+      "rejects more rows than the height",
       { width: 2, height: 1, rows: ["..", ".."] },
       "levels[0].map.rows: 2 rows, expected 1",
     ],
-  ])("rejects %s", (_name, map, message) => {
+  ])("%s", (_name, map, message) => {
     expectProblem((d) => {
       patch(d.levels, 0, { map });
     }, message);
   });
 
-  it("names the bad field when a generator map is invalid", () => {
-    const message = messageFor((d) => {
-      patchLevelMap(d, { width: 4, height: 3, generator: "noise", seed: 1.5 });
-    });
-    expect(message).toContain("levels[0].map.seed:");
-  });
-
-  it("reports row paths, not generator fields, when every row of a tiled map is invalid", () => {
-    const message = messageFor((d) => {
-      patch(d.levels, 0, { map: { width: 4, height: 3, rows: ["RRRR", "RRRR", "RRRR"] } });
-    });
-    expect(message).toContain("levels[0].map.rows[0]:");
-    expect(message).toContain("levels[0].map.rows[2]:");
-    expect(message).not.toContain("generator");
-    expect(message).not.toContain("seed");
-  });
-
-  it("reports generator fields, not rows, when a generator map has two bad fields", () => {
-    const message = messageFor((d) => {
-      patchLevelMap(d, { width: 4, height: 3, generator: "", seed: 1.5 });
-    });
-    expect(message).toContain("levels[0].map.generator:");
-    expect(message).toContain("levels[0].map.seed:");
-    expect(message).not.toContain("rows");
-  });
-
-  it("asks for rows when a map has neither rows nor a generator", () => {
-    const message = messageFor((d) => {
-      patchLevelMap(d, { width: 4, height: 3 });
-    });
-    expect(message).toContain("levels[0].map.rows: Invalid input: expected array");
-  });
-
-  it("reports only the unrecognized key when a rows map also carries generator fields", () => {
+  it.each<[string, Raw, unknown[]]>([
+    [
+      "reports only the unrecognized key when a rows map also carries generator fields",
+      { width: 4, height: 3, rows: ["RRRR", "RRRR", "RRRR"], generator: "n", seed: 1 },
+      ['levels[0].map: Unrecognized key: "rows"'],
+    ],
+    [
+      "reports generator fields, not rows, when every generator field has the wrong type",
+      { width: "a", height: "b", generator: 1, seed: "s" },
+      [
+        expect.stringMatching(/^levels\[0\]\.map\.width:/),
+        expect.stringMatching(/^levels\[0\]\.map\.height:/),
+        expect.stringMatching(/^levels\[0\]\.map\.generator:/),
+        expect.stringMatching(/^levels\[0\]\.map\.seed:/),
+      ],
+    ],
+    [
+      "names the misspelled generator key as unrecognized and asks for the generator",
+      { width: 4, height: 3, generater: "noise", seed: 1 },
+      [
+        "levels[0].map.generator: Invalid input: expected string, received undefined",
+        'levels[0].map: Unrecognized key: "generater"',
+      ],
+    ],
+  ])("%s", (_name, map, expected) => {
     const problems = problemsFor((d) => {
-      patchLevelMap(d, {
-        width: 4,
-        height: 3,
-        rows: ["RRRR", "RRRR", "RRRR"],
-        generator: "n",
-        seed: 1,
-      });
+      patchLevelMap(d, map);
     });
-    expect(problems).toEqual(['levels[0].map: Unrecognized key: "rows"']);
-  });
-
-  it("reports generator fields, not rows, when every generator field has the wrong type", () => {
-    const problems = problemsFor((d) => {
-      patchLevelMap(d, { width: "a", height: "b", generator: 1, seed: "s" });
-    });
-    expect(problems).toEqual([
-      expect.stringMatching(/^levels\[0\]\.map\.width:/),
-      expect.stringMatching(/^levels\[0\]\.map\.height:/),
-      expect.stringMatching(/^levels\[0\]\.map\.generator:/),
-      expect.stringMatching(/^levels\[0\]\.map\.seed:/),
-    ]);
-  });
-
-  it("names the misspelled generator key as unrecognized and asks for the generator", () => {
-    const problems = problemsFor((d) => {
-      patchLevelMap(d, { width: 4, height: 3, generater: "noise", seed: 1 });
-    });
-    expect(problems).toEqual([
-      "levels[0].map.generator: Invalid input: expected string, received undefined",
-      'levels[0].map: Unrecognized key: "generater"',
-    ]);
+    expect(problems).toEqual(expected);
   });
 });

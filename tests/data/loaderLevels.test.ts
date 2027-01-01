@@ -4,28 +4,25 @@ import { patch, tiles, validData, type Raw, type RawData } from "./loaderFixture
 import { expectProblem, patchLevelMap, problemsFor } from "./loaderHelpers";
 
 describe("levels", () => {
-  it("rejects generator maps as not supported yet", () => {
-    expectProblem((d) => {
-      patchLevelMap(d, { width: 4, height: 3, generator: "noise", seed: 9 });
-    }, "levels[0].map: generator maps are not supported yet");
-  });
-
-  it("rejects a level without glint fields", () => {
-    expect(
-      problemsFor((d) => {
-        patch(d.levels, 0, { glintFields: [] });
-      }),
-    ).toEqual(["levels[0] 'dunes': the level has no glint field"]);
-  });
-
-  it("rejects glint fields with no glint tile in range", () => {
-    expectProblem((d) => {
-      patchLevelMap(d, {
+  it.each<[string, Raw, string]>([
+    [
+      "rejects generator maps as not supported yet",
+      { width: 4, height: 3, generator: "noise", seed: 9 },
+      "levels[0].map: generator maps are not supported yet",
+    ],
+    [
+      "rejects glint fields with no glint tile in range",
+      {
         width: 4,
         height: 3,
         tiles: tiles.map((t) => (t === "glint" ? "sand" : t)),
-      });
-    }, "levels[0].glintFields[0]: no glint tile within radius 1 of (3,2)");
+      },
+      "levels[0].glintFields[0]: no glint tile within radius 1 of (3,2)",
+    ],
+  ])("%s", (_name, map, message) => {
+    expectProblem((d) => {
+      patchLevelMap(d, map);
+    }, message);
   });
 
   describe("glint radius", () => {
@@ -93,17 +90,6 @@ describe("levels", () => {
     }, "levels[0] 'dunes': player start (2,0) is not rock");
   });
 
-  it.each([
-    [{ x: 4, y: 1 }, "(4,1)"],
-    [{ x: 0, y: 3 }, "(0,3)"],
-  ])("reports only the out-of-map player start %j", (playerStart, label) => {
-    expect(
-      problemsFor((d) => {
-        patch(d.levels, 0, { playerStart });
-      }),
-    ).toEqual([`levels[0] 'dunes': player start ${label} is outside the map`]);
-  });
-
   it("accepts a player start on the last row and column", () => {
     const data = validData();
     patchLevelMap(data, {
@@ -118,22 +104,24 @@ describe("levels", () => {
     expect(() => loadGameData(data)).not.toThrow();
   });
 
-  it.each([
+  it.each<[string, Raw, string]>([
     [
-      "enemy.start",
+      "reports an out-of-map point at enemy.start",
       { enemy: { faction: "ember", start: { x: 99, y: 99 }, buildOrder: [], waves: [] } },
+      "levels[0].enemy.start: (99,99) is outside the map",
     ],
     [
-      "glintFields[1]",
+      "reports an out-of-map point at glintFields[1]",
       {
         glintFields: [
           { x: 3, y: 2, radius: 1, amount: 4000 },
           { x: 99, y: 99, radius: 1, amount: 1 },
         ],
       },
+      "levels[0].glintFields[1]: (99,99) is outside the map",
     ],
     [
-      "wyrms.spawn[1]",
+      "reports an out-of-map point at wyrms.spawn[1]",
       {
         wyrms: {
           count: 1,
@@ -144,13 +132,29 @@ describe("levels", () => {
           params: { warningRange: 12000 },
         },
       },
+      "levels[0].wyrms.spawn[1]: (99,99) is outside the map",
     ],
-  ])("reports an out-of-map point at %s", (path, changes) => {
+    [
+      "rejects a level without glint fields",
+      { glintFields: [] },
+      "levels[0] 'dunes': the level has no glint field",
+    ],
+    [
+      'reports only the out-of-map player start {"x":4,"y":1}',
+      { playerStart: { x: 4, y: 1 } },
+      "levels[0] 'dunes': player start (4,1) is outside the map",
+    ],
+    [
+      'reports only the out-of-map player start {"x":0,"y":3}',
+      { playerStart: { x: 0, y: 3 } },
+      "levels[0] 'dunes': player start (0,3) is outside the map",
+    ],
+  ])("%s", (_name, changes, message) => {
     expect(
       problemsFor((d) => {
         patch(d.levels, 0, changes);
       }),
-    ).toEqual([`levels[0].${path}: (99,99) is outside the map`]);
+    ).toEqual([message]);
   });
 });
 
@@ -161,69 +165,87 @@ describe("starting slabs", () => {
     expect(() => loadGameData(data)).not.toThrow();
   });
 
-  it.each<[string, Raw, string]>([
+  it.each<[string, Raw[], string]>([
     [
-      "a slab that covers sand",
-      { x: 0, y: 0, w: 3, h: 1 },
+      "rejects a slab that covers sand",
+      [{ x: 0, y: 0, w: 3, h: 1 }],
       "levels[0].startingSlabs[0]: slab at (0,0) 3x1 covers non-rock tile (2,0)",
     ],
     [
-      "a slab that leaves the map",
-      { x: 3, y: 2, w: 2, h: 1 },
+      "rejects a slab that leaves the map",
+      [{ x: 3, y: 2, w: 2, h: 1 }],
       "levels[0].startingSlabs[0]: slab at (3,2) 2x1 is outside the map",
     ],
     [
-      "a slab that leaves only through the bottom edge",
-      { x: 0, y: 2, w: 1, h: 2 },
+      "rejects a slab that leaves only through the bottom edge",
+      [{ x: 0, y: 2, w: 1, h: 2 }],
       "levels[0].startingSlabs[0]: slab at (0,2) 1x2 is outside the map",
     ],
-  ])("rejects %s", (_name, slab, message) => {
+    [
+      "reports each bad slab by index",
+      [
+        { x: 0, y: 0, w: 1, h: 1 },
+        { x: 2, y: 0, w: 1, h: 1 },
+      ],
+      "levels[0].startingSlabs[1]: slab at (2,0) 1x1 covers non-rock tile (2,0)",
+    ],
+  ])("%s", (_name, startingSlabs, message) => {
     expect(
       problemsFor((d) => {
-        patch(d.levels, 0, { startingSlabs: [slab] });
+        patch(d.levels, 0, { startingSlabs });
       }),
     ).toEqual([message]);
   });
-
-  it("reports each bad slab by index", () => {
-    expect(
-      problemsFor((d) => {
-        patch(d.levels, 0, {
-          startingSlabs: [
-            { x: 0, y: 0, w: 1, h: 1 },
-            { x: 2, y: 0, w: 1, h: 1 },
-          ],
-        });
-      }),
-    ).toEqual(["levels[0].startingSlabs[1]: slab at (2,0) 1x1 covers non-rock tile (2,0)"]);
-  });
 });
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 describe("wyrm spawn checks", () => {
-  const withWyrms = (count: number, spawn: { x: number; y: number }[]) => (d: RawData) => {
+  const withWyrms = (count: number, spawn: Point[]) => (d: RawData) => {
     patch(d.levels, 0, { wyrms: { count, spawn, params: { warningRange: 12000 } } });
   };
   const sand = { x: 2, y: 1 };
   const otherSand = { x: 1, y: 1 };
 
-  it("accepts a count equal to the number of distinct spawn points", () => {
-    expect(problemsFor(withWyrms(2, [sand, otherSand]))).toEqual([]);
+  it.each<[string, number, Point[]]>([
+    ["accepts a count equal to the number of distinct spawn points", 2, [sand, otherSand]],
+    ["accepts no wyrms and no spawn points", 0, []],
+    ["accepts a spawn point on glint, which wyrms can cross", 2, [sand, { x: 3, y: 1 }]],
+    ["accepts two sand points that share a column", 2, [sand, { x: 2, y: 0 }]],
+  ])("%s", (_name, count, spawn) => {
+    expect(problemsFor(withWyrms(count, spawn))).toEqual([]);
   });
 
-  it("accepts no wyrms and no spawn points", () => {
-    expect(problemsFor(withWyrms(0, []))).toEqual([]);
-  });
-
-  it("rejects a count above the number of spawn points", () => {
-    expect(problemsFor(withWyrms(3, [sand, otherSand]))).toEqual([
+  it.each<[string, number, Point[], string]>([
+    [
+      "rejects a count above the number of spawn points",
+      3,
+      [sand, otherSand],
       "levels[0].wyrms: count 3 exceeds 2 spawn points",
-    ]);
-  });
-
-  it("rejects a spawn point on rock", () => {
-    expect(problemsFor(withWyrms(1, [sand, { x: 0, y: 1 }]))).toEqual([
+    ],
+    [
+      "rejects a spawn point on rock",
+      1,
+      [sand, { x: 0, y: 1 }],
       "levels[0].wyrms.spawn[1]: (0,1) is on rock",
-    ]);
+    ],
+    [
+      "rejects a repeat of the first spawn point and names spawn[0]",
+      1,
+      [sand, { ...sand }],
+      "levels[0].wyrms.spawn[1]: (2,1) repeats spawn[0]",
+    ],
+    [
+      "rejects a repeated spawn point and names the first one",
+      1,
+      [otherSand, sand, { ...sand }],
+      "levels[0].wyrms.spawn[2]: (2,1) repeats spawn[1]",
+    ],
+  ])("%s", (_name, count, spawn, message) => {
+    expect(problemsFor(withWyrms(count, spawn))).toEqual([message]);
   });
 
   it("reads the tile at the point's own column and row", () => {
@@ -234,32 +256,12 @@ describe("wyrm spawn checks", () => {
     expect(problemsFor(rockAtTopRight)).toEqual(["levels[0].wyrms.spawn[1]: (3,0) is on rock"]);
   });
 
-  it("accepts a spawn point on glint, which wyrms can cross", () => {
-    expect(problemsFor(withWyrms(2, [sand, { x: 3, y: 1 }]))).toEqual([]);
-  });
-
-  it("rejects a repeat of the first spawn point and names spawn[0]", () => {
-    expect(problemsFor(withWyrms(1, [sand, { ...sand }]))).toEqual([
-      "levels[0].wyrms.spawn[1]: (2,1) repeats spawn[0]",
-    ]);
-  });
-
   it.each([
     ["x", { x: 4, y: 0 }],
     ["y", { x: 1, y: 3 }],
   ])("reports only the map bound for a spawn point past the %s edge", (_axis, point) => {
     expect(problemsFor(withWyrms(1, [sand, point]))).toEqual([
       `levels[0].wyrms.spawn[1]: (${String(point.x)},${String(point.y)}) is outside the map`,
-    ]);
-  });
-
-  it("accepts two sand points that share a column", () => {
-    expect(problemsFor(withWyrms(2, [sand, { x: 2, y: 0 }]))).toEqual([]);
-  });
-
-  it("rejects a repeated spawn point and names the first one", () => {
-    expect(problemsFor(withWyrms(1, [otherSand, sand, { ...sand }]))).toEqual([
-      "levels[0].wyrms.spawn[2]: (2,1) repeats spawn[1]",
     ]);
   });
 });
