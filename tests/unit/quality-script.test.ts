@@ -80,6 +80,20 @@ const until = async (condition: () => boolean, budgetMs = 2000): Promise<boolean
 };
 const recordedPids = (names: readonly string[]): number[] =>
   names.flatMap(pidFiles).flatMap((file) => readPid(file) ?? []);
+const allRecorded = (names: readonly string[]): boolean =>
+  recordedPids(names).length === names.length * PIDS_PER_STEP;
+const stepPids = (names: readonly string[]): number[] =>
+  names.flatMap((name) => readPid(pidFiles(name)[0]) ?? []);
+const ownsPid = (pid: number): boolean => {
+  try {
+    return readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(`PID_DIR=${pidDir}`);
+  } catch {
+    return false;
+  }
+};
+const killOwned = (pids: readonly number[], signalPid: (pid: number) => number): void => {
+  for (const pid of pids.filter(ownsPid)) killQuietly(signalPid(pid));
+};
 const forgetPids = (names: readonly string[]): void => {
   for (const file of names.flatMap(pidFiles)) rmSync(file, { force: true });
 };
@@ -93,12 +107,10 @@ interface RunnerHandle {
 
 const handles: RunnerHandle[] = [];
 const killRunning = async (handle: RunnerHandle): Promise<void> => {
-  if (handle.runner.pid !== undefined) killQuietly(-handle.runner.pid);
-  await until(() => recordedPids(handle.names).length === handle.names.length * PIDS_PER_STEP);
-  for (const pid of recordedPids(handle.names)) {
-    killQuietly(-pid);
-    killQuietly(pid);
-  }
+  if (handle.runner.pid !== undefined) killQuietly(handle.runner.pid);
+  await until(() => allRecorded(handle.names));
+  killOwned(stepPids(handle.names), (pid) => -pid);
+  killOwned(recordedPids(handle.names), (pid) => pid);
   forgetPids(handle.names);
 };
 const cleanUp = async (): Promise<void> => {
@@ -135,14 +147,12 @@ const run = (steps: string): SpawnSyncReturns<string> =>
 const startRunner = async (names: readonly string[]): Promise<RunnerHandle> => {
   const runner = spawn(join(scripts, "quality.sh"), {
     cwd: dir,
-    detached: true,
     env: hermeticEnv(names.join(" ")),
   });
   const exited = new Promise<number | null>((done) => runner.on("exit", done));
   const handle: RunnerHandle = { runner, names, exited, stopped: false };
   handles.push(handle);
-  const allRecorded = (): boolean => recordedPids(names).length === names.length * PIDS_PER_STEP;
-  expect(await until(allRecorded)).toBe(true);
+  expect(await until(() => allRecorded(names))).toBe(true);
   return handle;
 };
 
