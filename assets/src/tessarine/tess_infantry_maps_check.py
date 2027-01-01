@@ -19,13 +19,15 @@ import tess_infantry_team as raster
 from compare_glb import accessor
 
 MAP_SIZE = 128
-CANVAS_HEIGHTS = (0.43, 0.56)
-TEAM_GREY_MEAN = (0.45, 0.75)
+CANVAS_PARTS = ("mantle", "coat", "head", "chest_flap", "backpack")
+CANVAS_HUE, CANVAS_SATURATION_MIN, CANVAS_LUMINANCE_MIN = (120.0, 200.0), 0.04, 0.10
+TEAM_GREY_MEAN = (0.45, 0.74)
 WRECK_TEAM_GREY_MEAN = (0.0, 0.10)
 WRECK_TEAM_SATURATION = 0.02
 TEAM_KEEP_LUMINANCE = 0.30
 TEAM_KEEP_SHARE = 0.40
 ERODE = 1
+CANVAS_TEXELS_MIN = 12
 
 
 def base_colour(glb):
@@ -100,13 +102,6 @@ def texels_of(glb, nodes, team, keep=None):
     return uv_mask(chosen_uvs(glb, nodes, team, keep)) & ~patch_mask()
 
 
-def canvas_body(glb, node):
-    """Triangles of a node whose centre is in CANVAS_HEIGHTS: the waist and chest bands, not the hem tape or the collar."""
-    corners = glb.world_vertices(node)[glb.triangles(node)]
-    height = corners[..., 2].mean(axis=1)
-    return (height > CANVAS_HEIGHTS[0]) & (height < CANVAS_HEIGHTS[1])
-
-
 def is_amber(rgb):
     """Per colour: hue 15 to 50, S over 0.35 and V over 0.55 (sRGB floats shaped (..., 3))."""
     hue, saturation, value = color.hue_saturation_value(rgb)
@@ -119,12 +114,30 @@ def amber_texels(glb):
     return int(is_amber(base_colour(glb)[texels_of(glb, nodes, team=False)]).sum())
 
 
-def canvas_distances(glb):
-    """CIEDE2000 of the mean canvas albedo (linear average, as the mip chain sees it) to each sand swatch, and that mean."""
-    mask = texels_of(glb, [glb.parts()["coat"]], team=False, keep=canvas_body)
-    mean = color.to_srgb(color.to_linear(base_colour(glb)[mask]).mean(axis=0))
+def canvas_texels(glb, name):
+    """sRGB colours of the canvas texels of one part over its whole surface: its non-TEAM texels with the canvas hue and a luminance of at least 0.10 (below that a texel is frame or shadow)."""
+    colours = base_colour(glb)[texels_of(glb, [glb.parts()[name]], team=False)]
+    hue, saturation, _ = color.hue_saturation_value(colours)
+    canvas = (hue >= CANVAS_HUE[0]) & (hue <= CANVAS_HUE[1]) & (saturation >= CANVAS_SATURATION_MIN) & (color.luminance(colours) >= CANVAS_LUMINANCE_MIN)
+    return colours[canvas]
+
+
+def canvas_deltas(mean):
+    """CIEDE2000 of a mean sRGB colour to the canvas base and to each sand swatch."""
     lab = color.to_lab(mean)
-    return {sand: float(color.delta_e_2000(lab, color.to_lab(pal.hex_rgb(sand)))) for sand in pal.SAND}, mean
+    base = float(color.delta_e_2000(lab, color.to_lab(pal.hex_rgb(pal.HEX[pal.CANVAS]))))
+    return base, {sand: float(color.delta_e_2000(lab, color.to_lab(pal.hex_rgb(sand)))) for sand in pal.SAND}
+
+
+def canvas_distances(glb):
+    """Per canvas part present: (texels, mean sRGB as the mip chain sees it, CIEDE2000 to the canvas base, CIEDE2000 to each sand swatch)."""
+    result = {}
+    for name in (part for part in CANVAS_PARTS if part in glb.parts()):
+        texels = canvas_texels(glb, name)
+        if len(texels) >= CANVAS_TEXELS_MIN:
+            mean = color.to_srgb(color.to_linear(texels).mean(axis=0))
+            result[name] = (len(texels), mean, *canvas_deltas(mean))
+    return result
 
 
 def team_texels(glb):

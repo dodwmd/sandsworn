@@ -8,11 +8,13 @@ is a closed solid, and every cloth panel is seated on the body it hangs from.
 """
 
 from figure_data import part_present
+from mathutils import Matrix, Vector
 from figure_part import box, pose_parts, prism, settle_on_ground, taper
 from harvester_geo import V, lerp
 from scout_buggy_geo import BPart
-from tess_infantry_cloth import PanelSpec, chamfered, hexagon, hung_panel, loft, octagon
+from tess_infantry_cloth import PanelSpec, hexagon, hide_faces, hung_panel, loft, octagon
 from tess_infantry_data import MODEL
+from tess_infantry_mantle import mantle
 from tess_infantry_palette import CANVAS, CORD, HIDDEN, SAGE, SALT, SCORCH, SPAR, STEEL
 
 HIP_Z, WAIST_Z, SHOULDER_Z, NECK_Z = 0.44, 0.47, 0.70, 0.725
@@ -23,28 +25,25 @@ RIFLE_X, RIFLE_Z = 0.155, 0.46
 MUZZLE_Y = 0.24
 RIFLE_PROFILE = [(-0.13, 0.43), (0.08, 0.44), (0.20, 0.44), (0.20, 0.49), (0.08, 0.50), (-0.13, 0.49)]
 RIFLE_REGIONS = [CORD, SPAR, SPAR, SPAR, CORD, CORD]
-RIFLE_DROP_X, RIFLE_GROUND_GAP = 0.03, 0.002
+RIFLE_DROP_GAP, RIFLE_GROUND_GAP = 0.04, 0.002
 ARM_R_CARRY_DEG, ARM_L_HANG_DEG = 10.0, 4.0
 COAT_PROFILE = ((0.70, 0.105, 0.08), (0.58, 0.12, 0.09), (0.45, 0.135, 0.10), (0.345, 0.175, 0.117), (0.32, 0.19, 0.125))
 HEM_BASE = {100: 0.32, 60: 0.32, 25: 0.39, 0: 0.32}
 HEM_LIFT = {100: (0.0, -0.014) * 4, 60: (0.0, 0.07, 0.0, -0.014, 0.0, 0.07, 0.0, -0.014), 25: (0.0, -0.02) * 4, 0: (0.0,) * 8}
 TAPE_HEIGHT = 0.025
+BELT_MARGIN, SASH_MARGIN = 0.003, 0.003
+COAT_TOP = 0.60
+COAT_COVERED_BODY, COAT_COVERED_TAPE = frozenset({0, 1, 2, 4, 5, 6}), frozenset({1, 4, 5, 6})
 HEAD_RINGS = ((0.059, 0.076, 0.795), (0.061, 0.080, 0.840), (0.040, 0.052, 0.878))
 HEAD_APEX = V(0.0, 0.0, 0.892)
 HEAD_TOP, HEAD_WRECK_TOP = 0.845, 0.8726
-MANTLE_COLLAR = (0.055, 0.055, 0.775)
-MANTLE_SHOULDER, MANTLE_HEM = (0.17, 0.125, 0.04, 0.745), (0.205, 0.19, 0.055, 0.56)
-MANTLE_STUB_SHOULDER, MANTLE_STUB_HEM = (0.13, 0.10, 0.03, 0.745), (0.15, 0.12, 0.04, 0.61)
-MANTLE_HEM_LIFT = (0.0, 0.07, 0.07, 0.0, 0.0, 0.07, 0.07, 0.0)
-MANTLE_STUB_LIFT = (0.0, 0.03, 0.03, 0.0, 0.0, 0.03, 0.03, 0.0)
-MANTLE_WALL = 0.045
-MANTLE_TEAM_FACES = frozenset({2, 3, 4})
-MANTLE_STUB_TEAM_FACES = frozenset({5})
+TAIL_FOOT = 0.805
+TAIL_HIDDEN = {face: HIDDEN for face in "FTB"}
 CLOTH_THICKNESS, CLOTH_SEAT = 0.04, 0.004
 FLAP_BORDER, COVER_BORDER = 0.10, 0.10
-FLAP_SPAN = {**dict.fromkeys((100, 60, 25), (0.085, 0.50, 0.29)), 0: (0.06, 0.62, 0.515)}
-PACK_FRAME = (0.12, 0.16, 0.09, 0.28, 0.52)
-COVER_SPAN = {**dict.fromkeys((100, 60, 25), (0.11, 0.50, 0.315)), 0: (0.06, 0.46, 0.34)}
+FLAP_SPAN = {**dict.fromkeys((100, 60, 25), (0.08, 0.50, 0.33)), 0: (0.06, 0.62, 0.515)}
+PACK_FRAME = (0.12, 0.16, 0.08, 0.28, 0.52)
+COVER_SPAN = {**dict.fromkeys((100, 60, 25), (0.085, 0.48, 0.33)), 0: (0.06, 0.46, 0.34)}
 COVER_BOW = 0.024
 BEDROLL = (-0.19, 0.235)
 SKIN = (-0.135, -0.17)
@@ -69,7 +68,7 @@ def band(P, z0, z1, margin, region):
 
 def hips(hp):
     P = BPart("hips", hp, (0.0, 0.0, HIP_Z))
-    band(P, HIP_Z, 0.485, 0.012, CORD)
+    band(P, HIP_Z, 0.485, BELT_MARGIN, CORD)
     return P
 
 
@@ -83,16 +82,18 @@ def coat(hp, wear):
     P = BPart("coat", hp, (0.0, 0.0, WAIST_Z))
     lift, base = HEM_LIFT[wear], HEM_BASE[wear]
     tape_base = base + TAPE_HEIGHT
-    rings = [octagon(*coat_half(z)[:2], z) for z in (0.70, 0.58, 0.45)]
+    rings = [octagon(*coat_half(z)[:2], z) for z in (COAT_TOP, 0.45)]
     rings.append(octagon(*coat_half(tape_base), tape_base, lift))
     rings.append(octagon(*coat_half(base), base, lift))
-    loft(P, rings, [(CANVAS, False)] * 3 + [(SALT, False)])
+    faces = loft(P, rings, [(HIDDEN, False), (CANVAS, False), (SALT, False)])
+    hide_faces(P, faces[8:16], COAT_COVERED_BODY)
+    hide_faces(P, faces[16:24], COAT_COVERED_TAPE)
     return P
 
 
 def sash(hp):
     P = BPart("sash", hp, (0.0, 0.0, 0.52))
-    band(P, 0.49, 0.55, 0.012, SAGE)
+    band(P, 0.49, 0.55, SASH_MARGIN, SAGE)
     return P
 
 
@@ -115,19 +116,7 @@ def head(hp, wear):
 def headcloth(P):
     """A domed crown (sag 13% of its span) on a hex ring, and a tied tail hanging over the nape."""
     loft(P, [hexagon(*dims) for dims in HEAD_RINGS], [(CANVAS, False)] * 2, caps=(HIDDEN, CANVAS), apex=HEAD_APEX)
-    taper(P, (-0.018, 0.018, -0.098, -0.082), 0.748, (-0.034, 0.034, -0.108, -0.07), 0.84, CANVAS, ch=0.0, flat_bottom=False, drop_bottom=False)
-
-
-def mantle(hp, wear):
-    """A shoulder cape hung from the neck: a canvas yoke over the shoulders, a TEAM skirt, a hem tape wall and a flat underside."""
-    P = BPart("mantle", hp, (0.0, 0.0, NECK_Z))
-    stub = wear == 0
-    shoulder, hem, lift = (MANTLE_STUB_SHOULDER, MANTLE_STUB_HEM, MANTLE_STUB_LIFT) if stub else (MANTLE_SHOULDER, MANTLE_HEM, MANTLE_HEM_LIFT)
-    hem_drop = (*hem[:3], hem[3] - MANTLE_WALL)
-    rings = [octagon(*MANTLE_COLLAR), chamfered(*shoulder), chamfered(*hem, lift), chamfered(*hem_drop, lift)]
-    plain = SCORCH if stub else CANVAS
-    loft(P, rings, [(plain, False), (CANVAS, MANTLE_STUB_TEAM_FACES if stub else MANTLE_TEAM_FACES), (SCORCH if stub else SALT, False)], caps=(plain, HIDDEN))
-    return P
+    taper(P, (-0.018, 0.018, -0.094, -0.078), TAIL_FOOT, (-0.034, 0.034, -0.108, -0.07), 0.84, CANVAS, ch=0.0, flat_bottom=False, drop_bottom=False, roles=TAIL_HIDDEN)
 
 
 def panel(P, outer, inner, spec):
@@ -180,12 +169,10 @@ def backpack(hp, wear):
     return P
 
 
-def bedroll(hp, wear):
+def bedroll(hp):
     P = BPart("bedroll", hp, (0.0, BEDROLL[0], BEDROLL[1]))
     y, z = BEDROLL
     P.cyl(V(-0.13, y, z), V(0.13, y, z), 0.062, segs=6, region=SAGE)
-    if wear >= 60:
-        P.cyl(V(0.08 - 0.0175, y, z), V(0.08 + 0.0175, y, z), 0.068, segs=6, region=CORD)
     return P
 
 
@@ -201,8 +188,8 @@ def arm(hp, side, spec):
     cx = side * ARM_X
     pivot = V(cx, 0.0, SHOULDER_Z)
     P = BPart(f"arm_{'L' if side < 0 else 'R'}", hp, pivot)
-    P.cyl(V(cx, 0, 0.68), V(cx, 0, 0.45), 0.044, 0.036, segs=6, region=CANVAS if wear else CORD)
-    box(P, cx - 0.036, cx + 0.036, -0.036, 0.036, 0.385, 0.465, CORD, ch=0.0, flat_bottom=False, drop_bottom=False)
+    P.cyl(V(cx, 0, 0.68), V(cx, 0, 0.45), 0.044, 0.036, segs=6, region=HIDDEN if wear else CORD)
+    box(P, cx - 0.036, cx + 0.036, -0.036, 0.036, 0.385, 0.465, HIDDEN if wear else CORD, ch=0.0, flat_bottom=False, drop_bottom=False)
     P.rotate("X", tilt, pivot)
     return P
 
@@ -219,16 +206,32 @@ def roster(hp, wear):
     makers = {
         "hips": hips, "leg_L": lambda h: leg(h, -1), "leg_R": lambda h: leg(h, 1), "torso": lambda h: torso(h, wear), "coat": lambda h: coat(h, wear),
         "head": lambda h: head(h, wear), "mantle": lambda h: mantle(h, wear), "chest_flap": lambda h: chest_flap(h, wear), "sash": sash,
-        "backpack": lambda h: backpack(h, wear), "bedroll": lambda h: bedroll(h, wear), "water_skin": water_skin,
+        "backpack": lambda h: backpack(h, wear), "bedroll": bedroll, "water_skin": water_skin,
         "arm_L": lambda h: arm(h, -1, (ARM_L_HANG_DEG, wear)), "arm_R": lambda h: arm(h, 1, (ARM_R_CARRY_DEG, wear)), "rifle": rifle,
     }
     return [make(hp) for name, make in makers.items() if part_present(MODEL, name, wear)]
 
 
+def centre_of(part):
+    return sum((v.co for v in part.bm.verts), Vector()) / len(part.bm.verts)
+
+
+def lay_rifle_flat(rifle_part):
+    """Turn the rifle about its centre until the barrel is horizontal."""
+    barrel = rifle_part.orientation @ Vector((0.0, 1.0, 0.0))
+    level = Vector((barrel.x, barrel.y, 0.0)).normalized()
+    centre = centre_of(rifle_part)
+    turn = barrel.rotation_difference(level).to_matrix().to_4x4()
+    rifle_part.transform(Matrix.Translation(centre) @ turn @ Matrix.Translation(-centre))
+
+
 def drop_rifle(parts):
-    """The wreck's rifle lies on the ground beside the hand."""
-    rifle_part = next(part for part in parts if part.name == "rifle")
-    rifle_part.shift(V(RIFLE_DROP_X, 0.0, RIFLE_GROUND_GAP - min(v.co.z for v in rifle_part.bm.verts)))
+    """The wreck's rifle lies flat on the ground, its side RIFLE_DROP_GAP outside the hand that held it."""
+    by_name = {part.name: part for part in parts}
+    rifle_part, hand = by_name["rifle"], by_name["arm_R"]
+    lay_rifle_flat(rifle_part)
+    outside = max(v.co.x for v in hand.bm.verts) + RIFLE_DROP_GAP - min(v.co.x for v in rifle_part.bm.verts)
+    rifle_part.shift(V(outside, 0.0, RIFLE_GROUND_GAP - min(v.co.z for v in rifle_part.bm.verts)))
 
 
 def build(hp, wear):

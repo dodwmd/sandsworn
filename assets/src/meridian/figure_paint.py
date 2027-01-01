@@ -5,7 +5,7 @@ chipping, rust streaks, soot, scorch fans, settled dust, storm frosting. `bake_m
 what the emission outputs: 0 base colour, 1 roughness, 2 metallic. TEAM faces end as luminance-only grey.
 A `Look` carries everything a house changes (palette, the soft regions that never chip, spall or rust, weathering colours,
 soot and scorch placement, the AO strength of the base map, a luminance ceiling per region, the grey range of the TEAM zone at
-the wreck); MERIDIAN is the look of both Meridian figures.
+the wreck); LOOK is the look of both Meridian figures.
 """
 
 from dataclasses import dataclass
@@ -66,7 +66,7 @@ class Look:
     ceilings: tuple = ()
 
 
-MERIDIAN = Look(PALETTE, (geo.RUBBER,), geo.GLASS, SOOT_CENTRE, SCORCH_FANS)
+LOOK = Look(PALETTE, (geo.RUBBER,), geo.GLASS, SOOT_CENTRE, SCORCH_FANS)
 
 
 def any_region(g, region, ids):
@@ -88,7 +88,7 @@ def limit_regions(g, col, region, ceilings):
     return col
 
 
-def build_material(model_id, wear, shaded=False, seat=None, look=MERIDIAN):
+def build_material(model_id, wear, shaded=False, seat=None, look=LOOK):
     mat = bpy.data.materials.new("figure_hp_paint")
     mat.use_nodes = True
     tree = mat.node_tree

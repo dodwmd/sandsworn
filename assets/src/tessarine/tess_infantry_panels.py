@@ -11,7 +11,6 @@ import numpy as np
 import tess_infantry_mesh as mesh
 
 MIN_WIDTH = 0.12
-WIDTH_SLACK = 0.005
 KEY_DECIMALS = 4
 
 
@@ -49,6 +48,6 @@ def width_problems(soup, team, parts, label):
         panel = soup[name][team[name]]
         width = panel_width(panel) if len(panel) else 0.0
         print(f"TEAM_WIDTH {label} {name} {width:.3f}")
-        if width < MIN_WIDTH - WIDTH_SLACK:
+        if width < MIN_WIDTH:
             problems.append(f"{label}: the TEAM panel of {name} is {width:.3f} across, under {MIN_WIDTH}")
     return problems

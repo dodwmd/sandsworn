@@ -28,7 +28,7 @@ from harvester_geo import tri_count
 
 SPEC = model_for(MODEL)
 paint = importlib.import_module(SPEC["paint"])
-LOOK = getattr(paint, "LOOK", None) or paint.MERIDIAN
+LOOK = paint.LOOK
 ns = {"__file__": os.path.join(SOURCE_ROOT, SPEC["entry"]), "WEAR": WEAR, "BUILD": False}
 exec(open(ns["__file__"]).read(), ns)
 geo = ns["geo"]

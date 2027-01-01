@@ -1,8 +1,10 @@
 """Tessarine look for the infantry high poly (bake source only): the figure_paint layers with canvas, hide and spar iron.
 
 docs/art-bible/11-tessarine.md section 3. The cloth, hide and salt tape regions are `soft`: they never chip, spall or rust,
-they only gather dust, soot and scorch, and the TEAM zone stays luminance-clean until the wreck scorches its stubs. Spar iron and steel keep the enamel-free edge wear and rust streaks. Dust is a
-grey-green within CIEDE2000 3 of the canvas base, so settled dust never moves the canvas toward sand.
+they only gather dust, soot and scorch, and the TEAM zone stays luminance-clean until the wreck scorches its stubs. Spar iron
+and steel keep the enamel-free edge wear and rust streaks. Dust is a grey-green within CIEDE2000 3 of the canvas base, so
+settled dust never moves the canvas toward sand. The tint range, the TEAM grey clamp and the 45% ambient occlusion of the base
+map are the chapter 20 defaults of figure_paint.Look; only the palette, the weathering colours and the wreck TEAM band differ.
 """
 
 import figure_paint as base
@@ -28,7 +30,6 @@ LOOK = base.Look(
     glass=None,
     soot_centre={MODEL["id"]: MUZZLE},
     scorch_fans=SCORCH_FANS,
-    tint=(0.2, 1.9),
     under=("2A2622", "4A2F26"),
     rust=pal.HEX[pal.RUST],
     frost=(0.30, 0.34, 0.32),
@@ -37,9 +38,8 @@ LOOK = base.Look(
     dust_shield=0.0,
     ground_dust=0.25,
     team_scorch=0.0,
-    team_grey=0.46,
+    team_grey=0.63,
     team_wreck=(0.04, 0.09),
-    ao_strength=0.15,
     ceilings=((pal.SPAR, 0.06), (pal.CORD, 0.064)),
 )
 

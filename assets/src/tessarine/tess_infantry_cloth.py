@@ -43,14 +43,6 @@ def octagon(hx, hy, z, lift=None):
     return ring(8, hx, hy, z, lift)
 
 
-def chamfered(hx, hy, chamfer, z, lift=None):
-    """A rectangle with cut corners as eight points in the octagon's order: the +X face ends, the front face, the -X face, the back face."""
-    lift = lift or (0.0,) * 8
-    x, y, cx, cy = hx, hy, hx - chamfer, hy - chamfer
-    corners = [(x, cy), (cx, y), (-cx, y), (-x, cy), (-x, -cy), (-cx, -y), (cx, -y), (x, -cy)]
-    return [V(px, py, z + lift[k]) for k, (px, py) in enumerate(corners)]
-
-
 def hexagon(hx, hy, z):
     return ring(6, hx, hy, z)
 
@@ -80,6 +72,13 @@ def loft(part, rings, bands, caps=(HIDDEN, HIDDEN), apex=None):
     faces += fan(part, verts[-1], apex, caps[1]) if apex is not None else [part.face(verts[-1], caps[1])]
     bmesh.ops.recalc_face_normals(part.bm, faces=faces)
     return faces
+
+
+def hide_faces(part, faces, indices, sides=8):
+    """Give the faces at these positions around the ring (repeated every `sides`) the HIDDEN region: cloth that a pack or panel covers."""
+    for position, face in enumerate(faces):
+        if position % sides in indices:
+            face[part.reg] = float(HIDDEN)
 
 
 def surface_grid(part, us, vs, point):

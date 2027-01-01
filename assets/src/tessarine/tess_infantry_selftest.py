@@ -16,8 +16,12 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 for folder in (HERE, os.path.join(HERE, "..", "meridian")):
     sys.path.insert(0, folder)
+import tess_infantry_check as check
 import tess_infantry_clearance as clearance
+import tess_infantry_color as color
+import tess_infantry_maps_check as maps
 import tess_infantry_mesh as mesh
+import tess_infantry_palette as pal
 import tess_infantry_panels as panels
 import tess_infantry_pieces as pieces
 import tess_infantry_seal as seal
@@ -84,6 +88,28 @@ def case_value():
     return abs(light - 0.5) < 1e-9 and abs(mid - 0.5) < 1e-9 and abs(excess - 1.0) < 1e-9
 
 
+def case_canvas():
+    true_canvas = np.array(pal.hex_rgb(pal.HEX[pal.CANVAS]))
+    brightened = color.to_srgb(color.to_linear(true_canvas) * 1.9)
+    exact, sands = maps.canvas_deltas(true_canvas)
+    drifted, _ = maps.canvas_deltas(brightened)
+    return exact < 0.01 and drifted > pal.CANVAS_DELTA_E_MAX and min(sands.values()) > pal.SAND_DELTA_E_MIN
+
+
+def case_floor():
+    weak = {0: 0.2, 45: 0.16, 90: 0.001, 135: 0.15}
+    even = {0: 0.2, 45: 0.16, 90: 0.12, 135: 0.15}
+    return bool(check.share_floor_problems(weak, "t")) and not check.share_floor_problems(even, "t")
+
+
+def case_placement():
+    roof = np.array([[(0.0, 0.0, 0.0), (0.2, 0.0, 0.0), (0.2, 0.2, 0.0)]])
+    wall = np.array([[(0.0, 0.0, 0.0), (0.0, 0.0, 0.2), (0.2, 0.0, 0.0)]])
+    walls_only = check.placement_problems(wall, np.array([True]), "walls")
+    placed = check.placement_problems(np.concatenate([roof, wall, wall[:, ::-1]]), np.array([True] * 3), "placed")
+    return bool(walls_only) and not placed
+
+
 CASES = {
     "an open box leaks and a closed one does not": case_seal,
     "a floating box is reported, an overlapping one is not": case_floating,
@@ -92,6 +118,9 @@ CASES = {
     "an edge through a TEAM triangle is counted": case_cut,
     "the mesh gap of two strips 0.05 apart is 0.05": case_mesh,
     "the value split reads area shares": case_value,
+    "a canvas brightened 1.9 times drifts off the palette, the palette canvas does not": case_canvas,
+    "a TEAM share of 0.1% at one azimuth fails the floor": case_floor,
+    "TEAM on walls only fails the placement rule": case_placement,
 }
 
 

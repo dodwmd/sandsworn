@@ -1,13 +1,14 @@
-#!/usr/bin/env python3
 """Checks on the committed Tessarine infantry GLBs and their clip (plain Python with numpy, no Blender).
 
 nix-shell -p python3Packages.numpy --run "python3 assets/src/tessarine/tess_infantry_check.py public/models/tessarine/units"
 Runs the shared figure checks of the Meridian pipeline (GLB contract, node tree, pivots, wear bands, walk and fire clip), then
 the Tessarine rules of docs/art-bible/11-tessarine.md: TEAM share at the RTS camera (rear view and 8-azimuth mean inside the
-infantry band at wear 100 and 60), TEAM parts present in every state and never smaller at wear 60 and 25, at most 3 TEAM islands,
-every TEAM panel at least 0.12 across the cloth, the mantle beat of at least 0.06 tile (T6), the anchors of each state, the
-triangle budget (580), the palette (no amber, canvas at least CIEDE2000 20 from every sand), the baked base colour map of every
-state (value split by visible area, TEAM grey, a scorched neutral wreck) and, in the rest pose and in every walk and fire pose,
+infantry band, and at least 10% at every one of the 8 azimuths, at wear 100 and 60), TEAM placement (30 degrees upward and
+vertical faces on two opposite sides), TEAM parts present in every state and never smaller at wear 60 and 25, at most 3 TEAM
+islands, every TEAM panel at least 0.12 across the cloth, the mantle beat of at least 0.06 tile (T6), the anchors of each
+state, the triangle budget (580), the palette (no amber), the canvas of every cloth part over its whole surface (at least
+CIEDE2000 20 from every sand, and within 3 of the palette canvas at wear 100), the baked base colour map of every state (value
+split by visible and textured area, TEAM grey, a scorched neutral wreck) and, in the rest pose and in every walk and fire pose,
 a sealed skin, no floating piece, a mantle hem that clears the body and TEAM cloth that nothing cuts.
 Prints CHECK_PASS and exits 0, or one FAIL line per problem and exits 1.
 """
@@ -38,6 +39,9 @@ import tess_infantry_value as value
 MODEL = data.model_for("tessarine/infantry")
 TEAM_BAND = (0.12, 0.18)
 BAND_STATES = (100, 60)
+CLEAN_WEAR = 100
+AZIMUTH_FLOOR = 0.10
+UP_NORMAL_Z, UP_SHARE_MIN, OPPOSITE_AREA_MIN = 0.5, 0.30, 0.005
 TRI_TARGET = 580
 MIN_BEAT = 0.06
 SMOKE_STATES = (25, 0)
@@ -71,16 +75,36 @@ def team_areas(glb):
     return {name: float(triangle_area(corners[flags & (owners == name)]).sum()) for name in MODEL["team_parts"]}
 
 
+def share_floor_problems(shares, label):
+    weakest = min(shares, key=shares.get)
+    return [f"{label}: TEAM share {100 * shares[weakest]:.2f}% at azimuth {weakest}, under the {100 * AZIMUTH_FLOOR:.0f}% floor"] if shares[weakest] < AZIMUTH_FLOOR else []
+
+
 def share_problems(glb, wear, label):
     corners, flags, _ = team_triangles(glb)
     shares = team.shares(corners, flags)
     rear, mean = 100 * shares[0], 100 * sum(shares.values()) / len(shares)
     per_azimuth = " ".join(f"{az}:{100 * share:.1f}%" for az, share in shares.items())
     print(f"TEAM_SHARE {label} rear(az0) {rear:.2f}% mean8 {mean:.2f}% [{per_azimuth}]")
+    if wear not in BAND_STATES:
+        return []
     low, high = (100 * edge for edge in TEAM_BAND)
-    if wear in BAND_STATES and not (low <= rear <= high and low <= mean <= high):
-        return [f"{label}: TEAM share rear {rear:.2f}% mean8 {mean:.2f}% outside {low:.0f}-{high:.0f}%"]
-    return []
+    problems = [f"{label}: TEAM share rear {rear:.2f}% mean8 {mean:.2f}% outside {low:.0f}-{high:.0f}%"] if not (low <= rear <= high and low <= mean <= high) else []
+    return problems + share_floor_problems(shares, label)
+
+
+def placement_problems(corners, flags, label):
+    """Chapter 00 2.3: TEAM on faces whose normal is at least 30 degrees above horizontal, and on vertical faces on two opposite sides."""
+    team_corners = corners[flags]
+    cross = np.cross(team_corners[:, 1] - team_corners[:, 0], team_corners[:, 2] - team_corners[:, 0])
+    area = np.linalg.norm(cross, axis=1) / 2
+    normal = cross / np.maximum(2 * area[:, None], 1e-12)
+    up = float(area[normal[:, 2] >= UP_NORMAL_Z].sum() / area.sum())
+    vertical = np.abs(normal[:, 2]) < UP_NORMAL_Z
+    opposite = [min(area[vertical & (sign * normal[:, axis] >= UP_NORMAL_Z)].sum() for sign in (1, -1)) for axis in (0, 1)]
+    print(f"TEAM_PLACEMENT {label} up-facing {100 * up:.1f}% of the TEAM area, opposite vertical sides x {opposite[0]:.4f} y {opposite[1]:.4f}")
+    problems = [f"{label}: only {100 * up:.1f}% of the TEAM area faces 30 degrees or more upward, under {100 * UP_SHARE_MIN:.0f}%"] if up < UP_SHARE_MIN else []
+    return problems + ([f"{label}: no vertical TEAM faces on two opposite sides"] if max(opposite) < OPPOSITE_AREA_MIN else [])
 
 
 def part_problems(glb, label):
@@ -139,12 +163,15 @@ def palette_problems():
     return problems
 
 
-def canvas_problems(glb, label):
-    if "coat" not in glb.parts():
-        return []
-    distances, mean = maps.canvas_distances(glb)
-    print(f"CANVAS {label} mean {np.round(mean, 3).tolist()} CIEDE2000 " + " ".join(f"{sand}:{delta:.2f}" for sand, delta in distances.items()))
-    return [f"{label}: canvas mean is {delta:.2f} from sand {sand}" for sand, delta in distances.items() if delta < pal.SAND_DELTA_E_MIN]
+def canvas_problems(glb, wear, label):
+    """Every canvas part, over its whole surface: at least CIEDE2000 20 from each sand and, clean (wear 100), within 3 of the canvas base."""
+    problems = []
+    for name, (texels, mean, delta, sands) in maps.canvas_distances(glb).items():
+        print(f"CANVAS {label} {name} texels {texels} mean {np.round(mean, 3).tolist()} base {delta:.2f} " + " ".join(f"{sand}:{away:.2f}" for sand, away in sands.items()))
+        problems += [f"{label}: canvas of {name} is {away:.2f} from sand {sand}" for sand, away in sands.items() if away < pal.SAND_DELTA_E_MIN]
+        if wear == CLEAN_WEAR and delta > pal.CANVAS_DELTA_E_MAX:
+            problems.append(f"{label}: canvas of {name} is {delta:.2f} from the palette canvas, over {pal.CANVAS_DELTA_E_MAX}")
+    return problems
 
 
 def team_grey_problems(glb, wear, label):
@@ -167,7 +194,7 @@ def map_problems(glb, wear, label):
     amber = maps.amber_texels(glb)
     print(f"AMBER {label} texels {amber}")
     problems = [f"{label}: {amber} amber texels outside the TEAM zone"] if amber else []
-    return problems + canvas_problems(glb, label) + team_grey_problems(glb, wear, label) + value.value_problems(glb, wear, label)
+    return problems + canvas_problems(glb, wear, label) + team_grey_problems(glb, wear, label) + value.value_problems(glb, wear, label)
 
 
 def geometry_problems(glb, document, wear, label):
@@ -188,6 +215,7 @@ def panel_problems(glb, label):
 def state_problems(directory, wear, document):
     label, glb = state_label(wear), state_glb(directory, wear)
     problems = share_problems(glb, wear, label) + part_problems(glb, label) + anchor_problems(glb, wear, label)
+    problems += placement_problems(*team_triangles(glb)[:2], label) if wear else []
     problems += (panel_problems(glb, label) if wear else []) + triangle_problems(glb, label) + map_problems(glb, wear, label)
     problems += geometry_problems(glb, document, wear, label)
     return problems + (beat_problems(glb, label) if wear == 100 else [])

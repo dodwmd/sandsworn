@@ -1,7 +1,8 @@
 """Clearance of the soft parts through the clips: the mantle hem and the TEAM cloth are never cut by, or pressed on, another part.
 
 The mantle hem is the near-vertical wall of the mantle (normal z under 0.3, its tape edge). In the rest pose and in every walk
-and fire pose it keeps `RIM_CLEARANCE` from every other part except the arms and the rifle, whose sleeves emerge under the cape. The wreck's\nscorched stub lies on the burnt coat, so the hem rule covers the living states only. TEAM triangles (vertex
+and fire pose it keeps `RIM_CLEARANCE` from every other part except the arms and the rifle, whose sleeves emerge under the cape.
+The wreck has a scorched stub and no coat to clear, so the hem rule covers the living states only. TEAM triangles (vertex
 colour R) are never cut by a triangle of another part, so no coat, arm or pack edge shows through a TEAM panel.
 """
 
