@@ -53,11 +53,34 @@ describe("worker snapshot unit status columns", () => {
     expect([entities.order[row], entities.state[row], entities.cargo[row]]).toEqual([0, 0, 0]);
   });
 
+  it("sends who carries each own entity, and nobody for an enemy", () => {
+    const { sim, add } = setup(8, 8);
+    const lifter = add(0, SCOUT, 1, 1);
+    const carried = add(0, SCOUT, 2, 2);
+    const loose = add(0, SCOUT, 3, 3);
+    const foe = add(1, SCOUT, 4, 4);
+    sim.world.store.carriedBy[carried] = lifter;
+    sim.world.store.carriedBy[foe] = lifter;
+    const { entities } = buildSnapshot(sim, [], 0).message;
+    const carrier = (id: number): number => entities.carriedBy[entities.id.indexOf(id)];
+    expect([carrier(lifter), carrier(carried), carrier(loose), carrier(foe)]).toEqual([
+      -1,
+      lifter,
+      -1,
+      -1,
+    ]);
+  });
+
   it("transfers the new columns with the snapshot", () => {
     const { sim, add } = setup(8, 8);
     add(0, SCOUT, 1, 1);
     const { message, transfer } = buildSnapshot(sim, [], 0);
-    for (const column of [message.entities.order, message.entities.state, message.entities.cargo]) {
+    for (const column of [
+      message.entities.order,
+      message.entities.state,
+      message.entities.cargo,
+      message.entities.carriedBy,
+    ]) {
       expect(transfer).toContain(column.buffer);
     }
   });
