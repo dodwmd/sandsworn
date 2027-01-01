@@ -1,4 +1,4 @@
-import { Occupancy, stepOrigin } from "./avoidance";
+import { NO_FRIEND, Occupancy, stepOrigin } from "./avoidance";
 import { BlockPolicy, Verdict } from "./blocking";
 import { ONE, fmul, fromInt, fsqrt, toInt } from "./fixed";
 import type { FlierLookup } from "./fliers";
@@ -83,9 +83,14 @@ class Mover {
     if (this.plansLeft === 0) return false;
     this.plansLeft--;
     const goal = this.goalOf(id);
-    const route = goal ? this.route(id, goal) : null;
+    const route = goal ? this.routeThroughFriends(id, goal) : null;
     if (!route?.reachable) return this.finish(id);
-    this.world.paths.assign(id, route.steps);
+    const parked = this.occupancy.parkedBlockers(id);
+    this.world.paths.assign(
+      id,
+      route.steps,
+      route.steps.filter(({ x, y }) => parked(x, y)),
+    );
     return true;
   }
 
@@ -96,31 +101,49 @@ class Mover {
     return findNearestFree(grid, destination, parked, NEAREST_FREE_RADIUS);
   }
 
-  private route(id: number, goal: Point): PathResult {
-    const blocked = this.occupancy.parkedBlockers(id);
-    return findPath(this.world.grid, this.tileOf(id), goal, { blocked, closest: true });
+  private solidBlockers(id: number): (x: number, y: number) => boolean {
+    return this.occupancy.solidBlockers(id, (other) => this.canShove(id, other));
+  }
+
+  private routeThroughFriends(id: number, goal: Point): PathResult {
+    return findPath(this.world.grid, this.tileOf(id), goal, {
+      blocked: this.solidBlockers(id),
+      soft: this.occupancy.parkedBlockers(id),
+      closest: true,
+    });
+  }
+
+  private canShove(id: number, other: number): boolean {
+    return this.occupancy.isIdleFriend(id, other) && this.speedOf(other) > 0;
+  }
+
+  private friendOn(id: number, next: Point): number {
+    const friend = this.occupancy.ownerAt(next.x, next.y);
+    const planned = this.world.paths.isPlannedThroughFriend(id, next);
+    return planned && this.canShove(id, friend) ? friend : NO_FRIEND;
   }
 
   private beginStep(id: number): boolean {
     const { store, paths } = this.world;
     const next = paths.next(id);
-    const obstacle = this.obstacleOnStep(id, next);
+    const friend = this.friendOn(id, next);
+    const obstacle = this.obstacleOnStep(id, next, friend !== NO_FRIEND);
     if (obstacle) return this.onBlocked(id, obstacle);
-    this.occupancy.claim(id, next.x, next.y);
-    store.stepping[id] = Stepping.Moving;
+    this.occupancy.beginStep(id, this.tileOf(id), next, friend);
     store.blockedTicks[id] = 0;
     return true;
   }
 
-  private obstacleOnStep(id: number, next: Point): Point | null {
-    if (!this.occupancy.isFreeFor(id, next.x, next.y)) return next;
+  private obstacleOnStep(id: number, next: Point, crossing: boolean): Point | null {
+    if (!crossing && !this.occupancy.isFreeFor(id, next.x, next.y)) return next;
     const from = this.tileOf(id);
     const parked = this.occupancy.parkedBlockers(id);
     const sides = [
       { x: next.x, y: from.y },
       { x: from.x, y: next.y },
     ];
-    return sides.find(({ x, y }) => parked(x, y)) ?? null;
+    const isSide = ({ x, y }: Point): boolean => (x !== next.x || y !== next.y) && parked(x, y);
+    return sides.find(isSide) ?? null;
   }
 
   private onBlocked(id: number, obstacle: Point): boolean {
@@ -149,10 +172,10 @@ class Mover {
     const origin = stepOrigin(this.world, id);
     store.x[id] = fromInt(target.x);
     store.y[id] = fromInt(target.y);
-    this.occupancy.release(id, origin.x, origin.y);
     paths.advance(id);
     if (store.stepping[id] === Stepping.ThenReplan) paths.clear(id);
     store.stepping[id] = Stepping.Idle;
+    this.occupancy.leave(id, origin.x, origin.y);
     if (this.reachedGoal(id)) this.finish(id);
   }
 }

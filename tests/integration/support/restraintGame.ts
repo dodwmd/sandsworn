@@ -5,7 +5,7 @@ import { createDefLookup, EntityKind } from "../../../src/sim/defs";
 import { toInt } from "../../../src/sim/fixed";
 import type { Sim } from "../../../src/sim/tick";
 import { createSimFromInit, createSimFromLevel } from "../../../src/worker/simFactory";
-import { withoutWyrms } from "../../unit/support/shippedData";
+import { withoutRestraint, withoutWyrms } from "../../unit/support/shippedData";
 
 const PLAYER_SEAT = 0;
 const ENEMY_SEAT = 1;
@@ -115,6 +115,7 @@ export interface RestraintOptions {
   readonly ticks: number;
   readonly scripts?: readonly PlayerScript[];
   readonly wyrms?: boolean;
+  readonly restraint?: boolean;
 }
 
 function playerStart(): { x: number; y: number } {
@@ -123,12 +124,17 @@ function playerStart(): { x: number; y: number } {
   return level.playerStart;
 }
 
-function createSim(factions: readonly string[], seed: number, wyrms: boolean): Sim {
+function createSim(
+  factions: readonly string[],
+  seed: number,
+  { wyrms = true, restraint = true }: Pick<RestraintOptions, "wyrms" | "restraint">,
+): Sim {
   const init = { type: "init", level: "level-01", factions: [...factions], seed } as const;
-  if (wyrms) return createSimFromInit(init);
+  if (wyrms && restraint) return createSimFromInit(init);
   const level = data.levels.get(init.level);
   if (!level) throw new Error("level-01 missing from shipped data");
-  return createSimFromLevel(init, withoutWyrms(level));
+  const withWyrms = wyrms ? level : withoutWyrms(level);
+  return createSimFromLevel(init, restraint ? withWyrms : withoutRestraint(withWyrms));
 }
 
 export function playRestraint(
@@ -136,8 +142,8 @@ export function playRestraint(
   seed: number,
   options: RestraintOptions,
 ): RestraintRun {
-  const { ticks, scripts = [], wyrms = true } = options;
-  const sim = createSim(factions, seed, wyrms);
+  const { ticks, scripts = [] } = options;
+  const sim = createSim(factions, seed, options);
   const tracker = new ProbeTracker(playerStart());
   let peakBank = 0;
   let contactTick: number | undefined;
