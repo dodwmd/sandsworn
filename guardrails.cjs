@@ -119,6 +119,7 @@ const cruiserLayerRules = () =>
 const layerFiles = (layers) => layers.map((layer) => `src/${layer}/**/*.ts`);
 
 module.exports = {
+  LAYER_BANS,
   DETERMINISTIC_LAYERS,
   WORKER_LAYERS,
   WORKER_GLOBALS,

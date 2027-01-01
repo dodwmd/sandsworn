@@ -4,20 +4,21 @@ import { lintPurity, warmUpPurityLint } from "./support/purityLint";
 
 beforeAll(warmUpPurityLint);
 
-const { NONDETERMINISTIC_GLOBALS } = createRequire(import.meta.url)("../../guardrails.cjs") as {
-  NONDETERMINISTIC_GLOBALS: string[];
-};
+interface LayerBan {
+  from: string[];
+  to: string[];
+  babylon?: boolean;
+}
+
+const { LAYER_BANS, NONDETERMINISTIC_GLOBALS } = createRequire(import.meta.url)(
+  "../../guardrails.cjs",
+) as { LAYER_BANS: Record<string, LayerBan>; NONDETERMINISTIC_GLOBALS: string[] };
 
 const PURE_LAYERS = ["src/shared", "src/sim", "src/ai", "src/data"];
 
 const filePathIn = (layer: string): string => `${layer}/purityProbe.ts`;
 
 const VIOLATING_SNIPPET = `
-import "@babylonjs/core";
-import "../render/x";
-import "../ui/x";
-import "../game/x";
-import "../worker/x";
 export const violations = [
   Math.random(),
   Date.now(),
@@ -29,31 +30,12 @@ export const violations = [
 `;
 
 const EXPECTED = [
-  ["no-restricted-imports", "'@babylonjs/core'"],
-  ["no-restricted-imports", "'../render/x'"],
-  ["no-restricted-imports", "'../ui/x'"],
-  ["no-restricted-imports", "'../game/x'"],
-  ["no-restricted-imports", "'../worker/x'"],
   ["no-restricted-properties", "Math.random"],
   ["no-restricted-properties", "Date.now"],
   ["no-restricted-properties", "performance.now"],
   ["no-restricted-globals", "'document'"],
   ["no-restricted-globals", "'window'"],
   ["no-restricted-globals", "'localStorage'"],
-] as const;
-
-const BARREL_SNIPPET = `
-import "../render";
-import "../ui";
-import "../game";
-import "../worker";
-`;
-
-const BARREL_EXPECTED = [
-  ["no-restricted-imports", "'../render'"],
-  ["no-restricted-imports", "'../ui'"],
-  ["no-restricted-imports", "'../game'"],
-  ["no-restricted-imports", "'../worker'"],
 ] as const;
 
 const NONDETERMINISM_SNIPPET = `
@@ -94,21 +76,10 @@ const NONDETERMINISM_EXPECTED = [
   ["no-restricted-syntax", "No wall-clock time in the sim."],
 ] as const;
 
-const SIM_IMPORT = ["no-restricted-imports", "'../sim/x'"] as const;
 const WORKER_VIOLATIONS = `
-import "@babylonjs/core";
-import "../render/x";
-import "../ui/x";
-import "../render";
-import "../ui";
 export const violations = [Math.random(), Date.now(), document, window, localStorage];
 `;
-const WORKER_ALLOWED = ["'../game/x'", "'../worker/x'", "performance.now"];
-const WORKER_EXPECTED = [
-  ...EXPECTED.filter(([, fragment]) => !WORKER_ALLOWED.includes(fragment)),
-  ["no-restricted-imports", "'../render'"],
-  ["no-restricted-imports", "'../ui'"],
-] as const;
+const WORKER_EXPECTED = EXPECTED.filter(([, fragment]) => fragment !== "performance.now");
 
 async function reportedAs(
   snippet: string,
@@ -151,12 +122,6 @@ describe.each(PURE_LAYERS)("nondeterminism rules in %s", (layer) => {
     expectReported(found, NONDETERMINISM_EXPECTED);
   });
 
-  it("reports barrel imports of render, ui, game and worker as errors", async () => {
-    const { severe, found } = await reportedAs(BARREL_SNIPPET, filePathIn(layer));
-    expect(severe).toBe(true);
-    expectReported(found, BARREL_EXPECTED);
-  });
-
   it("ignores a local function named fetch and a Date built from an argument", async () => {
     const snippet = `function fetch(n: number): number {\n  return n;\n}\nexport const T = [fetch(1), new Date(0)];\n`;
     expect(await lintPurity(snippet, filePathIn(layer))).toEqual([]);
@@ -171,63 +136,72 @@ describe.each(PURE_LAYERS)("every banned global in %s", (layer) => {
   });
 });
 
-describe("src/data is pure", () => {
-  it("reports a nested barrel import and a type-only import as errors", async () => {
-    const snippet = 'import "../../game";\nimport type { X } from "../game/x";\n';
-    const { severe, found } = await reportedAs(snippet, "src/data/levels/probe.ts");
-    expect(severe).toBe(true);
-    expectReported(found, [
-      ["no-restricted-imports", "'../../game'"],
-      ["no-restricted-imports", "'../game/x'"],
-    ]);
-  });
-
-  it("reports imports of the sim and the ai as errors", async () => {
-    const snippet = 'import "../sim/x";\nimport "../ai/x";\nimport "../sim";\nimport "../ai";\n';
-    const { severe, found } = await reportedAs(snippet, filePathIn("src/data"));
-    expect(severe).toBe(true);
-    expectReported(found, [
-      ["no-restricted-imports", "'../sim/x'"],
-      ["no-restricted-imports", "'../ai/x'"],
-      ["no-restricted-imports", "'../sim'"],
-      ["no-restricted-imports", "'../ai'"],
-    ]);
-  });
-});
-
-describe("ai may not import the sim", () => {
-  it("reports an import from the sim as an error", async () => {
-    const { severe, found } = await reportedAs('import "../sim/x";\n', filePathIn("src/ai"));
-    expect(severe).toBe(true);
-    expectReported(found, [SIM_IMPORT]);
-  });
-
-  it("leaves the sim free to import from the sim", async () => {
-    const messages = await lintPurity('import "../sim/x";\n', filePathIn("src/sim"));
-    expect(messages).toEqual([]);
-  });
-
-  it("reports the barrel import of the sim as an error", async () => {
-    const { severe, found } = await reportedAs('import "../sim";\n', filePathIn("src/ai"));
-    expect(severe).toBe(true);
-    expectReported(found, [["no-restricted-imports", "'../sim'"]]);
-  });
-
-  it.each(["../data/x", "../shared/x"])("allows ai to import %s", async (specifier) => {
-    const messages = await lintPurity(`import "${specifier}";\n`, filePathIn("src/ai"));
-    expect(messages).toEqual([]);
-  });
-});
-
 describe("purity rules in src/worker", () => {
-  it("reports render, ui, Babylon, DOM, randomness and wall-clock use as errors", async () => {
+  it("reports DOM, randomness and wall-clock use as errors", async () => {
     const { severe, found } = await reportedAs(WORKER_VIOLATIONS, filePathIn("src/worker"));
     expect(severe).toBe(true);
     expectReported(found, WORKER_EXPECTED);
   });
 
-  it("allows the sim, game protocol and the injected performance clock", async () => {
-    const snippet = `import "../sim/x";\nimport "../game/x";\nexport const t = performance.now();\n`;
+  it("allows the injected performance clock", async () => {
+    const snippet = `export const t = performance.now();\n`;
     expect(await lintPurity(snippet, filePathIn("src/worker"))).toEqual([]);
+  });
+});
+
+interface Pair {
+  rule: string;
+  from: string;
+  to: string;
+}
+
+const unique = (items: string[]): string[] => [...new Set(items)];
+const bans = Object.values(LAYER_BANS);
+const PAIRS: Pair[] = Object.entries(LAYER_BANS).flatMap(([rule, ban]) =>
+  ban.from.flatMap((from) => ban.to.map((to) => ({ rule, from, to }))),
+);
+const FROM_LAYERS = unique(bans.flatMap((ban) => ban.from));
+const ALL_LAYERS = unique(bans.flatMap((ban) => [...ban.from, ...ban.to]));
+const bansFrom = (from: string): LayerBan[] => bans.filter((ban) => ban.from.includes(from));
+const bannedTargets = (from: string): string[] => unique(bansFrom(from).flatMap((ban) => ban.to));
+const allowedTargets = (from: string): string[] =>
+  ALL_LAYERS.filter((layer) => !bannedTargets(from).includes(layer));
+const bansBabylon = (from: string): boolean => bansFrom(from).some((ban) => ban.babylon);
+const probeIn = (layer: string, nested = false): string =>
+  `src/${layer}/${nested ? "levels/" : ""}probe.ts`;
+
+describe.each(PAIRS)("$rule: src/$from may not import src/$to", ({ from, to }) => {
+  it("reports deep, barrel and type-only imports as errors", async () => {
+    const snippet = `import "../${to}/x";\nimport "../${to}";\nimport type { T } from "../${to}/y";\n`;
+    const { severe, found } = await reportedAs(snippet, probeIn(from));
+    expect(severe).toBe(true);
+    expectReported(found, [
+      ["no-restricted-imports", `'../${to}/x'`],
+      ["no-restricted-imports", `'../${to}'`],
+      ["no-restricted-imports", `'../${to}/y'`],
+    ]);
+  });
+
+  it("reports a barrel import from a nested directory as an error", async () => {
+    const { severe, found } = await reportedAs(`import "../../${to}";\n`, probeIn(from, true));
+    expect(severe).toBe(true);
+    expectReported(found, [["no-restricted-imports", `'../../${to}'`]]);
+  });
+});
+
+describe.each(FROM_LAYERS)("imports from src/%s", (from) => {
+  it.each(allowedTargets(from))("allows importing src/%s", async (to) => {
+    const snippet = `import "../${to}/x";\nimport "../${to}";\n`;
+    expect(await lintPurity(snippet, probeIn(from))).toEqual([]);
+  });
+
+  it("treats the Babylon package as the table says", async () => {
+    const { severe, found } = await reportedAs('import "@babylonjs/core";\n', probeIn(from));
+    if (bansBabylon(from)) {
+      expect(severe).toBe(true);
+      expectReported(found, [["no-restricted-imports", "'@babylonjs/core'"]]);
+    } else {
+      expect(found).toEqual([]);
+    }
   });
 });
