@@ -4,10 +4,11 @@ Builds the game mesh from factory_geo.py, unwraps one atlas, splits it into name
 material from the baked maps in factory_maps/ (base colour, tangent normal, ORM). Vertex colour: R = TEAM mask, G = wear,
 B = 0. Structure-medium class, +Y forward, lifting-bay gate south, slab underside at z 0.
 
-Node tree: the gate door rides on the gate frame, the bridge crane on the runway, the runway on the crane frame, the frame
-on the middle roof section; the vents ride on the west roof section and the chimney on the east one. Anchors sit under their
-host part. The door and the crane animate, so their meshes stay at rest around their pivot and their damage is the node
-transform; every other part carries its damage in its geometry.
+Node tree: each outer door leaf rides on the gate frame and the leading leaf on its outer leaf (the leaves part sideways into the
+wall wings), the bridge crane on the runway, the runway on the crane frame, the frame on the middle roof section; the vents
+ride on the west roof section and the chimney on the east one. Anchors sit under their host part. The door leaves and the
+crane animate, so their meshes stay at rest around their pivot and their damage is the node transform; every other part
+carries its damage in its geometry.
 
 Parameters (globals before exec, or environment):
   WEAR  SANDSWORN_WEAR  100 / 60 / 25 / 0 (0 = wreck)

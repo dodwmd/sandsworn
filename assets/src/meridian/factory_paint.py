@@ -4,15 +4,16 @@ The concrete layers are slab_works_paint's; only the soot point and the scorch f
 """
 
 import slab_works_paint as concrete
+from factory_states import STACK_CENTRE, STACK_TOP
 
-STACK_TOP = (0.78, 0.18, 1.50)
+SOOT_POINT = (*STACK_CENTRE, STACK_TOP)
 SCORCH_FANS = {
     100: [],
-    60: [((0.78, 0.18, 1.42), 0.22), ((-0.62, -0.46, 0.62), 0.24), ((1.08, -0.10, 0.62), 0.20)],
-    25: [((0.78, 0.18, 1.34), 0.34), ((0.0, -0.46, 0.85), 0.30), ((-0.62, 0.64, 0.7), 0.36), ((-0.95, 0.1, 0.62), 0.30)],
-    0: [((0.0, 0.1, 0.4), 0.9), ((0.78, 0.18, 0.5), 0.5), ((-0.8, 0.0, 0.4), 0.5), ((0.0, -0.6, 0.2), 0.4)],
+    60: [((*STACK_CENTRE, STACK_TOP - 0.08), 0.22), ((-0.62, -0.46, 0.62), 0.24), ((1.08, -0.10, 0.62), 0.20)],
+    25: [((*STACK_CENTRE, STACK_TOP - 0.16), 0.34), ((0.0, -0.46, 0.85), 0.30), ((-0.62, 0.64, 0.7), 0.36), ((-0.95, 0.1, 0.62), 0.30)],
+    0: [((0.0, 0.1, 0.4), 0.9), ((*STACK_CENTRE, 0.5), 0.5), ((-0.8, 0.0, 0.4), 0.5), ((0.0, -0.6, 0.2), 0.4)],
 }
 
 
 def build_material(wear, shaded=False, seat=None):
-    return concrete.build_material(wear, shaded, seat, STACK_TOP, SCORCH_FANS)
+    return concrete.build_material(wear, shaded, seat, SOOT_POINT, SCORCH_FANS)

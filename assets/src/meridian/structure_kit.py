@@ -319,13 +319,13 @@ def cap(part, outer, inner, floor, height, region, start):
     part.face(quad if start else quad[::-1], region)
 
 
-def gate_frame(hp, wall_y, gate, z0, z1, width=0.10, proud=0.04, jamb_top=None, name="gate_frame"):
-    """Jambs and head proud of the south wall face around the opening; the front faces carry the TEAM mask.
+def gate_frame(hp, wall_y, gate, z0, z1, width=0.10, proud=0.04, jamb_top=None, name="gate_frame", team=True):
+    """Jambs and head proud of the south wall face around the opening; the front faces carry the TEAM mask when `team`.
 
     With `jamb_top` set the head is gone and the jambs end there (a ruined frame)."""
     part = StructPart(name, hp, pivot=((gate[0] + gate[1]) / 2, wall_y - proud / 2, z0))
     x0, x1 = gate
-    front = {"K": (TEAM, True)}
+    front = {"K": (TEAM, True)} if team else {}
     top = z1 + width if jamb_top is None else jamb_top
     for a, b in ((x0 - width, x0), (x1, x1 + width)):
         part.box(box_pts(a, b, wall_y - proud, wall_y, z0, top), SLAB, drop=("B", "F"), roles=front, ch=0.015)

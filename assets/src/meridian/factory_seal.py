@@ -1,7 +1,7 @@
 """Seal check on a structure triangle soup: no ray from the RTS camera may see the inside of the model.
 
 A ray that meets a back face before any front face has passed through a hole in the outside skin (an open plinth, a missing
-riser, a gap under a wall, an open underside of a moved part). Two families of rays, both resolved by slab_works_seal:
+riser, a gap under a wall, an open underside of a moved part). Two families of rays, both resolved by structure_seal:
 parallel rays from 16 azimuths at 7, 10, 15, 30 and 45 degrees above the ground, and the RTS perspective camera (22 tiles,
 30 degrees, 0.8 rad vertical field of view, 16:9) with the model at the centre, the top and bottom edge and the side edges of
 the screen, from 8 azimuths. The perspective rays are made parallel by the projective map (x, y, z) -> (x / z, y / z, -1 / z),
@@ -12,7 +12,7 @@ import math
 
 import numpy as np
 
-import slab_works_seal as raster
+import structure_seal as raster
 
 ELEVATIONS = (7, 10, 15, 30, 45)
 AZIMUTHS = 16

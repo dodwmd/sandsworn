@@ -5,13 +5,14 @@ nix-shell -p 'python3.withPackages (p: [p.numpy])' --run "python3 -I assets/src/
 
 Per GLB (the GLB reading, contract, box, wear and TEAM island checks are slab_works_check's): one material, COLOR_0 only,
 three 512 px maps, triangle cap, the 3.0 x 2.0 x 1.5 box (never over on X or Y, at most 5% under; the wreck is a ruin at about
-half height), base at z 0, gate bay south and chimney east, node tree (door on the frame, crane on the runway, runway on the
-frame, frame on the middle roof section, vents and chimney on their roof section), anchors under their host part and on its
-geometry, pivots on their joints (a rigid part keeps its pivot distance to every vertex, a reshaped part keeps the pivot on
-it), the door and crane node transforms equal to the damage table, vertex wear (G) in each state's band with the TEAM zone at
-least 0.10 lower, at most 3 TEAM islands in every state (the gate jamb pair counts as one). No ray from the RTS camera sees the
-inside of the model (factory_seal), and the door (0.3 tile) and the crane (0.5 tile) have room for their full travel in every
-state (factory_travel). Across the GLBs: the damage table only grows, parts only disappear, wall tops only fall.
+half height), base at z 0, gate bay south and chimney east, node tree (each door leaf on the gate frame or on its outer leaf,
+crane on the runway, runway on the frame, frame on the middle roof section, vents and chimney on their roof section), anchors
+under their host part and on its geometry, pivots on their joints (a rigid part keeps its pivot distance to every vertex, a
+reshaped part keeps the pivot on it), the door and crane node transforms equal to the damage table, vertex wear (G) in each
+state's band with the TEAM zone at least 0.10 lower, at most 3 TEAM islands in every state (the gate jamb pair counts as one).
+No ray from the RTS camera sees the inside of the model, at rest or with the door open and the crane run out (factory_seal),
+and the door leaves (0.34 and 0.62 tile, sideways) and the crane (0.5 tile) have room for their full travel in every state
+(factory_travel). Across the GLBs: the damage table only grows, parts only disappear, wall tops only fall.
 Prints CHECK_PASS and exits 0, or one FAIL line per problem and exits 1. glTF axes: x width, y up, -z forward; sources use
 x width, y forward, z up, so points are converted first.
 """
@@ -115,7 +116,7 @@ def check_rest_joints(rest):
         pivot, points = rest.pivot(name), rest.verts(name)
         low, high = points.min(axis=0), points.max(axis=0)
         found = {
-            "gate_door": np.abs(pivot - (low + high) / 2).max() <= 2 * TOLERANCE,
+            "door_leaf": np.abs(pivot - (low + high) / 2).max() <= 2 * TOLERANCE,
             "crane": abs(pivot[2] - high[2]) <= TOLERANCE and low[1] <= pivot[1] <= high[1],
             "runway": at_base(pivot, low),
             "stack": at_base(pivot, low),
@@ -124,15 +125,14 @@ def check_rest_joints(rest):
         }
         if name.startswith("roof_"):
             found[name] = abs(pivot[2] - high[2]) <= TOLERANCE and abs(pivot[1] - low[1] - layout.FLANK_RUN) <= TOLERANCE
-        if not found.get(name, True):
+        if not found.get("door_leaf" if name in layout.DOOR_LEAVES else name, True):
             problems.append(f"{name}: pivot is not on its joint")
     return problems
 
 
 def own_matrix(rest, name, wear):
     state = layout.STATE[wear]
-    axis = (1, 0, 0) if name.startswith("roof_") else (0, 0, 1)
-    matrix = base.rotation(axis, rest.pivot(name), state.get("hinge", {}).get(name, 0.0))
+    matrix = base.rotation(layout.axis_of(name), rest.pivot(name), state.get("hinge", {}).get(name, 0.0))
     matrix[:3, 3] += state.get("shift", {}).get(name, (0.0, 0.0, 0.0))
     return matrix
 
@@ -173,14 +173,15 @@ def model_problems(model, rest):
     box, size = base.check_box(model, BOX)
     wear_problems, mean = base.check_wear(model)
     islands = base.team_islands(model)
-    found += seal.seal_problems(model.world_triangles()) + travel.travel_problems(model) + box + wear_problems
+    found += seal.seal_problems(model.world_triangles()) + [f"working pose: {p}" for p in seal.seal_problems(travel.posed_triangles(model))]
+    found += travel.travel_problems(model) + box + wear_problems
     found += [f"{islands} TEAM islands, at most {MAX_ISLANDS}"] if islands > MAX_ISLANDS else []
     print(f"MODEL wear={model.wear} parts={len(model.parts)} tris={model.triangles()} size={size['x']:.3f}x{size['y']:.3f}x{size['z']:.3f} team_islands={islands}")
     return found, mean
 
 
 def main(folder):
-    problems = [f"STATE table: {p}" for p in layout.regressions() + layout.dead_entries() + layout.orphans() + layout.buried_pilasters() + layout.jamb_problems()]
+    problems = [f"STATE table: {p}" for p in layout.regressions() + layout.dead_entries() + layout.orphans() + layout.buried_pilasters() + layout.jamb_problems() + layout.pocket_problems()]
     models = {w: base.Model(os.path.join(folder, f), w, PREFIX) for w, f in FILES.items()}
     rest, means = models[100], []
     problems += [f"wear 100: {p}" for p in check_rest_joints(rest)]

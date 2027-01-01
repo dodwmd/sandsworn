@@ -5,8 +5,8 @@ only picks from hero, contact, rts, pose, team, hp, wear (default all). Outputs 
   hero_3q (from the gate side), hero_rear, contact_sheet, rts (22 tiles, a harvester in front of the gate for scale), rts_far,
   rts_zoom, pose_rest, pose_working, pose_sheet, team_mask_rts, hp_reference, wear_<state>, rts*_<state>, wear_sheet.
 The TEAM share (pixels at the RTS camera, rear view and the mean of 8 azimuths per wear state) and the TEAM surface area
-share are printed as TEAM_SHARE and TEAM_AREA lines. The pose sheet moves the gate door node up 0.3 tile and the crane node
-0.5 tile along the runway. The harvester is the committed GLB, imported as it ships.
+share are printed as TEAM_SHARE and TEAM_AREA lines. The pose sheet opens the four door leaf nodes (each on its parent, sideways
+into the wall wings) and runs the crane node 0.5 tile along the runway. The harvester is the committed GLB, imported as it ships.
 """
 
 import math
@@ -20,13 +20,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import factory_geo as geo
 import factory_paint as paint
+import factory_states as layout
 import slab_works_render as studio
 
 MAPS = os.path.join(HERE, "factory_maps")
 PREFIX = "factory_"
 HARVESTER = os.path.join(HERE, "..", "..", "..", "public", "models", "meridian", "units", "harvester.glb")
 HARVESTER_AT = (0.0, -2.4, 0.0)
-DOOR_RISE, CRANE_TRAVEL = 0.3, 0.5
 STATES = {100: "wear100", 60: "wear60", 25: "wear25", 0: "wreck"}
 CENTRE = (0.0, 0.0, 0.65)
 RTS_SIZE = (560, 380)
@@ -102,9 +102,11 @@ def render_hero():
 
 
 def pose(working):
-    """The door node rises 0.3 tile and the crane node runs 0.5 tile; both are plain node moves from the rest pose."""
-    for name, delta in ((PREFIX + "gate_door", (0, 0, DOOR_RISE)), (PREFIX + "crane", (CRANE_TRAVEL, 0, 0))):
-        obj = bpy.data.objects[name]
+    """The door leaf nodes part sideways (each relative to its parent) and the crane node runs out; plain node moves from rest."""
+    moves = dict(layout.DOOR_OPEN)
+    moves["crane"] = (layout.CRANE_TRAVEL, 0.0, 0.0)
+    for name, delta in moves.items():
+        obj = bpy.data.objects[PREFIX + name]
         if "rest_location" not in obj:
             obj["rest_location"] = tuple(obj.location)
         obj.location = Vector(obj["rest_location"]) + (Vector(delta) if working else Vector())

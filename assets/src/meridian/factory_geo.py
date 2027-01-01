@@ -1,10 +1,11 @@
 """Meridian factory geometry, shared by the low-poly game mesh and the high-poly bake source.
 
 `build(hp, wear)` returns StructPart objects (bmesh in world space, +Y forward, tiles, z 0 at the slab underside) and the
-effect anchors. The lifting-bay gate faces south (-Y), the chimney stands on the east roof section, a bridge crane runs on two
-runway beams over the middle roof section. Wear 100/60/25/0 (0 = wreck) comes from factory_states: roof sections shift or
-hinge, wall tops fall, fallen pieces appear. Children (vents, crane, chimney) ride their parent's pose; the gate door and
-the crane animate, so their meshes stay at rest around their pivot and their damage is the node transform.
+effect anchors. The lifting-bay gate faces south (-Y) and is tall enough for the harvester; its four door leaves part sideways into the wall
+wings. The chimney stands on the east roof section, a bridge crane runs on two runway beams over the middle roof section, a
+stair climbs the west wall and every roof section overhangs the north wall and the middle one hangs a vertical TEAM skirt down it. Wear 100/60/25/0 (0 = wreck) comes from factory_states:
+roof sections shift or hinge, wall tops fall, fallen pieces appear. Children (vents, crane, chimney) ride their parent's pose;
+the door leaves and the crane animate, so their meshes stay at rest around their pivot and their damage is the node transform.
 Face dropping has one rule, structure_pose.resting: a moved part keeps every face, a face is dropped only while the part and
 every other part that hides it are settled. Face layers: region, team, part (harvester_geo).
 """
@@ -12,29 +13,30 @@ every other part that hides it are settled. Face layers: region, team, part (har
 import factory_states as layout
 import structure_kit as kit
 import structure_pose as pose
-from factory_states import FLOOR, GATE, GATE_TOP, HALL, LID_TOP, WALL_THICKNESS, WALL_TOP
+from factory_states import (
+    DOOR_GAP, DOOR_LAYER, DOOR_LEAVES, DOOR_SETBACK, DOOR_SINK, FLOOR, FRAME_WIDTH, GATE, GATE_TOP, HALL, LID_TOP, PLINTH_OUTSETS,
+    PLINTH_RUN, STACK_CENTRE, STACK_SIZE, STACK_TOP, WALL_THICKNESS, WALL_TOP,
+)
 from harvester_geo import IRON, SLAB, TEAM, V, box_pts, rect_pts
 from structure_kit import StructPart
 
 FOOTPRINT = (-1.5, 1.5, -1.0, 1.0)
-PLINTH_OUTSETS = (0.18, 0.08)
 LIDS = ((HALL[0], GATE[0]), GATE, (GATE[1], HALL[1]))
-X_AXIS, Y_AXIS = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)
 PARENT, ANCHOR_HOSTS, NODE_PARTS = layout.PARENT, layout.ANCHOR_HOSTS, layout.NODE_PARTS
 node_transforms = pose.node_transforms
-DOOR_SPILL, DOOR_SINK = 0.03, 0.04
 BEAM_YS, BEAM_Z, BEAM_HALF = (-0.14, 0.34), (1.40, 1.47), 0.04
 POST_X, POST_HALF = 0.50, 0.035
 CRANE_X, CRANE_Y = -0.34, 0.10
 BRIDGE_Z, BRIDGE_HALF = (1.34, 1.43), 0.07
 ARM_TIP, HOOK_Y, HOOK_Z, CABLE_HALF = -0.76, -0.66, (0.98, 1.08), 0.012
-STACK_CENTRE, STACK_SIZE, STACK_TOP = (0.78, 0.18), 0.28, 1.50
 VENT_SITES = ((-0.79, -0.10), (-0.79, 0.30))
 PILASTER_HALF, PILASTER_DEPTH, PILASTER_BATTER = 0.07, 0.08, 0.03
 PILASTER_SITES = {
-    "pilaster_S0": ("S", -0.86), "pilaster_S1": ("S", 0.86), "pilaster_N0": ("N", -0.90), "pilaster_N1": ("N", 0.0),
-    "pilaster_N2": ("N", 0.90), "pilaster_E": ("E", 0.10), "pilaster_W": ("W", 0.10),
+    "pilaster_S0": ("S", -0.86), "pilaster_S1": ("S", 0.86), "pilaster_N0": ("N", -0.90), "pilaster_N2": ("N", 0.90), "pilaster_E": ("E", 0.10),
 }
+EAVE, SKIRT_DROP = 0.05, 0.20
+STAIR_RUNS = (0.09,) * 7 + (0.14,)
+STAIR_START, STAIR_RISE = -0.30, 0.09
 WALL_SIDES = {"S": (0, -1, HALL[2], "F"), "N": (0, 1, HALL[3], "K"), "E": (1, 0, HALL[1], "L"), "W": (-1, 0, HALL[0], "R")}
 RUBBLE = (
     ("rubble_0", (0.05, 0.25), (0.36, 0.28, 0.14), 18.0, SLAB),
@@ -59,7 +61,8 @@ def footing(hp, wear):
 
 
 def plinth(hp, wear):
-    return kit.plinth_steps(hp, HALL, GATE, WALL_THICKNESS, outsets=PLINTH_OUTSETS, run=0.30)
+    rise = (FLOOR - kit.DECK_HEIGHT) / len(PLINTH_OUTSETS)
+    return kit.plinth_steps(hp, HALL, GATE, WALL_THICKNESS, rises=(rise,) * len(PLINTH_OUTSETS), outsets=PLINTH_OUTSETS, run=PLINTH_RUN)
 
 
 def covered_strips(wear, heights):
@@ -89,8 +92,8 @@ def walls(hp, wear):
     stretched = [h for h, (first, last) in zip(heights, spans) for _ in range(last - first + 1)]
     covered = expanded_cover(covered_strips(wear, heights), spans)
     kit.wall_chain(part, outer, inner, FLOOR, stretched, cap_heights=caps, covered_tops=covered, relief=0.36)
-    part.markers["smoke_hall"] = V(0.0, 0.18, FLOOR + 0.2)
-    part.markers["smoke_break"] = V(-0.85, 0.10, FLOOR + 0.2)
+    part.markers["smoke_hall"] = V(-0.80, -0.12, FLOOR + 0.25)
+    part.markers["smoke_break"] = V(-1.04, 0.45, 0.55)
     return part
 
 
@@ -106,9 +109,9 @@ def wall_header(hp, wear):
 def lid_rects(index):
     """Bottom and top rectangles of a roof section: the outer sides slope in as the TEAM band, the joints stay vertical."""
     a, b = LIDS[index]
-    run = layout.FLANK_RUN
-    bottom = (a, b, HALL[2], HALL[3])
-    return bottom, (a + (run if index == 0 else 0.0), b - (run if index == 2 else 0.0), HALL[2] + run, HALL[3] - run)
+    run, north = layout.FLANK_RUN, HALL[3] + EAVE
+    bottom = (a, b, HALL[2], north)
+    return bottom, (a + (run if index == 0 else 0.0), b - (run if index == 2 else 0.0), HALL[2] + run, north - run)
 
 
 def lid_details(part, faces):
@@ -132,8 +135,15 @@ def roof(hp, wear, index):
     team = {key: (TEAM, True) for key in "KFLR"}
     lid_details(part, part.box(rect_pts(bottom, WALL_TOP, top, LID_TOP), SLAB, drop=drop, roles=team, ch=0.0))
     if index == 1:
+        skirt(part, bottom)
         part.markers["smoke_roof"] = V(-0.40, CRANE_Y, LID_TOP)
     return part
+
+
+def skirt(part, bottom):
+    """The middle section's north eave hangs down the wall as a vertical TEAM face (the gate frame is the south one)."""
+    box = box_pts(bottom[0], bottom[1], HALL[3], bottom[3], WALL_TOP - SKIRT_DROP, WALL_TOP)
+    part.box(box, SLAB, drop=("K", "T"), roles={"F": (TEAM, True)}, ch=0.0)
 
 
 def roof_vent(hp, wear, index):
@@ -180,41 +190,49 @@ def crane(hp, wear):
 
 
 def gate_frame(hp, wear):
-    part = kit.gate_frame(hp, HALL[2], GATE, FLOOR, GATE_TOP, width=0.12, proud=0.07, jamb_top=layout.STATE[wear].get("frame_top"))
+    ruined = layout.STATE[wear].get("frame_top")
+    part = kit.gate_frame(hp, HALL[2], GATE, FLOOR, GATE_TOP, width=FRAME_WIDTH, proud=0.07, jamb_top=ruined, team=ruined is None)
     part.markers["anchor_spawn"] = V(0.0, HALL[2] - 0.38, kit.DECK_HEIGHT)
     return part
 
 
-def gate_door(hp, wear):
-    """A slab that rises into the header pocket. It reaches into the reveals and sinks below the threshold: no contact face."""
-    y0 = HALL[2] + kit.DOOR_SETBACK
+def door_leaf(hp, wear, name):
+    """One door leaf in its layer inside the wall thickness. It reaches into the wall reveal and sinks below the threshold."""
+    x0, x1, layer = DOOR_LEAVES[name]
+    y0 = HALL[2] + DOOR_SETBACK + layer * (DOOR_LAYER + DOOR_GAP)
     z0 = FLOOR - DOOR_SINK
-    part = StructPart("gate_door", hp, pivot=(0.0, y0 + 0.025, (z0 + GATE_TOP) / 2))
-    faces = part.box(box_pts(GATE[0] - DOOR_SPILL, GATE[1] + DOOR_SPILL, y0, y0 + 0.05, z0, GATE_TOP), IRON, drop=(), ch=0.0, bolts=0.12)
+    part = StructPart(name, hp, pivot=((x0 + x1) / 2, y0 + DOOR_LAYER / 2, (z0 + GATE_TOP) / 2))
+    faces = part.box(box_pts(x0, x1, y0, y0 + DOOR_LAYER, z0, GATE_TOP), IRON, drop=(), ch=0.0, bolts=0.12)
     if part.hp and faces["K"].is_valid:
-        cells = part.split_grid(faces["K"], [0, 0.08, 0.92, 1], [0, 0.1, 0.9, 1])
+        cells = part.split_grid(faces["K"], [0, 0.1, 0.9, 1], [0, 0.06, 0.94, 1])
         part.recess([cells[(1, 1)]], 0.006, 0.002)
     return part
 
 
-def frustum(centre, lower, upper, z0, z1):
-    cx, cy = centre
-    return rect_pts((cx - lower / 2, cx + lower / 2, cy - lower / 2, cy + lower / 2), z0, (cx - upper / 2, cx + upper / 2, cy - upper / 2, cy + upper / 2), z1)
-
-
 def stack(hp, wear):
-    """Square base block, tapering shaft and a lipped cap, standing on the east roof section."""
+    """The kit stack (square base block, tapering shaft, lipped cap) standing on the east roof section."""
     state = layout.STATE[wear]
     top = state.get("stack_top")
-    shaft_top = top or STACK_TOP
-    part = StructPart("stack", hp, pivot=(*STACK_CENTRE, LID_TOP))
-    standing = pose.resting(state, "stack", ("B",))
-    block_top, taper_top = LID_TOP + 0.12, shaft_top - (0.0 if top else 0.04)
-    part.box(frustum(STACK_CENTRE, STACK_SIZE, STACK_SIZE, LID_TOP, block_top), SLAB, drop=standing, ch=0.02, relief=0.3)
-    part.box(frustum(STACK_CENTRE, STACK_SIZE * 0.82, STACK_SIZE * 0.82 - 0.04, block_top, taper_top), SLAB, drop=standing, ch=0.015, relief=0.3)
-    if not top:
-        part.box(frustum(STACK_CENTRE, STACK_SIZE * 0.82 - 0.04, STACK_SIZE * 0.82 - 0.04, taper_top, shaft_top), IRON, drop=standing, ch=0.01)
-    part.markers["anchor_stack_dust"] = V(*STACK_CENTRE, shaft_top)
+    return kit.stub_stack(hp, STACK_CENTRE, LID_TOP, STACK_SIZE, top or STACK_TOP, cap=not top, base_drop=pose.resting(state, "stack", ("B",)))
+
+
+def oriented_face(part, points, outward, region=SLAB):
+    normal = (points[1] - points[0]).cross(points[2] - points[0])
+    part.face(points if normal.dot(V(*outward)) > 0 else points[::-1], region)
+
+
+def side_stair(hp, wear):
+    """A flight of solid steps along the west wall, standing on the inner plinth step; the wall hides its wall side."""
+    x_out, x_wall = HALL[0] - PLINTH_OUTSETS[1], HALL[0]
+    part = StructPart("side_stair", hp, pivot=(x_out, STAIR_START, FLOOR))
+    ys = [STAIR_START + sum(STAIR_RUNS[:i]) for i in range(len(STAIR_RUNS) + 1)]
+    tops = [FLOOR + STAIR_RISE * (i + 1) for i in range(len(STAIR_RUNS))]
+    for i, top in enumerate(tops):
+        below = tops[i - 1] if i else FLOOR
+        oriented_face(part, [V(x_out, ys[i], FLOOR), V(x_out, ys[i + 1], FLOOR), V(x_out, ys[i + 1], top), V(x_out, ys[i], top)], (-1, 0, 0))
+        oriented_face(part, [V(x_out, ys[i], top), V(x_out, ys[i + 1], top), V(x_wall, ys[i + 1], top), V(x_wall, ys[i], top)], (0, 0, 1))
+        oriented_face(part, [V(x_out, ys[i], below), V(x_wall, ys[i], below), V(x_wall, ys[i], top), V(x_out, ys[i], top)], (0, -1, 0))
+    oriented_face(part, [V(x_out, ys[-1], FLOOR), V(x_wall, ys[-1], FLOOR), V(x_wall, ys[-1], tops[-1]), V(x_out, ys[-1], tops[-1])], (0, 1, 0))
     return part
 
 
@@ -251,20 +269,19 @@ def rubble(hp, name, centre, size, yaw, region):
 
 def stump(hp, wear):
     part = StructPart("rubble_stump", hp, pivot=(*STACK_CENTRE, FLOOR))
-    part.box(frustum(STACK_CENTRE, 0.26, 0.20, FLOOR, FLOOR + 0.30), SLAB, ch=0.015, relief=0.3)
+    cx, cy = STACK_CENTRE
+    part.box(box_pts(cx - 0.13, cx + 0.13, cy - 0.13, cy + 0.13, FLOOR, FLOOR + 0.30), SLAB, ch=0.015, relief=0.3)
     return part
 
 
-def axis_of(name):
-    return X_AXIS if name.startswith("roof_") else Y_AXIS
-
-
 def rest_parts(hp, wear):
-    parts = [footing(hp, wear), plinth(hp, wear), walls(hp, wear), wall_header(hp, wear), gate_frame(hp, wear), gate_door(hp, wear)]
+    parts = [footing(hp, wear), plinth(hp, wear), walls(hp, wear), wall_header(hp, wear), gate_frame(hp, wear)]
+    parts += [door_leaf(hp, wear, name) for name in DOOR_LEAVES]
     parts += [crane_frame(hp, wear), runway(hp, wear), crane(hp, wear), stack(hp, wear)]
     parts += [roof(hp, wear, i) for i in range(len(LIDS))]
     parts += [roof_vent(hp, wear, i) for i in range(len(VENT_SITES))]
     parts += [pilaster(hp, wear, name) for name in PILASTER_SITES]
+    parts += [side_stair(hp, wear)]
     if layout.STATE[wear].get("rubble"):
         parts += [rubble(hp, *entry) for entry in RUBBLE] + [stump(hp, wear)]
     return [part for part in parts if not layout.is_gone(wear, part.name)]
@@ -272,5 +289,5 @@ def rest_parts(hp, wear):
 
 def build(hp, wear):
     parts = rest_parts(hp, wear)
-    anchors = pose.assemble(parts, layout.STATE[wear], NODE_PARTS, PARENT, axis_of)
+    anchors = pose.assemble(parts, layout.STATE[wear], NODE_PARTS, PARENT, layout.axis_of)
     return parts, anchors
