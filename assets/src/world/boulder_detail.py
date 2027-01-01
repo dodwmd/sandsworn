@@ -3,7 +3,7 @@
 Pure numpy over vertex positions (n, 3) plus the cracks' knot paths. The high poly is displaced along its normals by
 `relief` and carries `crack` and `pit` point attributes that the bake shader reads for colour. Cracks are paths of
 (angle in degrees, height) knots on the standing surface; width and depth are per state: the intact boulder has fine
-surface cracks (colour only) and the cracked one has deep fracture lines about 0.04 tile wide, which is 2 px at the RTS zoom.
+surface cracks (colour only) and the cracked one has deep fracture lines about 0.06 tile wide, which is 2 px at the far zoom of 27 px per tile and more at the RTS zoom.
 """
 
 import math
@@ -16,18 +16,18 @@ from harvester_geo import hsh
 INTACT, CRACKED = 100, 60
 JOINT = ((150, 0.52), (210, 0.53), (280, 0.51), (340, 0.53), (400, 0.52), (460, 0.51), (510, 0.52))
 FINE_CRACKS = (
-    ((284, 1.03), (279, 0.84), (286, 0.66)),
+    ((284, 0.97), (279, 0.84), (286, 0.66)),
     ((22, 0.93), (352, 0.70), (358, 0.55)),
     ((165, 0.97), (172, 0.78), (160, 0.62)),
 )
 DEEP_CRACKS = (
-    ((248, 1.04), (252, 0.84), (246, 0.62), (250, 0.40)),
-    ((206, 1.02), (212, 0.80), (202, 0.58), (208, 0.38)),
+    ((248, 0.98), (252, 0.84), (246, 0.62), (250, 0.40)),
+    ((206, 0.97), (212, 0.80), (202, 0.58), (208, 0.38)),
     ((268, 0.98), (272, 0.76), (266, 0.58)),
     ((12, 0.96), (8, 0.72), (14, 0.50)),
     ((100, 0.97), (106, 0.74), (98, 0.50)),
 )
-FINE_HALF_WIDTH, DEEP_HALF_WIDTH, JOINT_HALF_WIDTH = 0.004, 0.022, 0.005
+FINE_HALF_WIDTH, DEEP_HALF_WIDTH, JOINT_HALF_WIDTH = 0.005, 0.03, 0.006
 DEEP_GROOVE, JOINT_GROOVE, PIT_DEPTH = 0.02, 0.006, 0.012
 PIT_COUNT, PIT_SEED = 18, 7.0
 CHIP_AMPLITUDE, FACET_AMPLITUDE, BEDDING_AMPLITUDE = 0.004, 0.012, 0.0025

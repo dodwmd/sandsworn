@@ -28,7 +28,7 @@ SLIP_OUT, SLIP_DOWN = 0.03, -0.04
 SLIP_DIRECTION = math.radians(315.0)
 SLIP_CLEARANCE = SLIP_OUT * math.cos(math.radians(45.0))
 
-SHOULDER = lumps.Lump((0.33, -0.03, 0.44), (0.13, 0.21, 0.17), 11.0, size=(10, 6))
+SHOULDER = lumps.Lump((0.36, 0.04, 0.42), (0.13, 0.18, 0.17), 11.0, size=(9, 5))
 FOOT_STONES = (
     lumps.Lump((-0.05, -0.36, 0.05), (0.13, 0.10, 0.09), 21.0, on_ground=True, size=(8, 5)),
     lumps.Lump((-0.34, -0.12, 0.05), (0.10, 0.13, 0.09), 23.0, on_ground=True, size=(7, 4)),
@@ -40,11 +40,11 @@ SPALL_STONES = (
     lumps.Lump((0.39, -0.24, 0.035), (0.07, 0.07, 0.06), 32.0, on_ground=True, size=(6, 4)),
 )
 CELLS = (
-    fracture.Cell((292.5, 337.5), (0.52, 0.70), 0.46, 41.0),
-    fracture.Cell((130.0, 161.0), (0.84, 1.04), 0.40, 42.0),
-    fracture.Cell((52.0, 78.0), (0.90, 1.10), 0.45, 43.0, dome=True),
-    fracture.Cell((161.0, 212.0), (0.35, 0.56), 0.33, 44.0),
-    fracture.Cell((238.0, 290.0), (0.0, 0.215), 0.30, 45.0),
+    fracture.Cell((297.0, 335.0), (0.46, 0.65), 0.50, 41.0),
+    fracture.Cell((136.0, 168.0), (0.78, 0.985), 0.46, 42.0),
+    fracture.Cell((50.0, 88.0), (0.82, 1.09), 0.44, 43.0, dome=True),
+    fracture.Cell((182.0, 236.0), (0.36, 0.565), 0.34, 44.0),
+    fracture.Cell((240.0, 290.0), (0.0, 0.215), 0.30, 45.0),
 )
 LUMP_HIGH = (48, 30)
 ANCHORS = {"anchor_blast": Vector((0.0, 0.0, 0.55)), "anchor_dust": Vector((0.0, 0.0, 0.02))}

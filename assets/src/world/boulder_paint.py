@@ -12,7 +12,8 @@ from boulder_stack import FRESH
 from harvester_paint import Graph, lin
 
 BASE, SHADE, HIGHLIGHT = "6E6458", "554C42", "867A6C"
-FRESH_DARK, FRESH_LIGHT, FRACTURE_SHADOW = "7C7366", "968C7D", "3A342E"
+FRESH_DARK, FRESH_LIGHT, FRACTURE_SHADOW = "7C7366", "8A8072", "3A342E"
+BLEACHED_CAP = FRESH_LIGHT
 FROST, SAND = "D8D2C4", "CFAF76"
 ROUGHNESS = 0.88
 FRESH_ROUGHNESS = 0.78
@@ -29,12 +30,12 @@ def attribute(g, name):
 
 def weathered_rock(g, pos, normal, height):
     tint = g.ramp(g.noise(pos, 6.0, 3.0), 0.3, 0.7)
-    col = g.mix(tint, colour(SHADE), colour(BASE))
+    col = g.mix(tint, colour(BASE), colour(HIGHLIGHT))
     grain = g.math("MULTIPLY_ADD", g.noise(pos, 24.0, 4.0), 0.4, 0.8)
     col = g.vmath("MULTIPLY", col, grain).outputs[0]
     up = g.ramp(g.vmath("DOT_PRODUCT", normal, (0, 0, 1)).outputs["Value"], 0.4, 1.0)
     bleach = g.math("MULTIPLY", g.ramp(height, 0.5, 1.05), g.math("MULTIPLY_ADD", up, 0.5, 0.35))
-    return g.mix(g.math("MULTIPLY", bleach, 0.75), col, colour(HIGHLIGHT))
+    return g.mix(g.math("MULTIPLY", bleach, 0.6), col, colour(BLEACHED_CAP))
 
 
 def west_exposure(g, normal):
@@ -72,7 +73,7 @@ def build_material(shaded=False):
     col = frost_and_sand(g, col, pos, normal, height)
     col = marks(g, col, crack, pit)
     is_fresh = g.is_region(region, FRESH)
-    fresh = g.mix(g.ramp(g.noise(pos, 70.0, 2.0), 0.35, 0.65), colour(FRESH_DARK), colour(FRESH_LIGHT))
+    fresh = g.mix(g.ramp(g.noise(pos, 22.0, 2.0), 0.3, 0.7), colour(FRESH_DARK), colour(FRESH_LIGHT))
     col = g.mix(is_fresh, col, fresh)
     rough = g.mix(is_fresh, ROUGHNESS, FRESH_ROUGHNESS, "FLOAT")
     rough = g.mix(g.ramp(crack, 0.12, 0.6), rough, CRACK_ROUGHNESS, "FLOAT")

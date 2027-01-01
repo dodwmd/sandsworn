@@ -13,18 +13,28 @@ from harvester_geo import hsh
 
 HALF = 0.49
 TOP_Z = 1.10
-CAP_TOP_Z = 1.06
-TILT = 0.07
-AMPLITUDE = 0.16
-SQUARENESS = 3.4
-WEDGE = 0.13
+CAP_TOP_Z = 1.00
+TILT = -0.09
+AMPLITUDE = 0.2
+SQUARENESS = 2.6
+WEDGE = 0.30
 PROFILE = (
-    (0.00, 0.39), (0.15, 0.353), (0.30, 0.38), (0.44, 0.41), (0.58, 0.44), (0.72, 0.45),
-    (0.82, 0.52), (0.92, 0.51), (1.01, 0.45), (1.06, 0.37),
+    (0.00, 0.38), (0.15, 0.34), (0.30, 0.40), (0.44, 0.47), (0.58, 0.52), (0.72, 0.53),
+    (0.82, 0.53), (0.90, 0.47), (0.96, 0.38), (1.00, 0.29),
 )
+LOBES = ((2, 0.07, 0.6, 1.3), (3, 0.05, 2.1, -1.7))
+FRACTURE_PLANES = (
+    (205.0, 0.44, 0.55, 1.02),
+    (335.0, 0.45, 0.55, 1.02),
+    (268.0, 0.36, 0.30, 0.70),
+    (35.0, 0.37, 0.34, 0.78),
+    (150.0, 0.38, 0.22, 0.62),
+    (300.0, 0.32, 0.02, 0.30),
+)
+PLANE_SOFTNESS = 0.12
 PEDESTAL_LEVELS = (0.00, 0.15, 0.30)
 BODY_LEVELS = (0.30, 0.44, 0.58, 0.72)
-CAP_LEVELS = (0.72, 0.82, 0.92, 1.01, 1.06)
+CAP_LEVELS = (0.72, 0.82, 0.90, 0.96, 1.00)
 
 
 def lerp(a, b, t):
@@ -65,17 +75,32 @@ def section(theta):
     return (c**SQUARENESS + s**SQUARENESS) ** (-1.0 / SQUARENESS)
 
 
-def waist(z):
-    """0 at the foot and under the cap, 1 in the middle of the body: where the west side of the wedge falls away."""
-    return fade(max(0.0, min(1.0, (z - 0.2) / 0.3))) * (1.0 - fade(max(0.0, min(1.0, (z - 0.55) / 0.27))))
-
-
 def wedge(theta, z):
-    return -WEDGE * 0.5 * (1.0 - math.cos(theta)) * waist(z)
+    """The west face leans in as it rises: a blunt wedge that is widest at its foot."""
+    lean = fade(max(0.0, min(1.0, (z - 0.15) / 0.55))) * (1.0 - fade(max(0.0, min(1.0, (z - 0.74) / 0.14))))
+    return -WEDGE * 0.5 * (1.0 - math.cos(theta)) * lean
+
+
+def lobes(theta, z):
+    """Low-order bulges whose phase turns with height, so the mass is not the same shape at every level."""
+    body = fade(max(0.0, min(1.0, (z - 0.2) / 0.3)))
+    return body * sum(size * math.cos(order * theta + phase + twist * z) for order, size, phase, twist in LOBES)
+
+
+def plane_limit(theta, z):
+    """Radius allowed by the fracture planes that cut the mass at this height: a flat face seen from its normal."""
+    limit = 10.0
+    for direction, distance, low, high in FRACTURE_PLANES:
+        facing = math.cos(theta - math.radians(direction))
+        window = fade(max(0.0, min(1.0, (z - low) / PLANE_SOFTNESS))) * (1.0 - fade(max(0.0, min(1.0, (z - high) / PLANE_SOFTNESS))))
+        if facing > 0.15 and window > 0.0:
+            limit = min(limit, lerp(10.0, distance / facing, window))
+    return limit
 
 
 def mass_radius(theta, z):
-    return profile_radius(z) * section(theta) * (1.0 + AMPLITUDE * (grain(theta, z) - 0.4) + wedge(theta, z))
+    raw = profile_radius(z) * section(theta) * (1.0 + AMPLITUDE * (grain(theta, z) - 0.4) + wedge(theta, z) + lobes(theta, z))
+    return min(raw, plane_limit(theta, z))
 
 
 def tilted_z(theta, z):
