@@ -3,7 +3,7 @@ import rules from "../../src/data/rules.json";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import { createDefLookup } from "../../src/sim/defs";
-import { enclosedSandCells } from "../smoke/groundGrid.ts";
+import { enclosedSandCells, tileCentreCell } from "../smoke/groundGrid.ts";
 import {
   harvestersAmong,
   idsByDef,
@@ -199,5 +199,32 @@ describe("enclosedSandCells", () => {
       [null, G, null],
     ];
     expect(enclosedSandCells(grid)).toEqual([]);
+  });
+});
+
+describe("tileCentreCell", () => {
+  const G = "Glint: 100";
+  const S = "Sand";
+
+  it("takes the middle probe of the block, not its blended edge", () => {
+    const grid = [
+      [G, G, G, G, G],
+      [G, S, S, S, G],
+      [G, G, G, G, G],
+    ];
+    expect(tileCentreCell(grid)).toEqual({ row: 1, col: 2 });
+  });
+
+  it("follows the largest block when two are enclosed", () => {
+    const grid = [
+      [G, G, G, G, G, G, G],
+      [G, S, G, G, S, S, G],
+      [G, G, G, G, G, G, G],
+    ];
+    expect(tileCentreCell(grid)?.col).toBe(4);
+  });
+
+  it("finds nothing when no sand is enclosed", () => {
+    expect(tileCentreCell([[G, S]])).toBeUndefined();
   });
 });

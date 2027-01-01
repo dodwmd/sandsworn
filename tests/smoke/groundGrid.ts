@@ -26,3 +26,28 @@ export function enclosedSandCells(grid: TipGrid): GridCell[] {
       lineOf(grid, at, 1, 0),
   );
 }
+
+function componentFrom(start: GridCell, cells: readonly GridCell[]): GridCell[] {
+  const found = [start];
+  for (const at of found) {
+    for (const other of cells) {
+      const touches = Math.abs(other.row - at.row) <= 1 && Math.abs(other.col - at.col) <= 1;
+      if (touches && !found.includes(other)) found.push(other);
+    }
+  }
+  return found;
+}
+
+function largestComponent(cells: readonly GridCell[]): GridCell[] {
+  const components = cells.map((start) => componentFrom(start, cells));
+  return components.reduce((best, next) => (next.length > best.length ? next : best), []);
+}
+
+export function tileCentreCell(grid: TipGrid): GridCell | undefined {
+  const block = largestComponent(enclosedSandCells(grid));
+  if (block.length === 0) return undefined;
+  const row = block.reduce((sum, at) => sum + at.row, 0) / block.length;
+  const col = block.reduce((sum, at) => sum + at.col, 0) / block.length;
+  const gap = (at: GridCell): number => Math.hypot(at.row - row, at.col - col);
+  return [...block].sort((a, b) => gap(a) - gap(b))[0];
+}

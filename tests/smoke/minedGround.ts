@@ -1,6 +1,6 @@
 import type { Cdp } from "./cdp.ts";
 import { colourAt, minimapColourAt, nearShadeOf } from "./glintPixels.ts";
-import { enclosedSandCells, type GridCell, type TipGrid } from "./groundGrid.ts";
+import { tileCentreCell, type GridCell, type TipGrid } from "./groundGrid.ts";
 import { sleep } from "./page.ts";
 import type { Point } from "./screenScan.ts";
 import { centrePixel, hover, MINIMAP_SAND_RGB, SAND_RGB } from "./tipProbe.ts";
@@ -12,8 +12,8 @@ const SETTLE_MS = 250;
 const SETTLE_TRIES = 4;
 
 interface Reading {
-  readonly cells: GridCell[];
-  readonly colours: number[][];
+  readonly centre?: GridCell;
+  readonly colour: number[];
   readonly minimap: number[];
   readonly sandCount: number;
 }
@@ -38,22 +38,20 @@ async function scanTips(page: Cdp, centre: Point): Promise<TipGrid> {
 
 async function read(page: Cdp, centre: Point, cell: Point): Promise<Reading> {
   const grid = await scanTips(page, centre);
-  const cells = enclosedSandCells(grid);
-  const colours: number[][] = [];
-  for (const at of cells) colours.push(await colourAt(page, pointOf(centre, at)));
+  const found = tileCentreCell(grid);
+  const colour = found ? await colourAt(page, pointOf(centre, found)) : [];
   const sandCount = grid.flat().filter((tip) => tip === "Sand").length;
-  return { cells, colours, minimap: await minimapColourAt(page, cell), sandCount };
+  return { centre: found, colour, minimap: await minimapColourAt(page, cell), sandCount };
 }
 
 const settled = (reading: Reading): boolean =>
-  reading.cells.length > 0 &&
-  reading.colours.every((colour) => nearShadeOf(colour, SAND_RGB)) &&
+  reading.centre !== undefined &&
+  nearShadeOf(reading.colour, SAND_RGB) &&
   nearShadeOf(reading.minimap, MINIMAP_SAND_RGB);
 
 function describe(cell: Point, reading: Reading): string {
-  const found = `${String(reading.cells.length)} of ${String(reading.sandCount)} sand-tipped probes had glint on all four sides`;
-  const drawn = JSON.stringify(reading.colours);
-  return `the mined-out tile ${JSON.stringify(cell)} did not settle as sand: ${found}, ground colours there ${drawn}, minimap ${JSON.stringify(reading.minimap)}`;
+  const found = `the centre probe ${JSON.stringify(reading.centre)} of the sand-tipped block with glint on all four sides (${String(reading.sandCount)} sand-tipped probes in all)`;
+  return `the mined-out tile ${JSON.stringify(cell)} did not settle as sand: ${found}, ground colour there ${JSON.stringify(reading.colour)}, minimap ${JSON.stringify(reading.minimap)}`;
 }
 
 export async function minedGroundProblems(page: Cdp, cell: Point): Promise<string[]> {
