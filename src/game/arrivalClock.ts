@@ -3,8 +3,8 @@ import { SIM_STEP_MS } from "../shared/tickRate";
 const STEPS_BEFORE_STALL = 4;
 
 /**
- * The worker wakes every 25 ms and posts one snapshot per due 50 ms step, so
- * real gaps run from 25 to 55 ms. At 0.25x speed the worker steps every
+ * The worker wakes every 25 ms and posts one snapshot per wake that ran a
+ * 50 ms step, so real gaps run from 25 ms up, longer when a wake is late. At 0.25x speed the worker steps every
  * 200 ms; anything longer is a stall (pause, hidden tab, slow start-up) and
  * must not stretch the next interpolation.
  */
