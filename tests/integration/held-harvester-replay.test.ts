@@ -35,7 +35,7 @@ function ordersFor(
   ids: readonly number[],
   tick: number,
   type: "stop" | "holdPosition" | "harvest",
-) {
+): LoggedCommand[] {
   return SEATS.map((seat, index) => {
     const unitIds = [ids[index]];
     const command =
