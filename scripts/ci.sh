@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# The same checks as .github/workflows/ci.yml: quality typechecks once, bundle builds once, and smoke
+# serves that bundle. Smoke runs last and alone, as it loads the machine heavily (see slot.sh).
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 ./scripts/quality.sh
 ./scripts/coverage.sh
-./scripts/build.sh
+./scripts/bundle.sh
+./scripts/smoke.sh
