@@ -209,7 +209,7 @@ def add_rts_camera(scene):
     scene.camera = camera
 
 
-def setup_rts_scene(samples, filepath):
+def render_rts(texdir, outdir, samples):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
@@ -223,14 +223,10 @@ def setup_rts_scene(samples, filepath):
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.view_settings.view_transform = "Standard"
-    scene.render.filepath = filepath
+    scene.render.filepath = os.path.join(outdir, "rts_preview.png")
+    build_ground(texdir)
     add_lights(scene)
     add_rts_camera(scene)
-
-
-def render_rts(texdir, outdir, samples):
-    setup_rts_scene(samples, os.path.join(outdir, "rts_preview.png"))
-    build_ground(texdir)
     bpy.ops.render.render(write_still=True)
 
 

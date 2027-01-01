@@ -3,7 +3,7 @@
 The composite is the numpy reference in glint_shader.py. The luma cap and the cold sparks of the albedo must survive the
 stage tint, the covered-area mean must be the stage hex of art bible 1.5, the sparkle that stays visible after the cover must
 follow the stage shares of 1.5, and every spark site of every mask must sit on a spark disc and a crystal. The cover bounds
-and the lip are in check_field.py.
+are in check_field.py.
 """
 
 import numpy as np

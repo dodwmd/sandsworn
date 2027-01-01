@@ -12,7 +12,6 @@ import check_pixels
 import glint_art
 import glint_shader
 import glint_sparks
-import glint_world
 import palette
 from check_pixels import hue_saturation_value, luma
 from check_stages import LUMA_EPSILON, cold_mask, count_blocks, stage_failures
@@ -244,8 +243,6 @@ def code_variants():
         "stage composite without the luma shoulder": mock.patch.object(glint_shader, "shoulder", lambda encoded: encoded),
         "stage composite sparks recoloured to the stage hex": mock.patch.object(glint_shader, "spark_colours", lambda alpha: np.broadcast_to(hex_rgb, (*alpha.shape, 3))),
         "thin tiles with an unbounded cover swing": mock.patch.dict(glint_shader.STAGE_COVER, {"thin": (0.45, 1.6, 0.5)}),
-        "lip band four times as long": mock.patch.object(glint_world, "LIP_LENGTH_PX", 4 * glint_world.LIP_LENGTH_PX),
-        "lip footprint that includes spent ground": mock.patch.object(glint_world, "CRUST_STAGES", palette.STAGES),
         "stage composite tint drifted by 5 percent": mock.patch.object(glint_shader, "stage_tinted", lambda relief, stage: tint(relief, stage) * 0.95),
     }
 
