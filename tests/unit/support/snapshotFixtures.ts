@@ -20,6 +20,7 @@ export interface Row {
   readonly hp?: number;
   readonly state?: number;
   readonly cargo?: number;
+  readonly carriedBy?: number;
 }
 
 export function snapshotOfRows(tick: number, rows: readonly Row[]): SnapshotMessage {
@@ -37,6 +38,7 @@ export function snapshotOfRows(tick: number, rows: readonly Row[]): SnapshotMess
       order: Uint8Array.from(rows, (r) => r.order ?? 0),
       state: Uint8Array.from(rows, (r) => r.state ?? 0),
       cargo: Int32Array.from(rows, (r) => r.cargo ?? 0),
+      carriedBy: Int32Array.from(rows, (r) => r.carriedBy ?? -1),
     },
     events: [],
     vis: new Uint8Array(0),
