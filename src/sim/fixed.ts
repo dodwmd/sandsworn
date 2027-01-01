@@ -1,5 +1,6 @@
 const FRAC_BITS = 16;
 export const ONE = 1 << FRAC_BITS;
+export const THOUSANDTHS_PER_TILE = 1000;
 
 export const fromInt = (n: number): number => (n * ONE) | 0;
 export const toInt = (f: number): number => f >> FRAC_BITS;

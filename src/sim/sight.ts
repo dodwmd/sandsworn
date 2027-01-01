@@ -1,6 +1,5 @@
 import { defsInIndexOrder } from "./defs";
-
-const THOUSANDTHS_PER_TILE = 1000;
+import { THOUSANDTHS_PER_TILE } from "./fixed";
 
 interface SightDef {
   readonly sight: number;
