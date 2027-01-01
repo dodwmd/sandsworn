@@ -19,12 +19,14 @@ Procedural, tileable, deterministic ground textures from `docs/art-bible/01-worl
 | `salt_pan.py`, `periodic.py`    | Numpy plate cracks (straight Worley borders, no ghost arcs) and wrap-around helpers                          |
 | `glint_art.py`                  | Glint albedo: crust, rosette relief, leeward lip, baked sun and shadow, luma cap                             |
 | `glint_sparks.py`               | Poisson spark sites, at most 1 in 8 cold, drawn in the albedo and the mask alpha                             |
-| `glint_stages.py`               | Four depletion stage masks and the stage composite                                                           |
+| `glint_stages.py`               | Four depletion stage masks: per-texel detail only                                                            |
+| `glint_shader.py`               | Numpy reference of the shader: world noise, crust cover, wear, tint, sparks (the loader implements this)     |
 | `glint_normal.py`               | 128 px rosette normal                                                                                        |
 | `glint_bake.py`                 | Writes `glint`, `glint-normal`, `glint-mask-<stage>`                                                         |
 | `glint_world.py`                | Composes fields on sand: per-tile layouts, blended stages and edge, leeward lip                              |
 | `glint_render.py`               | Glint sheet, tiling proof, stages on sand, RTS preview                                                       |
 | `check_glint.py`                | Glint checks and selftest                                                                                    |
+| `check_stages.py`               | Stage composites over 8 by 8 tiles (luma cap, cold sparks, stage hex means) and spark sites on crystals      |
 
 Rebuild (about 45 s for the terrain set and 70 s for glint on 6 threads):
 
@@ -46,17 +48,31 @@ Pit normal: maximum tilt 14.5 degrees, rms 3.7 degrees at mip 0 and 2.6 at mip 2
 
 ## Glint
 
-Files: `glint.png` (1024 px, 2 by 2 tiles), `glint-normal.png` (128 px, one repeat per tile, OpenGL green up) and `glint-mask-{full,medium,thin,spent}.png` (256 px RGBA, 2 by 2 tiles; the four 128 px quadrants are four tile layouts, picked by tile coordinate parity so neighbours differ). Art bible 5.4 does not fix the channel use; it is:
+Files: `glint.png` (1024 px, 2 by 2 tiles), `glint-normal.png` (128 px, one repeat per tile, OpenGL green up) and `glint-mask-{full,medium,thin,spent}.png` (256 px RGBA, 2 by 2 tiles, sampled with a plain repeat; the four 128 px quadrants are four different tile layouts, so adjacent tiles never share one). Art bible 5.4 does not fix the channel use; it is:
 
 | Channel | Meaning                                                                                                   |
 | ------- | --------------------------------------------------------------------------------------------------------- |
-| R       | crystal height as a fraction of the full 0.12 tile (full, half and rubble, scattered shards, none)        |
-| G       | crust footprint: 1 where salt-pan crust covers the sand                                                   |
-| B       | wear: harvester scuffs, and the faint stain and tracks of a spent tile                                    |
+| R       | crystal height as a fraction of the full 0.12 tile, before the shader multiplies it by the crust cover    |
+| G       | crust threshold: the texel's rank in the crust grain, 0 where crust holds longest; 0 in full and spent    |
+| B       | scuff grain, multiplied by the world wear paths and stain; 0 in full                                      |
 | A       | spark sites as 2 by 2 blocks: 255 warm, 128 cold, 0 none; 100, 60, 25 and 0 percent of the sites by stage |
 
-Stage colour is the vertex colour (`palette.STAGE_TINTS`): the albedo luma carries the relief and the stage hex carries the hue, so amber (full) goes to dark amber (medium) to tan on sand (thin) to stained sand (spent). `check_glint.py` requires the composite mean saturation to fall by at least 0.03 per stage.
+No tile repeat, by world-space breakup (art bible 1.4 and 5.1). A mask repeats every 2 tiles, so nothing stage-specific that is large lives in it. The thin footprint, the medium holes and the wear paths come from a world-space low-frequency field, and the mask keeps only per-texel detail. The tile-hash variants of 1.4 are the four quadrants, picked by tile parity, which is the plain UV repeat, so no hash and no seamless-join rule is needed. The loader (#416) must do per fragment, with `p` the world position in tiles and `stage` the tile vertex colour (this is `glint_shader.py`, which the renders and `check_stages.py` use):
 
-Palette: tile base `#DF8020`, crust `#B87A32`, body `#E3A24A`, shadow `#5A3A1C` are present in the albedo and checked by pixel share. Spark cream `#F4DFA8` and cold tint `#BFE6E8` are drawn only as spark discs and scaled to the luma cap (10 percent under the brightest sand highlight, pan `#F0DEB8`), keeping hue; cold sparks are 1 in 10 of the sparks. The leeward lip is the dark band east of every crack in the albedo, and `glint_world.py` adds the same lip east of a field edge. The stage-composite mean of the full stage is the tile base hex.
+1. `level = base + gain * (world_noise(p, 1501) - 0.5)`, with `(base, gain)` per stage from `STAGE_LEVELS` (full 1.0 and 0, medium 0.85 and 1.3, thin 0.36 and 1.6, spent -1.0 and 0).
+2. `cover = smoothstep(G - 0.06, G + 0.06, level)`. Ground colour is `mix(sand, tinted, cover)`; crystal height is `R * cover`.
+3. `wear = B * stage_wear(world_noise(p, 1502), world_noise(p, 1503))`: contour lines of the path field at 0.5 (and 0.4 for thin and spent) and, for spent, the stain blotches of the third field. Wear darkens covered crust by 0.22, and on spent blends the spent hex at 0.55.
+4. Sparkle is `(A > 0) * cover`, coloured the capped cream (A = 255) or capped cold tint (A = 128), never the stage hex.
+5. `world_noise` is 3 octaves of value noise (frequencies 0.5, 1 and 2 per tile, weights 0.55, 0.3, 0.15) on a uint32 lattice hash, smoothstep interpolation, contrast 2.2 around 0.5, clamped; the hash and the constants are in `glint_shader.py`.
 
-Memory (MiB, mips included): terrain and glint set 20.17 RGBA8, 5.04 BC7; with the chasm textures 5.5 reserves, 23.17 RGBA8 and 5.79 BC7 against the 12 MiB budget, so the loader must GPU-compress. Disk 4.06 MiB.
+The tile stage blends over a quarter tile in the vertex colour and a noise-warped edge, as in `glint_world.py`.
+
+Stage colour is the vertex colour (`palette.STAGE_TINTS`): the albedo luma over its mean carries the relief and the stage hex carries the hue, rolled through the albedo luma shoulder so the cap holds after tinting. `check_stages.py` builds the composites over 8 by 8 tiles and requires the luma cap on fully covered pixels, cold sparks in the full, medium and thin composites, the covered-area mean within 12 levels of each stage hex, a mean saturation that falls by 0.03 per stage, and each spark site on a spark disc and a crystal.
+
+Palette: tile base `#DF8020`, crust `#B87A32`, body `#E3A24A`, shadow `#5A3A1C` are present in the albedo and checked by pixel share. Spark cream `#F4DFA8` and cold tint `#BFE6E8` are drawn only as spark discs and scaled to the luma cap (10 percent under the brightest sand highlight, pan `#F0DEB8`), keeping hue; cold sparks are 1 in 10 of the sparks. The leeward lip is the dark band east of every crack in the albedo, and `glint_world.py` adds the same lip east of the visible crust (the blurred stage cover of the non-spent stages), so it never appears next to bare sand without crust, and spent tiles have none. The crust grain also varies the seam width and depth, and crystals carry facet noise so no cell reads as a smooth dome. The 128 px normal has its own rosettes and does not line up with the albedo's. The stage-composite mean of the full stage is the tile base hex.
+
+Memory (MiB, mips included): terrain and glint set 20.17 RGBA8, 5.04 BC7; with the chasm textures 5.5 reserves, 23.17 RGBA8 and 5.79 BC7 against the 12 MiB budget, so the loader must GPU-compress. Disk 4.29 MiB.
+
+## Determinism
+
+Byte identity holds per environment. The reference environment is Blender 5.2.3 with numpy 2.5.4. The random numbers are PCG64 (`default_rng`), which is stable, but `np.fft` and SIMD `tanh` and `exp` can differ by one ULP across numpy versions or CPUs, and `shell.nix` uses an unpinned `<nixpkgs>`, so a rounding flip can break the comparison with the committed PNGs on another machine. Pinning nixpkgs is a separate issue.

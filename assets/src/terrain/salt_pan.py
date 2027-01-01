@@ -1,4 +1,4 @@
-"""Periodic 2D Worley cells for the salt-pan plates: straight borders, exact edge distance, no ghost arcs.
+"""Periodic 2D Worley cells for the salt-pan plates: straight borders, a border distance that is zero only on a border, no ghost arcs.
 
 A jittered grid of points on a torus. Every pixel looks at the 3 by 3 nearest grid cells, wrapped, and keeps the two
 closest points, so the border between plates is a straight bisector and F2 - F1 is zero only on a real border.
@@ -26,7 +26,7 @@ def candidate(points, cell_of, row_offset, column_offset, cells):
 
 
 def plates(size, cells, seed, jitter):
-    """Return (edge distance in texels to the nearest plate border, random value of the nearest plate)."""
+    """Return (0.5 * (F2 - F1) in texels, a lower bound of the distance to the nearest plate border that is zero on it, random value of the nearest plate)."""
     points, randoms = grid_points(cells, seed, jitter)
     coord = (np.arange(size, dtype=np.float32) + 0.5) / size
     cell_of = np.minimum((coord * cells).astype(int), cells - 1)

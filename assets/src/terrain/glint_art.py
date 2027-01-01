@@ -22,14 +22,17 @@ ROSETTE_TILES = 0.12
 RELIEF = 0.6
 AMBIENT = 0.32
 CRACK_EDGE_PX = (2.6, 6.0)
+SEAM_WIDTH_SCALE = (0.65, 1.25)
+SEAM_DARKNESS = (0.7, 0.95)
 CURL_REACH_PX = 28
+FACET_BASE = 0.85
 LIP_LENGTH_PX = 9
 LIP_DARKENING = 0.72
 LIP_HEIGHT_TILES = 0.003
 SHADOW_STEPS = 30
 SHADOW_STRIDE_PX = 2
 SUN_TOWARD = np.array([math.cos(SUN_ELEVATION) * math.cos(SUN_AZIMUTH), -math.cos(SUN_ELEVATION) * math.sin(SUN_AZIMUTH), math.sin(SUN_ELEVATION)])
-RAMP_STOPS = (0.0, 0.3, 0.62, 1.0)
+RAMP_STOPS = (0.0, 0.3, 0.6, 0.86)
 RAMP_HEX = (palette.GLINT_SHADOW, palette.GLINT_CRUST, palette.GLINT_BASE, palette.GLINT_BODY)
 LUMA_WEIGHTS = np.array([0.2126, 0.7152, 0.0722])
 SAND_HIGHLIGHT_LUMA = max(palette.hex_luma(codes[2]) for name, codes in palette.PALETTES.items() if name.startswith("sand"))
@@ -42,7 +45,9 @@ class Pan:
 
     def __init__(self, hairline, macro):
         self.edge_px, self.plate = plates(SIZE, PLATE_CELLS, PLATE_SEED, PLATE_JITTER)
-        self.crack = 1.0 - smoothstep(*CRACK_EDGE_PX, self.edge_px)
+        self.seam_width = SEAM_WIDTH_SCALE[0] + (SEAM_WIDTH_SCALE[1] - SEAM_WIDTH_SCALE[0]) * smoothstep(0.35, 0.65, macro[..., 2])
+        self.seam_darkness = SEAM_DARKNESS[0] + (SEAM_DARKNESS[1] - SEAM_DARKNESS[0]) * smoothstep(0.3, 0.7, macro[..., 0] * 0.5 + self.plate * 0.5)
+        self.crack = 1.0 - smoothstep(CRACK_EDGE_PX[0] * self.seam_width, CRACK_EDGE_PX[1] * self.seam_width, self.edge_px)
         near = dilate(self.crack, CURL_REACH_PX)
         self.curl = smoothstep(CRACK_EDGE_PX[1], 9.0, self.edge_px) * (1.0 - smoothstep(13.0, 30.0, self.edge_px)) * near
         coarse = 1.0 - smoothstep(0.0, 0.03, hairline[..., 0])
@@ -57,7 +62,8 @@ def crust_tone(pan, macro):
 
 
 def rosette_height(pan, rosette):
-    return rosette[..., 0] * smoothstep(CRACK_EDGE_PX[1], 12.0, pan.edge_px)
+    faceted = rosette[..., 0] * (FACET_BASE + rosette[..., 2] - 0.5)
+    return faceted * smoothstep(CRACK_EDGE_PX[1], 12.0, pan.edge_px)
 
 
 def tone_field(pan, macro, rosette):
@@ -65,7 +71,7 @@ def tone_field(pan, macro, rosette):
     crystal = smoothstep(0.03, 0.2, height)
     crystal_tone = 0.58 + 0.42 * np.clip(height, 0.0, 1.0) + (rosette[..., 1] - 0.5) * 0.1
     tone = crust_tone(pan, macro) * (1.0 - crystal) + crystal_tone * crystal
-    return tone * (1.0 - 0.95 * pan.crack)
+    return tone * (1.0 - pan.seam_darkness * pan.crack)
 
 
 def height_field(pan, macro, rosette):

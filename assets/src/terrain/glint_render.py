@@ -19,7 +19,8 @@ sys.path.insert(0, HERE)
 import palette
 import pngio
 import render
-from glint_world import TILE_PX, GlintSet, field_ground
+from glint_shader import TILE_PX
+from glint_world import GlintSet, field_ground
 from periodic import box_down
 
 WORLD_TILES = (72, 60)

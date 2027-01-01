@@ -16,7 +16,6 @@ MIN_GAP_PX = 16
 TALL_ENOUGH = 0.35
 RADIUS_PX = 2.4
 COLD_EVERY = 10
-SUPPORT_MIN = 0.5
 COLD_LIMIT_DENOMINATOR = 8
 COLD_ALPHA = 128
 WARM_ALPHA = 255
@@ -59,11 +58,9 @@ def find_sites(tall):
     return sites
 
 
-def stage_sites(sites, support, stage):
-    """Sites kept for a stage: a share of the full count, taken in order from the sites still on crust."""
-    quota = round(STAGE_SHARE[stage] * len(sites))
-    standing = [site for site in sites if support[site[0], site[1]] > SUPPORT_MIN]
-    return limit_cold(standing[:quota])
+def stage_sites(sites, stage):
+    """Sites kept for a stage: a share of the full count, taken in acceptance order so each stage holds the sites of the next richer one."""
+    return limit_cold(sites[: round(STAGE_SHARE[stage] * len(sites))])
 
 
 def limit_cold(sites):

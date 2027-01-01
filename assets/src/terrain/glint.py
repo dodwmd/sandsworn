@@ -60,7 +60,7 @@ def rosette(g, freq, seed):
     red, green, blue = channels(g, cell.outputs["Color"])
     present = g.smoothstep(1.0 - ROSETTE_SHARE - 0.03, 1.0 - ROSETTE_SHARE, g.hash_of(g.mul(red, 131.0)))
     radial = g.sub(1.0, g.smoothstep(0.08, ROSETTE_RADIUS, cell.outputs["Distance"]))
-    shape = g.add(0.05, g.mul(blades(g, cell, (red, green, blue)), 0.95))
+    shape = blades(g, cell, (red, green, blue))
     tall = g.lerp(0.65, 1.0, blue)
     return g.mul(g.mul(present, radial), g.mul(shape, tall)), g.mul(green, present)
 

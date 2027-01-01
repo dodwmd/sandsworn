@@ -1,22 +1,24 @@
-"""Checks for the glint family: ramp hexes, luma cap, seams, cold-spark rule, leeward lip, mask packing, stage readability, rosette normal.
+"""Checks for the glint family: ramp hexes, luma cap, seams, cold-spark rule, leeward lip, mask packing, rosette normal; check_stages.py has the stage composites and spark sites.
 
 Unlike the terrain checks, amber is expected here: the glint albedo must hit the glint ramp hexes of art bible 1.2.
 """
+
+from unittest import mock
 
 import numpy as np
 
 import check_normal
 import check_pixels
 import glint_art
+import glint_shader
 import glint_sparks
-import glint_stages
 import palette
 from check_pixels import hue_saturation_value, luma
-from periodic import box_down
+from check_stages import LUMA_EPSILON, cold_mask, count_blocks, stage_failures
 
 HEX_TOLERANCE = 9
-MIN_HEX_SHARE = {"crust": 0.02, "base": 0.002, "body": 0.0005, "shadow": 0.0005}
-COLD_HUE = (165.0, 205.0)
+SIDEWAYS_SITES_PX = 37
+MIN_HEX_SHARE = {"crust": 0.02, "base": 0.002, "body": 0.0018, "shadow": 0.0005}
 AMBER_HUE = (12.0, 48.0)
 MAX_OFF_RAMP_SHARE = 0.004
 MEAN_HUE = (24.0, 38.0)
@@ -25,12 +27,9 @@ CRACK_LUMA = 0.22
 LIP_PROBE_PX = 6
 MIN_LIP_CONTRAST = 0.03
 MIN_LUMA_SPREAD = 0.2
-MIN_STAGE_GAP = 14.0
-MIN_SATURATION_STEP = 0.03
 COLD_LIMIT = 1 / 8
 SPARK_AREA_PX = np.pi * glint_sparks.RADIUS_PX**2
 COLD_AREA_RANGE = (0.3, 1.8)
-LUMA_EPSILON = 1.5 / 255.0
 HEX_ROLES = {
     "crust": palette.GLINT_CRUST,
     "base": palette.GLINT_BASE,
@@ -69,10 +68,6 @@ def check_peak_luma(pixels):
     return [] if peak <= glint_art.PEAK_LUMA + LUMA_EPSILON else [f"glint: peak luma {peak:.3f} over the cap {glint_art.PEAK_LUMA:.3f}"]
 
 
-def cold_mask(hue, saturation, value):
-    return (hue >= COLD_HUE[0]) & (hue <= COLD_HUE[1]) & (saturation > 0.05) & (value > 0.4)
-
-
 def check_hue(pixels):
     hue, saturation, value = hue_saturation_value(pixels)
     amber = (hue >= AMBER_HUE[0]) & (hue <= AMBER_HUE[1])
@@ -103,12 +98,6 @@ def check_lip(pixels):
     return [] if contrast >= MIN_LIP_CONTRAST else ["glint: the leeward (east) side of the cracks is not darker"]
 
 
-def count_blocks(alpha, value):
-    present = alpha == value
-    corners = present & ~np.roll(present, 1, axis=0) & ~np.roll(present, 1, axis=1)
-    return int(corners.sum())
-
-
 def check_cold_rule(pixels, full_mask):
     cold_sites = count_blocks(full_mask[..., 3], glint_sparks.COLD_ALPHA)
     warm_sites = count_blocks(full_mask[..., 3], glint_sparks.WARM_ALPHA)
@@ -130,26 +119,6 @@ def albedo_failures(pixels, full_mask):
     return failures + check_ramp_hexes(pixels) + check_peak_luma(pixels) + check_hue(pixels) + check_relief(pixels) + check_lip(pixels) + check_cold_rule(pixels, full_mask)
 
 
-def mask_stats(masks):
-    return {stage: mask[..., :3].reshape(-1, 3).mean(axis=0) / 255.0 for stage, mask in masks.items()}
-
-
-def check_stage_order(masks):
-    stats = mask_stats(masks)
-    crystal = [stats[stage][0] for stage in palette.STAGES]
-    crust = [stats[stage][1] for stage in palette.STAGES]
-    sparks = [count_blocks(masks[stage][..., 3], glint_sparks.WARM_ALPHA) + count_blocks(masks[stage][..., 3], glint_sparks.COLD_ALPHA) for stage in palette.STAGES]
-    print(f"GLINT stages: crystal {np.round(crystal, 3).tolist()}, crust {np.round(crust, 3).tolist()}, sparks {sparks}")
-    failures = []
-    if not (crystal[0] > crystal[1] > crystal[2] > crystal[3] == 0.0):
-        failures.append("glint masks: crystal share does not fall full > medium > thin > spent = 0")
-    if not (crust[0] > 0.97 and crust[0] > crust[1] > crust[2] > crust[3] == 0.0):
-        failures.append("glint masks: crust share does not fall full > medium > thin > spent = 0")
-    if not (sparks[0] > sparks[1] > sparks[2] > sparks[3] == 0 and sparks[2] <= 0.4 * sparks[0]):
-        failures.append("glint masks: spark sites do not thin out to a quarter and none when spent")
-    return failures
-
-
 def check_mask(name, mask):
     failures = []
     rgb = np.repeat(mask[..., 3:4], 3, axis=2)
@@ -157,29 +126,6 @@ def check_mask(name, mask):
     if not set(np.unique(mask[..., 3]).tolist()) <= {0, glint_sparks.COLD_ALPHA, glint_sparks.WARM_ALPHA}:
         failures.append(f"{name}: alpha holds values other than none, warm or cold sparks")
     return failures + check_pixels.check_wrap_step(f"{name} alpha", rgb)
-
-
-def stage_summary(sand, albedo, masks):
-    glint = box_down(albedo.astype(np.float32), 4)
-    summary = {}
-    for stage in palette.STAGES:
-        mean = glint_stages.stage_ground(sand, glint, masks[stage], stage).reshape(-1, 3).mean(axis=0)
-        saturation = float(hue_saturation_value(mean[None, :].astype(np.float32))[1][0])
-        summary[stage] = (mean, saturation)
-    return summary
-
-
-def check_stage_colours(sand, albedo, masks):
-    summary = stage_summary(sand, albedo, masks)
-    stages = list(summary)
-    saturations = [summary[stage][1] for stage in stages]
-    print(f"GLINT stage colour: mean saturation {np.round(saturations, 3).tolist()}, " + ", ".join(f"{s} {summary[s][0].round(0).tolist()}" for s in stages))
-    failures = []
-    for near, far in zip(stages, stages[1:], strict=False):
-        gap = float(np.linalg.norm(summary[near][0] - summary[far][0]))
-        if gap < MIN_STAGE_GAP or summary[near][1] - summary[far][1] < MIN_SATURATION_STEP:
-            failures.append(f"glint: stages {near} and {far} are not readable by colour alone (gap {gap:.1f})")
-    return failures
 
 
 def size_failures(images):
@@ -199,8 +145,7 @@ def glint_failures(images):
     failures += check_normal.check_pit_normal(images["glint-normal"], "glint-normal")
     for stage, mask in masks.items():
         failures += check_mask(f"glint-mask-{stage}", mask)
-    sand = images["sand-open"][:256, :256].astype(np.float32)
-    return failures + check_stage_order(masks) + check_stage_colours(sand, images["glint"], masks)
+    return failures + stage_failures(images)
 
 
 def clipped(values):
@@ -247,11 +192,14 @@ def mask_variants(images):
     crystal_spent[..., 0] = 90
     swapped = full.copy()
     swapped[..., [0, 3]] = full[..., [3, 0]]
+    sparks_sideways = full.copy()
+    sparks_sideways[..., 3] = np.roll(full[..., 3], SIDEWAYS_SITES_PX, axis=1)
     return {
         "full and medium masks swapped": {"glint-mask-full": medium, "glint-mask-medium": full},
         "spent mask holds crystal": {"glint-mask-spent": crystal_spent},
         "thin mask copy of full (stages not readable)": {"glint-mask-thin": full},
         "mask channels swapped (red and alpha)": {"glint-mask-full": swapped},
+        "full mask sparks rolled sideways off the crystals": {"glint-mask-full": sparks_sideways},
         "mask not periodic (resampled by 0.9)": {"glint-mask-medium": resampled(medium, 0.9)},
     }
 
@@ -270,11 +218,27 @@ def normal_variants(images):
     }
 
 
+def code_variants():
+    tint = glint_shader.stage_tinted
+    hex_rgb = np.array(palette.hex_to_srgb(palette.STAGE_TINTS["full"])) * 255.0
+    return {
+        "stage composite without the luma shoulder": mock.patch.object(glint_shader, "shoulder", lambda encoded: encoded),
+        "stage composite sparks recoloured to the stage hex": mock.patch.object(glint_shader, "spark_colours", lambda alpha: np.broadcast_to(hex_rgb, (*alpha.shape, 3))),
+        "stage composite tint drifted by 20 percent": mock.patch.object(glint_shader, "stage_tinted", lambda relief, stage: tint(relief, stage) * 0.8),
+    }
+
+
 def selftest(images, quiet):
     missed = []
     variants = {**albedo_variants(images), **mask_variants(images), **normal_variants(images)}
     for label, replaced in variants.items():
         failures = quiet(glint_failures, {**images, **replaced})
+        print(f"SELFTEST {label}: {'caught' if failures else 'MISSED'} {failures[:2]}")
+        if not failures:
+            missed.append(label)
+    for label, patch in code_variants().items():
+        with patch:
+            failures = quiet(glint_failures, images)
         print(f"SELFTEST {label}: {'caught' if failures else 'MISSED'} {failures[:2]}")
         if not failures:
             missed.append(label)

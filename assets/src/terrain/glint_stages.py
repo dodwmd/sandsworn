@@ -1,83 +1,60 @@
-"""Depletion stage masks (art bible 1.5, 5.4) and the stage composite used by the renders and the checks.
+"""Depletion stage masks (art bible 1.5, 5.4): per-texel detail only; the large breakup is world-space (glint_shader.py).
 
-One 256 px RGBA mask per stage covers 2 by 2 tiles, so each 128 px quadrant is a different tile layout; the four
-quadrants differ and the shader picks one by tile coordinate parity, so adjacent tiles never repeat a layout.
-Channels, identical in all four masks:
-  R crystal height as a fraction of the full 0.12 tile
-  G crust footprint (1 where the salt-pan crust covers the sand)
-  B wear: scuffed paths where harvesters turned, and the faint stain of a spent tile
+One 256 px RGBA mask per stage covers 2 by 2 tiles at 128 px per tile, sampled with a plain repeat, so the four 128 px
+quadrants are four different tile layouts and adjacent tiles never share one. Channels:
+  R crystal height as a fraction of the full 0.12 tile (before the shader multiplies by the crust cover)
+  G crust threshold: the rank of the texel in the crust grain, 0 where the crust holds longest, 0 everywhere when full
+  B scuff grain that the shader multiplies by the world wear paths and stain
   A spark sites: 255 warm, 128 cold, 0 none (glint_sparks)
 """
 
 import numpy as np
 
-import palette
 from periodic import box_down, smoothstep
 
 MASK_FACTOR = 4
-PATH_WIDTH = 0.018
 CLUSTER_KEPT = (0.3, 0.38)
-WEAR_DARKENING = 0.22
-STAIN_SHARE = 0.55
+SHARD_AMPLITUDE = 0.2
+GRAIN_SHARE = 0.75
 
 
-def paths(wear_noise, levels, width):
-    along = np.zeros_like(wear_noise)
-    for level in levels:
-        along = np.maximum(along, 1.0 - smoothstep(0.0, width, np.abs(wear_noise - level)))
-    return along
+def uniform_rank(values):
+    """Each value replaced by its rank in 0..1, so every threshold keeps the same share of texels."""
+    order = np.argsort(values.ravel(), kind="stable")
+    ranks = np.empty(values.size, dtype=np.float32)
+    ranks[order] = np.arange(values.size, dtype=np.float32) / (values.size - 1)
+    return ranks.reshape(values.shape)
 
 
-def medium_stage(height, cluster, macro):
-    kept = smoothstep(*CLUSTER_KEPT, cluster)
-    holes = smoothstep(0.53, 0.57, 0.6 * macro[..., 1] + 0.4 * macro[..., 0])
-    crystal = height * (0.12 + 0.38 * kept)
-    return crystal, 1.0 - 0.9 * holes, 0.8 * paths(macro[..., 2], (0.5,), PATH_WIDTH)
+def crust_threshold(rosette, macro, cluster_weight):
+    grain = GRAIN_SHARE * macro[..., 1] + (1.0 - GRAIN_SHARE) * (1.0 - cluster_weight) * rosette[..., 2] + cluster_weight * rosette[..., 1]
+    return uniform_rank(grain)
 
 
-def thin_stage(rosette, macro):
-    footprint = smoothstep(0.5, 0.54, 0.65 * macro[..., 0] + 0.35 * macro[..., 1])
-    shards = smoothstep(0.62, 0.68, rosette[..., 2]) * 0.2 * footprint
-    return shards, footprint, 0.9 * paths(macro[..., 2], (0.5, 0.4), 1.4 * PATH_WIDTH)
+def medium_crystal(height, cluster):
+    return height * (0.12 + 0.38 * smoothstep(*CLUSTER_KEPT, cluster))
 
 
-def spent_stage(macro):
-    stain = 0.35 * smoothstep(0.4, 0.62, macro[..., 0])
-    tracks = 0.6 * paths(macro[..., 2], (0.5, 0.4), PATH_WIDTH)
-    zero = np.zeros_like(stain)
-    return zero, zero, np.maximum(stain, tracks)
+def thin_shards(rosette):
+    return SHARD_AMPLITUDE * smoothstep(0.62, 0.68, rosette[..., 2])
+
+
+def scuff_grain(macro):
+    return 0.45 + 0.55 * smoothstep(0.38, 0.62, macro[..., 1])
 
 
 def stage_fields(height, rosette, macro):
     """Return {stage: (R, G, B)} at full resolution."""
+    zero = np.zeros_like(height)
+    scuff = scuff_grain(macro)
     return {
-        "full": (height, np.ones_like(height), np.zeros_like(height)),
-        "medium": medium_stage(height, rosette[..., 1], macro),
-        "thin": thin_stage(rosette, macro),
-        "spent": spent_stage(macro),
+        "full": (height, zero, zero),
+        "medium": (medium_crystal(height, rosette[..., 1]), crust_threshold(rosette, macro, 0.0), scuff),
+        "thin": (thin_shards(rosette), crust_threshold(rosette, macro, 0.3), scuff),
+        "spent": (zero, zero, scuff),
     }
 
 
 def mask_pixels(red_green_blue, alpha):
     packed = np.stack([box_down(channel, MASK_FACTOR) for channel in red_green_blue], axis=-1)
     return np.concatenate([np.floor(np.clip(packed, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8), alpha[..., None]], axis=-1)
-
-
-def stage_tinted(glint, stage):
-    """The albedo relief carried in the stage vertex colour: luma of the albedo over its mean, times the stage hex."""
-    luma = glint @ np.array([0.2126, 0.7152, 0.0722])
-    stage_rgb = np.array(palette.hex_to_srgb(palette.STAGE_TINTS[stage])) * 255.0
-    return np.clip(stage_rgb * (luma / luma.mean())[..., None], 0.0, 255.0)
-
-
-def stage_ground(sand, glint, mask, stage):
-    """Composite one 2 by 2 tile area at 128 px per tile: sand, glint albedo tinted for the stage, wear, spent stain. RGB float 0..255."""
-    weights = mask.astype(np.float32) / 255.0
-    cover = np.maximum(weights[..., 0], weights[..., 1])[..., None]
-    wear = weights[..., 2][..., None]
-    tinted = stage_tinted(glint, stage)
-    ground = sand * (1.0 - cover) + tinted * cover
-    if stage == "spent":
-        stain = np.array(palette.hex_to_srgb(palette.STAGE_TINTS["spent"])) * 255.0
-        return ground * (1.0 - STAIN_SHARE * wear) + stain * STAIN_SHARE * wear
-    return ground * (1.0 - WEAR_DARKENING * wear * cover)
