@@ -8,7 +8,7 @@ Per GLB: one material, COLOR_0 only, three 512 px maps, triangle cap, the 3.0 x 
 carriage on the rail, vents on their panel), anchors under their host part and on its geometry, pivots on their joints (a rigid
 part keeps its pivot distance to every vertex, a reshaped part keeps the pivot on it), the door and carriage node transforms equal
 to the damage table, vertex wear (G) in each state's band with the TEAM zone at least 0.10 lower, at most 3 TEAM islands in every state (the gate jamb pair counts as one).
-No ray from the RTS camera sees the inside of the model (slab_works_seal), and the door (0.3 tile) and the gantry carriage
+No ray of the swept parallel views (5 to 45 degrees) or the RTS perspective camera sees the inside of the model (slab_works_seal), and the door (0.3 tile) and the gantry carriage
 (0.4 tile) have room for their full travel in every state (slab_works_travel). Across the GLBs: the damage table only grows, parts only disappear, wall tops only fall.
 Prints CHECK_PASS and exits 0, or one FAIL line per problem and exits 1. glTF axes: x width, y up, -z forward; sources use
 x width, y forward, z up, so points are converted first.

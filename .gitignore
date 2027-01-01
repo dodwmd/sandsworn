@@ -73,6 +73,9 @@ assets/renders/**/*
 !assets/renders/terrain/tiling_slab.png
 !assets/renders/terrain/tiling_pit.png
 !assets/renders/terrain/rts_preview.png
+!assets/renders/terrain/glint_sheet.png
+!assets/renders/terrain/tiling_glint.png
+!assets/renders/terrain/glint_stages.png
 !assets/renders/terrain/chasm_sheet.png
 !assets/renders/terrain/chasm_crack_rts.png
 !assets/renders/terrain/chasm_crack_azimuths.png
