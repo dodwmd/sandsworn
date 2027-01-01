@@ -93,6 +93,20 @@ export function fakeScheduler(): FakeScheduler {
 export type Column = Float32Array | Int32Array | Uint8Array | Uint16Array | Uint32Array;
 
 export function columnsOf(snapshot: SnapshotMessage): Column[] {
-  const { id, x, y, hp, owner, def, kind, order, state, cargo } = snapshot.entities;
-  return [id, x, y, hp, owner, def, kind, order, state, cargo, snapshot.vis];
+  const { id, x, y, hp, owner, def, kind, order, state, cargo, carriedBy } = snapshot.entities;
+  return [
+    id,
+    x,
+    y,
+    hp,
+    owner,
+    def,
+    kind,
+    order,
+    state,
+    cargo,
+    carriedBy,
+    snapshot.vis,
+    snapshot.glint,
+  ];
 }
