@@ -63,5 +63,13 @@ assets/renders/**/*
 !assets/renders/terrain/tiling_slab.png
 !assets/renders/terrain/tiling_pit.png
 !assets/renders/terrain/rts_preview.png
+!assets/renders/terrain/chasm_sheet.png
+!assets/renders/terrain/chasm_crack_rts.png
+!assets/renders/terrain/chasm_crack_azimuths.png
+!assets/renders/terrain/chasm_valley_rts.png
+!assets/renders/terrain/chasm_valley_azimuths.png
+!assets/renders/terrain/chasm_junction_azimuths.png
+!assets/renders/terrain/chasm_mirror_azimuths.png
+!assets/renders/terrain/chasm_tiling.png
 dist.source-hash
 dist.source-hash.tmp
