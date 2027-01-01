@@ -75,7 +75,7 @@ function issueRandomOrders(sim: Sim, ids: readonly number[], rng: Rng): void {
   }
 }
 
-export function parkedTileShares(sim: Sim, ids: readonly number[]): number {
+function parkedTileShares(sim: Sim, ids: readonly number[]): number {
   const { store } = sim.world;
   const seen = new Set<number>();
   let shares = 0;
