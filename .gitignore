@@ -37,6 +37,16 @@ assets/renders/**/*
 !assets/renders/meridian/meridian-bulwark-tank/wear_sheet.png
 !assets/renders/meridian/meridian-bulwark-tank/pose_sheet.png
 !assets/renders/meridian/meridian-bulwark-tank/rts.png
+!assets/renders/meridian/slab-works/hero_3q.png
+!assets/renders/meridian/slab-works/contact_sheet.png
+!assets/renders/meridian/slab-works/wear_sheet.png
+!assets/renders/meridian/slab-works/pose_sheet.png
+!assets/renders/meridian/slab-works/rts.png
+!assets/renders/world/sandwyrm/hero_3q.png
+!assets/renders/world/sandwyrm/contact_sheet.png
+!assets/renders/world/sandwyrm/wear_sheet.png
+!assets/renders/world/sandwyrm/pose_sheet.png
+!assets/renders/world/sandwyrm/rts.png
 !assets/renders/meridian/infantry/hero_3q.png
 !assets/renders/meridian/infantry/contact_sheet.png
 !assets/renders/meridian/infantry/wear_sheet.png
