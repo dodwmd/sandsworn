@@ -1,7 +1,12 @@
+import { createRequire } from "node:module";
 import { beforeAll, describe, expect, it } from "vitest";
 import { lintPurity, warmUpPurityLint } from "./support/purityLint";
 
 beforeAll(warmUpPurityLint);
+
+const { NONDETERMINISTIC_GLOBALS } = createRequire(import.meta.url)("../../guardrails.cjs") as {
+  NONDETERMINISTIC_GLOBALS: string[];
+};
 
 const PURE_LAYERS = ["src/shared", "src/sim", "src/ai", "src/data"];
 
@@ -62,8 +67,12 @@ export const violations = [
   requestAnimationFrame(() => 0),
   globalThis.Math.random(),
   globalThis.Date.now(),
+  self.fetch("/x"),
+  self.setTimeout(() => 0, 1),
+  self.crypto.randomUUID(),
   new Date(),
   Date(),
+  Date(0),
 ];
 `;
 
@@ -77,6 +86,10 @@ const NONDETERMINISM_EXPECTED = [
   ["no-restricted-globals", "'requestAnimationFrame'"],
   ["no-restricted-globals", "'globalThis'"],
   ["no-restricted-globals", "'globalThis'"],
+  ["no-restricted-globals", "'self'"],
+  ["no-restricted-globals", "'self'"],
+  ["no-restricted-globals", "'self'"],
+  ["no-restricted-syntax", "No wall-clock time in the sim."],
   ["no-restricted-syntax", "No wall-clock time in the sim."],
   ["no-restricted-syntax", "No wall-clock time in the sim."],
 ] as const;
@@ -86,10 +99,16 @@ const WORKER_VIOLATIONS = `
 import "@babylonjs/core";
 import "../render/x";
 import "../ui/x";
+import "../render";
+import "../ui";
 export const violations = [Math.random(), Date.now(), document, window, localStorage];
 `;
 const WORKER_ALLOWED = ["'../game/x'", "'../worker/x'", "performance.now"];
-const WORKER_EXPECTED = EXPECTED.filter(([, fragment]) => !WORKER_ALLOWED.includes(fragment));
+const WORKER_EXPECTED = [
+  ...EXPECTED.filter(([, fragment]) => !WORKER_ALLOWED.includes(fragment)),
+  ["no-restricted-imports", "'../render'"],
+  ["no-restricted-imports", "'../ui'"],
+] as const;
 
 async function reportedAs(
   snippet: string,
@@ -144,7 +163,25 @@ describe.each(PURE_LAYERS)("nondeterminism rules in %s", (layer) => {
   });
 });
 
+describe.each(PURE_LAYERS)("every banned global in %s", (layer) => {
+  it.each(NONDETERMINISTIC_GLOBALS)("reports a reference to %s", async (name) => {
+    const { severe, found } = await reportedAs(`export const v = ${name};\n`, filePathIn(layer));
+    expect(severe).toBe(true);
+    expectReported(found, [["no-restricted-globals", `'${name}'`]]);
+  });
+});
+
 describe("src/data is pure", () => {
+  it("reports a nested barrel import and a type-only import as errors", async () => {
+    const snippet = 'import "../../game";\nimport type { X } from "../game/x";\n';
+    const { severe, found } = await reportedAs(snippet, "src/data/levels/probe.ts");
+    expect(severe).toBe(true);
+    expectReported(found, [
+      ["no-restricted-imports", "'../../game'"],
+      ["no-restricted-imports", "'../game/x'"],
+    ]);
+  });
+
   it("reports imports of the sim and the ai as errors", async () => {
     const snippet = 'import "../sim/x";\nimport "../ai/x";\nimport "../sim";\nimport "../ai";\n';
     const { severe, found } = await reportedAs(snippet, filePathIn("src/data"));

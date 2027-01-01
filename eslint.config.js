@@ -8,6 +8,10 @@ import guardrails from "./guardrails.cjs";
 const {
   BABYLON_PACKAGE,
   PURE_LAYER_NAMES,
+  SIM_LAYER_NAMES,
+  WORKER_BANNED_LAYER_NAMES,
+  WORKER_GLOBALS,
+  WORKER_CLOCK_AND_RANDOM_PROPERTIES,
   NONDETERMINISTIC_GLOBALS,
   CLOCK_AND_RANDOM_PROPERTIES,
   WALL_CLOCK_DATE_SYNTAX,
@@ -84,22 +88,18 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": [
         "error",
-        { patterns: [...PURE_IMPORT_PATTERNS, ...layerGlobs(["sim"])] },
+        { patterns: [...PURE_IMPORT_PATTERNS, ...layerGlobs(SIM_LAYER_NAMES)] },
       ],
     },
   },
   {
     files: ["src/worker/**/*.ts"],
     rules: {
-      "no-restricted-globals": ["error", "window", "document", "localStorage"],
-      "no-restricted-properties": [
-        "error",
-        { object: "Math", property: "random", message: "Use the seeded Rng." },
-        { object: "Date", property: "now", message: "No wall-clock time; use the injected clock." },
-      ],
+      "no-restricted-globals": ["error", ...WORKER_GLOBALS],
+      "no-restricted-properties": ["error", ...WORKER_CLOCK_AND_RANDOM_PROPERTIES],
       "no-restricted-imports": [
         "error",
-        { patterns: [`${BABYLON_PACKAGE}/*`, ...layerGlobs(["render", "ui"])] },
+        { patterns: [`${BABYLON_PACKAGE}/*`, ...layerGlobs(WORKER_BANNED_LAYER_NAMES)] },
       ],
     },
   },

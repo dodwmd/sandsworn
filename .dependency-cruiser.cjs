@@ -1,4 +1,10 @@
-const { BABYLON_PACKAGE, PURE_LAYER_NAMES, layerPath } = require("./guardrails.cjs");
+const {
+  BABYLON_PACKAGE,
+  PURE_LAYER_NAMES,
+  SIM_LAYER_NAMES,
+  WORKER_BANNED_LAYER_NAMES,
+  layerPath,
+} = require("./guardrails.cjs");
 
 const BABYLON = `node_modules/.*${BABYLON_PACKAGE}/`;
 
@@ -18,13 +24,13 @@ module.exports = {
       comment: "The AI consumes snapshots and emits commands; it never imports the simulation.",
       severity: "error",
       from: { path: "^src/ai" },
-      to: { path: "^src/sim" },
+      to: { path: layerPath(SIM_LAYER_NAMES) },
     },
     {
       name: "data-is-pure",
       severity: "error",
       from: { path: "^src/data" },
-      to: { path: [layerPath([...PURE_LAYER_NAMES, "sim", "ai"]), BABYLON] },
+      to: { path: [layerPath([...PURE_LAYER_NAMES, ...SIM_LAYER_NAMES, "ai"]), BABYLON] },
     },
     {
       name: "render-is-below-ui-and-game",
@@ -59,7 +65,7 @@ module.exports = {
       comment: "The worker host must not depend on rendering, UI or the 3D engine.",
       severity: "error",
       from: { path: "^src/worker" },
-      to: { path: ["^src/(render|ui)", BABYLON] },
+      to: { path: [layerPath(WORKER_BANNED_LAYER_NAMES), BABYLON] },
     },
     {
       name: "shared-is-neutral",
