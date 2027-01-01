@@ -36,6 +36,38 @@ describe("the ring breaker", () => {
     expect(() => Occupancy.from(sim.world, NO_STRUCTURES, NO_FLIERS)).not.toThrow();
   });
 
+  it("leaves a unit that was given a new order mid-step out of a ring", () => {
+    const sim = makeSim(undefined, 8);
+    const queued = unit(sim, 0, 1);
+    const walker = unit(sim, 1, 1);
+    const parked = unit(sim, 2, 1);
+    sendAlong(sim, queued, { x: 1, y: 1 });
+    sendAlong(sim, walker, { x: 2, y: 1 });
+    sendAlong(sim, parked, { x: 0, y: 1 });
+    sim.world.store.x[walker] += ONE / 2;
+    sim.world.store.stepping[walker] = Stepping.ThenReplan;
+    const occupancy = Occupancy.from(sim.world, NO_STRUCTURES, NO_FLIERS);
+    new DeadlockBreaker(sim.world, occupancy).breakRing(queued);
+    expect(sim.world.paths.exhausted(walker)).toBe(false);
+    expect(tile(sim, queued)).toEqual([0, 1]);
+    expect(tile(sim, parked)).toEqual([2, 1]);
+    expect(() => Occupancy.from(sim.world, NO_STRUCTURES, NO_FLIERS)).not.toThrow();
+  });
+
+  it("names each tile after the unit now standing on it once a ring has turned", () => {
+    const sim = makeSim(undefined, 8);
+    const first = unit(sim, 0, 1);
+    const second = unit(sim, 1, 1);
+    sendAlong(sim, first, { x: 1, y: 1 });
+    sendAlong(sim, second, { x: 0, y: 1 });
+    const occupancy = Occupancy.from(sim.world, NO_STRUCTURES, NO_FLIERS);
+    new DeadlockBreaker(sim.world, occupancy).breakRing(first);
+    expect(occupancy.ownerAt(1, 1)).toBe(first);
+    expect(occupancy.ownerAt(0, 1)).toBe(second);
+    expect(occupancy.holdCount(1, 1)).toBe(1);
+    expect(occupancy.holdCount(0, 1)).toBe(1);
+  });
+
   it("still rotates a ring of units that are all standing", () => {
     const sim = makeSim(undefined, 8);
     const first = unit(sim, 0, 1);
