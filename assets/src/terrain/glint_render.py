@@ -17,7 +17,6 @@ sys.path.insert(0, HERE)
 import palette
 import pngio
 import render
-from glint_shader import TILE_PX
 from glint_world import GlintSet, sand_ground, uniform_layer
 from periodic import box_down
 
