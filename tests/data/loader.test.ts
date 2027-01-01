@@ -1,7 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "../../src/data/loader";
-import { beat, kinds, level, patch, unit, validData } from "./loaderFixtures";
+import {
+  beat,
+  kinds,
+  level,
+  patch,
+  unit,
+  validData,
+  type Raw,
+  type RawData,
+} from "./loaderFixtures";
 import { expectProblem, messageFor, problemsFor } from "./loaderHelpers";
+
+type Target = [keyof RawData, number];
+type PatchRow = [string, Target, Raw, string];
+
+function expectPatched([collection, index]: Target, change: Raw, message: string): void {
+  expectProblem((d) => {
+    patch(d[collection], index, change);
+  }, message);
+}
 
 describe("loadGameData", () => {
   it("returns id-indexed maps for valid data", () => {
@@ -23,18 +41,19 @@ describe("loadGameData", () => {
   });
 
   describe("schema errors", () => {
-    it("names the collection, index and field", () => {
-      expectProblem((d) => {
-        patch(d.factions, 1, { color: "green" });
-      }, "factions[1].color: color must be #rrggbb");
-    });
-
-    it("reports only schema errors without cascading reference noise", () => {
+    it.each<[string, string[], string[]]>([
+      ["names the collection, index and field", ["factions[1].color: color must be #rrggbb"], []],
+      [
+        "reports only schema errors without cascading reference noise",
+        ["(1 problems)"],
+        ["unknown faction 'ember'"],
+      ],
+    ])("%s", (_name, present, absent) => {
       const message = messageFor((d) => {
         patch(d.factions, 1, { color: "green" });
       });
-      expect(message).toContain("(1 problems)");
-      expect(message).not.toContain("unknown faction 'ember'");
+      for (const fragment of present) expect(message).toContain(fragment);
+      for (const fragment of absent) expect(message).not.toContain(fragment);
     });
 
     it.each([null, [], "text", 7])("reports non-object game data %j as a problem", (raw) => {
@@ -75,71 +94,83 @@ describe("loadGameData", () => {
   });
 
   describe("cross references", () => {
-    it("rejects faction referencing unknown structure", () => {
-      expectProblem((d) => {
-        patch(d.factions, 0, { structures: ["yard", "refinery", "barracks", "turret", "tower"] });
-      }, "factions[0].structures: unknown structure 'tower'");
+    it.each<PatchRow>([
+      [
+        "rejects faction referencing unknown structure",
+        ["factions", 0],
+        { structures: ["yard", "refinery", "barracks", "turret", "tower"] },
+        "factions[0].structures: unknown structure 'tower'",
+      ],
+      [
+        "rejects faction referencing unknown unit",
+        ["factions", 1],
+        { units: ["harvester", "trooper", "drone"] },
+        "factions[1].units: unknown unit 'drone'",
+      ],
+      [
+        "rejects structure producing unknown unit",
+        ["structures", 3],
+        { produces: ["trooper", "golem"] },
+        "structures[3].produces: unknown unit 'golem'",
+      ],
+      [
+        "rejects structure requiring unknown structure",
+        ["structures", 2],
+        { requires: ["reactor"] },
+        "structures[2].requires: unknown structure 'reactor'",
+      ],
+      [
+        "rejects structure factionOnly unknown faction",
+        ["structures", 4],
+        { factionOnly: "frost" },
+        "structures[4].factionOnly: unknown faction 'frost'",
+      ],
+      [
+        "rejects unit producedBy unknown structure",
+        ["units", 1],
+        { producedBy: ["barracks", "hangar"] },
+        "units[1].producedBy: unknown structure 'hangar'",
+      ],
+      [
+        "rejects level storyRefs to unknown story beats",
+        ["levels", 0],
+        { storyRefs: ["missing-beat"] },
+        "levels[0].storyRefs: unknown story beat 'missing-beat'",
+      ],
+    ])("%s", (_name, target, change, message) => {
+      expectPatched(target, change, message);
     });
 
-    it("rejects faction referencing unknown unit", () => {
-      expectProblem((d) => {
-        patch(d.factions, 1, { units: ["harvester", "trooper", "drone"] });
-      }, "factions[1].units: unknown unit 'drone'");
-    });
-
-    it("rejects structure producing unknown unit", () => {
-      expectProblem((d) => {
-        patch(d.structures, 3, { produces: ["trooper", "golem"] });
-      }, "structures[3].produces: unknown unit 'golem'");
-    });
-
-    it("rejects structure requiring unknown structure", () => {
-      expectProblem((d) => {
-        patch(d.structures, 2, { requires: ["reactor"] });
-      }, "structures[2].requires: unknown structure 'reactor'");
-    });
-
-    it("rejects structure factionOnly unknown faction", () => {
-      expectProblem((d) => {
-        patch(d.structures, 4, { factionOnly: "frost" });
-      }, "structures[4].factionOnly: unknown faction 'frost'");
-    });
-
-    it("rejects unit producedBy unknown structure", () => {
-      expectProblem((d) => {
-        patch(d.units, 1, { producedBy: ["barracks", "hangar"] });
-      }, "units[1].producedBy: unknown structure 'hangar'");
-    });
-
-    it("rejects level enemy faction, build order and waves with unknown ids", () => {
-      const message = messageFor((d) => {
-        patch(d.levels, 0, {
-          enemy: {
-            faction: "frost",
-            start: { x: 3, y: 2 },
-            buildOrder: ["power", "bunker"],
-            waves: [{ tick: 900, units: ["wraith"] }],
-          },
-        });
-      });
-      expect(message).toContain("levels[0].enemy.faction: unknown faction 'frost'");
-      expect(message).toContain("levels[0].enemy.buildOrder: unknown structure 'bunker'");
-      expect(message).toContain("levels[0].enemy.waves[0].units: unknown unit 'wraith'");
-    });
-
-    it("rejects level storyRefs to unknown story beats", () => {
-      expectProblem((d) => {
-        patch(d.levels, 0, { storyRefs: ["missing-beat"] });
-      }, "levels[0].storyRefs: unknown story beat 'missing-beat'");
-    });
-
-    it("rejects story beat for unknown level or faction", () => {
-      const message = messageFor((d) => {
-        d.story.push(beat("canyon", "ash", "briefing"));
-        d.story.push(beat("dunes", "frost", "briefing"));
-      });
-      expect(message).toContain("story[6].levelId: unknown level 'canyon'");
-      expect(message).toContain("story[7].factionId: unknown faction 'frost'");
+    it.each<[string, (d: RawData) => void, string[]]>([
+      [
+        "rejects level enemy faction, build order and waves with unknown ids",
+        (d) => {
+          patch(d.levels, 0, {
+            enemy: {
+              faction: "frost",
+              start: { x: 3, y: 2 },
+              buildOrder: ["power", "bunker"],
+              waves: [{ tick: 900, units: ["wraith"] }],
+            },
+          });
+        },
+        [
+          "levels[0].enemy.faction: unknown faction 'frost'",
+          "levels[0].enemy.buildOrder: unknown structure 'bunker'",
+          "levels[0].enemy.waves[0].units: unknown unit 'wraith'",
+        ],
+      ],
+      [
+        "rejects story beat for unknown level or faction",
+        (d) => {
+          d.story.push(beat("canyon", "ash", "briefing"));
+          d.story.push(beat("dunes", "frost", "briefing"));
+        },
+        ["story[6].levelId: unknown level 'canyon'", "story[7].factionId: unknown faction 'frost'"],
+      ],
+    ])("%s", (_name, mutate, fragments) => {
+      const message = messageFor(mutate);
+      for (const fragment of fragments) expect(message).toContain(fragment);
     });
   });
 
@@ -162,10 +193,51 @@ describe("loadGameData", () => {
       expect(() => loadGameData(data)).not.toThrow();
     });
 
-    it("ignores a refinery reserved for another faction", () => {
-      expectProblem((d) => {
-        patch(d.structures, 2, { factionOnly: "ember" });
-      }, "factions[0] 'ash': cannot build a refinery");
+    it.each<PatchRow>([
+      [
+        "ignores a refinery reserved for another faction",
+        ["structures", 2],
+        { factionOnly: "ember" },
+        "factions[0] 'ash': cannot build a refinery",
+      ],
+      [
+        "ignores a structure whose requirements the faction cannot build",
+        ["factions", 1],
+        { structures: ["yard", "refinery", "barracks", "turret"] },
+        "factions[1] 'ember': cannot build a refinery",
+      ],
+      [
+        "requires the harvester class, not just any unit with harvest data",
+        ["units", 0],
+        { class: "vehicle" },
+        "factions[0] 'ash': cannot field a harvester",
+      ],
+      [
+        "ignores a harvester producer reserved for another faction",
+        ["structures", 0],
+        { factionOnly: "ember" },
+        "factions[0] 'ash': cannot field a harvester",
+      ],
+      [
+        "only counts structures the faction owns",
+        ["factions", 1],
+        { structures: ["yard", "power", "barracks", "turret"] },
+        "factions[1] 'ember': cannot build a refinery",
+      ],
+      [
+        "requires a harvester unit",
+        ["factions", 0],
+        { units: ["trooper"] },
+        "factions[0] 'ash': cannot field a harvester",
+      ],
+      [
+        "requires the harvester to carry harvest data",
+        ["units", 0],
+        { harvest: undefined },
+        "factions[0] 'ash': cannot field a harvester",
+      ],
+    ])("%s", (_name, target, change, message) => {
+      expectPatched(target, change, message);
     });
 
     it("counts a refinery reserved for the faction itself", () => {
@@ -176,12 +248,6 @@ describe("loadGameData", () => {
       ).toEqual(["factions[1] 'ember': cannot build a refinery"]);
     });
 
-    it("ignores a structure whose requirements the faction cannot build", () => {
-      expectProblem((d) => {
-        patch(d.factions, 1, { structures: ["yard", "refinery", "barracks", "turret"] });
-      }, "factions[1] 'ember': cannot build a refinery");
-    });
-
     it("requires the harvester to be produced by a structure the faction builds", () => {
       expectProblem((d) => {
         patch(d.units, 0, { producedBy: ["turret"] });
@@ -190,47 +256,24 @@ describe("loadGameData", () => {
       }, "factions[0] 'ash': cannot field a harvester");
     });
 
-    it("accepts a harvester only listed in a structure's produces", () => {
+    it.each<[string, (data: RawData) => void]>([
+      [
+        "accepts a harvester only listed in a structure's produces",
+        (data) => {
+          patch(data.units, 0, { producedBy: [] });
+        },
+      ],
+      [
+        "accepts a harvester only listed in its own producedBy",
+        (data) => {
+          patch(data.structures, 0, { produces: ["trooper"] });
+          patch(data.units, 0, { producedBy: ["yard"] });
+        },
+      ],
+    ])("%s", (_name, mutate) => {
       const data = validData();
-      patch(data.units, 0, { producedBy: [] });
+      mutate(data);
       expect(() => loadGameData(data)).not.toThrow();
-    });
-
-    it("accepts a harvester only listed in its own producedBy", () => {
-      const data = validData();
-      patch(data.structures, 0, { produces: ["trooper"] });
-      patch(data.units, 0, { producedBy: ["yard"] });
-      expect(() => loadGameData(data)).not.toThrow();
-    });
-
-    it("requires the harvester class, not just any unit with harvest data", () => {
-      expectProblem((d) => {
-        patch(d.units, 0, { class: "vehicle" });
-      }, "factions[0] 'ash': cannot field a harvester");
-    });
-
-    it("ignores a harvester producer reserved for another faction", () => {
-      expectProblem((d) => {
-        patch(d.structures, 0, { factionOnly: "ember" });
-      }, "factions[0] 'ash': cannot field a harvester");
-    });
-
-    it("only counts structures the faction owns", () => {
-      expectProblem((d) => {
-        patch(d.factions, 1, { structures: ["yard", "power", "barracks", "turret"] });
-      }, "factions[1] 'ember': cannot build a refinery");
-    });
-
-    it("requires a harvester unit", () => {
-      expectProblem((d) => {
-        patch(d.factions, 0, { units: ["trooper"] });
-      }, "factions[0] 'ash': cannot field a harvester");
-    });
-
-    it("requires the harvester to carry harvest data", () => {
-      expectProblem((d) => {
-        patch(d.units, 0, { harvest: undefined });
-      }, "factions[0] 'ash': cannot field a harvester");
     });
   });
 
