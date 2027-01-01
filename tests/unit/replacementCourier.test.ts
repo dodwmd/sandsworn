@@ -3,9 +3,11 @@ import { toInt } from "../../src/sim/fixed";
 import { Order } from "../../src/sim/orderState";
 import { CourierLeg } from "../../src/sim/courierDuty";
 import type { Sim } from "../../src/sim/tick";
+import { eventsForPlayer } from "../../src/sim/eventRelevance";
 import type { SimEvent } from "../../src/sim/world";
 import {
   FACTORY,
+  REFINERY,
   HARVESTER,
   HARVESTER_COST,
   LIFTER,
@@ -43,6 +45,19 @@ function deliver(sim: Sim): Delivery {
 
 function rejections(events: readonly SimEvent[]): string[] {
   return events.flatMap((event) => (event.type === "commandRejected" ? [event.reason] : []));
+}
+
+function watchDeparture(
+  sim: Sim,
+  courier: number,
+): { left: SimEvent[]; lastSeen: { x: number; y: number } } {
+  const left: SimEvent[] = [];
+  let lastSeen = tileOf(sim, courier);
+  while (left.length === 0 && sim.world.tick < settledTick + 1200) {
+    lastSeen = tileOf(sim, courier);
+    left.push(...sim.step().filter((event) => event.type === "courierLeft"));
+  }
+  return { left, lastSeen };
 }
 
 function tileOf(sim: Sim, id: number): { x: number; y: number } {
@@ -157,14 +172,24 @@ describe("courier flight", () => {
     expect(last.y).toBeLessThanOrEqual(1);
   });
 
-  it("announces its departure with its id and owner when it leaves the map", () => {
+  it("announces its departure with its id, owner and the tile it left from", () => {
     const sim = newSim();
     const { courier } = deliver(sim);
-    const events = runUntil(sim, settledTick + 600);
-    const left = events.filter((event) => event.type === "courierLeft");
-    expect(left).toHaveLength(1);
-    expect(left[0]).toMatchObject({ id: courier, owner: 0 });
+    const { left, lastSeen } = watchDeparture(sim, courier);
+    expect(left).toEqual([{ type: "courierLeft", id: courier, owner: 0, ...lastSeen }]);
     expect(sim.world.store.isAlive(courier)).toBe(false);
+  });
+
+  it("names the seat that owns the courier, and only that seat sees it leave unseen", () => {
+    const sim = simFor([seatOf(0, "meridian", 0, false), seatOf(1, "meridian", 0, false)]);
+    spawnShipped(sim, defs, "refinery", { owner: 1, ...REFINERY });
+    runUntil(sim, callTick + 1);
+    const [courier] = idsOf(sim, LIFTER);
+    const { left, lastSeen } = watchDeparture(sim, courier);
+    expect(left).toEqual([{ type: "courierLeft", id: courier, owner: 1, ...lastSeen }]);
+    const blind = { tileVisible: () => false, entityVisible: () => false };
+    expect(eventsForPlayer(left, { player: 0, ...blind })).toEqual([]);
+    expect(eventsForPlayer(left, { player: 1, ...blind })).toEqual(left);
   });
 
   it("starts at the east edge when the refinery is nearest to it", () => {
