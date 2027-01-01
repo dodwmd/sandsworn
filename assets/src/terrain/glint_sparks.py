@@ -19,7 +19,7 @@ COLD_EVERY = 10
 COLD_LIMIT_DENOMINATOR = 8
 COLD_ALPHA = 128
 WARM_ALPHA = 255
-STAGE_SHARE = {"full": 1.0, "medium": 0.6, "thin": 0.25, "spent": 0.0}
+STAGE_SHARE = {"full": 1.0, "medium": 0.7, "thin": 0.48, "spent": 0.0}
 CAP_SCALE = 0.985
 
 
@@ -58,9 +58,13 @@ def find_sites(tall):
     return sites
 
 
-def stage_sites(sites, stage):
-    """Sites kept for a stage: a share of the full count, taken in acceptance order so each stage holds the sites of the next richer one."""
-    return limit_cold(sites[: round(STAGE_SHARE[stage] * len(sites))])
+def stage_sites(sites, stage, crust_grain):
+    """Sites kept for a stage: a share of the full count taken where the crust grain holds longest (low threshold), so the world cover removes few of them."""
+    count = round(STAGE_SHARE[stage] * len(sites))
+    factor = SIZE // crust_grain.shape[0]
+    threshold = [float(crust_grain[row // factor : row // factor + 2, column // factor : column // factor + 2].max()) for row, column, _ in sites]
+    lowest = sorted(sorted(range(len(sites)), key=threshold.__getitem__)[:count])
+    return limit_cold([sites[index] for index in lowest])
 
 
 def limit_cold(sites):

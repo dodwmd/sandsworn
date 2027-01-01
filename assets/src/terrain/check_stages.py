@@ -1,11 +1,14 @@
 """Checks on the stage composites (what the shader draws for each stage over 8 by 8 tiles of sand) and on the spark sites.
 
 The composite is the numpy reference in glint_shader.py. The luma cap and the cold sparks of the albedo must survive the
-stage tint, the covered-area mean must be the stage hex of art bible 1.5, and every spark site must sit on a crystal.
+stage tint, the covered-area mean must be the stage hex of art bible 1.5, the sparkle that stays visible after the cover must
+follow the stage shares of 1.5, and every spark site of every mask must sit on a spark disc and a crystal. The cover bounds
+and the lip are in check_field.py.
 """
 
 import numpy as np
 
+import check_field
 import glint_art
 import glint_sparks
 import palette
@@ -20,21 +23,26 @@ COVERED = 0.5
 LUMA_EPSILON = 1.5 / 255.0
 MIN_STAGE_GAP = 14.0
 MIN_SATURATION_STEP = 0.03
-TINT_TOLERANCE = 12.0
+TINT_TOLERANCE = 4.0
 SITE_WINDOW_PX = 4
 SITE_LUMA_SHARE = 0.95
 CRYSTAL_SITE_MIN = 0.25
 SITES_ON_CRYSTAL = 0.98
-COLD_AREA_RANGE = (0.8, 1.2)
+MAX_COLD_AREA_RATIO = 1.2
+VISIBLE_SPARK_SHARE = {"medium": (0.45, 0.75), "thin": (0.19, 0.31)}
+COLD_LIMIT = 1 / 8
+MIN_SCUFF_SHARE = 0.5
 
 
 def cold_mask(hue, saturation, value):
     return (hue >= COLD_HUE[0]) & (hue <= COLD_HUE[1]) & (saturation > 0.05) & (value > 0.4)
 
 
-def composites(images):
-    """{stage: (RGB float 0..255, crust cover)} over COMPOSITE_TILES squared tiles."""
+def composites(images, sparks=True):
+    """{stage: (RGB float 0..255, crust cover)} over COMPOSITE_TILES squared tiles, with or without the spark sites."""
     masks = {stage: images[f"glint-mask-{stage}"] for stage in palette.STAGES}
+    if not sparks:
+        masks = {stage: np.concatenate([mask[..., :3], np.zeros_like(mask[..., 3:])], axis=-1) for stage, mask in masks.items()}
     textures = GlintSet(images["glint"], masks, images["sand-open"])
     base = sand_ground(textures.sand, COMPOSITE_TILES, COMPOSITE_TILES)
     return {stage: uniform_layer(textures, stage, base) for stage in palette.STAGES}
@@ -63,8 +71,8 @@ def check_stage_order(masks, layers):
         failures.append("glint masks: the spent mask holds crystal or crust")
     if not (crust[0] > 0.97 and crust[0] > crust[1] > crust[2] > crust[3] == 0.0):
         failures.append("glint masks: crust share does not fall full > medium > thin > spent = 0")
-    if not (sparks[0] > sparks[1] > sparks[2] > sparks[3] == 0 and sparks[2] <= 0.4 * sparks[0]):
-        failures.append("glint masks: spark sites do not thin out to a quarter and none when spent")
+    if not (sparks[0] > sparks[1] > sparks[2] > sparks[3] == 0):
+        failures.append("glint masks: spark sites do not thin out and vanish when spent")
     return failures
 
 
@@ -114,9 +122,22 @@ def check_composite_cold(masks, layers):
         cold_texels = int((masks[stage][..., 3] == glint_sparks.COLD_ALPHA).sum()) * REPEATS**2
         area = int(cold_mask(*hue_saturation_value(layer)).sum())
         print(f"GLINT composite cold {stage}: {area} cold pixels from {cold_texels} cold mask texels")
-        if cold_texels == 0 or area == 0 or area > COLD_AREA_RANGE[1] * cold_texels:
+        if cold_texels == 0 or area == 0 or area > MAX_COLD_AREA_RATIO * cold_texels:
             failures.append(f"glint: {stage} composite lost its cold sparks or paints too many")
     return failures
+
+
+def spark_weights(images, layers):
+    """Rendered sparkle per stage: how far the sparks move the composite away from the same composite without them."""
+    bare = composites(images, sparks=False)
+    return {stage: float(np.abs(layers[stage][0] - bare[stage][0]).sum()) / 255.0 for stage in palette.STAGES}
+
+
+def check_visible_sparks(images, layers):
+    weights = spark_weights(images, layers)
+    shares = {stage: weights[stage] / weights["full"] for stage in ("medium", "thin")}
+    print(f"GLINT visible sparkle against full: {({stage: round(share, 3) for stage, share in shares.items()})}")
+    return [f"glint: {stage} visible sparkle is {share:.2f} of full, not {VISIBLE_SPARK_SHARE[stage]}" for stage, share in shares.items() if not VISIBLE_SPARK_SHARE[stage][0] <= share <= VISIBLE_SPARK_SHARE[stage][1]]
 
 
 def site_corners(alpha):
@@ -124,22 +145,40 @@ def site_corners(alpha):
     return np.argwhere(present & ~np.roll(present, 1, axis=0) & ~np.roll(present, 1, axis=1))
 
 
-def check_sites(albedo, full_mask):
-    """Each spark site of the full mask has a spark disc in the albedo at the capped luma and stands on a crystal."""
-    factor = albedo.shape[0] // full_mask.shape[0]
+def check_sites(name, albedo, full_mask, mask):
+    """Each spark site of the mask has a spark disc in the albedo at the capped luma and stands on a crystal of the full mask."""
+    factor = albedo.shape[0] // mask.shape[0]
     spark_luma = glint_art.PEAK_LUMA * glint_sparks.CAP_SCALE
-    corners = site_corners(full_mask[..., 3])
+    corners = site_corners(mask[..., 3])
     bright = lit = 0
     for row, column in corners:
         window = albedo[row * factor : row * factor + SITE_WINDOW_PX, column * factor : column * factor + SITE_WINDOW_PX]
         bright += int(luma(window).max() >= SITE_LUMA_SHARE * spark_luma)
         lit += int(full_mask[row : row + 2, column : column + 2, 0].max() / 255.0 >= CRYSTAL_SITE_MIN)
-    print(f"GLINT sites: {len(corners)} sites, {bright} with a spark disc, {lit} on a crystal")
+    print(f"GLINT sites {name}: {len(corners)} sites, {bright} with a spark disc, {lit} on a crystal")
     failures = []
     if bright < SITES_ON_CRYSTAL * len(corners):
-        failures.append("glint: spark sites in the mask have no spark disc in the albedo")
+        failures.append(f"{name}: spark sites have no spark disc in the albedo")
     if lit < SITES_ON_CRYSTAL * len(corners):
-        failures.append("glint: spark sites in the mask are not on a crystal")
+        failures.append(f"{name}: spark sites are not on a crystal")
+    return failures
+
+
+def check_mask_sparks(name, mask):
+    cold, warm = count_blocks(mask[..., 3], glint_sparks.COLD_ALPHA), count_blocks(mask[..., 3], glint_sparks.WARM_ALPHA)
+    if cold > COLD_LIMIT * (cold + warm):
+        return [f"{name}: {cold} cold sparks of {cold + warm} breaks the 1 in 8 rule"]
+    return []
+
+
+def check_scuffs(masks):
+    return [f"glint-mask-{stage}: scuff grain is missing" for stage in ("medium", "thin", "spent") if (masks[stage][..., 2] > 0).mean() < MIN_SCUFF_SHARE]
+
+
+def site_failures(images, masks):
+    failures = check_scuffs(masks)
+    for stage in palette.STAGES[:3]:
+        failures += check_sites(f"glint-mask-{stage}", images["glint"], masks["full"], masks[stage]) + check_mask_sparks(f"glint-mask-{stage}", masks[stage])
     return failures
 
 
@@ -147,4 +186,5 @@ def stage_failures(images):
     masks = {stage: images[f"glint-mask-{stage}"] for stage in palette.STAGES}
     layers = composites(images)
     failures = check_stage_order(masks, layers) + check_stage_colours(layers) + check_stage_tints(layers)
-    return failures + check_composite_luma(layers) + check_composite_cold(masks, layers) + check_sites(images["glint"], masks["full"])
+    failures += check_composite_luma(layers) + check_composite_cold(masks, layers) + check_visible_sparks(images, layers)
+    return failures + site_failures(images, masks) + check_field.field_failures(masks)

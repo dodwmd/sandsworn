@@ -12,6 +12,7 @@ import check_pixels
 import glint_art
 import glint_shader
 import glint_sparks
+import glint_world
 import palette
 from check_pixels import hue_saturation_value, luma
 from check_stages import LUMA_EPSILON, cold_mask, count_blocks, stage_failures
@@ -186,21 +187,39 @@ def albedo_variants(images):
     }
 
 
+def with_alpha(mask, alpha):
+    changed = mask.copy()
+    changed[..., 3] = alpha
+    return changed
+
+
+def all_cold(mask):
+    return with_alpha(mask, np.where(mask[..., 3] > 0, glint_sparks.COLD_ALPHA, 0))
+
+
+def without_scuffs(mask):
+    changed = mask.copy()
+    changed[..., 2] = 0
+    return changed
+
+
 def mask_variants(images):
-    full, medium, spent = (images[f"glint-mask-{stage}"] for stage in ("full", "medium", "spent"))
-    crystal_spent = spent.copy()
+    masks = {stage: images[f"glint-mask-{stage}"] for stage in palette.STAGES}
+    crystal_spent = masks["spent"].copy()
     crystal_spent[..., 0] = 90
-    swapped = full.copy()
-    swapped[..., [0, 3]] = full[..., [3, 0]]
-    sparks_sideways = full.copy()
-    sparks_sideways[..., 3] = np.roll(full[..., 3], SIDEWAYS_SITES_PX, axis=1)
+    swapped = masks["full"].copy()
+    swapped[..., [0, 3]] = masks["full"][..., [3, 0]]
+    rolled = {stage: with_alpha(masks[stage], np.roll(masks[stage][..., 3], SIDEWAYS_SITES_PX, axis=1)) for stage in ("full", "medium", "thin")}
     return {
-        "full and medium masks swapped": {"glint-mask-full": medium, "glint-mask-medium": full},
+        "full and medium masks swapped": {"glint-mask-full": masks["medium"], "glint-mask-medium": masks["full"]},
         "spent mask holds crystal": {"glint-mask-spent": crystal_spent},
-        "thin mask copy of full (stages not readable)": {"glint-mask-thin": full},
+        "thin mask copy of full (stages not readable)": {"glint-mask-thin": masks["full"]},
+        "thin mask sparks of the full mask (too much sparkle)": {"glint-mask-thin": with_alpha(masks["thin"], masks["full"][..., 3])},
         "mask channels swapped (red and alpha)": {"glint-mask-full": swapped},
-        "full mask sparks rolled sideways off the crystals": {"glint-mask-full": sparks_sideways},
-        "mask not periodic (resampled by 0.9)": {"glint-mask-medium": resampled(medium, 0.9)},
+        **{f"{stage} mask sparks rolled sideways off the crystals": {f"glint-mask-{stage}": mask} for stage, mask in rolled.items()},
+        **{f"{stage} mask sparks all cold": {f"glint-mask-{stage}": all_cold(masks[stage])} for stage in ("medium", "thin")},
+        **{f"{stage} mask without scuff grain": {f"glint-mask-{stage}": without_scuffs(masks[stage])} for stage in ("medium", "thin", "spent")},
+        "mask not periodic (resampled by 0.9)": {"glint-mask-medium": resampled(masks["medium"], 0.9)},
     }
 
 
@@ -224,7 +243,10 @@ def code_variants():
     return {
         "stage composite without the luma shoulder": mock.patch.object(glint_shader, "shoulder", lambda encoded: encoded),
         "stage composite sparks recoloured to the stage hex": mock.patch.object(glint_shader, "spark_colours", lambda alpha: np.broadcast_to(hex_rgb, (*alpha.shape, 3))),
-        "stage composite tint drifted by 20 percent": mock.patch.object(glint_shader, "stage_tinted", lambda relief, stage: tint(relief, stage) * 0.8),
+        "thin tiles with an unbounded cover swing": mock.patch.dict(glint_shader.STAGE_COVER, {"thin": (0.45, 1.6, 0.5)}),
+        "lip band four times as long": mock.patch.object(glint_world, "LIP_LENGTH_PX", 4 * glint_world.LIP_LENGTH_PX),
+        "lip footprint that includes spent ground": mock.patch.object(glint_world, "CRUST_STAGES", palette.STAGES),
+        "stage composite tint drifted by 5 percent": mock.patch.object(glint_shader, "stage_tinted", lambda relief, stage: tint(relief, stage) * 0.95),
     }
 
 

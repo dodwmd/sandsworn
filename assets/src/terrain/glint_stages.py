@@ -55,6 +55,10 @@ def stage_fields(height, rosette, macro):
     }
 
 
+def mask_grain(red_green_blue):
+    return box_down(red_green_blue[1], MASK_FACTOR)
+
+
 def mask_pixels(red_green_blue, alpha):
     packed = np.stack([box_down(channel, MASK_FACTOR) for channel in red_green_blue], axis=-1)
     return np.concatenate([np.floor(np.clip(packed, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8), alpha[..., None]], axis=-1)

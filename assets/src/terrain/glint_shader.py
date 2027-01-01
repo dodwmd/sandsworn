@@ -1,15 +1,17 @@
 """What the terrain shader does with a glint stage mask, as the numpy reference the renders and the checks use.
 
 Per fragment, with p the world position in tiles (x east, y south) and the stage of the tile (vertex colour):
-  threshold  = mask G                      per-texel crust grain, 0 holds longest
-  level      = STAGE_LEVELS base + gain * (world_noise(p, LEVEL_SEED) - 0.5)
+  level      = share + swing * (tile_hash(floor(p)) - 0.5)        per tile, so a tile's cover is bounded by construction
+  threshold  = (1 - mix) * mask G + mix * shape_noise(p)          G per-texel crust grain; the noise only moves the shape
   cover      = smoothstep(threshold - COVER_SOFT, threshold + COVER_SOFT, level)
   wear       = mask B * stage_wear(world_noise(p, PATH_SEED), world_noise(p, STAIN_SEED))
   crystal    = mask R * cover                lit height as a fraction of 0.12 tile
   spark      = (mask A > 0) * cover          warm at 255, cold at 128
-The mask repeats every 2 tiles, so the large breakup (how much crust stays, where the holes and wear paths run) comes only
-from world_noise and never repeats; the mask carries per-texel detail. world_noise is fractal value noise on an integer
-lattice hash, bit exact between numpy and a shader that does the same uint32 arithmetic.
+G is a rank (uniform over the mask) and the shape noise has the same mean, so the share of a tile under level is about
+level whatever the noise does: a stage keeps its cover share, and only where the crust stands changes from tile to tile.
+The mask repeats every 2 tiles and the noise does not, so nothing repeats. The lattice hash is bit exact between numpy and
+a shader doing the same uint32 arithmetic; the interpolation runs in float64 here, so a float32 shader differs by about
+4e-7, far below COVER_SOFT.
 """
 
 import numpy as np
@@ -20,11 +22,18 @@ from glint_sparks import COLD_ALPHA, capped
 from periodic import smoothstep
 
 TILE_PX = 128
-LEVEL_SEED, PATH_SEED, STAIN_SEED = 1501, 1502, 1503
+TILE_SEED, PATH_SEED, STAIN_SEED, SHAPE_SEED, WARP_SEED = 1501, 1502, 1503, 1504, 1505
 OCTAVES = ((0.5, 0.55), (1.0, 0.3), (2.0, 0.15))
+SHAPE_OCTAVES = ((3.0, 0.5), (6.0, 0.33), (12.0, 0.17))
+WARP_OCTAVES = ((3.0, 0.6), (6.0, 0.4))
 NOISE_CONTRAST = 2.2
 COVER_SOFT = 0.06
-STAGE_LEVELS = {"full": (1.0, 0.0), "medium": (0.85, 1.3), "thin": (0.36, 1.6), "spent": (-1.0, 0.0)}
+STAGE_COVER = {
+    "full": (1.0, 0.0, 0.0),
+    "medium": (0.63, 0.12, 0.5),
+    "thin": (0.45, 0.2, 0.5),
+    "spent": (-1.0, 0.0, 0.0),
+}
 PATH_WIDTH = 0.02
 WEAR_DARKENING = 0.22
 STAIN_SHARE = 0.55
@@ -47,16 +56,27 @@ def value_noise(x, y, seed):
     return top * (1.0 - fy) + bottom * fy
 
 
-def world_noise(x, y, seed):
-    total = sum(weight * value_noise(x * frequency, y * frequency, seed + octave) for octave, (frequency, weight) in enumerate(OCTAVES))
-    return np.clip(0.5 + NOISE_CONTRAST * (total / sum(weight for _, weight in OCTAVES) - 0.5), 0.0, 1.0)
+def world_noise(x, y, seed, octaves=OCTAVES):
+    total = sum(weight * value_noise(x * frequency, y * frequency, seed + octave) for octave, (frequency, weight) in enumerate(octaves))
+    return np.clip(0.5 + NOISE_CONTRAST * (total / sum(weight for _, weight in octaves) - 0.5), 0.0, 1.0)
+
+
+def world_positions(origin_tiles, shape_px):
+    x = origin_tiles[0] + (np.arange(shape_px[1], dtype=np.float32)[None, :] + 0.5) / TILE_PX
+    y = origin_tiles[1] + (np.arange(shape_px[0], dtype=np.float32)[:, None] + 0.5) / TILE_PX
+    return x, y
 
 
 def world_fields(origin_tiles, shape_px):
-    """The three world fields at TILE_PX per tile for a rectangle starting at origin_tiles (x, y), shape_px (rows, columns)."""
-    x = origin_tiles[0] + (np.arange(shape_px[1], dtype=np.float32)[None, :] + 0.5) / TILE_PX
-    y = origin_tiles[1] + (np.arange(shape_px[0], dtype=np.float32)[:, None] + 0.5) / TILE_PX
-    return {"level": world_noise(x, y, LEVEL_SEED), "path": world_noise(x, y, PATH_SEED), "stain": world_noise(x, y, STAIN_SEED)}
+    """The world fields at TILE_PX per tile for a rectangle starting at origin_tiles (x, y), shape_px (rows, columns)."""
+    x, y = world_positions(origin_tiles, shape_px)
+    tile = lattice(np.floor(x).astype(np.int64), np.floor(y).astype(np.int64), TILE_SEED)
+    return {
+        "tile": tile,
+        "shape": world_noise(x, y, SHAPE_SEED, SHAPE_OCTAVES),
+        "path": world_noise(x, y, PATH_SEED),
+        "stain": world_noise(x, y, STAIN_SEED),
+    }
 
 
 def path_strength(field, levels, width):
@@ -78,9 +98,10 @@ def stage_wear(stage, fields):
 
 
 def crust_cover(threshold, stage, fields):
-    base, gain = STAGE_LEVELS[stage]
-    level = base + gain * (fields["level"] - 0.5)
-    return smoothstep(threshold - COVER_SOFT, threshold + COVER_SOFT, level)
+    share, swing, mix = STAGE_COVER[stage]
+    level = share + swing * (fields["tile"] - 0.5)
+    shaped = (1.0 - mix) * threshold + mix * fields["shape"]
+    return smoothstep(shaped - COVER_SOFT, shaped + COVER_SOFT, level)
 
 
 def relief_ratio(albedo):

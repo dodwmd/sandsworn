@@ -41,7 +41,7 @@ def bake_all(fields, outdir):
     rosette_height = glint_art.rosette_height(pan, fields["rosette"])
     stages = glint_stages.stage_fields(rosette_height, fields["rosette"], fields["macro"])
     sites = glint_sparks.find_sites(rosette_height)
-    standing = {stage: glint_sparks.stage_sites(sites, stage) for stage in stages}
+    standing = {stage: glint_sparks.stage_sites(sites, stage, glint_stages.mask_grain(channels)) for stage, channels in stages.items()}
     albedo = glint_sparks.paint_discs(encoded, standing["full"])
     write(outdir, "glint", np.floor(np.clip(albedo, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
     write(outdir, "glint-normal", glint_normal.rosette_normal(fields["normal"]))
