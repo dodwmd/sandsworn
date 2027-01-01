@@ -1,8 +1,6 @@
 import { defsInIndexOrder, type OrderedDef } from "./defs";
-import { ONE } from "./fixed";
+import { ONE, THOUSANDTHS_PER_TILE } from "./fixed";
 import { isFlierClass } from "./fliers";
-
-const THOUSANDTHS_PER_TILE = 1000;
 
 export interface WyrmParams {
   readonly roamSpeed: number;
@@ -24,16 +22,7 @@ export type WyrmTable = readonly WyrmEntry[];
 
 interface WyrmDefSource {
   readonly class: string;
-  readonly wyrm?: {
-    readonly roamSpeed: number;
-    readonly huntSpeed: number;
-    readonly huntRange: number;
-    readonly devourRange: number;
-    readonly roamRadius: number;
-    readonly devourCooldown: number;
-    readonly submergeTicks: number;
-    readonly respawnMinPlayerDistance: number;
-  };
+  readonly wyrm?: WyrmParams;
 }
 
 export interface WyrmSource {
