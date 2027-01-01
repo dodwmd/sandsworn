@@ -68,6 +68,7 @@ pkgs.mkShell {
     util-linux       # setsid (quality.sh), flock (slot.sh)
     procps           # ps (clean-procs.sh)
     gh               # overlap.sh, publish-release.sh
+    systemd          # systemd-run, systemctl: run-target.sh memory ceiling
 
     # 3D modelling & animation (open source)
     blender          # models, rigging, animation, glTF export
