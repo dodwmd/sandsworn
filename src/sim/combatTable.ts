@@ -3,12 +3,11 @@ import type { DamageMultipliers } from "../data/damageMultipliers";
 import type { StructureDef, UnitDef, WeaponDef } from "../data/schema";
 import { damageMultiplier, scaledDamage } from "./damage";
 import { defsInIndexOrder, type DefTables, type OrderedDef } from "./defs";
-import { ONE, fromInt, fsqrt } from "./fixed";
+import { ONE, THOUSANDTHS_PER_TILE, fromInt, fsqrt } from "./fixed";
 
 type WeaponTarget = WeaponDef["targets"][number];
 type Entry = OrderedDef<StructureDef, UnitDef>;
 
-const THOUSANDTHS_PER_TILE = 1000;
 const UNIT_FOOTPRINT = { w: 1, h: 1 };
 
 export interface CombatTable {

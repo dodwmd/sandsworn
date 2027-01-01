@@ -1,9 +1,7 @@
 import type { StormDef } from "../data/schema";
-import { fmul, fromInt, ONE } from "./fixed";
+import { fmul, fromInt, ONE, THOUSANDTHS_PER_TILE } from "./fixed";
 import type { StormSchedule } from "./storm";
 import { cosDegrees, sinDegrees } from "./trig";
-
-const THOUSANDTHS_PER_TILE = 1000;
 
 export interface MapSize {
   readonly width: number;
