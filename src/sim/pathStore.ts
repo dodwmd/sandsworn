@@ -3,6 +3,7 @@ import type { Point } from "./pathfinding";
 export class PathStore {
   private readonly tiles = new Map<number, Int32Array>();
   private readonly cursor: Int32Array;
+  private readonly throughFriends = new Map<number, Set<number>>();
 
   constructor(
     capacity: number,
@@ -11,12 +12,23 @@ export class PathStore {
     this.cursor = new Int32Array(capacity);
   }
 
-  assign(id: number, steps: readonly Point[]): void {
+  assign(id: number, steps: readonly Point[], friendSteps: readonly Point[] = []): void {
     this.tiles.set(
       id,
       Int32Array.from(steps, (step) => step.y * this.width + step.x),
     );
+    this.throughFriends.set(id, new Set(friendSteps.map((step) => step.y * this.width + step.x)));
     this.cursor[id] = 0;
+  }
+
+  /** True when the route was planned across an idle friend standing on this tile. */
+  isPlannedThroughFriend(id: number, tile: Point): boolean {
+    return this.throughFriends.get(id)?.has(tile.y * this.width + tile.x) ?? false;
+  }
+
+  /** Planned-through-friend tiles of a path in route order, for the world hash. */
+  friendTilesOf(id: number): number[] {
+    return [...(this.throughFriends.get(id) ?? [])];
   }
 
   has(id: number): boolean {
@@ -50,6 +62,7 @@ export class PathStore {
 
   clear(id: number): void {
     this.tiles.delete(id);
+    this.throughFriends.delete(id);
     this.cursor[id] = 0;
   }
 }
