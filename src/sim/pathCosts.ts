@@ -1,22 +1,10 @@
-import { ONE, fromInt, fsqrt } from "./fixed";
+import { ONE } from "./fixed";
 import { NodeHeap } from "./nodeHeap";
 import type { Point } from "./pathfinding";
+import { DIAGONAL_COST, DIRECTIONS, cornerIsClear, isDiagonal } from "./stepRules";
 import type { Grid } from "./terrain";
 
 export const UNREACHED = 0x7fffffff;
-
-const DIAGONAL_COST = fsqrt(fromInt(2));
-
-const STEPS: readonly (readonly [number, number])[] = [
-  [0, -1],
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-  [1, -1],
-  [1, 1],
-  [-1, 1],
-  [-1, -1],
-];
 
 class CostField {
   readonly costs: Int32Array;
@@ -48,14 +36,14 @@ class CostField {
   private expand(index: number): void {
     const x = index % this.grid.width;
     const y = Math.floor(index / this.grid.width);
-    for (const [dx, dy] of STEPS) {
-      if (this.canStep(x, y, dx, dy)) this.relax(index, x + dx, y + dy, dx !== 0 && dy !== 0);
+    for (const [dx, dy] of DIRECTIONS) {
+      if (this.canStep(x, y, dx, dy)) this.relax(index, x + dx, y + dy, isDiagonal(dx, dy));
     }
   }
 
   private canStep(x: number, y: number, dx: number, dy: number): boolean {
     if (!this.isOpen(x + dx, y + dy)) return false;
-    return dx === 0 || dy === 0 || (this.isOpen(x + dx, y) && this.isOpen(x, y + dy));
+    return !isDiagonal(dx, dy) || cornerIsClear(this.isOpen(x + dx, y), this.isOpen(x, y + dy));
   }
 
   private isOpen(x: number, y: number): boolean {

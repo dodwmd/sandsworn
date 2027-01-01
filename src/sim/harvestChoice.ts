@@ -17,56 +17,63 @@ export interface GlintContext {
   readonly view: ReachView;
 }
 
-function approaches(cell: Point): Point[] {
+interface Glint {
+  readonly cell: Point;
+  readonly approaches: readonly Point[];
+}
+
+function glintsOf(world: World): Glint[] {
+  const { grid } = world;
+  const glints: Glint[] = [];
+  for (let index = 0; index < grid.glints.length; index++) {
+    if (grid.glints[index] <= 0) continue;
+    const cell = { x: index % grid.width, y: Math.floor(index / grid.width) };
+    glints.push({ cell, approaches: approachesOf(cell, grid) });
+  }
+  return glints;
+}
+
+function approachesOf(cell: Point, grid: World["grid"]): Point[] {
   const tiles: Point[] = [];
   for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) tiles.push({ x: cell.x + dx, y: cell.y + dy });
+    for (let dx = -1; dx <= 1; dx++) {
+      if (grid.inBounds(cell.x + dx, cell.y + dy)) tiles.push({ x: cell.x + dx, y: cell.y + dy });
+    }
   }
   return tiles;
 }
 
-function glintCells(world: World): Point[] {
-  const { grid } = world;
-  const cells: Point[] = [];
-  for (let index = 0; index < grid.glints.length; index++) {
-    if (grid.glints[index] > 0)
-      cells.push({ x: index % grid.width, y: Math.floor(index / grid.width) });
-  }
-  return cells;
-}
-
-function walkingCost(cell: Point, costs: Int32Array, grid: World["grid"]): number {
-  let best = UNREACHED;
-  for (const { x, y } of approaches(cell)) {
-    if (grid.inBounds(x, y)) best = Math.min(best, costs[grid.idx(x, y)]);
-  }
-  return best;
-}
-
-function approachTiles(grid: World["grid"], cells: readonly Point[]): Uint8Array {
+function goalTiles(grid: World["grid"], glints: readonly Glint[]): Uint8Array {
   const tiles = new Uint8Array(grid.width * grid.height);
-  for (const cell of cells) {
-    for (const { x, y } of approaches(cell)) if (grid.inBounds(x, y)) tiles[grid.idx(x, y)] = 1;
+  for (const { approaches } of glints) {
+    for (const { x, y } of approaches) tiles[grid.idx(x, y)] = 1;
   }
   return tiles;
+}
+
+function walkingCost({ approaches }: Glint, costs: Int32Array, grid: World["grid"]): number {
+  let best = UNREACHED;
+  for (const { x, y } of approaches) best = Math.min(best, costs[grid.idx(x, y)]);
+  return best;
 }
 
 function nearestByWalking(
   { world, view }: GlintContext,
   from: Point,
-  candidates: readonly Point[],
+  candidates: readonly Glint[],
 ): Point | null {
+  if (candidates.length === 0) return null;
   const { grid } = world;
-  const goals = approachTiles(grid, candidates);
+  const goals = goalTiles(grid, candidates);
   const costs = pathCosts(grid, from, (x, y) => view.underStructure(x, y), goals);
   let best: Point | null = null;
   let bestWalking = UNREACHED;
   let bestStraight = Infinity;
-  for (const cell of candidates) {
-    const walking = walkingCost(cell, costs, grid);
-    const straight = squaredDistance(cell, from);
+  for (const glint of candidates) {
+    const walking = walkingCost(glint, costs, grid);
+    const straight = squaredDistance(glint.cell, from);
     if (walking < bestWalking || (walking === bestWalking && straight < bestStraight)) {
-      best = cell;
+      best = glint.cell;
       bestWalking = walking;
       bestStraight = straight;
     }
@@ -81,12 +88,13 @@ export function glintChoice(
   failed: readonly number[],
 ): Choice {
   const { grid } = context.world;
-  const cells = glintCells(context.world);
+  const glints = glintsOf(context.world);
   const now = context.view.reacher(harvester, "now");
-  const reachable = cells.filter((cell) => now(approaches(cell)));
-  const open = reachable.filter((cell) => !failed.includes(grid.idx(cell.x, cell.y)));
+  const open = glints.filter(
+    ({ cell, approaches }) => !failed.includes(grid.idx(cell.x, cell.y)) && now(approaches),
+  );
   const target = nearestByWalking(context, from, open);
   if (target) return { kind: "go", target };
   const structures = context.view.reacher(harvester, "structures");
-  return cells.some((cell) => structures(approaches(cell))) ? WAIT : GIVE_UP;
+  return glints.some(({ approaches }) => structures(approaches)) ? WAIT : GIVE_UP;
 }

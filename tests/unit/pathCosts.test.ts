@@ -56,4 +56,17 @@ describe("pathCosts", () => {
     expect(costAt(costs, grid, 2, 0)).toBe(ONE);
     expect(costAt(costs, grid, 8, 0)).toBe(UNREACHED);
   });
+
+  it("does not cut a corner past a single blocked side", () => {
+    const grid = new Grid(4, 4);
+    const oneSide = (x: number, y: number): boolean => x === 1 && y === 0;
+    const costs = pathCosts(grid, { x: 0, y: 0 }, oneSide, noGoals(grid));
+    expect(costAt(costs, grid, 1, 1)).toBe(2 * ONE);
+  });
+
+  it("reaches nothing from a start off the map beside a real row", () => {
+    const grid = new Grid(3, 3);
+    const costs = pathCosts(grid, { x: -1, y: 1 }, nothingBlocked, noGoals(grid));
+    expect(costs.every((cost) => cost === UNREACHED)).toBe(true);
+  });
 });
