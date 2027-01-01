@@ -55,4 +55,21 @@ describe("PathStore", () => {
     store.assign(1, [{ x: 6, y: 6 }]);
     expect(store.next(1)).toEqual({ x: 6, y: 6 });
   });
+
+  it("remembers which tiles a route crosses an idle friend on, until the path is cleared", () => {
+    const store = new PathStore(4, 10);
+    const steps = [
+      { x: 1, y: 0 },
+      { x: 2, y: 0 },
+    ];
+    store.assign(1, steps, [steps[1]]);
+    expect(store.isPlannedThroughFriend(1, steps[0])).toBe(false);
+    expect(store.isPlannedThroughFriend(1, steps[1])).toBe(true);
+    store.clear(1);
+    expect(store.isPlannedThroughFriend(1, steps[1])).toBe(false);
+  });
+
+  it("has no friend tiles for an entity that never had a path", () => {
+    expect(new PathStore(4, 10).friendTilesOf(3)).toEqual([]);
+  });
 });
