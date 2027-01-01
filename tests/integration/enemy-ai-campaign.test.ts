@@ -4,7 +4,6 @@ import type { Sim } from "../../src/sim/tick";
 import { playRestraint, sendEveryFighter } from "./support/restraintGame";
 
 const RUN_TICKS = 9000;
-const TEST_TIMEOUT_MS = 120_000;
 const ENEMY = 1;
 const RUSH_TICK = 1500;
 
@@ -24,29 +23,19 @@ describe.each([
 ])("level-01 with a %s player against a %s enemy, past the first wave", (...factions) => {
   const sim = play(factions);
 
-  it(
-    "trains units and launches an attack wave",
-    () => {
-      expect(commandsOfType(sim, "queueUnit").length).toBeGreaterThanOrEqual(1);
-      const attacks = commandsOfType(sim, "attackMove");
-      expect(attacks.length).toBeGreaterThanOrEqual(1);
-      expect(attacks[0].tick).toBeGreaterThan(6000);
-      const [first] = attacks.map(({ command }) =>
-        command.type === "attackMove" ? command : null,
-      );
-      expect(first?.unitIds.length).toBeGreaterThanOrEqual(2);
-    },
-    TEST_TIMEOUT_MS,
-  );
+  it("trains units and launches an attack wave", () => {
+    expect(commandsOfType(sim, "queueUnit").length).toBeGreaterThanOrEqual(1);
+    const attacks = commandsOfType(sim, "attackMove");
+    expect(attacks.length).toBeGreaterThanOrEqual(1);
+    expect(attacks[0].tick).toBeGreaterThan(6000);
+    const [first] = attacks.map(({ command }) => (command.type === "attackMove" ? command : null));
+    expect(first?.unitIds.length).toBeGreaterThanOrEqual(2);
+  });
 
-  it(
-    "holds no paid-for structure that has nowhere to stand",
-    () => {
-      const stuck = sim.world.production.items.filter(
-        (item) => item.player === ENEMY && item.producerId === STRUCTURE_QUEUE && item.ready,
-      );
-      expect(stuck).toEqual([]);
-    },
-    TEST_TIMEOUT_MS,
-  );
+  it("holds no paid-for structure that has nowhere to stand", () => {
+    const stuck = sim.world.production.items.filter(
+      (item) => item.player === ENEMY && item.producerId === STRUCTURE_QUEUE && item.ready,
+    );
+    expect(stuck).toEqual([]);
+  });
 });
