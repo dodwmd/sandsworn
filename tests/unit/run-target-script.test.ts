@@ -123,7 +123,7 @@ describe("scripts/run-target.sh", () => {
     },
   );
 
-  it.skipIf(!SCOPES).each(["exit", "SIGINT", "SIGTERM"] as const)(
+  it.skipIf(!SCOPES).each(["exit", "SIGINT", "SIGTERM", "SIGHUP"] as const)(
     "stops what the target left behind on %s",
     async (signal) => {
       const child = await leaveChild(signal);
