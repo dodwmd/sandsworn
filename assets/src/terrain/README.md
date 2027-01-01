@@ -31,3 +31,32 @@ Orientation: u is east, v is north. Sand ripple crests run along v (north to sou
 Memory (MiB, mips included): the terrain set is 13.42 MiB as RGBA8 and 3.35 MiB as BC7. With the 5.5 reserves (glint 1024 px, 4 masks 256 px, a second 128 px normal, all counted as RGBA8 before compression) the set is 20.17 MiB uncompressed and 5.04 MiB as BC7, against the 12 MiB budget. The budget only holds with GPU compression, so the loader must compress.
 
 Pit normal: maximum tilt 14.5 degrees, rms 3.7 degrees at mip 0 and 2.6 at mip 2 (4x4 box). One 8-bit level is about 0.45 degrees, so the relief stays above the BC7 error and is visible as soft pitting on rock.
+
+## Chasm (art bible 1b, 5.7)
+
+Textures (tone only, numpy, seamless) go to `public/textures/terrain/`; the 15 pieces are one GLB at `public/models/world/terrain/chasm.glb` (not under a faction: the chasm is terrain). `assets/README.md` still lists only faction folders and needs a one-line follow-up for `public/models/world/`.
+
+| Module                                                                                | Role                                                                                                   |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `chasm_keys.py`                                                                       | Tile key (8-neighbour mask plus side variants), the 1b.5 row table, rotation and mirror                |
+| `chasm_arms.py`, `chasm_valley.py`, `chasm_shape.py`, `chasm_mesh.py`, `chasm_tri.py` | Wall chains, lip, ground, floor and ear clipping for the 15 pieces (`chasm_pieces.py`)                 |
+| `chasm_glb.py`, `chasm_build.py`                                                      | Byte-reproducible GLB writer and reader, no Blender                                                    |
+| `chasm_tex.py`, `chasm_field.py`, `chasm_depth.py`, `chasm_bake.py`                   | Floor, wall and depth mask; periodic Voronoi (no 4D ghost arcs), grade and value floor from `bake.py`  |
+| `check_chasm_keys.py`                                                                 | Enumerates the reachable keys: 446 keys, row counts of 1b.5                                            |
+| `check_chasm_edges.py`                                                                | Export gate per piece; every side-by-side key pair in every hash variant must have equal edge profiles |
+| `check_chasm_glb.py`, `check_chasm_maps.py`, `check_chasm_tex.py`                     | GLB gate read back from the file; review maps assemble; texture checks and `--selftest`                |
+| `check_chasm_determinism.sh`, `chasm_render.py`                                       | Two clean builds must be identical; curated renders                                                    |
+
+```
+python3 assets/src/terrain/check_chasm_keys.py && python3 assets/src/terrain/check_chasm_edges.py && python3 assets/src/terrain/check_chasm_maps.py
+python3 assets/src/terrain/chasm_build.py && python3 assets/src/terrain/check_chasm_glb.py
+nix-shell --run "blender -b --factory-startup --python-exit-code 1 --python assets/src/terrain/chasm_bake.py -- public/textures/terrain"
+nix-shell --run "blender -b --factory-startup --python-exit-code 1 --python assets/src/terrain/check_chasm_tex.py -- public/textures/terrain"
+nix-shell --run "blender -b --factory-startup --python-exit-code 1 --python assets/src/terrain/check_chasm_tex.py -- --selftest public/textures/terrain"
+assets/src/terrain/check_chasm_determinism.sh
+nix-shell --run "blender -b --factory-startup --threads 6 --python-exit-code 1 --python assets/src/terrain/chasm_render.py -- public/textures/terrain public/models/world/terrain/chasm.glb assets/renders/terrain 32"
+```
+
+Piece contract. Tile units, x east, y north, z up, origin at the tile centre, ground at z 0, rim 0.03 proud, valley floor at -0.5, crack floor at -0.8 (glTF Y up: stored as x, z, -y). Each piece covers the whole tile: ground faces (outside the lip), a sloped 0.05 lip, vertical walls and the floor, at most 80 triangles (total 864 of 1,200). The opening is exactly 0.5 wide and centred at every edge shared with a crack; a valley shoulder (0.05 ground plus 0.05 lip, wall line 0.1 in) is the same on both tiles at every valley edge; where a crack meets a valley the floor ramps from -0.5 to -0.8 in the last 0.05 so the floors meet flush. Mirrored placements (V7a, V7b) need a negative x scale, which flips the culling. Of the opening range of 1b.2 (0.3 to 1.0) the pieces use 0.3 to 0.84 inside the tile, so the 0.05 lip stays inside the tile (deviation from the doc).
+
+Shader contract (GLB material extras). `COLOR_0` r is 1 on wall and lip, g is baked AO, b is 1 on ground faces (shade them with the tile's own ground texture). `TEXCOORD_0` is the ground plane at one repeat per 4 tiles (add the tile index modulo 4): floor and depth mask. `TEXCOORD_1` is the wall: u once per tile along the run, v from the lip so strata line up. Floor faces deeper than 0.65 tile are crack floor: multiply by `crackFloorFactor` (0.236, 17 percent of rock) and draw them with at least that value, never AO-darkened. The light is the world sun only. The three maps are shared files, not embedded in the GLB, and add 1.75 MiB raw (5.5 counts 1.75), 3.00 MiB as RGBA8 with mips, 0.75 MiB as BC7; the shared pit normal is reused.

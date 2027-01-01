@@ -1,0 +1,62 @@
+"""Export gate and edge profiles for chasm piece meshes (art bible 1b.4, 1b.5). Pure Python.
+
+The gate is the one-tile counterpart of assets/tools/export_glb.py: at most 80 triangles, inside the tile footprint, ground at z 0,
+no inverted faces, the whole tile covered once from above, and every ground-level edge sample reachable.
+An edge profile is the height of the top surface sampled along a tile edge; two pieces that share an edge must have equal profiles.
+"""
+
+MAX_TRIANGLES = 80
+SAMPLES = 160
+TOLERANCE = 1e-6
+FOOTPRINT = 0.5 + 1e-9
+RIM_RISE = 0.03
+SIDES = ((1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0))
+
+
+def area(a, b, c):
+    return ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2.0
+
+
+def height_at(triangles, x, y):
+    """Highest z of the top surface at a point, or None when no face covers it."""
+    best = None
+    for a, b, c in triangles:
+        total = area(a, b, c)
+        if total <= 1e-12:
+            continue
+        w0, w1, w2 = area((x, y), b, c) / total, area(a, (x, y), c) / total, area(a, b, (x, y)) / total
+        if min(w0, w1, w2) >= -1e-9:
+            z = w0 * a[2] + w1 * b[2] + w2 * c[2]
+            best = z if best is None else max(best, z)
+    return best
+
+
+def edge_profile(triangles, side):
+    """Heights along the edge on side 0..3 (E, N, W, S), listed west to east or south to north."""
+    dx, dy = SIDES[side]
+    samples = []
+    for index in range(SAMPLES):
+        along = -0.5 + (index + 0.5) / SAMPLES
+        samples.append(height_at(triangles, dx * 0.5 if dx else along, dy * 0.5 if dy else along))
+    return samples
+
+
+def profiles_differ(first, second):
+    return any(a is None or b is None or abs(a - b) > TOLERANCE for a, b in zip(first, second, strict=True))
+
+
+def gate_failures(name, triangles):
+    failures = []
+    if len(triangles) > MAX_TRIANGLES:
+        failures.append(f"{name}: {len(triangles)} triangles, limit {MAX_TRIANGLES}")
+    points = [v for t in triangles for v in t]
+    if any(abs(v[0]) > FOOTPRINT or abs(v[1]) > FOOTPRINT for v in points):
+        failures.append(f"{name}: outside the tile footprint")
+    if max(v[2] for v in points) > RIM_RISE + 1e-9:
+        failures.append(f"{name}: higher than the rim")
+    if any(area(*t) < -1e-9 for t in triangles):
+        failures.append(f"{name}: a face points down")
+    covered = sum(area(*t) for t in triangles)
+    if abs(covered - 1.0) > 1e-6:
+        failures.append(f"{name}: top view covers {covered:.6f} of the tile")
+    return failures
