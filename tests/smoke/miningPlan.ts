@@ -140,3 +140,13 @@ export function nearestTiles(tiles: readonly Tile[], base: Point, count: number)
 export function leastGlint(tiles: readonly Tile[]): Tile | undefined {
   return [...tiles].sort((a, b) => a.amount - b.amount)[0];
 }
+
+export function idsByDef(rows: readonly UnitRow[]): number[][] {
+  const groups = new Map<number, number[]>();
+  for (const { id, def } of rows) groups.set(def, [...(groups.get(def) ?? []), id]);
+  return [...groups.values()];
+}
+
+export function nearestField(fields: readonly Point[], base: Point): Point | undefined {
+  return [...fields].sort((a, b) => distance(a, base) - distance(b, base))[0];
+}

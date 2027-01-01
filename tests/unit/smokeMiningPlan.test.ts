@@ -3,14 +3,17 @@ import rules from "../../src/data/rules.json";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import { createDefLookup } from "../../src/sim/defs";
+import { enclosedSandCells } from "../smoke/groundGrid.ts";
 import {
   harvestersAmong,
+  idsByDef,
   interiorTiles,
   learnHarvesterDefs,
   leastGlint,
   loadPlanData,
   lostIds,
   miningBudget,
+  nearestField,
   nearestTiles,
   orderDecision,
   type PlanData,
@@ -136,5 +139,65 @@ describe("miningBudget", () => {
     const sluggish: PlanData = { ...data, unloadRate: data.unloadRate / 2 };
     expect(miningBudget(slow, trip)).toBeGreaterThan(miningBudget(data, trip));
     expect(miningBudget(sluggish, trip)).toBeGreaterThan(miningBudget(data, trip));
+  });
+});
+
+describe("probe groups", () => {
+  it("groups own unit ids by def so one rejected group cannot sink the rest", () => {
+    const rows = [
+      { id: 1, def: harvesterDef, state: 0 },
+      { id: 2, def: otherDef, state: 0 },
+      { id: 3, def: harvesterDef, state: 0 },
+    ];
+    expect(idsByDef(rows)).toEqual([[1, 3], [2]]);
+  });
+
+  it("picks the glint field nearest the base", () => {
+    const fields = [
+      { x: 48, y: 48 },
+      { x: 30, y: 72 },
+    ];
+    expect(nearestField(fields, { x: 14, y: 80 })).toEqual({ x: 30, y: 72 });
+    expect(nearestField([], { x: 14, y: 80 })).toBeUndefined();
+  });
+});
+
+describe("enclosedSandCells", () => {
+  const G = "Glint: 100";
+  const S = "Sand";
+
+  it("finds a sand probe with glint on all four sides", () => {
+    const grid = [
+      [G, G, G],
+      [G, S, G],
+      [G, G, G],
+    ];
+    expect(enclosedSandCells(grid)).toEqual([{ row: 1, col: 1 }]);
+  });
+
+  it("skips natural sand at the edge of the field", () => {
+    const grid = [
+      [G, G, S],
+      [G, S, S],
+      [G, G, S],
+    ];
+    expect(enclosedSandCells(grid)).toEqual([]);
+  });
+
+  it("skips a probe with no glint on one side", () => {
+    const grid = [
+      [G, null, G],
+      [G, S, G],
+      [G, G, G],
+    ];
+    expect(enclosedSandCells(grid)).toEqual([]);
+  });
+
+  it("counts glint last seen as glint", () => {
+    const grid = [
+      ["Glint: 5Last seen", S, "Glint: 5Last seen"],
+      [null, G, null],
+    ];
+    expect(enclosedSandCells(grid)).toEqual([]);
   });
 });

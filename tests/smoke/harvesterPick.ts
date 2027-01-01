@@ -15,3 +15,17 @@ const OWN_UNIT_ROWS = `(() => {
 export async function ownUnitRows(page: Cdp): Promise<UnitRow[]> {
   return ((await evaluate(page, OWN_UNIT_ROWS)) as UnitRow[] | undefined) ?? [];
 }
+
+export async function workingRowsSeen(page: Cdp): Promise<UnitRow[]> {
+  const seen = (await evaluate(page, "Object.values(window.__workingRows ?? {})")) as UnitRow[];
+  return seen;
+}
+
+const OWN_UNIT_DUMP = `(() => {
+  const e = window.__glintLast.entities;
+  return Array.from(e.id, (id, row) => [id, e.def[row], e.state[row], e.hp[row], e.owner[row], e.kind[row]].join("/"));
+})()`;
+
+export async function ownUnitDump(page: Cdp): Promise<string[]> {
+  return ((await evaluate(page, OWN_UNIT_DUMP)) as string[] | undefined) ?? [];
+}

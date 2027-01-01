@@ -172,11 +172,11 @@ async function inspect(holder: PageHolder, url: string): Promise<string[]> {
     problems.push(...(await cameraProblems(page)));
     problems.push(...(await producerProblems(page)));
     problems.push(...(await layoutProblems(page)));
-    problems.push(...(await glintMinedProblems(page)));
     problems.push(...(await glintTipProblems(page)));
     problems.push(...(await helpProblems(page)));
     problems.push(...(await helpLayoutProblems(page)));
     problems.push(...(await outcomeProblems(page)));
+    problems.push(...(await glintMinedProblems(page)));
   }
   const shotPath = process.env.SMOKE_SCREENSHOT;
   if (shotPath) await saveScreenshot(page, shotPath);
