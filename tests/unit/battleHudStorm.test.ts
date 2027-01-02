@@ -55,7 +55,10 @@ function mounted(): {
     stormSchedules: [storm],
   });
   const deliver = (tick: number, events: unknown[] = []): void => {
-    transport.deliver({ ...snapshotOfRows(tick, [unit, { ...unit, id: 8 }]), events } as SnapshotMessage);
+    transport.deliver({
+      ...snapshotOfRows(tick, [unit, { ...unit, id: 8 }]),
+      events,
+    } as SnapshotMessage);
   };
   return { root, selection, deliver };
 }
