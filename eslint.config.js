@@ -38,6 +38,7 @@ export default tseslint.config(
       "public/**",
     ],
   },
+  { linterOptions: { noInlineConfig: true } },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   ...tseslint.configs.stylisticTypeChecked,
