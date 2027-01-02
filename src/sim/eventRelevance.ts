@@ -41,7 +41,7 @@ function slabSeen(event: EventOf<"slabPlaced">, lens: EventLens): SimEvent | und
 }
 
 function toOwnPlayer(
-  event: EventOf<"commandRejected" | "structureReady">,
+  event: EventOf<"commandRejected" | "structureReady" | "queueSkipped">,
   lens: EventLens,
 ): SimEvent | undefined {
   return event.player === lens.player ? event : undefined;
@@ -110,6 +110,7 @@ const RULES: Rules = {
   victory: everyone,
   defeat: everyone,
   commandRejected: toOwnPlayer,
+  queueSkipped: toOwnPlayer,
 };
 
 function applyRule<T extends SimEvent["type"]>(

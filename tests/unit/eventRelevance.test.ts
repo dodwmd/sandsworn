@@ -130,6 +130,14 @@ describe.each(["victory", "defeat"] as const)("%s", (type) => {
   });
 });
 
+describe("queueSkipped", () => {
+  it("reaches only the player whose order it was", () => {
+    const own = { type: "queueSkipped", player: ME } as const;
+    expect(relevant(own)).toEqual([own]);
+    expect(relevant({ type: "queueSkipped", player: THEM })).toEqual([]);
+  });
+});
+
 describe("slabPlaced", () => {
   it("reaches the owner wherever it was laid", () => {
     const event = { type: "slabPlaced", player: ME, ...HIDDEN } as const;

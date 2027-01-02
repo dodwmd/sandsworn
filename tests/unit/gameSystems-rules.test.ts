@@ -17,12 +17,15 @@ vi.mock("../../src/data/rules.json", () => ({
   default: {
     lowPowerBuildSpeed: 500,
     queueLimit: 5,
+    orderQueueLimit: 2,
     moveVibration: 9,
     disturbanceTicks: 400,
     disturbanceCellSize: 4,
     disturbanceRange: 16000,
     slabCost: 20,
     sellRefundPercent: 50,
+    repairCostPercent: 25,
+    repairHpPerSecond: 20,
     replacementHarvester: { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" },
     wyrmAlert: { bannerTicks: 100, minimapPingTicks: 200 },
     assetAlert: { cooldownTicks: 40, minimapPingTicks: 240 },
@@ -42,6 +45,25 @@ describe("installGameSystems with other rules", () => {
     sim.step();
     expect(sim.world.vibration.at(toInt(sim.world.store.x[walker]), 2)).toBe(MOVE_VIBRATION);
   });
+
+  it("caps queued legs at the orderQueueLimit of rules.json", () => {
+    const data = loadGameData(rawGameContent);
+    const players = [
+      { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
+    ];
+    const sim = new Sim(createWorld({ width: 32, height: 32, seed: 1, players }));
+    installGameSystems(sim, data, requireLevel(data, "level-01"));
+    const walker = spawnShipped(sim, createDefLookup(data), "infantry", { owner: 0, x: 5, y: 2 });
+    sim.submit({ type: "move", unitIds: [walker], x: 12, y: 2 }, 0);
+    const reasons = [3, 4, 5].map((y) => {
+      sim.submit({ type: "move", unitIds: [walker], x: 12, y, queued: true }, 0);
+      return sim
+        .step()
+        .flatMap((event) => (event.type === "commandRejected" ? [event.reason] : []));
+    });
+    expect(reasons).toEqual([[], [], ["orderQueueFull"]]);
+  });
+
   it("spaces assetAttacked by the assetAlert cooldown of rules.json", () => {
     const data = loadGameData(rawGameContent);
     const players = [

@@ -6,6 +6,7 @@ import { playerOf, type ProductionContext } from "./production-context";
 import { owedAt, scaled } from "./production-math";
 import { placeStructure } from "./production-place";
 import { placeSlab } from "./production-slab";
+import { runRepairs, toggleRepair } from "./production-repair";
 import { sellStructure } from "./production-sell";
 import { cancelQueue, queueStructure, queueUnit } from "./production-queue";
 import { clearRally, setRally } from "./production-rally";
@@ -103,6 +104,8 @@ function dispatch(ctx: ProductionContext, playerId: number, command: Command): R
       return forPlayer(ctx, playerId, (p) => placeSlab(ctx, p, command));
     case "sell":
       return forPlayer(ctx, playerId, (p) => sellStructure(ctx, p, command.structureId));
+    case "repair":
+      return toggleRepair(ctx, command.structureId);
     case "setRally":
       return setRally(ctx, command.producerId, command.x, command.y);
     case "clearRally":
@@ -123,6 +126,7 @@ export function installProduction(sim: Sim, defs: DefLookup, rules: ProductionRu
     updatePower(world, defs);
     sweepOrphans(world);
     runQueues(contextOf(world));
+    runRepairs(contextOf(world));
   };
   const handler: CommandHandler = (world, playerId, command) =>
     dispatch(contextOf(world), playerId, command);

@@ -28,6 +28,8 @@ const context = {
   selection: selectionPorts().selection,
   sellRefundPercent: 50,
   stormSchedules: [],
+  repairCostPercent: 25,
+  repairHpPerSecond: 20,
   unitDefOf: createUnitDefLookup(data),
 };
 

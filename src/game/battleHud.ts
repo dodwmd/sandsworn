@@ -25,6 +25,7 @@ import { createProducerHint, type ProducerHint } from "./producerHint";
 import { createReadyNotice } from "./readyNotice";
 import { wasRejected } from "./rejectNotice";
 import { clearSelectedRally } from "./rallyControl";
+import { repairSelected } from "./repairControl";
 import { sellSelected } from "./sellControl";
 import { selectionPanelOf } from "./stormedSelection";
 import { selectedTrainer, selectedStructureId, structurePanelView } from "./structureSelection";
@@ -192,6 +193,9 @@ function mountStructureControls(
   return mountStructurePanel(slot, {
     onSell: () => {
       sellSelected(ports);
+    },
+    onRepair: () => {
+      repairSelected(ports);
     },
     onQueue: (unitId, shiftKey) => {
       queueOnSelected(ports, unitId, shiftKey);

@@ -28,7 +28,7 @@ interface AttackMoveMode {
   isArmed(): boolean;
   arm(): void;
   cancel(): void;
-  commitAt(point: PixelPoint): void;
+  commitAt(point: PixelPoint, queued: boolean): void;
 }
 
 function createAttackMoveMode(ports: OrderKeyPorts): AttackMoveMode {
@@ -45,10 +45,10 @@ function createAttackMoveMode(ports: OrderKeyPorts): AttackMoveMode {
     cancel() {
       set(false);
     },
-    commitAt(point) {
+    commitAt(point, queued) {
       set(false);
       const target = ports.targetAt(point);
-      if (target) ports.send(attackMoveOrder(ports.liveSelection(), target, ports.player));
+      if (target) ports.send(attackMoveOrder(ports.liveSelection(), target, ports.player, queued));
     },
   };
 }
@@ -61,7 +61,7 @@ function routeAttackMove(handlers: PointerHandlers, mode: AttackMoveMode): Point
     },
     select(rect, modifiers) {
       if (!mode.isArmed()) handlers.select(rect, modifiers);
-      else if (!isDragBox(rect)) mode.commitAt({ sx: rect.x0, sy: rect.y0 });
+      else if (!isDragBox(rect)) mode.commitAt({ sx: rect.x0, sy: rect.y0 }, modifiers.shift);
     },
     order(point, modifiers) {
       if (mode.isArmed()) mode.cancel();

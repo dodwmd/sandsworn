@@ -149,7 +149,7 @@
   --slot-room: max(0px, calc(var(--side-height) - var(--hud-min) - var(--list-min) - 1rem));
   --slot-rest: min(6.5rem, var(--slot-room));
   --slot-cap: min(calc(var(--side-height) * 0.6), var(--slot-room));
-  --slot-header: 6.75rem;
+  --slot-header: 8.4rem;
   --slot-unit-row: 2.5rem;
   --slot-queue-row: 2rem;
   position: absolute;

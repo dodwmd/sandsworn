@@ -119,6 +119,7 @@ describe("snapshot hud", () => {
       powerUsed: 0,
       queue: [],
       rallies: [],
+      repairs: [],
     });
   });
 
