@@ -73,6 +73,7 @@ export { MAP_LEGEND } from "./mapRows";
 
 const nonEmpty = z.string().min(1);
 const MAX_OBJECTIVE_TEXT = 60;
+const COUNT_PLACEHOLDER = "{count}";
 export const DefIdSchema = z
   .string()
   .regex(
@@ -299,7 +300,13 @@ const WinConditionSchema = z.enum(["destroy-all-enemy-structures"]);
 const LoseConditionSchema = z.enum(["lose-all-player-structures"]);
 
 const objectiveText = z.string().trim().min(1).max(MAX_OBJECTIVE_TEXT);
-const ObjectiveSchema = z.strictObject({ win: objectiveText, warnLast: objectiveText });
+const ObjectiveSchema = z.strictObject({
+  win: objectiveText,
+  warnLast: objectiveText,
+  countSeen: objectiveText.includes(COUNT_PLACEHOLDER),
+  noneSpotted: objectiveText,
+  noneStanding: objectiveText,
+});
 
 export const StormDefSchema = z.strictObject({
   warnTicks: count.max(MAX_STORM_TICKS),

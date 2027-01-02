@@ -355,7 +355,10 @@
   "loseCondition": "lose-all-player-structures",
   "objective": {
     "win": "Destroy all enemy structures",
-    "warnLast": "Keep one structure standing"
+    "warnLast": "Keep one structure standing",
+    "countSeen": "{count} known standing",
+    "noneSpotted": "none spotted yet",
+    "noneStanding": "none known standing"
   },
   "storyRefs": [
     "level-01-meridian-briefing",

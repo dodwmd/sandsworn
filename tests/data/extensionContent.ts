@@ -148,7 +148,13 @@ function ashFlatsLevel(id: string, waveTick: number): Raw {
     wyrms: { count: 1, spawn: [{ x: 14, y: 14 }], params: { warningRange: 8000 } },
     winCondition: "destroy-all-enemy-structures",
     loseCondition: "lose-all-player-structures",
-    objective: { win: "Destroy all enemy structures", warnLast: "Keep one structure standing" },
+    objective: {
+      win: "Destroy all enemy structures",
+      warnLast: "Keep one structure standing",
+      countSeen: "{count} known standing",
+      noneSpotted: "none spotted yet",
+      noneStanding: "none known standing",
+    },
     storyRefs: storyRefs(id, ALL_FACTIONS),
   };
 }
