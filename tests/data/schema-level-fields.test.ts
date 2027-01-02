@@ -146,3 +146,36 @@ describe("win and lose conditions", () => {
     expect(withLevel({ [key]: value }).success).toBe(false);
   });
 });
+
+const OBJECTIVE = {
+  win: "Win",
+  warnLast: "Careful",
+  countSeen: "{count} standing",
+  noneSpotted: "none yet",
+  noneStanding: "none left",
+};
+
+describe("objective text", () => {
+  it("accepts every objective line", () => {
+    expect(withLevel({ objective: OBJECTIVE }).success).toBe(true);
+  });
+
+  it("accepts text of exactly 60 characters", () => {
+    const sixty = "x".repeat(60);
+    expect(withLevel({ objective: { ...OBJECTIVE, win: sixty } }).success).toBe(true);
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["blank win", { ...OBJECTIVE, win: "  " }],
+    ["blank warnLast", { ...OBJECTIVE, warnLast: "" }],
+    ["blank noneSpotted", { ...OBJECTIVE, noneSpotted: "" }],
+    ["blank noneStanding", { ...OBJECTIVE, noneStanding: " " }],
+    ["61 characters", { ...OBJECTIVE, win: "x".repeat(61) }],
+    ["count without placeholder", { ...OBJECTIVE, countSeen: "many standing" }],
+    ["missing line", { win: "x", warnLast: "x" }],
+    ["unknown key", { ...OBJECTIVE, extra: "x" }],
+  ])("rejects %s", (_name, objective) => {
+    expect(withLevel({ objective }).success).toBe(false);
+  });
+});

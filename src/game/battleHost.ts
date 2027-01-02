@@ -10,7 +10,7 @@ import { PlacementMode } from "../ui/placement";
 import { mountSpeedControl } from "../ui/speedControl";
 import { SelectionStore } from "../ui/selectionStore";
 import type { Outcome } from "../ui/outcome";
-import { createDefLookup } from "../sim/defs";
+import { createDefLookup, EntityKind } from "../sim/defs";
 import type { ControlsHooks } from "./battleControls";
 import { mountBattleHud, type BattleHudContext } from "./battleHud";
 import { startBattleView, type BattleHooks } from "./battleView";
@@ -19,6 +19,7 @@ import { createStructureDefLookup } from "./structureDefLookup";
 import { levelTerrain } from "./levelTerrain";
 import { createProducerLookup } from "./producerLookup";
 import { createRefineryLookup } from "./refineryLookup";
+import { mountObjectiveHud } from "./objectiveHud";
 import { createOutcomeWatch } from "./outcomeWatch";
 import type { GameCommand } from "./protocol";
 import { createShapeResolver } from "./shapeResolver";
@@ -42,6 +43,7 @@ export interface BattleEnvironment {
 }
 
 const BATTLE_SEED = 1;
+const UNIT_FOOTPRINT = { w: 1, h: 1 };
 
 function requireFaction(data: GameData, houseId: string): FactionDef {
   const faction = data.factions.get(houseId);
@@ -113,6 +115,20 @@ function battleHooks(env: BattleEnvironment, level: LevelDef, wiring: Wiring): B
   };
 }
 
+function watchBattle(env: BattleEnvironment, client: SimClient, level: LevelDef): Dispose {
+  const structureDefOf = createStructureDefLookup(env.data);
+  const stopObjective = mountObjectiveHud(env.root, client, {
+    text: level.objective,
+    mapWidth: level.map.width,
+    footprintOf: (def) => structureDefOf(def, EntityKind.structure)?.footprint ?? UNIT_FOOTPRINT,
+  });
+  const stopWatch = client.onSnapshot(createOutcomeWatch(LOCAL_PLAYER, env.onOutcome));
+  return () => {
+    stopWatch();
+    stopObjective();
+  };
+}
+
 function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispose {
   const level = env.data.levels.get(levelId);
   if (!level) throw new Error(`unknown level ${levelId}`);
@@ -125,9 +141,9 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
   let stopHud: Dispose | undefined;
   let stopSpeed: Dispose | undefined;
   let stopView: Dispose | undefined;
-  let stopOutcome: Dispose | undefined;
+  let stopWatch: Dispose | undefined;
   const stop = (): void => {
-    stopOutcome?.();
+    stopWatch?.();
     stopView?.();
     stopSpeed?.();
     stopHud?.();
@@ -160,7 +176,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
         ports: { submit, placement, selection, unitDefOf },
       }),
     );
-    stopOutcome = client.onSnapshot(createOutcomeWatch(LOCAL_PLAYER, env.onOutcome));
+    stopWatch = watchBattle(env, client, level);
     client.init({ level: levelId, factions: [houseId, enemy], seed: BATTLE_SEED });
   } catch (error) {
     stop();

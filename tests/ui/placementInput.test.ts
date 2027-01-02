@@ -82,13 +82,13 @@ describe("routePlacement", () => {
     const routed = routePlacement(base, placement);
     routed.preview(rect);
     routed.select(rect, mods);
-    routed.order({ sx: 5, sy: 6 });
+    routed.order({ sx: 5, sy: 6 }, { meta: true });
     routed.hover?.({ sx: 7, sy: 8 });
     routed.release?.({ sx: 9, sy: 9 }, true);
     expect(base.release).toHaveBeenCalledWith({ sx: 9, sy: 9 }, true);
     expect(base.preview).toHaveBeenCalledWith(rect);
     expect(base.select).toHaveBeenCalledWith(rect, mods);
-    expect(base.order).toHaveBeenCalledWith({ sx: 5, sy: 6 });
+    expect(base.order).toHaveBeenCalledWith({ sx: 5, sy: 6 }, { meta: true });
     expect(placement.confirm).not.toHaveBeenCalled();
     expect(placement.cancel).not.toHaveBeenCalled();
     expect(placement.hover).not.toHaveBeenCalled();

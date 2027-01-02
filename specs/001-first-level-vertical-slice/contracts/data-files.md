@@ -7,7 +7,7 @@
 | `src/data/units.json` | `UnitDef[]` | Includes harvester, lifter, wyrm params |
 | `src/data/levels/*.json` | `LevelDef` | One file per level |
 | `src/data/story/*.json` | `StoryBeat[]` | One file per level |
-| `src/data/rules.json` | `Rules` (`src/data/rules.ts`; `ProductionRules` is a `Pick` of it) | `lowPowerBuildSpeed` (per-mille, 1 to 1000), `queueLimit` and `moveVibration` (1 to 255, equal to the sim `MAX_VIBRATION`); loaded by `loadRules`, separate from `loadGameData` |
+| `src/data/rules.json` | `Rules` (`src/data/rules.ts`; `ProductionRules` is a `Pick` of it) | `lowPowerBuildSpeed` (per-mille, 1 to 1000), `queueLimit`, `moveVibration` (1 to 255, equal to the sim `MAX_VIBRATION`), `disturbanceTicks` (1 to 12,000), `disturbanceCellSize` (2 to 64 tiles) and `disturbanceRange` (1,000 to 100,000 thousandths of a tile); loaded by `loadRules`, separate from `loadGameData` |
 | `src/data/damageMultipliers.json` | `DamageMultipliers` (`src/data/damageMultipliers.ts`) | Per-mille multiplier for every `damageType` against every `armour` class (0 to 10,000, exhaustive); loaded by `loadDamageMultipliers`, read through `damageMultiplier` in `src/sim/damage.ts` (throws `RangeError` for an unknown class) |
 
 Rules enforced at load (and by tests): every def id (and every reference to one) matches the shared def-id rule in `src/shared/def-id.ts` (`^[a-z][a-z0-9-]{0,63}$`, the same check the sim applies to commands); unique ids; all referenced ids exist; each faction can
@@ -49,6 +49,14 @@ Enemy restraint (issue #338; orchestrator decision, owner to confirm): `enemy.re
 - After contact the AI plays as before, with wave ticks shifted by `max(0, contactTick - earliest wave tick)`: contact before the earliest wave tick changes nothing, contact later sends the first wave at once and keeps the authored spacing between waves. Surplus spending resumes launching its spare force under the same rule.
 - While the gate is shut the AI still stocks the next wave and the spare force (they wait at home as defenders, bounded by `maxSpareUnits`), and spends the rest on defence: once the build order is done, the bank is above `surplus.bankThreshold` and the spare force is full, it queues `defence.structure` (if affordable, its requirements are owned and it has a free site) until it owns or has queued `defence.max` of them. Anything beyond that stays in the bank; with level-01 income the bank stays under 20,000 until the fallback (`tests/integration/support/passiveSpends.ts`).
 - Level-01: `homeRadius` 14, `fallbackTick` 12000 (ten minutes), defence `emplacement` x 3.
+
+Enemy response (issue #574; orchestrator decision, owner to confirm): `enemy.response` is optional, `{retreatLossPercent, defenceRadius}`. Without it the AI does not track its waves and does not retreat, retarget or answer attacks. `retreatLossPercent` is a whole percent, 1 to 100; `defenceRadius` is whole tiles, 1 to `MAX_RESPONSE_RADIUS` (1024), Chebyshev. Rules, in `src/ai/waveResponse.ts`, `waveMemory.ts` and `defence.ts`, all commands only and no randomness:
+
+- Wave memory: a launched wave is recorded as `AiMemory.wave` (its units by id and def id, its launched size, `spent`, `patrolStep`). Each think drops the units missing from the snapshot, so a later unit that reuses a dead unit's id is never a survivor.
+- Retreat: when more than `retreatLossPercent` of the launched size is gone, the survivors attack-move to the yard (else the first structure; nothing when there is none) and the wave is spent until the next wave launches.
+- Retarget: idle survivors of a live wave that are not within 3 tiles of a seen player structure attack-move to the one nearest the first of them. With no player structure seen they walk the seen glint fields in turn, skipping fields within `defenceRadius` of the AI's own structures (the snapshot cannot tell which field the player mines; orchestrator decision, owner to confirm).
+- Defence: a structure whose hit points fell since the last think (`AiSnapshot.structureHealth` against `AiMemory.structureHealth`; a structure with no earlier reading is not attacked) makes idle infantry and vehicles within `defenceRadius` of it, that are not firing (`OwnedUnit.firing`, the weapon is cooling down), not in a live wave and not ordered this think, attack-move to it.
+- Level-01: `retreatLossPercent` 60, `defenceRadius` 10.
 
 Enemy house: `enemy.faction` is a house id or the literal `opposite`, the house the player did not pick.
 The loader skips the faction reference check for the literal and instead requires every house to have an

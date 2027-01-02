@@ -20,10 +20,10 @@ export function withRallyOrders(
 ): PointerHandlers {
   return {
     ...handlers,
-    order(point) {
+    order(point, modifiers) {
       const structure = store.structure;
       if (structure === undefined) {
-        handlers.order(point);
+        handlers.order(point, modifiers);
         return;
       }
       const target = ports.targetAt(point);

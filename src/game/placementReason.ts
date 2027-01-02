@@ -10,6 +10,7 @@ const DETAIL_TEXT: Readonly<Record<string, string>> = {
   notRock: rejectText("notRock"),
   alreadySlab: rejectText("alreadySlab"),
   notAdjacent: rejectText("notAdjacent"),
+  notSeen: rejectText("notSeen"),
 };
 
 export function placementReasonText(reason: string): string {

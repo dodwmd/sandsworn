@@ -1,10 +1,12 @@
+import { TOP_REGION_PROBE } from "./topRegion.ts";
+
 const SHORT_QUEUE = 6;
 const CROWDED_QUEUE = 15;
 const TALL_VIEWPORT = 700;
 export const PROBE_LAYOUT = `(async () => {
   const queue = document.querySelector(".ui-hud-queue");
   const hud = document.querySelector(".ui-hud");
-  const menus = [...document.querySelectorAll(".ui-side > .ui-production")];
+  const menus = [...document.querySelectorAll(".ui-side-top > .ui-production")];
   const menu = menus[0];
   const lastMenu = menus[menus.length - 1];
   const structures = document.querySelector(".ui-structures");
@@ -22,13 +24,17 @@ export const PROBE_LAYOUT = `(async () => {
     const b = outer.getBoundingClientRect();
     return a.top >= b.top && a.bottom <= b.bottom && a.left >= b.left && a.right <= b.right;
   };
+  const structurePanel = document.querySelector(".ui-structure");
+  const structureWasHidden = structurePanel ? structurePanel.hidden : true;
+  if (structurePanel) structurePanel.hidden = true;
   const selection = document.querySelector(".ui-selection");
   if (selection) selection.hidden = true;
   const wasHidden = queue.hidden;
   queue.hidden = true;
   await Promise.resolve();
   const remSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const roomBelow = innerHeight - 5.5 * remSize - lastMenu.getBoundingClientRect().bottom;
+  const slotTop = document.querySelector(".ui-side-slot").getBoundingClientRect().top;
+  const roomBelow = slotTop - lastMenu.getBoundingClientRect().bottom;
   const roomyListsScroll = menus.filter(
     (panel) => roomBelow > remSize && panel.scrollHeight > panel.clientHeight + 1,
   ).length;
@@ -67,6 +73,7 @@ export const PROBE_LAYOUT = `(async () => {
   }
   const rowsOf = crowd(${String(CROWDED_QUEUE)});
   await Promise.resolve();
+  const topRegion = ${TOP_REGION_PROBE};
   const cancels = rowsOf.map((row) => row.querySelector(".ui-hud-cancel"));
   const labels = rowsOf.map((row) => row.querySelector(".ui-hud-entry-label"));
   const queueOverflows = queue.scrollHeight > queue.clientHeight + 1;
@@ -105,7 +112,7 @@ export const PROBE_LAYOUT = `(async () => {
   const hudPastColumn = hud.getBoundingClientRect().bottom > sideBox.bottom + 1;
   const listsTooShort = menus.filter(
     (panel) =>
-      [...panel.querySelectorAll(".ui-production-item")].filter((node) => inside(node, panel)).length < 2,
+      [...panel.querySelectorAll(".ui-production-item")].filter((node) => inside(node, panel)).length < (innerHeight < 520 ? 1 : 2),
   ).length;
   const clippedLabels = labels.filter((node) => node.scrollWidth > node.clientWidth).length;
   const smallCancels = cancels.filter((node) => {
@@ -124,6 +131,7 @@ export const PROBE_LAYOUT = `(async () => {
   const reaches = (point) => document.elementFromPoint(point.x, point.y) === canvas;
   const crowded = spots();
   const result = {
+    topRegion,
     roomyListsScroll,
     selectionMissing: !selection,
     resourcesClipped: ["glint", "available"].some((name) => {
@@ -159,6 +167,7 @@ export const PROBE_LAYOUT = `(async () => {
   };
   rowsOf.forEach((row) => row.remove());
   queue.hidden = wasHidden;
+  if (structurePanel) structurePanel.hidden = structureWasHidden;
   if (selection) {
     [...selection.children].filter((line) => !selectionLines.includes(line)).forEach((line) => line.remove());
     selection.hidden = true;

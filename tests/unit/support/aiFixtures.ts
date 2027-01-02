@@ -69,8 +69,11 @@ export function snapshot(overrides: Partial<AiSnapshot> = {}): AiSnapshot {
     pendingUnits: [],
     placementSites: {},
     unplaceableStructures: [],
+    slabSites: {},
+    slabCost: 20,
     glintSites: [],
     visibleEnemyStructures: [],
+    structureHealth: {},
     engaged: false,
     ...overrides,
   };
@@ -81,7 +84,7 @@ export function unit(
   defId: string,
   activity: OwnedUnit["activity"] = "idle",
 ): OwnedUnit {
-  return { id, defId, x: 70 + id, y: 20 + id, activity };
+  return { id, defId, x: 70 + id, y: 20 + id, activity, firing: false };
 }
 
 export const built = (...defIds: string[]): OwnedStructure[] => [

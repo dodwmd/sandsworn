@@ -113,7 +113,12 @@ function dispatch(ctx: ProductionContext, playerId: number, command: Command): R
 }
 
 export function installProduction(sim: Sim, defs: DefLookup, rules: ProductionRules): void {
-  const contextOf = (world: World): ProductionContext => ({ world, defs, rules });
+  const contextOf = (world: World): ProductionContext => ({
+    world,
+    defs,
+    rules,
+    sees: (player, x, y) => sim.fog?.isVisible(player, x, y) ?? true,
+  });
   const system: System = (world) => {
     updatePower(world, defs);
     sweepOrphans(world);

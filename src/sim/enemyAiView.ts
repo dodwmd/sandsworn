@@ -9,4 +9,5 @@ export interface AiView {
   readonly fog: Fog | undefined;
   readonly glintFields: readonly Point[];
   readonly candidates: readonly string[];
+  readonly slabCost: number;
 }

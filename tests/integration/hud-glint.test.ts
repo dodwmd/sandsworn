@@ -7,6 +7,7 @@ import type { HudRecord } from "../../src/game/protocol";
 import { createDefLookup } from "../../src/sim/defs";
 import { PlacementMode } from "../../src/ui/placement";
 import { selectionPorts } from "../unit/support/selectionPorts";
+import { defSpeedTable } from "../../src/sim/unitSpeeds";
 import { installEconomy } from "../../src/sim/economy";
 import { economyTables } from "../../src/sim/economyTables";
 import { flierLookup } from "../../src/sim/fliers";
@@ -33,7 +34,7 @@ function mineAndShow(): number[] {
     { type: "init", level: level.id, factions: ["meridian", "tessarine"], seed: 42 },
     level,
   );
-  installEconomy(sim, economyTables(data, defs), {
+  installEconomy(sim, economyTables(data, defs, defSpeedTable(data, defs)), {
     footprints: footprintTable(data, defs),
     isFlier: flierLookup(defs),
   });

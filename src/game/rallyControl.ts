@@ -2,7 +2,7 @@ import type { SelectionStore } from "../ui/selectionStore";
 import type { GameCommand, SnapshotMessage } from "./protocol";
 import { selectedStructureId } from "./structureSelection";
 
-export interface RallyPorts {
+export interface ClearRallyPorts {
   readonly selection: SelectionStore;
   readonly latest: () => SnapshotMessage | undefined;
   readonly submit: (commands: readonly GameCommand[]) => void;
@@ -12,7 +12,7 @@ export function rallyCommand(producerId: number, cell: { x: number; y: number })
   return { type: "setRally", producerId, x: cell.x, y: cell.y };
 }
 
-export function clearSelectedRally({ selection, latest, submit }: RallyPorts): void {
+export function clearSelectedRally({ selection, latest, submit }: ClearRallyPorts): void {
   const snapshot = latest();
   const producerId = snapshot && selectedStructureId(snapshot, selection);
   if (producerId !== undefined) submit([{ type: "clearRally", producerId }]);

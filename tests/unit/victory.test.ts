@@ -147,8 +147,10 @@ describe("defeat", () => {
     rig.spawn("infantry", ENEMY, 9, 7);
     rig.spawn("infantry", PLAYER, 16, 23);
     const events = rig.run(1);
-    expect(eventsOf(events, "defeat")).toHaveLength(1);
+    expect(eventsOf(events, "structureDestroyed")).toHaveLength(2);
+    expect(eventsOf(events, "defeat")).toEqual([{ type: "defeat", player: PLAYER }]);
     expect(eventsOf(events, "victory")).toEqual([]);
+    expect(rig.sim.world.battle.outcome).toBe(Outcome.Defeat);
   });
 
   it("does not end a battle in which nobody has a structure", () => {
