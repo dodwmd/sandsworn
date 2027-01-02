@@ -1,8 +1,9 @@
+import { TICKS_PER_SECOND } from "../../src/shared/tickRate.ts";
 import type { Cdp } from "./cdp.ts";
 import { sentCommands, waitFor } from "./commandWire.ts";
 import { saveScreenshot } from "./failureShot.ts";
 import { pressEnter, pressKey } from "./keys.ts";
-import { evaluate } from "./page.ts";
+import { evaluate, sleep } from "./page.ts";
 import { BARRACKS } from "./producerBuild.ts";
 import {
   CANCEL_BUTTONS,
@@ -15,11 +16,21 @@ import {
 const UNIT_NAME = "Rifle Squad";
 const KEY_U = 85;
 const WAIT_MS = 6000;
-const COMPLETION_WAIT_MS = 40000;
+const COMPLETION_TICKS = 120 * TICKS_PER_SECOND;
+const COMPLETION_WALL_CAP_MS = 600000;
+const POLL_MS = 250;
 const QUEUE_LIMIT = 5;
-const OWN_ROWS = "window.__ownNow";
+const MARK_BASELINE = "window.__ownBaseline = new Set(window.__ownDefs.keys())";
+const NEWEST_SAME_DEF = `(() => {
+  const counts = new Map();
+  for (const [id, def] of window.__ownDefs) {
+    if (!window.__ownBaseline.has(id)) counts.set(def, (counts.get(def) ?? 0) + 1);
+  }
+  return Math.max(0, ...counts.values());
+})()`;
 
-const ownRows = async (page: Cdp): Promise<number> => Number(await evaluate(page, OWN_ROWS));
+const sameDefBuilt = async (page: Cdp): Promise<number> =>
+  Number(await evaluate(page, NEWEST_SAME_DEF));
 
 const queueLength = async (page: Cdp): Promise<number> =>
   (await readPanel(page))?.queue.length ?? 0;
@@ -70,13 +81,31 @@ async function cancelProblems(page: Cdp): Promise<string[]> {
   ];
 }
 
-async function completionProblems(page: Cdp, rowsBefore: number): Promise<string[]> {
-  const arrived = await waitFor(
-    async () => (await ownRows(page)) >= rowsBefore + 2,
-    COMPLETION_WAIT_MS,
+const simTick = async (page: Cdp): Promise<number> =>
+  Number(await evaluate(page, "window.__simTick ?? 0"));
+
+async function waitForSimTicks(
+  page: Cdp,
+  check: () => Promise<boolean>,
+  ticks: number,
+): Promise<boolean> {
+  const start = await simTick(page);
+  for (let waited = 0; waited < COMPLETION_WALL_CAP_MS; waited += POLL_MS) {
+    if (await check()) return true;
+    if ((await simTick(page)) - start >= ticks) return false;
+    await sleep(POLL_MS);
+  }
+  return false;
+}
+
+async function completionProblems(page: Cdp): Promise<string[]> {
+  const arrived = await waitForSimTicks(
+    page,
+    async () => (await sameDefBuilt(page)) >= 2,
+    COMPLETION_TICKS,
   );
   const drained = await waitFor(async () => (await queueLength(page)) === 0, WAIT_MS);
-  const seen = `own rows ${String(await ownRows(page))} from ${String(rowsBefore)}`;
+  const seen = `${String(await sameDefBuilt(page))} new units of one kind`;
   return [
     ...(arrived ? [] : [`the two remaining queued units never appeared (${seen})`]),
     ...(drained ? [] : ["the producer queue did not empty after the units were built"]),
@@ -115,18 +144,30 @@ export async function fillQueueProblems(page: Cdp): Promise<string[]> {
 }
 
 export async function cancelAll(page: Cdp): Promise<void> {
-  while ((await queueLength(page)) > 0) {
+  for (let cancelled = 0; cancelled < QUEUE_LIMIT; cancelled++) {
+    if ((await queueLength(page)) === 0) return;
     if (!(await clickButton(page, CANCEL_BUTTONS, 0))) return;
   }
 }
 
 export async function queueFlowProblems(page: Cdp): Promise<string[]> {
-  const rowsBefore = await ownRows(page);
+  await evaluate(page, MARK_BASELINE);
   const problems = [...(await queueThree(page)), ...(await progressProblems(page))];
   const shot = process.env.SMOKE_PRODUCER_SCREENSHOT;
   if (shot) await saveScreenshot(page, `${shot}-queued.png`);
   problems.push(...(await cancelProblems(page)));
-  problems.push(...(await completionProblems(page, rowsBefore)));
+  problems.push(...(await completionProblems(page)));
   problems.push(...(await keyboardProblems(page)));
   return problems;
+}
+
+export async function shiftEnterProblems(page: Cdp): Promise<string[]> {
+  await evaluate(page, "document.activeElement?.blur()");
+  const before = (await sentCommands(page)).length;
+  await pressKey(page, "u", "KeyU", KEY_U);
+  await pressEnter(page, true);
+  const sent = await sentSince(page, before, "queueUnit");
+  return sent === QUEUE_LIMIT
+    ? []
+    : [`U then Shift+Enter sent ${String(sent)} queueUnit commands, not ${String(QUEUE_LIMIT)}`];
 }

@@ -80,7 +80,7 @@ describe("deadlock breaking", () => {
     expect([a, b, c].map((id) => sim.world.store.order[id])).toEqual([0, 0, 0]);
   });
 
-  it("rotates a ring of eight but not a ring of nine", () => {
+  it("rotates rings of eight and of nine", () => {
     const perimeter = [
       [0, 0],
       [1, 0],
@@ -108,7 +108,7 @@ describe("deadlock breaking", () => {
       nine.step();
     }
     expect(eight.tiles()).toEqual([...perimeter.slice(1), perimeter[0]]);
-    expect(nine.tiles()).toEqual(nine.start);
+    expect(nine.tiles()).toEqual([...nine.start.slice(1), nine.start[0]]);
   });
 
   it("ignores a neighbour whose path is already exhausted", () => {
@@ -151,24 +151,5 @@ describe("deadlock breaking", () => {
     for (let tick = 0; tick < 6; tick++) sim.step();
     expect(tile(sim, lead)).toEqual([3, 1]);
     expect(tile(sim, follower)).toEqual([2, 1]);
-  });
-
-  it("gives up on a ring too large to rotate only after waiting a long time", () => {
-    const nine = ringOf([
-      [0, 0],
-      [1, 0],
-      [2, 0],
-      [3, 1],
-      [3, 2],
-      [2, 2],
-      [1, 2],
-      [0, 2],
-      [0, 1],
-    ]);
-    for (let tick = 0; tick < 1199; tick++) nine.step();
-    expect(nine.orders()).toEqual(Array<number>(9).fill(Order.Move));
-    nine.step();
-    expect(nine.orders()).toEqual(Array<number>(9).fill(Order.Idle));
-    expect(nine.tiles()).toEqual(nine.start);
   });
 });

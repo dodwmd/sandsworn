@@ -1,3 +1,4 @@
+import { defSpeedTable } from "../../src/sim/unitSpeeds";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "../../src/data/loader";
 import { StructureDefSchema, UnitDefSchema } from "../../src/data/schema";
@@ -30,7 +31,7 @@ describe("economy numbers in data", () => {
 
   it("feeds the shipped harvester and refinery numbers into the economy tables", () => {
     const defs = createDefLookup(data);
-    const tables = economyTables(data, defs);
+    const tables = economyTables(data, defs, defSpeedTable(data, defs));
     const harvester = indexed(defs.unit("harvester"));
     const refinery = indexed(defs.structure("refinery"));
     expect(tables.capacity[harvester.index]).toBe(harvester.def.harvest?.capacity);
@@ -40,7 +41,11 @@ describe("economy numbers in data", () => {
   });
 
   it("marks exactly one harvester and one refinery in the shipped tables", () => {
-    const tables = economyTables(data, createDefLookup(data));
+    const tables = economyTables(
+      data,
+      createDefLookup(data),
+      defSpeedTable(data, createDefLookup(data)),
+    );
     expect(tables.unloadRate.filter((rate) => rate > 0)).toHaveLength(1);
     expect(tables.capacity.filter((capacity) => capacity > 0)).toHaveLength(1);
   });

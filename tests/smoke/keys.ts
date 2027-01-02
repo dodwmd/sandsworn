@@ -17,8 +17,16 @@ export async function pressKey(
 
 const KEY_ENTER = 13;
 
-export async function pressEnter(page: Cdp): Promise<void> {
-  const base = { code: "Enter", key: "Enter", windowsVirtualKeyCode: KEY_ENTER, text: "\r" };
+const SHIFT_MODIFIER = 8;
+
+export async function pressEnter(page: Cdp, shift = false): Promise<void> {
+  const base = {
+    code: "Enter",
+    key: "Enter",
+    windowsVirtualKeyCode: KEY_ENTER,
+    text: "\r",
+    modifiers: shift ? SHIFT_MODIFIER : 0,
+  };
   await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...base });
   await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
   await sleep(SETTLE_MS);

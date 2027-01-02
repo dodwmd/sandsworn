@@ -6,6 +6,8 @@ import { playRestraint, sendEveryFighter } from "./support/restraintGame";
 const RUN_TICKS = 9000;
 const ENEMY = 1;
 const RUSH_TICK = 1500;
+const MAX_SAME_ORDER = 3;
+const MAX_ATTACK_ORDERS = 8;
 
 /** Wyrms off: the subject is the AI after contact, and a walking rush through wyrm country dies on seed luck. The passive run on the shipped level, wyrms on, is in enemy-ai-spends-meridian and enemy-ai-spends-tessarine. */
 function play(factions: string[]): Sim {
@@ -30,6 +32,19 @@ describe.each([
     expect(attacks[0].tick).toBeGreaterThan(6000);
     const [first] = attacks.map(({ command }) => (command.type === "attackMove" ? command : null));
     expect(first?.unitIds.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("never sends one unit to the same point over and over", () => {
+    const sent = new Map<string, number>();
+    for (const { command } of commandsOfType(sim, "attackMove")) {
+      if (command.type !== "attackMove") continue;
+      for (const id of command.unitIds) {
+        const key = `${String(id)}@${String(command.x)},${String(command.y)}`;
+        sent.set(key, (sent.get(key) ?? 0) + 1);
+      }
+    }
+    expect(commandsOfType(sim, "attackMove").length).toBeLessThanOrEqual(MAX_ATTACK_ORDERS);
+    expect(Math.max(0, ...sent.values())).toBeLessThanOrEqual(MAX_SAME_ORDER);
   });
 
   it("holds no paid-for structure that has nowhere to stand", () => {
