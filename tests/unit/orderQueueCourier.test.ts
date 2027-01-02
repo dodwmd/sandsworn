@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Sim } from "../../src/sim/tick";
 import { Order } from "../../src/sim/orderState";
 import type { SimEvent } from "../../src/sim/world";
 import { spawnShipped } from "./support/shippedData";
@@ -16,7 +17,12 @@ function reasons(events: readonly SimEvent[]): string[] {
   return events.flatMap((event) => (event.type === "commandRejected" ? [event.reason] : []));
 }
 
-function arrivingCourier() {
+function arrivingCourier(): {
+  sim: Sim;
+  courier: number;
+  cargo: number;
+  trooper: number;
+} {
   const sim = newSim();
   runUntil(sim, callTick + 1);
   const [courier] = idsOf(sim, LIFTER);

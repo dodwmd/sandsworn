@@ -1,6 +1,11 @@
 import { boxSelect, isDragBox, type ScreenPoint, type ScreenRect } from "../render/picking";
 import { DISMISS_KEY } from "./bindings";
-import { bindCanvasPointer, type PixelPoint, type PointerHandlers } from "./canvasPointer";
+import {
+  bindCanvasPointer,
+  type OrderModifiers,
+  type PixelPoint,
+  type PointerHandlers,
+} from "./canvasPointer";
 import {
   contextOrder,
   HARVESTERS_SKIPPED_NOTICE,
@@ -163,6 +168,27 @@ function sender(ports: BattleInputPorts): (command: UnitCommand | undefined) => 
   };
 }
 
+interface OrderSink {
+  liveSelection(): SelectedUnit[];
+  send(command: UnitCommand | undefined): void;
+}
+
+function orderAt(
+  ports: BattleInputPorts,
+  { liveSelection, send }: OrderSink,
+  point: PixelPoint,
+  modifiers: OrderModifiers | undefined,
+): void {
+  const target = ports.targetAt(point);
+  if (!target) return;
+  const selection = liveSelection();
+  const command = contextOrder(selection, target, ports.player, modifiers?.shift === true);
+  send(command);
+  if (skippedHarvesters(selection, command, ports.player)) {
+    ports.notice?.(HARVESTERS_SKIPPED_NOTICE);
+  }
+}
+
 export function bindBattleInput(ports: BattleInputPorts): BattleInput {
   const store = ports.selection ?? new SelectionStore();
   const box = createSelectionBox(ports.host, ports.canvas);
@@ -182,14 +208,7 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
       if (picked.length > 0) store.set(applyPick(store.units, picked, modifiers));
     },
     order: (point, modifiers) => {
-      const target = ports.targetAt(point);
-      if (!target) return;
-      const selection = liveSelection();
-      const command = contextOrder(selection, target, ports.player, modifiers?.shift === true);
-      send(command);
-      if (skippedHarvesters(selection, command, ports.player)) {
-        ports.notice?.(HARVESTERS_SKIPPED_NOTICE);
-      }
+      orderAt(ports, { liveSelection, send }, point, modifiers);
     },
   };
   const lifting = withLift(pointer, ports, liveSelection, send);
