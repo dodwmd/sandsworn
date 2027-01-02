@@ -117,7 +117,7 @@ def rest_points(model, name):
 
 
 def check_uv(model):
-    return uvs.uv_problems(model, MAPS, rest_points)
+    return uvs.uv_rest_problems(model, MAPS, rest_points)
 
 
 def geometry_problems(model):

@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSlotReserve, type SlotReserve } from "../../src/ui/slotReserve";
 

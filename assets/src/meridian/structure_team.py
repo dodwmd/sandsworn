@@ -3,8 +3,9 @@
 Islands are the connected components of TEAM triangles (triangles that share a corner position, whatever part they belong to);
 none is merged by name. Each island must reach 0.30 tile in its longest extent (chapter 00 2.3, structures) and the count stays within
 MAX_ISLANDS. The share is the TEAM pixels over the model pixels of the RTS camera (22 tiles, pitch 30 degrees, 1080p), from the
-rear (azimuth 180) and as the mean of 8 azimuths; it must sit in the band of the size class (chapter 00 2.3: small 10 to 14 percent, medium
-8 to 12, large 6 to 10) at wear 100 and wear 60 (the damaged states are measured and printed).
+rear (azimuth 180) and as the mean of 8 azimuths; it must sit in the band of the size class (chapter 00 2.3: small 10 to 14
+percent, medium 8 to 12, large 6 to 10) at wear 100 and wear 60 (the damaged states are measured and printed). A caller may also ask
+for a minimum mean island width (`island_width`: twice the area over the boundary length, so a band reads its own width).
 """
 
 import numpy as np
@@ -33,8 +34,8 @@ def triangles_with_team(model):
     return np.concatenate(soup), np.concatenate(flags)
 
 
-def islands(triangles, flags):
-    """Bounding boxes (low, high) of the connected components of the TEAM triangles."""
+def island_triangles(triangles, flags):
+    """The connected components of the TEAM triangles, each as an (n, 3, 3) array."""
     team = triangles[flags]
     parent = {}
 
@@ -50,8 +51,31 @@ def islands(triangles, flags):
             parent[find(other)] = find(corner_keys[0])
     groups = {}
     for tri, corner_keys in zip(team, keys):
-        groups.setdefault(find(corner_keys[0]), []).append(tri.reshape(-1, 3))
-    return [(np.vstack(points).min(axis=0), np.vstack(points).max(axis=0)) for points in groups.values()]
+        groups.setdefault(find(corner_keys[0]), []).append(tri)
+    return [np.array(group) for group in groups.values()]
+
+
+def islands(triangles, flags):
+    """Bounding boxes (low, high) of the connected components of the TEAM triangles."""
+    return [(group.reshape(-1, 3).min(axis=0), group.reshape(-1, 3).max(axis=0)) for group in island_triangles(triangles, flags)]
+
+
+def island_width(group):
+    """Mean width of an island: twice its surface area over the length of its boundary (a strip of width w reads w)."""
+    area = 0.5 * np.linalg.norm(np.cross(group[:, 1] - group[:, 0], group[:, 2] - group[:, 0]), axis=1).sum()
+    edges = {}
+    for triangle in group:
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            key = tuple(sorted((tuple(np.round(triangle[a], KEY_DECIMALS)), tuple(np.round(triangle[b], KEY_DECIMALS)))))
+            edges[key] = edges.get(key, 0) + 1
+    boundary = sum(np.linalg.norm(np.array(a) - np.array(b)) for (a, b), count in edges.items() if count == 1)
+    return 2 * area / boundary
+
+
+def width_problems(triangles, flags, minimum):
+    widths = [island_width(group) for group in island_triangles(triangles, flags)]
+    print(f"TEAM_WIDTHS widths={[round(float(w), 3) for w in widths]}")
+    return [f"TEAM island is {w:.3f} wide, at least {minimum}" for w in widths if w < minimum]
 
 
 def island_problems(triangles, flags):
@@ -81,8 +105,11 @@ def share_problems(model, triangles, flags, size_class):
     return [f"TEAM share {name} {value:.1f} percent outside {low:g} to {high:g} ({size_class})" for name, value in (("rear", rear), ("mean", mean)) if not low <= value <= high]
 
 
-def team_problems(model, size_class):
+def team_problems(model, size_class, min_width=None):
+    """Island, share and (when `min_width` is given) band width problems of one model."""
     triangles, flags = triangles_with_team(model)
     found, problems = island_problems(triangles, flags)
+    if min_width is not None:
+        problems += width_problems(triangles, flags, min_width)
     print(f"TEAM_ISLANDS wear={model.wear} count={len(found)} extents={[round(float((high - low).max()), 2) for low, high in found]}")
     return problems + share_problems(model, triangles, flags, size_class)

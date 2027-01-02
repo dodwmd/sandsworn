@@ -187,7 +187,7 @@ describe("wyrm hit points", () => {
   });
 });
 
-const THOUSANDTHS = 1000;
+const PER_MILLE = 1000;
 
 interface SpeedFacts {
   sandwyrm: NonNullable<UnitDef["wyrm"]>;
@@ -230,7 +230,7 @@ describe("sandwyrm speed in the unit speed scale", () => {
   it("hunts slower than every unit at the slowest house speed modifier", () => {
     const { sandwyrm, movers, slowestHouseModifier } = speedFacts();
     for (const mover of movers) {
-      const slowed = (mover.speed * slowestHouseModifier) / THOUSANDTHS;
+      const slowed = (mover.speed * slowestHouseModifier) / PER_MILLE;
       expect(sandwyrm.huntSpeed, mover.id).toBeLessThan(slowed);
     }
   });

@@ -5,7 +5,7 @@ The turret (with its sight hood) and the barrel are measured from the GLB at the
 frame and posed again: the turret about the collar axis, the barrel about the trunnion (total elevation from ELEVATION below and above
 the state's own tilt) and along its own axis (recoil). Sweep (`swing_problems`): at every yaw in 5 degree steps for every combination
 of lowest, rest and highest elevation with no recoil and full recoil, and in 1 degree steps for the lowest, rest and highest barrel,
-the mover meets no triangle of the base (`structure_sweep.crossings`: exact edge-triangle crossings in both directions; the seat of the
+the mover meets no triangle of the base (`structure_crossing.crossings`: exact edge-triangle crossings in both directions; the seat of the
 turret on the collar is contact, not a crossing). The planar reach of the mover stays inside the footprint in every pose. Gun
 (`gun_problems`): at every degree of elevation and every centimetre of recoil the barrel crosses no triangle of the turret, and every
 point of it that is inside the front plane lies inside the gun port, ahead of the pocket bottom. Floating (`floating_problems`): at
@@ -17,7 +17,7 @@ import numpy as np
 
 import emplacement_states as layout
 import structure_support as support
-import structure_sweep as sweep
+import structure_crossing as sweep
 import structure_travel as travel
 
 GROUP = ("turret", "barrel")

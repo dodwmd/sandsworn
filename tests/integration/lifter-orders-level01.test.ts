@@ -168,4 +168,27 @@ describe("lifter orders on level-01 through withLiftOrders", () => {
     const snapshot = { ...snapshotOfRows(1, []), events };
     expect(createRejectNotice(PLAYER).observe(snapshot)).toBe("Over capacity");
   });
+  it("sets the cargo down on the nearest free tile when the drop tile is occupied, with no reject", () => {
+    const { sim, lifter, harvester, events, rightClick } = rigWithHarvester();
+    rightClick(entityTarget(sim, harvester));
+    stepUntil(sim, () => sim.world.store.carriedBy[harvester] === lifter);
+    const cell = rockCellNear(sim, harvester);
+    spawnEntity(sim.world, {
+      def: harvesterDef.index,
+      kind: EntityKind.unit,
+      owner: PLAYER,
+      x: fromInt(cell.x),
+      y: fromInt(cell.y),
+      hp: harvesterDef.def.hp,
+    });
+    rightClick({ kind: "ground", ...cell });
+    stepUntil(sim, () => sim.world.store.carriedBy[harvester] === -1);
+    const landed = {
+      x: toInt(sim.world.store.x[harvester]),
+      y: toInt(sim.world.store.y[harvester]),
+    };
+    expect(landed).not.toEqual(cell);
+    expect(Math.max(Math.abs(landed.x - cell.x), Math.abs(landed.y - cell.y))).toBe(1);
+    expect(events.filter((event) => event.type === "commandRejected")).toEqual([]);
+  });
 });

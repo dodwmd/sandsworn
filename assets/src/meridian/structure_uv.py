@@ -1,10 +1,11 @@
 """UV guard for one structure GLB: its (position, UV) corners must be the ones stored in the committed wear<N>_uv.npy (plain Python, numpy).
 
-The committed file holds one row per mesh loop: position x, y, z (source axes) and u, v (Blender, v up). The GLB stores the same
-corners with v flipped and every part that animates as a node at its damage pose, so the caller gives `rest_points(model, name)`:
-the part's corners at rest (the world corners moved back by a shift, or the node-local corners plus the node origin). Every GLB
-corner must have a stored row within TOLERANCE in position and UV, and every stored row a GLB corner. A change that moves only the
-UVs of a part (the positions, and so the determinism script's position check, stay the same) fails here.
+The committed file holds one row per mesh loop: position x, y, z (source axes) and u, v (Blender, v up). The GLB stores the
+same corners with v flipped and node-animated parts at their node pose, so `shift_of(part)` gives the offset to move a part back
+by (zero for parts that carry their damage in their geometry). A part that turns as a node cannot be moved back by a shift, so
+`uv_rest_problems` takes `rest_points(model, name)`, the part's corners at rest. Every GLB corner must have a stored row within TOLERANCE in
+position and UV, and every stored row a GLB corner. A change that moves only the UVs of a part (the positions, and so the
+determinism script's position check, stay the same) fails here.
 """
 
 import os
@@ -48,7 +49,15 @@ def unmatched(rows, others):
     return missing
 
 
-def uv_problems(model, maps, rest_points):
+def shifted_points(shift_of):
+    return lambda model, name: model.corner_data(model.parts[name])[0] - np.array(shift_of(name))
+
+
+def uv_problems(model, maps, shift_of=lambda name: (0.0, 0.0, 0.0)):
+    return uv_rest_problems(model, maps, shifted_points(shift_of))
+
+
+def uv_rest_problems(model, maps, rest_points):
     path = os.path.join(maps, f"wear{model.wear}_uv.npy")
     if not os.path.exists(path):
         return [f"{path} is missing"]
