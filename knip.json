@@ -3,7 +3,9 @@
     "src/main.ts",
     "tests/smoke/smoke.ts",
     "tests/**/*.test.ts",
-    "tests/perf/**/*.bench.ts"
+    "tests/perf/**/*.bench.ts",
+    ".claude/hooks/guard-edits.mjs",
+    ".claude/hooks/format-edited.mjs"
   ],
-  "project": ["src/**/*.ts", "tests/**/*.ts"]
+  "project": ["src/**/*.ts", "tests/**/*.ts", ".claude/hooks/*.mjs"]
 }
