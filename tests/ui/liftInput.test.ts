@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bindBattleInput, type BattleInput } from "../../src/ui/battleInput";
 import type { ClickTarget, SelectedUnit } from "../../src/ui/commands";
+import { DROP_ON_GROUND_NOTICE } from "../../src/ui/liftInput";
 import { SelectionStore } from "../../src/ui/selectionStore";
 import { createCanvas, mouse } from "./support/pointerFixture";
 
@@ -16,15 +17,22 @@ const LIFTER_UNIT: SelectedUnit = {
   lifts: true,
   harvests: false,
 };
+const GROUND: ClickTarget = { kind: "ground", x: 4, y: 6 };
 const submit = vi.fn();
 const notice = vi.fn();
 let input: BattleInput | undefined;
 let canvas: HTMLCanvasElement;
 let target: ClickTarget;
 let carrying = false;
+let lookupUnit: SelectedUnit = LIFTER_UNIT;
 
-function entity(id: number, owner: number, unitClass: "vehicle" | "infantry"): ClickTarget {
-  return { kind: "entity", id, owner, unitClass, refinery: false, x: 4, y: 6 };
+function entity(
+  id: number,
+  owner: number,
+  unitClass: "vehicle" | "infantry",
+  refinery = false,
+): Extract<ClickTarget, { kind: "entity" }> {
+  return { kind: "entity", id, owner, unitClass, refinery, x: 4, y: 6 };
 }
 
 function bind(): void {
@@ -36,7 +44,7 @@ function bind(): void {
     canvas,
     host: document.body,
     unitPoints: () => [],
-    lookup: () => LIFTER_UNIT,
+    lookup: () => lookupUnit,
     targetAt: () => target,
     submit,
     cursor: { set: () => undefined },
@@ -53,6 +61,7 @@ beforeEach(() => {
   submit.mockReset();
   notice.mockReset();
   carrying = false;
+  lookupUnit = LIFTER_UNIT;
   target = { kind: "ground", x: 4, y: 6 };
   bind();
 });
@@ -96,12 +105,45 @@ describe("lifter right click", () => {
     expect(notice).toHaveBeenCalledExactlyOnceWith("Lifters only carry your own vehicles");
   });
 
-  it("gives plain orders while Meta is held", () => {
+  it("tells a carrying lifter to use free ground when the click is not ground", () => {
     carrying = true;
+    target = entity(VEHICLE, ENEMY, "vehicle");
+    rightClick();
+    expect(notice).toHaveBeenCalledExactlyOnceWith(DROP_ON_GROUND_NOTICE);
+  });
+
+  it("does not drop an empty lifter onto ground", () => {
+    rightClick();
+    expect(submit.mock.calls.flat(2).map((c: { type: string }) => c.type)).toEqual(["move"]);
+  });
+});
+
+describe("Meta held on a right click", () => {
+  const refinery: ClickTarget = entity(VEHICLE, OWN, "infantry", true);
+  it.each([
+    ["an own vehicle", entity(VEHICLE, OWN, "vehicle")],
+    ["free ground", GROUND],
+    ["an enemy", entity(VEHICLE, ENEMY, "vehicle")],
+    ["a structure", { ...entity(VEHICLE, ENEMY, "infantry"), unitClass: undefined }],
+    ["a refinery", refinery],
+  ])("sends a plain move onto %s", (_name, clicked) => {
+    carrying = true;
+    target = clicked;
     rightClick({ metaKey: true });
     expect(submit).toHaveBeenCalledExactlyOnceWith([
       { type: "move", unitIds: [LIFTER], x: 4, y: 6 },
     ]);
     expect(notice).not.toHaveBeenCalled();
+  });
+
+  it("moves harvesters onto their refinery instead of unloading", () => {
+    lookupUnit = { ...LIFTER_UNIT, lifts: false, harvests: true };
+    rightClick({ metaKey: true });
+    target = refinery;
+    rightClick({ metaKey: true });
+    expect(submit.mock.calls.flat(2).map((c: { type: string }) => c.type)).toEqual([
+      "move",
+      "move",
+    ]);
   });
 });

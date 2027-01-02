@@ -24,7 +24,9 @@ const CARGO_ID = 41;
 const LIFTER_AT = { x: 52.5, z: 50.5 };
 const lifter = defIndexOf(data, "lifter");
 const panel = (): string => battle.root.querySelector(".ui-selection")?.textContent ?? "";
-const notice = (): string => battle.root.querySelector(".ui-order-notice")?.textContent ?? "";
+const noticeElement = (): HTMLElement | null => battle.root.querySelector(".ui-order-notice");
+const notice = (): string =>
+  (noticeElement()?.hidden === false ? noticeElement()?.textContent : "") ?? "";
 
 const lifterRow = (): Row => ({
   id: LIFTER_ID,
@@ -86,6 +88,33 @@ describe("lifter orders in the battle", () => {
     rightClick(44.5, 52.5);
     expect(commandsPosted()).toEqual([]);
     expect(notice()).toBe(NOT_CARRIABLE_NOTICE);
+  });
+
+  it("moves an empty lifter to ground instead of sending a drop", () => {
+    selectLifter([lifterRow()]);
+    rightClick(40.5, 40.5);
+    expect(commandsPosted()[0]).toEqual({
+      type: "commands",
+      cmds: [{ type: "move", unitIds: [LIFTER_ID], x: 40, y: 40 }],
+    });
+  });
+
+  it("shows the notice element while refusing", () => {
+    selectLifter([lifterRow()]);
+    expect(noticeElement()?.hidden).toBe(true);
+    rightClick(44.5, 52.5);
+    expect(noticeElement()?.hidden).toBe(false);
+  });
+
+  it("does not box select a carried unit", () => {
+    deliverMore([lifterRow(), cargoRow()]);
+    const [x0, y0] = pixelOf(LIFTER_AT.x - 3, LIFTER_AT.z - 3);
+    const [x1, y1] = pixelOf(LIFTER_AT.x + 3, LIFTER_AT.z + 3);
+    mouse(battle.canvas, "mousedown", [x0, y0]);
+    mouse(window, "mouseup", [x1, y1]);
+    rightClick(40.5, 40.5);
+    const sent = commandsPosted().flatMap((m) => (m.type === "commands" ? m.cmds : []));
+    expect(sent).toEqual([{ type: "liftDrop", lifterId: LIFTER_ID, x: 40, y: 40 }]);
   });
 
   it("moves instead of dropping while Meta is held", () => {

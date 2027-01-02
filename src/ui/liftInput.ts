@@ -2,6 +2,7 @@ import type { PixelPoint, PointerHandlers } from "./canvasPointer";
 import {
   contextOrder,
   liftDropOrder,
+  moveOrder,
   soleLifter,
   type ClickTarget,
   type SelectedUnit,
@@ -9,6 +10,7 @@ import {
 } from "./commands";
 
 export const NOT_CARRIABLE_NOTICE = "Lifters only carry your own vehicles";
+export const DROP_ON_GROUND_NOTICE = "Set the vehicle down on free ground";
 
 export interface LiftPorts {
   carrying(lifterId: number): boolean;
@@ -25,12 +27,15 @@ export interface LiftOrderPorts extends LiftPorts {
 type Decision = { readonly command: UnitCommand } | { readonly refusal: string };
 
 function pickupOrRefuse(
+  ports: LiftOrderPorts,
   selection: readonly SelectedUnit[],
+  lifter: SelectedUnit,
   target: ClickTarget,
-  player: number,
 ): Decision {
-  const order = contextOrder(selection, target, player);
-  return order?.type === "liftPickup" ? { command: order } : { refusal: NOT_CARRIABLE_NOTICE };
+  const order = contextOrder(selection, target, ports.player);
+  if (order?.type === "liftPickup") return { command: order };
+  const refusal = ports.carrying(lifter.id) ? DROP_ON_GROUND_NOTICE : NOT_CARRIABLE_NOTICE;
+  return { refusal };
 }
 
 function decide(
@@ -39,7 +44,7 @@ function decide(
   lifter: SelectedUnit,
   target: ClickTarget,
 ): Decision | undefined {
-  if (target.kind === "entity") return pickupOrRefuse(selection, target, ports.player);
+  if (target.kind === "entity") return pickupOrRefuse(ports, selection, lifter, target);
   const drop = ports.carrying(lifter.id)
     ? liftDropOrder(selection, target, ports.player)
     : undefined;
@@ -51,14 +56,26 @@ function apply(ports: LiftOrderPorts, decision: Decision): void {
   else ports.notice(decision.refusal);
 }
 
+function plainMove(ports: LiftOrderPorts, point: PixelPoint): boolean {
+  const target = ports.targetAt(point);
+  const move = target && moveOrder(ports.liveSelection(), target, ports.player);
+  if (move) ports.send(move);
+  return move !== undefined;
+}
+
+function liftDecision(ports: LiftOrderPorts, point: PixelPoint): Decision | undefined {
+  const selection = ports.liveSelection();
+  const lifter = soleLifter(selection, ports.player);
+  const target = lifter && ports.targetAt(point);
+  return lifter && target ? decide(ports, selection, lifter, target) : undefined;
+}
+
 export function withLiftOrders(handlers: PointerHandlers, ports: LiftOrderPorts): PointerHandlers {
   return {
     ...handlers,
     order(point, modifiers) {
-      const selection = ports.liveSelection();
-      const lifter = modifiers?.meta === true ? undefined : soleLifter(selection, ports.player);
-      const target = lifter && ports.targetAt(point);
-      const decision = lifter && target ? decide(ports, selection, lifter, target) : undefined;
+      if (modifiers?.meta === true && plainMove(ports, point)) return;
+      const decision = modifiers?.meta === true ? undefined : liftDecision(ports, point);
       if (decision) apply(ports, decision);
       else handlers.order(point, modifiers);
     },

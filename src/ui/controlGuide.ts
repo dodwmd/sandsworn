@@ -8,6 +8,7 @@ import {
   HOLD_KEY,
   IDLE_HARVESTER_KEY,
   LAST_BUILT_KEY,
+  PLAIN_MOVE_MODIFIER,
   NORMAL_SPEED_KEY,
   PAUSE_KEY,
   SELL_KEYS,
@@ -86,8 +87,8 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
         keys: "Right click free ground with a single lifter that is carrying (the selection panel shows its cargo)",
       },
       {
-        action: "Plain move with a lifter",
-        keys: "Hold Meta (Cmd or Windows) and right click ground",
+        action: "Plain move (no pick up, attack or unload)",
+        keys: `Hold ${PLAIN_MOVE_MODIFIER} and right click: every selected unit plainly moves there`,
       },
       { action: "Stop", keys: keyLabel(STOP_KEY) },
       { action: "Hold position", keys: keyLabel(HOLD_KEY) },

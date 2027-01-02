@@ -5,15 +5,10 @@ import { createRejectNotice } from "../../src/game/rejectNotice";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { fromInt, toInt } from "../../src/sim/fixed";
 import type { Sim } from "../../src/sim/tick";
+import type { PointerHandlers } from "../../src/ui/canvasPointer";
 import { spawnEntity, type SimEvent } from "../../src/sim/world";
-import {
-  contextOrder,
-  liftDropOrder,
-  selectedUnitFromDef,
-  type SelectedUnit,
-  type ClickTarget,
-  type UnitCommand,
-} from "../../src/ui/commands";
+import { selectedUnitFromDef, type ClickTarget } from "../../src/ui/commands";
+import { withLiftOrders } from "../../src/ui/liftInput";
 import { createSimFromLevel } from "../../src/worker/simFactory";
 import { requireLevel, withoutWyrms } from "../unit/support/shippedData";
 import { snapshotOfRows } from "../unit/support/snapshotFixtures";
@@ -74,40 +69,76 @@ function rockCellNear(sim: Sim, id: number): { x: number; y: number } {
   throw new Error("no rock cell near the harvester");
 }
 
-function submit(sim: Sim, command: UnitCommand | undefined): SimEvent[] {
-  if (!command) throw new Error("the wired translation produced no command");
-  sim.submit(command, PLAYER);
-  return sim.step();
-}
-
 function stepUntil(sim: Sim, done: () => boolean): void {
   for (let tick = 0; tick < FLIGHT_TICKS && !done(); tick++) sim.step();
   expect(done()).toBe(true);
 }
 
-function selectedLifter(id: number): SelectedUnit[] {
-  return [selectedUnitFromDef(id, PLAYER, lifterDef.def)];
+interface Rig {
+  readonly sim: Sim;
+  readonly lifter: number;
+  readonly events: SimEvent[];
+  readonly rightClick: (target: ClickTarget) => void;
 }
 
-describe("lifter orders on level-01 through the wired translation", () => {
+function entityTarget(sim: Sim, id: number): ClickTarget {
+  const { store } = sim.world;
+  return {
+    kind: "entity",
+    id,
+    owner: PLAYER,
+    unitClass: "harvester",
+    refinery: false,
+    x: toInt(store.x[id]),
+    y: toInt(store.y[id]),
+  };
+}
+
+function rigOn(sim: Sim, lifter: number): Rig {
+  const events: SimEvent[] = [];
+  const unit = selectedUnitFromDef(lifter, PLAYER, lifterDef.def);
+  let clicked: ClickTarget | null = null;
+  const plain: PointerHandlers = {
+    preview: () => undefined,
+    select: () => undefined,
+    order: () => undefined,
+  };
+  const handlers = withLiftOrders(plain, {
+    player: PLAYER,
+    liveSelection: () => [unit],
+    targetAt: () => clicked,
+    carrying: (id) => sim.world.store.carriedBy.includes(id),
+    notice: () => undefined,
+    send: (command) => {
+      if (command) sim.submit(command, PLAYER);
+      events.push(...sim.step());
+    },
+  });
+  return {
+    sim,
+    lifter,
+    events,
+    rightClick(target) {
+      clicked = target;
+      handlers.order({ sx: 0, sy: 0 }, { meta: false });
+    },
+  };
+}
+
+function rigWithHarvester(): Rig & { harvester: number } {
+  const sim = newSim();
+  const harvester = ownHarvester(sim);
+  return { ...rigOn(sim, spawnLifterBeside(sim, harvester)), harvester };
+}
+
+describe("lifter orders on level-01 through withLiftOrders", () => {
   it("carries a harvester and sets it down on rock", () => {
-    const sim = newSim();
-    const harvester = ownHarvester(sim);
-    const lifter = spawnLifterBeside(sim, harvester);
-    const picked: ClickTarget = {
-      kind: "entity",
-      id: harvester,
-      owner: PLAYER,
-      unitClass: "harvester",
-      refinery: false,
-      x: toInt(sim.world.store.x[harvester]),
-      y: toInt(sim.world.store.y[harvester]),
-    };
-    submit(sim, contextOrder(selectedLifter(lifter), picked, PLAYER));
+    const { sim, lifter, harvester, rightClick } = rigWithHarvester();
+    rightClick(entityTarget(sim, harvester));
     stepUntil(sim, () => sim.world.store.carriedBy[harvester] === lifter);
 
     const cell = rockCellNear(sim, harvester);
-    submit(sim, liftDropOrder(selectedLifter(lifter), cell, PLAYER));
+    rightClick({ kind: "ground", ...cell });
     stepUntil(sim, () => sim.world.store.carriedBy[harvester] === -1);
     expect(sim.world.grid.terrain(cell.x, cell.y)).toBe("rock");
     expect([toInt(sim.world.store.x[harvester]), toInt(sim.world.store.y[harvester])]).toEqual([
@@ -116,19 +147,25 @@ describe("lifter orders on level-01 through the wired translation", () => {
     ]);
   });
 
-  it("answers a drop the sim refuses with the reject notice", () => {
-    const sim = newSim();
-    const harvester = ownHarvester(sim);
-    const lifter = spawnLifterBeside(sim, harvester);
-    sim.world.store.carriedBy[harvester] = lifter;
-    const offMap = { x: sim.world.grid.width + 5, y: 2 };
-    const events = submit(sim, liftDropOrder(selectedLifter(lifter), offMap, PLAYER));
+  it("shows the sim refusal of a second pickup through the reject notice", () => {
+    const { sim, lifter, harvester, events, rightClick } = rigWithHarvester();
+    rightClick(entityTarget(sim, harvester));
+    stepUntil(sim, () => sim.world.store.carriedBy[harvester] === lifter);
+    const second = spawnEntity(sim.world, {
+      def: harvesterDef.index,
+      kind: EntityKind.unit,
+      owner: PLAYER,
+      x: sim.world.store.x[lifter],
+      y: sim.world.store.y[lifter],
+      hp: harvesterDef.def.hp,
+    });
+    rightClick(entityTarget(sim, second));
     expect(events).toContainEqual({
       type: "commandRejected",
       player: PLAYER,
-      reason: "invalidTile",
+      reason: "overCapacity",
     });
     const snapshot = { ...snapshotOfRows(1, []), events };
-    expect(createRejectNotice(PLAYER).observe(snapshot)).toBe("Invalid tile");
+    expect(createRejectNotice(PLAYER).observe(snapshot)).toBe("Over capacity");
   });
 });

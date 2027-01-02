@@ -173,6 +173,14 @@ export function attackMoveOrder(
   return cellCommand("attackMove", ownUnits(selection, player), cell);
 }
 
+export function moveOrder(
+  selection: readonly SelectedUnit[],
+  cell: Cell,
+  player: number,
+): UnitCommand | undefined {
+  return cellCommand("move", ownUnits(selection, player), cell);
+}
+
 export function liftDropOrder(
   selection: readonly SelectedUnit[],
   cell: Cell,
