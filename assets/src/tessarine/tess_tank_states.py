@@ -9,6 +9,8 @@ rear cloth and one hull bedroll and offsets the turret 0.04; the wreck loses eve
 bends the barrel and reduces the TEAM parts to scorched stubs.
 """
 
+import math
+
 from slab_works_states import merged
 
 ORDER = (100, 60, 25, 0)
@@ -17,8 +19,16 @@ PREFIX = "medium_tank_"
 POD_R = 0.135
 TUBE_R = 0.075
 RAIL_X, RAIL_Y, RAIL_Z = 0.30, 0.56, 0.31
-POST_R, POST_X, POST_Y, POST_BASE, POST_TOP = 0.075, 0.18, (-0.05, 0.18), 0.43, 0.60
+DRUM_CENTRE, DRUM_R, DRUM_Z = (0.0, 0.05), 0.22, (0.37, 0.43)
+POST_R, POST_Y, POST_BASE, POST_TOP = 0.075, (-0.05, 0.18), 0.43, 0.60
+FLANGE_Z, FLANGE_SEGS, FLANGE_MARGIN = (0.43, 0.45), 8, 0.01
+FLANGE_R = (DRUM_R + POST_R + FLANGE_MARGIN) / math.cos(math.pi / FLANGE_SEGS)
 BARREL_Z = 0.53
+
+
+def post_x(y):
+    """Canopy posts stand on the drum rim: their centre is DRUM_R from the drum axis, and the flange reaches past their feet."""
+    return math.sqrt(DRUM_R**2 - (y - DRUM_CENTRE[1]) ** 2)
 
 
 def skeleton_members():
@@ -29,7 +39,7 @@ def skeleton_members():
     for label, side in (("L", -1), ("R", 1)):
         members[f"rail_{label}"] = ("hull", (side * RAIL_X, -RAIL_Y, RAIL_Z), (side * RAIL_X, RAIL_Y, RAIL_Z), TUBE_R)
         for y, end in zip(POST_Y, ("rear", "front")):
-            members[f"post_{end}_{label}"] = ("turret", (side * POST_X, y, POST_BASE), (side * POST_X, y, POST_TOP), POST_R)
+            members[f"post_{end}_{label}"] = ("turret", (side * post_x(y), y, POST_BASE), (side * post_x(y), y, POST_TOP), POST_R)
     for y, end in ((-RAIL_Y, "rear"), (RAIL_Y, "front")):
         members[f"cross_{end}"] = ("hull", (-RAIL_X, y, RAIL_Z), (RAIL_X, y, RAIL_Z), TUBE_R)
     return members

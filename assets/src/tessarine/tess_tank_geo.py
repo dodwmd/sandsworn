@@ -7,8 +7,8 @@ stay on its joint. Cloth is closed slabs (tess_kit), holes and wreck stubs are t
 Layout, +Y forward: a rectangular tube frame (two rails, two cross tubes) lifted 0.235 above the sand, carried by four small
 open bogies (two balloon wheels under a tread band, canvas wheel covers outside). The frame is hung with overlapping steel
 scale (front plate, scale row), short canvas side skirts, two TEAM hatch covers and two bedrolls, and holds a dark collar under
-the turret. The turret is a dark drum that turns about its vertical axis on that collar and carries everything above it: four
-canopy posts, a bowed canvas canopy open at the back with a raked TEAM panel, a rear cloth that trails over the engine deck, two
+the turret. The turret is a dark drum with a top flange that turns about its vertical axis on that collar and carries everything above it: four
+canopy posts seated on the flange, a bowed canvas canopy open at the back with a raked TEAM panel, a rear cloth that trails over the engine deck, two
 TEAM stowage bags on the canopy flaps and a long barrel that slides through a sleeve ring. Nothing on the turret comes within
 0.01 tile of a hull part at any turn angle, so it sweeps the full circle.
 """
@@ -32,7 +32,7 @@ RAIL_TOP = RAIL_Z + TUBE_R
 POD_R, POD_HALF_GAP, POD_YC = states.POD_R, 0.07, 0.445
 POD_X = (0.355, 0.499)
 LUG_PITCH, LUG_R = 0.045, 0.011
-DRUM_CENTRE, DRUM_R, DRUM_Z = (0.0, 0.05), 0.22, (0.37, 0.43)
+DRUM_CENTRE, DRUM_R, DRUM_Z = states.DRUM_CENTRE, states.DRUM_R, states.DRUM_Z
 RACE_R, RACE_GAP = 0.25, 0.005
 SLEEVE_Y, SLEEVE_R = (0.24, 0.30), (0.056, 0.095)
 BARREL_Z = states.BARREL_Z
@@ -153,7 +153,7 @@ def plate(hp, name, wear):
     corners = [V(-PLATE_HALF, PLATE_Y, top), V(PLATE_HALF, PLATE_Y, top), V(-PLATE_HALF, PLATE_Y, bottom), V(PLATE_HALF, PLATE_Y, bottom)]
     surface, outward = bowed_patch(*corners, PLATE_BOW, V(0, 1, 0))
     P = TPart(name, hp)
-    P.cloth(Cloth(surface, (3, 1), plate_region(name, wear), outward, span=(2 * PLATE_HALF, top - bottom), relief=scale_relief(SHEDS[name]), inner_region=pal.SPAR))
+    P.cloth(Cloth(surface, (3, 1), plate_region(name, wear), outward, span=(2 * PLATE_HALF, top - bottom), relief=scale_relief(SHEDS[name]), inner_region=plate_region(name, wear)))
     return P
 
 
@@ -163,7 +163,7 @@ def skirt(hp, name):
     corners = [V(x, y0, SKIRT_Z[0]), V(x, y1, SKIRT_Z[0]), V(x, y0, SKIRT_Z[1]), V(x, y1, SKIRT_Z[1])]
     surface, outward = bowed_patch(*corners, bow, V(side, 0, 0))
     P = TPart(name, hp)
-    P.cloth(Cloth(surface, (3, 1), pal.CANVAS, outward, span=(y1 - y0, SKIRT_Z[0] - SKIRT_Z[1]), relief=scale_relief(SHEDS["skirt"]), inner_region=pal.SPAR, border_tape=False))
+    P.cloth(Cloth(surface, (3, 1), pal.CANVAS, outward, span=(y1 - y0, SKIRT_Z[0] - SKIRT_Z[1]), relief=scale_relief(SHEDS["skirt"]), inner_region=pal.CANVAS, border_tape=False))
     return P
 
 
@@ -189,8 +189,10 @@ def bedroll(hp, side):
 
 def turret(hp, wear):
     P = TPart("turret", hp, (DRUM_CENTRE[0], DRUM_CENTRE[1], DRUM_Z[0]))
-    regions = {"side": pal.SPAR, "top": skin(wear), "bottom": pal.SPAR}
-    solids.prism_z(P, DRUM_CENTRE, DRUM_R, DRUM_Z[0], DRUM_Z[1], 10 if not hp else 20, lambda kind: regions[kind])
+    covered = {"side": pal.SPAR, "top": pal.HIDDEN, "bottom": pal.SPAR}
+    solids.prism_z(P, DRUM_CENTRE, DRUM_R, DRUM_Z[0], DRUM_Z[1], 10 if not hp else 20, lambda kind: covered[kind])
+    flange = {"side": pal.SPAR, "top": skin(wear), "bottom": pal.HIDDEN}
+    solids.prism_z(P, DRUM_CENTRE, states.FLANGE_R, *states.FLANGE_Z, states.FLANGE_SEGS * (2 if hp else 1), lambda kind: flange[kind])
     solids.annulus_y(P, 0.0, BARREL_Z, SLEEVE_Y, SLEEVE_R, 8, pal.SPAR)
     member_tubes(P, "turret", segs(hp))
     P.markers["smoke_turret"] = V(0.0, 0.05, 0.67)
@@ -238,13 +240,9 @@ def barrel_region(wear):
     def region(a, b):
         if a[0] >= 0.87:
             return pal.SPAR
-        return skin_wrap(wear) if a[0] >= BARREL_WRAP[0] and b[0] <= BARREL_WRAP[1] else pal.STEEL
+        return skin(wear) if a[0] >= BARREL_WRAP[0] and b[0] <= BARREL_WRAP[1] else pal.STEEL
 
     return region
-
-
-def skin_wrap(wear):
-    return pal.SCORCH if wear == 0 else pal.CANVAS
 
 
 def barrel(hp, wear):
@@ -261,7 +259,7 @@ def stowage(hp, side, wear):
     profile = BAG_STUB if stub else BAG_PROFILE
     bands = [(pal.CORD, False)] + [(pal.TEAM, True)] * (len(profile) - 2)
     inward = 0 if stub else -side
-    solids.bag(P, (side * x, y, BAG_STUB_Z if stub else BAG_Z), BAG_STUB_HALF if stub else BAG_HALF, profile, bands, (pal.SPAR, pal.CORD), inward, pal.HIDDEN)
+    solids.bag(P, (side * x, y, BAG_STUB_Z if stub else BAG_Z), BAG_STUB_HALF if stub else BAG_HALF, profile, bands, (pal.SPAR, pal.CORD), inward, pal.CORD)
     return P
 
 

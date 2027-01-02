@@ -72,12 +72,12 @@ def faces_inward(k, steps, inward):
     return inward != 0 and inward * math.cos((k + 0.5) * 2 * math.pi / steps) > INWARD_COS
 
 
-def bag(part, centre, half_size, profile, bands, caps, inward=0, hidden=0, steps=8):
+def bag(part, centre, half_size, profile, bands, caps, inward=0, facing=0, steps=8):
     """Soft stowage bag: an octagonal ellipse of half_size (x, y) swept up through `profile`, (height, scale) per ring.
 
     `bands` is the (region, team) of each band between two rings, `caps` the (bottom, top) regions of the flat end caps. A bag
-    hung against a cloth keeps the quads that face that cloth (side `inward`, a unit X sign) on the `hidden` region: they lie inside
-    it and the bake would paint them with the cloth."""
+    hung against a cloth gives the quads that face that cloth (side `inward`, a unit X sign) the untagged region `facing`: the
+    bake would paint them with the cloth, so they never carry TEAM. A camera can see them, so they are never on the hidden patch."""
     bm = part.bm
     cx, cy, z0 = centre
     rings = [
@@ -87,7 +87,7 @@ def bag(part, centre, half_size, profile, bands, caps, inward=0, hidden=0, steps
     faces = []
     for (lower, upper), (region, team) in zip(zip(rings, rings[1:]), bands):
         for k in range(steps):
-            own = (hidden, False) if faces_inward(k, steps, inward) else (region, team)
+            own = (facing, False) if faces_inward(k, steps, inward) else (region, team)
             faces.append(part.face([lower[k], lower[(k + 1) % steps], upper[(k + 1) % steps], upper[k]], *own))
     faces.append(part.face(rings[0][::-1], caps[0]))
     faces.append(part.face(rings[-1], caps[1]))

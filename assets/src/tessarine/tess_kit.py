@@ -70,6 +70,7 @@ class SlabBuilder:
         self.relief = (spec.relief or cloth_relief(spec.span)) if part.hp else None
         self.verts = {}
         self.rim_region = spec.region if spec.rim_region is None else spec.rim_region
+        self.hidden_region = pal.HIDDEN if spec.inner_region is None else spec.inner_region
 
     def kept(self, i, j):
         if not (0 <= i < self.nu and 0 <= j < self.nv):
@@ -109,7 +110,7 @@ class SlabBuilder:
                     continue
                 team = self.is_team(i, j)
                 outer_region = pal.TEAM if team else spec.region
-                inner_region = outer_region if spec.inner_visible else (pal.HIDDEN_TEAM if team else spec.inner_region or pal.HIDDEN)
+                inner_region = outer_region if spec.inner_visible else (pal.HIDDEN_TEAM if team else self.hidden_region)
                 self.cell(i, j, self.hem_region(i, j, outer_region), inner_region)
 
     def hem_region(self, i, j, region):

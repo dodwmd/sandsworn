@@ -19,6 +19,7 @@ import tess_harvester_islands as islands
 import tess_harvester_maps_check as maps
 import tess_palette as pal
 import tess_tank_contact_check as tank_contact
+import tess_tank_hidden_check as hidden
 import tess_tank_maps_check as tank_maps
 import tess_tank_pose_check as poses
 import tess_tank_salt_check as salt
@@ -159,6 +160,11 @@ def salt_share(glb, wear, report):
         report(f"wear {wear}: salt white is {100 * share:.1f}% of the {weighting} (seam tape and hatch numerals only, <= {100 * salt.SALT_SHARE_MAX:.0f}%)", share <= salt.SALT_SHARE_MAX)
 
 
+def hidden_patch(glb, wear, report):
+    area = hidden.hidden_visible_area(glb)
+    report(f"wear {wear}: hidden-patch faces show {area:.5f} tile^2 to the camera (must be 0)", area <= hidden.AREA_MAX)
+
+
 def value_info(glb, wear):
     """Printed, not gated: which wear states carry the value split is an open owner question."""
     for count_team in (True, False):
@@ -219,6 +225,7 @@ def check_state(glb, rest, wear, report):
     colour_rules(glb, wear, report)
     contacts(glb, wear, report)
     salt_share(glb, wear, report)
+    hidden_patch(glb, wear, report)
     if wear in VALUE_STATES:
         team_pixels(glb, wear, report)
         value_split(glb, wear, report)
