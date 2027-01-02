@@ -62,6 +62,10 @@ function ownerOrTileSeen(
   return seen ? event : undefined;
 }
 
+function toOwner(event: EventOf<"unitStormed">, lens: EventLens): SimEvent | undefined {
+  return event.owner === lens.player ? event : undefined;
+}
+
 function shotSeen(event: EventOf<"unitFired">, lens: EventLens): PlayerEvent | undefined {
   const { id, owner, x, y, targetX, targetY } = event;
   const shooterSeen = owner === lens.player || lens.tileVisible(Math.floor(x), Math.floor(y));
@@ -91,6 +95,7 @@ const RULES: Rules = {
   wyrmWarning: warningWithoutHiddenWyrm,
   unitDevoured: ownerOrTileSeen,
   unitDied: ownerOrTileSeen,
+  unitStormed: toOwner,
   courierLeft: ownerOrTileSeen,
   assetAttacked: ownerOrTileSeen,
   structureDestroyed: footprintSeen,

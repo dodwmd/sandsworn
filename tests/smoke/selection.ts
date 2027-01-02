@@ -27,7 +27,7 @@ async function selectionShown(page: Cdp): Promise<string[]> {
   await click(page, EMPTY_GROUND, "left");
   await sleep(SETTLE_MS);
   const before = await scan(page, RING_RGB);
-  await drag(page, FROM, TO);
+  await drag(page, TO, FROM);
   await sleep(SETTLE_MS);
   const after = await scan(page, RING_RGB);
   const panel = await evaluate(page, READ_PANEL);

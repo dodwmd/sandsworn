@@ -112,10 +112,16 @@ class Layers:
         salt = g.math("MULTIPLY", g.ramp(self.fine, 0.6, 0.75), g.math("MULTIPLY", self.is_cloth, 0.05 + 0.08 * self.strength))
         self.blend(g.math("MULTIPLY", salt, g.math("SUBTRACT", 1.0, self.is_team)), (*lin(pal.HEX[pal.SALT]), 1.0))
 
+    def fans(self):
+        return SCORCH_FANS[self.wear]
+
+    def iron_dust(self):
+        return pal.IRON_DUST
+
     def scorch(self):
         g = self.g
         total = 0.0
-        for centre, radius in SCORCH_FANS[self.wear]:
+        for centre, radius in self.fans():
             d = g.dist_to(self.pos, centre)
             wobble = g.math("MULTIPLY", g.math("SUBTRACT", self.mid, 0.5), 0.5)
             fan = g.math("SUBTRACT", 1.0, g.ramp(g.math("ADD", d, wobble), radius * 0.35, radius))
@@ -135,7 +141,7 @@ class Layers:
         amount = g.math("MULTIPLY", amount, g.math("SUBTRACT", 1.0, g.math("MULTIPLY", self.is_team, 0.55)))
         if scorch != 0.0:
             amount = g.math("MULTIPLY", amount, g.math("SUBTRACT", 1.0, g.math("MULTIPLY", scorch, 0.75)))
-        cloth_dust = g.math("MULTIPLY", amount, g.math("MULTIPLY_ADD", self.is_cloth, 1.0 - pal.IRON_DUST, pal.IRON_DUST))
+        cloth_dust = g.math("MULTIPLY", amount, g.math("MULTIPLY_ADD", self.is_cloth, 1.0 - self.iron_dust(), self.iron_dust()))
         self.blend(cloth_dust, (*lin(DUST), 1.0), 0.93, 0.0)
 
     def team_grey(self):
