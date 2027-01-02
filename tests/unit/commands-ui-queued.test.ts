@@ -60,4 +60,27 @@ describe("queued orders", () => {
       "queued",
     );
   });
+
+  it("queues the move onto one of your own units", () => {
+    expect(contextOrder([unit(1)], entity(9, ME, "infantry"), ME, true)).toMatchObject({
+      type: "move",
+      queued: true,
+    });
+  });
+
+  it("leaves harvesters out of a queued order from a mixed selection", () => {
+    const mixed = [unit(1), unit(2, "harvester"), unit(3)];
+    expect(contextOrder(mixed, ground(3, 4), ME, true)).toMatchObject({ unitIds: [1, 3] });
+    expect(attackMoveOrder(mixed, { x: 3, y: 4 }, ME, true)).toMatchObject({ unitIds: [1, 3] });
+    expect(contextOrder(mixed, ground(3, 4), ME)).toMatchObject({ unitIds: [1, 2, 3] });
+  });
+
+  it("sends a queued order for a harvester-only selection so the sim says why it refuses", () => {
+    const harvesters = [unit(2, "harvester"), unit(5, "harvester")];
+    expect(contextOrder(harvesters, ground(3, 4), ME, true)).toMatchObject({
+      type: "move",
+      unitIds: [2, 5],
+      queued: true,
+    });
+  });
 });
