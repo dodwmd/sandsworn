@@ -16,7 +16,7 @@ import structure_kit as kit
 import structure_pose as pose
 from harvester_geo import GLASS, IRON, SLAB, TEAM, V, box_pts, rect_pts
 from refinery_states import (
-    BEAM_HALF_X, BEAM_Z, CAP_RADIUS_TOP, CAP_TOP, CHUTE_BOTTOM, CHUTE_DEPTH, CHUTE_HALF, CHUTE_LEVEL_X, CHUTE_RAMP_END_BOTTOM, CHUTE_RAMP_X, CORE, DOCK_AT, DOCK_Z, DECK, FLOOR, FOOTPRINT, GALLERY_BOTTOM, GALLERY_DEPTH, GALLERY_HALF, GALLERY_X, BIN, BIN_FLOOR, BIN_WALL, HOOD_BOTTOM,
+    BEAM_HALF_X, BEAM_HOOD_END, BEAM_Z, CAP_RADIUS_TOP, CAP_TOP, CHUTE_BOTTOM, CHUTE_DEPTH, CHUTE_HALF, CHUTE_LEVEL_X, CHUTE_RAMP_END_BOTTOM, CHUTE_RAMP_X, CORE, DOCK_AT, DOCK_Z, DECK, FLOOR, FOOTPRINT, GALLERY_BOTTOM, GALLERY_DEPTH, GALLERY_HALF, GALLERY_X, BIN, BIN_FLOOR, BIN_WALL, HOOD_BOTTOM,
     HOOD_TOP, HOOD_Z, LANE_HALF, LEG_HALF, LEG_TOP, LEG_X, LEG_Y, MASSES, ROOF_FASCIA, ROOF_OF, ROOF_RISE, ROOF_RUN, SILO_CENTRE, SILO_RADIUS, SILO_SEGS,
     SLEEVE_HALF, SLEEVE_Z, STACK_CENTRE, STACK_SIZE, STEP_OUTSET, STEP_RISE, TANK_DOME, TANK_RADIUS, TANK_SEGS, TANK_SITES, TANK_TOP,
     VENT_TOP,
@@ -27,7 +27,7 @@ PARENT, ANCHOR_HOSTS, NODE_PARTS = layout.PARENT, layout.ANCHOR_HOSTS, layout.NO
 node_transforms = pose.node_transforms
 INGOT_BOX, INGOT_TOP_BOX = (0.14, 0.12), (0.10, 0.08)
 SILO_TURN = math.pi / 12
-VENT_HALF, VENT_BOTTOM = 0.07, 1.30
+VENT_HALF, VENT_BOTTOM = 0.07, 1.12
 TEAM_SIDES = {key: (TEAM, True) for key in "KFLR"}
 MASS_RELIEF = 0.36
 SLOT_INGOT = "ingot_1"
@@ -286,14 +286,19 @@ def ramp_bottom(x):
     return z_west + (z_east - z_west) * (x - x_west) / (x_east - x_west)
 
 
+def sleeve_and_beam(part, side):
+    y = side * LEG_Y
+    part.box(box_pts(LEG_X - SLEEVE_HALF, LEG_X + SLEEVE_HALF, y - SLEEVE_HALF, y + SLEEVE_HALF, *SLEEVE_Z), IRON, drop=(), ch=0.0, bolts=0.08)
+    ends = sorted((side * BEAM_HOOD_END, y))
+    part.box(box_pts(LEG_X - BEAM_HALF_X, LEG_X + BEAM_HALF_X, *ends, *BEAM_Z), IRON, drop=(), ch=0.0, bolts=0.1)
+
+
 def gantry_head(hp, wear):
-    """Sleeves round both posts, the cross beam through them, the funnel hood over the hopper and the chute running west from it
+    """Sleeves round both posts, a beam from each sleeve into the hood, the funnel hood over the hopper and the chute running west from it
     (one moving part): a level run over the harvester's tail, then a ramp to the intake bin on the tower."""
     part = StructPart("gantry_head", hp, pivot=layout.head_pivot())
     for side in (-1, 1):
-        y = side * LEG_Y
-        part.box(box_pts(LEG_X - SLEEVE_HALF, LEG_X + SLEEVE_HALF, y - SLEEVE_HALF, y + SLEEVE_HALF, *SLEEVE_Z), IRON, drop=(), ch=0.0, bolts=0.08)
-    part.box(box_pts(LEG_X - BEAM_HALF_X, LEG_X + BEAM_HALF_X, -LEG_Y, LEG_Y, *BEAM_Z), IRON, drop=(), ch=0.0, bolts=0.1)
+        sleeve_and_beam(part, side)
     part.box(rect_pts(HOOD_BOTTOM, HOOD_Z[0], HOOD_TOP, HOOD_Z[1]), IRON, drop=(), ch=0.0, bolts=0.1)
     chute_box(part, CHUTE_LEVEL_X, lambda _x: CHUTE_BOTTOM, ("L",))
     chute_box(part, CHUTE_RAMP_X, ramp_bottom, ("R",))

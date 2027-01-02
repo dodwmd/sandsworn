@@ -1,8 +1,8 @@
 """The dock lane: the one place that knows the parked harvester (plain Python with numpy, no Blender).
 
 The lane is the strip of the apron the harvester backs along: it enters from the ring tile (x RING_TILE_X), stops with its centre on
-DOCK_X, cab east and hopper west (yaw YAW_DEGREES), and stands on FLOOR, the grade of the ring tile. The harvester's shape is read
-from the shipped harvester.glb, never copied: its parts, its wheel contacts, its width, its tail and the top of its load. The
+DOCK_X, cab east and hopper west (yaw YAW_DEGREES), and stands on GRADE, the grade of the ring tile. The harvester's shape is read
+from the shipped harvester.glb, never copied: its parts, its wheel contacts, its width and the top of its load. The
 anchor, the post spacing, the hood height and every dock test are derived from this module. Points are source axes (x, y, z up).
 """
 
@@ -18,8 +18,8 @@ from compare_glb import accessor, read_glb, world_matrices
 
 HARVESTER_GLB = os.path.join(HERE, "..", "..", "..", "public", "models", "meridian", "units", "harvester.glb")
 PREFIX = "harvester_"
-DOCK_X, FLOOR, YAW_DEGREES, RING_TILE_X = 1.54, 0.0, -90.0, 2.0
-POST_CLEARANCE, HOOD_CLEARANCE = 0.05, 0.08
+DOCK_X, GRADE, YAW_DEGREES, RING_TILE_X = 1.54, 0.0, -90.0, 2.0
+POST_CLEARANCE, HOOD_CLEARANCE = 0.05, 0.05
 CONTACT_BAND = 0.005
 LOAD_PART = "load_100"
 
@@ -67,14 +67,13 @@ class Lane:
         self.parts = parts
         every = np.concatenate([t.reshape(-1, 3) for t in parts.values()])
         self.half_width = float(np.abs(every[:, 0]).max())
-        self.tail = float(every[:, 1].min())
         self.load_top = float(parts[LOAD_PART][..., 2].max())
         load = parts[LOAD_PART].reshape(-1, 3)
         self.load_centre = float((load[:, 1].min() + load[:, 1].max()) / 2)
 
     def parked(self, x=DOCK_X, lift=0.0):
-        """Every harvester part's triangles in the refinery's frame, centre on (x, 0) and standing `lift` above the lane floor."""
-        matrix = yaw_matrix(x, FLOOR + lift)
+        """Every harvester part's triangles in the refinery's frame, centre on (x, 0) and standing `lift` above the lane grade."""
+        matrix = yaw_matrix(x, GRADE + lift)
         return {name: (np.c_[t.reshape(-1, 3), np.ones(3 * len(t))] @ matrix.T)[:, :3].reshape(-1, 3, 3) for name, t in self.parts.items()}
 
     def wheel_contacts(self, x=DOCK_X, lift=0.0):
@@ -92,14 +91,11 @@ class Lane:
 
     def hood_rest(self, travel):
         """Height of the hood's underside at rest: over the load, the clearance, and the travel."""
-        return FLOOR + self.load_top + HOOD_CLEARANCE + travel
+        return GRADE + self.load_top + HOOD_CLEARANCE + travel
 
     def posts_x(self):
-        """Centre of the hopper and load, to the next centimetre: where the posts stand."""
+        """Centre of the hopper and load, rounded to the nearest centimetre: where the posts stand."""
         return round(DOCK_X + self.load_centre, 2)
-
-    def tail_x(self):
-        return DOCK_X + self.tail
 
 
 LANE = Lane(read_parts(HARVESTER_GLB))
