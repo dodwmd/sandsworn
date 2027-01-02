@@ -2,7 +2,7 @@
 
 blender -b --factory-startup --threads 6 --python-exit-code 1 --python refinery_render.py -- <outdir> [samples] [only=name,name]
 only picks from hero, contact, rts, pose, team, hp, wear (default all). Outputs in <outdir>:
-  hero_3q (from the dock side), hero_rear, contact_sheet, rts (22 tiles, the factory beside it and a harvester on the dock for
+  hero_3q (from the dock side) and hero_rear (the harvester on the dock), contact_sheet, rts (22 tiles, the factory beside it and a harvester on the dock for
   scale), rts_far, rts_zoom, pose_rest, pose_working, pose_sheet, team_mask_rts, hp_reference, wear_<state>, rts*_<state>,
   wear_sheet.
 The TEAM share (pixels at the RTS camera, rear view and the mean of 8 azimuths per wear state) and the TEAM surface area share
@@ -29,7 +29,7 @@ PREFIX = "refinery_"
 MODELS = os.path.join(HERE, "..", "..", "..", "public", "models", "meridian")
 HARVESTER = os.path.join(MODELS, "units", "harvester.glb")
 FACTORY = os.path.join(MODELS, "structures", "factory.glb")
-HARVESTER_AT, HARVESTER_YAW = (*layout.DOCK_AT, layout.DECK), math.radians(layout.DOCK_YAW_DEGREES)
+HARVESTER_AT, HARVESTER_YAW = (*layout.DOCK_AT, layout.DOCK_Z), math.radians(layout.DOCK_YAW_DEGREES)
 FACTORY_AT = (-4.6, 0.0, 0.0)
 STATES = {100: "wear100", 60: "wear60", 25: "wear25", 0: "wreck"}
 CENTRE = (-0.1, 0.0, 0.62)
@@ -114,8 +114,10 @@ def render_rts_plain():
 
 
 def render_hero():
+    show("harvester", True)
     studio.render(orbit(60, 24, 7.5), "hero_3q.png", *studio.HERO_SIZE, studio.SAMPLES * 2)
     studio.render(orbit(235, 24, 7.5), "hero_rear.png", *studio.HERO_SIZE, studio.SAMPLES * 2)
+    show("harvester", False)
 
 
 def render_contact():

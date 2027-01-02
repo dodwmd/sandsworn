@@ -2,12 +2,13 @@
 
 Plan (+X east, +Y north, tiles, z 0 at the slab underside). A raised plinth carries the process line on the west side: the silo at
 the west end, the intake tower at the east end, a conveyor gallery between them over an open plaza with two process tanks, and a
-long shed on each of the north and south strips. East of the plinth the deck is the dock apron. The harvester backs in (cab east,
-hopper west, yaw -90 degrees) with its centre on `anchor_dock` (DOCK_AT) and its hopper under the intake gantry, a portal of two
-posts on the deck; its rear wheels stop short of the footing curb and its front half stands beyond the footprint on the ring tile.
-The head of the gantry (hood over the hopper, cross beam, two sleeves round the posts, and a chute that carries the glint west over
-the harvester's tail and down onto the intake bin on the tower) is the one animated node and lowers 0.15 tile to the load. The
-ingot stacks stand on the deck south of the dock lane.
+long shed on each of the north and south strips. East of the plinth the dock lane (refinery_lane) is cut down to grade through the
+deck and the east footing course: the harvester backs in from the ring tile (cab east, hopper west, yaw -90 degrees) with its centre
+on `anchor_dock` (DOCK_AT, at the lane floor) and all four wheels on the ground. The lane is read from the shipped harvester: the
+two posts of the intake gantry stand on the deck either side of it (LEG_Y), the hood rests over the load (HOOD_REST). The head of the
+gantry (hood over the hopper, cross beam, two sleeves round the posts, and a chute that carries the glint west over the harvester's
+tail and down into the open-top intake bin on the tower) is the one animated node and lowers 0.15 tile to the load. The ingot
+stacks stand on the deck south of the lane.
 
 Every mass is a closed solid standing on its support, and every part has one declared support (`SUPPORTS`): the seating check
 (refinery_seating) fails in any state when a part's lowest ring is not on its support. A roof sits exactly on the top rectangle of its
@@ -19,6 +20,7 @@ top {mass: centre height of the broken top}, tilt {mass: (slope x, slope y) of t
 removed), smoke (smoke anchors present), rubble (fallen pieces present).
 """
 
+import refinery_lane
 import structure_states as engine
 
 ORDER = (100, 60, 25, 0)
@@ -26,7 +28,7 @@ FOOTPRINT = (-1.5, 1.5, -1.0, 1.0)
 CORE = (-1.24, 0.50, -0.74, 0.74)
 STEP_OUTSET = 0.07
 DECK, STEP_RISE, FLOOR = 0.10, 0.05, 0.20
-ROOF_FASCIA, ROOF_RISE, ROOF_RUN = 0.10, 0.06, 0.07
+ROOF_FASCIA, ROOF_RISE, ROOF_RUN = 0.08, 0.06, 0.07
 
 MASSES = {
     "shed_n": (-1.20, 0.44, 0.42, 0.74),
@@ -54,17 +56,26 @@ GALLERY_DEPTH = 0.12
 POST_SITES = (-0.10, -0.38)
 POST_HALF = 0.035
 
-LEG_X, LEG_Y, LEG_HALF, LEG_TOP = 1.06, 0.66, 0.06, 1.39
-SLEEVE_HALF, SLEEVE_Z = 0.11, (1.21, 1.35)
-BEAM_HALF_X, BEAM_Z = 0.07, (1.27, 1.35)
-HOOD_BOTTOM, HOOD_TOP = (0.88, 1.24, -0.30, 0.30), (0.84, 1.28, -0.36, 0.36)
-HOOD_Z = (1.22, 1.30)
-CHUTE_HALF, CHUTE_DEPTH = 0.09, 0.08
-CHUTE_LEVEL_X, CHUTE_BOTTOM = (0.72, 0.90), 1.21
-CHUTE_RAMP_X, CHUTE_RAMP_END_BOTTOM = (0.50, 0.72), 0.92
+LANE = refinery_lane.LANE
+DOCK_AT, DOCK_Z, DOCK_YAW_DEGREES = (refinery_lane.DOCK_X, 0.0), refinery_lane.FLOOR, refinery_lane.YAW_DEGREES
 GANTRY_TRAVEL = 0.15
-GRATE = (0.44, 0.56, -0.17, 0.17, 0.42, 0.66)
-DOCK_AT, DOCK_YAW_DEGREES = (1.54, 0.0), -90.0
+LEG_HALF = 0.06
+LANE_HALF = LANE.posts_half_gap()
+LEG_X, LEG_Y = LANE.posts_x(), LANE_HALF + LEG_HALF
+HOOD_REST = round(LANE.hood_rest(GANTRY_TRAVEL), 3)
+HOOD_DEPTH = 0.08
+LEG_TOP = HOOD_REST + 0.17
+SLEEVE_HALF, SLEEVE_Z = 0.11, (HOOD_REST - 0.01, HOOD_REST + 0.13)
+BEAM_HALF_X, BEAM_Z = 0.07, (HOOD_REST + 0.05, HOOD_REST + 0.13)
+HOOD_BOTTOM = (LEG_X - 0.18, LEG_X + 0.18, -0.30, 0.30)
+HOOD_TOP = (LEG_X - 0.22, LEG_X + 0.22, -0.36, 0.36)
+HOOD_Z = (HOOD_REST, HOOD_REST + HOOD_DEPTH)
+BIN = (0.44, 0.66, -0.17, 0.17, 0.42, 0.66)
+BIN_WALL, BIN_FLOOR = 0.03, 0.03
+CHUTE_HALF, CHUTE_DEPTH = 0.09, 0.08
+CHUTE_TIP_GAP = 0.02
+CHUTE_LEVEL_X, CHUTE_BOTTOM = (0.72, 0.90), HOOD_REST - 0.01
+CHUTE_RAMP_X, CHUTE_RAMP_END_BOTTOM = (0.50, 0.72), BIN[5] + CHUTE_TIP_GAP
 
 RUBBLE = (
     ("rubble_cap", (-0.28, 0.08), (0.44, 0.34, 0.11), 16.0, "team"),
@@ -94,7 +105,7 @@ SUPPORTS = {
     "ingot_0": "footing", "ingot_1": "footing", "ingot_2": "footing", "gallery_posts": "plinth",
     **{name: "plinth" for name in SLAB_RUBBLE},
 }
-SIDE_MOUNTED = {"intake_grate": "tower"}
+SIDE_MOUNTED = {"intake_bin": "tower"}
 CARRIED = {"gallery": ("tower", "silo", "gallery_posts")}
 ROOF_BODIES = tuple(ROOF_OF.values())
 
@@ -114,7 +125,7 @@ DELTAS = {
         "rubble": ("rubble_0",),
     },
     0: {
-        "gone": ("roof_s", "silo_cap", "stack", "stack_guys", "intake_grate", "gantry_legs", "gantry_head", "ingot_0", "ingot_1"),
+        "gone": ("roof_s", "silo_cap", "stack", "stack_guys", "intake_bin", "gantry_legs", "gantry_head", "ingot_0", "ingot_1"),
         "top": {"shed_n": 0.42, "shed_s": 0.34, "tower": 0.46, "silo": 0.66},
         "tilt": {"shed_n": (0.12, -0.14), "shed_s": (-0.07, 0.10), "tower": (-0.60, 0.30), "silo": (0.30, 0.12)},
         "rubble": SLAB_RUBBLE,

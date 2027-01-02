@@ -11,8 +11,9 @@ vertex, a reshaped mass keeps the pivot on it), the head's node transform equal 
 state's band with the TEAM zone at least 0.10 lower, at most 3 TEAM islands in every state. Every present part stands on its
 declared support in every state (refinery_seating). No ray from the RTS camera sees the inside of the model, at rest or with the
 head lowered (refinery_seal), the head has room for its full travel (refinery_travel: swept surface points, and exact triangle
-crossings with the head lowered), and the shipped harvester GLB parked on anchor_dock touches no part, with the head at its pose and
-lowered (refinery_dock: exact triangle crossings against every harvester part, and the lowered head with 0.02 to spare). Across the GLBs: the damage table only
+crossings at every 0.01 of its travel), the shipped harvester GLB (read by refinery_lane) parked on anchor_dock touches no part, with the head
+at its pose and lowered, has every wheel contact on a supporting surface, and backs in from the ring tile to the anchor without a
+crossing (refinery_dock), and the chute tip stands in the bin's opening in every position of the head (refinery_glint). Across the GLBs: the damage table only
 grows, parts only disappear, mass tops only fall. The seating and the seal checks are proved on planted faults first.
 Prints CHECK_PASS and exits 0, or one FAIL line per problem and exits 1. glTF axes: x width, y up, -z forward; sources use
 x width, y forward, z up, so points are converted first.
@@ -27,6 +28,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
 sys.path.insert(0, HERE)
 import refinery_dock as dock
+import refinery_glint as glint
+import refinery_planted
 import refinery_seal as seal
 import refinery_seating as seating
 import refinery_states as layout
@@ -39,8 +42,7 @@ PREFIX = "refinery_"
 BOX = {"x": 3.0, "y": 2.0, "z": 1.4}
 TOLERANCE = base.TOLERANCE
 MAX_ISLANDS = 3
-HARVESTER_RAISED = 0.10
-HARVESTER_GLB = os.path.join("..", "units", "harvester.glb")
+PLANTED_UNDER_HOOD = ((layout.LEG_X - 0.06, layout.LEG_X + 0.06), (-0.10, 0.10), (layout.HOOD_REST - 0.02, layout.HOOD_REST + 0.05))
 RESHAPED = ("silo", "shed_", "tower", "stack")
 SPAWNED = ("rubble_",)
 REACH = {
@@ -92,11 +94,11 @@ def check_anchor_reach(model):
 
 
 def dock_anchor_problems(model):
-    """anchor_dock is the centre of the parked harvester, on the deck."""
+    """anchor_dock is the centre of the parked harvester, on the lane floor."""
     if "anchor_dock" not in model.index:
         return ["anchor_dock is missing"]
     point = base.to_blender(model.matrices[model.index["anchor_dock"]][:3, 3][None, :])[0]
-    expected = np.array([*layout.DOCK_AT, layout.DECK])
+    expected = np.array([*layout.DOCK_AT, layout.DOCK_Z])
     return [] if np.abs(point - expected).max() <= TOLERANCE else [f"anchor_dock is at {point.round(3).tolist()}, the harvester stands at {expected.tolist()}"]
 
 
@@ -187,58 +189,44 @@ def soup_without_top(by_part, name):
     return out
 
 
-class PlantedObstacle:
-    """A model with one extra part, a box in the path of the gantry head."""
-
-    def __init__(self, model):
-        self.model = model
-
-    def __getattr__(self, name):
-        return getattr(self.model, name)
-
-    def triangles_by_part(self):
-        by_part = self.model.triangles_by_part()
-        by_part["planted"] = box_triangles((1.00, 1.12), (-0.10, 0.10), (1.10, 1.17))
-        return by_part
-
-
-def box_triangles(xs, ys, zs):
-    corners = np.array([[x, y, z] for z in zs for y in ys for x in xs])
-    faces = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
-    return np.array([corners[[a, b, c]] for a, b, c, d in faces for a, b, c in ((a, b, c), (a, c, d))])
-
-
-def selftests(model, harvester):
-    """The seating check must fail a lifted roof and a sunk cap, the seal a roof without its top, the travel a box under the hood, the dock a harvester standing too high."""
-    by_part = model.triangles_by_part()
+def seating_selftests(by_part):
     lifted = {**by_part, "roof_s": by_part["roof_s"] + np.array([0.0, 0.0, 0.05])}
     sunk = {**by_part, "silo_cap": by_part["silo_cap"] - np.array([0.0, 0.0, 0.03])}
-    problems = []
-    for label, planted, name in (("lifted roof", lifted, "roof_s"), ("sunk cap", sunk, "silo_cap")):
-        if not any(p.startswith(name) for p in seating.seating_problems(planted)):
-            problems.append(f"seating check misses a {label}")
+    cases = (("lifted roof", lifted, "roof_s"), ("sunk cap", sunk, "silo_cap"))
+    return [f"seating check misses a {label}" for label, planted, name in cases if not any(p.startswith(name) for p in seating.seating_problems(planted))]
+
+
+def seal_selftests(by_part):
     holed = np.concatenate(list(soup_without_top(by_part, "roof_s").values()))
     direction = seal.parallel_directions(45)[0]
-    if not raster.view_defects(holed, raster.parallel_view(direction)._replace(spacing=seal.PARALLEL_SPACING))[0]:
-        problems.append("seal check misses a roof without its top")
-    if not travel.travel_problems(PlantedObstacle(model)):
-        problems.append("travel check misses a box in the path of the head")
-    if not dock.dock_problems(model, harvester, HARVESTER_RAISED):
-        problems.append(f"dock check misses a harvester standing {HARVESTER_RAISED} too high")
-    return problems
+    missed = not raster.view_defects(holed, raster.parallel_view(direction)._replace(spacing=seal.PARALLEL_SPACING))[0]
+    return ["seal check misses a roof without its top"] if missed else []
+
+
+def travel_selftests(model):
+    under_hood = refinery_planted.PlantedBox(model, *PLANTED_UNDER_HOOD)
+    problems = [] if travel.travel_problems(under_hood) else ["travel check misses a box in the path of the head"]
+    return problems + ([] if travel.travel_crossings(under_hood) else ["travel crossings miss a box in the path of the head"])
+
+
+def selftests(model):
+    """Every check must catch its planted fault first: the seating, seal, travel, dock (a harvester too high, a box in the lane) and glint (a chute off its bin) checks."""
+    by_part = model.triangles_by_part()
+    found = seating_selftests(by_part) + seal_selftests(by_part) + travel_selftests(model)
+    return found + dock.selftest_problems(model) + glint.selftest_problems(by_part)
 
 
 def lowered_triangles(model):
     return np.concatenate(list(dock.lowered(model.triangles_by_part()).values()))
 
 
-def model_problems(model, rest, harvester):
+def model_problems(model, rest):
     found = base.check_contract(model) + check_orientation(model) + check_tree(model) + check_anchors(model)
     found += check_pivots(model, rest) + check_node_damage(model, rest)
     box, size = base.check_box(model, BOX)
     wear_problems, mean = base.check_wear(model)
     islands = base.team_islands(model)
-    found += seating.model_problems(model) + travel.travel_problems(model) + travel.lowered_crossings(model) + dock.dock_problems(model, harvester)
+    found += seating.model_problems(model) + travel.travel_problems(model) + travel.travel_crossings(model) + dock.model_problems(model) + glint.glint_problems(model.triangles_by_part())
     found += seal.seal_problems(model.world_triangles()) + [f"working pose: {p}" for p in seal.seal_problems(travel.posed_triangles(model))]
     found += [f"head 0.15 below its pose: {p}" for p in seal.seal_problems(lowered_triangles(model))] if layout.shift_along(model.wear, "gantry_head", 2) else []
     found += box + wear_problems
@@ -256,10 +244,9 @@ def main(folder):
     problems = state_problems()
     models = {w: base.Model(os.path.join(folder, f), w, PREFIX) for w, f in FILES.items()}
     rest, means = models[100], []
-    harvester = base.Model(os.path.join(folder, HARVESTER_GLB), 100, "harvester_")
-    problems += [f"wear 100: {p}" for p in check_rest_joints(rest) + selftests(rest, harvester)]
+    problems += [f"wear 100: {p}" for p in check_rest_joints(rest) + selftests(rest)]
     for wear, model in models.items():
-        found, mean = model_problems(model, rest, harvester)
+        found, mean = model_problems(model, rest)
         means.append(mean)
         problems += [f"wear {wear}: {p}" for p in found]
     problems += check_parts_and_tops(models)

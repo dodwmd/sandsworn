@@ -3,8 +3,10 @@
 The head (sleeves, cross beam, hood and chute) lowers 0.15 tile along Z (chapter 10, appendix D). From the pose a state gives it (the
 damage table's shift), the swept box of each connected piece of the head runs to its lowered pose, in the part's own axes. Any
 surface of another part inside the box is a collision, except the designed overlap: each sleeve and the beam end pass over the
-post they ride on. The exempt volumes are the two posts, nothing else. The sweep tests surface points on a 0.01 grid in the swept box; the
-lowered head is also tested against every other part as exact triangle crossings (lowered_crossings), which is the solid test.
+post they ride on. The exempt volumes are the two posts and the intake bin (the chute tip dips into its open top, which a swept box cannot tell from a
+hit). The sweep tests surface points on a 0.01 grid in the swept box; the head is also tested against every other part as exact
+triangle crossings at every STEP of its travel down to 0.15 below its pose (travel_crossings), which is the solid test and the one
+that covers the bin.
 """
 
 import numpy as np
@@ -16,6 +18,7 @@ import structure_travel as sweep
 
 POST_MARGIN = 0.002
 DESIGNED = ("gantry_legs",)
+STEP = 0.01
 AXIS_Z = 2
 
 
@@ -32,12 +35,20 @@ def post_volumes(model):
     return [box(low - POST_MARGIN, high + POST_MARGIN) for low, high in corners]
 
 
+def bin_volumes(model):
+    """The world box of the intake bin, whose open top the chute tip enters."""
+    if "intake_bin" not in model.parts:
+        return []
+    points = model.verts("intake_bin")
+    return [box(points.min(axis=0) - POST_MARGIN, points.max(axis=0) + POST_MARGIN)]
+
+
 def movers(model):
     """(part, axis, travel left, allowed volumes) for the gantry head when it is present."""
     if "gantry_head" not in model.parts:
         return []
     travel = -layout.GANTRY_TRAVEL - layout.shift_along(model.wear, "gantry_head", AXIS_Z)
-    return [("gantry_head", AXIS_Z, travel, post_volumes(model))]
+    return [("gantry_head", AXIS_Z, travel, post_volumes(model) + bin_volumes(model))]
 
 
 def travel_problems(model):
@@ -59,10 +70,15 @@ def posed_triangles(model):
     return np.concatenate(list(by_part.values()))
 
 
-def lowered_crossings(model):
-    """The head at the end of its travel against every other part, as exact triangle crossings; the posts it rides are designed."""
+def travel_crossings(model):
+    """The head at every STEP of its travel, down to 0.15 below its pose, against every other part as exact triangle crossings; the posts it rides are designed."""
     if "gantry_head" not in model.parts:
         return []
-    by_part = dock.lowered(model.triangles_by_part())
+    by_part = model.triangles_by_part()
     head = by_part.pop("gantry_head")
-    return [f"gantry head lowered crosses {name}" for name, triangles in by_part.items() if name not in DESIGNED and dock.soups_cross(head, triangles)]
+    solids = {name: triangles for name, triangles in by_part.items() if name not in DESIGNED}
+    problems = []
+    for k in range(round(layout.GANTRY_TRAVEL / STEP) + 1):
+        moved = head - np.array([0.0, 0.0, k * STEP])
+        problems += [f"gantry head {k * STEP:.2f} below its pose crosses {name}" for name, triangles in solids.items() if dock.boxes_meet(moved, triangles) and dock.soups_cross(moved, triangles)]
+    return problems

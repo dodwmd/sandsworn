@@ -10,13 +10,14 @@ overlap each other or the posts, and no face of the head lies on a face of anoth
 
 import math
 
+import refinery_footing
 import refinery_states as layout
 import structure_kit as kit
 import structure_pose as pose
 from harvester_geo import GLASS, IRON, SLAB, TEAM, V, box_pts, rect_pts
 from refinery_states import (
-    BEAM_HALF_X, BEAM_Z, CAP_RADIUS_TOP, CAP_TOP, CHUTE_BOTTOM, CHUTE_DEPTH, CHUTE_HALF, CHUTE_LEVEL_X, CHUTE_RAMP_END_BOTTOM, CHUTE_RAMP_X, CORE, DOCK_AT, DECK, FLOOR, FOOTPRINT, GALLERY_BOTTOM, GALLERY_DEPTH, GALLERY_HALF, GALLERY_X, GRATE, HOOD_BOTTOM,
-    HOOD_TOP, HOOD_Z, LEG_HALF, LEG_TOP, LEG_X, LEG_Y, MASSES, ROOF_FASCIA, ROOF_OF, ROOF_RISE, ROOF_RUN, SILO_CENTRE, SILO_RADIUS, SILO_SEGS,
+    BEAM_HALF_X, BEAM_Z, CAP_RADIUS_TOP, CAP_TOP, CHUTE_BOTTOM, CHUTE_DEPTH, CHUTE_HALF, CHUTE_LEVEL_X, CHUTE_RAMP_END_BOTTOM, CHUTE_RAMP_X, CORE, DOCK_AT, DOCK_Z, DECK, FLOOR, FOOTPRINT, GALLERY_BOTTOM, GALLERY_DEPTH, GALLERY_HALF, GALLERY_X, BIN, BIN_FLOOR, BIN_WALL, HOOD_BOTTOM,
+    HOOD_TOP, HOOD_Z, LANE_HALF, LEG_HALF, LEG_TOP, LEG_X, LEG_Y, MASSES, ROOF_FASCIA, ROOF_OF, ROOF_RISE, ROOF_RUN, SILO_CENTRE, SILO_RADIUS, SILO_SEGS,
     SLEEVE_HALF, SLEEVE_Z, STACK_CENTRE, STACK_SIZE, STEP_OUTSET, STEP_RISE, TANK_DOME, TANK_RADIUS, TANK_SEGS, TANK_SITES, TANK_TOP,
     VENT_TOP,
 )
@@ -72,8 +73,8 @@ def plinth_outer():
 
 
 def footing(hp, wear):
-    part = kit.footing_course(hp, FOOTPRINT, plinth_outer())
-    part.markers["anchor_dock"] = V(*DOCK_AT, DECK)
+    part = refinery_footing.lane_footing(hp, FOOTPRINT, plinth_outer(), LANE_HALF)
+    part.markers["anchor_dock"] = V(*DOCK_AT, DOCK_Z)
     return part
 
 
@@ -247,12 +248,21 @@ def gallery_posts(hp, wear):
     return part
 
 
-def intake_grate(hp, wear):
-    x0, x1, y0, y1, z0, z1 = GRATE
-    part = StructPart("intake_grate", hp, pivot=(x0, 0.0, z0))
-    faces = part.box(box_pts(x0, x1, y0, y1, z0, z1), IRON, drop=("L",), ch=0.0)
-    if part.hp and faces["R"].is_valid:
-        part.slots(faces["R"], 6, 0.008, IRON)
+def intake_bin(hp, wear):
+    """An open-top hopper on the east face of the tower: a floor, a wall on each side and one on the east; the tower is its west wall.
+
+    The floor's top is dropped and its well is the quad between the walls, so no face lies under a wall."""
+    x0, x1, y0, y1, z0, z1 = BIN
+    part = StructPart("intake_bin", hp, pivot=(x0, 0.0, z0))
+    floor_top = z0 + BIN_FLOOR
+    inner = (x0, x1 - BIN_WALL, y0 + BIN_WALL, y1 - BIN_WALL)
+    part.box(box_pts(x0, x1, y0, y1, z0, floor_top), IRON, drop=("L", "T"), ch=0.0)
+    part.face([V(inner[0], inner[2], floor_top), V(inner[1], inner[2], floor_top), V(inner[1], inner[3], floor_top), V(inner[0], inner[3], floor_top)], IRON)
+    part.box(box_pts(x0, x1, y0, inner[2], floor_top, z1), IRON, drop=("B", "L"), ch=0.0)
+    part.box(box_pts(x0, x1, inner[3], y1, floor_top, z1), IRON, drop=("B", "L"), ch=0.0)
+    east = part.box(box_pts(inner[1], x1, inner[2], inner[3], floor_top, z1), IRON, drop=("B", "K", "F"), ch=0.0)
+    if part.hp and east["R"].is_valid:
+        part.slots(east["R"], 6, 0.008, IRON)
     return part
 
 
@@ -307,7 +317,7 @@ def rubble(hp, name, centre, size, yaw, kind):
 
 def rest_parts(hp, wear):
     parts = [footing(hp, wear), plinth(hp, wear), silo(hp, wear), silo_cap(hp, wear)]
-    parts += [mass_body(hp, wear, "tower"), roof(hp, wear, "tower"), intake_grate(hp, wear), gallery_posts(hp, wear), gallery(hp, wear)]
+    parts += [mass_body(hp, wear, "tower"), roof(hp, wear, "tower"), intake_bin(hp, wear), gallery_posts(hp, wear), gallery(hp, wear)]
     parts += [mass_body(hp, wear, "shed_n"), roof(hp, wear, "shed_n"), monitor(hp, wear)]
     parts += [roof_vent(hp, wear, name) for name in layout.VENT_SITES]
     parts += [mass_body(hp, wear, "shed_s"), roof(hp, wear, "shed_s"), stack(hp, wear), stack_guys(hp, wear)]
