@@ -53,6 +53,24 @@ describe("canBuildSlab", () => {
     expect(canBuildSlab(rockGrid(), 6, 6)).toEqual({ ok: false, reason: "notAdjacent" });
   });
 
+  it.each([
+    [4, 4],
+    [6, 4],
+    [4, 6],
+    [6, 6],
+  ])("rejects rock at %i,%i that touches the slab only at a corner", (x, y) => {
+    expect(canBuildSlab(rockGrid(), x, y)).toEqual({ ok: false, reason: "notAdjacent" });
+  });
+
+  it("does not wrap a tile at the left edge onto the end of the row above", () => {
+    const grid = new Grid(4, 4);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) grid.setTerrain(x, y, "rock");
+    grid.setSlab(3, 0, true);
+    expect(canBuildSlab(grid, 0, 1)).toEqual({ ok: false, reason: "notAdjacent" });
+    grid.setSlab(0, 3, true);
+    expect(canBuildSlab(grid, 3, 2)).toEqual({ ok: false, reason: "notAdjacent" });
+  });
+
   it("rejects rock far from any slab", () => {
     expect(canBuildSlab(rockGrid(), 10, 10)).toEqual({ ok: false, reason: "notAdjacent" });
   });
@@ -69,6 +87,14 @@ describe("canBuildSlab", () => {
     const blind = (): boolean => false;
     expect(canBuildSlab(rockGrid(), 5, 5, blind)).toEqual({ ok: false, reason: "notSeen" });
     expect(canBuildSlab(rockGrid(), 6, 5, blind)).toEqual({ ok: false, reason: "notSeen" });
+  });
+
+  it("answers terrain and bounds before sight, since terrain is public", () => {
+    const blind = (): boolean => false;
+    const grid = rockGrid();
+    grid.setTerrain(4, 5, "sand");
+    expect(canBuildSlab(grid, 4, 5, blind)).toEqual({ ok: false, reason: "notRock" });
+    expect(canBuildSlab(grid, -1, 5, blind)).toEqual({ ok: false, reason: "outOfBounds" });
   });
 
   it("ignores a neighbour slab the judge cannot see", () => {

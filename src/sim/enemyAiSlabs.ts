@@ -93,7 +93,16 @@ export class SlabGround {
     const { grid } = this.view.world;
     const tile = this.pointOf(index);
     const bareRock = grid.terrain(tile.x, tile.y) === "rock" && !grid.slab(tile.x, tile.y);
-    return bareRock && !this.occupied.has(index) && this.isSeen(tile);
+    return (
+      bareRock && !this.occupied.has(index) && this.isSeen(tile) && !this.touchesStranger(index)
+    );
+  }
+
+  private touchesStranger(index: number): boolean {
+    const { grid } = this.view.world;
+    return gridNeighbours(grid, index).some(
+      (next) => grid.slabs[next] !== 0 && !this.clearance.joined.has(next),
+    );
   }
 
   private joinsSeenSlab(index: number): boolean {

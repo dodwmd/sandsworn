@@ -3,6 +3,13 @@ import { planEnemyCommands } from "../../src/ai/enemy";
 import { planSlabs } from "../../src/ai/slabs";
 import { EMPTY_AI_MEMORY, type AiSnapshot, type EnemyConfig } from "../../src/ai/types";
 import { built, config as baseConfig, snapshot } from "./support/aiFixtures";
+import {
+  economy,
+  harvester,
+  NO_PROBE_YET,
+  PROBE_TICK,
+  restrained,
+} from "./support/restraintFixtures";
 
 const FACTORY_COST = 400;
 const SLAB_COST = 20;
@@ -107,5 +114,29 @@ describe("planEnemyCommands with a structure that has no site", () => {
 
   it("lays none when no tile is offered", () => {
     expect(plan(stuck({ slabSites: {} }))).not.toContain("placeSlab");
+  });
+});
+
+describe("planEnemyCommands when the probe also wants a unit", () => {
+  const withDefence: EnemyConfig = {
+    ...restrained,
+    buildOrder: [...restrained.buildOrder, "emplacement"],
+  };
+  const wantsBoth = snapshot({
+    structures: economy,
+    units: [harvester],
+    unplaceableStructures: ["emplacement"],
+    slabSites: { emplacement: SITE },
+  });
+
+  it("lays the slab before it stocks the probe", () => {
+    const { commands } = planEnemyCommands(wantsBoth, withDefence, PROBE_TICK, NO_PROBE_YET);
+    expect(commands).toEqual([{ type: "placeSlab", player: 2, ...SITE }]);
+  });
+
+  it("stocks the probe once no tile is offered", () => {
+    const quiet = { ...wantsBoth, slabSites: {} };
+    const { commands } = planEnemyCommands(quiet, withDefence, PROBE_TICK, NO_PROBE_YET);
+    expect(commands.map(({ type }) => type)).toEqual(["queueUnit"]);
   });
 });

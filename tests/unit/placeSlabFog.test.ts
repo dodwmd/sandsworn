@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { hashWorld } from "../../src/sim/hash";
 import { Fog } from "../../src/sim/fog";
 import type { Sim } from "../../src/sim/tick";
 import { addSlab, makeProduction, send } from "./support/productionFixture";
@@ -68,7 +69,8 @@ describe("placeSlab when the seat cannot see the tile", () => {
     const withSlab = seatWithSight({ enemySlabs: [UNSEEN] });
     lay(without, UNSEEN);
     lay(withSlab, UNSEEN);
-    expect(without.world.players[SEAT].supplies).toBe(withSlab.world.players[SEAT].supplies);
+    withSlab.world.grid.setSlab(UNSEEN.x, UNSEEN.y, false);
+    expect(hashWorld(withSlab.world)).toBe(hashWorld(without.world));
   });
 });
 
