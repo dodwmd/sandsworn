@@ -4,11 +4,7 @@ import { helpIsOpen } from "../ui/helpState";
 import { mountHudPanel, type HudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
 import { mountProductionMenu, type ProductionMenu } from "../ui/productionMenu";
-import {
-  mountSelectionPanel,
-  type SelectionPanel,
-  type SelectionPanelView,
-} from "../ui/selectionPanel";
+import { mountSelectionPanel, type SelectionPanel } from "../ui/selectionPanel";
 import {
   mountStructurePanel,
   type StructurePanel,
@@ -22,6 +18,8 @@ import { cancelQueued, queueOnSelected } from "./producerControl";
 import type { ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
 import { createHudNotice, type HudNotice, type HudNoticeText } from "./hudNotice";
+import type { StormSchedule } from "../sim/storm";
+import { mountStormHud, type StormHud } from "./stormHud";
 import { mountSideColumn } from "../ui/sideColumn";
 import { createProducerHint, type ProducerHint } from "./producerHint";
 import { createReadyNotice } from "./readyNotice";
@@ -29,7 +27,7 @@ import { wasRejected } from "./rejectNotice";
 import { clearSelectedRally } from "./rallyControl";
 import { repairSelected } from "./repairControl";
 import { sellSelected } from "./sellControl";
-import { selectionView } from "./selectionView";
+import { selectionPanelOf } from "./stormedSelection";
 import { selectedTrainer, selectedStructureId, structurePanelView } from "./structureSelection";
 import { canAffordSlab, SLAB_ITEM_ID, slabItem } from "./slabItem";
 import {
@@ -49,6 +47,7 @@ export interface BattleHudContext extends ProductionContext {
   readonly unitDefOf: UnitDefLookup;
   readonly slabCost: number;
   readonly sellRefundPercent: number;
+  readonly stormSchedules: readonly StormSchedule[];
   submit(commands: readonly GameCommand[]): void;
 }
 
@@ -175,11 +174,6 @@ function mountStructureMenu(
   );
 }
 
-function panelOf(context: BattleHudContext, snapshot: SnapshotMessage): SelectionPanelView {
-  const { selection, unitDefOf, faction } = context;
-  return selectionView(snapshot, selection.units, unitDefOf, faction).panel;
-}
-
 function structureOf(
   context: BattleHudContext,
   snapshot: SnapshotMessage,
@@ -215,6 +209,14 @@ function mountStructureControls(
   });
 }
 
+function cancelItem(context: BattleHudContext): (itemId: number) => void {
+  return (itemId) => {
+    cancelQueued((commands) => {
+      context.submit(commands);
+    }, itemId);
+  };
+}
+
 function showNotices(panel: HudPanel, { refusal, guidance }: HudNoticeText): void {
   panel.notify(refusal);
   panel.hint(guidance);
@@ -236,11 +238,12 @@ interface Panes {
   readonly units: SelectionPanel;
   readonly structure: StructurePanel;
   readonly panel: HudPanel;
+  readonly storm: StormHud;
 }
 
 function createRefresh(
   context: BattleHudContext,
-  { units, structure, panel }: Panes,
+  { units, structure, panel, storm }: Panes,
   latest: () => SnapshotMessage | undefined,
 ): { show: (hud: HudRecord) => void; showSelection: () => void } {
   let latestHud: HudRecord | undefined;
@@ -253,7 +256,7 @@ function createRefresh(
   const showSelection = (): void => {
     const snapshot = latest();
     if (!snapshot) return;
-    units.update(panelOf(context, snapshot));
+    units.update(selectionPanelOf(context, snapshot, storm.stormed()));
     structure.update(structureOf(context, snapshot));
     if (latestHud) show(latestHud);
   };
@@ -272,15 +275,16 @@ export function mountBattleHud(
   const pending = createPendingStructures(context);
   const { column, top, slot } = mountSideColumn(root);
   const toast = mountToast(root);
+  const storm = mountStormHud(root, context.stormSchedules, LOCAL_PLAYER);
   const units = mountSelectionPanel(slot);
-  const panel = mountHudPanel(top, (itemId) => {
-    cancelQueued((commands) => {
-      context.submit(commands);
-    }, itemId);
-  });
+  const panel = mountHudPanel(top, cancelItem(context));
   const structures = mountStructureMenu(top, context, pending, () => latest?.hud);
   const structure = mountStructureControls(slot, context, () => latest);
-  const { show, showSelection } = createRefresh(context, { units, structure, panel }, () => latest);
+  const { show, showSelection } = createRefresh(
+    context,
+    { units, structure, panel, storm },
+    () => latest,
+  );
   const stopSelection = context.selection.subscribe(showSelection);
   const unsubscribeSnapshot = source.onSnapshot((snapshot) => {
     latest = snapshot;
@@ -292,6 +296,7 @@ export function mountBattleHud(
     ]);
     showNotices(panel, observeNotices(context, notice, producerHint, snapshot));
     toast.show(readiness.observe(snapshot));
+    storm.observe(snapshot);
     showSelection();
   });
   const stopKeys = bindHudKeys({
@@ -305,15 +310,12 @@ export function mountBattleHud(
   if (source.hud) show(source.hud);
   const unsubscribe = source.onHud(show);
   return () => {
-    unsubscribe();
-    unsubscribeSnapshot();
-    stopKeys();
-    stopSelection();
-    units.dispose();
-    structure.dispose();
-    structures.dispose();
-    panel.dispose();
-    toast.dispose();
+    [unsubscribe, unsubscribeSnapshot, stopKeys, stopSelection].forEach((stop) => {
+      stop();
+    });
+    [units, structure, structures, panel, toast, storm].forEach((part) => {
+      part.dispose();
+    });
     column.remove();
   };
 }

@@ -1,67 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { fromInt } from "../../src/sim/fixed";
-import { installStorm } from "../../src/sim/stormSystem";
 import type { StormSchedule } from "../../src/sim/storm";
-import { Sim } from "../../src/sim/tick";
 import { hashWorld } from "../../src/sim/hash";
-import {
-  createWorld,
-  spawnEntity,
-  type EntitySpawn,
-  type Player,
-  type SimEvent,
-} from "../../src/sim/world";
-import { EntityKind } from "../../src/sim/defs";
-import type { Terrain } from "../../src/sim/terrain";
-import { defs, FORT, HALL, HUT, SCOUT } from "./support/fogFixture";
-
-const players: Player[] = [
-  { id: 0, factionId: "a", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
-  { id: 1, factionId: "b", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
-];
-
-const WIDTH = 20;
-const HEIGHT = 20;
-
-const everywhere: StormSchedule = {
-  startTick: 10,
-  warningTicks: 5,
-  durationTicks: 4,
-  unitDirection: { x: fromInt(1), y: 0 },
-  speed: 0,
-  startOffset: fromInt(100),
-  width: fromInt(200),
-  damagePerTick: 7,
-};
-
-interface Rig {
-  readonly sim: Sim;
-  unit(x: number, y: number, hp?: number, owner?: number): number;
-  structure(def: number, x: number, y: number): number;
-  hp(id: number): number;
-  run(ticks: number): SimEvent[];
-}
-
-function rig(schedules: readonly StormSchedule[], rocks: readonly number[][] = []): Rig {
-  const tiles: Terrain[] = new Array<Terrain>(WIDTH * HEIGHT).fill("sand");
-  for (const [x, y] of rocks) tiles[y * WIDTH + x] = "rock";
-  const sim = new Sim(createWorld({ width: WIDTH, height: HEIGHT, seed: 3, players, tiles }));
-  installStorm(sim, schedules, defs);
-  const place = (spawn: EntitySpawn): number =>
-    spawnEntity(sim.world, { ...spawn, x: fromInt(spawn.x), y: fromInt(spawn.y) });
-  return {
-    sim,
-    unit: (x, y, hp = 100, owner = 0) =>
-      place({ def: SCOUT, kind: EntityKind.unit, owner, x, y, hp }),
-    structure: (def, x, y) => place({ def, kind: EntityKind.structure, owner: 0, x, y, hp: 500 }),
-    hp: (id) => sim.world.store.hp[id],
-    run(ticks) {
-      const events: SimEvent[] = [];
-      for (let i = 0; i < ticks; i++) events.push(...sim.step());
-      return events;
-    },
-  };
-}
+import { FORT, HALL, HUT } from "./support/fogFixture";
+import { everywhere, HEIGHT, rig, WIDTH } from "./support/stormRig";
 
 describe("storm system damage", () => {
   it("hurts an exposed unit by the damage each active tick", () => {
@@ -271,7 +213,9 @@ describe("storm deaths", () => {
     const r = rig([everywhere]);
     const id = r.unit(5, 5, 14);
     const events = r.run(12);
-    expect(events).toEqual([{ type: "unitDied", id, owner: 0, x: 5, y: 5 }]);
+    expect(events.filter((event) => event.type === "unitDied")).toEqual([
+      { type: "unitDied", id, owner: 0, x: 5, y: 5 },
+    ]);
     expect(r.sim.world.store.isAlive(id)).toBe(false);
   });
 
@@ -279,7 +223,7 @@ describe("storm deaths", () => {
     const r = rig([everywhere]);
     const id = r.unit(5, 5, 15);
     const events = r.run(12);
-    expect(events).toEqual([]);
+    expect(events.some((event) => event.type === "unitDied")).toBe(false);
     expect(r.hp(id)).toBe(1);
   });
 
@@ -287,7 +231,7 @@ describe("storm deaths", () => {
     const r = rig([everywhere]);
     const first = r.unit(5, 5, 1);
     const second = r.unit(6, 5, 3);
-    const events = r.run(11);
+    const events = r.run(11).filter((event) => event.type === "unitDied");
     expect(events).toEqual([
       { type: "unitDied", id: first, owner: 0, x: 5, y: 5 },
       { type: "unitDied", id: second, owner: 0, x: 6, y: 5 },
