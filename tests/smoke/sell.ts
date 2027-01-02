@@ -2,6 +2,7 @@ import type { Cdp } from "./cdp.ts";
 import { recordWire, sentCommands } from "./commandWire.ts";
 import { saveScreenshot } from "./failureShot.ts";
 import { evaluate, sleep } from "./page.ts";
+import { pointOf, SELL_BUTTON } from "./producerPanel.ts";
 import type { Point } from "./screenScan.ts";
 
 const SOLD = "Power Plant";
@@ -30,11 +31,6 @@ const RECORD_SALES = `(() => {
     for (const sold of data.events) if (sold.type === "structureSold") window.__sales.push(sold);
   });
 })()`;
-const SELL_BUTTON_CENTRE = `(() => {
-  const box = document.querySelector("#ui .ui-structure-sell").getBoundingClientRect();
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-})()`;
-
 interface StructurePanel {
   text: string;
   sell: string;
@@ -80,9 +76,17 @@ async function waitUntil(check: () => Promise<boolean>): Promise<boolean> {
 
 const panelGone = async (page: Cdp): Promise<boolean> => (await readPanel(page)) === null;
 
-async function pressSellButton(page: Cdp): Promise<void> {
-  const at = (await evaluate(page, SELL_BUTTON_CENTRE)) as Point;
+async function pressSellButton(page: Cdp): Promise<string[]> {
+  const at = await pointOf(page, SELL_BUTTON, 0);
+  if (!at) return ["the Sell button cannot be reached by scrolling the panel"];
+  const before = (await sentCommands(page)).length;
   await leftClick(page, at);
+  await waitUntil(() => panelGone(page));
+  await leftClick(page, at);
+  const extra = (await sentCommands(page)).slice(before).filter((c) => c.type !== "sell");
+  return extra.length === 0
+    ? []
+    : [`a second click at the Sell button's place sent ${extra.map((c) => c.type).join(",")}`];
 }
 
 async function pressDelete(page: Cdp): Promise<void> {
@@ -168,7 +172,13 @@ export async function sellProblems(page: Cdp): Promise<string[]> {
   await recordWire(page);
   await evaluate(page, RECORD_SALES);
   const problems = await gridProblems(page);
-  problems.push(...(await sellWith(page, "the Sell button", () => pressSellButton(page))));
+  const secondClick: string[] = [];
+  problems.push(
+    ...(await sellWith(page, "the Sell button", async () => {
+      secondClick.push(...(await pressSellButton(page)));
+    })),
+    ...secondClick,
+  );
   problems.push(...(await sellWith(page, "the Delete key", () => pressDelete(page))));
   return problems;
 }

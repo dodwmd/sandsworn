@@ -1,5 +1,5 @@
 import { LOCAL_PLAYER } from "../shared/localPlayer";
-import { element, type Dispose } from "../ui/dom";
+import { type Dispose } from "../ui/dom";
 import { helpIsOpen } from "../ui/helpState";
 import { mountHudPanel, type HudPanel, type HudView } from "../ui/hudPanel";
 import type { PlacementMode } from "../ui/placement";
@@ -21,13 +21,15 @@ import { createPendingStructures, type PendingStructures } from "./pendingStruct
 import { cancelQueued, queueOnSelected } from "./producerControl";
 import type { ProductionContext } from "./productionItems";
 import type { GameCommand, HudRecord, SnapshotMessage } from "./protocol";
-import { createHudNotice, type HudNoticeText } from "./hudNotice";
+import { createHudNotice, type HudNotice, type HudNoticeText } from "./hudNotice";
+import { mountSideColumn } from "../ui/sideColumn";
+import { createProducerHint, type ProducerHint } from "./producerHint";
 import { createReadyNotice } from "./readyNotice";
 import { wasRejected } from "./rejectNotice";
 import { clearSelectedRally } from "./rallyControl";
 import { sellSelected } from "./sellControl";
 import { selectionView } from "./selectionView";
-import { selectedStructureId, structurePanelView } from "./structureSelection";
+import { selectedTrainer, selectedStructureId, structurePanelView } from "./structureSelection";
 import { canAffordSlab, SLAB_ITEM_ID, slabItem } from "./slabItem";
 import {
   firstReadyStructureId,
@@ -157,13 +159,13 @@ function bindHudKeys({ context, pending, structures, structure, root, hud }: Hud
 }
 
 function mountStructureMenu(
-  column: HTMLElement,
+  top: HTMLElement,
   context: BattleHudContext,
   pending: PendingStructures,
   hud: () => HudRecord | undefined,
 ): ProductionMenu {
   return mountProductionMenu(
-    column,
+    top,
     (structureId, clickDetail) => {
       if (clickDetail <= 1) pickStructure(context, pending, hud(), structureId);
     },
@@ -185,7 +187,7 @@ function structureOf(
 }
 
 function mountStructureControls(
-  column: HTMLElement,
+  slot: HTMLElement,
   context: BattleHudContext,
   latest: () => SnapshotMessage | undefined,
 ): StructurePanel {
@@ -193,11 +195,11 @@ function mountStructureControls(
     context.submit(commands);
   };
   const ports = { context, selection: context.selection, latest, submit };
-  return mountStructurePanel(column, {
+  return mountStructurePanel(slot, {
     onSell: () => {
       sellSelected(ports);
     },
-    onQueue: (unitId, _clickDetail, shiftKey) => {
+    onQueue: (unitId, shiftKey) => {
       queueOnSelected(ports, unitId, shiftKey);
     },
     onCancel: (itemId) => {
@@ -212,6 +214,18 @@ function mountStructureControls(
 function showNotices(panel: HudPanel, { refusal, guidance }: HudNoticeText): void {
   panel.notify(refusal);
   panel.hint(guidance);
+}
+
+function observeNotices(
+  context: BattleHudContext,
+  notice: HudNotice,
+  producerHint: ProducerHint,
+  snapshot: SnapshotMessage,
+): HudNoticeText {
+  const { refusal, guidance } = notice.observe(snapshot);
+  const selected = selectedTrainer(snapshot, context.selection, context.defs) !== undefined;
+  const trainHint = producerHint.observe(snapshot, selected);
+  return { refusal, guidance: guidance || trainHint };
 }
 
 interface Panes {
@@ -249,19 +263,19 @@ export function mountBattleHud(
 ): Dispose {
   let latest: SnapshotMessage | undefined;
   const notice = createHudNotice(LOCAL_PLAYER, context.unitDefOf);
+  const producerHint = createProducerHint(context.defs, LOCAL_PLAYER);
   const readiness = createReadyNotice(context.defs, LOCAL_PLAYER);
   const pending = createPendingStructures(context);
-  const column = element("div", "ui-side");
-  root.append(column);
+  const { column, top, slot } = mountSideColumn(root);
   const toast = mountToast(root);
-  const units = mountSelectionPanel(column);
-  const panel = mountHudPanel(column, (itemId) => {
+  const units = mountSelectionPanel(slot);
+  const panel = mountHudPanel(top, (itemId) => {
     cancelQueued((commands) => {
       context.submit(commands);
     }, itemId);
   });
-  const structure = mountStructureControls(column, context, () => latest);
-  const structures = mountStructureMenu(column, context, pending, () => latest?.hud);
+  const structures = mountStructureMenu(top, context, pending, () => latest?.hud);
+  const structure = mountStructureControls(slot, context, () => latest);
   const { show, showSelection } = createRefresh(context, { units, structure, panel }, () => latest);
   const stopSelection = context.selection.subscribe(showSelection);
   const unsubscribeSnapshot = source.onSnapshot((snapshot) => {
@@ -272,7 +286,7 @@ export function mountBattleHud(
       ...structureItems(context, snapshot.hud, snapshot),
       slabItem(context.slabCost, snapshot.hud),
     ]);
-    showNotices(panel, notice.observe(snapshot));
+    showNotices(panel, observeNotices(context, notice, producerHint, snapshot));
     toast.show(readiness.observe(snapshot));
     showSelection();
   });

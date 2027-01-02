@@ -1,3 +1,5 @@
+import { TOP_REGION_PROBE } from "./topRegion.ts";
+
 export const PROBE_STRUCTURE_LAYOUT = `(async () => {
   const panel = document.querySelector(".ui-structure");
   const hud = document.querySelector(".ui-hud");
@@ -19,15 +21,20 @@ export const PROBE_STRUCTURE_LAYOUT = `(async () => {
     line.textContent = "Probe line";
     addTo(lines, line);
   }
-  const row = document.createElement("li");
-  row.className = "ui-hud-entry";
-  const label = document.createElement("span");
-  label.className = "ui-hud-entry-label";
-  label.textContent = "Power Plant 40%";
-  const cancel = document.createElement("button");
-  cancel.className = "ui-hud-cancel";
-  row.append(label, cancel);
-  addTo(queue, row);
+  const queueRows = [];
+  for (let n = 0; n < 15; n++) {
+    const row = document.createElement("li");
+    row.className = "ui-hud-entry";
+    const label = document.createElement("span");
+    label.className = "ui-hud-entry-label";
+    label.textContent = "Power Plant 40%";
+    const rowCancel = document.createElement("button");
+    rowCancel.className = "ui-hud-cancel";
+    row.append(label, rowCancel);
+    addTo(queue, row);
+    queueRows.push(rowCancel);
+  }
+  const cancel = queueRows[0];
   const unitsBox = panel.querySelector(".ui-structure-units");
   const unitsMenu = unitsBox && unitsBox.querySelector(".ui-production");
   const unitsQueue = panel.querySelector(".ui-structure-queue");
@@ -72,6 +79,11 @@ export const PROBE_STRUCTURE_LAYOUT = `(async () => {
   unitsMenu.hidden = false;
   unitsQueue.hidden = false;
   clearRally.hidden = false;
+  const slot = panel.closest(".ui-side-slot");
+  const askedUnits = slot.style.getPropertyValue("--slot-units");
+  const askedQueue = slot.style.getPropertyValue("--slot-queue");
+  slot.style.setProperty("--slot-units", "5");
+  slot.style.setProperty("--slot-queue", "5");
   panel.hidden = false;
   sell.textContent = "Keep at least one structure";
   sell.disabled = true;
@@ -102,18 +114,18 @@ export const PROBE_STRUCTURE_LAYOUT = `(async () => {
     return box.left < panelBox.left || box.right > panelBox.right;
   });
   if (unitsOutside.length > 0) problems.push("a unit button spills sideways out of the panel");
-  if (hud.getBoundingClientRect().bottom > panel.getBoundingClientRect().top + 1) {
-    problems.push("the producer panel overlaps the Battle status");
-  }
+  problems.push(...${TOP_REGION_PROBE});
   panel.hidden = saved.hidden;
   unitsBox.hidden = saved.unitsHidden;
   unitsMenu.hidden = saved.menuHidden;
   unitsQueue.hidden = saved.queueListHidden;
   clearRally.hidden = saved.clearHidden;
   queue.hidden = saved.queueHidden;
+  slot.style.setProperty("--slot-units", askedUnits);
+  slot.style.setProperty("--slot-queue", askedQueue);
   sell.textContent = saved.text;
   sell.disabled = saved.off;
   added.forEach((node) => node.remove());
-  side.scrollTop = 0;
+  panel.scrollTop = 0;
   return problems;
 })()`;
