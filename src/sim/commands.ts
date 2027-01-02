@@ -28,6 +28,9 @@ export type RejectReason =
   | "notHarvester"
   | "noRefinery"
   | "lastStructure"
+  | "fullHealth"
+  | "orderQueueFull"
+  | "cannotQueue"
   | "tooManyCommands";
 
 export interface QueuedCommand {

@@ -4,6 +4,7 @@ import { EntityKind } from "./defs";
 import { Disturbance } from "./disturbance";
 import { EntityStore } from "./entities";
 import { tileOf } from "./entityTile";
+import { OrderQueues } from "./orderQueue";
 import { PathStore } from "./pathStore";
 import { createProductionState, type ProductionState } from "./production-state";
 import { Rng } from "./rng";
@@ -19,6 +20,7 @@ export type SimEvent =
   | { type: "wyrmWarning"; assetId: number; owner: number; x: number; y: number }
   | ({ type: "unitDevoured"; id: number } & Site)
   | ({ type: "unitDied"; id: number } & Site)
+  | { type: "unitStormed"; id: number; owner: number }
   | ({ type: "courierLeft"; id: number } & Site)
   | {
       type: "unitFired";
@@ -32,6 +34,7 @@ export type SimEvent =
   | { type: "unitLifted"; id: number; lifterId: number }
   | { type: "unitDropped"; id: number; x: number; y: number }
   | { type: "harvesterDelivered"; id: number; x: number; y: number }
+  | ({ type: "assetAttacked"; id: number; structure: boolean } & Site)
   | ({ type: "structureDestroyed"; id: number; w: number; h: number } & Site)
   | ({ type: "structureSold"; id: number; w: number; h: number; refund: number } & Site)
   | { type: "buildComplete"; id: number }
@@ -39,7 +42,8 @@ export type SimEvent =
   | { type: "slabPlaced"; player: number; x: number; y: number }
   | { type: "victory"; player: number }
   | { type: "defeat"; player: number }
-  | { type: "commandRejected"; reason: RejectReason; player: number };
+  | { type: "commandRejected"; reason: RejectReason; player: number }
+  | { type: "queueSkipped"; player: number };
 
 export interface SubmergedWyrm {
   readonly def: number;
@@ -88,6 +92,7 @@ export interface World {
   disturbance: Disturbance;
   battle: BattleState;
   submerged: SubmergedWyrm[];
+  orderQueue: OrderQueues;
 }
 
 function applyTiles(grid: Grid, tiles: readonly Terrain[]): void {
@@ -115,6 +120,7 @@ export function createWorld(init: WorldInit): World {
     disturbance: new Disturbance(init.width, init.height),
     battle: createBattleState(init.players.length),
     submerged: [],
+    orderQueue: new OrderQueues(),
   };
 }
 
@@ -147,6 +153,7 @@ function destroyCargoOf(world: World, lifter: number): void {
 export function despawnEntity(world: World, id: number): void {
   world.store.free(id);
   world.paths.clear(id);
+  world.orderQueue.clear(id);
   destroyCargoOf(world, id);
 }
 

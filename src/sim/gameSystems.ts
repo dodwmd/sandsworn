@@ -19,6 +19,7 @@ import { liftTable } from "./liftTable";
 import { installFlight } from "./flight";
 import { flierLookup } from "./fliers";
 import { installMovement } from "./movement";
+import { installOrderQueue } from "./orderQueueSystem";
 import { installProduction } from "./production";
 import { sightTable } from "./sight";
 import { installStorm } from "./stormSystem";
@@ -44,7 +45,11 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
   installVibration(sim, table, rules.moveVibration);
   installWyrms(sim, table, warningRangeOf(level.wyrms.params));
   installWyrmDisturbance(sim, rules);
-  installCombat(sim, combatTable(data, loadDamageMultipliers(damageMultipliersJson)));
+  installCombat(
+    sim,
+    combatTable(data, loadDamageMultipliers(damageMultipliersJson)),
+    rules.assetAlert.cooldownTicks,
+  );
   installVictory(sim);
   const ground = { footprints, isFlier };
   const economy = economyTables(data, defs, speeds);
@@ -58,5 +63,6 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
     defs,
   );
   installEnemyAi(sim, { defs, data, level, slabCost: rules.slabCost });
+  installOrderQueue(sim, { defs, limit: rules.orderQueueLimit, ground });
   installFog(sim, defs, sightTable(data));
 }

@@ -109,7 +109,7 @@ def dock_problems(model, lift=0.0):
 
 def support_gap(triangles, x, y, z):
     """How far the point (x, y, z) is above the highest upward surface at or below it (the ring tile's ground is a surface at the lane floor)."""
-    surfaces = np.append(seating.covering(triangles, x, y), refinery_lane.FLOOR)
+    surfaces = np.append(seating.covering(triangles, x, y), refinery_lane.GRADE)
     return z - surfaces[surfaces <= z + SUPPORT_TOLERANCE].max()
 
 

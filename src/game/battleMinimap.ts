@@ -12,6 +12,7 @@ export interface BattleMinimap {
   update(snapshot: SnapshotMessage): void;
   setView(corners: readonly Point[]): void;
   setVis(vis: Uint8Array): void;
+  setPings(cells: readonly Point[]): void;
   dispose: Dispose;
 }
 
@@ -52,7 +53,7 @@ function minimapEntities(
   });
 }
 
-function sameCorners(a: readonly Point[], b: readonly Point[]): boolean {
+function samePoints(a: readonly Point[], b: readonly Point[]): boolean {
   return a.length === b.length && a.every((p, i) => p.x === b[i].x && p.y === b[i].y);
 }
 
@@ -62,8 +63,15 @@ function contextOf(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   return context;
 }
 
+interface PaintView {
+  readonly snapshot: SnapshotMessage;
+  readonly vis: Uint8Array | undefined;
+  readonly viewport: readonly Point[];
+  readonly pings: readonly Point[];
+}
+
 interface Painter {
-  paint(snapshot: SnapshotMessage, vis: Uint8Array | undefined, viewport: readonly Point[]): void;
+  paint(view: PaintView): void;
 }
 
 function createPainter(
@@ -77,7 +85,7 @@ function createPainter(
   let entitiesTick = -1;
   let entities: ReturnType<typeof minimapEntities> = [];
   return {
-    paint(snapshot, vis, viewport) {
+    paint({ snapshot, vis, viewport, pings }) {
       if (snapshot.tick !== entitiesTick) {
         entitiesTick = snapshot.tick;
         entities = minimapEntities(snapshot, shapeOf);
@@ -90,6 +98,7 @@ function createPainter(
           fog: vis ?? snapshot.vis,
           entities,
           viewport,
+          pings,
           viewerOwner: LOCAL_PLAYER,
           ownerColors: OWNER_COLORS,
         }),
@@ -124,9 +133,10 @@ export function mountBattleMinimap(
   let latest: SnapshotMessage | undefined;
   let visOverride: Uint8Array | undefined;
   let viewport: readonly Point[] = [];
+  let pings: readonly Point[] = [];
   const draw = (snapshot: SnapshotMessage): void => {
     drawnTick = snapshot.tick;
-    painter.paint(snapshot, visOverride, viewport);
+    painter.paint({ snapshot, vis: visOverride, viewport, pings });
   };
   return {
     update(snapshot) {
@@ -134,12 +144,17 @@ export function mountBattleMinimap(
       if (snapshot.tick !== drawnTick) draw(snapshot);
     },
     setView(corners) {
-      if (sameCorners(viewport, corners)) return;
+      if (samePoints(viewport, corners)) return;
       viewport = corners.map(({ x, y }) => ({ x, y }));
       if (latest) draw(latest);
     },
     setVis(vis) {
       visOverride = vis;
+      if (latest) draw(latest);
+    },
+    setPings(cells) {
+      if (samePoints(pings, cells)) return;
+      pings = cells;
       if (latest) draw(latest);
     },
     dispose() {

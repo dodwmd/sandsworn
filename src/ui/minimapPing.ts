@@ -1,4 +1,7 @@
-import type { WyrmSignal } from "./wyrmAlerts";
+export interface PingSite {
+  readonly x: number | null;
+  readonly y: number | null;
+}
 
 export interface MinimapPing {
   readonly x: number;
@@ -9,8 +12,8 @@ export interface MinimapPing {
 const sameCell = (a: MinimapPing, b: MinimapPing): boolean =>
   Math.floor(a.x) === Math.floor(b.x) && Math.floor(a.y) === Math.floor(b.y);
 
-function pingFor(signal: WyrmSignal, expiresAtTick: number): MinimapPing | null {
-  const { x, y } = signal;
+function pingFor(site: PingSite, expiresAtTick: number): MinimapPing | null {
+  const { x, y } = site;
   return x === null || y === null ? null : { x, y, expiresAtTick };
 }
 
@@ -20,11 +23,11 @@ function latestPerCell(pings: readonly MinimapPing[]): MinimapPing[] {
 
 export function advancePings(
   pings: readonly MinimapPing[],
-  signals: readonly WyrmSignal[],
+  sites: readonly PingSite[],
   pingTicks: number,
   tick: number,
 ): MinimapPing[] {
-  const fresh = latestPerCell(signals.flatMap((signal) => pingFor(signal, tick + pingTicks) ?? []));
+  const fresh = latestPerCell(sites.flatMap((site) => pingFor(site, tick + pingTicks) ?? []));
   const live = pings.filter(
     (ping) => tick < ping.expiresAtTick && !fresh.some((next) => sameCell(next, ping)),
   );

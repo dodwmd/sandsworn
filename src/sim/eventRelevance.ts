@@ -41,7 +41,7 @@ function slabSeen(event: EventOf<"slabPlaced">, lens: EventLens): SimEvent | und
 }
 
 function toOwnPlayer(
-  event: EventOf<"commandRejected" | "structureReady">,
+  event: EventOf<"commandRejected" | "structureReady" | "queueSkipped">,
   lens: EventLens,
 ): SimEvent | undefined {
   return event.player === lens.player ? event : undefined;
@@ -54,12 +54,16 @@ function aboutVisibleEntity(
   return lens.entityVisible(event.id) ? event : undefined;
 }
 
-function unitDeathSeen(
-  event: EventOf<"unitDevoured" | "unitDied" | "courierLeft">,
+function ownerOrTileSeen(
+  event: EventOf<"unitDevoured" | "unitDied" | "courierLeft" | "assetAttacked">,
   lens: EventLens,
 ): SimEvent | undefined {
   const seen = event.owner === lens.player || lens.tileVisible(event.x, event.y);
   return seen ? event : undefined;
+}
+
+function toOwner(event: EventOf<"unitStormed">, lens: EventLens): SimEvent | undefined {
+  return event.owner === lens.player ? event : undefined;
 }
 
 function shotSeen(event: EventOf<"unitFired">, lens: EventLens): PlayerEvent | undefined {
@@ -89,9 +93,11 @@ function warningWithoutHiddenWyrm(
 
 const RULES: Rules = {
   wyrmWarning: warningWithoutHiddenWyrm,
-  unitDevoured: unitDeathSeen,
-  unitDied: unitDeathSeen,
-  courierLeft: unitDeathSeen,
+  unitDevoured: ownerOrTileSeen,
+  unitDied: ownerOrTileSeen,
+  unitStormed: toOwner,
+  courierLeft: ownerOrTileSeen,
+  assetAttacked: ownerOrTileSeen,
   structureDestroyed: footprintSeen,
   structureSold: footprintSeen,
   unitFired: shotSeen,
@@ -104,6 +110,7 @@ const RULES: Rules = {
   victory: everyone,
   defeat: everyone,
   commandRejected: toOwnPlayer,
+  queueSkipped: toOwnPlayer,
 };
 
 function applyRule<T extends SimEvent["type"]>(

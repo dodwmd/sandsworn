@@ -57,7 +57,9 @@ function createStormSystem(
     for (const id of world.store.alive()) {
       if (!isStormTarget(world, id)) continue;
       const damage = damageAt(schedules, world.tick, cellOf(world, id), shelter);
-      if (damage > 0) hurt(world, id, damage);
+      if (damage <= 0) continue;
+      world.events.push({ type: "unitStormed", id, owner: world.store.owner[id] });
+      hurt(world, id, damage);
     }
   };
 }

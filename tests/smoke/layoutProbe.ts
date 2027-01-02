@@ -1,3 +1,4 @@
+import { WORST_SELECTION } from "./worstSelection.ts";
 import { TOP_REGION_PROBE } from "./topRegion.ts";
 
 const SHORT_QUEUE = 6;
@@ -64,16 +65,19 @@ export const PROBE_LAYOUT = `(async () => {
   const selectionLines = selection ? [...selection.children] : [];
   if (selection) {
     selection.hidden = false;
-    while (selection.children.length < 4) {
+    selection.replaceChildren(...${JSON.stringify(WORST_SELECTION)}.map((text) => {
       const line = document.createElement("p");
       line.className = "ui-selection-line";
-      line.textContent = "Probe line";
-      selection.append(line);
-    }
+      line.textContent = text;
+      return line;
+    }));
   }
   const rowsOf = crowd(${String(CROWDED_QUEUE)});
   await Promise.resolve();
-  const topRegion = ${TOP_REGION_PROBE};
+  const selectionClips = selection && selection.scrollHeight > selection.clientHeight + 1
+    ? ["the selection panel clips its lines"]
+    : [];
+  const topRegion = [...${TOP_REGION_PROBE}, ...selectionClips];
   const cancels = rowsOf.map((row) => row.querySelector(".ui-hud-cancel"));
   const labels = rowsOf.map((row) => row.querySelector(".ui-hud-entry-label"));
   const queueOverflows = queue.scrollHeight > queue.clientHeight + 1;
@@ -169,7 +173,7 @@ export const PROBE_LAYOUT = `(async () => {
   queue.hidden = wasHidden;
   if (structurePanel) structurePanel.hidden = structureWasHidden;
   if (selection) {
-    [...selection.children].filter((line) => !selectionLines.includes(line)).forEach((line) => line.remove());
+    selection.replaceChildren(...selectionLines);
     selection.hidden = true;
   }
   menus.forEach((panel) => {

@@ -1,6 +1,11 @@
 import { boxSelect, isDragBox, type ScreenPoint, type ScreenRect } from "../render/picking";
 import { DISMISS_KEY } from "./bindings";
-import { bindCanvasPointer, type PixelPoint, type PointerHandlers } from "./canvasPointer";
+import {
+  bindCanvasPointer,
+  type OrderModifiers,
+  type PixelPoint,
+  type PointerHandlers,
+} from "./canvasPointer";
 import {
   contextOrder,
   resolveSelection,
@@ -159,6 +164,22 @@ function sender(ports: BattleInputPorts): (command: UnitCommand | undefined) => 
   };
 }
 
+interface OrderSink {
+  readonly liveSelection: () => SelectedUnit[];
+  readonly send: (command: UnitCommand | undefined) => void;
+}
+
+function orderAt(
+  ports: BattleInputPorts,
+  { liveSelection, send }: OrderSink,
+  point: PixelPoint,
+  modifiers: OrderModifiers | undefined,
+): void {
+  const target = ports.targetAt(point);
+  if (!target) return;
+  send(contextOrder(liveSelection(), target, ports.player, modifiers?.shift === true));
+}
+
 export function bindBattleInput(ports: BattleInputPorts): BattleInput {
   const store = ports.selection ?? new SelectionStore();
   const box = createSelectionBox(ports.host, ports.canvas);
@@ -177,9 +198,8 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
       const picked = sameTypePick(ports, point);
       if (picked.length > 0) store.set(applyPick(store.units, picked, modifiers));
     },
-    order: (point) => {
-      const target = ports.targetAt(point);
-      if (target) send(contextOrder(liveSelection(), target, ports.player));
+    order: (point, modifiers) => {
+      orderAt(ports, { liveSelection, send }, point, modifiers);
     },
   };
   const lifting = withLift(pointer, ports, liveSelection, send);

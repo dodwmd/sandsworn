@@ -28,6 +28,7 @@ export const CUE_MIN_SPACING_TICKS: Readonly<Record<CueId, number>> = {
 const CUE_FOR_EVENT: Readonly<Record<string, CueId>> = {
   wyrmWarning: "wyrm-warning",
   wyrmSign: "wyrm-warning",
+  assetAttacked: "attack",
   structureDestroyed: "explosion",
   buildComplete: "build-complete",
   structureReady: "structure-ready",
