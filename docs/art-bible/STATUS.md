@@ -25,6 +25,7 @@ Decided (2027-01-01): the chapter 11 value split (at least 40% of the surface at
 Open, owner decision pending:
 
 - Tessarine harvester (#542): the balloon tyres (about 18% of the visible surface) are painted bleached canvas to pass the split. Chapter 11 does not say whether wheels may carry the skin value (chapter 00 2.5 only keeps the TEAM zone off tyres), so this is undecided: allow canvas tyres, or require dark tyres and the split met elsewhere.
+- Tessarine lifter (#640): the four rotor guard hoops (about a quarter of the visible surface) are painted bleached canvas, scorched at the wreck. Orchestrator ruling, owner confirmation pending; it is the same question as the harvester tyres. The winch hook beat (hook lowers 0.15 on pickup) is not built, because no free line under the cradle holds a hook hanger; owner confirmation pending (chapter 11 E5).
 - Value split TEAM area: the ridge skiff check (#541) leaves TEAM triangles out (a triangle with one non-TEAM corner counts as skin), while the harvester check (#542) and the infantry check (#553) count them; decide whether TEAM area stays out of the measurement.
 - Value split visibility: one camera-visible definition for every model. #541 applies no visibility test, #542 drops the hidden patch and faces with normal z at -0.2 or below, #553 weights by the area seen from 16 azimuths at 30 and 45 degrees.
 - Value split states: which wear states the rule gates. #542 gates wear 100 only; #553 gates wear 100, 60 and 25.

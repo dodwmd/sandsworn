@@ -5,9 +5,10 @@
 joints. The pad soles of the four legs are z 0 in every state (chapter 00 1.2: altitude is code).
 
 Layout, +Y forward: an open tube spine with a front cross-beam and a rear cross-bar carries four thin-ring rotor guards in a
-staggered trapezoid (wide front pair, narrow rear pair on the tail boom). Each guard wears a TEAM lip sleeve; each rotor is a hub
-with three canvas vanes on the beam or bar. A cradle of four short arms slings a canvas net under the open centre, a roll hoop
-with a canvas shade covers the seat, and a TEAM canvas arch roofs the tail boom. The legs splay from the beams to upturned-toe skids.
+staggered trapezoid (wide front pair, narrow rear pair on the tail boom). Each guard wears a lip sleeve, a tent of two faces over the
+tube's outer shoulder (TEAM on the top face, canvas on the outboard one) that follows the ring's own steps. Each rotor is a hub with
+three canvas vanes on the beam or bar. A cradle of four 0.15 arms slings a canvas net under the open centre, a rounded cab under a
+canvas shade covers the seat, and a TEAM canvas arch roofs the tail boom. The legs splay from the beams to upturned-toe skids.
 """
 
 import math
@@ -16,10 +17,10 @@ from mathutils import Matrix, Vector
 
 import tess_lifter_states as states
 import tess_palette as pal
-from harvester_geo import V, box_pts, tri_count
+from harvester_geo import V, tri_count
 from tess_harvester_geo import trough
 from tess_kit import Cloth
-from tess_lifter_solids import LiftPart, polygon_loop, tapered_points, turned_about_z
+from tess_lifter_solids import LiftPart, polygon_loop, turned_about_z, vane_rings
 
 __all__ = ["ANCHOR_HOSTS", "build", "node_transforms", "parents", "tri_count"]
 ANCHOR_HOSTS, parents = states.ANCHOR_HOSTS, states.parents
@@ -28,19 +29,17 @@ HALF_LENGTH = 0.70
 BEAM_Y, BAR_Y = 0.30, -0.38
 BEAM_HALF, BAR_HALF = 0.54, 0.45
 ARM_X, ARM_YS, ARM_Z = 0.14, (0.13, -0.15), 0.245
-ARM_R = 0.058
 NET_DEPTH = 0.04
-HUB_R, BLADE_Z, BLADE_THICK, BLADE_ROOT, BLADE_TIP, BLADE_PITCH = 0.05, 0.42, 0.045, 0.10, 0.06, 14.0
+HUB_R, BLADE_Z, BLADE_THICK, BLADE_ROOT, BLADE_TIP, BLADE_PITCH = 0.05, 0.42, 0.045, 0.13, 0.09, 14.0
 HUB_TOP = 0.46
 STUB_LENGTH = 0.05
 SKID_HALF, TOE_Z = 0.14, 0.135
 LEG_TOPS = {"FL": (-0.40, BEAM_Y), "FR": (0.40, BEAM_Y), "BL": (-0.15, BAR_Y), "BR": (0.15, BAR_Y)}
 LEG_PADS = {"FL": (-0.50, 0.36), "FR": (0.50, 0.36), "BL": (-0.22, -0.48), "BR": (0.22, -0.48)}
-SLEEVE = ((0.04, 0.386), (0.07, 0.418), (0.09, 0.385))
-SLEEVE_REGIONS = (pal.TEAM, pal.TEAM, pal.HIDDEN_TEAM)
-LIP_SEGMENTS = {True: 6, False: 6}
-LIP_ARC = 0.45
-LIP_STUB_ARC = 0.25
+SLEEVE_BULGE = 1.3
+SLEEVE_SIDES = 5
+LIP_TURNS = 0.3
+LIP_STUB_TURNS = 0.1
 
 
 def ring_steps(hp):
@@ -72,26 +71,41 @@ def cross_member(hp, name, y, half):
 
 
 def guard(hp, corner, wear):
+    """The ring guard without the arc its lip sleeve replaces, so no tube face sits hidden under the sleeve."""
     side, x, y, radius, _ = states.RINGS[corner]
+    start, span, segments = lip_sweep(corner, hp, wear)
     P = LiftPart(f"guard_{corner}", hp, V(side * x, y, RING_Z))
-    P.revolve_z(polygon_loop((radius, RING_Z), TUBE_R, tube_segs(hp)), (side * x, y), ring_steps(hp), skin(wear))
+    rest = (start + span, 1.0 - span, ring_steps(hp) - segments)
+    P.revolve_z(polygon_loop((radius, RING_Z), TUBE_R, tube_segs(hp)), (side * x, y), ring_steps(hp), skin(wear), sweep=rest)
     if corner == "BL":
         P.markers["smoke_rotor"] = V(side * x, y, 0.50)
     return P
 
 
-def lip_sweep(side, hp, wear):
-    """(start turn, span in turns, segments) of the outboard arc the lip sleeve covers; the same turns at every detail level."""
-    span = LIP_STUB_ARC if states.stubbed(wear) else LIP_ARC
-    centre = 0.0 if side > 0 else 0.5
-    return centre - span / 2, span, LIP_SEGMENTS[hp]
+def sleeve_loop(radius):
+    """(radius, z) points of the guard tube's pentagon section with the corners at 90, 18 and -54 degrees pushed out by SLEEVE_BULGE:
+    a tent over the outer shoulder. Same at every detail level. The top face (0.11 across) is the TEAM band, the rest is canvas."""
+    corners = polygon_loop((radius, RING_Z), TUBE_R, SLEEVE_SIDES)
+    top, shoulder, heel, inner_low, inner_top = corners[0], corners[-1], corners[-2], corners[-3], corners[1]
+    crest = [(radius + (r - radius) * SLEEVE_BULGE, RING_Z + (z - RING_Z) * SLEEVE_BULGE) for r, z in (top, shoulder, heel)]
+    return [*crest, inner_low, inner_top]
+
+
+def lip_sweep(corner, hp, wear):
+    """(start turn, span in turns, segments) of the outboard arc the lip sleeve covers: front guards toward the bow, rear guards
+    toward the stern; segments follow the ring's own steps so the sleeve sits flush on the ring."""
+    side, _, y, _, _ = states.RINGS[corner]
+    toward_bow = y > 0
+    span = LIP_STUB_TURNS if states.stubbed(wear) else LIP_TURNS
+    start = (0.0 if side > 0 else 0.5) - (0.0 if toward_bow == (side > 0) else span)
+    return start, span, round(span * ring_steps(hp))
 
 
 def lip(hp, corner, wear):
     side, x, y, radius, _ = states.RINGS[corner]
     P = LiftPart(f"lip_{corner}", hp, V(side * x, y, RING_Z))
-    steps = ring_steps(hp)
-    P.revolve_z([(radius + dr, z) for dr, z in SLEEVE], (side * x, y), steps, SLEEVE_REGIONS, sweep=lip_sweep(side, hp, wear))
+    regions = [pal.TEAM, *[skin(wear)] * 4]
+    P.revolve_z(sleeve_loop(radius), (side * x, y), ring_steps(hp), regions, sweep=lip_sweep(corner, hp, wear), cap_region=skin(wear))
     return P
 
 
@@ -100,13 +114,12 @@ def skin(wear):
     return pal.SCORCH if wear == 0 else pal.CANVAS
 
 
-def blade_box(P, corner, index, radius, wear, stub):
+def blade_vane(P, corner, index, radius, wear, stub):
     matrix = turned_about_z(P.pivot, index * 360.0 / states.BLADES + 20.0 * states.CORNERS.index(corner))
     pitch = Matrix.Rotation(math.radians(BLADE_PITCH), 4, "X")
     reach = HUB_R + STUB_LENGTH if stub else radius
     region = pal.SPAR if stub else skin(wear)
-    thick = BLADE_THICK / 2
-    P.oriented_box(tapered_points(0.035, reach, BLADE_ROOT / 2, BLADE_TIP / 2, -thick, thick), matrix @ pitch, region, drop=())
+    P.prism(vane_rings(0.035, reach, BLADE_ROOT / 2, BLADE_TIP / 2, BLADE_THICK), matrix @ pitch, region)
 
 
 def rotor(hp, corner, wear):
@@ -116,7 +129,7 @@ def rotor(hp, corner, wear):
     P.tube(V(hub.x, hub.y, SPAR_Z + TUBE_R + 0.001), V(hub.x, hub.y, HUB_TOP), HUB_R, pal.SPAR, tube_segs(hp), caps=(False, True))
     stubs = states.blade_stubs(wear, corner)
     for index in range(states.BLADES):
-        blade_box(P, corner, index, radius, wear, index in stubs)
+        blade_vane(P, corner, index, radius, wear, index in stubs)
     return P
 
 
@@ -135,7 +148,7 @@ def cradle(hp):
     P = LiftPart("cradle", hp, V(*states.CRADLE_PIVOT))
     for side in (-1, 1):
         for y in ARM_YS:
-            P.tube(V(0, y, SPAR_Z), V(side * ARM_X, y, ARM_Z), ARM_R, pal.SPAR, tube_segs(hp), caps=(False, True))
+            P.tube(V(0, y, SPAR_Z), V(side * ARM_X, y, ARM_Z), TUBE_R, pal.SPAR, tube_segs(hp))
     P.markers["anchor_hook"] = V(0.0, 0.015, ARM_Z - NET_DEPTH - 0.02)
     return P
 
@@ -149,8 +162,7 @@ def net(hp, wear):
 
 def cab(hp, wear):
     P = LiftPart("cab", hp)
-    P.box(box_pts(-0.085, 0.085, 0.48, 0.62, 0.33, 0.415), skin(wear), drop=("B",))
-    P.box(box_pts(-0.085, 0.085, 0.46, 0.50, 0.415, 0.47), skin(wear), drop=("B",))
+    P.tube(V(0, 0.48, 0.40), V(0, 0.62, 0.40), TUBE_R, skin(wear), tube_segs(hp))
     hoop = [V(-0.13, 0.44, 0.33), V(-0.13, 0.44, 0.40), V(0.13, 0.44, 0.40), V(0.13, 0.44, 0.33)]
     P.polytube(hoop, TUBE_R, pal.SPAR, tube_segs(hp))
     P.markers["smoke_engine"] = V(0.0, 0.55, 0.56)

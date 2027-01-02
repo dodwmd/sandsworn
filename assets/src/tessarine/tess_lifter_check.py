@@ -4,7 +4,7 @@ python3 tess_lifter_check.py [models_dir]     (default public/models/tessarine/u
 Prints PASS or FAIL per rule and exits non-zero on any failure. The seal sweep is tess_lifter_seal.py; determinism, clean rebuild
 and the perturbed-UV rejection are in tess_lifter_rebuild.sh and tess_lifter_uv_check.py. Model axes: x right, y forward, z up,
 in tiles. Built on the harvester checks' generic helpers (Report, asset_rules, anchors_clear) and the lifter's own contact,
-value and map modules.
+value, map, band (TEAM band width, frame member diameter) and salt modules.
 """
 
 import os
@@ -22,8 +22,10 @@ import tess_harvester_islands as islands
 import tess_harvester_maps_check as harvester_maps
 import tess_harvester_pixel_check as pixels
 import tess_harvester_side_check as side
+import tess_lifter_bands as bands
 import tess_lifter_contact as contact
 import tess_lifter_maps as maps
+import tess_lifter_salt as salt
 import tess_lifter_states as states
 import tess_lifter_value as value
 import tess_palette as pal
@@ -188,6 +190,24 @@ def team_islands(glb, wear, report):
         report(f"wear 0: TEAM stubs {len(found)} <= 3 ({detail})", len(found) <= 3)
         return
     report(f"wear {wear}: TEAM islands {len(found)} <= 3 (mirrored sets as one), each >= {TEAM_ISLAND_MIN} across in both extents ({detail}; too small {small})", len(found) <= 3 and not small)
+    thin = bands.band_problems(glb)
+    report(f"wear {wear}: every TEAM band is at least {bands.BAND_MIN_WIDTH} wide and {bands.BAND_MIN_LENGTH} long by area and boundary, not bounding box ({thin})", not thin)
+
+
+def members(glb, wear, report):
+    thin = bands.member_problems(glb, [PREFIX + n for n in FRAME_NODES])
+    report(f"wear {wear}: frame members at least {bands.MEMBER_DIAMETER_MIN} across ({bands.MEMBER_EXTENT_MIN:.4f} across the flats of the 5-sided low poly; thin {thin})", not thin)
+
+
+def salt_share(glb, wear, report):
+    shares = salt.salt_shares(glb)
+    detail = ", ".join(f"{label} {100 * share:.2f}%" for label, share in shares.items())
+    report(f"wear {wear}: salt white before AO, TEAM excluded, at most {100 * salt.SALT_SHARE_MAX:.0f}% ({detail})", not salt.salt_problems(shares))
+
+
+def damage_counts(report):
+    fans, stubs = states.SCORCH_FANS, {wear: sum(len(v) for v in states.STATE[wear].get("blades", {}).values()) for wear in states.ORDER}
+    report(f"damage rows: wear 60 has {len(fans[60])} scorch fans (2 to 3), wear 25 has {stubs[25]} blade stub (one), wear 60 has {stubs[60]}", 2 <= len(fans[60]) <= 3 and stubs[25] == 1 and stubs[60] == 0)
 
 
 def colour_rules(glb, wear, report):
@@ -240,12 +260,15 @@ def check_state(glb, rest, wear, report):
     offsets(glb, rest, wear, report)
     belly(glb, wear, report)
     team_islands(glb, wear, report)
+    members(glb, wear, report)
     colour_rules(glb, wear, report)
     void(glb, wear, report)
     contacts(glb, wear, report)
     if wear in VALUE_STATES:
         team_pixels(glb, wear, report)
         value_split(glb, wear, report)
+    if wear in OPERATING:
+        salt_share(glb, wear, report)
 
 
 def main():
@@ -255,6 +278,7 @@ def main():
     for wear, glb in models.items():
         check_state(glb, models[100], wear, report)
     beats(models[100], report)
+    damage_counts(report)
     rts_pixels(models[100], kit.Glb(os.path.join(folder, "..", "..", RIVAL)), report)
     monotonic(models, report)
     sys.exit(1 if report.failed else 0)
