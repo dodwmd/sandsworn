@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import { putImageData } from "./support/controlsHooks";
 import { snapshotOfRows } from "./support/snapshotFixtures";

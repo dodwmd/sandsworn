@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { StructurePorts } from "../../src/game/structurePorts";
 import { bindRepairKeys, repairSelected } from "../../src/game/repairControl";

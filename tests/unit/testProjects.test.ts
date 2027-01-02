@@ -1,4 +1,4 @@
-import { globSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { testProjects } from "../projects";
@@ -8,8 +8,10 @@ const REPO_ROOT = resolve(__dirname, "../..");
 const THIS_FILE = "tests/unit/testProjects.test.ts";
 const ENVIRONMENT_PRAGMA = "@vitest-environment";
 
-const inRepo = (patterns: string[]): string[] =>
-  globSync(patterns, { cwd: REPO_ROOT }).map((file) => file.replaceAll("\\", "/"));
+const tsFilesUnderTests = (): string[] =>
+  readdirSync(resolve(REPO_ROOT, "tests"), { recursive: true, encoding: "utf8" })
+    .map((file) => `tests/${file.replaceAll("\\", "/")}`)
+    .filter((file) => file.endsWith(".ts"));
 
 const projectOptions = (): {
   name?: unknown;
@@ -29,7 +31,7 @@ const CLAIM_HELP =
   "tests/{unit,data,integration,golden,perf} without '.dom' in its name to run it in node; " +
   "see tests/projects.ts";
 
-const testFiles = (): string[] => inRepo(["tests/**/*.test.ts"]);
+const testFiles = (): string[] => tsFilesUnderTests().filter((file) => file.endsWith(".test.ts"));
 
 let claims: Claims;
 
@@ -64,13 +66,15 @@ describe("vitest projects", () => {
   });
 
   it("runs *.dom.test.ts and tests/ui files in the ui project only", () => {
-    const domFiles = inRepo(["tests/**/*.dom.test.ts", "tests/ui/**/*.test.ts"]);
+    const domFiles = testFiles().filter(
+      (file) => file.endsWith(".dom.test.ts") || file.startsWith("tests/ui/"),
+    );
     expect(domFiles.length).toBeGreaterThan(0);
     expect(domFiles.filter((file) => claims.get(file)?.join() !== "ui")).toEqual([]);
   });
 
   it("selects happy-dom by project, not by an environment pragma", () => {
-    const pragmaFiles = inRepo(["tests/**/*.ts"])
+    const pragmaFiles = tsFilesUnderTests()
       .filter((file) => file !== THIS_FILE)
       .filter((file) =>
         readFileSync(resolve(REPO_ROOT, file), "utf8").includes(ENVIRONMENT_PRAGMA),
