@@ -45,14 +45,16 @@ export function selectedStructureId(
   return row === undefined ? undefined : snapshot.entities.id[row];
 }
 
-export function selectedProducer(
+export function selectedTrainer(
   snapshot: SnapshotMessage,
   selection: SelectionStore,
   defs: DefLookup,
 ): { readonly id: number; readonly structure: StructureDef } | undefined {
   const row = selectedRow(snapshot, selection);
   const structure = row === undefined ? undefined : defs.structureAt(snapshot.entities.def[row]);
-  return row === undefined || !structure ? undefined : { id: snapshot.entities.id[row], structure };
+  return row === undefined || !structure || !trainsUnits(structure)
+    ? undefined
+    : { id: snapshot.entities.id[row], structure };
 }
 
 export function selectedFootprint(
@@ -97,6 +99,7 @@ export function structurePanelView(
     hp: snapshot.entities.hp[row],
     maxHp: def.hp,
     units: producerItems(context, snapshot.hud, id, def),
+    queueLimit: context.queueLimit,
     queue: snapshot.hud.queue
       .filter((entry) => entry.producer === id)
       .map((entry) => queueRow(context.defs, entry)),
