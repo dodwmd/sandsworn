@@ -19,6 +19,8 @@ import {
   suppliesOf,
 } from "./helpers/economyFixture";
 
+const ENEMY_SEAT = 1;
+
 type Tile = readonly [number, number];
 
 function field(sim: Sim, [x0, y0]: Tile, size: number, amount: number): Tile[] {
@@ -49,7 +51,7 @@ describe("a ring tile closed in by parked units does not trap a harvester", () =
       [13, 7],
       [14, 7],
     ] as const)
-      spawnAt(sim, TANK_DEF, 0, tile);
+      spawnAt(sim, TANK_DEF, ENEMY_SEAT, tile);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [16, 9]);
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester], 0, 0);
@@ -93,7 +95,8 @@ describe("a field closed in by parked units is skipped for a reachable one", () 
     const near = field(sim, [24, 24], 2, 400);
     for (let x = 22; x <= 27; x++) {
       for (let y = 22; y <= 27; y++) {
-        if (x === 22 || x === 27 || y === 22 || y === 27) spawnAt(sim, TANK_DEF, 0, [x, y]);
+        if (x === 22 || x === 27 || y === 22 || y === 27)
+          spawnAt(sim, TANK_DEF, ENEMY_SEAT, [x, y]);
       }
     }
     const far = field(sim, [3, 3], 4, 600);
@@ -134,7 +137,7 @@ describe("waiting is served as soon as a way opens", () => {
         [3, 15],
         [4, 15],
       ] as const
-    ).map((tile) => spawnAt(sim, TANK_DEF, 0, tile));
+    ).map((tile) => spawnAt(sim, TANK_DEF, ENEMY_SEAT, tile));
     sim.world.store.cargo[harvester] = CAPACITY;
     order(sim, [harvester], 0, 0);
     runTicks(sim, 200);
@@ -164,7 +167,7 @@ describe("waiting is served as soon as a way opens", () => {
       [11, 6],
       [12, 6],
     ] as const)
-      spawnAt(sim, TANK_DEF, 0, tile);
+      spawnAt(sim, TANK_DEF, ENEMY_SEAT, tile);
     sim.world.grid.setGlint(3, 12, 100);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [3, 4]);
     sim.world.store.cargo[harvester] = CAPACITY;
