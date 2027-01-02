@@ -12,6 +12,12 @@ import {
 export const NOT_CARRIABLE_NOTICE = "Lifters only carry your own vehicles";
 export const DROP_ON_GROUND_NOTICE = "Set the vehicle down on free ground";
 
+export interface LiftContext {
+  readonly player: number;
+  readonly meta: boolean;
+  carrying(lifterId: number): boolean;
+}
+
 export interface LiftPorts {
   carrying(lifterId: number): boolean;
   notice(text: string): void;
@@ -24,60 +30,61 @@ export interface LiftOrderPorts extends LiftPorts {
   send(command: UnitCommand | undefined): void;
 }
 
-type Decision = { readonly command: UnitCommand } | { readonly refusal: string };
+export type LiftOrder = { readonly command: UnitCommand } | { readonly refusal: string };
 
-function pickupOrRefuse(
-  ports: LiftOrderPorts,
+function entityOrder(
   selection: readonly SelectedUnit[],
   lifter: SelectedUnit,
   target: ClickTarget,
-): Decision {
-  const order = contextOrder(selection, target, ports.player);
+  context: LiftContext,
+): LiftOrder {
+  const order = contextOrder(selection, target, context.player);
   if (order?.type === "liftPickup") return { command: order };
-  const refusal = ports.carrying(lifter.id) ? DROP_ON_GROUND_NOTICE : NOT_CARRIABLE_NOTICE;
-  return { refusal };
+  return { refusal: context.carrying(lifter.id) ? DROP_ON_GROUND_NOTICE : NOT_CARRIABLE_NOTICE };
 }
 
-function decide(
-  ports: LiftOrderPorts,
+function groundOrder(
   selection: readonly SelectedUnit[],
   lifter: SelectedUnit,
   target: ClickTarget,
-): Decision | undefined {
-  if (target.kind === "entity") return pickupOrRefuse(ports, selection, lifter, target);
-  const drop = ports.carrying(lifter.id)
-    ? liftDropOrder(selection, target, ports.player)
+  context: LiftContext,
+): LiftOrder | undefined {
+  const drop = context.carrying(lifter.id)
+    ? liftDropOrder(selection, target, context.player)
     : undefined;
   return drop && { command: drop };
 }
 
-function apply(ports: LiftOrderPorts, decision: Decision): void {
-  if ("command" in decision) ports.send(decision.command);
-  else ports.notice(decision.refusal);
-}
-
-function plainMove(ports: LiftOrderPorts, point: PixelPoint): boolean {
-  const target = ports.targetAt(point);
-  const move = target && moveOrder(ports.liveSelection(), target, ports.player);
-  if (move) ports.send(move);
-  return move !== undefined;
-}
-
-function liftDecision(ports: LiftOrderPorts, point: PixelPoint): Decision | undefined {
-  const selection = ports.liveSelection();
-  const lifter = soleLifter(selection, ports.player);
-  const target = lifter && ports.targetAt(point);
-  return lifter && target ? decide(ports, selection, lifter, target) : undefined;
+export function liftOrderFor(
+  selection: readonly SelectedUnit[],
+  target: ClickTarget,
+  context: LiftContext,
+): LiftOrder | undefined {
+  const lifter = soleLifter(selection, context.player);
+  if (!lifter) return undefined;
+  if (context.meta) {
+    const move = moveOrder(selection, target, context.player);
+    return move && { command: move };
+  }
+  if (target.kind === "entity") return entityOrder(selection, lifter, target, context);
+  return groundOrder(selection, lifter, target, context);
 }
 
 export function withLiftOrders(handlers: PointerHandlers, ports: LiftOrderPorts): PointerHandlers {
   return {
     ...handlers,
     order(point, modifiers) {
-      if (modifiers?.meta === true && plainMove(ports, point)) return;
-      const decision = modifiers?.meta === true ? undefined : liftDecision(ports, point);
-      if (decision) apply(ports, decision);
-      else handlers.order(point, modifiers);
+      const target = ports.targetAt(point);
+      const order =
+        target &&
+        liftOrderFor(ports.liveSelection(), target, {
+          player: ports.player,
+          meta: modifiers?.meta === true,
+          carrying: (id) => ports.carrying(id),
+        });
+      if (!order) handlers.order(point, modifiers);
+      else if ("command" in order) ports.send(order.command);
+      else ports.notice(order.refusal);
     },
   };
 }

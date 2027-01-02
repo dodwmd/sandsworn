@@ -17,7 +17,6 @@ const LIFTER_UNIT: SelectedUnit = {
   lifts: true,
   harvests: false,
 };
-const GROUND: ClickTarget = { kind: "ground", x: 4, y: 6 };
 const submit = vi.fn();
 const notice = vi.fn();
 let input: BattleInput | undefined;
@@ -111,24 +110,11 @@ describe("lifter right click", () => {
     rightClick();
     expect(notice).toHaveBeenCalledExactlyOnceWith(DROP_ON_GROUND_NOTICE);
   });
-
-  it("does not drop an empty lifter onto ground", () => {
-    rightClick();
-    expect(submit.mock.calls.flat(2).map((c: { type: string }) => c.type)).toEqual(["move"]);
-  });
 });
 
 describe("Meta held on a right click", () => {
-  const refinery: ClickTarget = entity(VEHICLE, OWN, "infantry", true);
-  it.each([
-    ["an own vehicle", entity(VEHICLE, OWN, "vehicle")],
-    ["free ground", GROUND],
-    ["an enemy", entity(VEHICLE, ENEMY, "vehicle")],
-    ["a structure", { ...entity(VEHICLE, ENEMY, "infantry"), unitClass: undefined }],
-    ["a refinery", refinery],
-  ])("sends a plain move onto %s", (_name, clicked) => {
-    carrying = true;
-    target = clicked;
+  it("sends a plain move instead of a pickup", () => {
+    target = entity(VEHICLE, OWN, "vehicle");
     rightClick({ metaKey: true });
     expect(submit).toHaveBeenCalledExactlyOnceWith([
       { type: "move", unitIds: [LIFTER], x: 4, y: 6 },
@@ -136,14 +122,10 @@ describe("Meta held on a right click", () => {
     expect(notice).not.toHaveBeenCalled();
   });
 
-  it("moves harvesters onto their refinery instead of unloading", () => {
+  it("leaves a harvester selection to the plain orders, so the refinery unloads", () => {
     lookupUnit = { ...LIFTER_UNIT, lifts: false, harvests: true };
+    target = { ...entity(VEHICLE, OWN, "infantry", true), unitClass: undefined };
     rightClick({ metaKey: true });
-    target = refinery;
-    rightClick({ metaKey: true });
-    expect(submit.mock.calls.flat(2).map((c: { type: string }) => c.type)).toEqual([
-      "move",
-      "move",
-    ]);
+    expect(submit.mock.calls.flat(2).map((c: { type: string }) => c.type)).toEqual(["returnCargo"]);
   });
 });

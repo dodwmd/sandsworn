@@ -87,8 +87,8 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
         keys: "Right click free ground with a single lifter that is carrying (the selection panel shows its cargo)",
       },
       {
-        action: "Plain move (no pick up, attack or unload)",
-        keys: `Hold ${PLAIN_MOVE_MODIFIER} and right click: every selected unit plainly moves there`,
+        action: "Lifter plain move",
+        keys: `Hold ${PLAIN_MOVE_MODIFIER} and right click with a single lifter selected: it flies there without picking up or setting down`,
       },
       { action: "Stop", keys: keyLabel(STOP_KEY) },
       { action: "Hold position", keys: keyLabel(HOLD_KEY) },

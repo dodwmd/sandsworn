@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { EntityKind } from "../../src/sim/defs";
 import { NOT_CARRIABLE_NOTICE } from "../../src/ui/liftInput";
 import { mouse } from "../ui/support/pointerFixture";
@@ -10,6 +10,7 @@ import {
   commandsPosted,
   data,
   deliverMore,
+  harness,
   HARVESTER,
   OWN,
   pixelOf,
@@ -104,6 +105,27 @@ describe("lifter orders in the battle", () => {
     expect(noticeElement()?.hidden).toBe(true);
     rightClick(44.5, 52.5);
     expect(noticeElement()?.hidden).toBe(false);
+  });
+
+  it("hides the notice once three seconds of frames have passed", () => {
+    let clock = 1_000_000;
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    harness.frame();
+    selectLifter([lifterRow()]);
+    rightClick(44.5, 52.5);
+    expect(noticeElement()?.hidden).toBe(false);
+    for (let frame = 0; frame < 35; frame++) {
+      clock += 100;
+      harness.frame();
+    }
+    expect(noticeElement()?.hidden).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it("removes the notice element when the battle ends", () => {
+    expect(noticeElement()).not.toBeNull();
+    battle.host.end();
+    expect(noticeElement()).toBeNull();
   });
 
   it("does not box select a carried unit", () => {
