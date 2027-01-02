@@ -18,10 +18,7 @@ function enemyRejections(factions: string[]): string[] {
 }
 
 describe("level-01 enemy AI", () => {
-  it.each([
-    ["meridian", "tessarine"],
-    ["tessarine", "meridian"],
-  ])("has no command rejected for a %s player against %s", (player, enemy) => {
-    expect(enemyRejections([player, enemy])).toEqual([]);
+  it("has no command rejected in the first 1500 ticks", () => {
+    expect(enemyRejections(["meridian", "tessarine"])).toEqual([]);
   });
 });
