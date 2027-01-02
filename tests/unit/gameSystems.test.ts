@@ -80,7 +80,7 @@ describe("installGameSystems", () => {
   it("installs movement, flight, lifter, vibration, wyrms, wyrm disturbance, combat, idle response, victory, economy, production, harvester relief, storm and the order queue once each and the Sim-owned fog layer", () => {
     const sim = newSim();
     expect(sim.systems).toHaveLength(15);
-    expect(sim.handlers).toHaveLength(5);
+    expect(sim.handlers).toHaveLength(6);
     expect(sim.fog).toBeDefined();
   });
 
