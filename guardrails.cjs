@@ -70,6 +70,13 @@ const NONDETERMINISTIC_GLOBALS = [
   "requestAnimationFrame",
 ];
 
+const AMBIENT_SCHEDULING_GLOBALS = [
+  { name: "requestIdleCallback", message: "No idle scheduling; advance state on the sim tick." },
+  { name: "queueMicrotask", message: "No microtask scheduling; advance state on the sim tick." },
+  { name: "setImmediate", message: "No deferred callbacks; advance state on the sim tick." },
+  { name: "Intl", message: "Locale and clock dependent; format in the ui." },
+];
+
 const MATH_RANDOM = { object: "Math", property: "random", message: "Use the seeded Rng." };
 
 const CLOCK_AND_RANDOM_PROPERTIES = [
@@ -83,12 +90,35 @@ const WORKER_CLOCK_AND_RANDOM_PROPERTIES = [
   { object: "Date", property: "now", message: "No wall-clock time; use the injected clock." },
 ];
 
+const DATE_NAMED_MEMBERS = "/^(UTC|now)$/";
+
+const DATE_ALLOWED_POSITIONS = [
+  "MemberExpression[computed=false] > Identifier.property",
+  `MemberExpression[computed=false][property.name=${DATE_NAMED_MEMBERS}] > Identifier.object`,
+  "NewExpression > Identifier.callee",
+  "CallExpression > Identifier.callee",
+  "TSTypeReference > Identifier.typeName",
+  "TSTypeQuery > Identifier.exprName",
+  "BinaryExpression[operator='instanceof'] > Identifier.right",
+  "UnaryExpression[operator='typeof'] > Identifier.argument",
+  "Property[computed=false] > Identifier.key",
+  "PropertyDefinition[computed=false] > Identifier.key",
+  "TSPropertySignature[computed=false] > Identifier.key",
+];
+
+const DATE_USED_AS_VALUE = `Identifier[name='Date']:not(:matches(${DATE_ALLOWED_POSITIONS.join(", ")}))`;
+
 const WALL_CLOCK_DATE_SYNTAX = [
   {
     selector: "NewExpression[callee.name='Date'][arguments.length=0]",
     message: "No wall-clock time in the sim.",
   },
   { selector: "CallExpression[callee.name='Date']", message: "No wall-clock time in the sim." },
+  {
+    selector: DATE_USED_AS_VALUE,
+    message:
+      "Date is allowed only as a type, in instanceof or typeof, as Date.UTC, or built with new Date(n); use the sim tick for time and the seeded Rng for randomness.",
+  },
 ];
 
 const layerPath = (layers) => `^src/(${layers.join("|")})`;
@@ -125,6 +155,7 @@ module.exports = {
   WORKER_GLOBALS,
   WORKER_CLOCK_AND_RANDOM_PROPERTIES,
   NONDETERMINISTIC_GLOBALS,
+  AMBIENT_SCHEDULING_GLOBALS,
   CLOCK_AND_RANDOM_PROPERTIES,
   WALL_CLOCK_DATE_SYNTAX,
   bannedImportPatterns,

@@ -11,6 +11,7 @@ const {
   WORKER_GLOBALS,
   WORKER_CLOCK_AND_RANDOM_PROPERTIES,
   NONDETERMINISTIC_GLOBALS,
+  AMBIENT_SCHEDULING_GLOBALS,
   CLOCK_AND_RANDOM_PROPERTIES,
   WALL_CLOCK_DATE_SYNTAX,
   bannedImportPatterns,
@@ -74,7 +75,11 @@ export default tseslint.config(
   {
     files: layerFiles(DETERMINISTIC_LAYERS),
     rules: {
-      "no-restricted-globals": ["error", ...NONDETERMINISTIC_GLOBALS],
+      "no-restricted-globals": [
+        "error",
+        ...NONDETERMINISTIC_GLOBALS,
+        ...AMBIENT_SCHEDULING_GLOBALS,
+      ],
       "no-restricted-properties": ["error", ...CLOCK_AND_RANDOM_PROPERTIES],
       "no-restricted-syntax": ["error", ...WALL_CLOCK_DATE_SYNTAX],
     },
