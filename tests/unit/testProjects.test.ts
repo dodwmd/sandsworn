@@ -1,7 +1,8 @@
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { testProjects } from "../projects";
+import { type Claims, projectsClaimingTestFiles } from "./support/vitestClaims";
 
 const REPO_ROOT = resolve(__dirname, "../..");
 const THIS_FILE = "tests/unit/testProjects.test.ts";
@@ -23,12 +24,18 @@ const projectOptions = (): {
     include: project.test?.include ?? [],
   }));
 
-const filesByProject = new Map(
-  projectOptions().map((project) => [project.name, new Set(inRepo(project.include))]),
-);
+const CLAIM_HELP =
+  "name the file *.dom.test.ts or put it under tests/ui to run it in happy-dom, or put it under " +
+  "tests/{unit,data,integration,golden,perf} without '.dom' in its name to run it in node; " +
+  "see tests/projects.ts";
 
-const claimingProjects = (file: string): unknown[] =>
-  [...filesByProject].filter(([, files]) => files.has(file)).map(([name]) => name);
+const testFiles = (): string[] => inRepo(["tests/**/*.test.ts"]);
+
+let claims: Claims;
+
+beforeAll(async () => {
+  claims = await projectsClaimingTestFiles(REPO_ROOT);
+});
 
 describe("vitest projects", () => {
   it("runs ui in happy-dom and everything else in node", () => {
@@ -52,19 +59,14 @@ describe("vitest projects", () => {
   });
 
   it("claims every test file in exactly one project", () => {
-    const unclaimedOrShared = inRepo(["tests/**/*.test.ts"]).filter(
-      (file) => claimingProjects(file).length !== 1,
-    );
-    expect(
-      unclaimedOrShared,
-      "each test file must match the include globs of exactly one project in tests/projects.ts",
-    ).toEqual([]);
+    const misclaimed = testFiles().filter((file) => claims.get(file)?.length !== 1);
+    expect(misclaimed, `no project, or several, claim these files: ${CLAIM_HELP}`).toEqual([]);
   });
 
   it("runs *.dom.test.ts and tests/ui files in the ui project only", () => {
-    const files = inRepo(["tests/**/*.dom.test.ts", "tests/ui/**/*.test.ts"]);
-    expect(files.length).toBeGreaterThan(0);
-    expect(files.filter((file) => claimingProjects(file).join() !== "ui")).toEqual([]);
+    const domFiles = inRepo(["tests/**/*.dom.test.ts", "tests/ui/**/*.test.ts"]);
+    expect(domFiles.length).toBeGreaterThan(0);
+    expect(domFiles.filter((file) => claims.get(file)?.join() !== "ui")).toEqual([]);
   });
 
   it("selects happy-dom by project, not by an environment pragma", () => {

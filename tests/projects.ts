@@ -2,7 +2,8 @@ import type { TestProjectInlineConfiguration } from "vitest/config";
 
 const DEFAULT_TEST_TIMEOUT_MS = 5000;
 
-const NODE_TESTS = ["tests/!(ui)/**/!(*.dom).test.ts", "tests/!(*.dom).test.ts"];
+const NODE_TEST_DIRECTORIES = "{unit,data,integration,golden,perf}";
+const NODE_TESTS = [`tests/${NODE_TEST_DIRECTORIES}/**/!(*.dom).test.ts`, "tests/!(*.dom).test.ts"];
 const DOM_TESTS = ["tests/ui/**/*.test.ts", "tests/**/*.dom.test.ts"];
 
 function project(
