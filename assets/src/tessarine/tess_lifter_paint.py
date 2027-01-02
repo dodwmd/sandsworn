@@ -8,24 +8,12 @@ import bpy
 
 import tess_harvester_paint as base
 import tess_lifter_states as states
-from harvester_paint import Graph, lin
-import tess_palette as pal
+from harvester_paint import Graph
 
 
 class LifterLayers(base.Layers):
-    def scorch(self):
-        g = self.g
-        total = 0.0
-        for centre, radius in states.SCORCH_FANS[self.wear]:
-            d = g.dist_to(self.pos, centre)
-            wobble = g.math("MULTIPLY", g.math("SUBTRACT", self.mid, 0.5), 0.5)
-            fan = g.math("SUBTRACT", 1.0, g.ramp(g.math("ADD", d, wobble), radius * 0.35, radius))
-            total = fan if total == 0.0 else g.math("MAXIMUM", total, fan)
-        if total == 0.0:
-            return total
-        plain = g.math("SUBTRACT", 1.0, self.is_team)
-        self.blend(g.math("MULTIPLY", g.math("MULTIPLY", total, plain), 0.92), (*lin(pal.HEX[pal.SCORCH]), 1.0), 0.92, 0.0)
-        return total
+    def fans(self):
+        return states.SCORCH_FANS[self.wear]
 
 
 def build_material(wear):
