@@ -26,11 +26,23 @@ function waveOf(...units: string[]): Raw[] {
   return [{ tick: 900, units }];
 }
 
+function problemsWithHauler(changes: Raw): string[] {
+  return problemsFor((d) => {
+    withHauler(d, "barracks");
+    patchEnemy(d, changes);
+  });
+}
+
+function problemsWithoutHauler(changes: Raw): string[] {
+  return problemsFor((d) => {
+    patchEnemy(d, changes);
+  });
+}
+
 describe("enemy wave units need a producer", () => {
-  it.each<[string, boolean, Raw, string[]]>([
+  it.each<[string, Raw, string[]]>([
     [
       "rejects a wave unit whose producer is not in the build order",
-      true,
       { buildOrder: ["power"], waves: waveOf(HAULER) },
       [
         "levels[0].enemy.waves[0].units: 'hauler' has no producer in the build order or starting structures of 'ember'",
@@ -38,7 +50,6 @@ describe("enemy wave units need a producer", () => {
     ],
     [
       "names each house that lacks a producer when the enemy is opposite",
-      true,
       {
         faction: "opposite",
         buildOrder: { ash: ["power", "barracks"], ember: ["power"] },
@@ -50,7 +61,6 @@ describe("enemy wave units need a producer", () => {
     ],
     [
       "holds the surplus units to the same rule",
-      true,
       { buildOrder: ["power"], surplus: { ...SURPLUS, units: [HAULER] } },
       [
         "levels[0].enemy.surplus.units: 'hauler' has no producer in the build order or starting structures of 'ember'",
@@ -58,29 +68,26 @@ describe("enemy wave units need a producer", () => {
     ],
     [
       "accepts a wave unit whose producer is in the build order",
-      true,
       { buildOrder: ["power", "barracks"], waves: waveOf(HAULER) },
       [],
     ],
+  ])("with a hauler: %s", (_name, changes, messages) => {
+    expect(problemsWithHauler(changes)).toEqual(messages);
+  });
+
+  it.each<[string, Raw, string[]]>([
     [
       "accepts a wave unit that the starting yard produces",
-      false,
       { buildOrder: ["power"], waves: waveOf("trooper") },
       [],
     ],
     [
       "rejects an unknown surplus unit",
-      false,
       { surplus: { ...SURPLUS, units: ["ghost"] } },
       ["levels[0].enemy.surplus.units: unknown unit 'ghost'"],
     ],
-  ])("%s", (_name, hauled, changes, messages) => {
-    expect(
-      problemsFor((d) => {
-        if (hauled) withHauler(d, "barracks");
-        patchEnemy(d, changes);
-      }),
-    ).toEqual(messages);
+  ])("without a hauler: %s", (_name, changes, messages) => {
+    expect(problemsWithoutHauler(changes)).toEqual(messages);
   });
 });
 

@@ -232,6 +232,15 @@ const bansBabylon = (from: string): boolean => bansFrom(from).some((ban) => ban.
 const probeIn = (layer: string, nested = false): string =>
   `src/${layer}/${nested ? "levels/" : ""}probe.ts`;
 
+describe("the LAYER_BANS-derived import rows", () => {
+  it("cover the eight layers that carry a ban", () => {
+    expect(FROM_LAYERS).toHaveLength(8);
+    expect(FROM_LAYERS).toEqual(
+      expect.arrayContaining(["ai", "data", "game", "render", "shared", "sim", "ui", "worker"]),
+    );
+  });
+});
+
 describe.each(PAIRS)("$rule: src/$from may not import src/$to", ({ from, to }) => {
   it("reports deep, barrel and type-only imports as errors", async () => {
     const snippet = `import "../${to}/x";\nimport "../${to}";\nimport type { T } from "../${to}/y";\n`;
