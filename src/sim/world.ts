@@ -4,6 +4,7 @@ import { EntityKind } from "./defs";
 import { Disturbance } from "./disturbance";
 import { EntityStore } from "./entities";
 import { tileOf } from "./entityTile";
+import { OrderQueues } from "./orderQueue";
 import { PathStore } from "./pathStore";
 import { createProductionState, type ProductionState } from "./production-state";
 import { Rng } from "./rng";
@@ -40,7 +41,8 @@ export type SimEvent =
   | { type: "slabPlaced"; player: number; x: number; y: number }
   | { type: "victory"; player: number }
   | { type: "defeat"; player: number }
-  | { type: "commandRejected"; reason: RejectReason; player: number };
+  | { type: "commandRejected"; reason: RejectReason; player: number }
+  | { type: "queueSkipped"; player: number };
 
 export interface SubmergedWyrm {
   readonly def: number;
@@ -89,6 +91,7 @@ export interface World {
   disturbance: Disturbance;
   battle: BattleState;
   submerged: SubmergedWyrm[];
+  orderQueue: OrderQueues;
 }
 
 function applyTiles(grid: Grid, tiles: readonly Terrain[]): void {
@@ -116,6 +119,7 @@ export function createWorld(init: WorldInit): World {
     disturbance: new Disturbance(init.width, init.height),
     battle: createBattleState(init.players.length),
     submerged: [],
+    orderQueue: new OrderQueues(),
   };
 }
 
@@ -148,6 +152,7 @@ function destroyCargoOf(world: World, lifter: number): void {
 export function despawnEntity(world: World, id: number): void {
   world.store.free(id);
   world.paths.clear(id);
+  world.orderQueue.clear(id);
   destroyCargoOf(world, id);
 }
 

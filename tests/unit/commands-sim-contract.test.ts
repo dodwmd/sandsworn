@@ -92,6 +92,26 @@ describe("UI commands are accepted by the real sim", () => {
         ),
     ],
     ["attackMove", () => attackMoveOrder(group, { x: 3, y: 3 }, ME)],
+    ["queued move", () => contextOrder(group, { kind: "ground", x: 3, y: 3 }, ME, true)],
+    ["queued attackMove", () => attackMoveOrder(group, { x: 3, y: 3 }, ME, true)],
+    [
+      "queued attack",
+      () =>
+        contextOrder(
+          group,
+          {
+            kind: "entity",
+            id: theirs,
+            owner: 1,
+            unitClass: "vehicle",
+            refinery: false,
+            x: 4,
+            y: 4,
+          },
+          ME,
+          true,
+        ),
+    ],
     ["stop", () => stopOrder(group, ME)],
     ["holdPosition", () => holdOrder(group, ME)],
     [
