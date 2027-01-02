@@ -17,6 +17,7 @@ import { spawnShipped } from "./shippedData";
 
 export const data = loadGameData(rawGameContent);
 export const defs = createDefLookup(data);
+export const ALERT_COOLDOWN_TICKS = 20;
 export const multipliers = loadDamageMultipliers(multipliersJson);
 
 export function playerOf(id: number, isAI: boolean): Player {
@@ -58,7 +59,7 @@ export function combatRig(
     footprintTable(gameData, defs),
     flierLookup(defs),
   );
-  installCombat(sim, combatTable(gameData, damageTable));
+  installCombat(sim, combatTable(gameData, damageTable), ALERT_COOLDOWN_TICKS);
   installVictory(sim);
   return {
     sim,
