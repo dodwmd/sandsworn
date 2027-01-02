@@ -61,6 +61,11 @@ export interface HudRally {
   readonly y: number;
 }
 
+export interface HudRepair {
+  readonly structure: number;
+  readonly paused: boolean;
+}
+
 export interface HudRecord {
   readonly supplies: number;
   readonly committed: number;
@@ -68,6 +73,7 @@ export interface HudRecord {
   readonly powerUsed: number;
   readonly queue: readonly HudQueueEntry[];
   readonly rallies: readonly HudRally[];
+  readonly repairs: readonly HudRepair[];
 }
 
 export interface SnapshotMessage {
