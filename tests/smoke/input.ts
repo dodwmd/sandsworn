@@ -87,15 +87,15 @@ async function waitForBox(page: Cdp): Promise<boolean> {
 }
 
 async function selectionBoxProblems(page: Cdp): Promise<string[]> {
-  await mouseButton(page, "mousePressed", BOX_FROM);
+  await mouseButton(page, "mousePressed", BOX_TO);
   await page.send("Input.dispatchMouseEvent", {
     type: "mouseMoved",
-    ...BOX_TO,
+    ...BOX_FROM,
     button: "left",
     buttons: 1,
   });
   const shown = await waitForBox(page);
-  await mouseButton(page, "mouseReleased", BOX_TO);
+  await mouseButton(page, "mouseReleased", BOX_FROM);
   return shown ? [] : ["dragging on the canvas drew no selection box"];
 }
 

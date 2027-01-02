@@ -89,9 +89,9 @@ async function click(page: Cdp, at: Point, clickCount = 1): Promise<void> {
 }
 
 async function boxSelect(page: Cdp): Promise<void> {
-  await mouse(page, "mousePressed", BOX_FROM, 1);
-  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...BOX_TO, buttons: 1 });
-  await mouse(page, "mouseReleased", BOX_TO, 1);
+  await mouse(page, "mousePressed", BOX_TO, 1);
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...BOX_FROM, buttons: 1 });
+  await mouse(page, "mouseReleased", BOX_FROM, 1);
 }
 
 async function selectionNow(page: Cdp): Promise<number[] | undefined> {
