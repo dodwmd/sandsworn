@@ -75,6 +75,18 @@ describe("reject notice", () => {
   });
 });
 
+describe("skipped queue units", () => {
+  it("shows the skip text to the issuing player only", () => {
+    const skipped = (player: number): SnapshotMessage["events"] => [
+      { type: "queueSkipped", player },
+    ];
+    expect(createRejectNotice(PLAYER).observe(snapshotAt(1, skipped(PLAYER)))).toBe(
+      "Some units skipped: they cannot queue orders",
+    );
+    expect(createRejectNotice(PLAYER).observe(snapshotAt(1, skipped(1)))).toBe("");
+  });
+});
+
 describe("wasRejected", () => {
   it("matches the local player's rejection of that reason only", () => {
     const snapshot = snapshotAt(1, rejected("invalidTile"));

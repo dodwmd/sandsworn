@@ -118,7 +118,7 @@ describe("refusing queued orders", () => {
     expect(reasons(events)).toEqual(["cannotQueue"]);
   });
 
-  it("lets the first failing unit in ascending id order set the reason", () => {
+  it("filters the unit that cannot queue and lets the full unit set the reason", () => {
     const rig = queueRig();
     const harvester = rig.spawn("harvester", 0, 4, 3);
     const full = walker(rig);
@@ -133,7 +133,7 @@ describe("refusing queued orders", () => {
       queued: true,
     });
     expect(harvester).toBeLessThan(full);
-    expect(reasons(events)).toEqual(["cannotQueue"]);
+    expect(reasons(events)).toEqual(["orderQueueFull"]);
   });
 
   it("refuses a lifter that is on a pickup or drop mission", () => {

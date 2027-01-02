@@ -34,13 +34,19 @@ function workingScene(): Scene {
   return { sim, harvesters, walker };
 }
 
-function expectRejectedChangesNothing(build: (scene: Scene) => Command): void {
+function expectSameAsControl(
+  build: (scene: Scene) => Command,
+  controlBuild: (scene: Scene) => Command | undefined,
+  rejected: boolean,
+): void {
   const tried = workingScene();
   const control = workingScene();
   tried.sim.submit(build(tried), 0);
   const events = tried.sim.step();
+  const controlCommand = controlBuild(control);
+  if (controlCommand) control.sim.submit(controlCommand, 0);
   control.sim.step();
-  expect(events.some((event) => event.type === "commandRejected")).toBe(true);
+  expect(events.some((event) => event.type === "commandRejected")).toBe(rejected);
   for (let tick = 0; tick < LATER_TICKS; tick++) {
     if (tick % CHECK_EVERY === 0)
       expect(hashWorld(tried.sim.world)).toBe(hashWorld(control.sim.world));
@@ -50,6 +56,10 @@ function expectRejectedChangesNothing(build: (scene: Scene) => Command): void {
   expect(hashWorld(tried.sim.world)).toBe(hashWorld(control.sim.world));
   expect(tried.sim.log).toEqual(control.sim.log);
 }
+
+const expectRejectedChangesNothing = (build: (scene: Scene) => Command): void => {
+  expectSameAsControl(build, () => undefined, true);
+};
 
 describe("a rejected queued command changes nothing", () => {
   it("leaves working harvesters mining", () => {
@@ -61,14 +71,21 @@ describe("a rejected queued command changes nothing", () => {
       queued: true,
     }));
   });
+});
 
-  it("leaves a harvester mining when another unit is named with it", () => {
-    expectRejectedChangesNothing(({ harvesters, walker }) => ({
+describe("a filtered queued command leaves the filtered units untouched", () => {
+  it("leaves a harvester mining when a trooper is named with it", () => {
+    const order = (unitIds: number[]): Command => ({
       type: "attackMove",
-      unitIds: [walker, ...harvesters],
+      unitIds,
       x: 20,
       y: 60,
       queued: true,
-    }));
+    });
+    expectSameAsControl(
+      ({ harvesters, walker }) => order([walker, ...harvesters]),
+      ({ walker }) => order([walker]),
+      false,
+    );
   });
 });
