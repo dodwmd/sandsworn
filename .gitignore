@@ -59,6 +59,12 @@ assets/renders/**/*
 !assets/renders/meridian/barracks/pose_sheet.png
 !assets/renders/meridian/barracks/rts.png
 !assets/renders/meridian/barracks/rts_far.png
+!assets/renders/meridian/yard/hero_3q.png
+!assets/renders/meridian/yard/contact_sheet.png
+!assets/renders/meridian/yard/wear_sheet.png
+!assets/renders/meridian/yard/pose_sheet.png
+!assets/renders/meridian/yard/rts.png
+!assets/renders/meridian/yard/rts_far.png
 !assets/renders/world/sandwyrm/hero_3q.png
 !assets/renders/world/sandwyrm/contact_sheet.png
 !assets/renders/world/sandwyrm/wear_sheet.png
