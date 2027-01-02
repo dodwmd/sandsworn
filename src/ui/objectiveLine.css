@@ -1,6 +1,6 @@
 .ui-objective-box {
   position: absolute;
-  top: 3.75rem;
+  top: 6rem;
   left: 1rem;
   box-sizing: border-box;
   max-width: min(20rem, calc(100vw - 16rem));
