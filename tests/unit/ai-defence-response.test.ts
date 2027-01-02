@@ -49,6 +49,33 @@ describe("base defence response", () => {
     expect(moves(thinkAfterHit(config, [{ ...near, activity: "busy" }]).commands)).toEqual([]);
   });
 
+  it("leaves a live wave to its own retarget orders", () => {
+    const calm = snapshot({ structures: economy, units: [near], structureHealth: { 7: 100 } });
+    const wave = { units: [{ id: 60, defId: "infantry" }], size: 1, spent: false, patrolStep: 0 };
+    const memory = { launchedWaves: 1, wave, structureHealth: { 7: 100 } };
+    const hit = { ...calm, structureHealth: { 7: 50 } };
+    const run = planEnemyCommands(hit, config, 120, memory);
+    expect(moves(run.commands)).toEqual([]);
+  });
+
+  it("does not re-order a unit that a launch sent this think", () => {
+    const wave = [unit(41, "infantry"), { ...unit(42, "infantry"), x: 85, y: 16 }];
+    const calm = snapshot({ structures: economy, units: wave, structureHealth: { 7: 100 } });
+    const first = planEnemyCommands(calm, config, 1100, EMPTY_AI_MEMORY);
+    const hit = { ...calm, structureHealth: { 7: 50 } };
+    const run = planEnemyCommands(hit, config, 1200, first.memory);
+    const sent = moves(run.commands).flatMap((c) => (c.type === "attackMove" ? c.unitIds : []));
+    expect(sent.filter((id) => id === 42)).toHaveLength(1);
+  });
+
+  it("does not re-order a unit that a surplus launch sent this think", () => {
+    const spare = { bankThreshold: 0, maxSpareUnits: 1, units: ["infantry"] };
+    const cfg = { ...config, waves: [], surplus: spare };
+    const run = thinkAfterHit(cfg, [near]);
+    const orders = moves(run.commands);
+    expect(orders).toEqual([{ type: "attackMove", unitIds: [60], x: 83, y: 14 }]);
+  });
+
   it("keeps the health readings for the next think", () => {
     expect(thinkAfterHit().memory.structureHealth).toEqual({ 7: 90 });
   });

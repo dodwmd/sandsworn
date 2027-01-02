@@ -85,9 +85,13 @@ describe("retreat", () => {
   });
 
   it("does not count a reused id of another kind of unit as a survivor", () => {
-    const stranger: OwnedUnit = { ...unit(41, "harvester"), activity: "busy" };
-    const snap = snapshot({ structures: economy, units: [stranger] });
-    expect(planEnemyCommands(snap, config, 1300, launched.memory).memory.wave?.spent).toBe(true);
+    const strangers: OwnedUnit[] = [41, 42].map((id) => ({
+      ...unit(id, "harvester"),
+      activity: "busy",
+    }));
+    const two: AiMemory = { ...launched.memory, wave: { ...tracked!, size: 2 } };
+    const snap = snapshot({ structures: economy, units: strangers });
+    expect(planEnemyCommands(snap, config, 1300, two).memory.wave?.spent).toBe(true);
   });
 });
 
