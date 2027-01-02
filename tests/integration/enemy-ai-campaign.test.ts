@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STRUCTURE_QUEUE } from "../../src/sim/production-state";
 import type { Sim } from "../../src/sim/tick";
+import { level01 } from "./support/houseData";
 import { playRestraint, sendEveryFighter } from "./support/restraintGame";
 
 const RUN_TICKS = 9000;
@@ -19,6 +20,14 @@ function commandsOfType(sim: Sim, type: string): Sim["generatedLog"] {
   return sim.generatedLog.filter((entry) => entry.command.type === type);
 }
 
+function isAimedAtPlayer(entry: Sim["generatedLog"][number]): boolean {
+  const { command } = entry;
+  if (command.type !== "attackMove") return false;
+  const away = (from: { x: number; y: number }): number =>
+    Math.max(Math.abs(command.x - from.x), Math.abs(command.y - from.y));
+  return away(level01.playerStart) < away(level01.enemy.start);
+}
+
 describe.each([
   ["meridian", "tessarine"],
   ["tessarine", "meridian"],
@@ -27,7 +36,7 @@ describe.each([
 
   it("trains units and launches an attack wave", () => {
     expect(commandsOfType(sim, "queueUnit").length).toBeGreaterThanOrEqual(1);
-    const attacks = commandsOfType(sim, "attackMove");
+    const attacks = commandsOfType(sim, "attackMove").filter(isAimedAtPlayer);
     expect(attacks.length).toBeGreaterThanOrEqual(1);
     expect(attacks[0].tick).toBeGreaterThan(6000);
     const [first] = attacks.map(({ command }) => (command.type === "attackMove" ? command : null));
