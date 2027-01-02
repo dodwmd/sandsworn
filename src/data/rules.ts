@@ -24,11 +24,16 @@ import { parseOrThrow } from "./parseOrThrow";
  * - sellRefundPercent: share of a structure's cost credited when it is sold
  * - replacementHarvester: every intervalTicks a lifter flies the harvester unit to a seat that owns a
  *   refinery, has none alive or queued and cannot buy one
+ * - assetAlert: ticks before the same struck asset raises another assetAttacked event (orchestrator decision, owner to confirm)
  * - wyrmAlert: ticks the wyrm sign banner and the minimap ping stay visible after the latest event
  */
 const WyrmAlertSchema = z.strictObject({
   bannerTicks: z.number().int().min(1).max(MAX_ALERT_TICKS),
   minimapPingTicks: z.number().int().min(1).max(MAX_ALERT_TICKS),
+});
+
+const AssetAlertSchema = z.strictObject({
+  cooldownTicks: z.number().int().min(1).max(MAX_ALERT_TICKS),
 });
 
 const ReplacementHarvesterSchema = z.strictObject({
@@ -52,6 +57,7 @@ const RulesSchema = z.strictObject({
   sellRefundPercent: z.number().int().min(0).max(100),
   replacementHarvester: ReplacementHarvesterSchema,
   wyrmAlert: WyrmAlertSchema,
+  assetAlert: AssetAlertSchema,
 });
 
 export type Rules = z.infer<typeof RulesSchema>;

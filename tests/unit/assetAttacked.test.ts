@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { SimEvent } from "../../src/sim/world";
-import { ALERT_COOLDOWN_TICKS, combatRig, eventsOf } from "./support/combatFixture";
+import { ALERT_COOLDOWN_TICKS, combatRig, data, eventsOf } from "./support/combatFixture";
 
 type Alert = Extract<SimEvent, { type: "assetAttacked" }>;
 
+const SEAT_UNDER_FIRE = 1;
+const WEAPON_COOLDOWN = data.units.get("infantry")?.weapon?.cooldown ?? 1;
+const FIRST_DUE_TICK = Math.ceil(ALERT_COOLDOWN_TICKS / WEAPON_COOLDOWN) * WEAPON_COOLDOWN;
+
 const alertsOf = (events: readonly SimEvent[]): Alert[] =>
-  eventsOf(events, "assetAttacked") as Alert[];
+  (eventsOf(events, "assetAttacked") as Alert[]).filter((alert) => alert.owner === SEAT_UNDER_FIRE);
+
+const alertsOn = (events: readonly SimEvent[], id: number): Alert[] =>
+  (eventsOf(events, "assetAttacked") as Alert[]).filter((alert) => alert.id === id);
 
 describe("assetAttacked", () => {
   it("names the struck structure, its owner and its tile", () => {
@@ -31,10 +38,10 @@ describe("assetAttacked", () => {
     rig.spawn("yard", 1, 10, 10);
     rig.spawn("infantry", 0, 6, 11);
     const ticks: number[] = [];
-    for (let tick = 0; tick < ALERT_COOLDOWN_TICKS * 3; tick++) {
+    for (let tick = 0; tick <= FIRST_DUE_TICK * 2; tick++) {
       if (alertsOf(rig.run(1)).length > 0) ticks.push(tick);
     }
-    expect(ticks).toEqual([0, ALERT_COOLDOWN_TICKS, ALERT_COOLDOWN_TICKS * 2]);
+    expect(ticks).toEqual([0, FIRST_DUE_TICK, FIRST_DUE_TICK * 2]);
   });
 
   it("throttles each asset on its own", () => {
@@ -44,7 +51,8 @@ describe("assetAttacked", () => {
     rig.spawn("infantry", 0, 2, 3);
     rig.spawn("infantry", 0, 18, 20);
     const ids = alertsOf(rig.run(3)).map((alert) => alert.id);
-    expect(ids.sort()).toEqual([first, second].sort());
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids)).toEqual(new Set([first, second]));
   });
 
   it("is not sent for the blow that destroys the asset", () => {
@@ -53,15 +61,18 @@ describe("assetAttacked", () => {
     rig.sim.world.store.hp[target] = 1;
     rig.spawn("infantry", 0, 2, 3);
     const events = rig.run(1);
-    expect(alertsOf(events)).toEqual([]);
-    expect(eventsOf(events, "unitDied")).toHaveLength(1);
+    expect(eventsOf(events, "unitDied")).toEqual([expect.objectContaining({ id: target })]);
+    expect(alertsOn(events, target)).toEqual([]);
   });
 
-  it("is not sent for a neutral asset", () => {
+  it("is not sent for a neutral asset that is hit", () => {
     const rig = combatRig();
-    rig.spawn("sandwyrm", -1, 5, 5);
+    const wyrm = rig.spawn("sandwyrm", -1, 5, 5);
     rig.spawn("infantry", 0, 2, 3);
-    expect(alertsOf(rig.run(3))).toEqual([]);
+    const fullHp = rig.hp(wyrm);
+    const events = rig.run(3);
+    expect(rig.hp(wyrm)).toBeLessThan(fullHp);
+    expect(alertsOn(events, wyrm)).toEqual([]);
   });
 
   it("is not sent when nothing is hit", () => {

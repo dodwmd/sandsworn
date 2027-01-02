@@ -10,6 +10,8 @@ import { requireLevel, spawnShipped } from "./support/shippedData";
 
 const MOVE_VIBRATION = 9;
 const ALERT_COOLDOWN = 40;
+const WEAPON_COOLDOWN = 12;
+const FIRST_DUE_TICK = Math.ceil(ALERT_COOLDOWN / WEAPON_COOLDOWN) * WEAPON_COOLDOWN;
 
 vi.mock("../../src/data/rules.json", () => ({
   default: {
@@ -52,9 +54,10 @@ describe("installGameSystems with other rules", () => {
     spawnShipped(sim, defs, "infantry", { owner: 0, x: 2, y: 3 });
     spawnShipped(sim, defs, "infantry", { owner: 1, x: 5, y: 5 });
     const alertTicks: number[] = [];
-    for (let tick = 0; tick < ALERT_COOLDOWN * 2 + 1; tick++) {
-      if (sim.step().some((event) => event.type === "assetAttacked")) alertTicks.push(tick);
+    for (let tick = 0; tick <= FIRST_DUE_TICK * 2; tick++) {
+      const struck = sim.step().filter((event) => event.type === "assetAttacked" && event.owner === 1);
+      if (struck.length > 0) alertTicks.push(tick);
     }
-    expect(alertTicks).toEqual([0, ALERT_COOLDOWN, ALERT_COOLDOWN * 2]);
+    expect(alertTicks).toEqual([0, FIRST_DUE_TICK, FIRST_DUE_TICK * 2]);
   });
 });

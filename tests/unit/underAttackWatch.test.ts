@@ -7,7 +7,12 @@ import { snapshotOfRows } from "./support/snapshotFixtures";
 const PLAYER = 0;
 const PING_TICKS = 200;
 
-const attacked = (owner: number, x: number, y: number, structure: boolean) => ({
+const attacked = (
+  owner: number,
+  x: number,
+  y: number,
+  structure: boolean,
+): SnapshotMessage["events"][number] => ({
   type: "assetAttacked",
   id: 9,
   owner,

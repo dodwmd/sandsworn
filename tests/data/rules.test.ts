@@ -209,6 +209,7 @@ describe("loadRules", () => {
       sellRefundPercent: 100,
       replacementHarvester,
       wyrmAlert,
+      assetAlert: { cooldownTicks: MAX_ALERT_TICKS },
     };
     expect(loadRules(edge)).toEqual(edge);
   });
