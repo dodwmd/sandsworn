@@ -20,6 +20,10 @@ const withEvents = (events: SnapshotMessage["events"]): SnapshotMessage => ({
   ...snapshotOfRows(1, []),
   events,
 });
+const withLayer = (...tiles: number[]): SnapshotMessage => ({
+  ...snapshotOfRows(1, []),
+  slabs: Int32Array.from(tiles),
+});
 const placed = (x: number, y: number): SnapshotMessage["events"][number] => ({
   type: "slabPlaced",
   player: 0,
@@ -41,6 +45,20 @@ describe("applySlabEvents", () => {
     terrain.slab[0] = 1;
     expect(applySlabEvents(terrain, withEvents([{ type: "unitDied", id: 1 }]))).toBe(false);
     expect(applySlabEvents(terrain, withEvents([placed(0, 0)]))).toBe(false);
+  });
+
+  it("lays the tiles of the snapshot slab layer", () => {
+    const terrain = level();
+    expect(applySlabEvents(terrain, withLayer(7, 20))).toBe(true);
+    expect(terrain.slab[7]).toBe(1);
+    expect(terrain.slab[20]).toBe(1);
+    expect(applySlabEvents(terrain, withLayer(7))).toBe(false);
+  });
+
+  it("ignores a layer tile outside the map", () => {
+    const terrain = level();
+    expect(applySlabEvents(terrain, withLayer(-1, SIZE * SIZE))).toBe(false);
+    expect(terrain.slab.every((tile) => tile === 0)).toBe(true);
   });
 
   it("ignores a slab outside the map", () => {
