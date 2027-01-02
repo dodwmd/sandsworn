@@ -310,16 +310,12 @@ export function mountBattleHud(
   if (source.hud) show(source.hud);
   const unsubscribe = source.onHud(show);
   return () => {
-    unsubscribe();
-    unsubscribeSnapshot();
-    stopKeys();
-    stopSelection();
-    units.dispose();
-    structure.dispose();
-    structures.dispose();
-    panel.dispose();
-    toast.dispose();
-    storm.dispose();
+    [unsubscribe, unsubscribeSnapshot, stopKeys, stopSelection].forEach((stop) => {
+      stop();
+    });
+    [units, structure, structures, panel, toast, storm].forEach((part) => {
+      part.dispose();
+    });
     column.remove();
   };
 }
