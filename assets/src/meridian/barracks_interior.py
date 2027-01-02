@@ -35,12 +35,17 @@ def inside_hall(triangles):
     return np.all((centres >= INTERIOR_LOW - MARGIN) & (centres <= INTERIOR_HIGH + MARGIN), axis=1)
 
 
+def parallel_view(azimuth_degrees, elevation_degrees):
+    """The parallel camera at an azimuth (0 looks north from the south) and an elevation above the ground, on the seal grid."""
+    azimuth, elevation = np.radians(azimuth_degrees), np.radians(elevation_degrees)
+    towards = np.array([np.cos(elevation) * np.sin(azimuth), -np.cos(elevation) * np.cos(azimuth), np.sin(elevation)])
+    return raster.parallel_view(-towards)._replace(spacing=seal.GRID)
+
+
 def views():
     for elevation in ELEVATIONS:
         for step in range(360 // AZIMUTH_STEP):
-            azimuth = np.radians(step * AZIMUTH_STEP)
-            towards = np.array([np.cos(np.radians(elevation)) * np.sin(azimuth), -np.cos(np.radians(elevation)) * np.cos(azimuth), np.sin(np.radians(elevation))])
-            yield f"parallel azimuth {step * AZIMUTH_STEP} elevation {elevation}", raster.parallel_view(-towards)._replace(spacing=seal.GRID)
+            yield f"parallel azimuth {step * AZIMUTH_STEP} elevation {elevation}", parallel_view(step * AZIMUTH_STEP, elevation)
 
 
 def leak_pixels(triangles, view, hall):

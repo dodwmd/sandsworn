@@ -40,7 +40,7 @@ export function moveIdleProblems(report: MoveReport): string[] {
 
 async function moveOrder(page: Cdp): Promise<number[]> {
   await click(page, GROUND, "left");
-  await drag(page, FROM, TO);
+  await drag(page, TO, FROM);
   const seen = (await sentCommands(page)).length;
   await click(page, GROUND, "right");
   const order = await commandAfter(page, seen, "move", ORDER_WAIT_MS);

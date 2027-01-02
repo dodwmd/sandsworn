@@ -39,7 +39,7 @@ async function clickGround(page: Cdp): Promise<void> {
 
 async function selectEveryone(page: Cdp): Promise<void> {
   await clickGround(page);
-  await drag(page, await viewportPoint(page, FROM), await viewportPoint(page, TO));
+  await drag(page, await viewportPoint(page, TO), await viewportPoint(page, FROM));
   await sleep(SETTLE_MS);
 }
 
