@@ -28,19 +28,27 @@ function isArmedIdleWalker(
   );
 }
 
+interface ResponseSetup {
+  readonly table: CombatTable;
+  readonly ground: GroundView;
+  readonly posts: GuardPosts;
+  readonly rules: IdleResponseRules;
+}
+
 class IdleResponsePass {
   private readonly range: number;
   private readonly search: FoeSearch;
+  private readonly table: CombatTable;
+  private readonly ground: GroundView;
+  private readonly posts: GuardPosts;
 
   constructor(
     private readonly world: World,
-    private readonly table: CombatTable,
-    private readonly ground: GroundView,
-    private readonly posts: GuardPosts,
-    rules: IdleResponseRules,
+    setup: ResponseSetup,
   ) {
-    this.range = Math.floor((rules.range * ONE) / THOUSANDTHS_PER_TILE);
-    this.search = new FoeSearch(world, table);
+    ({ table: this.table, ground: this.ground, posts: this.posts } = setup);
+    this.range = Math.floor((setup.rules.range * ONE) / THOUSANDTHS_PER_TILE);
+    this.search = new FoeSearch(world, this.table);
   }
 
   run(): void {
@@ -92,6 +100,6 @@ export function installIdleResponse(
   const posts = new GuardPosts();
   sim.systems.push((current: World) => {
     if (current.tick % rules.scanTicks !== 0) return;
-    new IdleResponsePass(current, table, ground, posts, rules).run();
+    new IdleResponsePass(current, { table, ground, posts, rules }).run();
   });
 }
