@@ -60,7 +60,7 @@ function touchesSlab(grid: Grid, x: number, y: number, sees: TileSight): boolean
   });
 }
 
-export const SEES_EVERYTHING: TileSight = () => true;
+const SEES_EVERYTHING: TileSight = () => true;
 const NOT_SEEN: SlabBuildResult = { ok: false, reason: "notSeen" };
 
 export function canBuildSlab(

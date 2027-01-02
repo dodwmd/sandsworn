@@ -1,3 +1,4 @@
+import type { AiSnapshot } from "../../src/ai/types";
 import { describe, expect, it } from "vitest";
 import { Fog } from "../../src/sim/fog";
 import type { World } from "../../src/sim/world";
@@ -24,7 +25,11 @@ function yardOnly(): World {
   return world;
 }
 
-function sitesFor(world: World, candidates: readonly string[] = FACTORY, fog?: Fog) {
+function sitesFor(
+  world: World,
+  candidates: readonly string[] = FACTORY,
+  fog?: Fog,
+): AiSnapshot["slabSites"] {
   return withCandidates(world, candidates, fog).slabSites;
 }
 
@@ -51,7 +56,7 @@ describe("buildAiSnapshot slab sites", () => {
   it("offers a tile that keeps growing toward the same block as the slab goes down", () => {
     const world = aiWorld();
     keepSlab(world, [...YARD_TILES, { x: 13, y: 6 }]);
-    expect(sitesFor(world)).toEqual({ factory: { x: 14, y: 6 } });
+    expect(sitesFor(world)).toEqual({ factory: { x: 13, y: 5 } });
   });
 
   it("never offers sand", () => {

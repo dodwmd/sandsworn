@@ -9,9 +9,9 @@ import { requireLevel, withEnemyBaseSlabOnly, withoutWyrms } from "../unit/suppo
 
 const SEED = 5;
 const ENEMY = 1;
-const RUN_TICKS = 6000;
-const FACTORY_BY_TICK = 6000;
-const FIRST_VEHICLE_BY_TICK = 6000;
+const RUN_TICKS = 2000;
+const FACTORY_BY_TICK = 1200;
+const FIRST_VEHICLE_BY_TICK = 1600;
 const VEHICLES = ["scout-buggy", "medium-tank"];
 const SLAB_REFUSALS = ["notSeen", "notAdjacent", "alreadySlab", "notRock", "invalidTile"];
 const level = withoutWyrms(

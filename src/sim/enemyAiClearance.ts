@@ -1,13 +1,14 @@
 import type { Point } from "../ai/types";
 import { dockBoardOf } from "./dockBoard";
 import { DockRing, tilesAt } from "./dockRing";
-import { placementArea } from "./enemyAiArea";
+import { joinedSlab, placementArea } from "./enemyAiArea";
 import type { PlacementSpace } from "./enemyAiSites";
 import type { AiView } from "./enemyAiView";
 import type { Footprint } from "./footprints";
 
 /** A seat's free building ground, narrowed so its refineries keep a way out. */
 export class Clearance {
+  readonly joined: ReadonlySet<number>;
   private readonly open: Set<number>;
   private readonly rings: DockRing;
 
@@ -15,7 +16,8 @@ export class Clearance {
     private readonly view: AiView,
     player: number,
   ) {
-    this.open = placementArea(view, player);
+    this.joined = joinedSlab(view, player);
+    this.open = placementArea(view, this.joined);
     this.rings = new DockRing(dockBoardOf(view), player);
   }
 
@@ -24,6 +26,10 @@ export class Clearance {
       open: this.open,
       accepts: (site) => this.rings.keepsDocksOpen(defId, site, footprint),
     };
+  }
+
+  keepsDocksOpenAfterSlab(tile: Point): boolean {
+    return this.rings.keepsDocksOpenAfterSlab(tile);
   }
 
   claim(defId: string, site: Point, footprint: Footprint): void {
