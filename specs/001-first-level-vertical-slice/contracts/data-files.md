@@ -50,6 +50,14 @@ Enemy restraint (issue #338; orchestrator decision, owner to confirm): `enemy.re
 - While the gate is shut the AI still stocks the next wave and the spare force (they wait at home as defenders, bounded by `maxSpareUnits`), and spends the rest on defence: once the build order is done, the bank is above `surplus.bankThreshold` and the spare force is full, it queues `defence.structure` (if affordable, its requirements are owned and it has a free site) until it owns or has queued `defence.max` of them. Anything beyond that stays in the bank; with level-01 income the bank stays under 20,000 until the fallback (`tests/integration/support/passiveSpends.ts`).
 - Level-01: `homeRadius` 14, `fallbackTick` 12000 (ten minutes), defence `emplacement` x 3.
 
+Enemy response (issue #574; orchestrator decision, owner to confirm): `enemy.response` is optional, `{retreatLossPercent, defenceRadius}`. Without it the AI does not track its waves and does not retreat, retarget or answer attacks. `retreatLossPercent` is a whole percent, 1 to 100; `defenceRadius` is whole tiles, 1 to `MAX_RESPONSE_RADIUS` (1024), Chebyshev. Rules, in `src/ai/waveResponse.ts`, `waveMemory.ts` and `defence.ts`, all commands only and no randomness:
+
+- Wave memory: a launched wave is recorded as `AiMemory.wave` (its units by id and def id, its launched size, `spent`, `patrolStep`). Each think drops the units missing from the snapshot, so a later unit that reuses a dead unit's id is never a survivor.
+- Retreat: when more than `retreatLossPercent` of the launched size is gone, the survivors attack-move to the yard (else the first structure; nothing when there is none) and the wave is spent until the next wave launches.
+- Retarget: idle survivors of a live wave that are not within 3 tiles of a seen player structure attack-move to the one nearest the first of them. With no player structure seen they walk the seen glint fields in turn, skipping fields within `defenceRadius` of the AI's own structures (the snapshot cannot tell which field the player mines; orchestrator decision, owner to confirm).
+- Defence: a structure whose hit points fell since the last think (`AiSnapshot.structureHealth` against `AiMemory.structureHealth`; a structure with no earlier reading is not attacked) makes idle infantry and vehicles within `defenceRadius` of it, that are not firing (`OwnedUnit.firing`, the weapon is cooling down), not in a live wave and not ordered this think, attack-move to it.
+- Level-01: `retreatLossPercent` 60, `defenceRadius` 10.
+
 Enemy house: `enemy.faction` is a house id or the literal `opposite`, the house the player did not pick.
 The loader skips the faction reference check for the literal and instead requires every house to have an
 entry in any per-house `buildOrder` or wave `units` object. `resolveEnemyFaction`, `enemyBuildOrder` and

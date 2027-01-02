@@ -50,7 +50,7 @@
 - [x] T033 [US1] Implement `src/sim/combat.ts` (with `combatTable.ts`, `combatReach.ts`, `footprintBox.ts`, `targetSearch.ts`, `battle.ts`; damage rounding in `damage.ts`, issue #24; attack pursuit tracked in #196)
 - [x] T034 [US1] Implement `src/sim/victory.ts` (issue #24)
 - [x] T035 [US1] Author `src/data/levels/level-01.json` (96x96 map, rock start, glint fields, enemy start; storm schedule, wyrm `warningRange` 20 tiles and balance tests in issue #55; the level wyrms are spawned at world creation, issue #184)
-- [ ] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
+- [x] T036 [US1] Integration test full scenario `tests/integration/level01.test.ts`
 - [x] T037 [P] [US1] Instanced placeholder meshes `src/render/meshes.ts` (faction-colored) and baked vertex-animated infantry `src/render/infantry.ts`
 - [x] T038 [P] [US1] Terrain mesh `src/render/terrain.ts`
 - [x] T039 [US1] Scene and snapshot sync in `src/render/scene.ts`; loop in `src/render/loop.ts`; interpolation in `src/game/interp.ts` (scene, loop and frame clock mounted by #116 in `src/render/loop.ts` and `src/render/frameClock.ts`; snapshot to render rows adapter with wire owner 255 mapped to neutral via ownerFromWire in `src/game/snapshotRender.ts` by #142; snapshots fed from the SimClient through SnapshotBuffer and the adapter into the entity layer, moving flags derived from position change, by #156; fog overlay mesh painted from the snapshot vis by #147, the minimap reads the same vis in `src/game/battleMinimap.ts`; per-def meshes and footprint-sized structures from the snapshot def column through the optional `mesh` key on each def, resolved in `src/game/shapeResolver.ts`, by #171)
@@ -82,7 +82,7 @@
 ## Phase 7: US4 Two factions (P2)
 
 - [x] T054 [US4] Author `src/data/factions.json`, with Meridian Combine (slow, armoured) and Tessarine Clans (fast, cheap, light) rosters and unique entries (3+ each)
-- [ ] T055 [US4] Test asymmetry and both can win `tests/integration/factions.test.ts`
+- [x] T055 [US4] Test asymmetry and both can win `tests/integration/factions.test.ts`
 - [x] T056 [US4] Faction select screen `src/ui/faction-select.ts`; sidebar filtered by faction in `src/ui/buildMenu.ts`, tests in `tests/ui/buildMenu.test.ts`
 
 ## Phase 8: US5 Story (P2)
@@ -95,7 +95,7 @@
 
 - [x] T060 [P] [US7] Failing AI tests (build order, harvesters, waves, command-only) `tests/unit/ai-*.test.ts`
 - [x] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch and enemyConfigFromLevel done; the AI runs in the game loop through `src/sim/enemyAi.ts`, #143; enemy supplies decided: the enemy starts with level startingSupplies, no field, #92; the opposite house resolved by `resolveEnemyFaction` in the battle host, #180; the AI lays slabs for a build-order structure with no site, #569)
-- [ ] T062 [US7] Integration test idle player gets attacked `tests/integration/ai-attack.test.ts`
+- [x] T062 [US7] Integration test idle player gets attacked `tests/integration/ai-attack.test.ts`
 
 ## Phase 10: US8 Glass storms (P2)
 
