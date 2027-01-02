@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { committedSupplies } from "../../src/sim/production-queue";
 import { hashWorld } from "../../src/sim/hash";
 import { repairsOf } from "../../src/sim/production-repair";
 import type { Sim } from "../../src/sim/tick";
@@ -6,6 +7,7 @@ import { TICKS_PER_SECOND } from "../../src/shared/tickRate";
 import {
   addStructure,
   DEFS,
+  queueUnit,
   makeProduction,
   RULES,
   send,
@@ -53,7 +55,7 @@ describe("repair", () => {
     repair(sim, works);
     stepAll(sim, TICKS_PER_SECOND * 5);
     const restored = hpOf(sim, works) - (maxHpOf("works") - 200);
-    const owed = Math.floor((cost * RULES.repairCostPercent * restored) / (100 * maxHpOf("works")));
+    const owed = Math.ceil((cost * RULES.repairCostPercent * restored) / (100 * maxHpOf("works")));
     expect(restored).toBeGreaterThan(0);
     expect(owed).toBeGreaterThan(0);
     expect(before - supplies(sim)).toBe(owed);
@@ -191,5 +193,133 @@ describe("repair", () => {
     expect(changed({ paused: !state.paused })).not.toBe(base);
     expect(changed({ remainder: state.remainder + 1 })).not.toBe(base);
     expect(hashWorld(sim.world)).toBe(base);
+  });
+
+  it("never lifts hp above the maximum even when a tick could gain more", () => {
+    const sim = makeProduction({ ...RULES, repairHpPerSecond: 40 });
+    addStructure(sim, "yard", 0, [2, 2]);
+    const plant = addStructure(sim, "plant", 0, [6, 2]);
+    sim.world.store.hp[plant] = maxHpOf("plant") - 1;
+    repair(sim, plant);
+    expect(hpOf(sim, plant)).toBe(maxHpOf("plant"));
+    expect(repairsOf(sim.world, 0)).toEqual([]);
+  });
+
+  it("repairs on exactly the supplies the next charge needs", () => {
+    const { sim, works } = damagedWorks(200);
+    sim.world.players[0].supplies = 1;
+    repair(sim, works);
+    expect(hpOf(sim, works)).toBe(maxHpOf("works") - 199);
+    expect(supplies(sim)).toBe(0);
+    expect(repairsOf(sim.world, 0)).toEqual([{ structure: works, paused: false }]);
+  });
+
+  it("lists repairs in structure id order and drops a freed or reused id at once", () => {
+    const { sim, works } = damagedWorks(200);
+    const second = addStructure(sim, "works", 0, [14, 2]);
+    sim.world.store.hp[second] = 1;
+    repair(sim, second);
+    repair(sim, works);
+    expect(repairsOf(sim.world, 0).map((entry) => entry.structure)).toEqual(
+      [works, second].sort((a, b) => a - b),
+    );
+    sim.world.store.free(second);
+    expect(repairsOf(sim.world, 0).map((entry) => entry.structure)).toEqual([works]);
+    expect(addStructure(sim, "works", 0, [14, 2])).toBe(second);
+    expect(repairsOf(sim.world, 0).map((entry) => entry.structure)).toEqual([works]);
+  });
+
+  it("hashes the generation of the repaired structure", () => {
+    const { sim, works } = damagedWorks(200);
+    repair(sim, works);
+    const state = sim.world.production.repair.get(works);
+    if (!state) throw new Error("no repair state");
+    const base = hashWorld(sim.world);
+    Object.assign(state, { gen: state.gen + 1 });
+    expect(hashWorld(sim.world)).not.toBe(base);
+  });
+});
+
+describe("repair cost cannot be dodged by toggling", () => {
+  const PATTERNS: readonly (readonly [number, number])[] = [
+    [1, 0],
+    [2, 1],
+    [3, 2],
+    [7, 3],
+    [20, 0],
+  ];
+
+  function spentFor(period: readonly [number, number], supply: number): [number, number] {
+    const { sim, works } = damagedWorks(300);
+    sim.world.players[0].supplies = supply;
+    const start = hpOf(sim, works);
+    const [on, off] = period;
+    for (let tick = 0; tick < 200; tick++) {
+      const running = repairsOf(sim.world, 0).length > 0;
+      const wantOn = tick % (on + off) < on || off === 0;
+      if (wantOn !== running) sim.submit({ type: "repair", structureId: works }, 0);
+      stepAll(sim, 1);
+    }
+    return [hpOf(sim, works) - start, supply - supplies(sim)];
+  }
+
+  const costOf = (restored: number): number =>
+    Math.ceil(
+      ((DEFS.structure("works")?.def.cost ?? 0) * RULES.repairCostPercent * restored) /
+        (100 * maxHpOf("works")),
+    );
+
+  it.each(PATTERNS)(
+    "pays at least the steady price for the hp gained (%i on, %i off)",
+    (on, off) => {
+      const [restored, spent] = spentFor([on, off], 1000);
+      expect(restored).toBeGreaterThan(0);
+      expect(spent).toBeGreaterThanOrEqual(costOf(restored) - 1);
+    },
+  );
+
+  it("toggling every tick still pays for every hp", () => {
+    const { sim, works } = damagedWorks(300);
+    const start = supplies(sim);
+    const hp = hpOf(sim, works);
+    for (let tick = 0; tick < 200; tick++) {
+      sim.submit({ type: "repair", structureId: works }, 0);
+      sim.submit({ type: "repair", structureId: works }, 0);
+      sim.submit({ type: "repair", structureId: works }, 0);
+      stepAll(sim, 1);
+    }
+    expect(hpOf(sim, works) - hp).toBeGreaterThan(0);
+    expect(start - supplies(sim)).toBeGreaterThanOrEqual(costOf(hpOf(sim, works) - hp) - 1);
+  });
+
+  it.each(PATTERNS)("restores nothing with no supplies (%i on, %i off)", (on, off) => {
+    const [restored, spent] = spentFor([on, off], 0);
+    expect(restored).toBe(0);
+    expect(spent).toBe(0);
+  });
+});
+
+describe("repair and queued items", () => {
+  it("pays only from supplies no queued item still owes", () => {
+    const { sim, works } = damagedWorks(200);
+    expect(queueUnit(sim, works, "hauler")).toEqual([]);
+    const committed = committedSupplies(sim.world, 0);
+    sim.world.players[0].supplies = committed;
+    repair(sim, works);
+    stepAll(sim, TICKS_PER_SECOND);
+    expect(hpOf(sim, works)).toBe(maxHpOf("works") - 200);
+    expect(repairsOf(sim.world, 0)).toEqual([{ structure: works, paused: true }]);
+    expect(supplies(sim) - committedSupplies(sim.world, 0)).toBeGreaterThanOrEqual(0);
+  });
+
+  it("never leaves the seat with negative available supplies", () => {
+    const { sim, works } = damagedWorks(200);
+    queueUnit(sim, works, "hauler");
+    sim.world.players[0].supplies = committedSupplies(sim.world, 0) + 3;
+    repair(sim, works);
+    for (let tick = 0; tick < 100; tick++) {
+      stepAll(sim, 1);
+      expect(supplies(sim) - committedSupplies(sim.world, 0)).toBeGreaterThanOrEqual(0);
+    }
   });
 });

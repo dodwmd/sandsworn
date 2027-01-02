@@ -49,7 +49,7 @@ describe("the Repair button", () => {
   it.each([
     ["off", "Repair: off"],
     ["on", "Repair: on"],
-    ["paused", "Repair: paused, not enough glint"],
+    ["paused", "Repair: paused"],
     ["full", "Repair: full health"],
   ] as const)("shows %s as %s", (repair, text) => {
     panel.update({ ...view, repair });
@@ -66,6 +66,18 @@ describe("the Repair button", () => {
     expect(button().getAttribute("aria-pressed")).toBe("true");
     panel.update({ ...view, repair: "off" });
     expect(button().getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("keeps every label on one line and gives the reason for a pause as a tooltip", () => {
+    const labels = (["off", "on", "paused", "full"] as const).map((repair) => {
+      panel.update({ ...view, repair });
+      return { text: button().textContent, title: button().title };
+    });
+    expect(labels.every(({ text }) => !text.includes("\n") && text.length <= 20)).toBe(true);
+    expect(labels[2].title).toBe("Not enough glint to pay for the repair");
+    expect(labels[3].title).toBe("Already at full health");
+    expect(labels[0].title).toBe("Repair this structure for glint");
+    expect(labels[1].title).toBe("Repairing; click to stop");
   });
 
   it("asks to toggle repair when clicked", () => {
