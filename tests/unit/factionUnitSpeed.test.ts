@@ -8,12 +8,12 @@ import { createLevelWorld } from "../../src/sim/levelWorld";
 import { speedOfUnit } from "../../src/sim/speedLookup";
 import { Sim } from "../../src/sim/tick";
 import { defSpeedTable } from "../../src/sim/unitSpeeds";
+import { requireLevel } from "./support/shippedData";
 import { spawnEntity, type World } from "../../src/sim/world";
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
-const level = data.levels.get("level-01");
-if (!level) throw new Error("level-01 missing");
+const level = requireLevel(data, "level-01");
 const SCOUT = defs.unit("scout-buggy")?.index ?? -1;
 const SPEEDS = defSpeedTable(data, defs);
 const TICKS = 20;
