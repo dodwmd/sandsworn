@@ -4,28 +4,26 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createSandbox, writeExecutable } from "./support/scriptSandbox";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../scripts");
-const dir = mkdtempSync(join(resolve(tmpdir()), "quality-"));
+const sandbox = createSandbox("quality-");
+const { dir, home } = sandbox;
 const scripts = join(dir, "scripts");
 const pidDir = join(dir, "pids");
-const home = join(dir, "home");
-for (const made of [scripts, pidDir, home]) mkdirSync(made);
+for (const made of [scripts, pidDir]) mkdirSync(made);
 copyFileSync(join(SCRIPTS, "quality.sh"), join(scripts, "quality.sh"));
 chmodSync(join(scripts, "quality.sh"), 0o755);
 const addStep = (name: string, body: string): void => {
-  writeFileSync(join(scripts, `${name}.sh`), `#!/usr/bin/env bash\n${body}\n`);
-  chmodSync(join(scripts, `${name}.sh`), 0o755);
+  writeExecutable(join(scripts, `${name}.sh`), body);
 };
 const slowDone = join(dir, "slow-done");
 const ranLog = join(dir, "ran.log");
@@ -107,7 +105,7 @@ interface RunnerHandle {
 
 const handles: RunnerHandle[] = [];
 const killRunning = async (handle: RunnerHandle): Promise<void> => {
-  if (handle.runner.pid !== undefined) killQuietly(handle.runner.pid);
+  handle.runner.kill("SIGKILL");
   await until(() => allRecorded(handle.names));
   killOwned(stepPids(handle.names), (pid) => -pid);
   killOwned(recordedPids(handle.names), (pid) => pid);
@@ -120,22 +118,21 @@ const cleanUp = async (): Promise<void> => {
 };
 afterAll(async () => {
   await cleanUp();
-  rmSync(dir, { recursive: true, force: true });
+  sandbox.dispose();
 });
 beforeEach(() => {
   for (const file of [slowDone, ranLog]) rmSync(file, { force: true });
+  for (const left of readdirSync(home)) rmSync(join(home, left), { recursive: true, force: true });
 });
 afterEach(cleanUp);
 
-const hermeticEnv = (steps: string): NodeJS.ProcessEnv => ({
-  PATH: process.env.PATH,
-  HOME: home,
-  TMPDIR: home,
-  PID_DIR: pidDir,
-  SLOW_DONE: slowDone,
-  RAN_LOG: ranLog,
-  SANDSWORN_QUALITY_STEPS: steps,
-});
+const hermeticEnv = (steps: string): NodeJS.ProcessEnv =>
+  sandbox.env({
+    PID_DIR: pidDir,
+    SLOW_DONE: slowDone,
+    RAN_LOG: ranLog,
+    SANDSWORN_QUALITY_STEPS: steps,
+  });
 
 const run = (steps: string): SpawnSyncReturns<string> =>
   spawnSync(join(scripts, "quality.sh"), {
@@ -144,14 +141,19 @@ const run = (steps: string): SpawnSyncReturns<string> =>
     env: hermeticEnv(steps),
   });
 
-const startRunner = async (names: readonly string[]): Promise<RunnerHandle> => {
+const launchRunner = (names: readonly string[], launched: readonly string[]): RunnerHandle => {
   const runner = spawn(join(scripts, "quality.sh"), {
     cwd: dir,
-    env: hermeticEnv(names.join(" ")),
+    env: hermeticEnv(launched.join(" ")),
   });
   const exited = new Promise<number | null>((done) => runner.on("exit", done));
   const handle: RunnerHandle = { runner, names, exited, stopped: false };
   handles.push(handle);
+  return handle;
+};
+
+const startRunner = async (names: readonly string[]): Promise<RunnerHandle> => {
+  const handle = launchRunner(names, names);
   expect(await until(() => allRecorded(names))).toBe(true);
   return handle;
 };
@@ -168,8 +170,20 @@ const expectStopped = async (signal: NodeJS.Signals, status: number): Promise<vo
   handle.runner.kill(signal);
   expect(await exitStatusWithin(handle, 2000)).toBe(status);
   expect(await until(() => pids.every((pid) => !isAlive(pid)))).toBe(true);
+  expect(readdirSync(home)).toEqual([]);
   handle.stopped = true;
   forgetPids(handle.names);
+};
+
+const LAUNCH_BURST = 300;
+const firstStepStarted = (): boolean => readPid(pidFiles("hung-a")[0]) !== undefined;
+
+const signalWhileLaunching = async (): Promise<RunnerHandle> => {
+  const burst = Array.from({ length: LAUNCH_BURST }, () => "good");
+  const handle = launchRunner(["hung-a"], ["hung-a", ...burst]);
+  expect(await until(firstStepStarted)).toBe(true);
+  handle.runner.kill("SIGTERM");
+  return handle;
 };
 
 describe("quality runner", () => {
@@ -177,6 +191,20 @@ describe("quality runner", () => {
     const result = run("good slow");
     expect(result.status).toBe(0);
     expect(result.stdout).not.toContain("good-output");
+  });
+
+  it("leaves no temporary log directory behind", () => {
+    expect(run("good").status).toBe(0);
+    expect(run("bad-one").status).toBe(1);
+    expect(readdirSync(home)).toEqual([]);
+  });
+
+  it("prints each failed step's header and log exactly once", () => {
+    const result = run("bad-one good bad-two");
+    expect(result.stdout.split("bad-one-output")).toHaveLength(2);
+    expect(result.stdout.split("bad-two-output")).toHaveLength(2);
+    expect(result.stdout.split("===== bad-one failed =====")).toHaveLength(2);
+    expect(result.stdout.split("===== bad-two failed =====")).toHaveLength(2);
   });
 
   it("fails and prints only the failed steps, each whole and in order", () => {
@@ -214,5 +242,29 @@ describe("quality runner", () => {
 
   it("stops every step, its child and grandchild when the runner receives SIGINT", async () => {
     await expectStopped("SIGINT", 130);
+  });
+
+  it("stops every step, its child and grandchild when the runner receives SIGHUP", async () => {
+    await expectStopped("SIGHUP", 129);
+  });
+
+  it("stops the steps already launched when signalled while it is still launching", async () => {
+    const handle = await signalWhileLaunching();
+    expect(await exitStatusWithin(handle, 5000)).toBe(143);
+    expect(await until(() => recordedPids(handle.names).every((pid) => !isAlive(pid)))).toBe(true);
+    expect(readdirSync(home)).toEqual([]);
+    handle.stopped = true;
+    forgetPids(handle.names);
+  });
+
+  it("does not signal the raw pid of a runner that has already exited", async () => {
+    const handle = await startRunner(HUNG_STEPS);
+    handle.runner.kill("SIGTERM");
+    expect(await exitStatusWithin(handle, 2000)).toBe(143);
+    const signalled = vi.spyOn(process, "kill");
+    await cleanUp();
+    const runnerPid = handle.runner.pid;
+    expect(signalled.mock.calls.filter(([pid]) => pid === runnerPid)).toEqual([]);
+    signalled.mockRestore();
   });
 });

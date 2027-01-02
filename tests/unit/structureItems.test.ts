@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NO_LEGS } from "./support/legRows";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import type { HudQueueEntry, HudRecord } from "../../src/game/protocol";
@@ -36,6 +37,7 @@ function hudWith(overrides: Partial<HudRecord> = {}): HudRecord {
     queue: [],
     rallies: [],
     repairs: [],
+    queuedLegs: NO_LEGS,
     ...overrides,
   };
 }

@@ -6,6 +6,7 @@ import { createStructureFrame } from "../render/structureFrame";
 import type { UnitCommand } from "../ui/commands";
 import type { Dispose } from "../ui/dom";
 import type { SelectionStore } from "../ui/selectionStore";
+import { createLegFeedback } from "./legFeedback";
 import type { FrameView } from "./interp";
 import type { SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
@@ -32,6 +33,7 @@ export function mountSelectionFeedback(source: SelectionFeedbackSource): Selecti
   const frame = createStructureFrame(source.scene);
   const marker = createDestinationMarker(source.scene);
   const rallyFlag = createRallyMarker(source.scene);
+  const legs = createLegFeedback(source.scene);
   return {
     step(deltaSeconds) {
       const snapshot = source.latest();
@@ -42,7 +44,9 @@ export function mountSelectionFeedback(source: SelectionFeedbackSource): Selecti
       if (rally) rallyFlag.show(rally.x, rally.y);
       else rallyFlag.hide();
       const unitIds = source.selection.units;
-      rings.sync(unitIds, source.frame()?.positions ?? NO_POSITIONS);
+      const positions = source.frame()?.positions;
+      rings.sync(unitIds, positions ?? NO_POSITIONS);
+      legs.step(snapshot, unitIds, positions);
       marker.step(deltaSeconds);
     },
     ordered(command) {
@@ -53,6 +57,7 @@ export function mountSelectionFeedback(source: SelectionFeedbackSource): Selecti
       frame.dispose();
       marker.dispose();
       rallyFlag.dispose();
+      legs.dispose();
     },
   };
 }
