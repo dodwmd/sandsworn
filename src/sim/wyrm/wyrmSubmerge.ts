@@ -1,5 +1,5 @@
-import { toInt } from "./fixed";
-import { despawnEntity, type SubmergedWyrm, type World } from "./world";
+import { toInt } from "../fixed";
+import { despawnEntity, type SubmergedWyrm, type World } from "../world";
 import { requireWyrmParams, type WyrmParams, type WyrmTable } from "./wyrmParams";
 import { farthestRespawnTile } from "./wyrmRespawn";
 import { spawnWildWyrm } from "./wyrmSpawn";

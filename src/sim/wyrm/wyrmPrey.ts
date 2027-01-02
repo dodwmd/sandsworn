@@ -1,6 +1,6 @@
-import { EntityKind } from "./defs";
-import { toInt } from "./fixed";
-import { despawnEntity, siteOf, type World } from "./world";
+import { EntityKind } from "../defs";
+import { toInt } from "../fixed";
+import { despawnEntity, siteOf, type World } from "../world";
 import { isPreyDef, type WyrmTable } from "./wyrmParams";
 
 export function isTargetable(world: World, id: number): boolean {

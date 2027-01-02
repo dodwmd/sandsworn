@@ -1,6 +1,6 @@
 import type { AiSnapshot } from "../../../src/ai/types";
-import { buildAiSnapshot } from "../../../src/sim/enemyAiSnapshot";
-import type { AiView } from "../../../src/sim/enemyAiView";
+import { buildAiSnapshot } from "../../../src/sim/enemy/enemyAiSnapshot";
+import type { AiView } from "../../../src/sim/enemy/enemyAiView";
 import { EntityKind } from "../../../src/sim/defs";
 import type { Fog } from "../../../src/sim/fog";
 import { fromInt } from "../../../src/sim/fixed";

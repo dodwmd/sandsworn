@@ -1,10 +1,10 @@
-import { fromInt } from "./fixed";
-import type { GroundView } from "./fliers";
-import { tableFootprint } from "./footprints";
+import { fromInt } from "../fixed";
+import type { GroundView } from "../fliers";
+import { tableFootprint } from "../footprints";
 import { cargoOf, NOT_CARRIED } from "./liftCargo";
-import { findNearestFree } from "./nearestFree";
-import { groundTiles } from "./occupancy";
-import type { World } from "./world";
+import { findNearestFree } from "../nearestFree";
+import { groundTiles } from "../occupancy";
+import type { World } from "../world";
 
 function occupiedOnGround(world: World, ground: GroundView): Set<number> {
   return groundTiles(world, {

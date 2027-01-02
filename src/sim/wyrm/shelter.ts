@@ -1,8 +1,8 @@
-import { EntityKind, type DefLookup } from "./defs";
-import { entityFootprint } from "./footprints";
-import type { Shelter } from "./storm";
-import { toInt } from "./fixed";
-import type { World } from "./world";
+import { EntityKind, type DefLookup } from "../defs";
+import { entityFootprint } from "../footprints";
+import type { Shelter } from "../storm";
+import { toInt } from "../fixed";
+import type { World } from "../world";
 
 const SHELTER_RADIUS = 2;
 

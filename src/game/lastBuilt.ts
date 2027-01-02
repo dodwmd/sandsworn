@@ -1,4 +1,4 @@
-import type { UnitChanges } from "../ui/unitChanges";
+import type { UnitChanges } from "../ui/unitChangeSet";
 
 export interface LastBuilt {
   observe(changes: UnitChanges): void;

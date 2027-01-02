@@ -8,7 +8,7 @@ import { modifierOf } from "./production-math";
 import { spawnStartingStructures } from "./startingStructureSpawn";
 import { spawnStartingUnits } from "./startingUnitSpawn";
 import { spawnSeatStructure } from "./structureSpawn";
-import { spawnLevelWyrms } from "./wyrmSpawn";
+import { spawnLevelWyrms } from "./wyrm/wyrmSpawn";
 import { DEFAULT_HOME_RADIUS } from "./battle";
 import { createWorld, type Player, type World } from "./world";
 import type { YardSite } from "./yardSite";

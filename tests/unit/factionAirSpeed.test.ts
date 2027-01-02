@@ -5,7 +5,7 @@ import { EntityKind, createDefLookup } from "../../src/sim/defs";
 import { fromInt } from "../../src/sim/fixed";
 import { installGameSystems } from "../../src/sim/gameSystems";
 import { createLevelWorld } from "../../src/sim/levelWorld";
-import { attachCargo } from "../../src/sim/liftCargo";
+import { attachCargo } from "../../src/sim/lift/liftCargo";
 import { Sim } from "../../src/sim/tick";
 import { defSpeedTable } from "../../src/sim/unitSpeeds";
 import { spawnEntity } from "../../src/sim/world";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hashWorld } from "../../src/sim/hash";
 import { toInt } from "../../src/sim/fixed";
-import { attachCargo } from "../../src/sim/liftCargo";
+import { attachCargo } from "../../src/sim/lift/liftCargo";
 import { Order } from "../../src/sim/orderState";
 import { despawnEntity, type SimEvent } from "../../src/sim/world";
 import { atTicks, expectGolden } from "../golden/golden";

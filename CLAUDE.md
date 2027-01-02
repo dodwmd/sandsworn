@@ -30,7 +30,7 @@ After a session restart, rebuild state from GitHub, not memory: open PRs, the la
 
 ## Code map
 
-- `src/sim`: deterministic simulation (`fixed.ts` fixed-point maths, `rng.ts` seeded `Rng`, `defs.ts` def lookup). `src/ai`: enemy AI; consumes snapshots, emits commands.
+- `src/sim`: deterministic simulation (`fixed.ts` fixed-point maths, `rng.ts` seeded `Rng`, `defs.ts` def lookup; subfolders `enemy/`, `wyrm/`, `lift/`). `src/ai`: enemy AI; consumes snapshots, emits commands.
 - `src/worker`: runs the sim and AI off the main thread (`sim.worker.ts`). `src/game`: main-thread shell; `simClient.ts` talks to the worker, presenters feed render and UI.
 - `src/render`: Babylon.js scene, camera, meshes. `src/ui`: DOM HUD, menus, input, audio. `src/shared`: neutral ids, terrain codes, tick rate. `src/main.ts`: entry.
 - Runtime data flow: the sim (with the AI) runs in the worker, posts snapshots, and `game` hands them to `render` and `ui`; `src/game/protocol.ts` is the worker message contract. Imports differ from this flow (`game` imports `sim` directly), and the bans are in `guardrails.cjs`.

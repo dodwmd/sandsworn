@@ -6,7 +6,7 @@ import { loadGameData } from "../../src/data/loader";
 import { UnitDefSchema, type UnitDef } from "../../src/data/schema";
 import { createDefLookup } from "../../src/sim/defs";
 import { defSpeedTable } from "../../src/sim/unitSpeeds";
-import { wyrmParamsOf, wyrmTable } from "../../src/sim/wyrmParams";
+import { wyrmParamsOf, wyrmTable } from "../../src/sim/wyrm/wyrmParams";
 
 const unit: UnitDef = {
   id: "scout",

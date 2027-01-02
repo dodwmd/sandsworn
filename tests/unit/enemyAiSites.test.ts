@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findPlacementSite } from "../../src/sim/enemyAiSites";
+import { findPlacementSite } from "../../src/sim/enemy/enemyAiSites";
 import { occupiedTiles } from "../../src/sim/occupancy";
 import type { World } from "../../src/sim/world";
 import { aiWorld, defs } from "./support/enemyAiFixture";

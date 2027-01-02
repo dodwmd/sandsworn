@@ -102,3 +102,7 @@ export function createDefLookup(tables: DefTables): DefLookup {
     unitAt: (index) => pickUnit(ordered[index]),
   };
 }
+
+export function trainsUnits(def: StructureDef): boolean {
+  return def.produces.length > 0;
+}

@@ -24,7 +24,7 @@ import { bindSelectionAids, type BoundAids, type SelectionAids } from "./selecti
 import { createSelectionBox } from "./selectionBox";
 import { SelectionStore } from "./selectionStore";
 import { withStructureSelection, type StructurePickPorts } from "./structurePick";
-import type { UnitChanges } from "./unitChanges";
+import type { UnitChanges } from "./unitChangeSet";
 
 export interface BattleInputPorts {
   readonly player: number;

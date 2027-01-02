@@ -2,14 +2,13 @@ import { createBattleState, noteStructureOwner, type BattleState } from "./battl
 import type { RejectReason } from "./commands";
 import { EntityKind } from "./defs";
 import { Disturbance } from "./disturbance";
-import { EntityStore } from "./entities";
-import { tileOf } from "./entityTile";
+import { EntityStore, tileOf } from "./entities";
 import { OrderQueues } from "./orderQueue";
 import { PathStore } from "./pathStore";
 import { createProductionState, type ProductionState } from "./production-state";
 import { Rng } from "./rng";
 import { Grid, type Terrain } from "./terrain";
-import { Vibration } from "./vibration";
+import { Vibration } from "./wyrm/vibration";
 
 export const ENTITY_CAPACITY = 4096;
 export const MAX_SUPPLIES = 0x7fffffff;

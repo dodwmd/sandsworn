@@ -1,7 +1,7 @@
-import type { Point } from "../ai/types";
-import type { Footprint } from "./footprints";
-import { canPlaceStructure } from "./placement";
-import type { World } from "./world";
+import type { Point } from "../../ai/types";
+import type { Footprint } from "../footprints";
+import { canPlaceStructure } from "../placement";
+import type { World } from "../world";
 
 function squaredDistance(a: Point, b: Point): number {
   return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;

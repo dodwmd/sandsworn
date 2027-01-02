@@ -1,7 +1,7 @@
-import type { Point } from "../ai/types";
-import type { DefLookup } from "./defs";
-import type { Fog } from "./fog";
-import type { World } from "./world";
+import type { Point } from "../../ai/types";
+import type { DefLookup } from "../defs";
+import type { Fog } from "../fog";
+import type { World } from "../world";
 
 export interface AiView {
   readonly world: World;

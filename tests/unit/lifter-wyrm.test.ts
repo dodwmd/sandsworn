@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Stepping } from "../../src/sim/orderState";
 import type { Sim } from "../../src/sim/tick";
-import { isTargetable } from "../../src/sim/wyrmPrey";
+import { isTargetable } from "../../src/sim/wyrm/wyrmPrey";
 import {
   DEFS,
   carryingScene,

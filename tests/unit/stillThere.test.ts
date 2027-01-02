@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stillThere } from "../../src/ui/unitChanges";
+import { stillThere } from "../../src/ui/unitChangeSet";
 
 describe("stillThere", () => {
   it("keeps ids that are alive and did not die", () => {

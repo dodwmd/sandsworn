@@ -1,8 +1,8 @@
-import type { Rules } from "../data/rules";
-import { Disturbance } from "./disturbance";
-import { ONE, THOUSANDTHS_PER_TILE, toInt } from "./fixed";
-import type { Sim } from "./tick";
-import type { World } from "./world";
+import type { Rules } from "../../data/rules";
+import { Disturbance } from "../disturbance";
+import { ONE, THOUSANDTHS_PER_TILE, toInt } from "../fixed";
+import type { Sim } from "../tick";
+import type { World } from "../world";
 
 export type DisturbanceRules = Pick<
   Rules,

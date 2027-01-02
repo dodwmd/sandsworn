@@ -1,3 +1,6 @@
+import { toInt } from "./fixed";
+import type { Point } from "./pathfinding";
+
 type NumericArray = Int32Array | Uint16Array | Uint8Array | Int8Array;
 
 export class EntityStore {
@@ -132,4 +135,8 @@ export class EntityStore {
     while (position < this.freeIds.length && this.freeIds[position] > id) position++;
     this.freeIds.splice(position, 0, id);
   }
+}
+
+export function tileOf(world: { readonly store: EntityStore }, id: number): Point {
+  return { x: toInt(world.store.x[id]), y: toInt(world.store.y[id]) };
 }

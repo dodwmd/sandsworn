@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { unitChangesOf } from "../../src/game/unitChanges";
+import { unitChangesOf } from "../../src/game/snapshotChanges";
 import { EntityKind } from "../../src/sim/defs";
 import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
 

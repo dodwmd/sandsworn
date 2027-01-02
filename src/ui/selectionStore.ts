@@ -1,5 +1,5 @@
 import type { Dispose } from "./dom";
-import { stillThere, type UnitChanges } from "./unitChanges";
+import { stillThere, type UnitChanges } from "./unitChangeSet";
 
 const sameIds = (a: readonly number[], b: readonly number[]): boolean =>
   a.length === b.length && a.every((id, index) => id === b[index]);

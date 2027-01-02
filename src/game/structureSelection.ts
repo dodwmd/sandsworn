@@ -1,7 +1,7 @@
 import type { StructureDef } from "../data/schema";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import { EntityKind, type DefLookup } from "../sim/defs";
-import { trainsUnits } from "../sim/trainsUnits";
+import { trainsUnits } from "../sim/defs";
 import type { FrameArea } from "../render/structureFrame";
 import { percentText } from "../ui/percent";
 import type { QueueRowView } from "../ui/queueRows";

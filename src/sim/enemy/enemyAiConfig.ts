@@ -1,7 +1,7 @@
-import { enemyConfigFromLevel } from "../ai/enemyConfig";
-import type { EnemyConfig } from "../ai/types";
-import type { GameData } from "../data/loader";
-import type { LevelDef } from "../data/schema";
+import { enemyConfigFromLevel } from "../../ai/enemyConfig";
+import type { EnemyConfig } from "../../ai/types";
+import type { GameData } from "../../data/loader";
+import type { LevelDef } from "../../data/schema";
 
 function listed<T>(table: ReadonlyMap<string, T>, ids: readonly string[], kind: string): T[] {
   return ids.map((id) => {

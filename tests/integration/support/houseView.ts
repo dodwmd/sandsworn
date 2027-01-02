@@ -1,6 +1,6 @@
 import { toInt } from "../../../src/sim/fixed";
 import { EntityKind, type DefLookup } from "../../../src/sim/defs";
-import { NOT_CARRIED } from "../../../src/sim/liftCargo";
+import { NOT_CARRIED } from "../../../src/sim/lift/liftCargo";
 import type { QueueItem } from "../../../src/sim/production-state";
 import { committedSupplies } from "../../../src/sim/production-queue";
 import type { Sim } from "../../../src/sim/tick";

@@ -1,5 +1,5 @@
 import { HarvestState } from "../../../src/sim/harvestState";
-import { NOT_CARRIED } from "../../../src/sim/liftCargo";
+import { NOT_CARRIED } from "../../../src/sim/lift/liftCargo";
 import { Order } from "../../../src/sim/orderState";
 import { HUMAN, type HouseView } from "./houseView";
 

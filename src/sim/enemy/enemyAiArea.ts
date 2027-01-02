@@ -1,6 +1,6 @@
-import { HIDDEN } from "../shared/fogState";
-import { neighbours, structureTiles } from "./structureGrid";
-import { occupiedTiles } from "./occupancy";
+import { HIDDEN } from "../../shared/fogState";
+import { neighbours, structureTiles } from "../structureGrid";
+import { occupiedTiles } from "../occupancy";
 import type { AiView } from "./enemyAiView";
 
 function isUsable(view: AiView, player: number, index: number): boolean {

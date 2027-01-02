@@ -1,15 +1,15 @@
-import { planEnemyCommands } from "../ai/enemy";
-import { EMPTY_AI_MEMORY, type AiMemory, type EnemyConfig } from "../ai/types";
-import type { GameData } from "../data/loader";
-import type { LevelDef } from "../data/schema";
-import { TICKS_PER_SECOND } from "../shared/tickRate";
-import { Outcome } from "./battle";
-import type { DefLookup } from "./defs";
+import { planEnemyCommands } from "../../ai/enemy";
+import { EMPTY_AI_MEMORY, type AiMemory, type EnemyConfig } from "../../ai/types";
+import type { GameData } from "../../data/loader";
+import type { LevelDef } from "../../data/schema";
+import { TICKS_PER_SECOND } from "../../shared/tickRate";
+import { Outcome } from "../battle";
+import type { DefLookup } from "../defs";
 import { enemyConfigFor } from "./enemyAiConfig";
 import { buildAiSnapshot } from "./enemyAiSnapshot";
 import type { AiView } from "./enemyAiView";
-import type { Player } from "./world";
-import type { Sim } from "./tick";
+import type { Player } from "../world";
+import type { Sim } from "../tick";
 
 export const AI_THINK_INTERVAL_TICKS = TICKS_PER_SECOND;
 

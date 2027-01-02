@@ -3,9 +3,9 @@ import { fromInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
 import { Stepping } from "../../src/sim/orderState";
 import { Sim } from "../../src/sim/tick";
-import { installVibration } from "../../src/sim/vibrationEmitter";
+import { installVibration } from "../../src/sim/wyrm/vibrationEmitter";
 import { createWorld } from "../../src/sim/world";
-import { wyrmTable } from "../../src/sim/wyrmParams";
+import { wyrmTable } from "../../src/sim/wyrm/wyrmParams";
 import {
   FLYER,
   SIZE,

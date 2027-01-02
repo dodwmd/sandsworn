@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import type { StructureDef } from "../../src/data/schema";
-import { trainsUnits } from "../../src/sim/trainsUnits";
+import { trainsUnits } from "../../src/sim/defs";
 
 const data = loadGameData(rawGameContent);
 

@@ -1,7 +1,7 @@
-import type { Sim, System } from "./tick";
-import { toInt } from "./fixed";
+import type { Sim, System } from "../tick";
+import { toInt } from "../fixed";
 import type { Vibration, VibrationPeak } from "./vibration";
-import type { World } from "./world";
+import type { World } from "../world";
 import { noteWyrmMove, positionOf } from "./wyrmDisturbance";
 import { moveWyrm } from "./wyrmMove";
 import { wyrmParamsOf, type WyrmParams, type WyrmTable } from "./wyrmParams";

@@ -1,5 +1,5 @@
-import { Order, Stepping } from "./orderState";
-import type { World } from "./world";
+import { Order, Stepping } from "../orderState";
+import type { World } from "../world";
 
 export const NOT_CARRIED = -1;
 

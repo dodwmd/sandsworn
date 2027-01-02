@@ -1,5 +1,5 @@
 import type { StructureDef, UnitDef } from "../data/schema";
-import { defsInIndexOrder } from "../sim/defs";
+import { defsInIndexOrder, trainsUnits } from "../sim/defs";
 
 export interface DefSource {
   readonly structures: ReadonlyMap<string, StructureDef>;
@@ -8,7 +8,7 @@ export interface DefSource {
 
 export type StructureLookup = (def: number) => boolean;
 
-export function createStructureLookup(
+function createStructureLookup(
   source: DefSource,
   matches: (def: StructureDef) => boolean,
 ): StructureLookup {
@@ -17,4 +17,12 @@ export function createStructureLookup(
     const entry = ordered.at(def);
     return entry?.kind === "structure" && matches(entry.def);
   };
+}
+
+export function createProducerLookup(source: DefSource): StructureLookup {
+  return createStructureLookup(source, trainsUnits);
+}
+
+export function createRefineryLookup(source: DefSource): StructureLookup {
+  return createStructureLookup(source, (def) => def.function === "refinery");
 }

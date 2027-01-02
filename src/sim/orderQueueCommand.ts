@@ -1,7 +1,7 @@
 import type { Command, RejectReason } from "./commands";
 import type { DefLookup } from "./defs";
 import type { GroundView } from "./fliers";
-import { cargoOf } from "./liftCargo";
+import { cargoOf } from "./lift/liftCargo";
 import type { OrderLeg } from "./orderQueue";
 import { Order } from "./orderState";
 import { applyOrder } from "./orders";

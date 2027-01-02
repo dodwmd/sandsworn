@@ -1,7 +1,7 @@
 import type { DefLookup } from "./defs";
 import { EntityKind } from "./defs";
 import { toInt } from "./fixed";
-import { createShelter } from "./shelter";
+import { createShelter } from "./wyrm/shelter";
 import { exposure, stormPhase, type Shelter, type StormCell, type StormSchedule } from "./storm";
 import type { Sim } from "./tick";
 import { despawnEntity, siteOf, type World } from "./world";

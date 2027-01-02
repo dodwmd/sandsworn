@@ -1,5 +1,5 @@
-import { toInt } from "./fixed";
-import type { World } from "./world";
+import { toInt } from "../fixed";
+import type { World } from "../world";
 import { WyrmState } from "./wyrmMove";
 import { chebyshev } from "./wyrmPrey";
 

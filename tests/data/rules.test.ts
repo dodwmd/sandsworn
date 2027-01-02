@@ -15,7 +15,7 @@ import {
   MAX_REPLACEMENT_INTERVAL_TICKS,
 } from "../../src/data/limits";
 import { loadRules } from "../../src/data/rules";
-import { MAX_VIBRATION } from "../../src/sim/vibration";
+import { MAX_VIBRATION } from "../../src/sim/wyrm/vibration";
 
 const replacementHarvester = { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" };
 const wyrmAlert = { bannerTicks: 100, minimapPingTicks: 200 };

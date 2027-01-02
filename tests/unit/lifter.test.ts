@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromInt, toInt } from "../../src/sim/fixed";
-import { liftEntryOf } from "../../src/sim/liftTable";
+import { liftEntryOf } from "../../src/sim/lift/liftTable";
 import { Order, Stepping } from "../../src/sim/orderState";
 import { despawnEntity } from "../../src/sim/world";
 import {

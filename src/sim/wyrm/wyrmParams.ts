@@ -1,6 +1,6 @@
-import { defsInIndexOrder, type OrderedDef } from "./defs";
-import { ONE, THOUSANDTHS_PER_TILE } from "./fixed";
-import { isFlierClass } from "./fliers";
+import { defsInIndexOrder, type OrderedDef } from "../defs";
+import { ONE, THOUSANDTHS_PER_TILE } from "../fixed";
+import { isFlierClass } from "../fliers";
 
 export interface WyrmParams {
   readonly roamSpeed: number;

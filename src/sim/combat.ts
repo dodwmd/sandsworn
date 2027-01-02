@@ -11,7 +11,7 @@ import { candidatesInReach, indexTarget } from "./targetSearch";
 import type { Sim } from "./tick";
 import { despawnEntity, siteOf, type World } from "./world";
 import { AlertThrottle } from "./alertThrottle";
-import { sinkWyrm } from "./wyrmSubmerge";
+import { sinkWyrm } from "./wyrm/wyrmSubmerge";
 import { EntityKind } from "./defs";
 
 const CELL_SIZE = 4;

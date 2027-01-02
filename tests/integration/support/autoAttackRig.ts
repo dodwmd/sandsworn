@@ -3,7 +3,7 @@ import { loadGameData } from "../../../src/data/loader";
 import { createDefLookup } from "../../../src/sim/defs";
 import { Order } from "../../../src/sim/orderState";
 import type { Sim } from "../../../src/sim/tick";
-import { spawnWildWyrm } from "../../../src/sim/wyrmSpawn";
+import { spawnWildWyrm } from "../../../src/sim/wyrm/wyrmSpawn";
 import { createSimFromLevel } from "../../../src/worker/simFactory";
 import { requireLevel, spawnShipped, withoutWyrms } from "../../unit/support/shippedData";
 
