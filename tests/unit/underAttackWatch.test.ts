@@ -87,4 +87,29 @@ describe("the under-attack watch", () => {
     const bad = { type: "assetAttacked", id: 1, owner: PLAYER, x: "a", y: 2, structure: true };
     expect(watch.observe(snapshotAt(1, [bad])).text).toBe("");
   });
+
+  it("follows the last strike of a snapshot, not the first", () => {
+    const watch = createUnderAttackWatch(PLAYER, PING_TICKS);
+    const seen = watch.observe(
+      snapshotAt(5, [attacked(PLAYER, 1, 1, true), attacked(PLAYER, 2, 2, false)]),
+    );
+    expect([seen.text, seen.target]).toEqual(["Unit under attack", { x: 2, y: 2 }]);
+  });
+
+  it.each([
+    ["a non-numeric y", { x: 3, y: "b" }],
+    ["a non-numeric x", { x: "a", y: 3 }],
+    ["a NaN tile", { x: NaN, y: 3 }],
+    ["an infinite tile", { x: 3, y: Infinity }],
+  ])("ignores an event with %s", (_label, tile) => {
+    const watch = createUnderAttackWatch(PLAYER, PING_TICKS);
+    const bad = { type: "assetAttacked", id: 1, owner: PLAYER, structure: true, ...tile };
+    expect(watch.observe(snapshotAt(1, [bad]))).toEqual({ text: "", target: null, pings: [] });
+  });
+
+  it("calls an event without a structure flag a unit", () => {
+    const watch = createUnderAttackWatch(PLAYER, PING_TICKS);
+    const bare = { type: "assetAttacked", id: 1, owner: PLAYER, x: 3, y: 4 };
+    expect(watch.observe(snapshotAt(1, [bare])).text).toBe("Unit under attack");
+  });
 });

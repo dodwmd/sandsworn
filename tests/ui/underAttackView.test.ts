@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import { mountUnderAttackView } from "../../src/game/underAttackView";
+import rulesJson from "../../src/data/rules.json";
 import { snapshotOfRows } from "../unit/support/snapshotFixtures";
 
 function rig(): {
@@ -53,6 +54,17 @@ describe("the under-attack view", () => {
     expect(setPings).toHaveBeenLastCalledWith([expect.objectContaining({ x: 9, y: 6 })]);
     banner(root)?.click();
     expect(jumpTo).toHaveBeenCalledWith({ x: 9, y: 6 });
+  });
+
+  it("keeps a ping for the asset alert's own lifetime, not the wyrm one or the banner one", () => {
+    const { send, setPings } = rig();
+    send(3, [strike]);
+    const { minimapPingTicks } = rulesJson.assetAlert;
+    expect(setPings).toHaveBeenLastCalledWith([
+      expect.objectContaining({ expiresAtTick: 3 + minimapPingTicks }),
+    ]);
+    expect(minimapPingTicks).not.toBe(rulesJson.wyrmAlert.minimapPingTicks);
+    expect(minimapPingTicks).not.toBe(rulesJson.wyrmAlert.bannerTicks);
   });
 
   it("does not jump when nothing has struck", () => {

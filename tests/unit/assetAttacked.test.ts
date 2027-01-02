@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SimEvent } from "../../src/sim/world";
+import { despawnEntity, type SimEvent } from "../../src/sim/world";
 import { ALERT_COOLDOWN_TICKS, combatRig, data, eventsOf } from "./support/combatFixture";
 
 type Alert = Extract<SimEvent, { type: "assetAttacked" }>;
@@ -73,6 +73,18 @@ describe("assetAttacked", () => {
     const events = rig.run(3);
     expect(rig.hp(wyrm)).toBeLessThan(fullHp);
     expect(alertsOn(events, wyrm)).toEqual([]);
+  });
+
+  it("alerts a new asset in a freed slot without waiting out the old one's cooldown", () => {
+    const rig = combatRig();
+    const first = rig.spawn("infantry", 1, 5, 5);
+    rig.spawn("infantry", 0, 2, 3);
+    rig.run(1);
+    despawnEntity(rig.sim.world, first);
+    const newcomer = rig.spawn("infantry", 1, 5, 5);
+    const events = rig.run(WEAPON_COOLDOWN);
+    expect(newcomer).toBe(first);
+    expect(alertsOn(events, newcomer)).toHaveLength(1);
   });
 
   it("is not sent when nothing is hit", () => {
