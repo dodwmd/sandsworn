@@ -6,7 +6,7 @@ import type { FrameArea } from "../render/structureFrame";
 import { percentText } from "../ui/percent";
 import type { QueueRowView } from "../ui/queueRows";
 import type { SelectionStore } from "../ui/selectionStore";
-import type { StructurePanelView } from "../ui/structurePanel";
+import type { RepairState, StructurePanelView } from "../ui/structurePanel";
 import { ownerFromWire, type HudQueueEntry, type HudRally, type SnapshotMessage } from "./protocol";
 import { producerItems, type ProductionContext } from "./productionItems";
 import type { ShapeResolver } from "./shapeResolver";
@@ -77,6 +77,17 @@ export function selectedRally(
   return snapshot.hud.rallies.find((entry) => entry.producer === id);
 }
 
+function repairStateOf(
+  snapshot: SnapshotMessage,
+  id: number,
+  hp: number,
+  maxHp: number,
+): RepairState {
+  const running = snapshot.hud.repairs.find((entry) => entry.structure === id);
+  if (running) return running.paused ? "paused" : "on";
+  return hp >= maxHp ? "full" : "off";
+}
+
 function queueRow(defs: DefLookup, entry: HudQueueEntry): QueueRowView {
   const name = (defs.unitAt(entry.def) ?? defs.structureAt(entry.def))?.name ?? "Unknown";
   const label = entry.ready ? `${name} ready` : `${name} ${percentText(entry.progress)}`;
@@ -105,6 +116,7 @@ export function structurePanelView(
       .map((entry) => queueRow(context.defs, entry)),
     canRally: trainsUnits(def),
     ...(rally ? { rally: { x: rally.x, y: rally.y } } : {}),
+    repair: repairStateOf(snapshot, id, snapshot.entities.hp[row], def.hp),
     refund: Math.floor((def.cost * refundPercent) / PERCENT),
     ...(ownStructureCount(snapshot) <= 1 ? { sellBlocked: LAST_STRUCTURE_REASON } : {}),
   };

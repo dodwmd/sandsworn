@@ -5,6 +5,8 @@ import { queueRowSpec, type QueueRow, type QueueRowView } from "./queueRows";
 import { attachScrollCue } from "./scrollCue";
 import { createSlotReserve } from "./slotReserve";
 
+export type RepairState = "off" | "on" | "paused" | "full";
+
 export interface StructurePanelView {
   readonly name: string;
   readonly hp: number;
@@ -14,12 +16,14 @@ export interface StructurePanelView {
   readonly queueLimit: number;
   readonly refund: number;
   readonly sellBlocked?: string;
+  readonly repair: RepairState;
   readonly canRally?: boolean;
   readonly rally?: { readonly x: number; readonly y: number };
 }
 
 export interface StructurePanelActions {
   readonly onSell: () => void;
+  readonly onRepair: () => void;
   readonly onClearRally: () => void;
   readonly onQueue: (unitId: string, shiftKey: boolean) => void;
   readonly onCancel: (itemId: number) => void;
@@ -47,6 +51,20 @@ function showLines(lines: HTMLElement, rows: HTMLElement[], text: readonly strin
   });
 }
 
+const REPAIR_LABELS: Readonly<Record<RepairState, string>> = {
+  off: "Repair: off",
+  on: "Repair: on",
+  paused: "Repair: paused",
+  full: "Repair: full health",
+};
+
+const REPAIR_HINTS: Readonly<Record<RepairState, string>> = {
+  off: "Repair this structure for glint",
+  on: "Repairing; click to stop",
+  paused: "Not enough glint to pay for the repair",
+  full: "Already at full health",
+};
+
 const sellLabel = (refund: number): string => `Sell: +${String(refund)} glint`;
 
 function mountUnitList(
@@ -58,6 +76,36 @@ function mountUnitList(
   const menu = mountProductionMenu(wrapper, onQueue, "Train units", "ui-trainable");
   panel.append(wrapper);
   return { wrapper, menu };
+}
+
+interface PanelControls {
+  readonly sell: HTMLButtonElement;
+  readonly repair: HTMLButtonElement;
+  readonly clearRally: HTMLButtonElement;
+}
+
+function classedButton(
+  text: string,
+  onClick: () => void,
+  signal: AbortSignal,
+  name: string,
+): HTMLButtonElement {
+  const control = button(text, onClick, signal);
+  control.classList.add(name);
+  return control;
+}
+
+function mountControls(actions: StructurePanelActions, signal: AbortSignal): PanelControls {
+  return {
+    sell: classedButton("", actions.onSell, signal, "ui-structure-sell"),
+    repair: classedButton("", actions.onRepair, signal, "ui-structure-repair"),
+    clearRally: classedButton(
+      "Clear rally",
+      actions.onClearRally,
+      signal,
+      "ui-structure-rally-clear",
+    ),
+  };
 }
 
 export function mountStructurePanel(
@@ -76,11 +124,8 @@ export function mountStructurePanel(
   const queue = element("ul", "ui-structure-queue");
   const queueRows = new Map<number, QueueRow>();
   const queueSpec = queueRowSpec(actions.onCancel);
-  const sell = button("", actions.onSell, lifetime.signal);
-  const clearRally = button("Clear rally", actions.onClearRally, lifetime.signal);
-  clearRally.classList.add("ui-structure-rally-clear");
-  sell.classList.add("ui-structure-sell");
-  panel.prepend(lines, clearRally, sell);
+  const { sell, repair, clearRally } = mountControls(actions, lifetime.signal);
+  panel.prepend(lines, clearRally, repair, sell);
   scroll.append(queue);
   panel.append(scroll);
   const rows: HTMLElement[] = [];
@@ -102,6 +147,10 @@ export function mountStructurePanel(
       units.menu.update(view.units);
       syncKeyedRows(queue, queueRows, view.queue, queueSpec);
       setHidden(queue, view.queue.length === 0);
+      repair.disabled = view.repair === "full";
+      repair.setAttribute("aria-pressed", String(view.repair === "on" || view.repair === "paused"));
+      setText(repair, REPAIR_LABELS[view.repair]);
+      repair.title = REPAIR_HINTS[view.repair];
       sell.disabled = view.sellBlocked !== undefined;
       setText(sell, view.sellBlocked ?? sellLabel(view.refund));
       cue.refresh();

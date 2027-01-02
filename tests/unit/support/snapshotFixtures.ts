@@ -7,6 +7,7 @@ export const EMPTY_HUD: HudRecord = {
   powerUsed: 0,
   queue: [],
   rallies: [],
+  repairs: [],
 };
 
 export const EMPTY_DISTURBANCE: DisturbanceColumns = {

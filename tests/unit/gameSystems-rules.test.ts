@@ -24,6 +24,8 @@ vi.mock("../../src/data/rules.json", () => ({
     disturbanceRange: 16000,
     slabCost: 20,
     sellRefundPercent: 50,
+    repairCostPercent: 25,
+    repairHpPerSecond: 20,
     replacementHarvester: { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" },
     wyrmAlert: { bannerTicks: 100, minimapPingTicks: 200 },
     assetAlert: { cooldownTicks: 40, minimapPingTicks: 240 },
