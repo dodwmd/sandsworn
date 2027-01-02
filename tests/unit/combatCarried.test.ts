@@ -162,7 +162,7 @@ describe.each(CARRIER_IDS)("commands aimed at carried units, carrier with %s", (
     ).toEqual({ command: { type: "attack", unitIds: [attacker], targetId: lifter } });
   });
 
-  it("rejects the whole group command when one issued unit is carried", () => {
+  it("drops the carried unit from a group command and keeps the free ones", () => {
     const rig = rigWithCarrierId(padded);
     const lifter = rig.spawn("lifter", 0, 20, 20);
     const carried = rig.spawn("infantry", 0, 5, 5);
@@ -175,6 +175,6 @@ describe.each(CARRIER_IDS)("commands aimed at carried units, carrier with %s", (
         { type: "attack", unitIds: [free, carried], targetId: enemy },
         0,
       ),
-    ).toEqual({ reason: "invalidTarget" });
+    ).toEqual({ command: { type: "attack", unitIds: [free], targetId: enemy } });
   });
 });
