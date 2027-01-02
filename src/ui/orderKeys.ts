@@ -63,9 +63,9 @@ function routeAttackMove(handlers: PointerHandlers, mode: AttackMoveMode): Point
       if (!mode.isArmed()) handlers.select(rect, modifiers);
       else if (!isDragBox(rect)) mode.commitAt({ sx: rect.x0, sy: rect.y0 });
     },
-    order(point) {
+    order(point, modifiers) {
       if (mode.isArmed()) mode.cancel();
-      else handlers.order(point);
+      else handlers.order(point, modifiers);
     },
   };
 }

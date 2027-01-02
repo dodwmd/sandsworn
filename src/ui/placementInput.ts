@@ -43,9 +43,9 @@ export function routePlacement(
       ownsGesture = false;
       handlers.abort?.();
     },
-    order(point) {
+    order(point, modifiers) {
       if (placement.active()) placement.cancel();
-      else handlers.order(point);
+      else handlers.order(point, modifiers);
     },
     drag(point, onCanvas) {
       if (owns()) placement.drag(point, onCanvas);
