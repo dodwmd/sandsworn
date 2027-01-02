@@ -34,7 +34,15 @@ function unitsOf({ world, defs }: AiView, player: number): OwnedUnit[] {
     const def = defs.unitAt(store.def[id]);
     const own = store.kind[id] === EntityKind.unit && store.owner[id] === player;
     if (!own || !def || store.carriedBy[id] !== NOT_CARRIED) return [];
-    return [{ id, defId: def.id, ...tileOf(world, id), activity: activityOf(world, id) }];
+    return [
+      {
+        id,
+        defId: def.id,
+        ...tileOf(world, id),
+        activity: activityOf(world, id),
+        firing: store.cooldown[id] > 0,
+      },
+    ];
   });
 }
 
@@ -47,6 +55,10 @@ function enemyStructuresOf(view: AiView, player: number): AiSnapshot["visibleEne
   return structuresOf(view, (owner) => owner >= 0 && owner !== player).filter(
     (site) => fog?.isVisible(player, site.x, site.y) ?? true,
   );
+}
+
+function healthOf(world: World, structures: readonly OwnedStructure[]): Record<number, number> {
+  return Object.fromEntries(structures.map(({ id }) => [id, world.store.hp[id]]));
 }
 
 export function buildAiSnapshot(view: AiView, player: number): AiSnapshot {
@@ -69,6 +81,7 @@ export function buildAiSnapshot(view: AiView, player: number): AiSnapshot {
     slabCost: view.slabCost,
     glintSites: glintSitesOf(view, player),
     visibleEnemyStructures: enemyStructuresOf(view, player),
+    structureHealth: healthOf(world, structures),
     engaged: world.battle.engaged[player] === 1,
   };
 }
