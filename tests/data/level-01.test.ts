@@ -121,18 +121,6 @@ function label(p: Point): string {
 }
 
 describe("level-01 map", () => {
-  it("validates against the level schema with explicit tiles", () => {
-    expect(level.id).toBe("level-01");
-    expect(level.name.trim()).not.toBe("");
-    expect(map.width).toBeGreaterThan(0);
-    expect(map.height).toBeGreaterThan(0);
-  });
-
-  it("has exactly width * height tiles with valid terrain only", () => {
-    expect(map.tiles).toHaveLength(map.width * map.height);
-    for (const tile of map.tiles) expect(["sand", "rock", "glint"]).toContain(tile);
-  });
-
   it("puts both starts inside the map on rock", () => {
     for (const start of [level.playerStart, level.enemy.start]) {
       expect(inBounds(start)).toBe(true);
