@@ -4,6 +4,7 @@ import { loadGameData } from "../../src/data/loader";
 import { createDefLookup } from "../../src/sim/defs";
 import { footprintTable, type Footprint } from "../../src/sim/footprints";
 import { glintChoice, type Choice } from "../../src/sim/harvestChoice";
+import { defSpeedTable } from "../../src/sim/unitSpeeds";
 import { ReachView } from "../../src/sim/reachView";
 import type { Point } from "../../src/sim/pathfinding";
 import type { Sim } from "../../src/sim/tick";
@@ -12,6 +13,7 @@ import { NO_FLIERS } from "./support/noFliers";
 import { requireLevel, spawnShipped, withoutWyrms } from "./support/shippedData";
 import {
   HARVESTER_DEF,
+  SPEEDS,
   TABLES,
   TURRET_DEF,
   makeEconomySim,
@@ -26,16 +28,22 @@ const level = {
 };
 const [{ x: FIELD_X, y: FIELD_Y }] = level.glintFields;
 const LEVEL_FOOTPRINTS = footprintTable(data, defs);
+const LEVEL_SPEEDS = defSpeedTable(data, defs);
 const SMALL_FOOTPRINTS = footprintTable(TABLES, createDefLookup(TABLES));
 
 interface Setting {
   readonly sim: Sim;
   readonly footprints: readonly Footprint[];
+  readonly speeds: Int32Array;
   readonly harvester: number;
 }
 
-function choose({ sim, footprints, harvester }: Setting, from: Point, failed: number[]): Choice {
-  const view = new ReachView(sim.world, { footprints, isFlier: NO_FLIERS });
+function choose(
+  { sim, footprints, speeds, harvester }: Setting,
+  from: Point,
+  failed: number[],
+): Choice {
+  const view = new ReachView(sim.world, { footprints, isFlier: NO_FLIERS }, speeds);
   return glintChoice({ world: sim.world, view }, harvester, from, failed);
 }
 
@@ -66,7 +74,11 @@ function levelScene(): { sim: Sim; harvester: number; from: Point } {
 }
 
 function levelChoice(scene: ReturnType<typeof levelScene>, failed: number[]): Choice {
-  return choose({ ...scene, footprints: LEVEL_FOOTPRINTS }, scene.from, failed);
+  return choose(
+    { ...scene, footprints: LEVEL_FOOTPRINTS, speeds: LEVEL_SPEEDS },
+    scene.from,
+    failed,
+  );
 }
 
 describe("a failed glint tile on level-01", () => {
@@ -118,7 +130,11 @@ describe("a failed glint tile in a small world", () => {
   function chooseWithFailed(tiles: number[][], target?: Point): Choice {
     const { sim, harvester } = fieldOfThree();
     const failed = tiles.map(([x, y]) => sim.world.grid.idx(x, y));
-    const choice = choose({ sim, footprints: SMALL_FOOTPRINTS, harvester }, ORIGIN, failed);
+    const choice = choose(
+      { sim, footprints: SMALL_FOOTPRINTS, speeds: SPEEDS, harvester },
+      ORIGIN,
+      failed,
+    );
     if (target) expect(choice).toEqual({ kind: "go", target });
     return choice;
   }
@@ -173,7 +189,9 @@ describe("a failed glint tile in a small world", () => {
     ])
       spawnAt(sim, TURRET_DEF, 0, [x, y]);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
-    expect(choose({ sim, footprints: SMALL_FOOTPRINTS, harvester }, { x: 2, y: 2 }, [])).toEqual({
+    expect(
+      choose({ sim, footprints: SMALL_FOOTPRINTS, speeds: SPEEDS, harvester }, { x: 2, y: 2 }, []),
+    ).toEqual({
       kind: "giveUp",
     });
   });
