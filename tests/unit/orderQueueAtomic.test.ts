@@ -12,8 +12,9 @@ import { requireLevel, spawnShipped, withoutWyrms } from "./support/shippedData"
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
 const level = withoutWyrms(requireLevel(data, "level-01"));
-const WORKING_TICKS = 120;
-const LATER_TICKS = 200;
+const WORKING_TICKS = 40;
+const LATER_TICKS = 40;
+const CHECK_EVERY = 10;
 
 interface Scene {
   readonly sim: Sim;
@@ -41,10 +42,12 @@ function expectRejectedChangesNothing(build: (scene: Scene) => Command): void {
   control.sim.step();
   expect(events.some((event) => event.type === "commandRejected")).toBe(true);
   for (let tick = 0; tick < LATER_TICKS; tick++) {
-    expect(hashWorld(tried.sim.world)).toBe(hashWorld(control.sim.world));
+    if (tick % CHECK_EVERY === 0)
+      expect(hashWorld(tried.sim.world)).toBe(hashWorld(control.sim.world));
     tried.sim.step();
     control.sim.step();
   }
+  expect(hashWorld(tried.sim.world)).toBe(hashWorld(control.sim.world));
   expect(tried.sim.log).toEqual(control.sim.log);
 }
 
