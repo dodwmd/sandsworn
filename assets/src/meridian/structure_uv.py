@@ -2,7 +2,8 @@
 
 The committed file holds one row per mesh loop: position x, y, z (source axes) and u, v (Blender, v up). The GLB stores the
 same corners with v flipped and node-animated parts at their node pose, so `shift_of(part)` gives the offset to move a part back
-by (zero for parts that carry their damage in their geometry). Every GLB corner must have a stored row within TOLERANCE in
+by (zero for parts that carry their damage in their geometry). A part that turns as a node cannot be moved back by a shift, so
+`uv_rest_problems` takes `rest_points(model, name)`, the part's corners at rest. Every GLB corner must have a stored row within TOLERANCE in
 position and UV, and every stored row a GLB corner. A change that moves only the UVs of a part (the positions, and so the
 determinism script's position check, stay the same) fails here.
 """
@@ -18,15 +19,15 @@ CELL = 1e-3
 NEIGHBOURS = np.array([(dx, dy, dz) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)])
 
 
-def glb_corners(model, shift_of):
-    """Unique (x, y, z, u, v) rows of the GLB with node-moved parts at rest and v as Blender stores it."""
+def glb_corners(model, rest_points):
+    """Unique (x, y, z, u, v) rows of the GLB with every part at rest and v as Blender stores it."""
     rows = []
     for name, node in model.parts.items():
-        points, _ = model.corner_data(node)
+        points = rest_points(model, name)
         prim = model.doc["meshes"][model.doc["nodes"][node]["mesh"]]["primitives"][0]
         uv = accessor(model.doc, model.bin, prim["attributes"]["TEXCOORD_0"]).astype(np.float64)
         used = np.unique(accessor(model.doc, model.bin, prim["indices"]).ravel())
-        rows.append(np.c_[points[used] - np.array(shift_of(name)), uv[used, 0], 1.0 - uv[used, 1]])
+        rows.append(np.c_[points[used], uv[used, 0], 1.0 - uv[used, 1]])
     return np.vstack(rows)
 
 
@@ -48,11 +49,19 @@ def unmatched(rows, others):
     return missing
 
 
+def shifted_points(shift_of):
+    return lambda model, name: model.corner_data(model.parts[name])[0] - np.array(shift_of(name))
+
+
 def uv_problems(model, maps, shift_of=lambda name: (0.0, 0.0, 0.0)):
+    return uv_rest_problems(model, maps, shifted_points(shift_of))
+
+
+def uv_rest_problems(model, maps, rest_points):
     path = os.path.join(maps, f"wear{model.wear}_uv.npy")
     if not os.path.exists(path):
         return [f"{path} is missing"]
-    stored, found = np.load(path).astype(np.float64), glb_corners(model, shift_of)
+    stored, found = np.load(path).astype(np.float64), glb_corners(model, rest_points)
     problems = []
     for label, rows, others in (("GLB corner", found, stored), ("stored UV row", stored, found)):
         missing = unmatched(rows, others)

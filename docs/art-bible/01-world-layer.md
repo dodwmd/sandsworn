@@ -225,7 +225,7 @@ Silhouette as named volumes (chapter 20 step 1): `body` (a blunt wedge, the mass
 
 ### 1c.3 Size, budget and palette
 
-- Footprint 1 by 1 tile, art box 1.0 by 1.0, nothing outside it: pedestal about 0.8, foot pile 0.9, cap 0.96 to 1.0 tile wide. Height 1.0 to 1.2 tile, taller than infantry (0.85 to 0.95) and heavy vehicles (0.65 to 0.90) in chapter 00 1.2, and shorter than the emplacement, which chapter 00 1.3 sets at 1.3. Section 4.4 of this chapter lists the emplacement at 0.7, which conflicts with chapter 00 1.3; chapter 00 is the reference. Reads at 58 px/tile and at RTS size. It is the one prop allowed to look like a block (5.6).
+- Footprint 1 by 1 tile, art box 1.0 by 1.0, nothing outside it: pedestal about 0.8, foot pile 0.9, cap 0.96 to 1.0 tile wide. Height 1.0 to 1.2 tile, taller than infantry (0.85 to 0.95) and heavy vehicles (0.65 to 0.90) in chapter 00 1.2, and shorter than the emplacement, which chapter 00 1.3 sets at 1.3. Section 4.4 of this chapter lists the emplacement at 1.3, as chapter 00 1.3, chapter 10 appendix D and chapter 11 appendix D do (it said 0.7 before the emplacement model; owner to confirm). Reads at 58 px/tile and at RTS size. It is the one prop allowed to look like a block (5.6).
 - Size class: `prop 1x1` (chapter 00 1.2, `prop-1x1` in `assets/tools/scene_kit.py`) for the standing states; the destruction GLB exports as `structure-medium` (`env: None`).
 - Export contract: one GLB per state, each checked alone by `export_glb.py`. This table is the only place these numbers live; 1c.4, 1c.5, 1c.6 and 5.6 cite it. One material, 512 px, three maps (chapter 20), no combined budget. Neutral prop: no TEAM mask; vertex colour R 0, G wear. Triangle targets sit under the `prop 1x1` hard max of 1,000.
 
@@ -413,7 +413,7 @@ Every structure footprint has, around its perimeter:
 
 ### 4.4 Silhouette of a proofed structure
 
-A proofed structure has a heavy, low, wide silhouette: base wider than the top, a visible footing course and a flat deck, rather than anything tall and thin. Base to height ratio at least 1:1 for the yard, refinery and factory; 2 by 2 and 1 by 1 footprints taller, up to 1:1.5. Penetrations are grouped on the leeward side (east). Tall exposed items (antennas, stacks) carry guy anchors set into the slab. Heights stay within camera readability: yard 1.4 tiles, refinery 1.2, factory 1.3, power 1.0, barracks 0.9, emplacement 0.7.
+A proofed structure has a heavy, low, wide silhouette: base wider than the top, a visible footing course and a flat deck, rather than anything tall and thin. Base to height ratio at least 1:1 for the yard, refinery and factory; 2 by 2 and 1 by 1 footprints taller, up to 1:1.5. Penetrations are grouped on the leeward side (east). Tall exposed items (antennas, stacks) carry guy anchors set into the slab. Heights stay within camera readability: yard 1.4 tiles, refinery 1.2, factory 1.3, power 1.0, barracks 0.9, emplacement 1.3.
 
 ### 4.5 Ground that is almost safe
 
