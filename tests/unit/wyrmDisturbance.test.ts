@@ -75,6 +75,16 @@ describe("wyrm sand disturbance", () => {
     expect(marked(sim)).toEqual([]);
   });
 
+  it("refreshes a cell to the full lifetime while the wyrm keeps moving inside it", () => {
+    const { sim } = newRig();
+    sim.world.disturbance.note(1, 1);
+    sim.world.disturbance.settle();
+    sim.world.disturbance.settle();
+    sim.world.disturbance.note(2, 2);
+    sim.world.disturbance.settle();
+    expect(sim.world.disturbance.cells[0]).toBe(TICKS);
+  });
+
   it("stamps nothing for a wyrm that stands still", () => {
     const { sim } = newRig();
     spawnWyrm(sim, 0, 0);
@@ -122,89 +132,149 @@ describe("wyrm sand disturbance", () => {
   });
 });
 
-describe("wyrm disturbance per player", () => {
-  function markedFixture(): Sim {
-    const { sim } = newRig();
-    sim.world.disturbance.cells[cellIndex(5, 5)] = 7;
-    return sim;
+interface Detector {
+  readonly kind: "unit" | "structure";
+  readonly x: number;
+  readonly y: number;
+  readonly nudge?: number;
+  readonly owner?: number;
+}
+
+interface Detection {
+  readonly name: string;
+  readonly detectors: readonly Detector[];
+  readonly viewer?: number;
+  readonly remaining?: number;
+  readonly expected: readonly Reported[];
+}
+
+const MARK_TILE = { x: 9, y: 1 };
+const MARK_CELL = { x: 2, y: 0 };
+const marked7 = [{ ...MARK_CELL, remaining: 7 }];
+
+const detections: readonly Detection[] = [
+  { name: "no detector near the mark", detectors: [{ kind: "unit", x: 0, y: 9 }], expected: [] },
+  {
+    name: "a unit exactly at the range of the cell centre",
+    detectors: [{ kind: "unit", x: 10, y: 6 }],
+    expected: marked7,
+  },
+  {
+    name: "a unit a hair beyond the range",
+    detectors: [{ kind: "unit", x: 10, y: 6, nudge: 1 }],
+    expected: [],
+  },
+  {
+    name: "a structure within range",
+    detectors: [{ kind: "structure", x: 10, y: 6 }],
+    expected: marked7,
+  },
+  {
+    name: "a structure a hair beyond the range",
+    detectors: [{ kind: "structure", x: 10, y: 6, nudge: 1 }],
+    expected: [],
+  },
+  {
+    name: "only another player's unit, viewed as player 0",
+    detectors: [{ kind: "unit", x: 10, y: 6, owner: 1 }],
+    expected: [],
+  },
+  {
+    name: "the viewer's own unit when the viewer is player 1",
+    detectors: [{ kind: "unit", x: 10, y: 6, owner: 1 }],
+    viewer: 1,
+    expected: marked7,
+  },
+  {
+    name: "only player 0's unit, viewed as player 1",
+    detectors: [{ kind: "unit", x: 10, y: 6 }],
+    viewer: 1,
+    expected: [],
+  },
+  {
+    name: "a mark with one tick left",
+    detectors: [{ kind: "unit", x: 10, y: 2 }],
+    remaining: 1,
+    expected: [{ ...MARK_CELL, remaining: 1 }],
+  },
+  {
+    name: "a mark at the schema maximum of ticks",
+    detectors: [{ kind: "unit", x: 10, y: 2 }],
+    remaining: 12000,
+    expected: [{ ...MARK_CELL, remaining: 12000 }],
+  },
+];
+
+function detectionSim(detection: Detection): Sim {
+  const { sim } = newRig();
+  const index = cellIndex(MARK_TILE.x, MARK_TILE.y);
+  sim.world.disturbance.cells[index] = detection.remaining ?? 7;
+  for (const detector of detection.detectors) {
+    const id =
+      detector.kind === "unit"
+        ? spawnPrey(sim, detector.x, detector.y)
+        : spawnHut(sim, detector.x, detector.y);
+    sim.world.store.owner[id] = detector.owner ?? 0;
+    sim.world.store.y[id] += detector.nudge ?? 0;
   }
+  return sim;
+}
 
-  it("reports nothing to a player with no unit near the mark", () => {
-    const sim = markedFixture();
-    spawnPrey(sim, 0, 0);
-    expect(reported(sim)).toEqual([]);
+describe("wyrm disturbance per player", () => {
+  it.each(detections)("reports for $name", (detection) => {
+    expect(reported(detectionSim(detection), detection.viewer ?? 0)).toEqual(detection.expected);
   });
 
-  it("reports a mark exactly at the range of its cell centre and not a hair beyond it", () => {
-    const sim = markedFixture();
-    const prey = spawnPrey(sim, 6, 2);
-    expect(reported(sim)).toEqual([{ x: 1, y: 1, remaining: 7 }]);
-    sim.world.store.y[prey] = fromInt(2) - 1;
-    expect(reported(sim)).toEqual([]);
-  });
-
-  it("is detected by a structure within range as well as by a unit", () => {
-    const sim = markedFixture();
-    spawnHut(sim, 6, 2);
-    expect(reported(sim)).toEqual([{ x: 1, y: 1, remaining: 7 }]);
-  });
-
-  it("never reports a mark near only another player's unit", () => {
-    const sim = markedFixture();
-    const prey = spawnPrey(sim, 6, 6);
-    sim.world.store.owner[prey] = 1;
-    expect(reported(sim)).toEqual([]);
-  });
-
-  it("reports the remaining ticks exactly, up to the schema maximum", () => {
-    const sim = markedFixture();
-    spawnPrey(sim, 6, 6);
-    sim.world.disturbance.cells[cellIndex(5, 5)] = 12000;
-    expect(reported(sim)).toEqual([{ x: 1, y: 1, remaining: 12000 }]);
-  });
-
-  it("gives identical snapshots for a wyrm at two tiles of the same coarse cell", () => {
+  it("gives identical snapshots for a wyrm at any tile of the same coarse cell", () => {
     const snapshotFor = (x: number, y: number): Reported[] => {
       const { sim } = newRig();
-      spawnPrey(sim, 6, 6);
+      spawnPrey(sim, 10, 6);
       sim.world.disturbance.note(x, y);
       sim.world.disturbance.settle();
       return reported(sim);
     };
-    const first = snapshotFor(4, 4);
-    expect(first).toHaveLength(1);
-    expect(snapshotFor(7, 7)).toEqual(first);
-    expect(snapshotFor(5, 6)).toEqual(first);
+    const first = snapshotFor(8, 0);
+    expect(first).toEqual([{ ...MARK_CELL, remaining: TICKS }]);
+    for (const [x, y] of [
+      [11, 3],
+      [9, 1],
+      [10, 2],
+    ]) {
+      expect(snapshotFor(x, y)).toEqual(first);
+    }
   });
 
   it("gives identical snapshots whether the wyrm hunted or roamed into the cell", () => {
     const snapshotFor = (hunting: boolean): Reported[] => {
       const { sim, vibration } = newRig();
-      spawnPrey(sim, 2, 6);
-      spawnWyrm(sim, 2, 2);
-      if (hunting) setPeak(vibration, 3, 2, 200);
+      spawnPrey(sim, 2, 9);
+      spawnWyrm(sim, 2, 6);
+      if (hunting) setPeak(vibration, 3, 6, 200);
       sim.step();
       return reported(sim);
     };
     const roamed = snapshotFor(false);
-    expect(roamed.length).toBeGreaterThan(0);
-    expect(roamed.map((cell) => cell.remaining)).toEqual(
-      snapshotFor(true).map((cell) => cell.remaining),
-    );
+    expect(roamed).toEqual([{ x: 0, y: 1, remaining: TICKS }]);
+    expect(snapshotFor(true)).toEqual(roamed);
   });
 
   it("reports a mark whose cell centre is in current fog vision even beyond the range", () => {
     const { sim, add } = wyrmFog();
     installWyrmDisturbance(sim, { ...rules, disturbanceRange: 1000 });
-    add("scout", 0, 12, 10);
-    const seen = cellIndex40(9, 10);
-    sim.world.disturbance.cells[seen] = 3;
+    add("scout", 0, 31, 8);
+    sim.world.disturbance.cells[cellIndex40(29, 5)] = 3;
     sim.world.disturbance.cells[cellIndex40(20, 10)] = 3;
     sim.step();
     const { x, y, remaining } = buildSnapshot(sim, [], 0).message.disturbance;
-    expect(Array.from(x)).toEqual([2]);
-    expect(Array.from(y)).toEqual([2]);
-    expect(Array.from(remaining)).toEqual([2]);
+    expect([Array.from(x), Array.from(y), Array.from(remaining)]).toEqual([[7], [1], [2]]);
+  });
+
+  it("measures range from the on-map part of an edge cell when the map is not a multiple of the cell size", () => {
+    const { sim } = rig();
+    installWyrmDisturbance(sim, { ...rules, disturbanceRange: 1000, disturbanceCellSize: 5 });
+    sim.world.disturbance.cells[2 * 3 + 2] = 4;
+    spawnPrey(sim, 11, 11);
+    expect(reported(sim)).toEqual([{ x: 2, y: 2, remaining: 4 }]);
   });
 });
 

@@ -18,9 +18,16 @@ function detectorsOf(world: World, player: number): Detector[] {
   return found;
 }
 
-function centreOf(cell: MarkedCell, cellSize: number): Detector {
-  const half = Math.floor((cellSize * ONE) / 2);
-  return { x: fromInt(cell.x * cellSize) + half, y: fromInt(cell.y * cellSize) + half };
+function centreAxis(index: number, cellSize: number, mapSize: number): number {
+  const origin = index * cellSize;
+  const extent = Math.min(cellSize, mapSize - origin);
+  return fromInt(origin) + Math.floor((extent * ONE) / 2);
+}
+
+function centreOf(world: World, cell: MarkedCell): Detector {
+  const { cellSize } = world.disturbance.settings;
+  const { width, height } = world.grid;
+  return { x: centreAxis(cell.x, cellSize, width), y: centreAxis(cell.y, cellSize, height) };
 }
 
 function withinRange(centre: Detector, detector: Detector, range: number): boolean {
@@ -35,9 +42,9 @@ export function detectedDisturbance(
   tileVisible?: TileVisible,
 ): MarkedCell[] {
   const detectors = detectorsOf(world, player);
-  const { range, cellSize } = world.disturbance.settings;
+  const { range } = world.disturbance.settings;
   return world.disturbance.marked().filter((cell) => {
-    const centre = centreOf(cell, cellSize);
+    const centre = centreOf(world, cell);
     return (
       tileVisible?.(toInt(centre.x), toInt(centre.y)) === true ||
       detectors.some((detector) => withinRange(centre, detector, range))
