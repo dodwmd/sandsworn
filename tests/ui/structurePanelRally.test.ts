@@ -13,6 +13,7 @@ const producer: StructurePanelView = {
   maxHp: 300,
   units: [],
   queue: [],
+  queueLimit: 5,
   refund: 75,
   canRally: true,
 };
@@ -59,18 +60,30 @@ describe("rally lines", () => {
 });
 
 describe("clear rally button", () => {
-  it("shows only while a rally is set and calls back when clicked", () => {
+  it("calls back when clicked while a rally is set", () => {
     panel.update({ ...producer, rally: { x: 1, y: 2 } });
     expect(clearButton()?.hidden).toBe(false);
+    expect(clearButton()?.disabled).toBe(false);
     expect(clearButton()?.textContent).toBe("Clear rally");
     clearButton()?.click();
     expect(onClearRally).toHaveBeenCalledOnce();
     expect(onSell).not.toHaveBeenCalled();
   });
 
-  it("is hidden with no rally and for structures that train nothing", () => {
+  it("keeps its place disabled once the rally is cleared, so a second click does nothing", () => {
+    panel.update({ ...producer, rally: { x: 1, y: 2 } });
+    const before = clearButton();
+    const siblings = [...(before?.parentElement?.children ?? [])];
     panel.update(producer);
-    expect(clearButton()?.hidden).toBe(true);
+    expect(clearButton()).toBe(before);
+    expect(clearButton()?.hidden).toBe(false);
+    expect(clearButton()?.disabled).toBe(true);
+    expect([...(clearButton()?.parentElement?.children ?? [])]).toEqual(siblings);
+    clearButton()?.click();
+    expect(onClearRally).not.toHaveBeenCalled();
+  });
+
+  it("is hidden for structures that train nothing", () => {
     panel.update({ ...producer, canRally: false, rally: { x: 1, y: 2 } });
     expect(clearButton()?.hidden).toBe(true);
   });
