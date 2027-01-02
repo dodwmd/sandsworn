@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write <id>-anim.json (walk and fire clips) next to the committed infantry GLBs.
 
-nix-shell -p python3Packages.numpy --run "python3 assets/src/meridian/figure_clip_write.py public/models/meridian/units"
+nix-shell -p python3Packages.numpy --run "python3 assets/src/meridian/figure_clip_write.py public/models/meridian/units [model key ...]"
 The layout is what `pnpm exec prettier --check` accepts. The hip bob is derived from the wear 100 leg vertices of the GLB so that the lowest foot touches z 0 in every frame.
 """
 
@@ -39,7 +39,7 @@ def leg_points(path, model):
 
 def main():
     directory = sys.argv[1]
-    for model in data.MODELS.values():
+    for model in (data.model_for(key) for key in sys.argv[2:] or data.MODELS):
         legs = leg_points(os.path.join(directory, model["id"] + ".glb"), model)
         document = clip.clip_document(model, legs)
         path = os.path.join(directory, model["id"] + "-anim.json")
@@ -48,4 +48,5 @@ def main():
         print("WROTE", path)
 
 
-main()
+if __name__ == "__main__":
+    main()
