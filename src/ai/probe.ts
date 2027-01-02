@@ -1,3 +1,4 @@
+import { chebyshev } from "./distance";
 import { countById, takeOne } from "./counts";
 import { isGateOpen } from "./gate";
 import { planUnitQueue } from "./production";
@@ -22,9 +23,7 @@ export interface ProbePlan {
 }
 
 function isNearOwnStructure(snapshot: AiSnapshot, unit: OwnedUnit, radius: number): boolean {
-  return snapshot.structures.some(
-    (s) => Math.max(Math.abs(s.x - unit.x), Math.abs(s.y - unit.y)) <= radius,
-  );
+  return snapshot.structures.some((s) => chebyshev(s, unit) <= radius);
 }
 
 function stalledAtHome(

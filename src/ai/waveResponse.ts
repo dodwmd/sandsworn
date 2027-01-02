@@ -1,3 +1,4 @@
+import { chebyshev } from "./distance";
 import { isLossPastThreshold, survivorsOf } from "./waveMemory";
 import type {
   AiCommand,
@@ -14,9 +15,7 @@ export interface ResponsePlan {
   memory: AiMemory;
 }
 
-function distance(a: Point, b: Point): number {
-  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-}
+const ARRIVED_TILES = 3;
 
 function homePoint(snapshot: AiSnapshot, config: EnemyConfig): Point | undefined {
   const yards = config.structures.filter((s) => s.function === "yard").map((s) => s.id);
@@ -30,51 +29,55 @@ function attackMoveTo(units: readonly OwnedUnit[], at: Point): AiCommand[] {
 
 function nearest(from: Point, points: readonly Point[]): Point | undefined {
   return points.reduce<Point | undefined>(
-    (best, p) => (best === undefined || distance(from, p) < distance(from, best) ? p : best),
+    (best, p) => (best === undefined || chebyshev(from, p) < chebyshev(from, best) ? p : best),
     undefined,
   );
 }
 
-function withWave(memory: AiMemory, wave: WaveMemory, change: Partial<WaveMemory>): AiMemory {
-  return { ...memory, wave: { ...wave, ...change } };
+interface Turn {
+  snapshot: AiSnapshot;
+  config: EnemyConfig;
+  memory: AiMemory;
+  wave: WaveMemory;
 }
 
-function retreatCommands(
-  snapshot: AiSnapshot,
-  config: EnemyConfig,
-  survivors: OwnedUnit[],
-): AiCommand[] {
-  const home = homePoint(snapshot, config);
+function withWave(turn: Turn, change: Partial<WaveMemory>): AiMemory {
+  return { ...turn.memory, wave: { ...turn.wave, ...change } };
+}
+
+function retreatCommands(turn: Turn, survivors: OwnedUnit[]): AiCommand[] {
+  const home = homePoint(turn.snapshot, turn.config);
   return home === undefined ? [] : attackMoveTo(survivors, home);
 }
 
-function patrol(
-  snapshot: AiSnapshot,
-  memory: AiMemory,
-  wave: WaveMemory,
-  idle: OwnedUnit[],
-): ResponsePlan {
-  const { glintSites } = snapshot;
-  if (glintSites.length === 0) return { commands: [], memory };
-  const field = glintSites[wave.patrolStep % glintSites.length];
+function isOwnField({ snapshot, config }: Turn, field: Point): boolean {
+  const radius = config.response?.defenceRadius ?? 0;
+  return snapshot.structures.some((s) => chebyshev(s, field) <= radius);
+}
+
+function patrol(turn: Turn, idle: OwnedUnit[]): ResponsePlan {
+  const fields = turn.snapshot.glintSites.filter((f) => !isOwnField(turn, f));
+  if (fields.length === 0 || idle.length === 0) return { commands: [], memory: turn.memory };
+  const field = fields[turn.wave.patrolStep % fields.length];
   return {
     commands: attackMoveTo(idle, field),
-    memory: withWave(memory, wave, { patrolStep: wave.patrolStep + 1 }),
+    memory: withWave(turn, { patrolStep: turn.wave.patrolStep + 1 }),
   };
 }
 
-function retarget(
-  snapshot: AiSnapshot,
-  memory: AiMemory,
-  wave: WaveMemory,
-  survivors: OwnedUnit[],
-): ResponsePlan {
+function isParked(snapshot: AiSnapshot, unit: OwnedUnit): boolean {
+  return snapshot.visibleEnemyStructures.some((s) => chebyshev(s, unit) <= ARRIVED_TILES);
+}
+
+function retarget(turn: Turn, survivors: OwnedUnit[]): ResponsePlan {
+  const { snapshot, memory } = turn;
   const idle = survivors.filter((u) => u.activity === "idle");
-  const lead = idle.at(0);
+  if (snapshot.visibleEnemyStructures.length === 0) return patrol(turn, idle);
+  const moving = idle.filter((u) => !isParked(snapshot, u));
+  const lead = moving.at(0);
   if (lead === undefined) return { commands: [], memory };
   const structure = nearest(lead, snapshot.visibleEnemyStructures);
-  if (structure === undefined) return patrol(snapshot, memory, wave, idle);
-  return { commands: attackMoveTo(idle, structure), memory };
+  return { commands: structure === undefined ? [] : attackMoveTo(moving, structure), memory };
 }
 
 export function planWaveResponse(
@@ -86,11 +89,15 @@ export function planWaveResponse(
   const wave = memory.wave;
   if (response === undefined || wave === undefined || wave.spent) return { commands: [], memory };
   const survivors = survivorsOf(snapshot, wave);
+  const kept = survivors.map(({ id, defId }) => ({ id, defId }));
+  const turn = {
+    snapshot,
+    config,
+    memory: { ...memory, wave: { ...wave, units: kept } },
+    wave: { ...wave, units: kept },
+  };
   if (isLossPastThreshold(wave, survivors.length, response.retreatLossPercent)) {
-    return {
-      commands: retreatCommands(snapshot, config, survivors),
-      memory: withWave(memory, wave, { spent: true }),
-    };
+    return { commands: retreatCommands(turn, survivors), memory: withWave(turn, { spent: true }) };
   }
-  return retarget(snapshot, memory, wave, survivors);
+  return retarget(turn, survivors);
 }

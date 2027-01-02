@@ -1,5 +1,6 @@
 import { availableSupplies } from "./budget";
 import { isBuildOrderDone } from "./buildOrder";
+import { chebyshev } from "./distance";
 import { isGateOpen } from "./gate";
 import type {
   AiCommand,
@@ -45,35 +46,39 @@ export function planDefence(
 function attackedStructure(snapshot: AiSnapshot, memory: AiMemory): OwnedStructure | undefined {
   const before = memory.structureHealth;
   if (before === undefined) return undefined;
-  return snapshot.structures.find((s) => snapshot.structureHealth[s.id] < (before[s.id] ?? 0));
+  return snapshot.structures.find((s) => {
+    const earlier = before[s.id] as number | undefined;
+    return earlier !== undefined && snapshot.structureHealth[s.id] < earlier;
+  });
 }
+
+const FIGHTER_CLASSES: readonly string[] = ["infantry", "vehicle"];
 
 function isFighter(config: EnemyConfig, unit: OwnedUnit): boolean {
-  return config.units.find((u) => u.id === unit.defId)?.class !== "harvester";
-}
-
-function isWithin(a: Point, b: Point, radius: number): boolean {
-  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= radius;
+  const unitClass = config.units.find((u) => u.id === unit.defId)?.class;
+  return unitClass !== undefined && FIGHTER_CLASSES.includes(unitClass);
 }
 
 function respondingUnits(
   snapshot: AiSnapshot,
   config: EnemyConfig,
-  memory: AiMemory,
+  around: { at: Point; radius: number; waveIds: ReadonlySet<number> },
   busyIds: ReadonlySet<number>,
 ): OwnedUnit[] {
-  const attacked = attackedStructure(snapshot, memory);
-  const radius = config.response?.defenceRadius;
-  if (attacked === undefined || radius === undefined) return [];
-  const waveIds = new Set(memory.wave?.spent === false ? memory.wave.units.map((u) => u.id) : []);
   return snapshot.units.filter(
     (u) =>
       u.activity === "idle" &&
+      !u.firing &&
       isFighter(config, u) &&
       !busyIds.has(u.id) &&
-      !waveIds.has(u.id) &&
-      isWithin(u, attacked, radius),
+      !around.waveIds.has(u.id) &&
+      chebyshev(u, around.at) <= around.radius,
   );
+}
+
+function liveWaveIds(memory: AiMemory): Set<number> {
+  const wave = memory.wave;
+  return new Set(wave === undefined || wave.spent ? [] : wave.units.map((u) => u.id));
 }
 
 export function planDefenceResponse(
@@ -83,10 +88,13 @@ export function planDefenceResponse(
   busyIds: ReadonlySet<number>,
 ): { commands: AiCommand[]; memory: AiMemory } {
   if (config.response === undefined) return { commands: [], memory };
-  const attacked = attackedStructure(snapshot, memory);
-  const units = respondingUnits(snapshot, config, memory, busyIds);
   const next = { ...memory, structureHealth: snapshot.structureHealth };
-  if (attacked === undefined || units.length === 0) return { commands: [], memory: next };
+  const attacked = attackedStructure(snapshot, memory);
+  if (attacked === undefined) return { commands: [], memory: next };
+  const radius = config.response.defenceRadius;
+  const around = { at: attacked, radius, waveIds: liveWaveIds(memory) };
+  const units = respondingUnits(snapshot, config, around, busyIds);
+  if (units.length === 0) return { commands: [], memory: next };
   const unitIds = units.map((u) => u.id);
   return {
     commands: [{ type: "attackMove", unitIds, x: attacked.x, y: attacked.y }],

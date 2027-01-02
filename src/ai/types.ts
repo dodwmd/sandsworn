@@ -23,6 +23,8 @@ export interface OwnedUnit extends Point {
   id: number;
   defId: string;
   activity: UnitActivity;
+  /** True while the unit's weapon is cooling down from a shot, so it is already in a fight. */
+  firing: boolean;
 }
 
 interface VisibleEnemyStructure extends Point {

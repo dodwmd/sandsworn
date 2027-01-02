@@ -34,7 +34,15 @@ function unitsOf({ world, defs }: AiView, player: number): OwnedUnit[] {
     const def = defs.unitAt(store.def[id]);
     const own = store.kind[id] === EntityKind.unit && store.owner[id] === player;
     if (!own || !def || store.carriedBy[id] !== NOT_CARRIED) return [];
-    return [{ id, defId: def.id, ...tileOf(world, id), activity: activityOf(world, id) }];
+    return [
+      {
+        id,
+        defId: def.id,
+        ...tileOf(world, id),
+        activity: activityOf(world, id),
+        firing: store.cooldown[id] > 0,
+      },
+    ];
   });
 }
 
