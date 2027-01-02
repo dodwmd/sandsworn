@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import { mountAlertBanner } from "../../src/ui/alertBanner";
 import { mountObjectiveLine } from "../../src/ui/objectiveLine";
