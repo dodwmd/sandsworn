@@ -4,6 +4,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -14,14 +15,17 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSandbox, writeExecutable } from "./support/scriptSandbox";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../scripts");
-const LONG_CALLER_TMPDIR = join("/tmp", "caller-tmpdir-".padEnd(60, "x"));
-mkdirSync(LONG_CALLER_TMPDIR, { recursive: true });
+const MAX_TMPDIR = 51;
+const callerTmpRoot = mkdtempSync(join("/tmp", "smoke-caller-"));
+const LONG_CALLER_TMPDIR = join(callerTmpRoot, "x".repeat(60));
+const SHORT_TMPDIR = join(callerTmpRoot, "t");
+mkdirSync(LONG_CALLER_TMPDIR);
+mkdirSync(SHORT_TMPDIR);
 vi.stubEnv("TMPDIR", LONG_CALLER_TMPDIR);
 const sandbox = createSandbox("dist-");
 const { dir } = sandbox;
 const repo = join(dir, "repo");
 const log = join(dir, "log");
-const MAX_TMPDIR = 51;
 
 const copyScript = (name: string): void => {
   copyFileSync(join(SCRIPTS, name), join(repo, "scripts", name));
@@ -44,7 +48,7 @@ interface Outcome {
 const run = (script: string, env: Record<string, string> = {}): Outcome => {
   const result = spawnSync(join(repo, "scripts", script), [], {
     cwd: repo,
-    env: sandbox.env({ TMPDIR: "/tmp", ...env }),
+    env: sandbox.env({ TMPDIR: SHORT_TMPDIR, ...env }),
     encoding: "utf8",
   });
   return { status: result.status, stdout: result.stdout.trim(), stderr: result.stderr };
@@ -79,8 +83,15 @@ beforeEach(() => {
 
 afterAll(() => {
   vi.unstubAllEnvs();
-  rmSync(LONG_CALLER_TMPDIR, { recursive: true, force: true });
   sandbox.dispose();
+  rmSync(callerTmpRoot, { recursive: true, force: true });
+});
+
+describe("hostile caller", () => {
+  it("runs under a caller TMPDIR longer than smoke.sh accepts", () => {
+    expect(LONG_CALLER_TMPDIR.length).toBeGreaterThan(MAX_TMPDIR);
+    expect(dir.startsWith(LONG_CALLER_TMPDIR)).toBe(true);
+  });
 });
 
 describe("bundle and build", () => {
