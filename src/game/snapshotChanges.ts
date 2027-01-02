@@ -1,5 +1,5 @@
 import { EntityKind } from "../sim/defs";
-import type { UnitChanges } from "../ui/unitChanges";
+import type { UnitChanges } from "../ui/unitChangeSet";
 import { ownerFromWire, type SnapshotMessage } from "./protocol";
 
 const DEATH_EVENTS: readonly string[] = [

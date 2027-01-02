@@ -45,7 +45,7 @@ import type { DefLookup } from "../sim/defs";
 import type { GameCommand, SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
 import type { SnapshotSource } from "./snapshotFeed";
-import { unitChangesOf } from "./unitChanges";
+import { unitChangesOf } from "./snapshotChanges";
 import type { UnitDefLookup } from "./unitDefLookup";
 
 const HALF_CELL = 0.5;

@@ -3,7 +3,7 @@ import { HIDDEN } from "../shared/fogState";
 import { EntityKind } from "./defs";
 import { placementFor, productionOf } from "./enemyAiProduction";
 import type { AiView } from "./enemyAiView";
-import { tileOf } from "./entityTile";
+import { tileOf } from "./entities";
 import { HarvestState } from "./harvestState";
 import { NOT_CARRIED } from "./liftCargo";
 import { Order } from "./orderState";

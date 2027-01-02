@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { SelectionStore } from "../../src/ui/selectionStore";
-import type { UnitChanges } from "../../src/ui/unitChanges";
+import type { UnitChanges } from "../../src/ui/unitChangeSet";
 
 const changes = (part: Partial<UnitChanges>): UnitChanges => ({
   present: [],

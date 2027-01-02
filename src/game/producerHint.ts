@@ -1,5 +1,5 @@
 import type { DefLookup } from "../sim/defs";
-import { trainsUnits } from "../sim/trainsUnits";
+import { trainsUnits } from "../sim/defs";
 import { ownerFromWire, type SnapshotMessage } from "./protocol";
 
 export interface ProducerHint {

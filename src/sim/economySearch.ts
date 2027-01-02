@@ -1,5 +1,5 @@
 import { refinerySpecAt, type EconomyTables, type RefinerySpec } from "./economyTables";
-import { tileOf } from "./entityTile";
+import { tileOf } from "./entities";
 import type { Point } from "./pathfinding";
 import type { World } from "./world";
 

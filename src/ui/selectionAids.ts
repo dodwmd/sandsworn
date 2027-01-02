@@ -3,7 +3,7 @@ import { createControlGroups } from "./controlGroups";
 import type { Dispose } from "./dom";
 import { bindGroupKeys } from "./groupKeys";
 import { bindHotkeys } from "./hotkeys";
-import type { UnitChanges } from "./unitChanges";
+import type { UnitChanges } from "./unitChangeSet";
 
 export interface SelectionAids {
   sameType(id: number): readonly number[];

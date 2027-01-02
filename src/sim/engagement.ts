@@ -1,5 +1,5 @@
 import { EntityKind } from "./defs";
-import { tileOf } from "./entityTile";
+import { tileOf } from "./entities";
 import type { World } from "./world";
 
 function isInsideHomeOf(world: World, seat: number, entity: number): boolean {

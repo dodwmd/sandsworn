@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
-import { createRefineryLookup } from "../../src/game/refineryLookup";
+import { createRefineryLookup } from "../../src/game/structureLookup";
 import { defIndexOf } from "./support/defIndex";
 
 const data = loadGameData(rawGameContent);

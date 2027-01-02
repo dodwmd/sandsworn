@@ -1,7 +1,7 @@
 import { HarvestState } from "./harvestState";
 import { footprintAt, type Footprint } from "./footprints";
 import type { Point } from "./pathfinding";
-import { tileOf } from "./entityTile";
+import { tileOf } from "./entities";
 import { REACH, squaredDistance } from "./economySearch";
 import { harvesterSpecAt, type EconomyTables } from "./economyTables";
 import { GIVE_UP, WAIT, type Choice } from "./harvestChoice";

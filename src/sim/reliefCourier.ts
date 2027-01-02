@@ -7,7 +7,7 @@ import {
   passengerOf,
 } from "./courierDuty";
 import { EntityKind, type UnitEntry } from "./defs";
-import { tileOf } from "./entityTile";
+import { tileOf } from "./entities";
 import { fromInt } from "./fixed";
 import { cargoOf } from "./liftCargo";
 import { Order } from "./orderState";

@@ -2,8 +2,7 @@ import { createBattleState, noteStructureOwner, type BattleState } from "./battl
 import type { RejectReason } from "./commands";
 import { EntityKind } from "./defs";
 import { Disturbance } from "./disturbance";
-import { EntityStore } from "./entities";
-import { tileOf } from "./entityTile";
+import { EntityStore, tileOf } from "./entities";
 import { OrderQueues } from "./orderQueue";
 import { PathStore } from "./pathStore";
 import { createProductionState, type ProductionState } from "./production-state";

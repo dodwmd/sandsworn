@@ -4,7 +4,7 @@ import { NEAREST_FREE_RADIUS } from "./goals";
 import { claimNearestFree } from "./nearestFree";
 import { issueMove } from "./orders";
 import type { ProductionContext } from "./production-context";
-import { trainsUnits } from "./trainsUnits";
+import { trainsUnits } from "./defs";
 import type { Cell } from "./production-state";
 import { isCurrentProducer } from "./production-sweep";
 import type { World } from "./world";
