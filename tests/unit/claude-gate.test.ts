@@ -26,12 +26,12 @@ describe(".claude under the quality gate", () => {
     const config = (await eslint.calculateConfigForFile(resolve(ROOT, "src/sim/fixed.ts"))) as {
       rules: Record<string, unknown[]>;
     };
-    expect(config.rules[RETURN_TYPE_RULE]?.[0]).toBe(2);
+    expect(config.rules[RETURN_TYPE_RULE][0]).toBe(2);
   });
 
   it("does not switch the return type rule off for any file set", () => {
     const text = readFileSync(resolve(ROOT, "eslint.config.js"), "utf8");
-    expect(text.match(new RegExp(`${RETURN_TYPE_RULE}.*off`, "g"))).toBeNull();
+    expect(new RegExp(`${RETURN_TYPE_RULE}.*off`).exec(text)).toBeNull();
   });
 
   it("leaves only agent worktrees out of Prettier", () => {
@@ -42,27 +42,27 @@ describe(".claude under the quality gate", () => {
 
   it("type-checks the hook scripts", () => {
     const tsconfig = readJson("tsconfig.json");
-    const options = tsconfig["compilerOptions"] as Record<string, unknown>;
-    expect(options["allowJs"]).toBe(true);
-    expect(options["checkJs"]).toBe(true);
-    expect(tsconfig["include"]).toContain(".claude/hooks");
+    const options = tsconfig.compilerOptions as Record<string, unknown>;
+    expect(options.allowJs).toBe(true);
+    expect(options.checkJs).toBe(true);
+    expect(tsconfig.include).toContain(".claude/hooks");
   });
 
   it("dead-code-checks only the two hook entry points", () => {
     const knip = readJson("knip.json");
-    expect(knip["entry"]).toEqual(
+    expect(knip.entry).toEqual(
       expect.arrayContaining([".claude/hooks/guard-edits.mjs", ".claude/hooks/format-edited.mjs"]),
     );
-    expect(knip["entry"]).not.toContain(".claude/hooks/*.mjs");
-    expect(knip["project"]).toContain(".claude/hooks/*.mjs");
+    expect(knip.entry).not.toContain(".claude/hooks/*.mjs");
+    expect(knip.project).toContain(".claude/hooks/*.mjs");
   });
 
   it("scans the hook scripts for duplication", () => {
-    expect(readJson(".jscpd.json")["path"]).toEqual(["src", ".claude/hooks"]);
+    expect(readJson(".jscpd.json").path).toEqual(["src", ".claude/hooks"]);
   });
 
   it.each(["lint", "lint:fix"])("fails the %s script on a warning", (name) => {
-    const scripts = readJson("package.json")["scripts"] as Record<string, string>;
+    const scripts = readJson("package.json").scripts as Record<string, string>;
     expect(scripts[name]).toContain("--max-warnings 0");
   });
 });
