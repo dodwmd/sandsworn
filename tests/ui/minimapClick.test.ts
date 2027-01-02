@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bindMinimapClick } from "../../src/ui/minimapClick";
 import { mouse, sizedElement } from "./support/pointerFixture";

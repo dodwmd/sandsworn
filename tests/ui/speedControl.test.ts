@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAST_SPEED_KEY, NORMAL_SPEED_KEY, PAUSE_KEY } from "../../src/ui/bindings";
 import { CONTROL_GUIDE, keyLabel } from "../../src/ui/controlGuide";
