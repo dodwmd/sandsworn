@@ -1,4 +1,4 @@
-import { fromInt } from "./fixed";
+import { ONE, fromInt, toInt } from "./fixed";
 import type { MarkedCell } from "./disturbance";
 import type { World } from "./world";
 
@@ -18,9 +18,14 @@ function detectorsOf(world: World, player: number): Detector[] {
   return found;
 }
 
-function withinRange(cell: MarkedCell, detector: Detector, range: number): boolean {
-  const dx = fromInt(cell.x) - detector.x;
-  const dy = fromInt(cell.y) - detector.y;
+function centreOf(cell: MarkedCell, cellSize: number): Detector {
+  const half = Math.floor((cellSize * ONE) / 2);
+  return { x: fromInt(cell.x * cellSize) + half, y: fromInt(cell.y * cellSize) + half };
+}
+
+function withinRange(centre: Detector, detector: Detector, range: number): boolean {
+  const dx = centre.x - detector.x;
+  const dy = centre.y - detector.y;
   return dx * dx + dy * dy <= range * range;
 }
 
@@ -30,12 +35,12 @@ export function detectedDisturbance(
   tileVisible?: TileVisible,
 ): MarkedCell[] {
   const detectors = detectorsOf(world, player);
-  const { range } = world.disturbance.settings;
-  return world.disturbance
-    .marked()
-    .filter(
-      (cell) =>
-        tileVisible?.(cell.x, cell.y) === true ||
-        detectors.some((detector) => withinRange(cell, detector, range)),
+  const { range, cellSize } = world.disturbance.settings;
+  return world.disturbance.marked().filter((cell) => {
+    const centre = centreOf(cell, cellSize);
+    return (
+      tileVisible?.(toInt(centre.x), toInt(centre.y)) === true ||
+      detectors.some((detector) => withinRange(centre, detector, range))
     );
+  });
 }

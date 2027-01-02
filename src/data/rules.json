@@ -3,6 +3,7 @@
   "queueLimit": 5,
   "moveVibration": 4,
   "disturbanceTicks": 400,
+  "disturbanceCellSize": 4,
   "disturbanceRange": 16000,
   "slabCost": 20,
   "sellRefundPercent": 50,
