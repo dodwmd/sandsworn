@@ -26,6 +26,7 @@ const RING_40 = 5;
 const RING_48 = 6;
 const ENEMY = 1;
 const GAP = 2;
+const RIVAL_AT: Tile = [9, 21];
 
 function point([x, y]: Tile): Point {
   return { x, y };
@@ -41,8 +42,11 @@ function ringAround([cx, cy]: Tile, radius: number): Tile[] {
   return tiles;
 }
 
-function choose(sim: Sim, harvester: number): Choice {
-  const view = new ReachView(sim.world, { footprints: FOOTPRINTS, isFlier: NO_FLIERS });
+function viewOf(sim: Sim): ReachView {
+  return new ReachView(sim.world, { footprints: FOOTPRINTS, isFlier: NO_FLIERS });
+}
+
+function choose(sim: Sim, harvester: number, view = viewOf(sim)): Choice {
   return glintChoice({ world: sim.world, view }, harvester, point(HARVESTER_AT), []);
 }
 
@@ -53,16 +57,20 @@ function scene(): { sim: Sim; harvester: number } {
   return { sim, harvester: spawnAt(sim, HARVESTER_DEF, 0, HARVESTER_AT) };
 }
 
-function idleRing(sim: Sim, radius: number, owner = 0): Tile[] {
+function ringOf(sim: Sim, radius: number, spawn: (tile: Tile) => void): Tile[] {
   const tiles = ringAround(NEAR, radius);
-  for (const tile of tiles) spawnAt(sim, TANK_DEF, owner, tile);
+  tiles.forEach(spawn);
   return tiles;
 }
 
-function ringWithOddOneOut(sim: Sim, spawnOdd: (tile: Tile) => void): void {
-  const [odd, ...rest] = ringAround(NEAR, RING_40);
-  for (const tile of rest) spawnAt(sim, TANK_DEF, 0, tile);
-  spawnOdd(odd);
+function idleRing(sim: Sim, radius: number): Tile[] {
+  return ringOf(sim, radius, (tile) => spawnAt(sim, TANK_DEF, 0, tile));
+}
+
+function workingHarvester(sim: Sim, state: number): (tile: Tile) => void {
+  return (tile) => {
+    sim.world.store.state[spawnAt(sim, HARVESTER_DEF, 0, tile)] = state;
+  };
 }
 
 const NEAR_FIELD: Choice = { kind: "go", target: point(NEAR) };
@@ -85,39 +93,48 @@ describe("a glint field ringed by units", () => {
     expect(choose(sim, harvester)).toEqual(NEAR_FIELD);
   });
 
-  it("is passed over when a mining harvester is in the ring", () => {
+  it("is passed over when the ring is mining harvesters", () => {
     const { sim, harvester } = scene();
-    ringWithOddOneOut(sim, (tile) => {
-      const working = spawnAt(sim, HARVESTER_DEF, 0, tile);
-      sim.world.store.state[working] = HarvestState.Mining;
-    });
+    ringOf(sim, RING_40, workingHarvester(sim, HarvestState.Mining));
     expect(choose(sim, harvester)).toEqual(FAR_FIELD);
   });
 
-  it("is passed over when a waiting harvester is in the ring", () => {
+  it("is passed over when the ring is waiting harvesters", () => {
     const { sim, harvester } = scene();
-    ringWithOddOneOut(sim, (tile) => {
-      const waiting = spawnAt(sim, HARVESTER_DEF, 0, tile);
-      sim.world.store.state[waiting] = HarvestState.Waiting;
-    });
+    ringOf(sim, RING_40, workingHarvester(sim, HarvestState.Waiting));
     expect(choose(sim, harvester)).toEqual(FAR_FIELD);
   });
 
-  it("is passed over when a structure is in the ring", () => {
+  it("is passed over when the ring is structures", () => {
     const { sim, harvester } = scene();
-    ringWithOddOneOut(sim, (tile) => spawnAt(sim, TURRET_DEF, 0, tile));
+    ringOf(sim, RING_40, (tile) => spawnAt(sim, TURRET_DEF, 0, tile));
     expect(choose(sim, harvester)).toEqual(FAR_FIELD);
   });
 
-  it("is passed over when one enemy unit is in the ring", () => {
+  it("is passed over when the ring is enemy units", () => {
     const { sim, harvester } = scene();
-    ringWithOddOneOut(sim, (tile) => spawnAt(sim, TANK_DEF, ENEMY, tile));
+    ringOf(sim, RING_40, (tile) => spawnAt(sim, TANK_DEF, ENEMY, tile));
     expect(choose(sim, harvester)).toEqual(FAR_FIELD);
   });
 
-  it("is passed over when the whole ring is enemy units", () => {
+  it.each([
+    ["a mining harvester", (sim: Sim) => workingHarvester(sim, HarvestState.Mining)],
+    ["a structure", (sim: Sim) => (tile: Tile) => spawnAt(sim, TURRET_DEF, 0, tile)],
+    ["an enemy unit", (sim: Sim) => (tile: Tile) => spawnAt(sim, TANK_DEF, ENEMY, tile)],
+  ])("is passed over when an inner ring of %s sits inside idle friendly units", (_name, make) => {
     const { sim, harvester } = scene();
-    idleRing(sim, RING_40, ENEMY);
+    idleRing(sim, RING_40);
+    ringOf(sim, 1, make(sim));
     expect(choose(sim, harvester)).toEqual(FAR_FIELD);
+  });
+
+  it("is judged per seat when one view answers two seats", () => {
+    const { sim, harvester } = scene();
+    const rival = spawnAt(sim, HARVESTER_DEF, ENEMY, RIVAL_AT);
+    idleRing(sim, RING_40);
+    const view = viewOf(sim);
+    expect(choose(sim, harvester, view)).toEqual(NEAR_FIELD);
+    expect(choose(sim, rival, view)).toEqual(FAR_FIELD);
+    expect(choose(sim, harvester, view)).toEqual(NEAR_FIELD);
   });
 });

@@ -19,6 +19,7 @@ import {
 
 type Tile = readonly [number, number];
 
+const ENEMY = 1;
 const DEFS = createDefLookup(TABLES);
 const FOOTPRINTS = footprintTable(TABLES, DEFS);
 
@@ -52,10 +53,10 @@ function ringOf(refinery: Tile): Tile[] {
   return tiles;
 }
 
-function pocketAround(sim: Sim, [cx, cy]: Tile, def: number): void {
+function pocketAround(sim: Sim, [cx, cy]: Tile, def: number, owner = 0): void {
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
-      if (dx !== 0 || dy !== 0) spawnAt(sim, def, 0, [cx + dx, cy + dy]);
+      if (dx !== 0 || dy !== 0) spawnAt(sim, def, owner, [cx + dx, cy + dy]);
     }
   }
 }
@@ -206,11 +207,11 @@ describe("glintChoice", () => {
     });
   });
 
-  it("skips a field closed in by parked units and takes a reachable one", () => {
+  it("skips a field closed in by parked enemy units and takes a reachable one", () => {
     const sim = makeEconomySim({ movement: false });
     sim.world.grid.setGlint(8, 8, 10);
     sim.world.grid.setGlint(20, 20, 10);
-    pocketAround(sim, [8, 8], TANK_DEF);
+    pocketAround(sim, [8, 8], TANK_DEF, ENEMY);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
     expect(glint(sim, harvester, [2, 2])).toEqual({ kind: "go", target: { x: 20, y: 20 } });
   });
@@ -224,10 +225,10 @@ describe("glintChoice", () => {
     expect(glint(sim, harvester, [2, 2])).toEqual({ kind: "go", target: { x: 20, y: 20 } });
   });
 
-  it("waits when the only fields are closed in by parked units", () => {
+  it("waits when the only fields are closed in by parked enemy units", () => {
     const sim = makeEconomySim({ movement: false });
     sim.world.grid.setGlint(8, 8, 10);
-    pocketAround(sim, [8, 8], TANK_DEF);
+    pocketAround(sim, [8, 8], TANK_DEF, ENEMY);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 2]);
     expect(glint(sim, harvester, [2, 2])).toEqual({ kind: "wait" });
   });

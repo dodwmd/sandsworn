@@ -89,7 +89,7 @@ export function glintChoice(
 ): Choice {
   const { grid } = context.world;
   const glints = glintsOf(context.world);
-  const now = context.view.reacher(harvester, "now");
+  const now = context.view.reacher(harvester, "movable");
   const open = glints.filter(
     ({ cell, approaches }) => !failed.includes(grid.idx(cell.x, cell.y)) && now(approaches),
   );
