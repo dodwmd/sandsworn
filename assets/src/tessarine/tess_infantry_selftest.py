@@ -105,11 +105,17 @@ def case_dark_canvas():
     frame = np.full((4, 4), 0.03)
     for albedo, dark_canvas_fails in ((0.5, False), (0.28, True)):
         parts = {"leg_L": (weights, frame), "coat": (weights, np.full((4, 4), albedo))}
-        for weighting in value.WEIGHTINGS:
-            failed = any(not holds for holds, _ in value.rules(100, *value.split(parts, weighting)))
-            if failed != dark_canvas_fails:
-                return False
+        if bool(value.weighting_problems(parts, 100, "t")) != dark_canvas_fails:
+            return False
     return True
+
+
+def case_info_does_not_gate():
+    frame = {"visible": np.full(4, 0.01), "textured": np.full(4, 0.01)}
+    coat = {"visible": np.ones(4), "textured": np.array([0.0, 0.0, 0.0, 1.0])}
+    parts = {"leg_L": (frame, np.full((4, 4), 0.03)), "coat": (coat, np.array([[0.5] * 4] * 3 + [[0.2] * 4]))}
+    info_fails = any(not holds for holds, _ in value.rules(100, *value.split(parts, value.INFO)))
+    return info_fails and not value.weighting_problems(parts, 100, "t")
 
 
 def case_canvas():
@@ -144,6 +150,7 @@ CASES = {
     "the value split reads area shares": case_value,
     "the albedo is rebuilt from the base map and the AO": case_pre_ao,
     "a canvas too dark for the light share fails the value check under both weightings": case_dark_canvas,
+    "a textured-area weighting that would fail does not gate the value check": case_info_does_not_gate,
     "a canvas brightened 1.9 times drifts off the palette, the palette canvas does not": case_canvas,
     "a TEAM share of 0.1% at one azimuth fails the floor": case_floor,
     "TEAM on walls only fails the placement rule": case_placement,

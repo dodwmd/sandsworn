@@ -404,10 +404,19 @@ def fire_problems(directory, document, model, label):
     return problems
 
 
+def requested_keys(directory):
+    """The keys on the command line, else every Meridian model; a folder without the Meridian GLBs needs keys."""
+    if sys.argv[2:]:
+        return sys.argv[2:]
+    if not all(os.path.exists(os.path.join(directory, model["id"] + ".glb")) for model in data.MODELS.values()):
+        sys.exit(f"USAGE: figure_check.py {directory} <model key ...>  (no Meridian models in that folder; use a key such as tessarine/infantry)")
+    return list(data.MODELS)
+
+
 def main():
     directory = sys.argv[1]
     problems = []
-    for model in (data.model_for(key) for key in sys.argv[2:] or data.MODELS):
+    for model in (data.model_for(key) for key in requested_keys(directory)):
         problems += damage_problems(model) + state_problems(directory, model) + clip_problems(directory, model)
     for line in problems:
         print("FAIL", line)

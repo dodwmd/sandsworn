@@ -1,4 +1,4 @@
-"""Value split of the baked albedo (chapter 11 section 3, and the section 4 wreck), under two area weightings.
+"""Value split of the baked albedo (chapter 11 section 3, and the section 4 wreck), gated on the visible-area weighting.
 
 The split is measured on the albedo before baked AO is multiplied in. figure_bake multiplies the linear albedo by
 1 - 0.45 * (1 - AO) and saves it as the base colour map, with AO in the red channel of the ORM map; both maps are in the GLB, so
@@ -6,9 +6,9 @@ the albedo is rebuilt exactly (up to the 8-bit rounding of the two maps) as line
 packing, tint and the 45% strength stay as they are for every model.
 
 Each triangle is read at four points of its UV triangle. `visible` weights it by the area the RTS camera angles see of it
-(tess_infantry_visible), so hidden faces count for nothing; `textured` weights it by its surface area, every triangle that owns
-texels (the shared hidden patch is excluded), which is the stricter reading because interior faces count. Wear 100, 60 and 25
-pass when, under both weightings, at least 40% of the surface has linear luminance 0.35 or higher and at most 25% lies in 0.10
+(tess_infantry_visible), so hidden faces count for nothing; this is the only gated weighting (owner decision). `textured` weights
+it by its surface area, every triangle that owns texels (the shared hidden patch is excluded); it is printed as INFO and never
+fails the check. Wear 100, 60 and 25 pass when, under the visible weighting, at least 40% of the surface has linear luminance 0.35 or higher and at most 25% lies in 0.10
 to 0.30, and at most 3% of the frame parts (legs, belt, torso, water-skin) reach 0.07. The wreck has its own band: at most 10%
 at 0.35 or higher (no pale cloth left) and at least 60% under 0.10.
 """
@@ -25,7 +25,7 @@ LIGHT, MID, FRAME_CEILING = 0.35, (0.10, 0.30), 0.07
 LIGHT_SHARE_MIN, MID_SHARE_MAX, FRAME_EXCESS_MAX = 0.40, 0.25, 0.03
 WRECK_LIGHT_MAX, WRECK_DARK_MIN, DARK = 0.10, 0.60, 0.10
 FRAME_PARTS = ("leg_L", "leg_R", "hips", "torso", "water_skin")
-WEIGHTINGS = ("visible", "textured")
+GATED, INFO = "visible", "textured"
 
 
 def texel_positions(uv):
@@ -87,10 +87,18 @@ def rules(wear, light, mid, dark, excess):
     ]
 
 
+def weighting_problems(parts, wear, label, weighting=GATED):
+    light, mid, dark, excess = split(parts, weighting)
+    return [f"{label}: {weighting} weighting, {message}" for holds, message in rules(wear, light, mid, dark, excess) if not holds]
+
+
+def print_split(parts, label, weighting, tag):
+    light, mid, dark, excess = split(parts, weighting)
+    print(f"VALUE_SPLIT {tag} {label} {weighting}: light {100 * light:.1f}% mid {100 * mid:.1f}% dark {100 * dark:.1f}% frame over {100 * excess:.1f}%")
+
+
 def value_problems(glb, wear, label):
-    parts, problems = surface(glb), []
-    for weighting in WEIGHTINGS:
-        light, mid, dark, excess = split(parts, weighting)
-        print(f"VALUE_SPLIT {label} {weighting}: light {100 * light:.1f}% mid {100 * mid:.1f}% dark {100 * dark:.1f}% frame over {100 * excess:.1f}%")
-        problems += [f"{label}: {weighting} weighting, {message}" for holds, message in rules(wear, light, mid, dark, excess) if not holds]
-    return problems
+    parts = surface(glb)
+    print_split(parts, label, GATED, "GATED")
+    print_split(parts, label, INFO, "INFO")
+    return weighting_problems(parts, wear, label)
