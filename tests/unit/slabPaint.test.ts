@@ -22,6 +22,49 @@ const snapshotAt = (
   hud: { ...EMPTY_HUD, supplies, committed },
 });
 
+const EXPLORED = 1;
+const HIDDEN = 0;
+const SEEN = 2;
+const ONE = { w: 1, h: 1 };
+
+function withSight(
+  tick: number,
+  dark: Readonly<Record<number, number>>,
+): ReturnType<typeof snapshotAt> {
+  const vis = new Uint8Array(SIZE * SIZE).fill(SEEN);
+  for (const [index, state] of Object.entries(dark)) vis[Number(index)] = state;
+  return { ...snapshotAt(tick, 1000), vis };
+}
+
+describe("slab paint sight", () => {
+  it.each([
+    ["explored but dark", EXPLORED],
+    ["never seen", HIDDEN],
+  ])("refuses a tile that is %s, as the handler does", (_name, state) => {
+    const area = createSlabPaint(level(), COST).areaFor(withSight(1, { 1: state }));
+    expect(area.judge(1, 0, ONE)).toEqual({ bad: [1], reason: "notSeen" });
+    expect(area.judge(0, 1, ONE).reason).toBeUndefined();
+  });
+
+  it("does not count slab on a dark tile as something to touch", () => {
+    const area = createSlabPaint(level(), COST).areaFor(withSight(1, { 0: EXPLORED }));
+    expect(area.judge(1, 0, ONE).reason).toBe("notAdjacent");
+  });
+
+  it("does not let a stroke reach past a dark tile it could not lay", () => {
+    const paint = createSlabPaint(level(), COST);
+    paint.lay(1, 0, 1);
+    const area = paint.areaFor(withSight(1, { 2: EXPLORED }));
+    expect(area.judge(2, 0, ONE).reason).toBe("notSeen");
+    expect(area.judge(3, 0, ONE).reason).toBe("notAdjacent");
+  });
+
+  it("judges every tile by the grid alone when the snapshot has no fog", () => {
+    const area = createSlabPaint(level(), COST).areaFor(snapshotAt(1, 100));
+    expect(area.judge(1, 0, ONE).reason).toBeUndefined();
+  });
+});
+
 describe("slab paint", () => {
   it("treats a tile laid this stroke as concrete for the next one", () => {
     const paint = createSlabPaint(level(), COST);

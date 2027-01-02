@@ -11,6 +11,7 @@ export type RejectReason =
   | "notRock"
   | "alreadySlab"
   | "notAdjacent"
+  | "notSeen"
   | "unknownCommand"
   | "malformedCommand"
   | "unknownDefinition"

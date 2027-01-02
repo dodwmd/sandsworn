@@ -33,7 +33,14 @@ function brainFor(data: GameData, level: LevelDef, seat: Player): Brain {
   return { player: seat.id, config, candidates, memory: EMPTY_AI_MEMORY };
 }
 
-export function installEnemyAi(sim: Sim, defs: DefLookup, data: GameData, level: LevelDef): void {
+export interface EnemyAiSetup {
+  readonly defs: DefLookup;
+  readonly data: GameData;
+  readonly level: LevelDef;
+  readonly slabCost: number;
+}
+
+export function installEnemyAi(sim: Sim, { defs, data, level, slabCost }: EnemyAiSetup): void {
   const brains = sim.world.players.filter((seat) => seat.isAI).map((s) => brainFor(data, level, s));
   if (brains.length === 0) return;
   const glintFields = level.glintFields.map(({ x, y }) => ({ x, y }));
@@ -41,7 +48,14 @@ export function installEnemyAi(sim: Sim, defs: DefLookup, data: GameData, level:
     if (world.battle.outcome !== Outcome.Running) return;
     if (world.tick % AI_THINK_INTERVAL_TICKS !== 0) return;
     for (const brain of brains) {
-      think(sim, brain, { world, defs, fog: sim.fog, glintFields, candidates: brain.candidates });
+      think(sim, brain, {
+        world,
+        defs,
+        fog: sim.fog,
+        glintFields,
+        candidates: brain.candidates,
+        slabCost,
+      });
     }
   });
 }

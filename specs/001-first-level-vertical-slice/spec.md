@@ -193,7 +193,7 @@ Unexplored areas are hidden, and explored areas outside unit vision are dimmed (
 - **FR-002**: The game MUST offer exactly two playable houses with different structures, units, and play styles, and MUST allow more to be added through data alone.
 - **FR-003**: The battle MUST start with the player owning a construction yard on rock, with starting supplies.
 - **FR-004**: The player MUST be able to construct structures, including at least: power, refinery, barracks, vehicle factory, and a defensive turret, plus a house-specific structure per house.
-- **FR-005**: Structures and turrets MUST be placeable only where the entire footprint is on concrete slabs, and slabs MUST be placeable only on rock.
+- **FR-005**: Structures and turrets MUST be placeable only where the entire footprint is on concrete slabs, and slabs MUST be placeable only on rock (and, pending an owner decision, only on a tile the player can currently see, #588).
 - **FR-006**: The game MUST show valid and invalid placement while the player positions a structure or slab.
 - **FR-007**: Harvesters MUST mine glint on sand, carry it to a refinery, and unload it, converting it to supplies.
 - **FR-008**: Glint fields MUST deplete as they are mined.
