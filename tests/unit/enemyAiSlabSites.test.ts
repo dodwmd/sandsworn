@@ -25,6 +25,12 @@ function yardOnly(): World {
   return world;
 }
 
+function rockOnly(world: World, tiles: readonly { x: number; y: number }[]): void {
+  for (let y = 0; y < HEIGHT; y++)
+    for (let x = 0; x < WIDTH; x++) world.grid.setTerrain(x, y, "sand");
+  for (const { x, y } of tiles) world.grid.setTerrain(x, y, "rock");
+}
+
 function sitesFor(
   world: World,
   candidates: readonly string[] = FACTORY,
@@ -105,15 +111,34 @@ describe("buildAiSnapshot slab sites", () => {
     expect(sitesFor(world, FACTORY, fog)).toEqual({ factory: { x: 14, y: 10 } });
   });
 
+  it("never joins itself to slab that is not joined to its own base", () => {
+    const world = aiWorld();
+    const stray = [5, 6].map((y) => ({ x: 18, y }));
+    const beside = [19, 20, 21].flatMap((x) => [5, 6].map((y) => ({ x, y })));
+    rockOnly(world, [...YARD_TILES, ...stray, ...beside]);
+    keepSlab(world, [...YARD_TILES, ...stray]);
+    expect(sitesFor(world)).toEqual({});
+  });
+
+  it("prefers a block it can join to a nearer one it could not reach", () => {
+    const world = yardOnly();
+    for (const x of [13, 14, 15]) world.grid.setTerrain(x, 6, "sand");
+    expect(sitesFor(world)).toEqual({ factory: { x: 12, y: 7 } });
+  });
+
+  it("never plans a block with a tile the seat cannot see, even beside slab it can", () => {
+    const fog = new Fog(WIDTH, HEIGHT, 2);
+    fog.update(ENEMY_SEAT, [{ x: 14, y: 6, radius: 1 }]);
+    expect(sitesFor(yardOnly(), FACTORY, fog)).toEqual({});
+  });
+
   it("offers nothing when the only rock left would shut in a refinery", () => {
     const world = aiWorld();
     const rock = [{ x: 21, y: 7 }];
-    for (let y = 0; y < HEIGHT; y++)
-      for (let x = 0; x < WIDTH; x++) world.grid.setTerrain(x, y, "sand");
     const box = [14, 15, 16, 17, 18, 19, 20].flatMap((x) =>
       [5, 6, 7, 8, 9, 10].map((y) => ({ x, y })),
     );
-    for (const { x, y } of [...box, ...YARD_TILES, ...rock]) world.grid.setTerrain(x, y, "rock");
+    rockOnly(world, [...box, ...YARD_TILES, ...rock]);
     spawn(world, "refinery", ENEMY_SEAT, { x: 16, y: 7 });
     keepSlab(world, [...box, ...YARD_TILES]);
     const walled = box.filter(

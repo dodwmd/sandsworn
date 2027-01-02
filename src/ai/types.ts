@@ -83,7 +83,7 @@ export interface AiPlan {
  *   sites that queued and ready structures will take are set aside;
  * - slabSites names, for each structure def id in unplaceableStructures that slab could make room
  *   for, the one tile to lay next: bare rock the seat can see, edge to edge with slab it can see
- *   that joins its own structures, free of units and of its refineries' way out;
+ *   that joins its own structures, free of units, inside a block that keeps its refineries' way out;
  * - slabCost is what one slab tile costs;
  * - points are whole tile numbers inside the map;
  * - glintSites are already filtered by fog of war;

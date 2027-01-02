@@ -29,7 +29,6 @@ function isBetter(
 /** Where a seat may lay slab so a structure of a given size fits beside its own base. */
 export class SlabGround {
   private readonly occupied: Set<number>;
-  private readonly ringKept = new Map<number, boolean>();
 
   constructor(
     private readonly view: AiView,
@@ -94,15 +93,7 @@ export class SlabGround {
     const { grid } = this.view.world;
     const tile = this.pointOf(index);
     const bareRock = grid.terrain(tile.x, tile.y) === "rock" && !grid.slab(tile.x, tile.y);
-    return bareRock && !this.occupied.has(index) && this.isSeen(tile) && this.keepsRingsOpen(index);
-  }
-
-  private keepsRingsOpen(index: number): boolean {
-    const known = this.ringKept.get(index);
-    if (known !== undefined) return known;
-    const kept = this.clearance.keepsDocksOpenAfterSlab(this.pointOf(index));
-    this.ringKept.set(index, kept);
-    return kept;
+    return bareRock && !this.occupied.has(index) && this.isSeen(tile);
   }
 
   private joinsSeenSlab(index: number): boolean {

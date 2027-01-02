@@ -72,6 +72,22 @@ describe("placeSlab when the seat cannot see the tile", () => {
   });
 });
 
+describe("placeSlab by sight that has lapsed or belongs to another seat", () => {
+  it("refuses a tile the seat only remembers", () => {
+    const sim = seatWithSight({ enemySlabs: [] });
+    sim.fog?.update(SEAT, []);
+    expect(lay(sim, { x: 7, y: 5 })).toEqual(["notSeen"]);
+  });
+
+  it("judges each seat by its own sight", () => {
+    const sim = seatWithSight({ enemySlabs: [] });
+    sim.fog?.update(1, [VIEWER]);
+    sim.fog?.update(SEAT, []);
+    expect(send(sim, { type: "placeSlab", player: 1, x: 7, y: 5 }, 1)).toEqual([]);
+    expect(lay(sim, { x: 7, y: 6 })).toEqual(["notSeen"]);
+  });
+});
+
 describe("placeSlab without a fog layer", () => {
   it("judges on the grid alone", () => {
     const sim = makeProduction();

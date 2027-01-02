@@ -28,10 +28,6 @@ export class Clearance {
     };
   }
 
-  keepsDocksOpenAfterSlab(tile: Point): boolean {
-    return this.rings.keepsDocksOpenAfterSlab(tile);
-  }
-
   claim(defId: string, site: Point, footprint: Footprint): void {
     for (const index of tilesAt(this.view.world.grid, site, footprint)) this.open.delete(index);
     this.rings.claim(defId, site, footprint);
