@@ -311,8 +311,17 @@
   display: none;
 }
 
+@media (max-width: 60rem) {
+  .ui-toast {
+    left: 1rem;
+    max-width: calc(100vw - 16rem);
+    transform: none;
+    font-size: 0.8125rem;
+  }
+}
+
 .ui-toast-storm {
-  top: 3.5rem;
+  top: 4rem;
   left: 1rem;
   box-sizing: border-box;
   max-width: calc(100vw - 16rem);
