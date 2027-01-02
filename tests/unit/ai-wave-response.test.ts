@@ -222,3 +222,102 @@ describe("patrol fields", () => {
     expect(moves(planEnemyCommands(snap, config, 1300, launched.memory).commands)).toEqual([]);
   });
 });
+
+describe("arrival threshold", () => {
+  const structure = { id: 2, defId: "power", x: 75, y: 25 };
+  const at = (id: number, x: number, y: number): OwnedUnit => ({ ...unit(id, "infantry"), x, y });
+  const ofSize = (size: number): AiMemory => ({
+    ...launched.memory,
+    wave: { ...tracked, size },
+  });
+  const sentTo = (units: OwnedUnit[]): AiCommand[] => {
+    const snap = snapshot({ structures: economy, units, visibleEnemyStructures: [structure] });
+    return moves(planEnemyCommands(snap, config, 1300, ofSize(units.length)).commands);
+  };
+
+  it.each([
+    ["east", 78, 25],
+    ["west", 72, 25],
+    ["south", 75, 28],
+    ["north", 75, 22],
+  ])("a survivor exactly 3 tiles %s of the structure gets no order", (_side, x, y) => {
+    expect(sentTo([at(41, x, y)])).toEqual([]);
+  });
+
+  it.each([
+    ["east", 79, 25],
+    ["west", 71, 25],
+    ["south", 75, 29],
+    ["north", 75, 21],
+  ])("a survivor 4 tiles %s of the structure is sent", (_side, x, y) => {
+    expect(sentTo([at(41, x, y)])).toEqual([{ type: "attackMove", unitIds: [41], x: 75, y: 25 }]);
+  });
+
+  it("picks the structure nearest the first survivor that still has to move", () => {
+    const far = { id: 3, defId: "power", x: 20, y: 20 };
+    const snap = snapshot({
+      structures: economy,
+      units: [at(41, 76, 24), at(42, 30, 20)],
+      visibleEnemyStructures: [structure, far],
+    });
+    const sent = moves(planEnemyCommands(snap, config, 1300, ofSize(2)).commands);
+    expect(sent).toEqual([{ type: "attackMove", unitIds: [42], x: 20, y: 20 }]);
+  });
+
+  it("takes the first listed structure when two are equally near", () => {
+    const first = { id: 2, defId: "power", x: 40, y: 40 };
+    const second = { id: 3, defId: "power", x: 40, y: 50 };
+    const snap = snapshot({
+      structures: economy,
+      units: [at(41, 40, 45)],
+      visibleEnemyStructures: [first, second],
+    });
+    const sent = moves(planEnemyCommands(snap, config, 1300, ofSize(1)).commands);
+    expect(sent).toEqual([{ type: "attackMove", unitIds: [41], x: 40, y: 40 }]);
+  });
+});
+
+describe("pruned wave on every path", () => {
+  const gone = wave.slice(0, 2);
+
+  it("keeps only the survivors after a patrol order", () => {
+    const glintSites = [{ x: 30, y: 30 }];
+    const snap = snapshot({ structures: economy, units: gone, glintSites });
+    const run = planEnemyCommands(snap, config, 1300, launched.memory);
+    expect(run.memory.wave?.units.map((u) => u.id)).toEqual([41, 42]);
+    expect(run.memory.wave?.patrolStep).toBe(1);
+  });
+
+  it("keeps only the survivors after a retreat", () => {
+    const snap = snapshot({ structures: economy, units: busy(43) });
+    const run = planEnemyCommands(snap, config, 1300, launched.memory);
+    expect(run.memory.wave?.units.map((u) => u.id)).toEqual([43]);
+  });
+
+  it("does not advance the patrol when no survivor is idle", () => {
+    const snap = snapshot({
+      structures: economy,
+      units: busy(41, 42, 43),
+      glintSites: [{ x: 30, y: 30 }],
+    });
+    const run = planEnemyCommands(snap, config, 1300, launched.memory);
+    expect(moves(run.commands)).toEqual([]);
+    expect(run.memory.wave?.patrolStep).toBe(0);
+  });
+});
+
+describe("own glint field radius", () => {
+  const home = [{ id: 9, defId: "power", x: 60, y: 60 }];
+  const patrolTo = (x: number): AiCommand[] => {
+    const snap = snapshot({ structures: home, units: wave, glintSites: [{ x, y: 60 }] });
+    return moves(planEnemyCommands(snap, config, 1300, launched.memory).commands);
+  };
+
+  it("skips a field exactly the defence radius from an own structure", () => {
+    expect(patrolTo(68)).toEqual([]);
+  });
+
+  it("walks a field one tile past the defence radius", () => {
+    expect(patrolTo(69)).toHaveLength(1);
+  });
+});

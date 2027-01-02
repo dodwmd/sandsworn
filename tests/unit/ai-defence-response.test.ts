@@ -119,6 +119,41 @@ describe("base defence response", () => {
     expect(sent).toEqual([{ type: "attackMove", unitIds: [60], x: 83, y: 14 }]);
   });
 
+  it("gives a defender already beside the structure no order while the hits keep coming", () => {
+    const beside = { ...unit(60, "infantry"), x: 85, y: 14 };
+    let memory = EMPTY_AI_MEMORY;
+    let orders = 0;
+    for (let think = 0; think < 100; think++) {
+      const hp = 3000 - 10 * think;
+      const snap = snapshot({ structures: economy, units: [beside], structureHealth: { 7: hp } });
+      const run = planEnemyCommands(snap, config, 100, memory);
+      orders += moves(run.commands).length;
+      memory = run.memory;
+    }
+    expect(orders).toBe(0);
+  });
+
+  it.each([
+    ["east", 86, 14, false],
+    ["west", 80, 14, false],
+    ["north", 83, 11, false],
+    ["south", 83, 17, false],
+    ["east", 87, 14, true],
+    ["north", 83, 10, true],
+    ["south", 83, 18, true],
+  ])("a fighter at %s %i,%i: sent is %s", (_side, x, y, sent) => {
+    const fighter = { ...unit(63, "infantry"), x, y };
+    const orders = moves(thinkAfterHit(config, [fighter]).commands);
+    expect(orders.length).toBe(sent ? 1 : 0);
+  });
+
+  it("sends a vehicle", () => {
+    const buggy = { ...unit(64, "scout-buggy"), x: 88, y: 18 };
+    expect(moves(thinkAfterHit(config, [buggy]).commands)).toEqual([
+      { type: "attackMove", unitIds: [64], x: 83, y: 14 },
+    ]);
+  });
+
   it("keeps the health readings for the next think", () => {
     expect(thinkAfterHit().memory.structureHealth).toEqual({ 7: 90 });
   });

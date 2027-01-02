@@ -16,7 +16,7 @@ describe("buildAiSnapshot structure health", () => {
     const world = aiWorld();
     const shooter = spawn(world, "infantry", ENEMY_SEAT, { x: 12, y: 10 });
     const quiet = spawn(world, "infantry", ENEMY_SEAT, { x: 14, y: 10 });
-    world.store.cooldown[shooter] = 3;
+    world.store.cooldown[shooter] = 1;
     const firing = Object.fromEntries(snapshotOf(world).units.map((u) => [u.id, u.firing]));
     expect(firing).toEqual({ [shooter]: true, [quiet]: false });
   });
