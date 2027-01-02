@@ -15,6 +15,8 @@ The renderer has no GLB loader yet, so nothing here is constrained by existing m
 | Nodes                                     | one per named part, pivot at the real joint, hierarchy per chapter 00 2.7b                                       | node tree                                                      |
 | Empty nodes                               | `smoke_*`, `anchor_*` effect anchors                                                                             | empties                                                        |
 
+The Tessarine value-split rule (chapter 11 section 3) is measured on the base albedo before this AO multiply; the 45% multiply stays in the shipped map for every model.
+
 All three textures share one UV atlas, 512 px for every shipped vehicle and flier (chapter 00 1.2; the loader can mip down). One material, no alpha. Seat colour is never in the GLB: the shader does `mix(base, luminance(base) / 0.6 * seat, vertexColor.r)`.
 
 ## 2. Steps
