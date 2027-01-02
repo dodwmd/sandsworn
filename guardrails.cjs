@@ -68,6 +68,10 @@ const NONDETERMINISTIC_GLOBALS = [
   "setTimeout",
   "setInterval",
   "requestAnimationFrame",
+  "requestIdleCallback",
+  "queueMicrotask",
+  "setImmediate",
+  "Intl",
 ];
 
 const MATH_RANDOM = { object: "Math", property: "random", message: "Use the seeded Rng." };
@@ -83,12 +87,26 @@ const WORKER_CLOCK_AND_RANDOM_PROPERTIES = [
   { object: "Date", property: "now", message: "No wall-clock time; use the injected clock." },
 ];
 
+const DATE_VALUE_POSITIONS = [
+  "VariableDeclarator > Identifier.init",
+  "AssignmentExpression > Identifier.right",
+  "Property > Identifier.value",
+  "ArrayExpression > Identifier.elements",
+  "ArrowFunctionExpression > Identifier.body",
+  "ReturnStatement > Identifier.argument",
+  "CallExpression > Identifier.arguments",
+  "NewExpression > Identifier.arguments",
+];
+
+const DATE_USED_AS_VALUE = `:matches(${DATE_VALUE_POSITIONS.join(", ")})[name='Date']`;
+
 const WALL_CLOCK_DATE_SYNTAX = [
   {
     selector: "NewExpression[callee.name='Date'][arguments.length=0]",
     message: "No wall-clock time in the sim.",
   },
   { selector: "CallExpression[callee.name='Date']", message: "No wall-clock time in the sim." },
+  { selector: DATE_USED_AS_VALUE, message: "Date may not be aliased or passed as a value." },
 ];
 
 const layerPath = (layers) => `^src/(${layers.join("|")})`;

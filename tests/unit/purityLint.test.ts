@@ -76,6 +76,33 @@ const NONDETERMINISM_EXPECTED = [
   ["no-restricted-syntax", "No wall-clock time in the sim."],
 ] as const;
 
+const ALIAS_SNIPPET = `
+const D = Date;
+const { UTC } = Date;
+let E: unknown;
+E = Date;
+export const violations = [D, UTC, E, [Date], [Date][0], Date];
+export const pick = { clock: Date };
+export const read = (): unknown => Date;
+export const passed = String(Date);
+`;
+
+const ALIAS_EXPECTED_COUNT = 9;
+
+const INTL_SNIPPET = `export const v = new Intl.DateTimeFormat().format();\n`;
+
+const ALLOWED_DATE_AND_SEEDED_SNIPPET = `
+import { Rng } from "./rng";
+import { toFixed } from "./fixed";
+export type Stamp = Date;
+export const fixedDate = new Date(0);
+export const utc = Date.UTC(2000, 0, 1);
+export const seeded = new Rng(1).next();
+export const n = toFixed(1);
+`;
+
+const SCHEDULING_GLOBALS = ["queueMicrotask", "setImmediate", "requestIdleCallback", "Intl"];
+
 const WORKER_VIOLATIONS = `
 export const violations = [Math.random(), Date.now(), document, window, localStorage];
 `;
@@ -133,6 +160,41 @@ describe.each(PURE_LAYERS)("every banned global in %s", (layer) => {
     const { severe, found } = await reportedAs(`export const v = ${name};\n`, filePathIn(layer));
     expect(severe).toBe(true);
     expectReported(found, [["no-restricted-globals", `'${name}'`]]);
+  });
+});
+
+describe.each(PURE_LAYERS)("scheduling and locale globals in %s", (layer) => {
+  it.each(SCHEDULING_GLOBALS)("reports a reference to %s", async (name) => {
+    const { severe, found } = await reportedAs(`export const v = ${name};\n`, filePathIn(layer));
+    expect(severe).toBe(true);
+    expectReported(found, [["no-restricted-globals", `'${name}'`]]);
+  });
+});
+
+describe.each(PURE_LAYERS)("date aliasing and Intl in %s", (layer) => {
+  it("reports Date used as a value, so an alias cannot build a wall-clock date", async () => {
+    const { severe, found } = await reportedAs(ALIAS_SNIPPET, filePathIn(layer));
+    expect(severe).toBe(true);
+    expect(found).toHaveLength(ALIAS_EXPECTED_COUNT);
+    expect(found.every(([id]) => id === "no-restricted-syntax")).toBe(true);
+  });
+
+  it("reports Intl, which depends on locale and clock", async () => {
+    const { severe, found } = await reportedAs(INTL_SNIPPET, filePathIn(layer));
+    expect(severe).toBe(true);
+    expectReported(found, [["no-restricted-globals", "'Intl'"]]);
+  });
+
+  it("allows Date as a type, a fixed Date, Date.UTC and the seeded helpers", async () => {
+    const messages = await lintPurity(ALLOWED_DATE_AND_SEEDED_SNIPPET, filePathIn(layer));
+    expect(messages).toEqual([]);
+  });
+});
+
+describe.each(["src/render", "src/ui", "src/game"])("bans do not reach %s", (layer) => {
+  it("allows the ambient forms banned in the deterministic layers", async () => {
+    const snippet = `const D = Date;\nexport const v = [D, Intl, queueMicrotask, setImmediate, requestIdleCallback];\n`;
+    expect(await lintPurity(snippet, filePathIn(layer))).toEqual([]);
   });
 });
 

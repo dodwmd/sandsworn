@@ -146,6 +146,14 @@ describe("dependency-cruiser layer rules", () => {
     expect(found).toContain(`${ruleCase.rule}:error`);
   });
 
+  it.each([
+    ["dynamic import", 'export const load = async () => import("../render/x");\n'],
+    ["require", 'export const load = () => require("../render/x");\n'],
+  ])("rejects a %s from sim of a render module", async (_form, source) => {
+    const files = { "src/sim/f.ts": source, "src/render/x.ts": "export const X = 1;\n" };
+    expect(await violations(files, "src/sim/f.ts")).toContain("sim-is-pure:error");
+  });
+
   it.each(["render", "ui", "sim", "data"])(
     "accepts a %s file importing src/shared",
     async (layer) => {
