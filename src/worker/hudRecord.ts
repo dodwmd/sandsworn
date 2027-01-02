@@ -1,6 +1,7 @@
 import type { HudQueueEntry, HudRecord } from "../game/protocol";
 import { STRUCTURE_QUEUE, type QueueItem } from "../sim/production-state";
 import { committedSupplies } from "../sim/production-queue";
+import { queuedLegsOf } from "../sim/orderQueueView";
 import { ralliesOf } from "../sim/production-rally";
 import { repairsOf } from "../sim/production-repair";
 import { isLiveItem } from "../sim/production-sweep";
@@ -21,7 +22,7 @@ function entryOf(item: QueueItem): HudQueueEntry {
   };
 }
 
-export function buildHud(world: World, playerId: number): HudRecord {
+export function buildHud(world: World, playerId: number, visible?: ReadonlySet<number>): HudRecord {
   const player = world.players.find((candidate) => candidate.id === playerId);
   const queue = world.production.items
     .filter((item) => item.player === playerId && isLiveItem(world, item))
@@ -34,5 +35,6 @@ export function buildHud(world: World, playerId: number): HudRecord {
     queue,
     rallies: ralliesOf(world, playerId),
     repairs: repairsOf(world, playerId),
+    queuedLegs: queuedLegsOf(world, playerId, visible),
   };
 }

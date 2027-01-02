@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NO_LEGS } from "./support/legRows";
 import type { HudQueueEntry } from "../../src/game/protocol";
 import { buildSnapshot } from "../../src/worker/snapshotMessage";
 import { despawnEntity } from "../../src/sim/world";
@@ -120,6 +121,7 @@ describe("snapshot hud", () => {
       queue: [],
       rallies: [],
       repairs: [],
+      queuedLegs: NO_LEGS,
     });
   });
 
