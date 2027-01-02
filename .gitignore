@@ -97,3 +97,4 @@ assets/renders/**/*
 !assets/renders/terrain/preview_materials.png
 dist.source-hash
 dist.source-hash.tmp
+.vitest/
