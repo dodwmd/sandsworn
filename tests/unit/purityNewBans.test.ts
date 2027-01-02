@@ -39,7 +39,10 @@ const DATE_VALUE_ROWS = [
   ["apply", "export const v = Date.apply(null, []);"],
   ["bind", "export const v = new (Date.bind(null))();"],
   ["computed member call", 'const k = "now" as const;\nexport const v = Date[k]();'],
-  ["prototype constructor", "const D = Date.prototype.constructor as DateConstructor;\nexport const v = new D();"],
+  [
+    "prototype constructor",
+    "const D = Date.prototype.constructor as DateConstructor;\nexport const v = new D();",
+  ],
   ["prototype", "export const v = Date.prototype;"],
   ["parse", 'export const v = Date.parse("2000-01-01");'],
   ["return", "export const v = function () {\n  return Date;\n};"],
