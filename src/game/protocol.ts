@@ -1,4 +1,4 @@
-import type { QueuedLegView } from "../sim/orderQueueView";
+import type { QueuedLegColumns } from "../sim/orderQueueView";
 
 export interface GameCommand {
   readonly type: string;
@@ -68,7 +68,7 @@ export interface HudRepair {
   readonly paused: boolean;
 }
 
-export type HudLeg = QueuedLegView;
+export type HudLegs = QueuedLegColumns;
 
 export interface HudRecord {
   readonly supplies: number;
@@ -78,7 +78,7 @@ export interface HudRecord {
   readonly queue: readonly HudQueueEntry[];
   readonly rallies: readonly HudRally[];
   readonly repairs: readonly HudRepair[];
-  readonly queuedLegs: readonly HudLeg[];
+  readonly queuedLegs: HudLegs;
 }
 
 export interface SnapshotMessage {

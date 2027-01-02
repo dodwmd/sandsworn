@@ -1,13 +1,12 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { createDestinationMarker } from "../render/destinationMarker";
-import { createLegMarkers } from "../render/legMarkers";
 import { createRallyMarker } from "../render/rallyMarker";
 import { createSelectionLayer, type RingPosition } from "../render/selectionLayer";
 import { createStructureFrame } from "../render/structureFrame";
 import type { UnitCommand } from "../ui/commands";
 import type { Dispose } from "../ui/dom";
 import type { SelectionStore } from "../ui/selectionStore";
-import { legMarkerPoints } from "./legMarkerPoints";
+import { createLegFeedback } from "./legFeedback";
 import type { FrameView } from "./interp";
 import type { SnapshotMessage } from "./protocol";
 import type { ShapeResolver } from "./shapeResolver";
@@ -34,7 +33,7 @@ export function mountSelectionFeedback(source: SelectionFeedbackSource): Selecti
   const frame = createStructureFrame(source.scene);
   const marker = createDestinationMarker(source.scene);
   const rallyFlag = createRallyMarker(source.scene);
-  const legs = createLegMarkers(source.scene);
+  const legs = createLegFeedback(source.scene);
   return {
     step(deltaSeconds) {
       const snapshot = source.latest();
@@ -45,8 +44,9 @@ export function mountSelectionFeedback(source: SelectionFeedbackSource): Selecti
       if (rally) rallyFlag.show(rally.x, rally.y);
       else rallyFlag.hide();
       const unitIds = source.selection.units;
-      rings.sync(unitIds, source.frame()?.positions ?? NO_POSITIONS);
-      legs.show(snapshot ? legMarkerPoints(snapshot, source.selection) : []);
+      const positions = source.frame()?.positions;
+      rings.sync(unitIds, positions ?? NO_POSITIONS);
+      legs.step(snapshot, unitIds, positions);
       marker.step(deltaSeconds);
     },
     ordered(command) {

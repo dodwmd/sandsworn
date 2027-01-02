@@ -1,3 +1,4 @@
+import { NO_LEGS } from "./legRows";
 import type { DisturbanceColumns, HudRecord, SnapshotMessage } from "../../../src/game/protocol";
 
 export const EMPTY_HUD: HudRecord = {
@@ -8,7 +9,7 @@ export const EMPTY_HUD: HudRecord = {
   queue: [],
   rallies: [],
   repairs: [],
-  queuedLegs: [],
+  queuedLegs: NO_LEGS,
 };
 
 export const EMPTY_DISTURBANCE: DisturbanceColumns = {

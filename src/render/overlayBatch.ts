@@ -123,11 +123,11 @@ export function isInstanceAt(batch: OverlayBatch, slot: number, x: number, z: nu
   );
 }
 
-export function publishInstances(batch: OverlayBatch, count: number): void {
+export function publishInstances(batch: OverlayBatch, count: number, refreshBounds = true): void {
   batch.mesh.thinInstanceCount = count;
   batch.mesh.isVisible = count > 0;
   batch.mesh.thinInstanceBufferUpdated("matrix");
-  if (count > 0) batch.mesh.thinInstanceRefreshBoundingInfo();
+  if (count > 0 && refreshBounds) batch.mesh.thinInstanceRefreshBoundingInfo();
 }
 
 export function disposeOverlayBatch(batch: OverlayBatch): void {

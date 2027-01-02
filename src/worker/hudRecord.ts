@@ -22,7 +22,7 @@ function entryOf(item: QueueItem): HudQueueEntry {
   };
 }
 
-export function buildHud(world: World, playerId: number): HudRecord {
+export function buildHud(world: World, playerId: number, visible?: ReadonlySet<number>): HudRecord {
   const player = world.players.find((candidate) => candidate.id === playerId);
   const queue = world.production.items
     .filter((item) => item.player === playerId && isLiveItem(world, item))
@@ -35,6 +35,6 @@ export function buildHud(world: World, playerId: number): HudRecord {
     queue,
     rallies: ralliesOf(world, playerId),
     repairs: repairsOf(world, playerId),
-    queuedLegs: queuedLegsOf(world, playerId),
+    queuedLegs: queuedLegsOf(world, playerId, visible),
   };
 }

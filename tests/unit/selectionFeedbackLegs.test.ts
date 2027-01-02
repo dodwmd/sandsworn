@@ -44,9 +44,12 @@ interface Segment {
   readonly toZ: number;
 }
 
+interface ThinStorage {
+  readonly _thinInstanceDataStorage: { readonly matrixData: Float32Array };
+}
+
 function matrices(mesh: Mesh): Float32Array {
-  const buffer = mesh.getVertexBuffer("world0")?.getData();
-  return buffer instanceof Float32Array ? buffer : new Float32Array(0);
+  return (mesh as unknown as ThinStorage)._thinInstanceDataStorage.matrixData;
 }
 
 function ringsOf(mesh: Mesh): Drawn[] {
@@ -157,6 +160,17 @@ describe("leg markers for the selected units", () => {
     step();
     expect([rings().isVisible, strips().isVisible]).toEqual([false, false]);
     expect([rings().thinInstanceCount, strips().thinInstanceCount]).toEqual([0, 0]);
+  });
+
+  it("does no drawing work while nothing is marked", () => {
+    const { selection, rings, step } = setup([groundLeg(FIRST, 10, 11)]);
+    selection.set([FIRST]);
+    step();
+    selection.set([SECOND]);
+    step();
+    const upload = vi.spyOn(rings(), "thinInstanceBufferUpdated");
+    for (let frame = 0; frame < 5; frame++) step();
+    expect(upload).not.toHaveBeenCalled();
   });
 
   it("ends an attack leg on the target's seen position and skips an unseen target", () => {
