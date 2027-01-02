@@ -14,3 +14,11 @@ export function buildColumn(length = COLUMN): Sim {
   order(sim, { type: "move", unitIds: ids, x: stripWidth - GOAL_MARGIN, y: 1 });
   return sim;
 }
+
+export function buildJammedColumn(length = COLUMN): Sim {
+  const sim = makeSim(ONE, length + STRIP_MARGIN, 1);
+  const ids = Array.from({ length }, (_, x) => unit(sim, x, 0));
+  unit(sim, length, 0, 1);
+  order(sim, { type: "move", unitIds: ids, x: length + GOAL_MARGIN, y: 0 });
+  return sim;
+}
