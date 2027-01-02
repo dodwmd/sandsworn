@@ -5,10 +5,15 @@ import type { Point } from "./pathfinding";
 import { gridNeighbours } from "./structureGrid";
 import type { Grid } from "./terrain";
 
-interface Dock {
-  readonly origin: Point;
-  readonly size: Footprint;
+/** Tiles a seat must keep a free way out of onto open ground. */
+type Starts = readonly number[];
+
+export interface KeptOpen {
+  readonly keepsExitOpen: (defId: string) => boolean;
+  readonly unitTiles: readonly Point[];
 }
+
+const KEEPS_NOTHING_OPEN: KeptOpen = { keepsExitOpen: () => false, unitTiles: [] };
 
 type IsBlocked = (index: number) => boolean;
 
@@ -24,14 +29,20 @@ export function tilesAt(grid: Grid, origin: Point, size: Footprint): number[] {
   return tiles;
 }
 
-function ringOf(grid: Grid, { origin, size }: Dock): number[] {
+function exitStarts(grid: Grid, origin: Point, size: Footprint): Starts {
+  const y = Math.min(grid.height - 1, origin.y + size.h);
+  const row = Array.from({ length: size.w }, (_, dx) => origin.x + dx);
+  return row.filter((x) => grid.inBounds(x, y)).map((x) => grid.idx(x, y));
+}
+
+function ringStarts(grid: Grid, origin: Point, size: Footprint): Starts {
   return surroundings(origin, size)
     .filter(({ x, y }) => grid.inBounds(x, y))
     .map(({ x, y }) => grid.idx(x, y));
 }
 
-function hasExit(grid: Grid, dock: Dock, isBlocked: IsBlocked): boolean {
-  const queue = ringOf(grid, dock).filter((index) => !isBlocked(index));
+function hasExit(grid: Grid, starts: Starts, isBlocked: IsBlocked): boolean {
+  const queue = starts.filter((index) => !isBlocked(index));
   const seen = new Set(queue);
   for (const index of queue) {
     if (grid.slabs[index] === 0) return true;
@@ -44,43 +55,57 @@ function hasExit(grid: Grid, dock: Dock, isBlocked: IsBlocked): boolean {
   return false;
 }
 
-function builtDocks(board: DockBoard, player: number): Dock[] {
-  return board.structures
-    .filter((s) => s.owner === player && board.isRefinery(s.defId))
-    .map(({ origin, size }) => ({ origin, size }));
-}
-
 /**
- * Keeps a seat's refineries usable: a new structure may not leave the dock ring of a refinery
- * without a free way out onto open ground. A ring that is already shut in is left alone.
+ * Keeps a seat's refineries, producers and units usable: a new structure may not leave the dock
+ * ring of a refinery, the spawn exit of a producer or a unit's tile without a free way out onto
+ * open ground. Starts that are already shut in are left alone.
  */
 export class DockRing {
   private readonly blocked: Set<number>;
-  private readonly docks: Dock[];
+  private readonly docks: Starts[];
+  private readonly units: number[];
   private readonly grid: Grid;
 
   constructor(
     private readonly board: DockBoard,
     player: number,
+    private readonly kept: KeptOpen = KEEPS_NOTHING_OPEN,
   ) {
     this.grid = board.grid;
     this.blocked = new Set(
       board.structures.flatMap(({ origin, size }) => tilesAt(this.grid, origin, size)),
     );
-    this.docks = builtDocks(board, player).filter((dock) =>
-      hasExit(this.grid, dock, (index) => this.blocked.has(index)),
-    );
+    const built = board.structures
+      .filter((s) => s.owner === player)
+      .flatMap((s) => this.startsOf(s.defId, s.origin, s.size));
+    this.units = kept.unitTiles.map((tile) => this.grid.idx(tile.x, tile.y));
+    const isBlocked: IsBlocked = (index) => this.blocked.has(index);
+    this.docks = built.filter((starts) => hasExit(this.grid, starts, isBlocked));
+    this.units = this.units.filter((tile) => hasExit(this.grid, [tile], isBlocked));
   }
 
   keepsDocksOpen(defId: string, site: Point, footprint: Footprint): boolean {
     const covered = new Set(tilesAt(this.grid, site, footprint));
     const isBlocked: IsBlocked = (index) => this.blocked.has(index) || covered.has(index);
-    const asDock: Dock[] = this.board.isRefinery(defId) ? [{ origin: site, size: footprint }] : [];
-    return [...this.docks, ...asDock].every((dock) => hasExit(this.grid, dock, isBlocked));
+    const asDock = this.startsOf(defId, site, footprint);
+    const unitsLeftOpen = this.units.every(
+      (tile) => covered.has(tile) || hasExit(this.grid, [tile], isBlocked),
+    );
+    return (
+      unitsLeftOpen &&
+      [...this.docks, ...asDock].every((starts) => hasExit(this.grid, starts, isBlocked))
+    );
   }
 
   claim(defId: string, site: Point, footprint: Footprint): void {
     for (const index of tilesAt(this.grid, site, footprint)) this.blocked.add(index);
-    if (this.board.isRefinery(defId)) this.docks.push({ origin: site, size: footprint });
+    this.docks.push(...this.startsOf(defId, site, footprint));
+  }
+
+  private startsOf(defId: string, origin: Point, size: Footprint): Starts[] {
+    const starts: Starts[] = [];
+    if (this.board.isRefinery(defId)) starts.push(ringStarts(this.grid, origin, size));
+    if (this.kept.keepsExitOpen(defId)) starts.push(exitStarts(this.grid, origin, size));
+    return starts;
   }
 }
