@@ -82,7 +82,7 @@ async function idleAtStartProblems(page: Cdp): Promise<string[]> {
 
 async function scoutTowardGlint(page: Cdp): Promise<void> {
   await click(page, { x: SCAN_WIDTH, y: 540 }, "left");
-  await drag(page, FROM, TO);
+  await drag(page, TO, FROM);
   await click(page, SCOUT_AT, "right");
   await sendControl(page, { type: "control", action: "speed", value: SCOUT_SPEED });
   await sleep(SCOUT_MS);
