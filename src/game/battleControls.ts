@@ -36,8 +36,7 @@ import { createOrderNotice, type OrderNotice } from "./orderNotice";
 import { createLastBuilt, type LastBuilt } from "./lastBuilt";
 import { defOfEntity } from "./structureSelection";
 import { rallyCommand } from "./rallyControl";
-import { bindRepairKeys } from "./repairControl";
-import { bindSellKeys } from "./sellControl";
+import { bindStructureKeys } from "./structureKeys";
 import { mountSelectionFeedback, type SelectionFeedback } from "./selectionFeedback";
 import { clickTargetAt, hoverTargetAt, pickedEntityAt, type PixelTargeting } from "./pixelTargets";
 import { mountTip, type TipHooks } from "./tipMount";
@@ -107,20 +106,11 @@ function setRallyPort(deps: ControlsDeps): NonNullable<BattleInputPorts["setRall
 }
 
 function mountStructureKeys(deps: ControlsDeps): Dispose {
-  const ports = {
-    selection: deps.selection,
-    latest: () => deps.latest(),
-    submit: (commands: readonly GameCommand[]) => {
-      deps.commands.submit(commands);
-    },
+  const submit = (commands: readonly GameCommand[]): void => {
+    deps.commands.submit(commands);
   };
-  const overlayOpen = (): boolean => helpIsOpen(deps.root);
-  const stopSell = bindSellKeys(ports, overlayOpen);
-  const stopRepair = bindRepairKeys(ports, overlayOpen);
-  return () => {
-    stopSell();
-    stopRepair();
-  };
+  const ports = { selection: deps.selection, latest: () => deps.latest(), submit };
+  return bindStructureKeys(ports, () => helpIsOpen(deps.root));
 }
 
 function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispose: Dispose } {
