@@ -2,6 +2,7 @@ import type { StructureDef } from "../data/schema";
 import { TICKS_PER_SECOND } from "../shared/tickRate";
 import type { RejectReason } from "./commands";
 import { playerOf, type ProductionContext } from "./production-context";
+import { committedSupplies } from "./production-queue";
 import { isCurrentProducer } from "./production-sweep";
 import type { RepairState } from "./production-state";
 import type { World } from "./world";
@@ -18,7 +19,7 @@ export function toggleRepair(ctx: ProductionContext, structureId: number): Rejec
   if (!def) return "invalidTarget";
   if (production.repair.delete(structureId)) return null;
   if (store.hp[structureId] >= def.hp) return "fullHealth";
-  production.repair.set(structureId, { gen: store.gen[structureId], remainder: 0, paused: false });
+  production.repair.set(structureId, { gen: store.gen[structureId], credit: 0, paused: false });
   return null;
 }
 
@@ -31,14 +32,15 @@ function repairStep(ctx: ProductionContext, id: number, state: RepairState): boo
   const { world, rules } = ctx;
   const def = structureDefOf(ctx, id);
   const player = playerOf(world, world.store.owner[id]);
-  if (!def || !player || world.store.hp[id] >= def.hp) return false;
+  if (!def || !player) return false;
   const gain = Math.min(def.hp - world.store.hp[id], hpGainAt(world.tick, rules.repairHpPerSecond));
-  const owed = state.remainder + def.cost * rules.repairCostPercent * gain;
-  const charge = Math.floor(owed / (PERCENT * def.hp));
-  state.paused = charge > player.supplies;
+  const owed = def.cost * rules.repairCostPercent * gain;
+  const unit = PERCENT * def.hp;
+  const charge = Math.max(0, Math.ceil((owed - state.credit) / unit));
+  state.paused = charge > player.supplies - committedSupplies(world, player.id);
   if (state.paused) return true;
   player.supplies -= charge;
-  state.remainder = owed - charge * PERCENT * def.hp;
+  state.credit += charge * unit - owed;
   world.store.hp[id] += gain;
   return world.store.hp[id] < def.hp;
 }

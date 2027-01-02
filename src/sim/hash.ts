@@ -122,7 +122,7 @@ function mixRepairs(hash: Fnv1a, production: ProductionState): void {
   const repairs = [...production.repair].sort(([a], [b]) => a - b);
   hash.int(repairs.length);
   for (const [id, state] of repairs) {
-    for (const value of [id, state.gen, state.remainder, state.paused ? 1 : 0]) hash.int(value);
+    for (const value of [id, state.gen, state.credit, state.paused ? 1 : 0]) hash.int(value);
   }
 }
 

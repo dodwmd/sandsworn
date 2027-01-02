@@ -177,7 +177,7 @@ describe("repair", () => {
     expect(run(true)).not.toBe(run(false));
   });
 
-  it("hashes the paused flag and the carried cost fraction", () => {
+  it("hashes the paused flag and the prepaid credit", () => {
     const { sim, works } = damagedWorks(200);
     repair(sim, works);
     const state = sim.world.production.repair.get(works);
@@ -191,7 +191,7 @@ describe("repair", () => {
       return hash;
     };
     expect(changed({ paused: !state.paused })).not.toBe(base);
-    expect(changed({ remainder: state.remainder + 1 })).not.toBe(base);
+    expect(changed({ credit: state.credit + 1 })).not.toBe(base);
     expect(hashWorld(sim.world)).toBe(base);
   });
 

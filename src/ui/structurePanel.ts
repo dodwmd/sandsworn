@@ -54,8 +54,15 @@ function showLines(lines: HTMLElement, rows: HTMLElement[], text: readonly strin
 const REPAIR_LABELS: Readonly<Record<RepairState, string>> = {
   off: "Repair: off",
   on: "Repair: on",
-  paused: "Repair: paused, not enough glint",
+  paused: "Repair: paused",
   full: "Repair: full health",
+};
+
+const REPAIR_HINTS: Readonly<Record<RepairState, string>> = {
+  off: "Repair this structure for glint",
+  on: "Repairing; click to stop",
+  paused: "Not enough glint to pay for the repair",
+  full: "Already at full health",
 };
 
 const sellLabel = (refund: number): string => `Sell: +${String(refund)} glint`;
@@ -143,6 +150,7 @@ export function mountStructurePanel(
       repair.disabled = view.repair === "full";
       repair.setAttribute("aria-pressed", String(view.repair === "on" || view.repair === "paused"));
       setText(repair, REPAIR_LABELS[view.repair]);
+      repair.title = REPAIR_HINTS[view.repair];
       sell.disabled = view.sellBlocked !== undefined;
       setText(sell, view.sellBlocked ?? sellLabel(view.refund));
       cue.refresh();

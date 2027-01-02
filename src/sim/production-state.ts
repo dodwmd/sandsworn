@@ -24,7 +24,7 @@ interface RallyPoint extends Cell {
 
 export interface RepairState {
   readonly gen: number;
-  remainder: number;
+  credit: number;
   paused: boolean;
 }
 

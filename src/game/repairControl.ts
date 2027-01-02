@@ -1,16 +1,16 @@
 import { REPAIR_KEY } from "../ui/bindings";
 import type { Dispose } from "../ui/dom";
 import { bindHotkeys } from "../ui/hotkeys";
-import type { SellPorts } from "./sellControl";
+import type { StructurePorts } from "./structurePorts";
 import { selectedStructureId } from "./structureSelection";
 
-export function repairSelected({ selection, latest, submit }: SellPorts): void {
+export function repairSelected({ selection, latest, submit }: StructurePorts): void {
   const snapshot = latest();
   const structureId = snapshot && selectedStructureId(snapshot, selection);
   if (structureId !== undefined) submit([{ type: "repair", structureId }]);
 }
 
-export function bindRepairKeys(ports: SellPorts, overlayOpen: () => boolean): Dispose {
+export function bindRepairKeys(ports: StructurePorts, overlayOpen: () => boolean): Dispose {
   const repair = (): void => {
     if (!overlayOpen()) repairSelected(ports);
   };
