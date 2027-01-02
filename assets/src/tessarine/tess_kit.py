@@ -37,6 +37,10 @@ class Cloth(NamedTuple):
     keep: Optional[Callable] = None
     span: tuple = (1.0, 1.0)
     team_cells: Optional[Callable] = None
+    rim_region: Optional[int] = None
+    relief: Optional[Callable] = None
+    inner_region: Optional[int] = None
+    border_tape: bool = True
 
 
 def smooth_step(edge0, edge1, x):
@@ -63,8 +67,15 @@ class SlabBuilder:
         self.part, self.spec = part, spec
         self.sub = HP_SUB if part.hp else 1
         self.nu, self.nv = spec.cells[0] * self.sub, spec.cells[1] * self.sub
-        self.relief = cloth_relief(spec.span) if part.hp else None
+        self.relief = (spec.relief or cloth_relief(spec.span)) if part.hp else None
         self.verts = {}
+        self.rim_region = spec.region if spec.rim_region is None else spec.rim_region
+
+    def hidden_region(self, team):
+        """Region of an inner face: the spec's own when it names one, else the hidden patch (TEAM cells keep their team flag)."""
+        if self.spec.inner_region is not None:
+            return self.spec.inner_region
+        return pal.HIDDEN_TEAM if team else pal.HIDDEN
 
     def kept(self, i, j):
         if not (0 <= i < self.nu and 0 <= j < self.nv):
@@ -104,7 +115,7 @@ class SlabBuilder:
                     continue
                 team = self.is_team(i, j)
                 outer_region = pal.TEAM if team else spec.region
-                inner_region = outer_region if spec.inner_visible else (pal.HIDDEN_TEAM if team else pal.HIDDEN)
+                inner_region = outer_region if spec.inner_visible else self.hidden_region(team)
                 self.cell(i, j, self.hem_region(i, j, outer_region), inner_region)
 
     def hem_region(self, i, j, region):
@@ -114,7 +125,8 @@ class SlabBuilder:
             return region
         u, v = (i + 0.5) / self.nu, (j + 0.5) / self.nv
         edge = min(u * spec.span[0], (1 - u) * spec.span[0], v * spec.span[1], (1 - v) * spec.span[1])
-        return pal.SALT if edge < SALT_HEM or self.beside_team(i, j) else region
+        taped = self.spec.border_tape and edge < SALT_HEM
+        return pal.SALT if taped or self.beside_team(i, j) else region
 
     def beside_team(self, i, j):
         """True when a neighbouring cell of another low-poly cell is TEAM: this cell is the canvas side of the seam."""
@@ -135,7 +147,7 @@ class SlabBuilder:
             if not self.kept(*neighbour):
                 a, b = side, (side + 1) % 4
                 middle = (outer[a].co + outer[b].co) / 2
-                self.quad([outer[a], outer[b], inner[b], inner[a]], middle - centre, self.spec.region)
+                self.quad([outer[a], outer[b], inner[b], inner[a]], middle - centre, self.rim_region)
 
 
 class TPart(StructPart):
