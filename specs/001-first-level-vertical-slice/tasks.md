@@ -82,7 +82,7 @@
 ## Phase 7: US4 Two factions (P2)
 
 - [x] T054 [US4] Author `src/data/factions.json`, with Meridian Combine (slow, armoured) and Tessarine Clans (fast, cheap, light) rosters and unique entries (3+ each)
-- [ ] T055 [US4] Test asymmetry and both can win `tests/integration/factions.test.ts`
+- [x] T055 [US4] Test asymmetry and both can win `tests/integration/factions.test.ts`
 - [x] T056 [US4] Faction select screen `src/ui/faction-select.ts`; sidebar filtered by faction in `src/ui/buildMenu.ts`, tests in `tests/ui/buildMenu.test.ts`
 
 ## Phase 8: US5 Story (P2)
