@@ -5,7 +5,29 @@ import { ROOT } from "./helpers/claudeHookHarness";
 
 const SKILLS = ["merge-state", "add-unit", "add-level", "golden-update", "run-affected-tests"];
 const LINT_OFF = ["eslint", "disable"].join("-");
-const DESTRUCTIVE = ["--yes", "--force", LINT_OFF, "reset --hard", "pkill", "gh pr merge"];
+const BANNED: RegExp[] = [
+  /(^|\s)-f(\s|$)/,
+  /--force/,
+  /--admin/,
+  /--no-verify/,
+  /--yes/,
+  /rm -rf/,
+  /git clean/,
+  /branch -D/,
+  /\bkill\b/,
+  /pkill/,
+  /reset --hard/,
+  /gh pr merge/,
+  /git push/,
+  /sed -i/,
+  /unset CI/,
+  new RegExp(LINT_OFF),
+];
+const REQUIRED: Record<string, string[]> = {
+  "golden-update": ["guard-edits", "never edit it by hand", "make golden-update"],
+  "merge-state": ["--is-ancestor", "--no-merges", "--remerge-diff", "git fetch origin\n"],
+};
+const PATH = /(?<![\w/])(?:scripts|src|tests|\.claude)\/[\w./-]*\w(?![<\w/-]|\.\w)/g;
 
 const read = (path: string): string => readFileSync(join(ROOT, path), "utf8");
 const skill = (name: string): string => read(`.claude/skills/${name}/SKILL.md`);
@@ -18,23 +40,26 @@ describe("project skills", () => {
   it.each(SKILLS)("%s is named, described and uses only Makefile targets", (name) => {
     const text = skill(name);
     expect(text).toMatch(new RegExp(`^---\\nname: "${name}"\\ndescription: ".+"\\n---\\n`));
-    const used = [...text.matchAll(/\bmake ([a-z][a-z-]*)/g)].map((match) => match[1]);
-    expect(used.filter((target) => target !== "help" && !makeTargets().includes(target))).toEqual(
-      [],
-    );
+    const used = [...text.matchAll(/\bmake ([\w-]+)/g)].map((match) => match[1]);
+    const unknown = used.filter((target) => target !== "help" && !makeTargets().includes(target));
+    expect(unknown).toEqual([]);
   });
 
   it.each(SKILLS)("%s names only files that exist", (name) => {
-    const paths = [...skill(name).matchAll(/`((?:scripts|src|tests|\.claude)\/[\w./-]+)`/g)];
+    const paths = [...skill(name).matchAll(PATH)].map((match) => match[0]);
     expect(paths.length).toBeGreaterThan(0);
-    for (const [, path] of paths) expect(existsSync(join(ROOT, path))).toBe(true);
+    expect(paths.filter((path) => !existsSync(join(ROOT, path)))).toEqual([]);
   });
 
-  it.each(SKILLS)("%s offers no destructive command", (name) => {
+  it.each(SKILLS)("%s contains no destructive or bypassing command", (name) => {
     const lines = skill(name).split("\n");
-    for (const banned of DESTRUCTIVE) {
-      const offered = lines.filter((line) => line.includes(banned));
-      expect(offered.filter((line) => !/never|do not|refuse/i.test(line))).toEqual([]);
-    }
+    const offered = BANNED.flatMap((banned) => lines.filter((line) => banned.test(line)));
+    expect(offered).toEqual([]);
+  });
+
+  it.each(Object.keys(REQUIRED))("%s keeps its required rule text", (name) => {
+    const text = skill(name);
+    const missing = (REQUIRED[name] ?? []).filter((phrase) => !text.includes(phrase));
+    expect(missing).toEqual([]);
   });
 });

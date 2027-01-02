@@ -5,26 +5,28 @@ description: "Rebuild the merge state from GitHub in one read-only report: open 
 
 # Merge state
 
-Read-only. It rebuilds state from GitHub, not memory (CLAUDE.md, "After a session restart"), and feeds workflow steps 4-6. Run from the main checkout.
+Read-only. Rules are CLAUDE.md, "Workflow" steps 4-6 and "After a session restart"; this skill only gathers the facts. Run from the main checkout.
 
 ```bash
-git fetch origin main
-gh pr list --state open --json number,title,headRefName,headRefOid,labels,mergeStateStatus
+git fetch origin
+gh pr list --state open --limit 200 --json number,title,headRefName,headRefOid,labels,mergeStateStatus
 make overlap
 git worktree list
 ```
 
-For each open PR `<n>`:
+For each open PR `<n>` with head `<head>`:
 
 ```bash
 gh pr checks <n>
-gh pr view <n> --json comments --jq '[.comments[] | select(.body | startswith("QA round"))] | last | .body'
-git merge-base --is-ancestor <qa-sha> <headRefOid> && echo ancestor
-git rev-list --count <headRefOid>..origin/main
+gh pr view <n> --json comments,commits --jq '[.comments[] | select(.body | startswith("QA round"))] | last | .body'
+git merge-base --is-ancestor <qa-sha> <head>; echo $?
+git rev-list --no-merges <qa-sha>..<head>
+git show --remerge-diff <head>
+git rev-list --count <head>..origin/main
 ```
 
-Report one row per PR: number, head sha, the latest `QA round N` verdict and the sha it names, whether that sha is an ancestor of the head, checks, commits behind `origin/main`, and the `blocked-owner` label with its decision comment.
+- The ancestor check prints 0 for an ancestor and 1 for not; 128 means a sha is missing locally, so fetch again.
+- `git rev-list --no-merges <qa-sha>..<head>` must print nothing, and `git show --remerge-diff <head>` must show no change, for the earlier APPROVE to stand after a merge of `origin/main`. Any other commit needs a fresh QA round.
+- Squash merges take the title and every commit message: a closing keyword followed by an issue number in any of them closes that issue. Grep the title, body and `git log --format=%B origin/main..<head>` for one.
 
-Mergeable (step 6) needs all of: the latest QA round is APPROVE on the current head sha, `gh pr checks` is green, no open major or blocker finding, no `blocked-owner` label. A PR behind main merges `origin/main` first. The earlier APPROVE stands only when its sha is an ancestor of the new head, the new commits are a clean merge of `origin/main`, and checks are green; any other new commit needs a fresh QA round. When `make overlap` lists a shared golden test file, see the `golden-update` skill.
-
-Merging is the orchestrator's step: this skill only reports. Leftover worktrees and processes belong to `cleanup-agents` (`.claude/skills/cleanup-agents/SKILL.md`).
+Report per PR: number, head sha, latest QA verdict and its sha, the results above, checks, commits behind `origin/main`, and the `blocked-owner` label with its decision comment. The merge is the orchestrator's, per CLAUDE.md step 6, pinned to the head sha with `--match-head-commit <head>` and with no admin override. Worktrees and processes: `cleanup-agents` (`.claude/skills/cleanup-agents/SKILL.md`). Shared golden test files in `make overlap`: `golden-update` (`.claude/skills/golden-update/SKILL.md`).
