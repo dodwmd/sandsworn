@@ -8,6 +8,7 @@ import math
 from typing import NamedTuple
 
 import bpy
+import numpy as np
 
 TAU = 2.0 * math.pi
 
@@ -26,7 +27,8 @@ def _feed(socket, value):
 
 
 class Graph:
-    def __init__(self, tree):
+    def __init__(self, tree, size=None):
+        self.size = size
         self.tree = tree
         self.nodes = tree.nodes
         self._cache = {}
@@ -168,14 +170,26 @@ class Graph:
         _feed(ramp.inputs["Fac"], tone)
         return ramp.outputs["Color"]
 
+    def field(self, values):
+        """Scalar texture of a precomputed periodic numpy field (row = y, column = x, one texel per bake pixel), looked up at the plane position."""
+        size = values.shape[0]
+        image = bpy.data.images.new(f"field{len(bpy.data.images)}", size, size, alpha=False, float_buffer=True)
+        image.colorspace_settings.name = "Non-Color"
+        rgba = np.repeat(values.astype(np.float32)[..., None], 4, axis=-1)
+        image.pixels.foreach_set(rgba.ravel())
+        made = self.node("ShaderNodeTexImage", interpolation="Closest", extension="REPEAT")
+        made.image = image
+        self.tree.links.new(self.position(), made.inputs["Vector"])
+        return self.math("ADD", made.outputs["Color"], 0.0)
+
     def hash_of(self, value):
         made = self.node("ShaderNodeTexWhiteNoise", noise_dimensions="1D")
         _feed(made.inputs["W"], value)
         return made.outputs["Value"]
 
 
-def new_graph():
+def new_graph(size=None):
     material = bpy.data.materials.new("terrain")
     material.use_nodes = True
     material.node_tree.nodes.clear()
-    return Graph(material.node_tree), material
+    return Graph(material.node_tree, size), material

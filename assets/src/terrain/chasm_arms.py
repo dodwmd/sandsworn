@@ -4,7 +4,6 @@ Sides are E, N, W, S (0..3). An arm of side k runs from the tile edge (opening 0
 returns to 0.25 at the edge with zero slope, so any two arms that share an edge meet flush; inside the tile it wobbles by seed.
 """
 
-import math
 from typing import NamedTuple
 
 from chasm_noise import noise1, smoothstep
@@ -12,7 +11,9 @@ from chasm_shape import Chain
 
 DIRECTIONS = ((1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0))
 EDGE_HALF_WIDTH = 0.25
-RAMP_DISTANCE = 0.12
+RAMP_DISTANCE = 0.2
+TIP_DISTANCE = 0.44
+TIP_STEPS = (0.0, 0.07, 0.15, 0.24, 0.33, TIP_DISTANCE)
 CRACK_FLOOR = -0.8
 
 
@@ -88,10 +89,23 @@ def arm_chain(side, other, seeds, spec):
     return Chain([(x, y, CRACK_FLOOR) for x, y in points])
 
 
-def ellipse_loop(seed, count, radii):
-    points = []
-    for index in range(count):
-        angle = 2.0 * math.pi * index / count
-        wobble = 1.0 + 0.14 * (noise1(seed, index * 0.9) - 0.5) * 2.0
-        points.append((radii[0] * wobble * math.cos(angle), radii[1] * wobble * math.sin(angle), CRACK_FLOOR))
-    return Chain(points, closed=True)
+def tip_half_width(distance):
+    """Half width of a crack that narrows from the edge value to a hairline point, flat at the edge."""
+    return EDGE_HALF_WIDTH * (1.0 - smoothstep(0.0, TIP_DISTANCE, distance)) ** 1.3
+
+
+def tapered_chain(side):
+    """The wall of a crack that runs in from the edge of `side` and ends in a point, opening on the left."""
+    upper = [place(side, 0.5 - d, tip_half_width(d)) for d in TIP_STEPS]
+    lower = [place(side, 0.5 - d, -tip_half_width(d)) for d in reversed(TIP_STEPS[:-1])]
+    return Chain([(x, y, CRACK_FLOOR) for x, y in upper + lower])
+
+
+def lens_loop(seed, count, radii):
+    """A closed crack with a point at each end: the outline is a parabola arc on each side of the long axis."""
+    half = count // 2
+    along = [1.0 - 2.0 * index / half for index in range(half + 1)]
+    wobble = [1.0 + 0.10 * (noise1(seed, index * 0.9) - 0.5) * 2.0 for index in range(half + 1)]
+    upper = [(radii[0] * a, radii[1] * w * (1.0 - a * a), CRACK_FLOOR) for a, w in zip(along, wobble, strict=True)]
+    lower = [(x, -y, CRACK_FLOOR) for x, y, _ in reversed(upper[1:-1])]
+    return Chain(upper + lower, closed=True)

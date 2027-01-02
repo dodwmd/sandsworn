@@ -1,10 +1,14 @@
 """Helpers shared by the sidecar clip writers (pure Python and numpy, no Blender): the Prettier layout and the GLB readers."""
 
 import json
+import re
 
 import numpy as np
 
 from compare_glb import accessor
+
+
+EXPONENT_PADDING = re.compile(r"e([+-])0+(\d)")
 
 
 def compact(value, depth=0):
@@ -18,7 +22,7 @@ def compact(value, depth=0):
     if value and isinstance(value, list) and all(isinstance(item, list) for item in value):
         rows = [pad + compact(item, depth + 1) for item in value]
         return "[\n" + ",\n".join(rows) + "\n" + outer + "]"
-    return json.dumps(value, separators=(", ", ": "))
+    return EXPONENT_PADDING.sub(r"e\1\2", json.dumps(value, separators=(", ", ": ")))
 
 
 def primitives(document, node):
