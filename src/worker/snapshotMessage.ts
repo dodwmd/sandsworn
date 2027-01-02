@@ -1,4 +1,5 @@
-import type { SnapshotMessage } from "../game/protocol";
+import type { DisturbanceColumns, SnapshotMessage } from "../game/protocol";
+import { detectedDisturbance } from "../sim/disturbanceView";
 import { SnapshotMemory } from "./snapshotMemory";
 import { buildHud } from "./hudRecord";
 import { eventsForPlayer, type PlayerEvent } from "../sim/eventRelevance";
@@ -101,6 +102,19 @@ export function buildSnapshot(
   return snapshotWith(sim, player, stepDelta(sim, events, player, memory));
 }
 
+function disturbanceColumns(
+  sim: Sim,
+  player: number,
+  view: PlayerView | undefined,
+): DisturbanceColumns {
+  const cells = detectedDisturbance(sim.world, player, view?.tileVisible);
+  return {
+    x: Uint16Array.from(cells, (cell) => cell.x),
+    y: Uint16Array.from(cells, (cell) => cell.y),
+    remaining: Uint16Array.from(cells, (cell) => cell.remaining),
+  };
+}
+
 export function snapshotWith(sim: Sim, player: number, delta: StepDelta): OutgoingSnapshot {
   const snap = sim.snapshot();
   const { store } = sim.world;
@@ -124,7 +138,16 @@ export function snapshotWith(sim: Sim, player: number, delta: StepDelta): Outgoi
   };
   const vis = view?.vis ?? new Uint8Array(0);
   const { glint, slabs } = delta;
-  const columns = [...Object.values(entities), vis, glint, slabs];
+  const disturbance = disturbanceColumns(sim, player, view);
+  const columns = [
+    ...Object.values(entities),
+    vis,
+    glint,
+    slabs,
+    disturbance.x,
+    disturbance.y,
+    disturbance.remaining,
+  ];
   return {
     message: {
       type: "snapshot",
@@ -134,6 +157,7 @@ export function snapshotWith(sim: Sim, player: number, delta: StepDelta): Outgoi
       vis,
       glint,
       slabs,
+      disturbance,
       hud: buildHud(sim.world, player),
     },
     transfer: columns.map((column) => column.buffer),
