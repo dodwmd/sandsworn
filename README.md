@@ -78,7 +78,7 @@ One-time repository setup, done by the owner in the GitHub settings:
 - `src/ui`: DOM screens and HUD pieces (faction select, sidebar, build menu, minimap, alerts, selection, placement, result screen, audio).
 - `src/game`: worker protocol, snapshot interpolation, progress, app state and the client that talks to the sim.
 - `src/data`: JSON definitions for factions, levels and story, with the loader, schema and validation.
-- `src/ai`, `src/worker`: reserved by the layer rules for the enemy AI and the sim worker; see [plan.md](specs/001-first-level-vertical-slice/plan.md) for what goes there.
+- `src/ai`: pure enemy planners; `src/worker`: runs the sim and the AI off the main thread. The directories `src/sim`, `src/ai`, `src/game`, `src/ui` and `src/data` each have a short `README.md` on what belongs there.
 - `src/main.ts`: entry point.
 - `assets/`: Blender sources and the [asset pipeline](assets/README.md).
 - `tests/`: unit, data, perf and UI tests (Vitest). `tests/ui/controls.md` lists manual control smoke steps.
