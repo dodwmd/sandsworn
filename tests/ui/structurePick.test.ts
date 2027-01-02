@@ -95,7 +95,7 @@ describe("selecting an own structure by clicking it", () => {
       { player: PLAYER, entityAt: () => undefined },
     );
     handlers.preview(null);
-    handlers.order({ sx: 1, sy: 2 });
+    handlers.order({ sx: 1, sy: 2 }, { shift: false, ctrl: false });
     expect(preview).toHaveBeenCalledWith(null);
     expect(order).toHaveBeenCalledWith({ sx: 1, sy: 2 });
   });

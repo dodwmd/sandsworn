@@ -35,6 +35,14 @@ describe("reject notice", () => {
     );
   });
 
+  it("explains why a queued order was refused", () => {
+    const notice = createRejectNotice(PLAYER);
+    expect(notice.observe(snapshotAt(1, rejected("orderQueueFull")))).toBe("Order queue is full");
+    expect(notice.observe(snapshotAt(2, rejected("cannotQueue")))).toBe(
+      "Those units cannot queue orders",
+    );
+  });
+
   it("explains why a slab was refused", () => {
     const notice = createRejectNotice(PLAYER);
     expect(notice.observe(snapshotAt(1, rejected("notRock")))).toBe("Slabs need bare rock");

@@ -51,6 +51,8 @@ const fieldChecks: Record<FieldKind, FieldCheck> = {
   id: (_world, value) => (isIndex(value) ? null : "malformedCommand"),
   defId: (_world, value) => (isDefId(value) ? null : "malformedCommand"),
   player: checkPlayer,
+  flag: (_world, value) =>
+    value === undefined || typeof value === "boolean" ? null : "malformedCommand",
   x: (world, value) => (isIndex(value) && world.grid.inBounds(value, 0) ? null : "invalidTile"),
   y: (world, value) => (isIndex(value) && world.grid.inBounds(0, value) ? null : "invalidTile"),
 };

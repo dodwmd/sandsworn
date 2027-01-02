@@ -1,6 +1,7 @@
 import type { BattleState } from "./battle";
 import type { EntityStore } from "./entities";
 import { Fnv1a } from "./fnv1a";
+import type { OrderQueues } from "./orderQueue";
 import type { PathStore } from "./pathStore";
 import type { ProductionState, QueueItem } from "./production-state";
 import type { Grid } from "./terrain";
@@ -134,6 +135,17 @@ function mixSubmerged(hash: Fnv1a, submerged: readonly SubmergedWyrm[]): void {
   }
 }
 
+function mixOrderQueues(hash: Fnv1a, queues: OrderQueues): void {
+  for (const id of queues.idsAscending()) {
+    const legs = queues.legsOf(id);
+    hash.int(id);
+    hash.int(legs.length);
+    for (const leg of legs) {
+      for (const value of [leg.order, leg.x, leg.y, leg.targetId, leg.targetGen]) hash.int(value);
+    }
+  }
+}
+
 export function hashWorld(world: World): string {
   const hash = new Fnv1a();
   hash.int(world.tick);
@@ -147,5 +159,6 @@ export function hashWorld(world: World): string {
   mixVibration(hash, world.vibration);
   mixBattle(hash, world.battle);
   mixSubmerged(hash, world.submerged);
+  mixOrderQueues(hash, world.orderQueue);
   return hash.digest();
 }

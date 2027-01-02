@@ -158,9 +158,9 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
       const picked = sameTypePick(ports, point);
       if (picked.length > 0) store.set(applyPick(store.units, picked, modifiers));
     },
-    order: (point) => {
+    order: (point, modifiers) => {
       const target = ports.targetAt(point);
-      if (target) send(contextOrder(liveSelection(), target, ports.player));
+      if (target) send(contextOrder(liveSelection(), target, ports.player, modifiers.shift));
     },
   };
   const picking = withRally(withOwnStructures(pointer, store, ports), store, ports);

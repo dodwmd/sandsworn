@@ -3,6 +3,7 @@ import type { RejectReason } from "./commands";
 import { EntityKind } from "./defs";
 import { EntityStore } from "./entities";
 import { tileOf } from "./entityTile";
+import { OrderQueues } from "./orderQueue";
 import { PathStore } from "./pathStore";
 import { createProductionState, type ProductionState } from "./production-state";
 import { Rng } from "./rng";
@@ -86,6 +87,7 @@ export interface World {
   vibration: Vibration;
   battle: BattleState;
   submerged: SubmergedWyrm[];
+  orderQueue: OrderQueues;
 }
 
 function applyTiles(grid: Grid, tiles: readonly Terrain[]): void {
@@ -112,6 +114,7 @@ export function createWorld(init: WorldInit): World {
     vibration: new Vibration(init.width, init.height),
     battle: createBattleState(init.players.length),
     submerged: [],
+    orderQueue: new OrderQueues(),
   };
 }
 
@@ -144,6 +147,7 @@ function destroyCargoOf(world: World, lifter: number): void {
 export function despawnEntity(world: World, id: number): void {
   world.store.free(id);
   world.paths.clear(id);
+  world.orderQueue.clear(id);
   destroyCargoOf(world, id);
 }
 

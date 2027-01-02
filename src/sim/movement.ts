@@ -7,6 +7,7 @@ import { NEAREST_FREE_RADIUS } from "./goals";
 import { findNearestFree } from "./nearestFree";
 import { findPath, type PathResult, type Point } from "./pathfinding";
 import { Order, Stepping, isMovingOrder } from "./orderState";
+import { isQueuedOrder } from "./orderQueueCommand";
 import { applyOrder } from "./orders";
 import type { Sim } from "./tick";
 import type { World } from "./world";
@@ -199,7 +200,7 @@ export function installMovement(
 ): void {
   sim.systems.push(createMovementSystem(speeds, footprints, isFlier));
   sim.handlers.push((world, _player, command) => {
-    applyOrder(world, command, { footprints, isFlier });
+    if (!isQueuedOrder(command)) applyOrder(world, command, { footprints, isFlier });
     return null;
   });
 }

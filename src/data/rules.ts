@@ -1,11 +1,17 @@
 import { z } from "zod";
-import { MAX_COST, MAX_MOVE_VIBRATION, MAX_REPLACEMENT_INTERVAL_TICKS } from "./limits";
+import {
+  MAX_COST,
+  MAX_ORDER_QUEUE,
+  MAX_MOVE_VIBRATION,
+  MAX_REPLACEMENT_INTERVAL_TICKS,
+} from "./limits";
 import { parseOrThrow } from "./parseOrThrow";
 
 /*
  * Rules shared by every faction.
  * - lowPowerBuildSpeed: per-mille of normal build speed while a player uses more power than it makes
  * - queueLimit: most items a single production queue may hold
+ * - orderQueueLimit: most shift-queued legs a unit holds behind its current order
  * - moveVibration: vibration strength a moving ground unit on sand adds to its tile each tick
  * - slabCost: glint a player pays for each concrete slab tile placed in play
  * - sellRefundPercent: share of a structure's cost credited when it is sold
@@ -21,6 +27,7 @@ const ReplacementHarvesterSchema = z.strictObject({
 const RulesSchema = z.strictObject({
   lowPowerBuildSpeed: z.number().int().min(1).max(1000),
   queueLimit: z.number().int().positive(),
+  orderQueueLimit: z.number().int().positive().max(MAX_ORDER_QUEUE),
   moveVibration: z.number().int().min(1).max(MAX_MOVE_VIBRATION),
   slabCost: z.number().int().positive().max(MAX_COST),
   sellRefundPercent: z.number().int().min(0).max(100),

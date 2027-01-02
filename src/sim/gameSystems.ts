@@ -19,6 +19,7 @@ import { liftTable } from "./liftTable";
 import { installFlight } from "./flight";
 import { flierLookup } from "./fliers";
 import { installMovement } from "./movement";
+import { installOrderQueue } from "./orderQueueSystem";
 import { installProduction } from "./production";
 import { sightTable } from "./sight";
 import { installStorm } from "./stormSystem";
@@ -56,5 +57,6 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
     defs,
   );
   installEnemyAi(sim, defs, data, level);
+  installOrderQueue(sim, { defs, limit: rules.orderQueueLimit, ground });
   installFog(sim, defs, sightTable(data));
 }

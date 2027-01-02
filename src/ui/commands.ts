@@ -28,8 +28,14 @@ export type UnitCommand =
       readonly unitIds: number[];
       readonly x: number;
       readonly y: number;
+      readonly queued?: true;
     }
-  | { readonly type: "attack"; readonly unitIds: number[]; readonly targetId: number }
+  | {
+      readonly type: "attack";
+      readonly unitIds: number[];
+      readonly targetId: number;
+      readonly queued?: true;
+    }
   | { readonly type: "stop" | "holdPosition" | "returnCargo"; readonly unitIds: number[] }
   | { readonly type: "liftPickup"; readonly lifterId: number; readonly targetId: number }
   | {
@@ -81,23 +87,28 @@ function ownUnits(selection: readonly SelectedUnit[], player: number): SelectedU
 
 const ids = (units: readonly SelectedUnit[]): number[] => units.map((unit) => unit.id);
 
+const queuedFlag = (queued: boolean): { queued?: true } => (queued ? { queued: true } : {});
+
 function cellCommand(
   type: "move" | "attackMove" | "harvest",
   units: readonly SelectedUnit[],
   cell: Cell,
+  queued = false,
 ): UnitCommand | undefined {
   if (units.length === 0 || !isCell(cell)) return undefined;
-  return { type, unitIds: ids(units), x: cell.x, y: cell.y };
+  const flag = type === "harvest" ? {} : queuedFlag(queued);
+  return { type, unitIds: ids(units), x: cell.x, y: cell.y, ...flag };
 }
 
 function attackOrder(
   selection: readonly SelectedUnit[],
   targetId: number,
   player: number,
+  queued: boolean,
 ): UnitCommand | undefined {
   const armed = ownUnits(selection, player).filter((u) => u.armed);
   if (armed.length === 0 || !isNonNegativeInteger(targetId)) return undefined;
-  return { type: "attack", unitIds: ids(armed), targetId };
+  return { type: "attack", unitIds: ids(armed), targetId, ...queuedFlag(queued) };
 }
 
 function harvestOrder(
@@ -144,30 +155,33 @@ function entityOrder(
   selection: readonly SelectedUnit[],
   target: EntityTarget,
   player: number,
+  queued: boolean,
 ): UnitCommand | undefined {
   const specific =
     target.owner === player
       ? (returnOrder(selection, target, player) ?? pickupOrder(selection, target, player))
-      : attackOrder(selection, target.id, player);
-  return specific ?? cellCommand("move", ownUnits(selection, player), target);
+      : attackOrder(selection, target.id, player, queued);
+  return specific ?? cellCommand("move", ownUnits(selection, player), target, queued);
 }
 
 export function contextOrder(
   selection: readonly SelectedUnit[],
   target: ClickTarget,
   player: number,
+  queued = false,
 ): UnitCommand | undefined {
-  if (target.kind === "entity") return entityOrder(selection, target, player);
+  if (target.kind === "entity") return entityOrder(selection, target, player, queued);
   const harvest = target.kind === "glint" ? harvestOrder(selection, target, player) : undefined;
-  return harvest ?? cellCommand("move", ownUnits(selection, player), target);
+  return harvest ?? cellCommand("move", ownUnits(selection, player), target, queued);
 }
 
 export function attackMoveOrder(
   selection: readonly SelectedUnit[],
   cell: Cell,
   player: number,
+  queued = false,
 ): UnitCommand | undefined {
-  return cellCommand("attackMove", ownUnits(selection, player), cell);
+  return cellCommand("attackMove", ownUnits(selection, player), cell, queued);
 }
 
 export function liftDropOrder(

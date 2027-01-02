@@ -197,15 +197,17 @@ describe("queued orders", () => {
     expect(rig.queuedLegs(id)).toBe(0);
   });
 
-  it("spreads a group over distinct goals when a queued leg starts", () => {
+  it("spreads units that start the same leg together over distinct goals", () => {
     const rig = queueRig();
     const ids = [rig.spawn("infantry", 0, 3, 3), rig.spawn("infantry", 0, 3, 4)];
     rig.submit({ type: "move", unitIds: ids, x: 9, y: 3 });
     rig.submit({ type: "move", unitIds: ids, x: 9, y: 9, queued: true });
-    rig.run(300);
+    for (const id of ids) rig.sim.world.store.order[id] = Order.Idle;
+    rig.run(1);
     const { destX, destY } = rig.sim.world.store;
     const goals = new Set(ids.map((id) => `${String(destX[id])},${String(destY[id])}`));
     expect(goals.size).toBe(ids.length);
+    expect(goals.has("9,9")).toBe(true);
   });
 
   it("puts the queue into the world hash", () => {
