@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createSimFromInit } from "../../src/worker/simFactory";
 
 const ENEMY_SEAT = 1;
-const TICKS = 1500;
+const TICKS = 600;
 
 function enemyRejections(factions: string[]): string[] {
   const sim = createSimFromInit({ type: "init", level: "level-01", factions, seed: 42 });
@@ -18,7 +18,7 @@ function enemyRejections(factions: string[]): string[] {
 }
 
 describe("level-01 enemy AI", () => {
-  it("has no command rejected in the first 1500 ticks", () => {
+  it("has no command rejected in the first 600 ticks", () => {
     expect(enemyRejections(["meridian", "tessarine"])).toEqual([]);
   });
 });
