@@ -23,7 +23,9 @@ function drawnBoxes(view: PickingView, row: number): Box[] {
 function nearestDrawn(view: PickingView, ray: Ray): number | undefined {
   let nearest: number | undefined;
   let nearestAt = Infinity;
-  for (let row = 0; row < view.snapshot.entities.id.length; row++) {
+  const { id, carriedBy } = view.snapshot.entities;
+  for (let row = 0; row < id.length; row++) {
+    if (carriedBy[row] >= 0) continue;
     for (const box of drawnBoxes(view, row)) {
       const at = rayBoxDistance(ray.origin, ray.direction, box);
       if (at !== undefined && at < nearestAt) {
