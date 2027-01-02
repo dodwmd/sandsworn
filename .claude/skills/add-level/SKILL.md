@@ -7,7 +7,8 @@ description: "Add a level to the bundled game data: levels/, story/, content.ts 
 
 Content recipe for collections in CLAUDE.md. Write the failing `tests/data` case first.
 
-1. Pick the next free id. `tests/data/extensionContent.ts` already uses `level-02` and `level-03` as fixture ids in `tests/data/extension.test.ts`; a real level with one of them fails there with duplicate story ids. Either use a later id or move those fixtures to ids the bundle does not use.
+1. Pick a free id. `tests/data/extensionContent.ts` uses `level-02` and `level-03` as fixture ids for `tests/data/extension.test.ts`, so a real level with either fails there with duplicate story ids. Use a later id, or move the fixture ids.
+   The fixture also assumes the bundle has one level: `extendedContent` keeps only the first level but all bundled story, so any added level leaves unknown-level story. Make it map every bundled level the way it maps the first (pin the enemy faction, add `storyRefs` and story beats for the extra house), and add the new id to the level ids that `extension.test.ts` expects.
 2. `src/data/levels/level-<id>.json`: copy the shape of `level-01.json`: map, starting units and structures, glint fields, enemy plan, the required `objective` texts, and `storyRefs`. `src/data/schema.ts` and the `*Checks.ts` files in `src/data` define and cross-check it.
 3. `src/data/story/level-<id>.json`: an array with a briefing, a debrief-win and a debrief-lose entry per faction (`id`, `levelId`, `factionId`, `kind`, `title`, `speaker`, `paragraphs`). List all six ids in the level's `storyRefs`.
 4. `src/data/content.ts`: import both files, then `levels: [level01, levelNew]` and `story: [...story01, ...storyNew]`.
