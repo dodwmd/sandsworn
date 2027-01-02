@@ -249,21 +249,24 @@ def ramp(part, gate, y_start, y_landing, y_wall, z_low, z_high):
     part.box(box_pts(gate[0], gate[1], y_landing, y_wall, z_low, z_high), SLAB, drop=("B", "K", "F"), ch=0.0, roles={"T": FOOTING})
 
 
-def wall_chain(part, outer, inner, floor, heights, cap_heights=None, covered_tops=None, region=SLAB, relief=0.0):
+def wall_chain(part, outer, inner, floor, heights, cap_heights=None, covered_tops=None, region=SLAB, relief=0.0, inner_heights=None):
     """An open run of wall between matching outer and inner plan points, counter-clockwise, top height per station.
 
     Outer and inner quads, the top strip and both end caps are built; there is no bottom and no face between stations of
-    the same wall. `covered_tops` maps a strip index to the share of the wall thickness, from the outer face, that another
-    part covers: that share has no top face (it would be a hidden contact face), the rest is still closed."""
+    the same wall. `inner_heights` (default the same as `heights`) gives the inner face its own top heights, for a top that
+    slopes across the wall thickness. `covered_tops` maps a strip index to the share of the wall thickness, from the outer
+    face, that another part covers: that share has no top face (it would be a hidden contact face), the rest is still closed."""
     count = len(outer)
     covered_tops = covered_tops or {}
+    inner_heights = heights if inner_heights is None else inner_heights
     for i in range(count - 1):
         wall_quad(part, outer[i], outer[i + 1], floor, heights[i], heights[i + 1], region, relief, flip=False)
-        wall_quad(part, inner[i], inner[i + 1], floor, heights[i], heights[i + 1], region, relief, flip=True)
-        start, end = (_toward(outer[i], inner[i], covered_tops.get(i, 0.0)), _toward(outer[i + 1], inner[i + 1], covered_tops.get(i, 0.0)))
-        if covered_tops.get(i, 0.0) < 1.0:
-            top = [V(*start, heights[i]), V(*end, heights[i + 1]), V(*inner[i + 1], heights[i + 1]), V(*inner[i], heights[i])]
-            planar_faces(part, top, region)
+        wall_quad(part, inner[i], inner[i + 1], floor, inner_heights[i], inner_heights[i + 1], region, relief, flip=True)
+        share = covered_tops.get(i, 0.0)
+        if share < 1.0:
+            start, end = _toward(outer[i], inner[i], share), _toward(outer[i + 1], inner[i + 1], share)
+            h0, h1 = (heights[j] + (inner_heights[j] - heights[j]) * share for j in (i, i + 1))
+            planar_faces(part, [V(*start, h0), V(*end, h1), V(*inner[i + 1], inner_heights[i + 1]), V(*inner[i], inner_heights[i])], region)
     first, last = cap_heights or (heights[0], heights[-1])
     cap(part, outer[0], inner[0], floor, first, region, start=True)
     cap(part, outer[-1], inner[-1], floor, last, region, start=False)
@@ -319,13 +322,13 @@ def cap(part, outer, inner, floor, height, region, start):
     part.face(quad if start else quad[::-1], region)
 
 
-def gate_frame(hp, wall_y, gate, z0, z1, width=0.10, proud=0.04, jamb_top=None, name="gate_frame"):
-    """Jambs and head proud of the south wall face around the opening; the front faces carry the TEAM mask.
+def gate_frame(hp, wall_y, gate, z0, z1, width=0.10, proud=0.04, jamb_top=None, name="gate_frame", team=True):
+    """Jambs and head proud of the south wall face around the opening; the front faces carry the TEAM mask when `team`.
 
     With `jamb_top` set the head is gone and the jambs end there (a ruined frame)."""
     part = StructPart(name, hp, pivot=((gate[0] + gate[1]) / 2, wall_y - proud / 2, z0))
     x0, x1 = gate
-    front = {"K": (TEAM, True)}
+    front = {"K": (TEAM, True)} if team else {}
     top = z1 + width if jamb_top is None else jamb_top
     for a, b in ((x0 - width, x0), (x1, x1 + width)):
         part.box(box_pts(a, b, wall_y - proud, wall_y, z0, top), SLAB, drop=("B", "F"), roles=front, ch=0.015)
