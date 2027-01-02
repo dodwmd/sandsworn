@@ -9,6 +9,9 @@ import { createWorld } from "../../src/sim/world";
 import { requireLevel, spawnShipped } from "./support/shippedData";
 
 const MOVE_VIBRATION = 9;
+const ALERT_COOLDOWN = 40;
+const WEAPON_COOLDOWN = 12;
+const FIRST_DUE_TICK = Math.ceil(ALERT_COOLDOWN / WEAPON_COOLDOWN) * WEAPON_COOLDOWN;
 
 vi.mock("../../src/data/rules.json", () => ({
   default: {
@@ -23,6 +26,7 @@ vi.mock("../../src/data/rules.json", () => ({
     sellRefundPercent: 50,
     replacementHarvester: { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" },
     wyrmAlert: { bannerTicks: 100, minimapPingTicks: 200 },
+    assetAlert: { cooldownTicks: 40, minimapPingTicks: 240 },
   },
 }));
 
@@ -56,5 +60,26 @@ describe("installGameSystems with other rules", () => {
         .flatMap((event) => (event.type === "commandRejected" ? [event.reason] : []));
     });
     expect(reasons).toEqual([[], [], ["orderQueueFull"]]);
+  });
+
+  it("spaces assetAttacked by the assetAlert cooldown of rules.json", () => {
+    const data = loadGameData(rawGameContent);
+    const players = [
+      { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
+      { id: 1, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
+    ];
+    const sim = new Sim(createWorld({ width: 32, height: 32, seed: 1, players }));
+    installGameSystems(sim, data, requireLevel(data, "level-01"));
+    const defs = createDefLookup(data);
+    spawnShipped(sim, defs, "infantry", { owner: 0, x: 2, y: 3 });
+    spawnShipped(sim, defs, "infantry", { owner: 1, x: 5, y: 5 });
+    const alertTicks: number[] = [];
+    for (let tick = 0; tick <= FIRST_DUE_TICK * 2; tick++) {
+      const struck = sim
+        .step()
+        .filter((event) => event.type === "assetAttacked" && event.owner === 1);
+      if (struck.length > 0) alertTicks.push(tick);
+    }
+    expect(alertTicks).toEqual([0, FIRST_DUE_TICK, FIRST_DUE_TICK * 2]);
   });
 });

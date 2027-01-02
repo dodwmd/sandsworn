@@ -10,6 +10,7 @@ import { SpatialHash } from "./spatial";
 import { candidatesInReach, indexTarget } from "./targetSearch";
 import type { Sim } from "./tick";
 import { despawnEntity, siteOf, type World } from "./world";
+import { AlertThrottle } from "./alertThrottle";
 import { sinkWyrm } from "./wyrmSubmerge";
 import { EntityKind } from "./defs";
 
@@ -24,13 +25,24 @@ function sideOf(owner: number, sides: number): number {
   return owner < 0 ? sides - 1 : owner;
 }
 
+interface CombatState {
+  readonly indexes: readonly SpatialHash[];
+  readonly pending: Int32Array;
+  readonly alerts: AlertThrottle;
+}
+
 class CombatPass {
+  private readonly indexes: readonly SpatialHash[];
+  private readonly pending: Int32Array;
+  private readonly alerts: AlertThrottle;
+
   constructor(
     private readonly world: World,
     private readonly table: CombatTable,
-    private readonly indexes: readonly SpatialHash[],
-    private readonly pending: Int32Array,
-  ) {}
+    state: CombatState,
+  ) {
+    ({ indexes: this.indexes, pending: this.pending, alerts: this.alerts } = state);
+  }
 
   run(): void {
     this.indexTargets();
@@ -139,7 +151,15 @@ class CombatPass {
       store.hp[id] -= this.pending[id];
       this.pending[id] = 0;
       if (store.hp[id] <= 0) this.destroy(id);
+      else this.alertOwner(id);
     }
+  }
+
+  private alertOwner(id: number): void {
+    const { store, events, tick } = this.world;
+    if (store.owner[id] < 0 || !this.alerts.take(id, store.gen[id], tick)) return;
+    const structure = store.kind[id] === EntityKind.structure;
+    events.push({ type: "assetAttacked", id, structure, ...siteOf(this.world, id) });
   }
 
   private destroy(id: number): void {
@@ -178,7 +198,7 @@ class CombatPass {
   }
 }
 
-export function installCombat(sim: Sim, table: CombatTable): void {
+export function installCombat(sim: Sim, table: CombatTable, alertCooldownTicks: number): void {
   const { world } = sim;
   const sides = world.players.length + 1;
   const indexes = Array.from(
@@ -186,8 +206,9 @@ export function installCombat(sim: Sim, table: CombatTable): void {
     () => new SpatialHash(world.grid.width, world.grid.height, CELL_SIZE),
   );
   const pending = new Int32Array(world.store.capacity);
+  const alerts = new AlertThrottle(world.store.capacity, alertCooldownTicks);
   sim.systems.push((current) => {
     if (current.battle.outcome === Outcome.Running)
-      new CombatPass(current, table, indexes, pending).run();
+      new CombatPass(current, table, { indexes, pending, alerts }).run();
   });
 }
