@@ -1,13 +1,8 @@
-import { rawGameContent } from "../../../src/data/content";
-import { loadGameData } from "../../../src/data/loader";
-import { createDefLookup } from "../../../src/sim/defs";
 import type { LoggedCommand } from "../../../src/sim/commands";
 import { createSimFromInit } from "../../../src/worker/simFactory";
-import { createCommander } from "./houseCommander";
+import { createCommander, type UnitItemRecord } from "./houseCommander";
+import { defs } from "./houseData";
 import { HOUSE_SCRIPTS } from "./houseScripts";
-
-export const data = loadGameData(rawGameContent);
-const defs = createDefLookup(data);
 
 const RUN_LIMIT_TICKS = 48000;
 const SNAPSHOT_EVERY = 1000;
@@ -19,24 +14,19 @@ export interface HouseRun {
   readonly rejections: string[];
   readonly placed: string[];
   readonly queuedUnits: Map<string, number>;
-  readonly unitSpend: number;
-  readonly unitListSpend: number;
+  readonly unitItems: UnitItemRecord[];
   readonly structuresAt: (tick: number) => string[];
 }
 
-function tally(
-  log: readonly LoggedCommand[],
-): Pick<HouseRun, "placed" | "queuedUnits" | "unitListSpend"> {
+function tally(log: readonly LoggedCommand[]): Pick<HouseRun, "placed" | "queuedUnits"> {
   const placed: string[] = [];
   const queuedUnits = new Map<string, number>();
-  let unitListSpend = 0;
   for (const { command } of log) {
     if (command.type === "placeStructure") placed.push(command.structureId);
     if (command.type !== "queueUnit") continue;
     queuedUnits.set(command.unitId, (queuedUnits.get(command.unitId) ?? 0) + 1);
-    unitListSpend += defs.unit(command.unitId)?.def.cost ?? 0;
   }
-  return { placed, queuedUnits, unitListSpend };
+  return { placed, queuedUnits };
 }
 
 function opponentOf(house: string): string {
@@ -68,7 +58,7 @@ export function playHouse(house: string, seed = 42): HouseRun {
     firstArmyTick: commander.firstArmyTick(),
     rejections: commander.rejections,
     structuresAt: (tick) => snapshots.get(tick) ?? [],
-    unitSpend: commander.unitSpend(),
+    unitItems: commander.unitItems(),
     ...tally(sim.log),
   };
 }

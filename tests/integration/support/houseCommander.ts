@@ -5,12 +5,19 @@ import { buildStep } from "./houseBuilding";
 import { sendIdleHarvesters, trainAt } from "./houseTraining";
 import { createHouseView, HUMAN, type HouseScript, type HouseView } from "./houseView";
 
+export interface UnitItemRecord {
+  readonly unitId: string;
+  readonly cost: number;
+  readonly hp: number;
+  readonly buildSpeed: number;
+}
+
 export interface Commander {
   readonly step: () => SimEvent[];
   readonly view: HouseView;
   readonly rejections: string[];
   readonly firstArmyTick: () => number | undefined;
-  readonly unitSpend: () => number;
+  readonly unitItems: () => UnitItemRecord[];
 }
 
 const DECISION_TICKS = 20;
@@ -56,14 +63,15 @@ export function createCommander(sim: Sim, defs: DefLookup, script: HouseScript):
   const rejections: string[] = [];
   const wave: Wave = { members: new Set<number>(), assaulting: false };
   const seenItems = new Set<number>();
-  let unitSpend = 0;
+  const unitItems: UnitItemRecord[] = [];
   let firstArmyTick: number | undefined;
 
   function countNewUnitItems(): void {
     for (const item of world.production.items) {
       if (item.player !== HUMAN || item.producerId < 0 || seenItems.has(item.id)) continue;
       seenItems.add(item.id);
-      unitSpend += item.cost;
+      const { cost, hp, buildSpeed } = item;
+      unitItems.push({ unitId: defs.unitAt(item.index)?.id ?? "?", cost, hp, buildSpeed });
     }
   }
 
@@ -94,5 +102,5 @@ export function createCommander(sim: Sim, defs: DefLookup, script: HouseScript):
     return events;
   }
 
-  return { step, view, rejections, firstArmyTick: () => firstArmyTick, unitSpend: () => unitSpend };
+  return { step, view, rejections, firstArmyTick: () => firstArmyTick, unitItems: () => unitItems };
 }

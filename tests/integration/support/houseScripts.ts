@@ -1,12 +1,13 @@
+import { level01 } from "./houseData";
 import type { HouseScript } from "./houseView";
 
-const FIELDS = [
-  { x: 30, y: 72 },
-  { x: 48, y: 48 },
-  { x: 24, y: 36 },
-  { x: 72, y: 70 },
-];
-const ENEMY_YARD = { x: 82, y: 14 };
+const { playerStart, glintFields, enemy } = level01;
+const distanceFromStart = (field: { x: number; y: number }): number =>
+  Math.max(Math.abs(field.x - playerStart.x), Math.abs(field.y - playerStart.y));
+const FIELDS = glintFields
+  .map(({ x, y }) => ({ x, y }))
+  .sort((a, b) => distanceFromStart(a) - distanceFromStart(b));
+const ENEMY_YARD = { x: enemy.start.x, y: enemy.start.y };
 const BASE = {
   harvesters: 4,
   fields: FIELDS,

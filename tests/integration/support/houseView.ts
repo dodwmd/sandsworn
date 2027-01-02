@@ -38,8 +38,9 @@ export interface HouseView {
   readonly unitsNamed: (name: string) => number[];
   readonly armyIds: () => number[];
   readonly affordable: (cost: number) => boolean;
+  readonly priceOf: (unitId: string) => number;
   readonly commit: (cost: number) => void;
-  readonly richestField: () => Tile;
+  readonly nearestStockedField: () => Tile;
   readonly newDecision: () => void;
   readonly structureQueue: () => { index: number; ready: boolean }[];
   readonly producing: (producer: number) => boolean;
@@ -85,10 +86,16 @@ export function createHouseView(sim: Sim, defs: DefLookup, script: HouseScript):
       ),
     affordable: (cost) =>
       world.players[HUMAN].supplies - committedSupplies(world, HUMAN) - pending >= cost,
+    priceOf: (unitId) => {
+      const list = defs.unit(unitId)?.def.cost ?? Infinity;
+      const faction = defs.faction(world.players[HUMAN].factionId);
+      return Math.floor((list * (faction?.modifiers.unitCost ?? 1000)) / 1000);
+    },
     commit: (cost) => {
       pending += cost;
     },
-    richestField: () => script.fields.find((field) => remaining(field) > 0) ?? script.fields[0],
+    nearestStockedField: () =>
+      script.fields.find((field) => remaining(field) > 0) ?? script.fields[0],
     newDecision: () => {
       pending = 0;
     },

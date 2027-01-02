@@ -34,7 +34,7 @@ export function trainAt(view: HouseView, producer: number, trained: Map<string, 
   if (unitId === undefined) return;
   ensureRally(view, producer);
   if (view.producing(producer)) return;
-  const cost = view.defs.unit(unitId)?.def.cost ?? Infinity;
+  const cost = view.priceOf(unitId);
   if (!view.affordable(cost)) return;
   view.commit(cost);
   view.sim.submit({ type: "queueUnit", player: HUMAN, producerId: producer, unitId }, HUMAN);
@@ -52,5 +52,5 @@ export function sendIdleHarvesters(view: HouseView): void {
         store.carriedBy[id] === NOT_CARRIED,
     );
   if (idle.length === 0) return;
-  view.sim.submit({ type: "harvest", unitIds: idle, ...view.richestField() }, HUMAN);
+  view.sim.submit({ type: "harvest", unitIds: idle, ...view.nearestStockedField() }, HUMAN);
 }
