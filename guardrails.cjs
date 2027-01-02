@@ -112,7 +112,11 @@ const WALL_CLOCK_DATE_SYNTAX = [
     message: "No wall-clock time in the sim.",
   },
   { selector: "CallExpression[callee.name='Date']", message: "No wall-clock time in the sim." },
-  { selector: DATE_USED_AS_VALUE, message: "Date may only be constructed with an argument or used for Date.UTC; no aliasing, wrapping or passing it as a value." },
+  {
+    selector: DATE_USED_AS_VALUE,
+    message:
+      "Date may only be constructed with an argument or used for Date.UTC; no aliasing, wrapping or passing it as a value.",
+  },
 ];
 
 const layerPath = (layers) => `^src/(${layers.join("|")})`;
