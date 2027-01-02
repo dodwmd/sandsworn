@@ -79,6 +79,23 @@ describe("liftPickup", () => {
     expect(sim.world.store.order[held]).toBe(Order.Hold);
   });
 
+  it.each([
+    ["harvester", DEFS.harvester],
+    ["tank", DEFS.tank],
+  ])("keeps a held %s on hold after it is set down", (_name, def) => {
+    const sim = liftRig();
+    const lifter = spawn(sim, DEFS.lifter, 4, 4);
+    const held = spawn(sim, def, 4, 4);
+    sim.world.store.order[held] = Order.Hold;
+    sim.submit({ type: "liftPickup", lifterId: lifter, targetId: held }, 0);
+    stepTimes(sim, 3);
+    sim.submit({ type: "liftDrop", lifterId: lifter, x: 8, y: 5 }, 0);
+    const events = stepTimes(sim, 8);
+    expect(events).toContainEqual(expect.objectContaining({ type: "unitDropped", id: held }));
+    expect(sim.world.store.carriedBy[held]).toBe(-1);
+    expect(sim.world.store.order[held]).toBe(Order.Hold);
+  });
+
   it("drops the order of a carried unit that was not held", () => {
     const sim = liftRig();
     const lifter = spawn(sim, DEFS.lifter, 4, 4);

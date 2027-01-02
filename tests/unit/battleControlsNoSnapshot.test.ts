@@ -48,8 +48,8 @@ function click(detail: number): void {
   window.dispatchEvent(at("mouseup"));
 }
 
-describe("selection aids before the first snapshot", () => {
-  it("a double click, Shift+digit and the last built key do nothing and raise no error", () => {
+describe("selection aids with no snapshot to read", () => {
+  it("the host ignores a double click, Shift+digit and the last built key and raises no error", () => {
     expect(() => {
       click(1);
       click(2);
