@@ -4,6 +4,7 @@ import type { FactionDef, LevelDef } from "../data/schema";
 import { createDefLookup, type DefLookup, type DefSource } from "./defs";
 import { seedGlintFields } from "./glintSeeding";
 import { layStartingSlabs } from "./startingSlabs";
+import { modifierOf } from "./production-math";
 import { spawnStartingStructures } from "./startingStructureSpawn";
 import { spawnStartingUnits } from "./startingUnitSpawn";
 import { spawnSeatStructure } from "./structureSpawn";
@@ -84,6 +85,9 @@ export function createLevelWorld(data: GameData, level: LevelDef, init: LevelIni
     players: playersFor(init, level),
     tiles: map.tiles,
   });
+  world.unitSpeedPerMille = world.players.map((seat) =>
+    modifierOf(factionOf(data, seat.factionId), "unitSpeed"),
+  );
   world.battle.homeRadius = level.enemy.restraint?.homeRadius ?? DEFAULT_HOME_RADIUS;
   layStartingSlabs(world.grid, level.startingSlabs);
   seedGlintFields(world.grid, level.glintFields);

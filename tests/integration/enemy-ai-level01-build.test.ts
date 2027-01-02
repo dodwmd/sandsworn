@@ -4,7 +4,7 @@ import { playRestraint, sendEveryFighter } from "./support/restraintGame";
 
 const RUN_TICKS = 7000;
 const SEED = 42;
-const RUSH_TICK = 1500;
+const RUSH_TICK = 1000;
 
 interface Expectation {
   readonly player: string;
