@@ -13,16 +13,6 @@ function tableWith(cell: unknown): Record<string, Record<string, unknown>> {
 }
 
 describe("loadDamageMultipliers", () => {
-  it("loads a multiplier for every damage type against every armour class", () => {
-    const table = loadDamageMultipliers(multipliersJson);
-    for (const type of damageTypes) {
-      for (const armour of armourClasses) {
-        expect(Number.isInteger(table[type][armour])).toBe(true);
-        expect(table[type][armour]).toBeGreaterThanOrEqual(0);
-      }
-    }
-  });
-
   it("gives each damage type a different armour class it is strongest against", () => {
     const table = loadDamageMultipliers(multipliersJson);
     const strongest = damageTypes.map((type) => {

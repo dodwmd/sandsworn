@@ -35,6 +35,15 @@ const storm = {
   damage: 2,
 };
 
+describe("level name", () => {
+  it.each([
+    ["empty", ""],
+    ["blank", "   "],
+  ])("rejects a %s name", (_label, name) => {
+    expect(withLevel({ name }).success).toBe(false);
+  });
+});
+
 describe("startingSlabs", () => {
   it("accepts a list of rectangles", () => {
     expect(withLevel({ startingSlabs: [{ x: 1, y: 2, w: 6, h: 6 }] }).success).toBe(true);
