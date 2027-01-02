@@ -101,6 +101,13 @@ assets/renders/**/*
 !assets/renders/tessarine/harvester/pose_sheet.png
 !assets/renders/tessarine/harvester/rts.png
 !assets/renders/tessarine/harvester/rts_far.png
+!assets/renders/tessarine/medium-tank/hero_3q.png
+!assets/renders/tessarine/medium-tank/contact_sheet.png
+!assets/renders/tessarine/medium-tank/wear_sheet.png
+!assets/renders/tessarine/medium-tank/pose_sheet.png
+!assets/renders/tessarine/medium-tank/rts.png
+!assets/renders/tessarine/medium-tank/rts_far.png
+!assets/renders/tessarine/medium-tank/rts_far_outline.png
 !assets/renders/tessarine/lifter/hero_3q.png
 !assets/renders/tessarine/lifter/contact_sheet.png
 !assets/renders/tessarine/lifter/wear_sheet.png
