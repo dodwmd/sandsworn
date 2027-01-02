@@ -16,17 +16,37 @@ ALL = "all"
 PREFIX = "medium_tank_"
 POD_R = 0.135
 TUBE_R = 0.075
-PRIMARY_MEMBERS = ("rail_L", "rail_R", "cross_rear", "cross_front", "turret_ring", "sleeve", "barrel")
-CLOTH_NODES = ("roof", "rear_cloth", "flap_L", "flap_R", "hatch_cmd", "hatch_ldr", "plate_front", "scale_row", "skirt_L1", "skirt_L2", "skirt_R1", "skirt_R2")
+RAIL_X, RAIL_Y, RAIL_Z = 0.30, 0.56, 0.31
+POST_R, POST_X, POST_Y, POST_BASE, POST_TOP = 0.075, 0.18, (-0.05, 0.18), 0.43, 0.60
+BARREL_Z = 0.53
+
+
+def skeleton_members():
+    """{name: (node, start, end, radius)} of the primary members T1 counts: the straight tubes of the skeleton, which are the hull rails and
+    cross tubes and the turret's canopy posts. Sheets (cloth, plates, skirts), solids (turret drum, race collar, bogie pods), the gun barrel
+    (chapter 11 T1 allows 0.06) and stowed cargo (bedrolls, bags) are not members."""
+    members = {}
+    for label, side in (("L", -1), ("R", 1)):
+        members[f"rail_{label}"] = ("hull", (side * RAIL_X, -RAIL_Y, RAIL_Z), (side * RAIL_X, RAIL_Y, RAIL_Z), TUBE_R)
+        for y, end in zip(POST_Y, ("rear", "front")):
+            members[f"post_{end}_{label}"] = ("turret", (side * POST_X, y, POST_BASE), (side * POST_X, y, POST_TOP), POST_R)
+    for y, end in ((-RAIL_Y, "rear"), (RAIL_Y, "front")):
+        members[f"cross_{end}"] = ("hull", (-RAIL_X, y, RAIL_Z), (RAIL_X, y, RAIL_Z), TUBE_R)
+    return members
+
+
+MEMBERS = skeleton_members()
+
 
 # part: (pivot, hinge axis); the pivot is the real joint and moves with its part in every state
 HINGES = {
     "rear_cloth": ((0.0, -0.15, 0.64), (1.0, 0.0, 0.0)),
-    "barrel": ((0.0, 0.33, 0.51), (1.0, 0.0, 0.0)),
+    "barrel": ((0.0, 0.27, BARREL_Z), (1.0, 0.0, 0.0)),
 }
 BEATS = {
     "rear_cloth_swing": {"part": "rear_cloth", "range": (-10.0, 0.0)},
     "recoil": {"part": "barrel", "distance": 0.12, "steps": 3},
+    "turret_yaw": {"part": "turret", "step": 5.0},
 }
 TRACK_TAGS = ("FL", "FR", "BL", "BR")
 PARENT = {

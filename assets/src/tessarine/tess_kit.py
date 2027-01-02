@@ -40,6 +40,7 @@ class Cloth(NamedTuple):
     rim_region: Optional[int] = None
     relief: Optional[Callable] = None
     inner_region: Optional[int] = None
+    border_tape: bool = True
 
 
 def smooth_step(edge0, edge1, x):
@@ -118,7 +119,8 @@ class SlabBuilder:
             return region
         u, v = (i + 0.5) / self.nu, (j + 0.5) / self.nv
         edge = min(u * spec.span[0], (1 - u) * spec.span[0], v * spec.span[1], (1 - v) * spec.span[1])
-        return pal.SALT if edge < SALT_HEM or self.beside_team(i, j) else region
+        taped = self.spec.border_tape and edge < SALT_HEM
+        return pal.SALT if taped or self.beside_team(i, j) else region
 
     def beside_team(self, i, j):
         """True when a neighbouring cell of another low-poly cell is TEAM: this cell is the canvas side of the seam."""

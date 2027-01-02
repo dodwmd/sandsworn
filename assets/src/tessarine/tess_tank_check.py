@@ -21,6 +21,7 @@ import tess_palette as pal
 import tess_tank_contact_check as tank_contact
 import tess_tank_maps_check as tank_maps
 import tess_tank_pose_check as poses
+import tess_tank_salt_check as salt
 import tess_tank_side_check as side
 import tess_tank_states as states
 import tess_tank_value_check as value
@@ -36,7 +37,7 @@ TEAM_MEAN_TARGET = 10.0
 ISLAND_MIN = (0.25, 0.10)
 PALETTE_DELTA_E_MAX = 3.0
 VALUE_STATES = (100, 60)
-RIVAL = os.path.join("meridian", "units", "medium-tank.glb")
+INFO_VALUE_STATES = (25,)
 NAMES = tuple(dict.fromkeys(["hull", *states.PARENT]))
 BEAT_MIN_TIP = 0.06
 MEMBER_DIAMETER_MIN = 0.15
@@ -153,6 +154,20 @@ def value_split(glb, wear, report):
     report(f"wear {wear}: frame tubes mean pre-AO luminance {frame:.3f} < {value.DARK_MAX}", frame < value.DARK_MAX)
 
 
+def salt_share(glb, wear, report):
+    for weighting, share in salt.salt_shares(glb).items():
+        report(f"wear {wear}: salt white is {100 * share:.1f}% of the {weighting} (seam tape and hatch numerals only, <= {100 * salt.SALT_SHARE_MAX:.0f}%)", share <= salt.SALT_SHARE_MAX)
+
+
+def value_info(glb, wear):
+    """Printed, not gated: which wear states carry the value split is an open owner question."""
+    for count_team in (True, False):
+        light, mid, dark = value.surface_shares(glb, count_team)
+        print(f"INFO wear {wear}: pre-AO surface {'with' if count_team else 'without'} TEAM: {100 * light:.1f}% light, {100 * mid:.1f}% mid, {100 * dark:.1f}% dark")
+    light, mid, dark = value.camera_shares(glb)
+    print(f"INFO wear {wear}: pre-AO RTS pixels {100 * light:.1f}% light, {100 * mid:.1f}% mid, {100 * dark:.1f}% dark")
+
+
 def principal_extents(points):
     centred = points - points.mean(axis=0)
     _, _, axes = np.linalg.svd(centred, full_matrices=False)
@@ -176,7 +191,8 @@ def bowed_cloth(glb, report):
 
 
 def members(report):
-    report(f"T1: frame tube diameter {2 * states.TUBE_R:.3f} >= {MEMBER_DIAMETER_MIN}, {len(states.PRIMARY_MEMBERS)} primary members <= 8 ({', '.join(states.PRIMARY_MEMBERS)})", 2 * states.TUBE_R >= MEMBER_DIAMETER_MIN and len(states.PRIMARY_MEMBERS) <= 8)
+    thin = [name for name, (_, _, _, radius) in states.MEMBERS.items() if 2 * radius < MEMBER_DIAMETER_MIN]
+    report(f"T1: every member is at least {MEMBER_DIAMETER_MIN} across (thin {thin}), {len(states.MEMBERS)} primary members <= 8 ({', '.join(states.MEMBERS)})", not thin and len(states.MEMBERS) <= 8)
 
 
 def monotonic(models, report):
@@ -202,9 +218,12 @@ def check_state(glb, rest, wear, report):
     team_islands(glb, wear, report)
     colour_rules(glb, wear, report)
     contacts(glb, wear, report)
+    salt_share(glb, wear, report)
     if wear in VALUE_STATES:
         team_pixels(glb, wear, report)
         value_split(glb, wear, report)
+    if wear in INFO_VALUE_STATES:
+        value_info(glb, wear)
 
 
 def main():

@@ -6,9 +6,11 @@ stay on its joint. Cloth is closed slabs (tess_kit), holes and wreck stubs are t
 
 Layout, +Y forward: a rectangular tube frame (two rails, two cross tubes) lifted 0.235 above the sand, carried by four small
 open bogies (two balloon wheels under a tread band, canvas wheel covers outside). The frame is hung with overlapping steel
-scale (front plate, short side skirts), two TEAM hatch covers and two bedrolls. The turret is a dark ring under a bowed canvas
-canopy open at the back, with a raked TEAM panel, a rear cloth that trails over the engine deck, two TEAM stowage bags and a
-long barrel that slides through a sleeve ring.
+scale (front plate, scale row), short canvas side skirts, two TEAM hatch covers and two bedrolls, and holds a dark collar under
+the turret. The turret is a dark drum that turns about its vertical axis on that collar and carries everything above it: four
+canopy posts, a bowed canvas canopy open at the back with a raked TEAM panel, a rear cloth that trails over the engine deck, two
+TEAM stowage bags on the canopy flaps and a long barrel that slides through a sleeve ring. Nothing on the turret comes within
+0.01 tile of a hull part at any turn angle, so it sweeps the full circle.
 """
 
 import math
@@ -25,31 +27,33 @@ from tess_kit import Cloth, TPart, bowed_patch
 __all__ = ["ANCHOR_HOSTS", "build", "node_transforms", "parents", "tri_count"]
 ANCHOR_HOSTS, parents = states.ANCHOR_HOSTS, states.parents
 TUBE_R = states.TUBE_R
-RAIL_X, RAIL_Y, RAIL_Z = 0.30, 0.56, 0.31
+RAIL_X, RAIL_Y, RAIL_Z = states.RAIL_X, states.RAIL_Y, states.RAIL_Z
 RAIL_TOP = RAIL_Z + TUBE_R
 POD_R, POD_HALF_GAP, POD_YC = states.POD_R, 0.07, 0.445
 POD_X = (0.355, 0.499)
 LUG_PITCH, LUG_R = 0.045, 0.011
-DRUM_CENTRE, DRUM_R, DRUM_Z = (0.0, 0.05), 0.30, (0.37, 0.43)
-BARREL_Z, SLEEVE_Y, SLEEVE_R = 0.51, (0.30, 0.36), (0.056, 0.095)
+DRUM_CENTRE, DRUM_R, DRUM_Z = (0.0, 0.05), 0.22, (0.37, 0.43)
+RACE_R, RACE_GAP = 0.25, 0.005
+SLEEVE_Y, SLEEVE_R = (0.24, 0.30), (0.056, 0.095)
+BARREL_Z = states.BARREL_Z
 BARREL_PROFILE = ((0.10, 0.06), (0.22, 0.06), (0.24, 0.048), (0.85, 0.048), (0.87, 0.06), (1.14, 0.06))
 MUZZLE_Y = 1.14
 BARREL_WRAP = (0.24, 0.85)
 ROOF_Y, ROOF_HALF, ROOF_EDGE_Z, ROOF_BOW = (-0.15, 0.27), 0.30, 0.58, 0.06
-ROOF_CELLS, ROOF_TEAM = (4, 3), {(1, 0), (2, 0), (1, 1), (2, 1), (1, 2), (2, 2)}
-STUB_DROP = 0.20
+ROOF_CELLS, ROOF_TEAM = (4, 4), {(1, 0), (2, 0), (1, 1), (2, 1), (1, 2), (2, 2)}
+STUB_DROP = 0.18
+ROOF_STUB = {(1, 1), (2, 1)}
 TAIL_Y, TAIL_END_Z, TAIL_CELLS = (-0.158, -0.62), 0.51, (4, 2)
 FLAP_Z, FLAP_BOW = (0.565, 0.50), 0.045
-POST_R, POST_Y = 0.05, (-0.05, 0.27)
 PLATE_Y, PLATE_HALF, PLATE_BOW = 0.625, 0.31, 0.06
 PLATE_ROWS = {"plate_front": (RAIL_TOP, 0.295), "scale_row": (0.295, 0.205)}
 SKIRTS = {"skirt_L1": (-1, 0.05, 0.52, 0.05), "skirt_L2": (-1, -0.36, -0.02, 0.04), "skirt_R1": (1, 0.05, 0.52, 0.05), "skirt_R2": (1, -0.36, -0.02, 0.04)}
 SKIRT_Z = (RAIL_TOP, 0.275)
 SKIRT_X = 0.43
-HATCH_X, HATCH_Y, HATCH_Z, HATCH_BOW, HATCH_CELLS = (0.05, 0.31), (0.405, 0.58), 0.40, 0.03, (2, 2)
-HATCH_STUB = {(1, 0)}
-BAG_CENTRE, BAG_HALF, BAG_Z = (0.40, -0.30), (0.095, 0.14), 0.385
-BAG_STUB_CENTRE, BAG_STUB_HALF, BAG_STUB_Z = (0.34, -0.30), (0.07, 0.10), 0.43
+HATCH_X, HATCH_Y, HATCH_Z, HATCH_BOW, HATCH_CELLS = (0.05, 0.31), (0.405, 0.58), 0.39, 0.03, (2, 2)
+HATCH_STUB, HATCH_STUB_DROP = {(1, 0)}, 0.01
+BAG_CENTRE, BAG_HALF, BAG_Z = (0.405, -0.10), (0.095, 0.14), 0.47
+BAG_STUB_CENTRE, BAG_STUB_HALF, BAG_STUB_Z = (0.27, -0.05), (0.07, 0.10), 0.43
 BAG_PROFILE = ((0.0, 1.0), (0.03, 1.0), (0.105, 0.95), (0.15, 0.5))
 BAG_STUB = ((0.0, 1.0), (0.03, 1.0), (0.055, 0.75))
 BEDROLL_X, BEDROLL_Y, BEDROLL_Z = 0.41, (-0.60, -0.46), 0.385
@@ -74,19 +78,25 @@ def scale_relief(rows):
     return relief
 
 
-def hull(hp):
+def member_tubes(P, node, segs):
+    for host, start, end, radius in states.MEMBERS.values():
+        if host == node:
+            P.tube(V(*start), V(*end), radius, pal.SPAR, segs)
+
+
+def turret_race(P, hp, wear):
+    """The hull's seat under the turret drum, a fixed collar one gap below the drum's underside in the state's own turret drop."""
+    drop = states.STATE[wear].get("shift", {}).get("turret", (0.0, 0.0, 0.0))[2]
+    solids.prism_z(P, DRUM_CENTRE, RACE_R, RAIL_Z, DRUM_Z[0] + drop - RACE_GAP, 20 if hp else 10, lambda kind: pal.SPAR)
+
+
+def hull(hp, wear):
     P = TPart("hull", hp)
-    n = segs(hp)
-    for x in (-RAIL_X, RAIL_X):
-        P.tube(V(x, -RAIL_Y, RAIL_Z), V(x, RAIL_Y, RAIL_Z), TUBE_R, pal.SPAR, n)
-    for y in (-RAIL_Y, RAIL_Y):
-        P.tube(V(-RAIL_X, y, RAIL_Z), V(RAIL_X, y, RAIL_Z), TUBE_R, pal.SPAR, n)
+    member_tubes(P, "hull", segs(hp))
     for x in (-RAIL_X, RAIL_X):
         for y in (-0.36, 0.0, 0.36):
             P.lashing(V(x, y, RAIL_Z), (0, 1, 0), TUBE_R)
-    for x in (-RAIL_X, RAIL_X):
-        for y in POST_Y:
-            P.tube(V(x, y, RAIL_Z), V(x, y, ROOF_EDGE_Z - 0.01), POST_R, pal.SPAR, n)
+    turret_race(P, hp, wear)
     P.markers["anchor_exhaust_L"] = V(-0.20, -0.60, 0.44)
     P.markers["anchor_exhaust_R"] = V(0.20, -0.60, 0.44)
     P.markers["smoke_engine"] = V(0.0, -0.40, 0.43)
@@ -135,7 +145,7 @@ def track(hp, tag, wear):
 def plate_region(name, wear):
     if wear == 0 or name == "plate_front":
         return pal.SCORCH if wear == 0 else pal.SPAR
-    return pal.SALT
+    return pal.STEEL
 
 
 def plate(hp, name, wear):
@@ -153,14 +163,15 @@ def skirt(hp, name):
     corners = [V(x, y0, SKIRT_Z[0]), V(x, y1, SKIRT_Z[0]), V(x, y0, SKIRT_Z[1]), V(x, y1, SKIRT_Z[1])]
     surface, outward = bowed_patch(*corners, bow, V(side, 0, 0))
     P = TPart(name, hp)
-    P.cloth(Cloth(surface, (3, 1), pal.SALT, outward, span=(y1 - y0, SKIRT_Z[0] - SKIRT_Z[1]), relief=scale_relief(SHEDS["skirt"]), inner_region=pal.SPAR))
+    P.cloth(Cloth(surface, (3, 1), pal.CANVAS, outward, span=(y1 - y0, SKIRT_Z[0] - SKIRT_Z[1]), relief=scale_relief(SHEDS["skirt"]), inner_region=pal.SPAR, border_tape=False))
     return P
 
 
 def hatch(hp, side, wear):
     name = "hatch_cmd" if side > 0 else "hatch_ldr"
     x0, x1 = (side * HATCH_X[0], side * HATCH_X[1])
-    surface, outward = bowed_patch(V(x0, HATCH_Y[0], HATCH_Z), V(x1, HATCH_Y[0], HATCH_Z), V(x0, HATCH_Y[1], HATCH_Z), V(x1, HATCH_Y[1], HATCH_Z), HATCH_BOW, V(0, 0, 1))
+    z = HATCH_Z - (HATCH_STUB_DROP if wear == 0 else 0.0)
+    surface, outward = bowed_patch(V(x0, HATCH_Y[0], z), V(x1, HATCH_Y[0], z), V(x0, HATCH_Y[1], z), V(x1, HATCH_Y[1], z), HATCH_BOW, V(0, 0, 1))
     keep = (lambda i, j: (i, j) in HATCH_STUB) if wear == 0 else None
     P = TPart(name, hp)
     P.cloth(Cloth(surface, HATCH_CELLS, pal.TEAM, outward, team=True, keep=keep, span=(HATCH_X[1] - HATCH_X[0], HATCH_Y[1] - HATCH_Y[0]), rim_region=pal.SCORCH if wear == 0 else pal.SALT))
@@ -181,6 +192,7 @@ def turret(hp, wear):
     regions = {"side": pal.SPAR, "top": skin(wear), "bottom": pal.SPAR}
     solids.prism_z(P, DRUM_CENTRE, DRUM_R, DRUM_Z[0], DRUM_Z[1], 10 if not hp else 20, lambda kind: regions[kind])
     solids.annulus_y(P, 0.0, BARREL_Z, SLEEVE_Y, SLEEVE_R, 8, pal.SPAR)
+    member_tubes(P, "turret", segs(hp))
     P.markers["smoke_turret"] = V(0.0, 0.05, 0.67)
     return P
 
@@ -195,9 +207,9 @@ def roof_surface(drop):
 def roof(hp, wear):
     P = TPart("roof", hp)
     drop = STUB_DROP if wear == 0 else 0.0
-    keep = (lambda i, j: (i, j) in ROOF_TEAM) if wear == 0 else None
+    keep = (lambda i, j: (i, j) in ROOF_STUB) if wear == 0 else None
     span = (2 * ROOF_HALF, ROOF_Y[1] - ROOF_Y[0])
-    P.cloth(Cloth(roof_surface(drop), ROOF_CELLS, skin(wear), lambda u, v: V(0, 0, 1), team=True, keep=keep, span=span, team_cells=lambda i, j: (i, j) in ROOF_TEAM))
+    P.cloth(Cloth(roof_surface(drop), ROOF_CELLS, skin(wear), lambda u, v: V(0, 0, 1), team=True, keep=keep, span=span, team_cells=lambda i, j: (i, j) in ROOF_TEAM, border_tape=False))
     return P
 
 
@@ -206,7 +218,7 @@ def flap(hp, side):
     x0, x1 = side * ROOF_HALF, side * (ROOF_HALF - 0.005)
     corners = [V(x0, ROOF_Y[0], FLAP_Z[0]), V(x0, ROOF_Y[1], FLAP_Z[0]), V(x1, ROOF_Y[0], FLAP_Z[1]), V(x1, ROOF_Y[1], FLAP_Z[1])]
     surface, outward = bowed_patch(*corners, FLAP_BOW, V(side, 0, 0))
-    P.cloth(Cloth(surface, (3, 1), pal.CANVAS, outward, inner_visible=True, span=(ROOF_Y[1] - ROOF_Y[0], FLAP_Z[0] - FLAP_Z[1])))
+    P.cloth(Cloth(surface, (3, 1), pal.CANVAS, outward, inner_visible=True, span=(ROOF_Y[1] - ROOF_Y[0], FLAP_Z[0] - FLAP_Z[1]), border_tape=False))
     return P
 
 
@@ -218,7 +230,7 @@ def rear_cloth(hp, wear):
         return V(-ROOF_HALF + 2 * ROOF_HALF * u, lerp(TAIL_Y[0], TAIL_Y[1], v), edge + ROOF_BOW * 4 * u * (1 - u))
 
     span = (2 * ROOF_HALF, TAIL_Y[0] - TAIL_Y[1])
-    P.cloth(Cloth(surface, TAIL_CELLS, pal.CANVAS, lambda u, v: V(0, 0, 1), keep=states.cell_kept(wear, "rear_cloth"), span=span))
+    P.cloth(Cloth(surface, TAIL_CELLS, pal.CANVAS, lambda u, v: V(0, 0, 1), keep=states.cell_kept(wear, "rear_cloth"), span=span, border_tape=False))
     return P
 
 
@@ -232,7 +244,7 @@ def barrel_region(wear):
 
 
 def skin_wrap(wear):
-    return pal.SCORCH if wear == 0 else pal.SALT
+    return pal.SCORCH if wear == 0 else pal.CANVAS
 
 
 def barrel(hp, wear):
@@ -249,12 +261,12 @@ def stowage(hp, side, wear):
     profile = BAG_STUB if stub else BAG_PROFILE
     bands = [(pal.CORD, False)] + [(pal.TEAM, True)] * (len(profile) - 2)
     inward = 0 if stub else -side
-    solids.bag(P, (side * x, y, BAG_STUB_Z if stub else BAG_Z), BAG_STUB_HALF if stub else BAG_HALF, profile, bands, (pal.SPAR, pal.CORD), inward, pal.SPAR)
+    solids.bag(P, (side * x, y, BAG_STUB_Z if stub else BAG_Z), BAG_STUB_HALF if stub else BAG_HALF, profile, bands, (pal.SPAR, pal.CORD), inward, pal.HIDDEN)
     return P
 
 
 def rest_parts(hp, wear):
-    parts = [hull(hp)] + [track(hp, tag, wear) for tag in states.TRACK_TAGS]
+    parts = [hull(hp, wear)] + [track(hp, tag, wear) for tag in states.TRACK_TAGS]
     parts += [plate(hp, name, wear) for name in PLATE_ROWS] + [skirt(hp, name) for name in SKIRTS]
     parts += [hatch(hp, 1, wear), hatch(hp, -1, wear), bedroll(hp, 1), bedroll(hp, -1)]
     parts += [turret(hp, wear), roof(hp, wear), flap(hp, -1), flap(hp, 1), rear_cloth(hp, wear), barrel(hp, wear), stowage(hp, -1, wear), stowage(hp, 1, wear)]

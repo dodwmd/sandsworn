@@ -5,8 +5,8 @@ splits it into named parts with their pivots and wires one material from the bak
 tangent normal, ORM). Vertex colour: R = TEAM mask, G = wear, B = 0. Heavy-vehicle class, +Y forward, base at z 0.
 
 The pipeline helpers are the Meridian structure ones (structure_export, harvester_uv): node tree, anchors, glTF material.
-Node tree: the hull carries the bogies, skirts, plates, hatches and bedrolls and the turret, which carries the canopy, the
-stowage bags and the barrel; anchors sit under their host part. Every part is built at rest and carries its damage as the node
+Node tree: the hull carries the bogies, skirts, plates, hatches and bedrolls and the turret, which carries the canopy posts,
+the canopy, the stowage bags and the barrel; anchors sit under their host part. Every part is built at rest and carries its damage as the node
 transform (tess_tank_states).
 
 Parameters (globals before exec, or environment):

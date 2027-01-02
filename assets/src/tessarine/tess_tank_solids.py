@@ -69,7 +69,7 @@ def annulus_y(part, cx, cz, span, radii, steps, region, phase=0.0):
 
 def faces_inward(k, steps, inward):
     """True when quad k of a ring looks toward the side `inward` (a unit X sign) of the bag."""
-    return inward != 0 and -inward * math.cos((k + 0.5) * 2 * math.pi / steps) > INWARD_COS
+    return inward != 0 and inward * math.cos((k + 0.5) * 2 * math.pi / steps) > INWARD_COS
 
 
 def bag(part, centre, half_size, profile, bands, caps, inward=0, hidden=0, steps=8):

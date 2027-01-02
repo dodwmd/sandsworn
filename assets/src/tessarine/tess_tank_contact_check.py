@@ -1,8 +1,8 @@
 """Contact rules of the Tessarine medium tank GLBs: nothing floats, the bogies stand on the ground, moving parts cut through nothing.
 
 Connectivity is the harvester's (tess_harvester_contact_check): in every state and beat pose each welded piece of every node
-touches a chain of pieces that reaches the ground. The beats are the turret rear cloth swinging about its front hem and the barrel
-recoiling along its own posed axis; each is swept at rest and in steps, counting triangle crossings against every static part.
+touches a chain of pieces that reaches the ground. The beats are the turret rear cloth swinging about its front hem, the barrel
+recoiling along its own posed axis and the whole turret group traversing 360 degrees; each is swept at rest and in steps, counting triangle crossings against every static part.
 """
 
 import numpy as np
@@ -43,7 +43,15 @@ def recoil_poses(glb):
     return [(f"recoil {beat['distance'] * k / beat['steps']:.2f}", contact.lift_matrix(-axis, beat["distance"] * k / beat["steps"])) for k in range(1, beat["steps"] + 1)]
 
 
-BEATS = {"rear_cloth_swing": ("rear_cloth", swing_poses), "recoil": ("barrel", recoil_poses)}
+def yaw_poses(glb):
+    """The turret and everything it carries turned about its vertical pivot in 5 degree steps through the full circle."""
+    step = states.BEATS["turret_yaw"]["step"]
+    node = glb.model_matrix(glb.named(PREFIX + "turret"))
+    axis = node[:3, :3] @ np.array([0.0, 0.0, 1.0])
+    return [(f"turret_yaw {d:.0f} deg", contact.pose_matrix(axis, node[:3, 3], d)) for d in np.arange(step, 360.0, step)]
+
+
+BEATS = {"rear_cloth_swing": ("rear_cloth", swing_poses), "recoil": ("barrel", recoil_poses), "turret_yaw": ("turret", yaw_poses)}
 
 
 def beat_poses(glb):
