@@ -62,6 +62,11 @@
   "lifter.rescue": {
     "41": "74df37cc"
   },
+  "queued-orders": {
+    "30": "59950a01",
+    "90": "09c396cf",
+    "200": "a5aa8004"
+  },
   "rally.replay": {
     "5": "d2831bb2",
     "11": "3ce2462c",
