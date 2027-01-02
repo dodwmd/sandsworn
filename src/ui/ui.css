@@ -615,3 +615,22 @@
   color: #2b2116;
   background: #e0b45c;
 }
+
+.ui-order-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 6rem;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  white-space: nowrap;
+  pointer-events: none;
+  border: 1px solid #d94f4f;
+  border-radius: 3px;
+  background: rgb(30 12 12 / 90%);
+  color: #ffd9d9;
+  font-size: 13px;
+}
+
+.ui-order-notice[hidden] {
+  display: none;
+}

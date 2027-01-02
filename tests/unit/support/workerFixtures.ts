@@ -108,5 +108,6 @@ export function columnsOf(snapshot: SnapshotMessage): Column[] {
     carriedBy,
     snapshot.vis,
     snapshot.glint,
+    snapshot.slabs,
   ];
 }

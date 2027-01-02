@@ -5,6 +5,7 @@ import {
   DISMISS_KEY,
   HELP_KEYS,
   PLACE_READY_KEY,
+  PLAIN_MOVE_MODIFIER,
   SLAB_KEY,
   STOP_KEY,
 } from "../../src/ui/bindings";
@@ -127,5 +128,12 @@ describe("control guide", () => {
     const harvester: SelectedUnit = { id: 7, owner: 0, armed: false, lifts: false, harvests: true };
     const glint: ClickTarget = { kind: "glint", x: 3, y: 3 };
     expect(contextOrder([harvester], glint, 0)).toMatchObject({ type: "harvest" });
+  });
+
+  it("documents the lifter orders and the Meta plain move", () => {
+    expect(keysOf("Lifter pick up")).toMatch(/your ground vehicles.*single lifter/);
+    expect(keysOf("Lifter set down")).toMatch(/free ground.*carrying/);
+    expect(keysOf("Lifter plain move")).toContain(PLAIN_MOVE_MODIFIER);
+    expect(keysOf("Lifter plain move")).toMatch(/single lifter/);
   });
 });

@@ -33,7 +33,7 @@ hashWorld(world)              -> string        (8 hex digits, FNV-1a over tick, 
 
 ```text
 main -> worker: {type:'init', level, factions, seed} | {type:'commands', cmds[]} | {type:'control', action:'pause'|'resume'|'speed', value?}
-worker -> main: {type:'snapshot', tick, entities(typed arrays), events[], vis, glint, hud}
+worker -> main: {type:'snapshot', tick, entities(typed arrays), events[], vis, glint, slabs, hud}
 ```
 
 The worker posts one snapshot per wake that ran at least one step (#366): the state after the last step, with the events of every step in that wake in order, filtered per player as below. A late wake runs up to `MAX_STEPS_PER_WAKE` catch-up steps and still posts once, so `tick` can jump by more than one between snapshots and no event is lost. The renderer interpolates the last two. Headless tests use `Sim` directly.
@@ -52,7 +52,7 @@ The worker posts one snapshot per wake that ran at least one step (#366): the st
 | `structureReady` | `player` is P |
 | `commandRejected` | `player` is P |
 | `victory`, `defeat` | always (global; the client keeps only its own player's) |
-| `slabPlaced` | always, for now: the AI lays no slabs yet (#250); a fog-aware rule is needed before it does |
+| `slabPlaced` | `player` is P, or P can currently see tile `x`,`y` (a slab laid in the fog reaches P through the snapshot `slabs` layer when the tile is first seen) |
 
 The enemy AI does not read events, so its view is unchanged.
 
@@ -71,4 +71,4 @@ The enemy AI does not read events, so its view is unchanged.
 - A system that throws inside a step posts `{type:'error'}`, drops the sim and stops stepping until a new `init`. Worker `onerror` and `onmessageerror` are mapped by `createWorkerTransport` into the same `{type:'error'}` message, so `SimClient.onError` is the single error path.
 - `init` builds its level and faction registry lazily from the shared game data (`loadGameData`); an invalid data set or an unknown level or faction answers an error message.
 - The main thread starts the worker with `createWorkerTransport()` from `src/game/workerTransport.ts` and passes it to `new SimClient(...)`.
-- The snapshot carries no slab layer. The client starts from the level's own slabs (`levelTerrain`) and applies each `slabPlaced{player,x,y}` event in `events` (`src/game/slabLedger.ts`), then redraws the terrain colours (`GameScene.setGround`, #247); every wake that steps posts one snapshot carrying the events of all its steps, so no event is skipped. The ghost for the slab row uses `canBuildSlab` from the sim, so the colouring and the `placeSlab` handler share one rule (#301).
+- `slabs` (`Int32Array`, transferred, #313) is the fog-aware slab layer: the row-major index of every slab tile that is VISIBLE in `vis` and was not sent before (`SlabMemory`, `src/worker/slabMemory.ts`, held with `GlintMemory` in `SnapshotMemory`, one per `SimHost` init). A slab on a hidden or merely explored tile is never sent, so a slab first seen later is drawn when it comes into sight; a sim without fog sends every slab once. The client starts from the level's own slabs (`levelTerrain`), lays the `slabs` tiles and applies each `slabPlaced{player,x,y}` event in `events` (`src/game/slabLedger.ts`), then redraws the terrain colours (`GameScene.setGround`, #247); every wake that steps posts one snapshot carrying the events of all its steps, so no event is skipped. The ghost for the slab row uses `canBuildSlab` from the sim, so the colouring and the `placeSlab` handler share one rule (#301).
