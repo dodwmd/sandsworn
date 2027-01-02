@@ -38,9 +38,13 @@ export interface EnemyAiSetup {
   readonly data: GameData;
   readonly level: LevelDef;
   readonly slabCost: number;
+  readonly queueLimit: number;
 }
 
-export function installEnemyAi(sim: Sim, { defs, data, level, slabCost }: EnemyAiSetup): void {
+export function installEnemyAi(
+  sim: Sim,
+  { defs, data, level, slabCost, queueLimit }: EnemyAiSetup,
+): void {
   const brains = sim.world.players.filter((seat) => seat.isAI).map((s) => brainFor(data, level, s));
   if (brains.length === 0) return;
   const glintFields = level.glintFields.map(({ x, y }) => ({ x, y }));
@@ -55,6 +59,7 @@ export function installEnemyAi(sim: Sim, { defs, data, level, slabCost }: EnemyA
         glintFields,
         candidates: brain.candidates,
         slabCost,
+        queueLimit,
       });
     }
   });

@@ -1,15 +1,16 @@
 import { availableSupplies } from "./budget";
+import { unitQueueLength } from "./queueRoom";
 import type { AiCommand, AiSnapshot, EnemyConfig, OwnedStructure } from "./types";
 
-function queueLength(snapshot: AiSnapshot, producerId: number): number {
-  return snapshot.pendingUnits.filter((p) => p.producerId === producerId).length;
-}
-
 function shortestQueue(snapshot: AiSnapshot, producerDefs: string[]): OwnedStructure | undefined {
-  const producers = snapshot.structures.filter((s) => producerDefs.includes(s.defId));
+  const producers = snapshot.structures.filter(
+    (s) => producerDefs.includes(s.defId) && unitQueueLength(snapshot, s.id) < snapshot.queueLimit,
+  );
   return producers.reduce<OwnedStructure | undefined>(
     (best, s) =>
-      best === undefined || queueLength(snapshot, s.id) < queueLength(snapshot, best.id) ? s : best,
+      best === undefined || unitQueueLength(snapshot, s.id) < unitQueueLength(snapshot, best.id)
+        ? s
+        : best,
     undefined,
   );
 }

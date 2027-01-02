@@ -62,7 +62,13 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
     level.storms.map((storm) => stormScheduleOf(storm, sim.world.grid)),
     defs,
   );
-  installEnemyAi(sim, { defs, data, level, slabCost: rules.slabCost });
+  installEnemyAi(sim, {
+    defs,
+    data,
+    level,
+    slabCost: rules.slabCost,
+    queueLimit: rules.queueLimit,
+  });
   installOrderQueue(sim, { defs, limit: rules.orderQueueLimit, ground });
   installFog(sim, defs, sightTable(data));
 }

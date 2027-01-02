@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { planBuildOrder } from "../../src/ai/buildOrder";
 import { planUnitQueue } from "../../src/ai/production";
 import type { AiCommand, OwnedStructure, PendingItem } from "../../src/ai/types";
-import { built, config, pending, snapshot } from "./support/aiFixtures";
-import { run } from "./support/restraintFixtures";
+import { built, config, pending, snapshot, unit } from "./support/aiFixtures";
+import { harvester, run, waveForce } from "./support/restraintFixtures";
 
 const BARRACKS = 21;
 const SECOND_BARRACKS = 31;
@@ -40,9 +40,13 @@ describe("structure queue room", () => {
   });
 
   it("does not queue a defence structure into a full structure queue", () => {
-    const base = { pendingStructures: [pending("factory")] };
-    expect(structuresQueued(run(100, { ...base, queueLimit: 1 }).commands)).toBe(0);
-    expect(structuresQueued(run(100, { ...base, queueLimit: 2 }).commands)).toBe(1);
+    const rich = {
+      supplies: 2000,
+      units: [harvester, ...waveForce, unit(44, "infantry")],
+      pendingStructures: [pending("factory")],
+    };
+    expect(structuresQueued(run(1000, { ...rich, queueLimit: 1 }).commands)).toBe(0);
+    expect(structuresQueued(run(1000, { ...rich, queueLimit: 2 }).commands)).toBe(1);
   });
 });
 

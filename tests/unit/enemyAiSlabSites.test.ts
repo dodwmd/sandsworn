@@ -5,6 +5,7 @@ import { despawnEntity, type World } from "../../src/sim/world";
 import { ENEMY_SEAT, aiWorld } from "./support/enemyAiFixture";
 import {
   ISLAND,
+  QUEUE_LIMIT,
   SLAB_COST,
   YARD_TILES,
   addItem,
@@ -42,6 +43,10 @@ function sitesFor(
 describe("buildAiSnapshot slab sites", () => {
   it("states the slab price from the rules", () => {
     expect(snapshotOf(yardOnly()).slabCost).toBe(SLAB_COST);
+  });
+
+  it("states the queue limit from the rules", () => {
+    expect(snapshotOf(yardOnly()).queueLimit).toBe(QUEUE_LIMIT);
   });
 
   it("offers the tile that starts the closest free block big enough for the structure", () => {

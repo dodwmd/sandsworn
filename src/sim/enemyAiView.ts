@@ -10,4 +10,5 @@ export interface AiView {
   readonly glintFields: readonly Point[];
   readonly candidates: readonly string[];
   readonly slabCost: number;
+  readonly queueLimit: number;
 }

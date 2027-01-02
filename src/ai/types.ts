@@ -100,6 +100,7 @@ export interface AiPlan {
  *   for, the one tile to lay next: bare rock the seat can see, edge to edge with slab it can see
  *   that joins its own structures, free of units, inside a block that keeps its refineries' way out;
  * - slabCost is what one slab tile costs;
+ * - queueLimit is how many items one production queue holds; a full queue rejects more;
  * - points are whole tile numbers inside the map;
  * - glintSites are already filtered by fog of war;
  * - structureHealth holds the current hit points of every own structure, keyed by structure id;
@@ -121,6 +122,7 @@ export interface AiSnapshot {
   unplaceableStructures: string[];
   slabSites: Partial<Record<string, Point>>;
   slabCost: number;
+  queueLimit: number;
   glintSites: Point[];
   visibleEnemyStructures: VisibleEnemyStructure[];
   structureHealth: Record<number, number>;
