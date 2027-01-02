@@ -61,6 +61,13 @@ describe("applySlabEvents", () => {
     expect(terrain.slab.every((tile) => tile === 0)).toBe(true);
   });
 
+  it("ignores a slab at a fractional or non-numeric tile", () => {
+    const terrain = level();
+    const odd = { type: "slabPlaced", player: 0, x: "1", y: 1 };
+    expect(applySlabEvents(terrain, withEvents([placed(1.5, 1), placed(1, 2.5), odd]))).toBe(false);
+    expect(terrain.slab.every((tile) => tile === 0)).toBe(true);
+  });
+
   it("ignores a slab outside the map", () => {
     const terrain = level();
     expect(applySlabEvents(terrain, withEvents([placed(SIZE, 0), placed(0, -1)]))).toBe(false);
