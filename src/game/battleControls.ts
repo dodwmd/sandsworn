@@ -14,14 +14,13 @@ import type { PlacementMode } from "../ui/placement";
 import { createPlacementLabel } from "../ui/placementLabel";
 import type { SelectionStore } from "../ui/selectionStore";
 import {
-  groupCentre,
-  sameTypeOnScreen,
   selectedUnitById,
   unitScreenPoints,
   type PickingView,
   type ScreenBounds,
   type Viewport,
 } from "./battlePicking";
+import { createSelectionAids } from "./selectionAidsPort";
 import { mountBattleMinimap } from "./battleMinimap";
 import { bindIdleHarvesterKey } from "./idleHarvesterKey";
 import { createViewReporter } from "./minimapViewReporter";
@@ -179,18 +178,14 @@ function boundsOf(box: HudBox, origin: DOMRect): ScreenBounds {
 }
 
 function selectionAids(deps: ControlsDeps, lastBuilt: LastBuilt, hud: HudRects): SelectionAids {
-  return {
-    sameType(id) {
-      const view = viewOf(deps);
-      return view ? sameTypeOnScreen(view, id, visibleArea(deps, hud), LOCAL_PLAYER) : [];
+  return createSelectionAids({
+    view: () => viewOf(deps),
+    area: () => visibleArea(deps, hud),
+    centre: (cell) => {
+      centerCamera(deps.game.rts, cell);
     },
     lastBuilt: () => lastBuilt.latest(),
-    focus(ids) {
-      const view = viewOf(deps);
-      const cell = view && groupCentre(view, ids);
-      if (cell) centerCamera(deps.game.rts, cell);
-    },
-  };
+  });
 }
 
 interface InputParts {
