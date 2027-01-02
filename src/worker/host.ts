@@ -8,7 +8,7 @@ import type {
 import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { Sim } from "../sim/tick";
 import { parseClientMessage } from "./messages";
-import { GlintMemory } from "./glintMemory";
+import { SnapshotMemory } from "./snapshotMemory";
 import { joinDeltas, snapshotWith, stepDelta, type StepDelta } from "./snapshotMessage";
 
 export interface HostPort {
@@ -29,7 +29,7 @@ const describe = (error: unknown): string =>
 export class SimHost {
   private sim: Sim | undefined;
   private disposed = false;
-  private glintMemory = new GlintMemory();
+  private memory = new SnapshotMemory();
   private loop: LoopControl | undefined;
   private pending: StepDelta[] = [];
 
@@ -53,7 +53,7 @@ export class SimHost {
     const { sim } = this;
     if (!sim) return;
     try {
-      const delta = stepDelta(sim, sim.step(), LOCAL_PLAYER, this.glintMemory);
+      const delta = stepDelta(sim, sim.step(), LOCAL_PLAYER, this.memory);
       this.pending.push(delta);
     } catch (error) {
       this.abandon(`step failed: ${describe(error)}`);
@@ -101,7 +101,7 @@ export class SimHost {
     try {
       this.sim = this.createSim(init);
       this.pending = [];
-      this.glintMemory = new GlintMemory();
+      this.memory = new SnapshotMemory();
     } catch (error) {
       this.sim = undefined;
       this.fail(`init failed: ${describe(error)}`);

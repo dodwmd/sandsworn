@@ -172,6 +172,6 @@ describe("snapshot hud", () => {
     host.step();
     host.publish();
     expect(port.snapshots()[0]?.hud.supplies).toBe(1000);
-    expect(port.posted[0]?.transfer).toHaveLength(13);
+    expect(port.posted[0]?.transfer).toHaveLength(14);
   });
 });
