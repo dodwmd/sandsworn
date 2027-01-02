@@ -14,6 +14,7 @@ stop_steps() {
 }
 trap 'stop_steps 130' INT
 trap 'stop_steps 143' TERM
+trap 'stop_steps 129' HUP
 for step in "${steps[@]}"; do
   setsid "./scripts/$step.sh" >"$logs/$step" 2>&1 &
   pids+=($!)
