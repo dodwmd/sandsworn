@@ -74,14 +74,17 @@ export function createQueueGuard(options: OrderQueueOptions): CommandHandler {
   };
 }
 
+function startOrAppend(world: World, options: OrderQueueOptions, command: Queueable): void {
+  const ids = namedUnits(command);
+  const busy = ids.filter((id) => isBusy(world, id));
+  for (const id of busy) world.orderQueue.append(id, legOf(world, command));
+  const idle = ids.filter((id) => !busy.includes(id));
+  startIdle(world, options, command, idle);
+}
+
 export function createQueueHandler(options: OrderQueueOptions): CommandHandler {
   return (world, _player, command) => {
-    if (!isQueuedOrder(command)) return null;
-    const ids = namedUnits(command);
-    const busy = ids.filter((id) => isBusy(world, id));
-    for (const id of busy) world.orderQueue.append(id, legOf(world, command));
-    const idle = ids.filter((id) => !busy.includes(id));
-    startIdle(world, options, command, idle);
+    if (isQueuedOrder(command)) startOrAppend(world, options, command);
     return null;
   };
 }
