@@ -24,6 +24,7 @@ import tess_infantry_mesh as mesh
 import tess_infantry_palette as pal
 import tess_infantry_panels as panels
 import tess_infantry_pieces as pieces
+import tess_infantry_salt as salt
 import tess_infantry_seal as seal
 import tess_infantry_value as value
 
@@ -89,14 +90,14 @@ def case_value():
 
 
 def packed_base(albedo_linear, occlusion):
-    """The base colour map value the bake writes for a grey albedo: linear albedo times 1 - 0.45 * (1 - AO), as sRGB."""
-    return color.to_srgb(albedo_linear * (1.0 - value.AO_STRENGTH * (1.0 - occlusion)))
+    """The base colour map value the bake writes for a grey albedo: the encoded albedo times 1 - 0.45 * (1 - AO)."""
+    return color.to_srgb(albedo_linear) * (1.0 - value.AO_STRENGTH * (1.0 - occlusion))
 
 
 def case_pre_ao():
     occlusion = np.full((4, 4), 0.5)
     base = packed_base(0.5, occlusion)
-    rebuilt = color.luminance(np.stack([base] * 3, axis=-1)) / (1.0 - value.AO_STRENGTH * (1.0 - occlusion))
+    rebuilt = value.pre_ao_luminance(np.stack([base] * 3, axis=-1), occlusion)
     return bool(np.allclose(rebuilt, 0.5, atol=1e-6))
 
 
@@ -116,6 +117,16 @@ def case_info_does_not_gate():
     parts = {"leg_L": (frame, np.full((4, 4), 0.03)), "coat": (coat, np.array([[0.5] * 4] * 3 + [[0.2] * 4]))}
     info_fails = any(not holds for holds, _ in value.rules(100, *value.split(parts, value.INFO)))
     return info_fails and not value.weighting_problems(parts, 100, "t")
+
+
+def case_salt():
+    canvas = np.array([[pal.hex_rgb(pal.HEX[pal.CANVAS])]])
+    tape = np.array([[pal.hex_rgb(pal.HEX[pal.SALT])]])
+    weights = {"visible": np.ones(4), "textured": np.ones(4)}
+    clean = {"coat": (weights, np.zeros((4, 4)))}
+    taped = {"coat": (weights, np.array([[1.0] * 4] * 2 + [[0.0] * 4] * 2))}
+    found = salt.nearest_is_salt(np.concatenate([canvas, tape], axis=0))[:, 0]
+    return found.tolist() == [False, True] and not salt.share_problems(salt.salt_shares(clean), "t") and len(salt.share_problems(salt.salt_shares(taped), "t")) == 2
 
 
 def case_canvas():
@@ -149,8 +160,9 @@ CASES = {
     "the mesh gap of two strips 0.05 apart is 0.05": case_mesh,
     "the value split reads area shares": case_value,
     "the albedo is rebuilt from the base map and the AO": case_pre_ao,
-    "a canvas too dark for the light share fails the value check under both weightings": case_dark_canvas,
+    "a canvas too dark for the light share fails the value check under the gated weighting": case_dark_canvas,
     "a textured-area weighting that would fail does not gate the value check": case_info_does_not_gate,
+    "a salt share of 50% fails under both weightings, a clean coat passes, and salt is told from canvas": case_salt,
     "a canvas brightened 1.9 times drifts off the palette, the palette canvas does not": case_canvas,
     "a TEAM share of 0.1% at one azimuth fails the floor": case_floor,
     "TEAM on walls only fails the placement rule": case_placement,

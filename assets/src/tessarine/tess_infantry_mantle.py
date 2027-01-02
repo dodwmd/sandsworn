@@ -3,14 +3,14 @@
 docs/art-bible/11-tessarine.md T3 and section 4. Each ring is (half width, half depth, height). The yoke (collar to shoulder)
 and the skirt (shoulder to hem) both bulge outward by 8 to 10% of their span, so no facet is a flat plate. The TEAM cloth is
 the yoke across the back and over both shoulders, running down the outer face of each shoulder: the yoke faces slope up by
-more than 30 degrees, it is one island, and it is seen from every side. The hem is a salt-tape wall; the underside and the neck
+more than 30 degrees, it is one island, and it is seen from every side. The hem is a canvas wall; the underside and the neck
 cap are hidden faces. The wreck keeps a scorched stub of the yoke and a short skirt; its TEAM faces are dark grey and lie on
 the back and the right shoulder, clear of the left arm that the wreck swings out.
 """
 
 from scout_buggy_geo import BPart
 from tess_infantry_cloth import loft, octagon
-from tess_infantry_palette import CANVAS, HIDDEN, SALT, SCORCH
+from tess_infantry_palette import CANVAS, HIDDEN, SCORCH
 
 NECK_Z = 0.725
 RINGS = {
@@ -33,7 +33,7 @@ def ring_points(living, index):
 def mantle(hp, wear):
     part = BPart("mantle", hp, (0.0, 0.0, NECK_Z))
     living = wear > 0
-    cloth, tape = (CANVAS, SALT) if living else (SCORCH, SCORCH)
+    cloth, tape = (CANVAS, CANVAS) if living else (SCORCH, SCORCH)
     faces = TEAM_FACES[living]
     bands = [(cloth, team) for team in faces[:-1]] + [(tape, faces[-1])]
     loft(part, [ring_points(living, index) for index in range(len(RINGS[living]))], bands, caps=(HIDDEN, HIDDEN))

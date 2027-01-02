@@ -3,7 +3,7 @@
 `build(hp, wear)` returns Part objects (bmesh, world space, +Y forward, tiles) and effect anchors. Wear 100/60/25/0 changes
 the shape through the cumulative table in tess_infantry_data (lost parts, torn hems, scorched stubs). The figure is a light
 dark frame (legs, pack frame, torso frame, rifle) under stretched cloth: a knee-length coat with a scalloped hem, a headcloth
-tied at the nape, a 0.30 shoulder mantle, a chest flap and a pack cover (the TEAM cloth), a bedroll and a water-skin. Every part
+tied at the nape, a 0.24 shoulder mantle, a chest flap and a pack cover (the TEAM cloth), a bedroll and a water-skin. Every part
 is a closed solid, and every cloth panel is seated on the body it hangs from.
 """
 
@@ -15,7 +15,7 @@ from scout_buggy_geo import BPart
 from tess_infantry_cloth import PanelSpec, hexagon, hide_faces, hung_panel, loft, octagon
 from tess_infantry_data import MODEL
 from tess_infantry_mantle import mantle
-from tess_infantry_palette import CANVAS, CORD, HIDDEN, SAGE, SALT, SCORCH, SPAR, STEEL
+from tess_infantry_palette import CANVAS, CORD, HIDDEN, SAGE, SCORCH, SPAR, STEEL
 
 HIP_Z, WAIST_Z, SHOULDER_Z, NECK_Z = 0.44, 0.47, 0.70, 0.725
 LEG_X, ARM_X = 0.085, 0.11
@@ -85,7 +85,7 @@ def coat(hp, wear):
     rings = [octagon(*coat_half(z)[:2], z) for z in (COAT_TOP, 0.45)]
     rings.append(octagon(*coat_half(tape_base), tape_base, lift))
     rings.append(octagon(*coat_half(base), base, lift))
-    faces = loft(P, rings, [(HIDDEN, False), (CANVAS, False), (SALT, False)])
+    faces = loft(P, rings, [(HIDDEN, False), (CANVAS, False), (CANVAS, False)])
     hide_faces(P, faces[8:16], COAT_COVERED_BODY)
     hide_faces(P, faces[16:24], COAT_COVERED_TAPE)
     return P
@@ -122,7 +122,7 @@ def headcloth(P):
 def panel(P, outer, inner, spec):
     """A panel one column wide in its hem border on each side and one row tall: the centre column is TEAM."""
     border, stub = spec
-    cloth, tape = (SCORCH, SCORCH) if stub else (CANVAS, SALT)
+    cloth, tape = (SCORCH, SCORCH) if stub else (CANVAS, CORD)
     hung_panel(P, PanelSpec(outer, inner, (0.0, border, 1.0 - border, 1.0), (0.0, 1.0), (1,), cloth, tape))
 
 

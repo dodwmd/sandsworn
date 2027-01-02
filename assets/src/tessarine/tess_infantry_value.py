@@ -1,9 +1,9 @@
 """Value split of the baked albedo (chapter 11 section 3, and the section 4 wreck), gated on the visible-area weighting.
 
 The split is measured on the albedo before baked AO is multiplied in. figure_bake multiplies the linear albedo by
-1 - 0.45 * (1 - AO) and saves it as the base colour map, with AO in the red channel of the ORM map; both maps are in the GLB, so
-the albedo is rebuilt exactly (up to the 8-bit rounding of the two maps) as linear(base) / (1 - 0.45 * (1 - AO)). Chapter 20
-packing, tint and the 45% strength stay as they are for every model.
+1 - 0.45 * (1 - AO) and saves it as the base colour map, with AO in the red channel of the ORM map; both maps are in the GLB.
+The albedo is rebuilt as chapter 20 section 1 states it: the sRGB-encoded base texel divided by 1 - 0.45 * (1 - ORM red), then
+decoded to linear. Chapter 20 packing, tint and the 45% strength stay as they are for every model.
 
 Each triangle is read at four points of its UV triangle. `visible` weights it by the area the RTS camera angles see of it
 (tess_infantry_visible), so hidden faces count for nothing; this is the only gated weighting (owner decision). `textured` weights
@@ -33,15 +33,19 @@ def texel_positions(uv):
     return np.clip(points[..., 1].astype(int), 0, maps.MAP_SIZE - 1), np.clip(points[..., 0].astype(int), 0, maps.MAP_SIZE - 1)
 
 
+def pre_ao_luminance(base, occlusion):
+    """Linear luminance of the albedo before the AO multiply: the encoded base texel over the AO factor, then decoded."""
+    occlusion_factor = 1.0 - AO_STRENGTH * (1.0 - occlusion)
+    return color.luminance(base / occlusion_factor[..., None])
+
+
 def albedo_luminance(glb):
-    """(128, 128) linear luminance of the albedo before the AO multiply, rebuilt from the base map and the ORM red channel."""
-    occlusion_factor = 1.0 - AO_STRENGTH * (1.0 - maps.occlusion(glb))
-    return color.luminance(maps.base_colour(glb)) / occlusion_factor
+    return pre_ao_luminance(maps.base_colour(glb), maps.occlusion(glb))
 
 
-def surface(glb):
-    """Per part: the weight of each triangle under each weighting and its (n, 4) luminance samples; hidden-patch triangles weigh 0."""
-    image_luminance, patch = albedo_luminance(glb), maps.patch_mask()
+def footprint(glb):
+    """Per part: the weight of each triangle under each weighting and the (rows, columns) of its four samples; hidden-patch triangles weigh 0."""
+    patch = maps.patch_mask()
     parts = glb.parts()
     triangles = {name: glb.world_vertices(node)[glb.triangles(node)] for name, node in parts.items()}
     seen = visible.visible_area(np.concatenate(list(triangles.values())))
@@ -51,9 +55,14 @@ def surface(glb):
         owned = ~patch[rows[:, 0], columns[:, 0]]
         count = len(triangles[name])
         weights = {"visible": seen[start : start + count] * owned, "textured": visible.triangle_areas(triangles[name]) * owned}
-        result[name] = (weights, image_luminance[rows, columns])
+        result[name] = (weights, rows, columns)
         start += count
     return result
+
+
+def sampled(parts_footprint, image):
+    """Per part: its triangle weights and the (n, 4) values of an (h, w) image at the four samples of each triangle."""
+    return {name: (weights, image[rows, columns]) for name, (weights, rows, columns) in parts_footprint.items()}
 
 
 def share(parts, weighting, test):
@@ -97,8 +106,8 @@ def print_split(parts, label, weighting, tag):
     print(f"VALUE_SPLIT {tag} {label} {weighting}: light {100 * light:.1f}% mid {100 * mid:.1f}% dark {100 * dark:.1f}% frame over {100 * excess:.1f}%")
 
 
-def value_problems(glb, wear, label):
-    parts = surface(glb)
+def value_problems(glb, wear, label, parts_footprint):
+    parts = sampled(parts_footprint, albedo_luminance(glb))
     print_split(parts, label, GATED, "GATED")
     print_split(parts, label, INFO, "INFO")
     return weighting_problems(parts, wear, label)

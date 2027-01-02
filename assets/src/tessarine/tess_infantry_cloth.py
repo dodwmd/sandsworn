@@ -1,7 +1,7 @@
 """Closed cloth solids for the Tessarine infantry: lofted rings and bowed hung panels (T3, chapter 11 section 2).
 
 Every piece is a closed solid (no zero-thickness sheet, no open end). A face pressed against the body is given the HIDDEN
-region, so tess_infantry_uv maps it onto the shared texel patch; the edge walls are the hem tape.
+region, so tess_infantry_uv maps it onto the shared texel patch; the edge walls are hem piping (salt white stays under 3% of the surface).
 """
 
 import math
@@ -11,7 +11,7 @@ from typing import Callable
 import bmesh
 
 from harvester_geo import V
-from tess_infantry_palette import CANVAS, HIDDEN, SALT
+from tess_infantry_palette import CANVAS, CORD, HIDDEN
 
 OCTAGON = tuple(math.radians(22.5 + 45.0 * k) for k in range(8))
 HEXAGON = tuple(math.radians(60.0 * k) for k in range(6))
@@ -28,7 +28,7 @@ class PanelSpec:
     vs: tuple
     team_columns: tuple
     cloth: int = CANVAS
-    tape: int = SALT
+    tape: int = CORD
 
 
 def ring(count, hx, hy, z, lift=None):
