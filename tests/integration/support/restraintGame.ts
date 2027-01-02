@@ -151,10 +151,22 @@ function createSim(
   return createSimFromLevel(init, restraint ? withWyrms : withoutRestraint(withWyrms));
 }
 
+function isShotAtPlayer(sim: Sim, event: SimEvent): boolean {
+  if (event.type !== "unitFired" || event.owner !== ENEMY_SEAT) return false;
+  const { store } = sim.world;
+  const [tileX, tileY] = [Math.floor(event.targetX), Math.floor(event.targetY)];
+  return [...store.alive()].some(
+    (id) =>
+      store.owner[id] === PLAYER_SEAT &&
+      Math.abs(toInt(store.x[id]) - tileX) <= 1 &&
+      Math.abs(toInt(store.y[id]) - tileY) <= 1,
+  );
+}
+
 function observeTick(sim: Sim, tick: number, events: readonly SimEvent[], run: TrackedRun): void {
   const { battle, players } = sim.world;
   run.peak = Math.max(run.peak, players[ENEMY_SEAT].supplies);
-  const shot = events.some((e) => e.type === "unitFired" && e.owner === ENEMY_SEAT);
+  const shot = events.some((e) => isShotAtPlayer(sim, e));
   if (shot) run.firstShot ??= tick;
   if (battle.engaged[PLAYER_SEAT] === 1) run.playerDamaged ??= tick;
   if (battle.engaged[ENEMY_SEAT] === 1) run.contact ??= tick;

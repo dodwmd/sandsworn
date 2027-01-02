@@ -6,6 +6,7 @@ import { attachCargo, cargoOf, holdCargo, NOT_CARRIED } from "./liftCargo";
 import { dropCargo } from "./liftDrop";
 import { liftEntryOf, type LiftTable } from "./liftTable";
 import { Order } from "./orderState";
+import { speedOfUnit } from "./speedLookup";
 import type { System } from "./tick";
 import type { World } from "./world";
 
@@ -55,7 +56,7 @@ function fetch(world: World, ctx: LiftContext, lifter: number): void {
     world,
     lifter,
     { x: store.x[target], y: store.y[target] },
-    ctx.speeds[store.def[lifter]],
+    speedOfUnit(world, ctx.speeds, lifter),
   );
   if (!isWithinOneTile(world, lifter, target)) return;
   snapToTile(world, lifter, target);
@@ -64,7 +65,7 @@ function fetch(world: World, ctx: LiftContext, lifter: number): void {
 }
 
 function deliver(world: World, ctx: LiftContext, lifter: number): void {
-  if (flyToDestination(world, lifter, ctx.speeds[world.store.def[lifter]])) {
+  if (flyToDestination(world, lifter, speedOfUnit(world, ctx.speeds, lifter))) {
     dropCargo(world, ctx, lifter);
   }
   if (cargoOf(world, lifter).length === 0) endMission(world, lifter);

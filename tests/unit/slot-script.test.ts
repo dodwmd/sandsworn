@@ -1,12 +1,13 @@
 import { spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createSandbox } from "./support/scriptSandbox";
 
 const SCRIPT = resolve(dirname(fileURLToPath(import.meta.url)), "../../scripts/slot.sh");
-const dir = mkdtempSync(join(tmpdir(), "slot-"));
+const sandbox = createSandbox("slot-");
+const { dir } = sandbox;
 const spawned: ReturnType<typeof spawn>[] = [];
 afterAll(() => {
   for (const child of spawned) {
@@ -16,15 +17,18 @@ afterAll(() => {
       // already gone
     }
   }
-  rmSync(dir, { recursive: true, force: true });
+  sandbox.dispose();
+});
+beforeEach(() => {
+  vi.stubEnv("SANDSWORN_SLOT_WAIT_S", "0");
+  vi.stubEnv("CI", "true");
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
-const env = (ci = false): NodeJS.ProcessEnv => {
-  const vars: NodeJS.ProcessEnv = { ...process.env, XDG_RUNTIME_DIR: dir };
-  delete vars.CI;
-  if (ci) vars.CI = "true";
-  return vars;
-};
+const env = (ci = false): NodeJS.ProcessEnv =>
+  sandbox.env({ XDG_RUNTIME_DIR: dir, ...(ci ? { CI: "true" } : {}) });
 
 const runSlot = (args: string[], ci = false): SpawnSyncReturns<string> =>
   spawnSync(SCRIPT, args, { env: env(ci), encoding: "utf8" });

@@ -31,6 +31,7 @@ export const HOUSE_SCRIPTS: Readonly<Record<string, HouseScript>> = {
     },
     army: ["infantry", "medium-tank", "meridian-rampart-guard", "meridian-bulwark-tank"],
     waveSize: 20,
+    homeGuard: 50,
   },
   tessarine: {
     ...BASE,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import factions from "../../src/data/factions.json";
 import {
   playRestraint,
   sendEveryFighter,
@@ -12,13 +13,22 @@ const RUN_TICKS = 13_000;
 const FALLBACK_TICK = 12_000;
 const AUTHORED_FIRST_WAVE_TICK = 6000;
 const ARMY_SENT_TICK = 9600;
+const SCOUT_SENT_TICK = 4500;
 const AUTHORED_FIRST_WAVE_SIZE = 4;
 const POST_CONTACT_BANK_BOUND = 12_000;
 const FIRST_WAVES_COMPARED = 2;
 const BANK_BOUND_WHILE_WAITING = 20_000;
 
-const RUSH: PlayerScript[] = [{ tick: 1500, act: sendEveryFighter }];
-const SCOUT: PlayerScript[] = [{ tick: 4800, act: sendOneScout }];
+const PER_MILLE = 1000;
+
+/** The bounds were set at raw speed; the AI house earns in proportion to its unitSpeed, so they scale with it. */
+function boundFor(enemyHouse: string, bound: number): number {
+  const enemy = factions.find((faction) => faction.id === enemyHouse);
+  return Math.floor((bound * (enemy?.modifiers.unitSpeed ?? PER_MILLE)) / PER_MILLE);
+}
+
+const RUSH: PlayerScript[] = [{ tick: 1000, act: sendEveryFighter }];
+const SCOUT: PlayerScript[] = [{ tick: SCOUT_SENT_TICK, act: sendOneScout }];
 const ARMY: PlayerScript[] = [{ tick: ARMY_SENT_TICK, act: sendEveryFighter }];
 
 const HOUSES = [
@@ -39,7 +49,7 @@ describe.each(HOUSES)("level-01 enemy against an aggressive %s player (%s enemy)
   const unrestrained = play(houses, RUSH, false);
 
   it("is touched long before the probe would have left", () => {
-    expect(run.contactTick).toBeGreaterThan(1500);
+    expect(run.contactTick).toBeGreaterThan(1000);
     expect(run.contactTick).toBeLessThan(3000);
   });
 
@@ -54,8 +64,8 @@ describe.each(HOUSES)("level-01 enemy against an aggressive %s player (%s enemy)
     expect(run.waveSizes.slice(0, compared)).toEqual(unrestrained.waveSizes.slice(0, compared));
   });
 
-  it("keeps the unspent bank under the old bound", () => {
-    expect(run.peakBank).toBeLessThan(POST_CONTACT_BANK_BOUND);
+  it("keeps the unspent bank under the raw-speed bound scaled by the enemy house speed", () => {
+    expect(run.peakBank).toBeLessThan(boundFor(houses[1], POST_CONTACT_BANK_BOUND));
   });
 });
 
@@ -64,7 +74,7 @@ describe.each(HOUSES)("level-01 enemy against a scouting %s player (%s enemy)", 
 
   it("is probed, then touched by the scout once it starts damaging AI units", () => {
     expect(run.probeTick).toBeLessThan(3100);
-    expect(run.contactTick).toBeGreaterThan(4800);
+    expect(run.contactTick).toBeGreaterThan(SCOUT_SENT_TICK);
     expect(run.contactTick).toBeLessThan(AUTHORED_FIRST_WAVE_TICK);
   });
 
@@ -91,8 +101,8 @@ describe.each(HOUSES)(
       expect(run.waveSizes[0]).toBe(AUTHORED_FIRST_WAVE_SIZE);
     });
 
-    it("keeps the unspent bank under the bound for waiting", () => {
-      expect(run.peakBank).toBeLessThan(BANK_BOUND_WHILE_WAITING);
+    it("keeps the unspent bank under the waiting bound scaled by the enemy house speed", () => {
+      expect(run.peakBank).toBeLessThan(boundFor(houses[1], BANK_BOUND_WHILE_WAITING));
     });
   },
 );

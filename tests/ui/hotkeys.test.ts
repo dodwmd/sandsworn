@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bindHotkeys, bindTypedKeys } from "../../src/ui/hotkeys";
 import { press, typeKey } from "./support/pointerFixture";

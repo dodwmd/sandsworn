@@ -129,6 +129,10 @@ describe("documented ceilings (data-model.md)", () => {
   it("are 100,000 for weapon range and cooldown and 1024 for a map side", () => {
     expect([MAX_WEAPON_RANGE, MAX_WEAPON_COOLDOWN, MAX_MAP_SIDE]).toEqual([100_000, 100_000, 1024]);
   });
+
+  it("is 1,000,000 for weapon damage", () => {
+    expect(MAX_WEAPON_DAMAGE).toBe(1_000_000);
+  });
 });
 
 describe("fixed-point query bounds", () => {
