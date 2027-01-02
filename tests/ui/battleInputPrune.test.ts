@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bindBattleInput, type BattleInput } from "../../src/ui/battleInput";
 import { SelectionStore } from "../../src/ui/selectionStore";

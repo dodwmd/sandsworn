@@ -10,7 +10,8 @@ import { createWorld, type Player, type World } from "../../../src/sim/world";
 import { requireLevel, spawnShipped, withStorms } from "../../unit/support/shippedData";
 import { footprintRect } from "../../unit/support/yardFixture";
 
-const STORM_TICKS = 60;
+export const STORM_TICKS = 60;
+export const STORM_SEED = 42;
 export const STORM_DAMAGE = 5;
 const STORM_START = 10;
 const SIZE = 32;
