@@ -20,29 +20,23 @@ export interface HouseRun {
   readonly placed: string[];
   readonly queuedUnits: Map<string, number>;
   readonly unitSpend: number;
+  readonly unitListSpend: number;
   readonly structuresAt: (tick: number) => string[];
 }
 
-function unitCost(house: string, unitId: string): number {
-  const base = defs.unit(unitId)?.def.cost ?? 0;
-  const modifier = data.factions.get(house)?.modifiers.unitCost ?? 1000;
-  return Math.round((base * modifier) / 1000);
-}
-
 function tally(
-  house: string,
   log: readonly LoggedCommand[],
-): Pick<HouseRun, "placed" | "queuedUnits" | "unitSpend"> {
+): Pick<HouseRun, "placed" | "queuedUnits" | "unitListSpend"> {
   const placed: string[] = [];
   const queuedUnits = new Map<string, number>();
-  let unitSpend = 0;
+  let unitListSpend = 0;
   for (const { command } of log) {
     if (command.type === "placeStructure") placed.push(command.structureId);
     if (command.type !== "queueUnit") continue;
     queuedUnits.set(command.unitId, (queuedUnits.get(command.unitId) ?? 0) + 1);
-    unitSpend += unitCost(house, command.unitId);
+    unitListSpend += defs.unit(command.unitId)?.def.cost ?? 0;
   }
-  return { placed, queuedUnits, unitSpend };
+  return { placed, queuedUnits, unitListSpend };
 }
 
 function opponentOf(house: string): string {
@@ -74,6 +68,7 @@ export function playHouse(house: string, seed = 42): HouseRun {
     firstArmyTick: commander.firstArmyTick(),
     rejections: commander.rejections,
     structuresAt: (tick) => snapshots.get(tick) ?? [],
-    ...tally(house, sim.log),
+    unitSpend: commander.unitSpend(),
+    ...tally(sim.log),
   };
 }

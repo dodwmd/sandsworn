@@ -93,6 +93,11 @@ describe("the two houses play differently", () => {
     expect(new Set(tessarine.queuedUnits.keys())).not.toEqual(new Set(meridian.queuedUnits.keys()));
   });
 
+  it("pays the list price as the armoured house and a discount as the cheap house", () => {
+    expect(meridian.unitSpend).toBe(meridian.unitListSpend);
+    expect(tessarine.unitSpend).toBeLessThan(tessarine.unitListSpend);
+  });
+
   it("pays less per unit and fields more combat units as the cheap house", () => {
     expect(meanUnitCost(tessarine)).toBeLessThan(meanUnitCost(meridian));
     expect(combatUnits(tessarine)).toBeGreaterThan(combatUnits(meridian));

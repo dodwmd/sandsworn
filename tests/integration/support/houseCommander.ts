@@ -10,6 +10,7 @@ export interface Commander {
   readonly view: HouseView;
   readonly rejections: string[];
   readonly firstArmyTick: () => number | undefined;
+  readonly unitSpend: () => number;
 }
 
 const DECISION_TICKS = 20;
@@ -54,9 +55,20 @@ export function createCommander(sim: Sim, defs: DefLookup, script: HouseScript):
   const trained = new Map<string, number>();
   const rejections: string[] = [];
   const wave: Wave = { members: new Set<number>(), assaulting: false };
+  const seenItems = new Set<number>();
+  let unitSpend = 0;
   let firstArmyTick: number | undefined;
 
+  function countNewUnitItems(): void {
+    for (const item of world.production.items) {
+      if (item.player !== HUMAN || item.producerId < 0 || seenItems.has(item.id)) continue;
+      seenItems.add(item.id);
+      unitSpend += item.cost;
+    }
+  }
+
   function record(events: readonly SimEvent[]): void {
+    countNewUnitItems();
     for (const event of events) {
       if (event.type === "commandRejected" && event.player === HUMAN) {
         rejections.push(`${String(world.tick)}:${event.reason}`);
@@ -82,5 +94,5 @@ export function createCommander(sim: Sim, defs: DefLookup, script: HouseScript):
     return events;
   }
 
-  return { step, view, rejections, firstArmyTick: () => firstArmyTick };
+  return { step, view, rejections, firstArmyTick: () => firstArmyTick, unitSpend: () => unitSpend };
 }
