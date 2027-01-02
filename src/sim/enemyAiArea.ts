@@ -11,10 +11,10 @@ function isUsable(view: AiView, player: number, index: number): boolean {
 }
 
 /**
- * Free slab tiles the seat may build on: slab joined (edge to edge) to a tile of one of
- * its own structures through slab the seat has seen.
+ * Tiles of the seat's own structures plus the slab joined (edge to edge) to them through slab
+ * the seat has seen.
  */
-export function placementArea(view: AiView, player: number): Set<number> {
+export function joinedSlab(view: AiView, player: number): Set<number> {
   const reached = new Set(structureTiles(view, (owner) => owner === player));
   const frontier = [...reached];
   for (const index of frontier) {
@@ -24,6 +24,11 @@ export function placementArea(view: AiView, player: number): Set<number> {
       frontier.push(next);
     }
   }
+  return reached;
+}
+
+/** Free slab tiles the seat may build on: its joined slab minus what bodies stand on. */
+export function placementArea(view: AiView, joined: ReadonlySet<number>): Set<number> {
   const occupied = occupiedTiles(view.world, view.defs);
-  return new Set([...reached].filter((index) => !occupied.has(index)));
+  return new Set([...joined].filter((index) => !occupied.has(index)));
 }

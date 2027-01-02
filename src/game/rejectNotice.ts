@@ -11,6 +11,7 @@ const REASON_TEXT: Readonly<Record<RejectReason, string>> = {
   notRock: "Slabs need bare rock",
   alreadySlab: "Already concrete",
   notAdjacent: "Slabs must touch existing concrete",
+  notSeen: "Slabs need ground you can see",
   unknownCommand: "Unknown command",
   malformedCommand: "Malformed command",
   unknownDefinition: "Unknown item",
