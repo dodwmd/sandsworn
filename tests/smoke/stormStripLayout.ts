@@ -7,6 +7,7 @@ const VIEWPORTS = [
   { width: 520, height: 577 },
   { width: 800, height: 600 },
   { width: 1280, height: 434 },
+  { width: 1280, height: 577 },
   { width: 1280, height: 720 },
   { width: 1920, height: 1080 },
 ];

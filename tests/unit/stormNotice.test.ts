@@ -43,6 +43,12 @@ describe("storm strip text", () => {
     );
   });
 
+  it("omits the side when the storm has no usable heading", () => {
+    const still = { ...fromWest, unitDirection: { x: 0, y: 0 } };
+    const notice = createStormNotice([still], 0);
+    expect(notice.observe(at(START - 25 * TICKS_PER_SECOND)).strip).toBe("Glass storm in 0:25");
+  });
+
   it("names the side from the storm heading", () => {
     const notice = createStormNotice([fromNorth], 0);
     expect(notice.observe(at(START + DURATION - 10 * TICKS_PER_SECOND)).strip).toBe(
