@@ -28,6 +28,7 @@ const REASON_TEXT: Readonly<Record<RejectReason, string>> = {
   notHarvester: "Only harvesters can unload",
   noRefinery: "You have no refinery",
   lastStructure: "Keep at least one structure",
+  fullHealth: "Already at full health",
   orderQueueFull: "Order queue is full",
   cannotQueue: "Those units cannot queue orders",
   tooManyCommands: "Too many commands",

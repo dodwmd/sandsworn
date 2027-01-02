@@ -115,6 +115,16 @@ function mixProduction(hash: Fnv1a, production: ProductionState): void {
   for (const [producerId, point] of rally) {
     for (const value of [producerId, point.x, point.y, point.gen]) hash.int(value);
   }
+  mixRepairs(hash, production);
+}
+
+function mixRepairs(hash: Fnv1a, production: ProductionState): void {
+  if (production.repair.size === 0) return;
+  const repairs = [...production.repair].sort(([a], [b]) => a - b);
+  hash.int(repairs.length);
+  for (const [id, state] of repairs) {
+    for (const value of [id, state.gen, state.credit, state.paused ? 1 : 0]) hash.int(value);
+  }
 }
 
 function mixVibration(hash: Fnv1a, vibration: Vibration): void {

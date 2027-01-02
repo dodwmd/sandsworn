@@ -11,6 +11,7 @@ import {
   MIN_DISTURBANCE_CELL_SIZE,
   MIN_DISTURBANCE_RANGE,
   MAX_MOVE_VIBRATION,
+  MAX_REPAIR_HP_PER_SECOND,
   MAX_REPLACEMENT_INTERVAL_TICKS,
 } from "../../src/data/limits";
 import { loadRules } from "../../src/data/rules";
@@ -29,6 +30,8 @@ const valid = {
   disturbanceRange: 16000,
   slabCost: 20,
   sellRefundPercent: 50,
+  repairCostPercent: 25,
+  repairHpPerSecond: 20,
   replacementHarvester,
   wyrmAlert,
   assetAlert,
@@ -76,6 +79,17 @@ describe("loadRules", () => {
     ["a negative sellRefundPercent", { ...valid, sellRefundPercent: -1 }],
     ["a sellRefundPercent above 100", { ...valid, sellRefundPercent: 101 }],
     ["a fractional sellRefundPercent", { ...valid, sellRefundPercent: 12.5 }],
+    ["a missing repairCostPercent", { ...valid, repairCostPercent: undefined }],
+    ["a zero repairCostPercent", { ...valid, repairCostPercent: 0 }],
+    ["a repairCostPercent above 100", { ...valid, repairCostPercent: 101 }],
+    ["a fractional repairCostPercent", { ...valid, repairCostPercent: 12.5 }],
+    ["a missing repairHpPerSecond", { ...valid, repairHpPerSecond: undefined }],
+    ["a zero repairHpPerSecond", { ...valid, repairHpPerSecond: 0 }],
+    ["a fractional repairHpPerSecond", { ...valid, repairHpPerSecond: 1.5 }],
+    [
+      "a repairHpPerSecond above the limit",
+      { ...valid, repairHpPerSecond: MAX_REPAIR_HP_PER_SECOND + 1 },
+    ],
     ["a missing moveVibration", { ...valid, moveVibration: undefined }],
     ["a missing slabCost", { ...valid, slabCost: undefined }],
     ["a zero slabCost", { ...valid, slabCost: 0 }],
@@ -227,6 +241,8 @@ describe("loadRules", () => {
       disturbanceRange: MAX_DISTURBANCE_RANGE,
       slabCost: MAX_COST,
       sellRefundPercent: 100,
+      repairCostPercent: 100,
+      repairHpPerSecond: MAX_REPAIR_HP_PER_SECOND,
       replacementHarvester,
       wyrmAlert,
       assetAlert: { cooldownTicks: MAX_ALERT_TICKS, minimapPingTicks: MAX_ALERT_TICKS },
@@ -243,6 +259,12 @@ describe("loadRules", () => {
   it("accepts a sell refund of zero and of a hundred percent", () => {
     expect(loadRules({ ...valid, sellRefundPercent: 0 }).sellRefundPercent).toBe(0);
     expect(loadRules({ ...valid, sellRefundPercent: 100 }).sellRefundPercent).toBe(100);
+  });
+
+  it("ships positive repair tuning within its limits", () => {
+    const rules = loadRules(rulesJson);
+    expect(rules.repairCostPercent).toBeGreaterThan(0);
+    expect(rules.repairHpPerSecond).toBeGreaterThan(0);
   });
 
   it("accepts a replacement interval at its limit", () => {
