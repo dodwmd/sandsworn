@@ -20,7 +20,7 @@ beforeEach(() => {
   root = document.createElement("div");
   document.body.append(root);
   onQueue.mockReset();
-  menu = mountProductionMenu(root, onQueue);
+  menu = mountProductionMenu(root, onQueue, "Unit production");
 });
 
 afterEach(() => {
@@ -52,7 +52,7 @@ describe("production menu", () => {
     menu.dispose();
     panel.dispatchEvent(new Event("scroll"));
     expect(panel.hasAttribute("data-more-below")).toBe(false);
-    menu = mountProductionMenu(root, onQueue);
+    menu = mountProductionMenu(root, onQueue, "Unit production");
   });
 
   it("emits the unit id when an enabled button is clicked", () => {

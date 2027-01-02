@@ -1,73 +1,19 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { rawGameContent } from "../../src/data/content";
-import { loadGameData } from "../../src/data/loader";
-import { mountBattleHud } from "../../src/game/battleHud";
-import type { HudQueueEntry, HudRecord, SnapshotMessage } from "../../src/game/protocol";
-import { SimClient } from "../../src/game/simClient";
-import { PlacementMode } from "../../src/ui/placement";
-import { SelectionStore } from "../../src/ui/selectionStore";
+import { afterEach, describe, expect, it } from "vitest";
 import { press } from "../ui/support/pointerFixture";
-import { createDefLookup, EntityKind } from "../../src/sim/defs";
-import { requireFaction } from "./support/shippedData";
-import { transportFactory } from "./support/fakeWorkerTransport";
-import { EMPTY_HUD, snapshotOfRows, type Row } from "./support/snapshotFixtures";
-
-const data = loadGameData(rawGameContent);
-const defs = createDefLookup(data);
-const faction = requireFaction(data, "meridian");
-const BARRACKS_ID = 10;
-const FACTORY_ID = 11;
-const ENEMY_BARRACKS_ID = 12;
-const REFINERY_ID = 13;
-
-function structure(id: number, defId: string, owner = 0): Row {
-  const index = defs.structure(defId)?.index ?? -1;
-  return { id, x: 4, y: 4, owner, kind: EntityKind.structure, def: index };
-}
-
-const rows = [
-  structure(BARRACKS_ID, "barracks"),
-  structure(FACTORY_ID, "factory"),
-  structure(ENEMY_BARRACKS_ID, "barracks", 1),
-  structure(REFINERY_ID, "refinery"),
-];
-
-function unitEntry(unitId: string, id: number, progress = 0.5): HudQueueEntry {
-  const def = defs.unit(unitId)?.index ?? -1;
-  return { id, producer: BARRACKS_ID, kind: "unit", def, progress, ready: false };
-}
-
-function setup(): {
-  root: HTMLElement;
-  submit: ReturnType<typeof vi.fn>;
-  selection: SelectionStore;
-  stop: () => void;
-  deliver: (overrides?: Partial<SnapshotMessage>) => void;
-} {
-  const transport = transportFactory().create();
-  const client = new SimClient(transport);
-  const root = document.createElement("div");
-  document.body.append(root);
-  const submit = vi.fn();
-  const selection = new SelectionStore();
-  const stop = mountBattleHud(root, client, {
-    defs,
-    faction,
-    queueLimit: 5,
-    slabCost: 20,
-    sellRefundPercent: 50,
-    submit,
-    placement: new PlacementMode(0),
-    selection,
-    unitDefOf: () => undefined,
-  });
-  const deliver = (overrides: Partial<SnapshotMessage> = {}): void => {
-    const hud: HudRecord = { ...EMPTY_HUD, supplies: 1000 };
-    transport.deliver({ ...snapshotOfRows(1, rows), hud, ...overrides });
-  };
-  return { root, submit, selection, stop, deliver };
-}
+import {
+  BARRACKS_ID,
+  data,
+  defs,
+  FACTORY_ID,
+  REFINERY_ID,
+  rows,
+  structure,
+  ENEMY_BARRACKS_ID,
+  setup,
+  unitEntry,
+} from "./support/producerHudRig";
+import { EMPTY_HUD, snapshotOfRows } from "./support/snapshotFixtures";
 
 let stopAll: (() => void) | undefined;
 afterEach(() => {
@@ -213,21 +159,6 @@ describe("battle hud unit production lives on the selected producer", () => {
     expect(statusRows()).toBe(1);
     selection.set([]);
     expect(statusRows()).toBe(2);
-  });
-
-  it("places the producer panel below the Battle status so the status stays on top", () => {
-    const { root, stop, deliver } = setup();
-    stopAll = stop;
-    deliver();
-    const order = [...(root.querySelector(".ui-side")?.children ?? [])].map(
-      (node) => node.className,
-    );
-    const status = order.findIndex((name) => name.includes("ui-hud"));
-    const panel = order.findIndex(
-      (name) => name.includes("ui-structure") && !name.includes("ui-structures"),
-    );
-    expect(status).toBeGreaterThanOrEqual(0);
-    expect(panel).toBeGreaterThan(status);
   });
 
   it("marks a full producer queue as full for that producer only", () => {

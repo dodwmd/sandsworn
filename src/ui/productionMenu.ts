@@ -95,7 +95,7 @@ function nextToFocus(panel: HTMLElement): HTMLButtonElement | undefined {
 export function mountProductionMenu(
   root: HTMLElement,
   onQueue: QueueHandler,
-  label = "Unit production",
+  label: string,
   variant?: string,
 ): ProductionMenu {
   const panel = element("section", "ui-production");
