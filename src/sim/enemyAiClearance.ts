@@ -5,6 +5,7 @@ import { joinedSlab, placementArea } from "./enemyAiArea";
 import type { PlacementSpace } from "./enemyAiSites";
 import type { AiView } from "./enemyAiView";
 import type { Footprint } from "./footprints";
+import { trainsUnits } from "./trainsUnits";
 
 /** A seat's free building ground, narrowed so its refineries keep a way out. */
 export class Clearance {
@@ -18,7 +19,10 @@ export class Clearance {
   ) {
     this.joined = joinedSlab(view, player);
     this.open = placementArea(view, this.joined);
-    this.rings = new DockRing(dockBoardOf(view), player);
+    this.rings = new DockRing(dockBoardOf(view), player, (defId) => {
+      const structure = view.defs.structure(defId);
+      return structure !== undefined && trainsUnits(structure.def);
+    });
   }
 
   spaceFor(defId: string, footprint: Footprint): PlacementSpace {

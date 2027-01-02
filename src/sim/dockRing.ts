@@ -8,7 +8,10 @@ import type { Grid } from "./terrain";
 interface Dock {
   readonly origin: Point;
   readonly size: Footprint;
+  readonly kind: "ring" | "exit";
 }
+
+type KeepsExitOpen = (defId: string) => boolean;
 
 type IsBlocked = (index: number) => boolean;
 
@@ -24,6 +27,11 @@ export function tilesAt(grid: Grid, origin: Point, size: Footprint): number[] {
   return tiles;
 }
 
+function exitOf(grid: Grid, { origin, size }: Dock): number[] {
+  const y = Math.min(grid.height - 1, origin.y + size.h);
+  return grid.inBounds(origin.x, y) ? [grid.idx(origin.x, y)] : [];
+}
+
 function ringOf(grid: Grid, { origin, size }: Dock): number[] {
   return surroundings(origin, size)
     .filter(({ x, y }) => grid.inBounds(x, y))
@@ -31,7 +39,8 @@ function ringOf(grid: Grid, { origin, size }: Dock): number[] {
 }
 
 function hasExit(grid: Grid, dock: Dock, isBlocked: IsBlocked): boolean {
-  const queue = ringOf(grid, dock).filter((index) => !isBlocked(index));
+  const starts = dock.kind === "exit" ? exitOf(grid, dock) : ringOf(grid, dock);
+  const queue = starts.filter((index) => !isBlocked(index));
   const seen = new Set(queue);
   for (const index of queue) {
     if (grid.slabs[index] === 0) return true;
@@ -44,15 +53,17 @@ function hasExit(grid: Grid, dock: Dock, isBlocked: IsBlocked): boolean {
   return false;
 }
 
-function builtDocks(board: DockBoard, player: number): Dock[] {
-  return board.structures
-    .filter((s) => s.owner === player && board.isRefinery(s.defId))
-    .map(({ origin, size }) => ({ origin, size }));
+function docksOf(board: DockBoard, keepsExitOpen: KeepsExitOpen, defId: string, at: Dock): Dock[] {
+  const kinds: Dock["kind"][] = [];
+  if (board.isRefinery(defId)) kinds.push("ring");
+  if (keepsExitOpen(defId)) kinds.push("exit");
+  return kinds.map((kind) => ({ ...at, kind }));
 }
 
 /**
- * Keeps a seat's refineries usable: a new structure may not leave the dock ring of a refinery
- * without a free way out onto open ground. A ring that is already shut in is left alone.
+ * Keeps a seat's refineries and producers usable: a new structure may not leave the dock ring of
+ * a refinery, or the spawn exit of a producer, without a free way out onto open ground. A ring or
+ * exit that is already shut in is left alone.
  */
 export class DockRing {
   private readonly blocked: Set<number>;
@@ -62,12 +73,16 @@ export class DockRing {
   constructor(
     private readonly board: DockBoard,
     player: number,
+    private readonly keepsExitOpen: KeepsExitOpen = () => false,
   ) {
     this.grid = board.grid;
     this.blocked = new Set(
       board.structures.flatMap(({ origin, size }) => tilesAt(this.grid, origin, size)),
     );
-    this.docks = builtDocks(board, player).filter((dock) =>
+    this.docks = board.structures
+      .filter((s) => s.owner === player)
+      .flatMap((s) => docksOf(board, keepsExitOpen, s.defId, { ...s, kind: "ring" }))
+      .filter((dock) =>
       hasExit(this.grid, dock, (index) => this.blocked.has(index)),
     );
   }
@@ -75,12 +90,16 @@ export class DockRing {
   keepsDocksOpen(defId: string, site: Point, footprint: Footprint): boolean {
     const covered = new Set(tilesAt(this.grid, site, footprint));
     const isBlocked: IsBlocked = (index) => this.blocked.has(index) || covered.has(index);
-    const asDock: Dock[] = this.board.isRefinery(defId) ? [{ origin: site, size: footprint }] : [];
+    const asDock = this.docksAt(defId, site, footprint);
     return [...this.docks, ...asDock].every((dock) => hasExit(this.grid, dock, isBlocked));
   }
 
   claim(defId: string, site: Point, footprint: Footprint): void {
     for (const index of tilesAt(this.grid, site, footprint)) this.blocked.add(index);
-    if (this.board.isRefinery(defId)) this.docks.push({ origin: site, size: footprint });
+    this.docks.push(...this.docksAt(defId, site, footprint));
+  }
+
+  private docksAt(defId: string, origin: Point, size: Footprint): Dock[] {
+    return docksOf(this.board, this.keepsExitOpen, defId, { origin, size, kind: "ring" });
   }
 }
