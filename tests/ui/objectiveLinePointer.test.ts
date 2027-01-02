@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { mountObjectiveLine } from "../../src/ui/objectiveLine";
