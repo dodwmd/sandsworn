@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
+import type { SellPorts } from "../../src/game/sellControl";
 import { bindRepairKeys, repairSelected } from "../../src/game/repairControl";
 import { EntityKind } from "../../src/sim/defs";
 import { REPAIR_KEY } from "../../src/ui/bindings";
@@ -9,7 +10,7 @@ import { snapshotOfRows, type Row } from "./support/snapshotFixtures";
 const own = (id: number, x: number): Row => ({ id, x, y: 5, owner: 0, kind: EntityKind.structure });
 const enemy = (id: number): Row => ({ id, x: 40, y: 5, owner: 1, kind: EntityKind.structure });
 
-function ports(rows: Row[], structure?: number) {
+function ports(rows: Row[], structure?: number): SellPorts & { submit: Mock } {
   const selection = new SelectionStore();
   if (structure !== undefined) selection.setStructure(structure);
   const snapshot = snapshotOfRows(1, rows);

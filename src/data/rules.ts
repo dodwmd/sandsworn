@@ -63,7 +63,7 @@ export type Rules = z.infer<typeof RulesSchema>;
 export type ReplacementHarvesterRules = Rules["replacementHarvester"];
 export type ProductionRules = Pick<
   Rules,
-  "lowPowerBuildSpeed"
+  | "lowPowerBuildSpeed"
   | "queueLimit"
   | "slabCost"
   | "sellRefundPercent"

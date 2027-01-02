@@ -77,7 +77,12 @@ export function selectedRally(
   return snapshot.hud.rallies.find((entry) => entry.producer === id);
 }
 
-function repairStateOf(snapshot: SnapshotMessage, id: number, hp: number, maxHp: number): RepairState {
+function repairStateOf(
+  snapshot: SnapshotMessage,
+  id: number,
+  hp: number,
+  maxHp: number,
+): RepairState {
   const running = snapshot.hud.repairs.find((entry) => entry.structure === id);
   if (running) return running.paused ? "paused" : "on";
   return hp >= maxHp ? "full" : "off";

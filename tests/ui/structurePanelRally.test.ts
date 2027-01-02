@@ -28,7 +28,13 @@ beforeEach(() => {
   vi.resetAllMocks();
   root = document.createElement("div");
   document.body.append(root);
-  panel = mountStructurePanel(root, { onSell, onRepair: vi.fn(), onQueue: vi.fn(), onCancel: vi.fn(), onClearRally });
+  panel = mountStructurePanel(root, {
+    onSell,
+    onRepair: vi.fn(),
+    onQueue: vi.fn(),
+    onCancel: vi.fn(),
+    onClearRally,
+  });
 });
 
 afterEach(() => {

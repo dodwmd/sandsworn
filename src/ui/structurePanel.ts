@@ -71,6 +71,36 @@ function mountUnitList(
   return { wrapper, menu };
 }
 
+interface PanelControls {
+  readonly sell: HTMLButtonElement;
+  readonly repair: HTMLButtonElement;
+  readonly clearRally: HTMLButtonElement;
+}
+
+function classedButton(
+  text: string,
+  onClick: () => void,
+  signal: AbortSignal,
+  name: string,
+): HTMLButtonElement {
+  const control = button(text, onClick, signal);
+  control.classList.add(name);
+  return control;
+}
+
+function mountControls(actions: StructurePanelActions, signal: AbortSignal): PanelControls {
+  return {
+    sell: classedButton("", actions.onSell, signal, "ui-structure-sell"),
+    repair: classedButton("", actions.onRepair, signal, "ui-structure-repair"),
+    clearRally: classedButton(
+      "Clear rally",
+      actions.onClearRally,
+      signal,
+      "ui-structure-rally-clear",
+    ),
+  };
+}
+
 export function mountStructurePanel(
   root: HTMLElement,
   actions: StructurePanelActions,
@@ -87,12 +117,7 @@ export function mountStructurePanel(
   const queue = element("ul", "ui-structure-queue");
   const queueRows = new Map<number, QueueRow>();
   const queueSpec = queueRowSpec(actions.onCancel);
-  const sell = button("", actions.onSell, lifetime.signal);
-  const repair = button("", actions.onRepair, lifetime.signal);
-  repair.classList.add("ui-structure-repair");
-  const clearRally = button("Clear rally", actions.onClearRally, lifetime.signal);
-  clearRally.classList.add("ui-structure-rally-clear");
-  sell.classList.add("ui-structure-sell");
+  const { sell, repair, clearRally } = mountControls(actions, lifetime.signal);
   panel.prepend(lines, clearRally, repair, sell);
   scroll.append(queue);
   panel.append(scroll);
