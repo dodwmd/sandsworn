@@ -3,6 +3,7 @@ import rulesJson from "../../src/data/rules.json";
 import structures from "../../src/data/structures.json";
 import units from "../../src/data/units.json";
 import {
+  MAX_ALERT_TICKS,
   MAX_COST,
   MAX_DISTURBANCE_CELL_SIZE,
   MAX_DISTURBANCE_RANGE,
@@ -16,6 +17,7 @@ import { loadRules } from "../../src/data/rules";
 import { MAX_VIBRATION } from "../../src/sim/vibration";
 
 const replacementHarvester = { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" };
+const wyrmAlert = { bannerTicks: 100, minimapPingTicks: 200 };
 const valid = {
   lowPowerBuildSpeed: 500,
   queueLimit: 5,
@@ -26,6 +28,7 @@ const valid = {
   slabCost: 20,
   sellRefundPercent: 50,
   replacementHarvester,
+  wyrmAlert,
 };
 
 describe("loadRules", () => {
@@ -57,6 +60,7 @@ describe("loadRules", () => {
         slabCost: 20,
         sellRefundPercent: 50,
         replacementHarvester,
+        wyrmAlert,
       },
     ],
     ["a missing sellRefundPercent", { ...valid, sellRefundPercent: undefined }],
@@ -79,6 +83,7 @@ describe("loadRules", () => {
         disturbanceRange: 16000,
         slabCost: 20,
         sellRefundPercent: 50,
+        wyrmAlert,
       },
     ],
     [
@@ -111,6 +116,25 @@ describe("loadRules", () => {
       "an unknown replacement field",
       { ...valid, replacementHarvester: { ...replacementHarvester, extra: 1 } },
     ],
+    ["a missing wyrmAlert", { ...valid, wyrmAlert: undefined }],
+    ["a zero banner lifetime", { ...valid, wyrmAlert: { ...wyrmAlert, bannerTicks: 0 } }],
+    ["a fractional banner lifetime", { ...valid, wyrmAlert: { ...wyrmAlert, bannerTicks: 1.5 } }],
+    [
+      "a banner lifetime above its limit",
+      { ...valid, wyrmAlert: { ...wyrmAlert, bannerTicks: MAX_ALERT_TICKS + 1 } },
+    ],
+    ["a missing banner lifetime", { ...valid, wyrmAlert: { minimapPingTicks: 200 } }],
+    ["a zero ping lifetime", { ...valid, wyrmAlert: { ...wyrmAlert, minimapPingTicks: 0 } }],
+    [
+      "a fractional ping lifetime",
+      { ...valid, wyrmAlert: { ...wyrmAlert, minimapPingTicks: 1.5 } },
+    ],
+    [
+      "a ping lifetime above its limit",
+      { ...valid, wyrmAlert: { ...wyrmAlert, minimapPingTicks: MAX_ALERT_TICKS + 1 } },
+    ],
+    ["a missing ping lifetime", { ...valid, wyrmAlert: { bannerTicks: 100 } }],
+    ["an unknown wyrmAlert field", { ...valid, wyrmAlert: { ...wyrmAlert, extra: 1 } }],
     ["a missing disturbanceTicks", { ...valid, disturbanceTicks: undefined }],
     ["a zero disturbanceTicks", { ...valid, disturbanceTicks: 0 }],
     ["a missing disturbanceCellSize", { ...valid, disturbanceCellSize: undefined }],
@@ -151,6 +175,16 @@ describe("loadRules", () => {
     expect(MAX_MOVE_VIBRATION).toBe(MAX_VIBRATION);
   });
 
+  it("accepts the lifetime bounds", () => {
+    const low = { ...valid, wyrmAlert: { bannerTicks: 1, minimapPingTicks: 1 } };
+    const high = {
+      ...valid,
+      wyrmAlert: { bannerTicks: MAX_ALERT_TICKS, minimapPingTicks: MAX_ALERT_TICKS },
+    };
+    expect(loadRules(low)).toEqual(low);
+    expect(loadRules(high)).toEqual(high);
+  });
+
   it("accepts the baseline factor", () => {
     const edge = {
       lowPowerBuildSpeed: 1000,
@@ -162,6 +196,7 @@ describe("loadRules", () => {
       slabCost: MAX_COST,
       sellRefundPercent: 100,
       replacementHarvester,
+      wyrmAlert,
     };
     expect(loadRules(edge)).toEqual(edge);
   });
