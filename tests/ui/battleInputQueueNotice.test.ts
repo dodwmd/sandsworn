@@ -11,6 +11,16 @@ const OWN = 0;
 const trooper: SelectedUnit = { id: 1, owner: OWN, armed: true, lifts: false, harvests: false };
 const harvester: SelectedUnit = { id: 2, owner: OWN, armed: false, lifts: false, harvests: true };
 const ground: ClickTarget = { kind: "ground", x: 4, y: 6 };
+const enemy: ClickTarget = {
+  kind: "entity",
+  id: 9,
+  owner: 1,
+  unitClass: "infantry",
+  refinery: false,
+  x: 4,
+  y: 6,
+};
+let clicked: ClickTarget = ground;
 const submit = vi.fn();
 const notice = vi.fn();
 let input: BattleInput | undefined;
@@ -26,7 +36,7 @@ function bind(selected: SelectedUnit[]): void {
     host: document.body,
     unitPoints: () => [],
     lookup: (id) => selected.find((unit) => unit.id === id),
-    targetAt: () => ground,
+    targetAt: () => clicked,
     submit,
     cursor: { set: () => undefined },
     selection: store,
@@ -41,6 +51,7 @@ const rightClick = (shiftKey: boolean): void => {
 beforeEach(() => {
   submit.mockReset();
   notice.mockReset();
+  clicked = ground;
 });
 
 afterEach(() => {
@@ -70,6 +81,14 @@ describe("a queued order that leaves harvesters out", () => {
     bind([trooper, harvester]);
     rightClick(false);
     expect(notice).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet for a plain attack that only armed units can carry out", () => {
+    bind([trooper, harvester]);
+    clicked = enemy;
+    rightClick(false);
+    expect(notice).not.toHaveBeenCalled();
+    expect(submit).toHaveBeenCalledExactlyOnceWith([{ type: "attack", unitIds: [1], targetId: 9 }]);
   });
 
   it("stays quiet when nothing was left out", () => {
