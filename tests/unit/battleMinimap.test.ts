@@ -265,7 +265,7 @@ describe("under-attack pings on the battle minimap", () => {
   it("redraws when a ping moves only along y", () => {
     minimap.update({ ...snapshotOfRows(1, rows), vis: visibleAt(ENEMY_CELL) });
     minimap.setPings([PING_CELL]);
-    const moved = { x: PING_CELL.x, y: PING_CELL.y + 1 };
+    const moved = { x: PING_CELL.x, y: PING_CELL.y + 3 };
     minimap.setPings([moved]);
     expect(lastPixel(moved)).toEqual(RED);
   });

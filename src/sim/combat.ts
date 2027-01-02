@@ -157,7 +157,7 @@ class CombatPass {
 
   private alertOwner(id: number): void {
     const { store, events, tick } = this.world;
-    if (store.owner[id] < 0 || !this.alerts.take(id, tick)) return;
+    if (store.owner[id] < 0 || !this.alerts.take(id, store.gen[id], tick)) return;
     const structure = store.kind[id] === EntityKind.structure;
     events.push({ type: "assetAttacked", id, structure, ...siteOf(this.world, id) });
   }

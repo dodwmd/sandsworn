@@ -16,7 +16,7 @@ export interface UnderAttackPorts {
 }
 
 export function mountUnderAttackView(ports: UnderAttackPorts): Dispose {
-  const pingTicks = loadRules(rulesJson).wyrmAlert.minimapPingTicks;
+  const pingTicks = loadRules(rulesJson).assetAlert.minimapPingTicks;
   const watch = createUnderAttackWatch(LOCAL_PLAYER, pingTicks);
   let target: Point | null = null;
   const banner = mountAlertBanner(ports.root, () => {

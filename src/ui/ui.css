@@ -310,8 +310,8 @@
 .ui-alert-banner {
   position: absolute;
   top: 3.5rem;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 1rem;
+  max-width: calc(100% - 18rem);
   padding: 0.4rem 1rem;
   color: #fff;
   background: #c0392b;
