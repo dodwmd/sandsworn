@@ -24,6 +24,8 @@ export interface OwnedUnit extends Point {
   id: number;
   defId: string;
   activity: UnitActivity;
+  /** True while the unit's weapon is cooling down from a shot, so it is already in a fight. */
+  firing: boolean;
 }
 
 interface VisibleEnemyStructure extends Point {
@@ -58,8 +60,21 @@ export interface ProbeMemory {
   readonly failed: readonly number[];
 }
 
+export interface WaveMemory {
+  /** The units of the latest launched wave, matched by id and def so a reused id is not a survivor. */
+  readonly units: readonly ProbeUnit[];
+  readonly size: number;
+  /** Set once the wave retreated or died; it is not commanded again until the next wave launches. */
+  readonly spent: boolean;
+  /** Counts glint patrol orders so the wave walks the seen fields in turn. */
+  readonly patrolStep: number;
+}
+
 export interface AiMemory {
   readonly launchedWaves: number;
+  readonly wave?: WaveMemory;
+  /** Structure hit points seen on the last think, keyed by structure id. */
+  readonly structureHealth?: Readonly<Record<number, number>>;
   readonly contactTick?: number;
   readonly probe?: ProbeMemory;
 }
@@ -87,6 +102,7 @@ export interface AiPlan {
  * - slabCost is what one slab tile costs;
  * - points are whole tile numbers inside the map;
  * - glintSites are already filtered by fog of war;
+ * - structureHealth holds the current hit points of every own structure, keyed by structure id;
  * - engaged is true once another real seat has damaged a structure or unit of this seat anywhere
  *   except inside that seat's own home radius (never reset); damage the AI itself deals never sets it;
  * - attackMove and harvest make a unit leave the idle activity;
@@ -107,6 +123,7 @@ export interface AiSnapshot {
   slabCost: number;
   glintSites: Point[];
   visibleEnemyStructures: VisibleEnemyStructure[];
+  structureHealth: Record<number, number>;
   engaged: boolean;
 }
 
@@ -130,6 +147,13 @@ export interface RestraintConfig {
   defence?: { structure: string; max: number };
 }
 
+interface ResponseConfig {
+  /** Whole percent of a launched wave that may fall before the survivors withdraw. */
+  retreatLossPercent: number;
+  /** Tiles, Chebyshev, around an attacked structure within which idle units answer. */
+  defenceRadius: number;
+}
+
 export interface EnemyConfig {
   buildOrder: string[];
   waves: WaveConfig[];
@@ -145,6 +169,8 @@ export interface EnemyConfig {
   readonly graceTicks: number;
   /** Absent means the first wave is not gated and no probe is sent. */
   readonly restraint?: RestraintConfig;
+  /** Absent means waves are not tracked and nothing retreats, retargets or defends. */
+  readonly response?: ResponseConfig;
 }
 
 export const DEFAULT_WAVE_GRACE_TICKS = 600;
