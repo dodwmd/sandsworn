@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
 import { mountMouseTip, type MouseTip } from "../../src/ui/mouseTip";
 
