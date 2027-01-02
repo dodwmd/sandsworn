@@ -9,6 +9,7 @@ export interface SelectedUnit {
   readonly armed: boolean;
   readonly lifts: boolean;
   readonly harvests: boolean;
+  readonly cannotQueue?: boolean;
 }
 
 type EntityTarget = Cell & {
@@ -87,22 +88,24 @@ function ownUnits(selection: readonly SelectedUnit[], player: number): SelectedU
 
 const ids = (units: readonly SelectedUnit[]): number[] => units.map((unit) => unit.id);
 
-export const HARVESTERS_SKIPPED_NOTICE = "Harvesters skipped: they cannot queue orders";
+export const QUEUE_SKIPPED_NOTICE =
+  "Harvesters and loaded lifters skipped: they cannot queue orders";
 
-export function skippedHarvesters(
+const refusesQueue = (unit: SelectedUnit): boolean => unit.harvests || unit.cannotQueue === true;
+
+export function skippedFromQueue(
   selection: readonly SelectedUnit[],
   command: UnitCommand | undefined,
   player: number,
 ): boolean {
-  if (command?.type === undefined || !("queued" in command) || !("unitIds" in command)) {
-    return false;
-  }
+  if (command?.type === undefined || command.type === "attack") return false;
+  if (!("queued" in command) || !("unitIds" in command)) return false;
   const named = new Set(command.unitIds);
-  return ownUnits(selection, player).some((unit) => unit.harvests && !named.has(unit.id));
+  return ownUnits(selection, player).some((unit) => refusesQueue(unit) && !named.has(unit.id));
 }
 
 function queueable(units: readonly SelectedUnit[], queued: boolean): readonly SelectedUnit[] {
-  const workers = units.filter((unit) => !unit.harvests);
+  const workers = units.filter((unit) => !refusesQueue(unit));
   return queued && workers.length > 0 ? workers : units;
 }
 

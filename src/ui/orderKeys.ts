@@ -3,9 +3,9 @@ import { ATTACK_MOVE_KEY, DISMISS_KEY, HOLD_KEY, STOP_KEY } from "./bindings";
 import type { PixelPoint, PointerHandlers } from "./canvasPointer";
 import {
   attackMoveOrder,
-  HARVESTERS_SKIPPED_NOTICE,
+  QUEUE_SKIPPED_NOTICE,
   holdOrder,
-  skippedHarvesters,
+  skippedFromQueue,
   stopOrder,
 } from "./commands";
 import type { ClickTarget, SelectedUnit, UnitCommand } from "./commands";
@@ -59,8 +59,8 @@ function createAttackMoveMode(ports: OrderKeyPorts): AttackMoveMode {
       const selection = ports.liveSelection();
       const command = attackMoveOrder(selection, target, ports.player, queued);
       ports.send(command);
-      if (skippedHarvesters(selection, command, ports.player)) {
-        ports.notice?.(HARVESTERS_SKIPPED_NOTICE);
+      if (skippedFromQueue(selection, command, ports.player)) {
+        ports.notice?.(QUEUE_SKIPPED_NOTICE);
       }
     },
   };

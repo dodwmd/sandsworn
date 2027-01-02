@@ -8,9 +8,9 @@ import {
 } from "./canvasPointer";
 import {
   contextOrder,
-  HARVESTERS_SKIPPED_NOTICE,
+  QUEUE_SKIPPED_NOTICE,
   resolveSelection,
-  skippedHarvesters,
+  skippedFromQueue,
   type ClickTarget,
   type SelectedUnit,
   type UnitCommand,
@@ -152,11 +152,16 @@ function addsNothing(picked: readonly number[], modifiers: PickModifiers): boole
   return picked.length === 0 && (modifiers.shift || modifiers.ctrl);
 }
 
+function markLoadedLifter(ports: BattleInputPorts, unit: SelectedUnit): SelectedUnit {
+  const loaded = unit.lifts && ports.lift?.carrying(unit.id) === true;
+  return loaded ? { ...unit, cannotQueue: true } : unit;
+}
+
 function liveSelectionOf(ports: BattleInputPorts, store: SelectionStore): () => SelectedUnit[] {
   return () => {
     const alive = resolveSelection(store.units, (id) => ports.lookup(id));
     if (alive.length !== store.units.length) store.set(alive.map((unit) => unit.id));
-    return alive;
+    return alive.map((unit) => markLoadedLifter(ports, unit));
   };
 }
 
@@ -184,8 +189,8 @@ function orderAt(
   const selection = liveSelection();
   const command = contextOrder(selection, target, ports.player, modifiers?.shift === true);
   send(command);
-  if (skippedHarvesters(selection, command, ports.player)) {
-    ports.notice?.(HARVESTERS_SKIPPED_NOTICE);
+  if (skippedFromQueue(selection, command, ports.player)) {
+    ports.notice?.(QUEUE_SKIPPED_NOTICE);
   }
 }
 

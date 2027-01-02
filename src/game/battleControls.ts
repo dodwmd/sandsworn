@@ -198,6 +198,9 @@ interface InputParts {
 
 function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
   const { placement, lastBuilt, feedback, hud, orderNotice } = parts;
+  const showOrderNotice = (text: string): void => {
+    orderNotice.show(text);
+  };
   return bindBattleInput({
     player: LOCAL_PLAYER,
     canvas: deps.canvas,
@@ -213,17 +216,13 @@ function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
     targetAt: (pixel) => clickTargetAt(targeting(deps), pixel),
     entityAt: (pixel) => pickedEntityAt(targeting(deps), pixel),
     setRally: setRallyPort(deps),
-    notice: (text) => {
-      orderNotice.show(text);
-    },
+    notice: showOrderNotice,
     lift: {
       carrying: (lifterId) => {
         const snapshot = deps.latest();
         return snapshot !== undefined && carriedCount(snapshot, lifterId) > 0;
       },
-      notice: (text) => {
-        orderNotice.show(text);
-      },
+      notice: showOrderNotice,
     },
     submit: (commands) => {
       deps.commands.submit(commands);
