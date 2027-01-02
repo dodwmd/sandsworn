@@ -31,8 +31,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
 sys.path.insert(0, HERE)
-import barracks_png as texture
 import barracks_seal as seal
+import structure_check as structure
 import structure_team as team
 import factory_roofs as roofs
 import slab_works_check as base
@@ -53,7 +53,7 @@ REACH = {
 }
 SMOKE = {"smoke_hall": (25, 0), "smoke_break": (25, 0), "smoke_roof": (25,)}
 HOSTED = (("anchor_gate_dust", "gate_frame"), ("anchor_spawn", "gate_frame"), ("anchor_lantern_dust", "lantern"))
-WRECK_TEAM_LUMINANCE, WRECK_TEAM_SPREAD = 0.09, 0.03
+WRECK_TEAM_LUMINANCE = 0.09
 BASE_PARTS = ("lantern", "gate_frame", "crane_", "banner_")
 
 
@@ -67,55 +67,15 @@ def check_orientation(model):
 
 
 def check_tree(model):
-    problems = []
-    for name in model.parts:
-        expected = layout.PARENT.get(name)
-        expected = expected if expected in model.parts else None
-        got = model.parent_name(PREFIX + name)
-        if got != (PREFIX + expected if expected else None):
-            problems.append(f"{name}: parent {got}, expected {expected}")
-    for anchor, host in layout.ANCHOR_HOSTS.items():
-        if anchor in model.index and model.parent_name(anchor) != PREFIX + host:
-            problems.append(f"{anchor}: parent {model.parent_name(anchor)}, expected {PREFIX + host}")
-    return problems
+    return structure.tree_problems(model, PREFIX, layout.PARENT, layout.ANCHOR_HOSTS)
 
 
 def check_anchors(model):
-    problems = []
-    for anchor, reach in REACH.items():
-        if anchor not in model.index:
-            continue
-        host = layout.ANCHOR_HOSTS[anchor]
-        if host not in model.parts:
-            problems.append(f"{anchor}: host {host} is gone")
-            continue
-        point = base.to_blender(model.matrices[model.index[anchor]][:3, 3][None, :])[0]
-        points = model.verts(host)
-        if np.any(point < points.min(axis=0) - reach) or np.any(point > points.max(axis=0) + reach):
-            problems.append(f"{anchor}: {np.linalg.norm(points - point, axis=1).min():.3f} from the vertices of {host}, outside its box by more than {reach}")
-    for anchor, wears in SMOKE.items():
-        if (anchor in model.index) != (model.wear in wears):
-            problems.append(f"{anchor}: present={anchor in model.index}, expected {model.wear in wears}")
-    for anchor, host in HOSTED:
-        if (host in model.parts) != (anchor in model.index):
-            problems.append(f"{anchor}: present={anchor in model.index} but {host} present={host in model.parts}")
-    return problems
+    return structure.anchor_problems(model, layout.ANCHOR_HOSTS, REACH, SMOKE, HOSTED)
 
 
 def check_pivots(model, rest):
-    problems = []
-    for name in model.parts:
-        if name.startswith(SPAWNED):
-            continue
-        pivot, points = model.pivot(name), model.verts(name)
-        if name.startswith(RESHAPED) or name not in rest.parts:
-            if np.any(pivot < points.min(axis=0) - TOLERANCE) or np.any(pivot > points.max(axis=0) + TOLERANCE):
-                problems.append(f"{name}: pivot outside the part")
-            continue
-        now, then = base.distances(points, pivot), base.distances(rest.verts(name), rest.pivot(name))
-        if any(np.abs(then - d).min() > TOLERANCE for d in now):
-            problems.append(f"{name}: pivot is off its joint")
-    return problems
+    return structure.pivot_problems(model, rest, RESHAPED, SPAWNED)
 
 
 def joint_kind(name):
@@ -157,15 +117,7 @@ def check_node_damage(model, rest):
 
 
 def check_wreck_team(model):
-    if model.wear != 0:
-        return []
-    found = texture.team_luminance(model)
-    if found is None:
-        return ["the wreck has no TEAM part to grey out"]
-    luminance, spread = found
-    print(f"WRECK_TEAM luminance={luminance:.3f} spread={spread:.3f}")
-    problems = [f"wreck TEAM luminance {luminance:.3f} above {WRECK_TEAM_LUMINANCE}"] if luminance > WRECK_TEAM_LUMINANCE else []
-    return problems + ([f"wreck TEAM texels differ by {spread:.3f} between channels"] if spread > WRECK_TEAM_SPREAD else [])
+    return structure.wreck_team_problems(model, WRECK_TEAM_LUMINANCE)
 
 
 def check_cranes_read(model):
@@ -183,12 +135,8 @@ def check_cranes_read(model):
 
 
 def check_parts_and_walls(models):
-    problems, gone, heights = [], set(), []
-    for wear in layout.ORDER:
-        model = models[wear]
-        problems += [f"wear {wear}: {name} comes back" for name in gone if name in model.parts]
-        gone |= {name for name in models[100].parts if name not in model.parts}
-        heights.append((wear, model.verts("walls")[:, 2].max()))
+    problems = structure.parts_only_disappear(models, layout.ORDER)
+    heights = [(wear, models[wear].verts("walls")[:, 2].max()) for wear in layout.ORDER]
     return problems + [f"wall tops rise {a[0]}->{b[0]}" for a, b in zip(heights, heights[1:]) if b[1] > a[1] + TOLERANCE]
 
 

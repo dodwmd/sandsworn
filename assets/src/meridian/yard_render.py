@@ -23,6 +23,7 @@ import yard_geo as geo
 import yard_paint as paint
 import yard_states as layout
 import slab_works_render as studio
+import structure_render as render
 
 MAPS = os.path.join(HERE, "yard_maps")
 PREFIX = "yard_"
@@ -38,72 +39,27 @@ RTS_SIZE = (640, 380)
 RTS_TARGET = (0.2, -0.3, 0.3)
 
 
+ENTRY = os.path.join(HERE, "yard.py")
+
+
 def load_model(wear):
-    namespace = {"__file__": os.path.join(HERE, "yard.py"), "WEAR": wear, "BUILD": False}
-    exec(open(namespace["__file__"]).read(), namespace)
-    objs = namespace["build"](wear)
-    material = studio.preview_material(f"wear{wear}", maps=MAPS)
-    for obj in objs:
-        obj.data.materials.clear()
-        obj.data.materials.append(material)
-    return objs
+    return render.load_model(ENTRY, MAPS, wear)
 
 
 def clear_model():
-    for obj in list(bpy.data.objects):
-        if obj.name.startswith((PREFIX, "smoke_", "anchor_", "hp_")):
-            bpy.data.objects.remove(obj, do_unlink=True)
+    render.clear_model(PREFIX)
 
 
 def model_objs():
-    return [obj for obj in bpy.data.objects if obj.name.startswith(PREFIX) and obj.type == "MESH"]
+    return render.model_objs(PREFIX)
 
 
 def orbit(az, el, dist, target=CENTRE):
     return studio.orbit(az, el, dist, target)
 
 
-def import_references():
-    """Import the shipped factory and infantry beside the entry, hidden until the RTS view.
-
-    They are imported before any model is built: the glTF importer and the exporter share the glTF Material Output group."""
-    units = bpy.context.scene.unit_settings
-    tile_scale, units.scale_length = units.scale_length, 1.0
-    for tag, (path, at, yaw) in REFERENCES.items():
-        before = set(bpy.data.objects)
-        bpy.ops.import_scene.gltf(filepath=os.path.abspath(os.path.join(MODELS, path)))
-        for obj in set(bpy.data.objects) - before:
-            obj.name = f"{tag}_{obj.name}"
-            neutral_vertex_colours(obj)
-            if obj.parent is None:
-                obj.location = Vector(obj.location) + Vector(at)
-                obj.rotation_euler.z += yaw
-    units.scale_length = tile_scale
-    show_references(False)
-
-
-def neutral_vertex_colours(obj):
-    """The importer multiplies COLOR_0 (R TEAM, G wear) into the base colour, which tints the reference green; set it to white."""
-    if obj.type != "MESH":
-        return
-    for attribute in obj.data.color_attributes:
-        attribute.data.foreach_set("color", [1.0] * (4 * len(attribute.data)))
-
-
-def show_references(visible):
-    for obj in bpy.data.objects:
-        if obj.name.startswith("ref_"):
-            obj.hide_render = not visible
-
-
 def render_rts_with_references():
-    show_references(True)
-    width, height = RTS_SIZE
-    for name, distance in (("rts.png", 22.0), ("rts_far.png", 48.0)):
-        fov = 2 * math.atan(math.tan(studio.RTS_FOV / 2) * height / 1080)
-        eye = Vector(RTS_TARGET) + studio.view_offset(0.0, math.degrees(studio.RTS_ELEV), distance)
-        studio.render(studio.camera("cam", eye, RTS_TARGET, fov), name, width, height, max(48, studio.SAMPLES // 2))
-    show_references(False)
+    render.render_rts_with_references(RTS_SIZE, RTS_TARGET)
 
 
 def render_rts_plain():
@@ -191,7 +147,7 @@ def render_wear_states():
 
 def main():
     studio.setup_scene()
-    import_references()
+    render.import_references(MODELS, REFERENCES)
     if any(studio.want(name) for name in ("hero", "contact", "rts", "pose")):
         render_entry_group()
     if studio.want("hp"):
