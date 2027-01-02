@@ -70,36 +70,36 @@ describe("starting units checks", () => {
 });
 
 describe("starting units checks per seat house", () => {
-  const withEnemyFaction = (faction: string, houses: Raw[] = []): string[] =>
+  const withEnemyFaction = (
+    faction: string,
+    houses: Raw[] = [],
+    enemy: Raw[] = [harvester, trooperRole],
+  ): string[] =>
     problemsFor((d) => {
       houses.forEach((change, index) => {
         patch(d.factions, index, change);
       });
       patch(d.levels, 0, {
         enemy: { ...(d.levels[0].enemy as Raw), faction },
-        startingUnits: { player: [harvester], enemy: [harvester, trooperRole] },
+        startingUnits: { player: [harvester], enemy },
       });
     });
 
-  it.each<[string, () => string[], string[]]>([
+  it.each<[string, Raw[], Raw[], string[]]>([
     [
       "checks the enemy seat against every house when the level says opposite",
-      () => withEnemyFaction("opposite", [{}, { units: ["harvester"] }]),
+      [{}, { units: ["harvester"] }],
+      [harvester, trooperRole],
       ["levels[0].startingUnits.enemy[1]: faction 'ember' cannot field starting role 'trooper'"],
     ],
     [
       "rejects an opposite enemy seat without a harvester",
-      () =>
-        problemsFor((d) => {
-          patch(d.levels, 0, {
-            enemy: { ...(d.levels[0].enemy as Raw), faction: "opposite" },
-            startingUnits: { player: [harvester], enemy: [trooperRole] },
-          });
-        }),
+      [],
+      [trooperRole],
       ["levels[0].startingUnits.enemy: needs at least 1 harvester"],
     ],
-  ])("%s", (_name, run, messages) => {
-    expect(run()).toEqual(messages);
+  ])("%s", (_name, houses, enemy, messages) => {
+    expect(withEnemyFaction("opposite", houses, enemy)).toEqual(messages);
   });
 
   it("checks the enemy seat against the named house only", () => {

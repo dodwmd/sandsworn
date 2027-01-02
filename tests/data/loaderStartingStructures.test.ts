@@ -40,6 +40,14 @@ function seats(player: Raw[], enemy: Raw[] = []): (d: RawData) => void {
   };
 }
 
+function withTile(x: number, y: number, terrain: string): (d: RawData) => void {
+  return (d) => {
+    const map = d.levels[0].map as { rows: string[] };
+    const glyph = terrain === "glint" ? "g" : ".";
+    map.rows[y] = map.rows[y].slice(0, x) + glyph + map.rows[y].slice(x + 1);
+  };
+}
+
 const at = (structure: string, x: number, y: number): Raw => ({ structure, x, y });
 const power = at("power", 2, 0);
 const refinery = at("refinery", 4, 0);
@@ -170,6 +178,17 @@ describe("starting structures checks", () => {
       tweak(d);
     });
     expect(problems).toContain(`${SEAT_PATH}.${message}`);
+  });
+
+  it.each([
+    ["a glint tile", "glint"],
+    ["a sand tile", "sand"],
+  ])("rejects a footprint whose only non-rock tile is %s", (_name, terrain) => {
+    const problems = problemsFor((d) => {
+      seats([at("power", 8, 2)])(d);
+      withTile(9, 3, terrain)(d);
+    });
+    expect(problems).toEqual([`${SEAT_PATH}.player[0]: 'power' at (8,2) is not on rock`]);
   });
 
   it("rejects a footprint off the starting slabs", () => {
