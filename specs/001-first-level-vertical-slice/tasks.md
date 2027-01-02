@@ -116,7 +116,7 @@
 ## Phase 12: Polish
 
 - [ ] T069 [P] `assets/README.md` Blender→GLB pipeline and `src/render/models.ts` GLB loading with procedural fallback (assets/README.md exists; `src/render/models.ts` pending)
-- [ ] T070 [P] Data-only extension test `tests/data/extension.test.ts` (SC-007)
+- [x] T070 [P] Data-only extension test `tests/data/extension.test.ts` (SC-007)
 - [ ] T071 Performance gate: 300 units at 60 fps; profile and fix (SC-006) (sim benchmark harness in tests/perf and `make bench` done; 60 fps frame-rate gate pending)
 - [x] T072 [P] Procedural audio cues `src/ui/audio.ts`
 - [ ] T073 Run quickstart.md scenarios, fix gaps
