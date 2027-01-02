@@ -101,6 +101,13 @@ assets/renders/**/*
 !assets/renders/terrain/chasm_junction_azimuths.png
 !assets/renders/terrain/chasm_mirror_azimuths.png
 !assets/renders/terrain/chasm_tiling.png
+!assets/renders/tessarine/ridge-skiff/hero_3q.png
+!assets/renders/tessarine/ridge-skiff/contact_sheet.png
+!assets/renders/tessarine/ridge-skiff/wear_sheet.png
+!assets/renders/tessarine/ridge-skiff/pose_sheet.png
+!assets/renders/tessarine/ridge-skiff/rts.png
+!assets/renders/tessarine/ridge-skiff/rts_far.png
+!assets/renders/tessarine/ridge-skiff/rts_far_outline.png
 !assets/renders/terrain/preview_overview.png
 !assets/renders/terrain/preview_azimuths.png
 !assets/renders/terrain/preview_rts_far.png
