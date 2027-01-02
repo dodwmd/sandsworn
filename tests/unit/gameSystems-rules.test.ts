@@ -29,6 +29,7 @@ vi.mock("../../src/data/rules.json", () => ({
     replacementHarvester: { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" },
     wyrmAlert: { bannerTicks: 100, minimapPingTicks: 200 },
     assetAlert: { cooldownTicks: 40, minimapPingTicks: 240 },
+    idleResponse: { range: 16000, scanTicks: 10 },
   },
 }));
 

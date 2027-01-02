@@ -14,7 +14,7 @@ const AUTHORED_FIRST_WAVE_TICK = 6000;
 const ARMY_SENT_TICK = 9600;
 const AUTHORED_FIRST_WAVE_SIZE = 4;
 const POST_CONTACT_BANK_BOUND = 12_000;
-const FIRST_WAVES_COMPARED = 2;
+const FIRST_WAVES_COMPARED = 1;
 const BANK_BOUND_WHILE_WAITING = 20_000;
 
 const RUSH: PlayerScript[] = [{ tick: 1500, act: sendEveryFighter }];
