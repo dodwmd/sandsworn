@@ -25,7 +25,10 @@ function launch(): { root: HTMLElement; deliver: (tick: number) => void } {
     onOutcome: vi.fn(),
   });
   host.start("level-01", "meridian");
-  return { root, deliver: (tick) => workers.created[0].deliver(snapshotOfRows(tick, [])) };
+  const deliver = (tick: number): void => {
+    workers.created[0].deliver(snapshotOfRows(tick, []));
+  };
+  return { root, deliver };
 }
 
 const stripText = (root: HTMLElement): string | null =>

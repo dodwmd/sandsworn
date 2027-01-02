@@ -1,4 +1,4 @@
-export const LONGEST_STORM_TEXT = "Glass storm in 10:00 from the SW";
+const LONGEST_STORM_TEXT = "Glass storm in 10:00 from the SW";
 const LONGEST_READY_TEXT = "Construction Yard ready: click to place";
 
 export const STORM_STRIP_PROBE = `(() => {
