@@ -15,6 +15,7 @@ describe("battle replay through installGameSystems", () => {
   it("kills and ends the battle at pinned ticks", () => {
     const { eventTicks } = runBattle(SEED);
     expect(eventTicks).toEqual({
+      assetAttacked: [0, 0, 0, 0, 0, 0, 36, 100, 120, 180, 200, 270, 300, 360, 400],
       unitDied: [24, 60, 240, 330],
       structureDestroyed: [72, 150, 450],
       victory: [450],

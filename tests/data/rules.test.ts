@@ -19,6 +19,7 @@ import { MAX_VIBRATION } from "../../src/sim/vibration";
 
 const replacementHarvester = { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" };
 const wyrmAlert = { bannerTicks: 100, minimapPingTicks: 200 };
+const assetAlert = { cooldownTicks: 40, minimapPingTicks: 240 };
 const valid = {
   lowPowerBuildSpeed: 500,
   queueLimit: 5,
@@ -32,6 +33,7 @@ const valid = {
   repairHpPerSecond: 20,
   replacementHarvester,
   wyrmAlert,
+  assetAlert,
 };
 
 describe("loadRules", () => {
@@ -64,6 +66,7 @@ describe("loadRules", () => {
         sellRefundPercent: 50,
         replacementHarvester,
         wyrmAlert,
+        assetAlert,
       },
     ],
     ["a missing sellRefundPercent", { ...valid, sellRefundPercent: undefined }],
@@ -98,6 +101,7 @@ describe("loadRules", () => {
         slabCost: 20,
         sellRefundPercent: 50,
         wyrmAlert,
+        assetAlert,
       },
     ],
     [
@@ -129,6 +133,26 @@ describe("loadRules", () => {
     [
       "an unknown replacement field",
       { ...valid, replacementHarvester: { ...replacementHarvester, extra: 1 } },
+    ],
+    ["a missing assetAlert", { ...valid, assetAlert: undefined }],
+    ["a zero alert cooldown", { ...valid, assetAlert: { ...assetAlert, cooldownTicks: 0 } }],
+    [
+      "a fractional alert cooldown",
+      { ...valid, assetAlert: { ...assetAlert, cooldownTicks: 1.5 } },
+    ],
+    [
+      "an alert cooldown above its limit",
+      { ...valid, assetAlert: { ...assetAlert, cooldownTicks: MAX_ALERT_TICKS + 1 } },
+    ],
+    ["an unknown alert field", { ...valid, assetAlert: { ...assetAlert, extra: 1 } }],
+    ["a missing alert ping lifetime", { ...valid, assetAlert: { cooldownTicks: 40 } }],
+    [
+      "a zero alert ping lifetime",
+      { ...valid, assetAlert: { ...assetAlert, minimapPingTicks: 0 } },
+    ],
+    [
+      "an alert ping lifetime above its limit",
+      { ...valid, assetAlert: { ...assetAlert, minimapPingTicks: MAX_ALERT_TICKS + 1 } },
     ],
     ["a missing wyrmAlert", { ...valid, wyrmAlert: undefined }],
     ["a zero banner lifetime", { ...valid, wyrmAlert: { ...wyrmAlert, bannerTicks: 0 } }],
@@ -213,6 +237,7 @@ describe("loadRules", () => {
       repairHpPerSecond: MAX_REPAIR_HP_PER_SECOND,
       replacementHarvester,
       wyrmAlert,
+      assetAlert: { cooldownTicks: MAX_ALERT_TICKS, minimapPingTicks: MAX_ALERT_TICKS },
     };
     expect(loadRules(edge)).toEqual(edge);
   });

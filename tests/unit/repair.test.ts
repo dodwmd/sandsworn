@@ -274,7 +274,7 @@ describe("repair cost cannot be dodged by toggling", () => {
     (on, off) => {
       const [restored, spent] = spentFor([on, off], 1000);
       expect(restored).toBeGreaterThan(0);
-      expect(spent).toBeGreaterThanOrEqual(costOf(restored) - 1);
+      expect(spent).toBeGreaterThanOrEqual(costOf(restored));
     },
   );
 
@@ -289,7 +289,7 @@ describe("repair cost cannot be dodged by toggling", () => {
       stepAll(sim, 1);
     }
     expect(hpOf(sim, works) - hp).toBeGreaterThan(0);
-    expect(start - supplies(sim)).toBeGreaterThanOrEqual(costOf(hpOf(sim, works) - hp) - 1);
+    expect(start - supplies(sim)).toBeGreaterThanOrEqual(costOf(hpOf(sim, works) - hp));
   });
 
   it.each(PATTERNS)("restores nothing with no supplies (%i on, %i off)", (on, off) => {

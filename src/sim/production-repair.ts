@@ -36,7 +36,7 @@ function repairStep(ctx: ProductionContext, id: number, state: RepairState): boo
   const gain = Math.min(def.hp - world.store.hp[id], hpGainAt(world.tick, rules.repairHpPerSecond));
   const owed = def.cost * rules.repairCostPercent * gain;
   const unit = PERCENT * def.hp;
-  const charge = Math.max(0, Math.ceil((owed - state.credit) / unit));
+  const charge = Math.ceil((owed - state.credit) / unit);
   state.paused = charge > player.supplies - committedSupplies(world, player.id);
   if (state.paused) return true;
   player.supplies -= charge;

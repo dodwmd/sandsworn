@@ -21,8 +21,9 @@ import {
   type Viewport,
 } from "./battlePicking";
 import { createSelectionAids } from "./selectionAidsPort";
-import { mountBattleMinimap } from "./battleMinimap";
+import { mountBattleMinimap, type BattleMinimap } from "./battleMinimap";
 import { bindIdleHarvesterKey } from "./idleHarvesterKey";
+import { mountUnderAttackView } from "./underAttackView";
 import { createViewReporter } from "./minimapViewReporter";
 import type { FrameView } from "./interp";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
@@ -249,6 +250,19 @@ function watchOwnUnits(deps: ControlsDeps, lastBuilt: LastBuilt, input: BattleIn
   });
 }
 
+function mountUnderAttack(deps: ControlsDeps, minimap: BattleMinimap): Dispose {
+  return mountUnderAttackView({
+    root: deps.root,
+    snapshots: deps.snapshots,
+    setPings: (cells) => {
+      minimap.setPings(cells);
+    },
+    jumpTo: (cell) => {
+      centerCamera(deps.game.rts, cell);
+    },
+  });
+}
+
 export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const minimap = mountBattleMinimap(
     deps.root,
@@ -261,6 +275,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const reportView = createViewReporter(deps.game.rts, deps.canvas, (corners) => {
     minimap.setView(corners);
   });
+  const stopUnderAttack = mountUnderAttack(deps, minimap);
   const placement = mountPlacement(deps);
   const lastBuilt = createLastBuilt();
   const feedback = mountSelectionFeedback({ ...deps, scene: deps.game.scene });
@@ -291,6 +306,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
     },
     dispose() {
       stopWatch();
+      stopUnderAttack();
       tip.dispose();
       hud.dispose();
       tipHud.dispose();
