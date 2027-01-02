@@ -325,7 +325,13 @@ describe("level-01 setup and text", () => {
   });
 
   it("contains no franchise terms in any text field", () => {
-    const text = [level.id, level.name, level.winCondition, level.loseCondition];
+    const text = [
+      level.id,
+      level.name,
+      level.winCondition,
+      level.loseCondition,
+      ...Object.values(level.objective),
+    ];
     expect(findFranchiseTerms(text)).toEqual([]);
   });
 
