@@ -6,7 +6,7 @@ import { routePlacement, type PlacementPorts } from "../../src/ui/placementInput
 import { createCanvas, mouse, press } from "./support/pointerFixture";
 
 const PLAYER = 0;
-const SHIFT = { shift: true, ctrl: false };
+const SHIFT = { shift: true, meta: true };
 
 describe("pointer hover", () => {
   let canvas: HTMLCanvasElement;

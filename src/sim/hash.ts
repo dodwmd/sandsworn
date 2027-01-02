@@ -159,6 +159,7 @@ export function hashWorld(world: World): string {
   mixVibration(hash, world.vibration);
   mixBattle(hash, world.battle);
   mixSubmerged(hash, world.submerged);
+  mixColumn(hash, world.disturbance.cells, world.disturbance.cells.length);
   mixOrderQueues(hash, world.orderQueue);
   return hash.digest();
 }

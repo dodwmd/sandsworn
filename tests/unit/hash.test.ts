@@ -43,6 +43,7 @@ function sortedNames(names: readonly string[]): string[] {
 
 const hashedWorldFields = [
   "battle",
+  "disturbance",
   "grid",
   "orderQueue",
   "paths",

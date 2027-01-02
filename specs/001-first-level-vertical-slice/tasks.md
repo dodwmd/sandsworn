@@ -68,13 +68,14 @@
 - [x] T045 [P] [US3] Failing wyrm tests (roam, hunt, sand-only, devour, safe on rock/slab, warning, determinism) `tests/unit/wyrm.test.ts` (done in #70; wyrmWarning and the devour cooldown in #166)
 - [x] T046 [P] [US3] Failing lifter tests `tests/unit/lifter.test.ts` (done, #71)
 - [x] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts` (vibration.ts, wyrm.ts and the wyrmWarning and movement vibration emission done, #70 and #166; harvesting and weapon vibration join with the economy and combat systems; lifter.ts done, #71)
-- [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts` (wyrm warning model in src/ui/alerts.ts and lifter commands in src/ui/commands.ts done; src/render/wyrm.ts pending)
+- [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts` (lifter commands in src/ui/commands.ts done; the wyrm alert models in src/ui/alerts.ts and src/ui/wyrmAlerts.ts are models only: consumption #598, mounting #599; src/render/wyrm.ts pending)
+- [ ] T079 [P] [US3] Minimap ping for the wyrm sign `src/ui/minimapPing.ts`, drawn by `src/ui/minimap.ts` (models only; consumption #598, mounting #599)
 
 ## Phase 6: US6 RTS controls (P1)
 
 - [x] T049 [P] [US6] RTS camera (pan, zoom, rotate, bounds) `src/render/camera.ts` (north-up default orientation settled in #94)
 - [x] T050 [P] [US6] Picking `src/render/picking.ts`
-- [ ] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts and order translation in src/ui/commands.ts done; pointer, box, shift/ctrl, right-click orders, X stop and minimap click done in #117 against injected ports and mounted in the battle view with a minimap canvas in src/game/battleControls.ts; hold on H, attack-move on F then a left click with KeyA staying camera pan, and the idle harvester key on the period added by #328; lifter drop and Meta toggle remain in #117; selection rings, a selection panel, a destination marker and refinery right-click for harvesters added by #295)
+- [x] T051 [US6] Click/box selection, orders (move, attack, attack-move, stop, hold) `src/ui/selection.ts`, `src/ui/commands.ts` (selection set helpers in src/ui/selection.ts and order translation in src/ui/commands.ts done; pointer, box, shift/ctrl, right-click orders, X stop and minimap click done in #117 against injected ports and mounted in the battle view with a minimap canvas in src/game/battleControls.ts; hold on H, attack-move on F then a left click with KeyA staying camera pan, and the idle harvester key on the period added by #328; lifter pickup and drop by right click with Meta for a plain move added by #562; selection rings, a selection panel, a destination marker and refinery right-click for harvesters added by #295)
 - [x] T052 [P] [US6] Minimap with fog `src/ui/minimap.ts`
 - [x] T053 [US6] Playwright smoke steps `tests/ui/controls.md`
 
@@ -111,10 +112,12 @@
 - [x] T076 [P] [US9] Per-player snapshot events and wyrm warning without the hidden wyrm's tile: `src/sim/eventRelevance.ts`, `tests/unit/eventRelevance.test.ts`, `tests/unit/snapshotEvents.test.ts`, `tests/unit/snapshotEventsLive.test.ts`; sight test compares whole tiles (#289)
 - [x] T077 [P] [US9] Glint depletion drawn and mouse tip (#339): fog-aware per-tile glint amounts in the snapshot (`src/worker/glintMemory.ts`), amount-shaded terrain and sand at zero (`src/game/glintLedger.ts`, `src/render/terrainData.ts`), tip content and DOM (`src/game/tipContent.ts`, `src/game/hoverTip.ts`, `src/ui/mouseTip.ts`, placed clear of the HUD by `src/ui/tipPlacement.ts`), one drawn-part-box pixel picker for the tip and both clicks (`src/game/entityPick.ts`, `src/game/pixelTargets.ts`, #349): `tests/integration/glint-depletion-render.test.ts`, `tests/unit/tipContent.test.ts`, `tests/unit/entityPick.test.ts`, `tests/unit/pixelTargets.test.ts`, `tests/smoke/glintTip.ts`, `tests/smoke/glintPixels.ts`
 
+- [x] T078 [P] [US9] Wyrm sand disturbance (#217, FR-013 advance warning): `src/sim/disturbance.ts`, `src/sim/wyrmDisturbance.ts`, `src/sim/disturbanceView.ts`, snapshot `disturbance` field, `tests/unit/wyrmDisturbance.test.ts`
+
 ## Phase 12: Polish
 
 - [ ] T069 [P] `assets/README.md` Blender→GLB pipeline and `src/render/models.ts` GLB loading with procedural fallback (assets/README.md exists; `src/render/models.ts` pending)
-- [ ] T070 [P] Data-only extension test `tests/data/extension.test.ts` (SC-007)
+- [x] T070 [P] Data-only extension test `tests/data/extension.test.ts` (SC-007)
 - [ ] T071 Performance gate: 300 units at 60 fps; profile and fix (SC-006) (sim benchmark harness in tests/perf and `make bench` done; 60 fps frame-rate gate pending)
 - [x] T072 [P] Procedural audio cues `src/ui/audio.ts`
 - [ ] T073 Run quickstart.md scenarios, fix gaps

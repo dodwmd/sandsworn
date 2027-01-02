@@ -30,6 +30,8 @@ import type { GlintLedger } from "./glintLedger";
 import type { LevelTerrain } from "./levelTerrain";
 import { HUD_COVER_SELECTORS, TIP_COVER_SELECTORS } from "./hudCover";
 import { mountHudRects, type HudBox, type HudRects } from "./hudRects";
+import { carriedCount } from "./carriedCount";
+import { createOrderNotice, type OrderNotice } from "./orderNotice";
 import { createLastBuilt, type LastBuilt } from "./lastBuilt";
 import { defOfEntity } from "./structureSelection";
 import { rallyCommand } from "./rallyControl";
@@ -191,10 +193,11 @@ interface InputParts {
   readonly lastBuilt: LastBuilt;
   readonly feedback: SelectionFeedback;
   readonly hud: HudRects;
+  readonly orderNotice: OrderNotice;
 }
 
 function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
-  const { placement, lastBuilt, feedback, hud } = parts;
+  const { placement, lastBuilt, feedback, hud, orderNotice } = parts;
   return bindBattleInput({
     player: LOCAL_PLAYER,
     canvas: deps.canvas,
@@ -210,6 +213,15 @@ function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
     targetAt: (pixel) => clickTargetAt(targeting(deps), pixel),
     entityAt: (pixel) => pickedEntityAt(targeting(deps), pixel),
     setRally: setRallyPort(deps),
+    lift: {
+      carrying: (lifterId) => {
+        const snapshot = deps.latest();
+        return snapshot !== undefined && carriedCount(snapshot, lifterId) > 0;
+      },
+      notice: (text) => {
+        orderNotice.show(text);
+      },
+    },
     submit: (commands) => {
       deps.commands.submit(commands);
     },
@@ -249,7 +261,8 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const feedback = mountSelectionFeedback({ ...deps, scene: deps.game.scene });
   const hud = mountHudRects(deps.root, HUD_COVER_SELECTORS);
   const tipHud = mountHudRects(deps.root, TIP_COVER_SELECTORS);
-  const input = bindInput(deps, { placement, lastBuilt, feedback, hud });
+  const orderNotice = createOrderNotice(deps.root);
+  const input = bindInput(deps, { placement, lastBuilt, feedback, hud, orderNotice });
   const stopSell = mountSellKeys(deps);
   const stopIdleKey = mountIdleHarvesterKey(deps);
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
@@ -268,6 +281,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       reportView();
       placement.control.step();
       feedback.step(deltaSeconds);
+      orderNotice.step(deltaSeconds);
       tip.step();
     },
     dispose() {
@@ -279,6 +293,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       stopSell();
       stopIdleKey();
       input.dispose();
+      orderNotice.dispose();
       feedback.dispose();
       placement.dispose();
       minimap.dispose();

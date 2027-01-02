@@ -111,12 +111,14 @@ describe("a poll with only excluded targets left starts the leg afresh", () => {
   });
 });
 
+const ENEMY_SEAT = 1;
+
 function pocketed(sim: Sim, [x, y]: readonly [number, number]): number[] {
   sim.world.grid.setGlint(x, y, 100);
   const tanks: number[] = [];
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
-      if (dx !== 0 || dy !== 0) tanks.push(spawnAt(sim, TANK_DEF, 0, [x + dx, y + dy]));
+      if (dx !== 0 || dy !== 0) tanks.push(spawnAt(sim, TANK_DEF, ENEMY_SEAT, [x + dx, y + dy]));
     }
   }
   return tanks;

@@ -16,9 +16,13 @@ vi.mock("../../src/data/rules.json", () => ({
     queueLimit: 5,
     orderQueueLimit: 2,
     moveVibration: 9,
+    disturbanceTicks: 400,
+    disturbanceCellSize: 4,
+    disturbanceRange: 16000,
     slabCost: 20,
     sellRefundPercent: 50,
     replacementHarvester: { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" },
+    wyrmAlert: { bannerTicks: 100, minimapPingTicks: 200 },
   },
 }));
 

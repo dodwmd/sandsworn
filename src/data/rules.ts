@@ -1,9 +1,15 @@
 import { z } from "zod";
 import {
+  MAX_ALERT_TICKS,
   MAX_COST,
-  MAX_ORDER_QUEUE,
+  MAX_DISTURBANCE_CELL_SIZE,
+  MAX_DISTURBANCE_RANGE,
+  MAX_DISTURBANCE_TICKS,
   MAX_MOVE_VIBRATION,
+  MAX_ORDER_QUEUE,
   MAX_REPLACEMENT_INTERVAL_TICKS,
+  MIN_DISTURBANCE_CELL_SIZE,
+  MIN_DISTURBANCE_RANGE,
 } from "./limits";
 import { parseOrThrow } from "./parseOrThrow";
 
@@ -13,11 +19,20 @@ import { parseOrThrow } from "./parseOrThrow";
  * - queueLimit: most items a single production queue may hold
  * - orderQueueLimit: most shift-queued legs a unit holds behind its current order
  * - moveVibration: vibration strength a moving ground unit on sand adds to its tile each tick
+ * - disturbanceTicks: ticks a cell a moving wyrm stamped stays marked (hunting and roaming alike, so the mark does not tell the mode)
+ * - disturbanceRange: thousandths of a tile; a unit or structure this close to a marked cell detects it
+ * - disturbanceCellSize: side in tiles of a coarse disturbance cell; a mark covers the whole cell
  * - slabCost: glint a player pays for each concrete slab tile placed in play
  * - sellRefundPercent: share of a structure's cost credited when it is sold
  * - replacementHarvester: every intervalTicks a lifter flies the harvester unit to a seat that owns a
  *   refinery, has none alive or queued and cannot buy one
+ * - wyrmAlert: ticks the wyrm sign banner and the minimap ping stay visible after the latest event
  */
+const WyrmAlertSchema = z.strictObject({
+  bannerTicks: z.number().int().min(1).max(MAX_ALERT_TICKS),
+  minimapPingTicks: z.number().int().min(1).max(MAX_ALERT_TICKS),
+});
+
 const ReplacementHarvesterSchema = z.strictObject({
   intervalTicks: z.number().int().min(1).max(MAX_REPLACEMENT_INTERVAL_TICKS),
   harvester: z.string().min(1),
@@ -29,9 +44,17 @@ const RulesSchema = z.strictObject({
   queueLimit: z.number().int().positive(),
   orderQueueLimit: z.number().int().positive().max(MAX_ORDER_QUEUE),
   moveVibration: z.number().int().min(1).max(MAX_MOVE_VIBRATION),
+  disturbanceTicks: z.number().int().min(1).max(MAX_DISTURBANCE_TICKS),
+  disturbanceCellSize: z
+    .number()
+    .int()
+    .min(MIN_DISTURBANCE_CELL_SIZE)
+    .max(MAX_DISTURBANCE_CELL_SIZE),
+  disturbanceRange: z.number().int().min(MIN_DISTURBANCE_RANGE).max(MAX_DISTURBANCE_RANGE),
   slabCost: z.number().int().positive().max(MAX_COST),
   sellRefundPercent: z.number().int().min(0).max(100),
   replacementHarvester: ReplacementHarvesterSchema,
+  wyrmAlert: WyrmAlertSchema,
 });
 
 export type Rules = z.infer<typeof RulesSchema>;

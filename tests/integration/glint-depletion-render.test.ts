@@ -12,6 +12,7 @@ import { buildTerrainColors, TERRAIN_COLORS } from "../../src/render/terrainData
 import { renderMinimap } from "../../src/ui/minimap";
 import { VISIBLE } from "../../src/shared/fogState";
 import { GlintMemory } from "../../src/worker/glintMemory";
+import { SnapshotMemory } from "../../src/worker/snapshotMemory";
 import type { Sim } from "../../src/sim/tick";
 import { createDefLookup } from "../../src/sim/defs";
 import { GLINT_CODE } from "../../src/shared/terrainCodes";
@@ -96,7 +97,7 @@ describe("glint the sim has mined out is drawn as sand", () => {
     const shown = levelTerrain(level);
     const original = levelTerrain(level);
     const ledger = createGlintLedger(shown, fullGlintOf(level));
-    const memory = new GlintMemory();
+    const memory = new SnapshotMemory();
     let tile: number | undefined;
     let vis: Uint8Array = new Uint8Array(0);
     let emptiedAt = MAX_TICKS;

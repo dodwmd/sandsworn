@@ -10,6 +10,7 @@ import {
 } from "./commands";
 import type { Dispose } from "./dom";
 import { bindHotkeys } from "./hotkeys";
+import { withLiftOrders, type LiftPorts } from "./liftInput";
 import { bindOrderKeys, type OrderKeyPorts } from "./orderKeys";
 import { withRallyOrders, type RallyPorts } from "./rallyInput";
 import { routePlacement, type PlacementPorts } from "./placementInput";
@@ -36,6 +37,7 @@ export interface BattleInputPorts {
   readonly onOrder?: (command: UnitCommand) => void;
   readonly entityAt?: StructurePickPorts["entityAt"];
   readonly setRally?: RallyPorts["setRally"];
+  readonly lift?: LiftPorts;
 }
 
 export interface BattleInput {
@@ -67,6 +69,23 @@ function withRally(
   const { setRally } = ports;
   if (!setRally) return pointer;
   return withRallyOrders(pointer, store, { targetAt: (point) => ports.targetAt(point), setRally });
+}
+
+function withLift(
+  pointer: PointerHandlers,
+  ports: BattleInputPorts,
+  liveSelection: () => SelectedUnit[],
+  send: (command: UnitCommand | undefined) => void,
+): PointerHandlers {
+  const { lift } = ports;
+  if (!lift) return pointer;
+  return withLiftOrders(pointer, {
+    ...lift,
+    player: ports.player,
+    liveSelection,
+    targetAt: (point) => ports.targetAt(point),
+    send,
+  });
 }
 
 function orderKeyPorts(
@@ -160,10 +179,12 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
     },
     order: (point, modifiers) => {
       const target = ports.targetAt(point);
-      if (target) send(contextOrder(liveSelection(), target, ports.player, modifiers.shift));
+      if (target)
+        send(contextOrder(liveSelection(), target, ports.player, modifiers?.shift === true));
     },
   };
-  const picking = withRally(withOwnStructures(pointer, store, ports), store, ports);
+  const lifting = withLift(pointer, ports, liveSelection, send);
+  const picking = withRally(withOwnStructures(lifting, store, ports), store, ports);
   const orderKeys = bindOrderKeys(orderKeyPorts(ports, liveSelection, send));
   const stopPointer = bindCanvasPointer(
     ports.canvas,

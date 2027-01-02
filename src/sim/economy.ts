@@ -26,8 +26,8 @@ class Economy {
     private readonly tables: EconomyTables,
     private readonly ground: GroundView,
   ) {
-    const { footprints } = ground;
-    this.dockContext = { world, tables, footprints, view: new ReachView(world, ground) };
+    const view = new ReachView(world, ground, tables.speed);
+    this.dockContext = { world, tables, footprints: ground.footprints, view };
     this.giveUp = new HarvestGiveUp(world.store);
   }
 

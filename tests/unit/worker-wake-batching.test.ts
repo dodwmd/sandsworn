@@ -65,15 +65,24 @@ function togglingObserver(n: number, sim: Sim): void {
 function fight(n: number, sim: Sim): SimEvent[] {
   togglingObserver(n, sim);
   sim.world.grid.glints[(n * 5) % sim.world.grid.glints.length] = n;
+  sim.world.grid.slabs[(n * 3) % sim.world.grid.slabs.length] = 1;
   return [shotAt(n % WIDTH, 1), slab(n)];
 }
 
-function streams(stepsPerWake: number, totalSteps: number): { events: unknown[]; glint: number[] } {
+function streams(
+  stepsPerWake: number,
+  totalSteps: number,
+): {
+  events: unknown[];
+  glint: number[];
+  slabs: number[];
+} {
   const { host, snapshots } = harness(fight);
   for (let done = 0; done < totalSteps; done += stepsPerWake) wake(host, stepsPerWake);
   return {
     events: snapshots().flatMap((s) => s.events),
     glint: snapshots().flatMap((s) => Array.from(s.glint)),
+    slabs: snapshots().flatMap((s) => Array.from(s.slabs)),
   };
 }
 
@@ -107,11 +116,37 @@ describe("a wake of several steps", () => {
     expect(pairs[pairs.lastIndexOf(tile) + 1]).toBe(7);
   });
 
+  it("delivers a slab first seen at its step though the tile is dark by the wake's end", () => {
+    const tile = OBSERVER.y * WIDTH + OBSERVER.x;
+    const { host, snapshots, sim } = harness((n) => {
+      if (n === 2) sim.world.grid.slabs[tile] = 1;
+      if (n === 3) despawnEntity(sim.world, 0);
+      return [];
+    });
+    wake(host, 3);
+    expect(Array.from(snapshots()[0]?.slabs ?? [])).toEqual([tile]);
+  });
+
+  it("joins the slab tiles of every step in step order, each once", () => {
+    const at = (x: number, y: number): number => y * WIDTH + x;
+    const { host, snapshots, sim } = harness((n) => {
+      if (n === 2) {
+        sim.world.grid.slabs[at(3, 1)] = 1;
+        sim.world.grid.slabs[at(2, 1)] = 1;
+      }
+      if (n === 3) sim.world.grid.slabs[at(2, 2)] = 1;
+      return [];
+    });
+    wake(host, 4);
+    expect(Array.from(snapshots()[0]?.slabs ?? [])).toEqual([at(2, 1), at(3, 1), at(2, 2)]);
+  });
+
   it.each([2, 3, 5])(
-    "sends the same events and glint as one snapshot per step with %i steps",
+    "sends the same events, glint and slabs as one snapshot per step with %i steps",
     (k) => {
       const perStep = streams(1, 30);
       expect(perStep.events.length).toBeGreaterThan(0);
+      expect(perStep.slabs.length).toBeGreaterThan(0);
       expect(streams(k, 30)).toEqual(perStep);
     },
   );

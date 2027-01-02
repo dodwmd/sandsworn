@@ -1,3 +1,4 @@
+import { speedOfDef } from "./speedLookup";
 import { NO_FRIEND, Occupancy, stepOrigin } from "./avoidance";
 import { BlockPolicy, Verdict } from "./blocking";
 import { ONE, fmul, fromInt, fsqrt, toInt } from "./fixed";
@@ -41,11 +42,7 @@ class Mover {
   }
 
   private speedOf(id: number): number {
-    const def = this.world.store.def[id];
-    if (def < 0 || def >= this.speeds.length) {
-      throw new Error(`def ${String(def)} has no entry in the speed table`);
-    }
-    return this.speeds[def];
+    return speedOfDef(this.speeds, this.world.store.def[id]);
   }
 
   private run(id: number, budget: number): void {
@@ -115,7 +112,7 @@ class Mover {
   }
 
   private canShove(id: number, other: number): boolean {
-    return this.occupancy.isIdleFriend(id, other) && this.speedOf(other) > 0;
+    return this.occupancy.isShovable(id, other, this.speeds);
   }
 
   private friendOn(id: number, next: Point): number {

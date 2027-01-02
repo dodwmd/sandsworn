@@ -28,6 +28,7 @@ vi.mock("../../src/sim/flight", (load) => recording(load, "installFlight"));
 vi.mock("../../src/sim/lifter", (load) => recording(load, "installLifter"));
 vi.mock("../../src/sim/vibrationEmitter", (load) => recording(load, "installVibration"));
 vi.mock("../../src/sim/wyrm", (load) => recording(load, "installWyrms"));
+vi.mock("../../src/sim/wyrmDisturbance", (load) => recording(load, "installWyrmDisturbance"));
 vi.mock("../../src/sim/combat", (load) => recording(load, "installCombat"));
 vi.mock("../../src/sim/victory", (load) => recording(load, "installVictory"));
 vi.mock("../../src/sim/economy", (load) => recording(load, "installEconomy"));
@@ -39,7 +40,7 @@ vi.mock("../../src/sim/orderQueueSystem", (load) => recording(load, "installOrde
 vi.mock("../../src/sim/fogSystem", (load) => recording(load, "installFog"));
 
 describe("installGameSystems order", () => {
-  it("installs movement, flight, lifter, vibration, wyrms, combat, victory, economy, auto-harvest, production, storm, the enemy AI, the order queue, then the fog layer", () => {
+  it("installs movement, flight, lifter, vibration, wyrms, wyrm disturbance, combat, victory, economy, auto-harvest, production, storm, the enemy AI, the order queue, then the fog layer", () => {
     const data = loadGameData(rawGameContent);
     const players = [
       { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
@@ -52,6 +53,7 @@ describe("installGameSystems order", () => {
       "installLifter",
       "installVibration",
       "installWyrms",
+      "installWyrmDisturbance",
       "installCombat",
       "installVictory",
       "installEconomy",

@@ -6,7 +6,7 @@ import { SelectionStore } from "../../src/ui/selectionStore";
 
 const STRUCTURE_ID = 40;
 const POINT = { sx: 10, sy: 20 };
-const SHIFT = { shift: true, ctrl: false };
+const SHIFT = { shift: true, meta: true };
 
 function setup(target: ClickTarget | null): {
   handlers: PointerHandlers;
