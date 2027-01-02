@@ -25,6 +25,7 @@ class Spec:
     geo: object
     model: dict
     maps: str
+    uv: object = uvstore
 
 
 def purge(prefix):
@@ -98,7 +99,7 @@ def joined_low(spec, wear):
     paint_vertex_colour(mesh, wear)
     obj = bpy.data.objects.new(f"{spec.prefix}_lowbake", mesh)
     bpy.context.scene.collection.objects.link(obj)
-    uvstore.apply_uv(obj, spec.maps, wear)
+    spec.uv.apply_uv(obj, spec.maps, wear)
     return obj, parts, anchors
 
 
@@ -135,7 +136,7 @@ def split_parts(spec, joined, parts, collection):
 
 
 def bake_command(spec, wear):
-    return f"blender -b --factory-startup --python assets/src/meridian/figure_bake.py -- {spec.model['id']} {wear}"
+    return f"blender -b --factory-startup --python assets/src/meridian/figure_bake.py -- {spec.model['key']} {wear}"
 
 
 def image_from(spec, wear, path, name, colour):
@@ -150,7 +151,7 @@ def image_from(spec, wear, path, name, colour):
 
 def glb_material(spec, wear):
     """One material in glTF-friendly form: base colour, tangent normal, ORM (R occlusion, G rough, B metal)."""
-    mat = bpy.data.materials.new(f"{spec.prefix}_meridian")
+    mat = bpy.data.materials.new(f"{spec.prefix}_{spec.model['faction']}")
     mat.use_nodes = True
     mat.use_backface_culling = True
     tree = mat.node_tree
