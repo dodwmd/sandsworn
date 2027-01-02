@@ -4,6 +4,7 @@ import { Outcome } from "../../../src/sim/battle";
 import { createDefLookup, EntityKind } from "../../../src/sim/defs";
 import { toInt } from "../../../src/sim/fixed";
 import type { Sim } from "../../../src/sim/tick";
+import type { SimEvent } from "../../../src/sim/world";
 import { createSimFromInit, createSimFromLevel } from "../../../src/worker/simFactory";
 import { withoutRestraint, withoutWyrms } from "../../unit/support/shippedData";
 
@@ -31,6 +32,10 @@ export interface RestraintRun {
   readonly waveSizes: number[];
   readonly peakBank: number;
   readonly defeatTick: number | undefined;
+  /** First tick the player was damaged by another real seat outside that seat's home. */
+  readonly playerDamagedTick: number | undefined;
+  readonly firstEnemyShotTick: number | undefined;
+  readonly defeatedSeats: readonly number[];
 }
 
 function playerFighters(sim: Sim): number[] {
@@ -64,11 +69,17 @@ function enemyLaunches(sim: Sim): { tick: number; size: number }[] {
   );
 }
 
-function summarise(
-  sim: Sim,
-  contactTick: number | undefined,
-  extra: { peak: number; defeat?: number; probeClosest: number },
-): RestraintRun {
+interface TrackedRun {
+  peak: number;
+  defeat?: number;
+  contact?: number;
+  probeClosest: number;
+  playerDamaged?: number;
+  firstShot?: number;
+  defeatedSeats: number[];
+}
+
+function summarise(sim: Sim, contactTick: number | undefined, extra: TrackedRun): RestraintRun {
   const launches = enemyLaunches(sim);
   const probes = launches.findIndex((launch) => launch.size > PROBE_MAX_SIZE);
   const probeCount = probes < 0 ? launches.length : probes;
@@ -84,6 +95,9 @@ function summarise(
     probeLaunchTicks: launches.slice(0, probeCount).map((launch) => launch.tick),
     peakBank: extra.peak,
     defeatTick: extra.defeat,
+    playerDamagedTick: extra.playerDamaged,
+    firstEnemyShotTick: extra.firstShot,
+    defeatedSeats: extra.defeatedSeats,
   };
 }
 
@@ -137,6 +151,17 @@ function createSim(
   return createSimFromLevel(init, restraint ? withWyrms : withoutRestraint(withWyrms));
 }
 
+function observeTick(sim: Sim, tick: number, events: readonly SimEvent[], run: TrackedRun): void {
+  const { battle, players } = sim.world;
+  run.peak = Math.max(run.peak, players[ENEMY_SEAT].supplies);
+  const shot = events.some((e) => e.type === "unitFired" && e.owner === ENEMY_SEAT);
+  if (shot) run.firstShot ??= tick;
+  if (battle.engaged[PLAYER_SEAT] === 1) run.playerDamaged ??= tick;
+  if (battle.engaged[ENEMY_SEAT] === 1) run.contact ??= tick;
+  for (const e of events) if (e.type === "defeat") run.defeatedSeats.push(e.player);
+  if (battle.outcome === Outcome.Defeat) run.defeat = tick;
+}
+
 export function playRestraint(
   factions: readonly string[],
   seed: number,
@@ -145,17 +170,13 @@ export function playRestraint(
   const { ticks, scripts = [] } = options;
   const sim = createSim(factions, seed, options);
   const tracker = new ProbeTracker(playerStart());
-  let peakBank = 0;
-  let contactTick: number | undefined;
-  let defeatTick: number | undefined;
-  for (let tick = 0; tick < ticks && defeatTick === undefined; tick++) {
+  const run: TrackedRun = { peak: 0, probeClosest: Infinity, defeatedSeats: [] };
+  for (let tick = 0; tick < ticks && run.defeat === undefined; tick++) {
     for (const script of scripts) if (script.tick === tick) script.act(sim);
-    sim.step();
+    const events = sim.step();
     tracker.observe(sim);
-    peakBank = Math.max(peakBank, sim.world.players[ENEMY_SEAT].supplies);
-    if (contactTick === undefined && sim.world.battle.engaged[ENEMY_SEAT] === 1) contactTick = tick;
-    if (sim.world.battle.outcome === Outcome.Defeat) defeatTick = tick;
+    observeTick(sim, tick, events, run);
   }
-  const extra = { peak: peakBank, defeat: defeatTick, probeClosest: tracker.closest };
-  return summarise(sim, contactTick, extra);
+  run.probeClosest = tracker.closest;
+  return summarise(sim, run.contact, run);
 }
