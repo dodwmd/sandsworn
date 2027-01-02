@@ -21,8 +21,7 @@ function checkOwned(world: World, id: unknown, issuer: number): Check {
 function checkUnit(world: World, id: unknown, issuer: number): Check {
   const problem = checkOwned(world, id, issuer);
   if (problem) return problem;
-  if (!isIndex(id) || world.store.kind[id] !== EntityKind.unit) return "unknownUnit";
-  return world.store.carriedBy[id] === NOT_CARRIED ? null : "invalidTarget";
+  return isIndex(id) && world.store.kind[id] === EntityKind.unit ? null : "unknownUnit";
 }
 
 function checkUnits(world: World, ids: unknown, issuer: number): Check {
@@ -68,10 +67,27 @@ function checkFields(world: World, command: Record<string, unknown>, issuer: num
     : null;
 }
 
+function isCarried(world: World, id: number): boolean {
+  return world.store.carriedBy[id] !== NOT_CARRIED;
+}
+
+function dropCarriedUnits(world: World, command: Record<string, unknown>): Check {
+  const named = command.unitIds;
+  if (!Array.isArray(named)) return null;
+  const free = (named as number[]).filter((id) => !isCarried(world, id));
+  if (free.length === 0) return "invalidTarget";
+  command.unitIds = free;
+  return null;
+}
+
+function checkCommand(world: World, command: Record<string, unknown>, issuer: number): Check {
+  return checkFields(world, command, issuer) ?? dropCarriedUnits(world, command);
+}
+
 export function validateCommand(world: World, raw: unknown, issuer: number): Verdict {
   const isRecord = typeof raw === "object" && raw !== null;
   const reason = isRecord
-    ? checkFields(world, raw as Record<string, unknown>, issuer)
+    ? checkCommand(world, raw as Record<string, unknown>, issuer)
     : "unknownCommand";
   const verdict: Verdict = reason ? { reason } : { command: raw as Command };
   return verdict;
