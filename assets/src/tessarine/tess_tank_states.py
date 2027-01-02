@@ -36,6 +36,7 @@ def skeleton_members():
 
 
 MEMBERS = skeleton_members()
+CLOTH_NODES = ("roof", "rear_cloth", "flap_L", "flap_R", "hatch_cmd", "hatch_ldr", "plate_front", "scale_row", "skirt_L1", "skirt_L2", "skirt_R1", "skirt_R2")
 
 
 # part: (pivot, hinge axis); the pivot is the real joint and moves with its part in every state
