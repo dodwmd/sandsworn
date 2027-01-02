@@ -9,6 +9,7 @@ import {
   CAPACITY,
   DEF_COUNT,
   HARVESTER_DEF,
+  SPEEDS,
   REFINERY_DEF,
   TABLES,
   makeEconomySim,
@@ -99,7 +100,7 @@ describe("defs outside the tables", () => {
   });
 
   it.each([-1, 0x7fffffff, DEF_COUNT, DEF_COUNT + 5])("has no spec for def %i", (def) => {
-    const tables = economyTables(TABLES, createDefLookup(TABLES));
+    const tables = economyTables(TABLES, createDefLookup(TABLES), SPEEDS);
     expect(harvesterSpecAt(tables, def)).toBeNull();
     expect(refinerySpecAt(tables, def)).toBeNull();
   });
