@@ -12,6 +12,8 @@
  * - enemy.restraint:    homeRadius in whole tiles (1 to MAX_RESTRAINT_HOME_RADIUS), fallbackTick and
  *                       probe.tick in ticks (0 to MAX_RESTRAINT_TICK), defence.max in structures
  *                       (1 to MAX_RESTRAINT_DEFENCES)
+ * - enemy.response:    retreatLossPercent in whole percent of a launched wave (1 to 100), defenceRadius
+ *                       in whole tiles (1 to MAX_RESPONSE_RADIUS)
  * - harvest.rate:       resource units per tick; harvest.capacity, lift.capacity,
  *                       glintFields.amount: whole resource units / carried units
  * - harvest.capacity, harvest.rate, refine.unloadRate, refine.creditsPerUnit have the ceilings in limits.ts
@@ -33,6 +35,7 @@ import { STRUCTURE_MESH_KINDS, UNIT_MESH_KINDS } from "./meshKinds";
 import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
 import {
   MAX_BUILD_TIME,
+  MAX_RESPONSE_RADIUS,
   MAX_RESTRAINT_DEFENCES,
   MAX_RESTRAINT_HOME_RADIUS,
   MAX_RESTRAINT_TICK,
@@ -246,6 +249,11 @@ const RestraintDefSchema = z.strictObject({
     .optional(),
 });
 
+const ResponseDefSchema = z.strictObject({
+  retreatLossPercent: positive.max(100),
+  defenceRadius: positive.max(MAX_RESPONSE_RADIUS),
+});
+
 const EnemyDefSchema = z.strictObject({
   faction: DefIdSchema,
   start: point,
@@ -254,6 +262,7 @@ const EnemyDefSchema = z.strictObject({
   waveGraceTicks: count.optional(),
   surplus: SurplusDefSchema.optional(),
   restraint: RestraintDefSchema.optional(),
+  response: ResponseDefSchema.optional(),
 });
 
 const SlabSchema = z.strictObject({ x: count, y: count, w: positive, h: positive });
