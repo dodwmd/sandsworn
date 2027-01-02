@@ -15,6 +15,8 @@ import { requireLevel, withoutWyrms } from "./support/shippedData";
 import { recordingPort } from "./support/workerFixtures";
 import { createSimFromInit, createSimFromLevel } from "../../src/worker/simFactory";
 
+const MERIDIAN_UNIT_SPEED = 850;
+
 function shippedLevel(): LevelDef {
   return requireLevel(loadGameData(rawGameContent), "level-01");
 }
@@ -36,7 +38,7 @@ describe("createSimFromInit", () => {
     expect(sim.world.players[0]?.supplies).toBe(2000);
   });
 
-  it("builds a sim whose units move at their data speed", () => {
+  it("builds a sim whose units move at their data speed scaled by the house modifier", () => {
     const sim = createSimFromInit({
       type: "init",
       level: "level-01",
@@ -53,7 +55,8 @@ describe("createSimFromInit", () => {
     });
     sim.submit({ type: "move", unitIds: [id], x: 5, y: 0 }, 0);
     sim.step();
-    expect(sim.world.store.x[id]).toBe(Math.floor((60 * ONE) / 1000));
+    const dataSpeed = Math.floor((60 * ONE) / 1000);
+    expect(sim.world.store.x[id]).toBe(Math.floor((dataSpeed * MERIDIAN_UNIT_SPEED) / 1000));
   });
 
   it("spawns both yards, then the starting units, then the level's wyrms", () => {

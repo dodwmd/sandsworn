@@ -63,9 +63,9 @@ export const WIN_SCRIPT: readonly ScriptStep[] = [
   train(5500, FACTORY_A, "medium-tank"),
   train(5500, FACTORY_A, "medium-tank"),
   train(5500, FACTORY_B, "artillery"),
-  train(7500, FACTORY_A, "medium-tank"),
-  train(7500, FACTORY_A, "medium-tank"),
-  train(7500, FACTORY_B, "artillery"),
+  train(8000, FACTORY_A, "medium-tank"),
+  train(8000, FACTORY_A, "medium-tank"),
+  train(8000, FACTORY_B, "artillery"),
   attackMove(9000, 60, 32),
   attackMove(10500, 82, 14),
 ];
