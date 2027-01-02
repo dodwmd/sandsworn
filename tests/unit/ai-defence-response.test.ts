@@ -3,6 +3,7 @@ import { planEnemyCommands } from "../../src/ai/enemy";
 import {
   EMPTY_AI_MEMORY,
   type AiCommand,
+  type AiPlan,
   type EnemyConfig,
   type OwnedUnit,
 } from "../../src/ai/types";
@@ -18,7 +19,7 @@ function moves(commands: AiCommand[]): AiCommand[] {
   return commands.filter((c) => c.type === "attackMove");
 }
 
-function thinkAfterHit(cfg = config, units = [near, far, worker], hp = 90) {
+function thinkAfterHit(cfg = config, units = [near, far, worker], hp = 90): AiPlan {
   const calm = snapshot({ structures: economy, units, structureHealth: { 7: 100 } });
   const first = planEnemyCommands(calm, cfg, 100, EMPTY_AI_MEMORY);
   const hit = snapshot({ structures: economy, units, structureHealth: { 7: hp } });

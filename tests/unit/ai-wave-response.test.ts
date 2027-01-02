@@ -6,6 +6,7 @@ import {
   type AiMemory,
   type EnemyConfig,
   type OwnedUnit,
+  type WaveMemory,
 } from "../../src/ai/types";
 import { built, config as base, snapshot, unit } from "./support/aiFixtures";
 
@@ -18,7 +19,12 @@ const launched = planEnemyCommands(
   1200,
   EMPTY_AI_MEMORY,
 );
-const tracked = launched.memory.wave;
+function requireWave(memory: AiMemory): WaveMemory {
+  if (memory.wave === undefined) throw new Error("no wave tracked");
+  return memory.wave;
+}
+
+const tracked = requireWave(launched.memory);
 
 function moves(commands: AiCommand[]): AiCommand[] {
   return commands.filter((c) => c.type === "attackMove");
@@ -29,13 +35,13 @@ function busy(...ids: number[]): OwnedUnit[] {
 }
 
 function spentMemory(): AiMemory {
-  return { ...launched.memory, wave: { ...tracked!, spent: true } };
+  return { ...launched.memory, wave: { ...tracked, spent: true } };
 }
 
 describe("wave tracking", () => {
   it("records the launched units when a response block is set", () => {
     expect(tracked).toMatchObject({ size: 3, spent: false });
-    expect(tracked?.units.map((u) => u.id)).toEqual([41, 42, 43]);
+    expect(tracked.units.map((u) => u.id)).toEqual([41, 42, 43]);
   });
 
   it("records nothing without a response block", () => {
@@ -54,7 +60,7 @@ describe("retreat", () => {
   });
 
   it("does not retreat when losses equal the threshold exactly", () => {
-    const four: AiMemory = { ...launched.memory, wave: { ...tracked!, size: 4 } };
+    const four: AiMemory = { ...launched.memory, wave: { ...tracked, size: 4 } };
     const snap = snapshot({ structures: economy, units: busy(42, 43) });
     const run = planEnemyCommands(snap, config, 1300, four);
     expect(run.memory.wave?.spent).toBe(false);
@@ -89,7 +95,7 @@ describe("retreat", () => {
       ...unit(id, "harvester"),
       activity: "busy",
     }));
-    const two: AiMemory = { ...launched.memory, wave: { ...tracked!, size: 2 } };
+    const two: AiMemory = { ...launched.memory, wave: { ...tracked, size: 2 } };
     const snap = snapshot({ structures: economy, units: strangers });
     expect(planEnemyCommands(snap, config, 1300, two).memory.wave?.spent).toBe(true);
   });

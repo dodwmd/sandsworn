@@ -138,7 +138,7 @@ export interface RestraintConfig {
   defence?: { structure: string; max: number };
 }
 
-export interface ResponseConfig {
+interface ResponseConfig {
   /** Whole percent of a launched wave that may fall before the survivors withdraw. */
   retreatLossPercent: number;
   /** Tiles, Chebyshev, around an attacked structure within which idle units answer. */

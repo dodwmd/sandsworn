@@ -39,21 +39,21 @@ function withWave(memory: AiMemory, wave: WaveMemory, change: Partial<WaveMemory
   return { ...memory, wave: { ...wave, ...change } };
 }
 
-function retreat(
+function retreatCommands(
   snapshot: AiSnapshot,
   config: EnemyConfig,
-  memory: AiMemory,
-  wave: WaveMemory,
   survivors: OwnedUnit[],
-): ResponsePlan {
+): AiCommand[] {
   const home = homePoint(snapshot, config);
-  return {
-    commands: home === undefined ? [] : attackMoveTo(survivors, home),
-    memory: withWave(memory, wave, { spent: true }),
-  };
+  return home === undefined ? [] : attackMoveTo(survivors, home);
 }
 
-function patrol(snapshot: AiSnapshot, memory: AiMemory, wave: WaveMemory, idle: OwnedUnit[]) {
+function patrol(
+  snapshot: AiSnapshot,
+  memory: AiMemory,
+  wave: WaveMemory,
+  idle: OwnedUnit[],
+): ResponsePlan {
   const { glintSites } = snapshot;
   if (glintSites.length === 0) return { commands: [], memory };
   const field = glintSites[wave.patrolStep % glintSites.length];
@@ -87,7 +87,10 @@ export function planWaveResponse(
   if (response === undefined || wave === undefined || wave.spent) return { commands: [], memory };
   const survivors = survivorsOf(snapshot, wave);
   if (isLossPastThreshold(wave, survivors.length, response.retreatLossPercent)) {
-    return retreat(snapshot, config, memory, wave, survivors);
+    return {
+      commands: retreatCommands(snapshot, config, survivors),
+      memory: withWave(memory, wave, { spent: true }),
+    };
   }
   return retarget(snapshot, memory, wave, survivors);
 }
