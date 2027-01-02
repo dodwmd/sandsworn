@@ -15,6 +15,8 @@ const PLAYERS: Player[] = [
 ];
 const WINDOW_TICKS = 60;
 const ARTILLERY_GAP = 11;
+const OUT_OF_ARTILLERY_REACH = 15;
+const SCAN_TICKS = 20;
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
@@ -25,8 +27,8 @@ function newSim(): Sim {
   return sim;
 }
 
-function place(sim: Sim, id: string, owner: number, x: number, y: number): number {
-  return spawnShipped(sim, defs, id, { owner, x, y });
+function place(sim: Sim, id: string, owner: number, at: { x: number; y: number }): number {
+  return spawnShipped(sim, defs, id, { owner, ...at });
 }
 
 function stepFor(sim: Sim, ticks: number): void {
@@ -36,8 +38,8 @@ function stepFor(sim: Sim, ticks: number): void {
 describe("idle units respond to attackers that outrange them", () => {
   it("walks an idle tank into range of artillery shelling it from beyond tank range", () => {
     const sim = newSim();
-    const tank = place(sim, "medium-tank", 0, 20, 20);
-    const gun = place(sim, "artillery", 1, 20 + ARTILLERY_GAP, 20);
+    const tank = place(sim, "medium-tank", 0, { x: 20, y: 20 });
+    const gun = place(sim, "artillery", 1, { x: 20 + ARTILLERY_GAP, y: 20 });
     const fullHp = sim.world.store.hp[gun];
     stepFor(sim, WINDOW_TICKS);
     expect(sim.world.store.hp[gun]).toBeLessThan(fullHp);
@@ -46,8 +48,8 @@ describe("idle units respond to attackers that outrange them", () => {
 
   it("leaves a unit on hold where it stands", () => {
     const sim = newSim();
-    const tank = place(sim, "medium-tank", 0, 20, 20);
-    place(sim, "artillery", 1, 20 + ARTILLERY_GAP, 20);
+    const tank = place(sim, "medium-tank", 0, { x: 20, y: 20 });
+    place(sim, "artillery", 1, { x: 20 + ARTILLERY_GAP, y: 20 });
     sim.submit({ type: "holdPosition", unitIds: [tank] }, 0);
     stepFor(sim, WINDOW_TICKS);
     expect(toInt(sim.world.store.x[tank])).toBe(20);
@@ -56,16 +58,32 @@ describe("idle units respond to attackers that outrange them", () => {
 
   it("does not move an idle tank for an enemy far outside the response range", () => {
     const sim = newSim();
-    const tank = place(sim, "medium-tank", 0, 5, 5);
-    place(sim, "artillery", 1, 55, 55);
+    const tank = place(sim, "medium-tank", 0, { x: 5, y: 5 });
+    place(sim, "artillery", 1, { x: 55, y: 55 });
     stepFor(sim, WINDOW_TICKS);
     expect(toInt(sim.world.store.x[tank])).toBe(5);
   });
 
+  it("keeps an idle tank home while the artillery in sight cannot yet reach anything of its side", () => {
+    const sim = newSim();
+    const tank = place(sim, "medium-tank", 0, { x: 20, y: 20 });
+    place(sim, "artillery", 1, { x: 20 + OUT_OF_ARTILLERY_REACH, y: 20 });
+    stepFor(sim, SCAN_TICKS);
+    expect(toInt(sim.world.store.x[tank])).toBe(20);
+  });
+
+  it("does not chase an unarmed enemy harvester", () => {
+    const sim = newSim();
+    const tank = place(sim, "medium-tank", 0, { x: 20, y: 20 });
+    place(sim, "harvester", 1, { x: 26, y: 20 });
+    stepFor(sim, WINDOW_TICKS);
+    expect(sim.world.store.order[tank]).toBe(Order.Idle);
+  });
+
   it("does not send an unarmed harvester after an enemy", () => {
     const sim = newSim();
-    const harvester = place(sim, "harvester", 0, 20, 20);
-    place(sim, "artillery", 1, 30, 20);
+    const harvester = place(sim, "harvester", 0, { x: 20, y: 20 });
+    place(sim, "artillery", 1, { x: 30, y: 20 });
     stepFor(sim, WINDOW_TICKS);
     expect(sim.world.store.order[harvester]).not.toBe(Order.AttackMove);
   });

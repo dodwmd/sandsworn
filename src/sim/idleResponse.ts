@@ -13,7 +13,12 @@ import type { World } from "./world";
 
 const CELL_SIZE = 4;
 
-function isArmedIdleWalker(world: World, table: CombatTable, ground: GroundView, id: number) {
+function isArmedIdleWalker(
+  world: World,
+  table: CombatTable,
+  ground: GroundView,
+  id: number,
+): boolean {
   const { store } = world;
   return (
     store.kind[id] === EntityKind.unit &&
