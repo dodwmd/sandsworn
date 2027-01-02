@@ -85,6 +85,11 @@ assets/renders/**/*
 !assets/renders/tessarine/infantry/wear_sheet.png
 !assets/renders/tessarine/infantry/pose_sheet.png
 !assets/renders/tessarine/infantry/rts.png
+!assets/renders/tessarine/gale-marksman/hero_3q.png
+!assets/renders/tessarine/gale-marksman/contact_sheet.png
+!assets/renders/tessarine/gale-marksman/wear_sheet.png
+!assets/renders/tessarine/gale-marksman/pose_sheet.png
+!assets/renders/tessarine/gale-marksman/rts.png
 !assets/renders/meridian/infantry/hero_3q.png
 !assets/renders/meridian/infantry/contact_sheet.png
 !assets/renders/meridian/infantry/wear_sheet.png

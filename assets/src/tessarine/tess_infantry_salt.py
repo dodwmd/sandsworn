@@ -17,10 +17,14 @@ PALETTE = list(pal.HEX)
 PALETTE_LAB = color.to_lab(np.array([pal.hex_rgb(pal.HEX[region]) for region in PALETTE]))
 
 
-def nearest_is_salt(rgb):
-    """Per texel of an (h, w, 3) sRGB image: whether the salt swatch is the nearest palette colour."""
+def nearest_region(rgb):
+    """Per texel of an (h, w, 3) sRGB image: the palette region whose swatch is nearest (CIE Lab distance)."""
     distance = np.linalg.norm(color.to_lab(rgb)[..., None, :] - PALETTE_LAB, axis=-1)
-    return np.array(PALETTE)[distance.argmin(axis=-1)] == pal.SALT
+    return np.array(PALETTE)[distance.argmin(axis=-1)]
+
+
+def nearest_is_salt(rgb):
+    return nearest_region(rgb) == pal.SALT
 
 
 def pre_ao_rgb(glb):
@@ -28,10 +32,14 @@ def pre_ao_rgb(glb):
     return np.clip(maps.base_colour(glb) / factor[..., None], 0.0, 1.0)
 
 
-def salt_image(glb):
-    """(128, 128) 1.0 on salt texels outside the TEAM zone, else 0.0."""
+def region_image(glb, region):
+    """(128, 128) 1.0 on the texels outside the TEAM zone whose nearest palette region is `region`, else 0.0."""
     team_zone = maps.uv_mask(maps.chosen_uvs(glb, list(glb.parts().values()), team=True))
-    return (nearest_is_salt(pre_ao_rgb(glb)) & ~team_zone).astype(float)
+    return ((nearest_region(pre_ao_rgb(glb)) == region) & ~team_zone).astype(float)
+
+
+def salt_image(glb):
+    return region_image(glb, pal.SALT)
 
 
 def salt_shares(parts):

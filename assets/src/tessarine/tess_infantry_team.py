@@ -20,17 +20,17 @@ TARGET = np.array([0.0, 0.0, 0.45])
 AZIMUTHS = tuple(range(0, 360, 45))
 
 
-def camera_basis(azimuth):
+def camera_basis(azimuth, distance=DISTANCE):
     a = math.radians(azimuth)
     direction = np.array([math.sin(a) * math.cos(PITCH), -math.cos(a) * math.cos(PITCH), math.sin(PITCH)])
     forward = -direction
     right = np.cross(forward, [0.0, 0.0, 1.0])
     right /= np.linalg.norm(right)
-    return TARGET + direction * DISTANCE, forward, right, np.cross(right, forward)
+    return TARGET + direction * distance, forward, right, np.cross(right, forward)
 
 
-def project(points, azimuth):
-    eye, forward, right, up = camera_basis(azimuth)
+def project(points, azimuth, distance=DISTANCE):
+    eye, forward, right, up = camera_basis(azimuth, distance)
     rel = points - eye
     depth = rel @ forward
     focal = (HEIGHT * SUPERSAMPLE / 2) / math.tan(FOV / 2)
