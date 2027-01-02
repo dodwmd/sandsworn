@@ -6,12 +6,14 @@ import { labelRegions, regionsAround } from "./reachLabels";
 import { tileOf } from "./entityTile";
 import type { World } from "./world";
 
+const NO_MOVER = -1;
+
 export type ReachMode = "now" | "structures";
 
 export class ReachView {
   private occupancy: Occupancy | null = null;
   private standingAt: Map<number, number> | null = null;
-  private readonly labelsOf = new Map<ReachMode, Int32Array>();
+  private readonly labelsOf = new Map<string, Int32Array>();
 
   constructor(
     private readonly world: World,
@@ -25,7 +27,7 @@ export class ReachView {
   reacher(id: number, mode: ReachMode): (tiles: readonly Point[]) => boolean {
     const { grid } = this.world;
     const own = tileOf(this.world, id);
-    const labels = this.labels(mode);
+    const labels = this.labels(mode, id);
     const home = regionsAround(grid, labels, own);
     return (tiles) =>
       tiles.some(({ x, y }) => {
@@ -35,7 +37,7 @@ export class ReachView {
   }
 
   underStructure(x: number, y: number): boolean {
-    return this.isBlocked(this.world.grid.idx(x, y), "structures");
+    return this.isBlocked(this.world.grid.idx(x, y), "structures", NO_MOVER);
   }
 
   isOccupiedByOther(id: number, tile: Point): boolean {
@@ -60,20 +62,22 @@ export class ReachView {
     return this.occupancy;
   }
 
-  private labels(mode: ReachMode): Int32Array {
-    const known = this.labelsOf.get(mode);
+  private labels(mode: ReachMode, mover: number): Int32Array {
+    const { store } = this.world;
+    const key = mode === "now" ? `now:${String(store.owner[mover])}` : mode;
+    const known = this.labelsOf.get(key);
     if (known) return known;
-    const labels = labelRegions(this.world.grid, (index) => this.isBlocked(index, mode));
-    this.labelsOf.set(mode, labels);
+    const labels = labelRegions(this.world.grid, (index) => this.isBlocked(index, mode, mover));
+    this.labelsOf.set(key, labels);
     return labels;
   }
 
-  private isBlocked(index: number, mode: ReachMode): boolean {
+  private isBlocked(index: number, mode: ReachMode, mover: number): boolean {
     const { grid, store } = this.world;
     const occupancy = this.ownership();
     const owner = occupancy.ownerAt(index % grid.width, Math.floor(index / grid.width));
     if (owner === FREE) return false;
     if (mode === "structures") return store.kind[owner] === EntityKind.structure;
-    return occupancy.isParked(owner);
+    return occupancy.isParked(owner) && !occupancy.isIdleFriend(mover, owner);
   }
 }

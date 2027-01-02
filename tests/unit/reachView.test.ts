@@ -13,6 +13,8 @@ import {
   spawnAt,
 } from "./helpers/economyFixture";
 
+const ENEMY_SEAT = 1;
+
 type Tile = readonly [number, number];
 
 const POCKET_WALL: Tile[] = [
@@ -41,7 +43,7 @@ function reach(sim: Sim, id: number, to: Tile, mode: "now" | "structures"): bool
 function sealedByTanks(sim: Sim, [cx, cy]: Tile): void {
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
-      if (dx !== 0 || dy !== 0) spawnAt(sim, TANK_DEF, 0, [cx + dx, cy + dy]);
+      if (dx !== 0 || dy !== 0) spawnAt(sim, TANK_DEF, ENEMY_SEAT, [cx + dx, cy + dy]);
     }
   }
 }
@@ -87,7 +89,7 @@ describe("ReachView with the mover's blockers", () => {
 
   it("lets a harvester standing in a gap reach both sides of a wall", () => {
     const sim = makeEconomySim({ movement: false });
-    for (let y = 0; y < 24; y++) if (y !== 12) spawnAt(sim, TANK_DEF, 0, [12, y]);
+    for (let y = 0; y < 24; y++) if (y !== 12) spawnAt(sim, TANK_DEF, ENEMY_SEAT, [12, y]);
     const id = spawnAt(sim, HARVESTER_DEF, 0, [12, 12]);
     expect(reach(sim, id, [4, 12], "now")).toBe(true);
     expect(reach(sim, id, [20, 12], "now")).toBe(true);
@@ -95,7 +97,7 @@ describe("ReachView with the mover's blockers", () => {
 
   it("does not let another unit in the gap connect the two sides", () => {
     const sim = makeEconomySim({ movement: false });
-    for (let y = 0; y < 24; y++) spawnAt(sim, TANK_DEF, 0, [12, y]);
+    for (let y = 0; y < 24; y++) spawnAt(sim, TANK_DEF, ENEMY_SEAT, [12, y]);
     const id = spawnAt(sim, HARVESTER_DEF, 0, [4, 12]);
     expect(reach(sim, id, [20, 12], "now")).toBe(false);
   });
@@ -131,7 +133,7 @@ describe("ReachView with the mover's blockers", () => {
     const length = width > height ? height : width;
     for (let i = 0; i < length; i++) {
       const tile: Tile = width > height ? [wall[0], i] : [i, wall[1]];
-      spawnAt(sim, TANK_DEF, 0, tile);
+      spawnAt(sim, TANK_DEF, ENEMY_SEAT, tile);
     }
     expect(reach(sim, id, far, "now")).toBe(false);
     expect(reach(sim, id, far, "structures")).toBe(true);
@@ -168,7 +170,7 @@ describe("ReachView with the mover's blockers", () => {
       [19, 3],
       [19, 5],
     ] as const)
-      spawnAt(sim, TANK_DEF, 0, tile);
+      spawnAt(sim, TANK_DEF, ENEMY_SEAT, tile);
     const id = spawnAt(sim, HARVESTER_DEF, 0, [0, 5]);
     expect(reach(sim, id, [19, 4], "now")).toBe(false);
   });

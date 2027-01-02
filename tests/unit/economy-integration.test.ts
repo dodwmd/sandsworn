@@ -142,6 +142,7 @@ describe("a harvester parked in a corridor", () => {
     }
     sim.world.grid.setGlint(22, 4, 100);
     const blocker = spawnAt(sim, HARVESTER_DEF, 0, [12, 4]);
+    sim.world.store.order[blocker] = Order.Hold;
     const follower = spawnAt(sim, HARVESTER_DEF, 0, [2, 4]);
     return { sim, blocker, follower };
   }

@@ -19,6 +19,7 @@ import {
 
 type Tile = readonly [number, number];
 
+const ENEMY_SEAT = 1;
 const DEFS = createDefLookup(TABLES);
 const FOOTPRINTS = footprintTable(TABLES, DEFS);
 
@@ -55,7 +56,7 @@ function ringOf(refinery: Tile): Tile[] {
 function pocketAround(sim: Sim, [cx, cy]: Tile, def: number): void {
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
-      if (dx !== 0 || dy !== 0) spawnAt(sim, def, 0, [cx + dx, cy + dy]);
+      if (dx !== 0 || dy !== 0) spawnAt(sim, def, ENEMY_SEAT, [cx + dx, cy + dy]);
     }
   }
 }
@@ -120,7 +121,7 @@ describe("dockChoice", () => {
   it("waits when every ring tile is held by a unit", () => {
     const sim = makeEconomySim({ movement: false });
     const refinery = spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
-    for (const tile of ringOf([10, 4])) spawnAt(sim, TANK_DEF, 0, tile);
+    for (const tile of ringOf([10, 4])) spawnAt(sim, TANK_DEF, ENEMY_SEAT, tile);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 4]);
     expect(dock(sim, harvester, refinery)).toEqual({ kind: "wait" });
   });
@@ -129,7 +130,7 @@ describe("dockChoice", () => {
     const sim = makeEconomySim({ movement: false });
     const refinery = spawnAt(sim, REFINERY_DEF, 0, [10, 4]);
     const ring = ringOf([10, 4]);
-    for (const tile of ring.slice(1)) spawnAt(sim, TANK_DEF, 0, tile);
+    for (const tile of ring.slice(1)) spawnAt(sim, TANK_DEF, ENEMY_SEAT, tile);
     const harvester = spawnAt(sim, HARVESTER_DEF, 0, [2, 4]);
     const failed = [sim.world.grid.idx(ring[0][0], ring[0][1])];
     expect(dock(sim, harvester, refinery, failed)).toEqual({ kind: "wait" });
