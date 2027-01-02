@@ -8,7 +8,7 @@ export interface DefSource {
 
 export type StructureLookup = (def: number) => boolean;
 
-export function createStructureLookup(
+function createStructureLookup(
   source: DefSource,
   matches: (def: StructureDef) => boolean,
 ): StructureLookup {
