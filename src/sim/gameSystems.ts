@@ -44,7 +44,11 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
   installVibration(sim, table, rules.moveVibration);
   installWyrms(sim, table, warningRangeOf(level.wyrms.params));
   installWyrmDisturbance(sim, rules);
-  installCombat(sim, combatTable(data, loadDamageMultipliers(damageMultipliersJson)));
+  installCombat(
+    sim,
+    combatTable(data, loadDamageMultipliers(damageMultipliersJson)),
+    rules.assetAlert.cooldownTicks,
+  );
   installVictory(sim);
   const ground = { footprints, isFlier };
   const economy = economyTables(data, defs, speeds);

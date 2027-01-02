@@ -8,5 +8,6 @@
   "slabCost": 20,
   "sellRefundPercent": 50,
   "replacementHarvester": { "intervalTicks": 1200, "harvester": "harvester", "lifter": "lifter" },
-  "wyrmAlert": { "bannerTicks": 100, "minimapPingTicks": 200 }
+  "wyrmAlert": { "bannerTicks": 100, "minimapPingTicks": 200 },
+  "assetAlert": { "cooldownTicks": 100, "minimapPingTicks": 240 }
 }
