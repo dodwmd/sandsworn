@@ -10,6 +10,7 @@ import { defSpeedTable } from "../../../src/sim/unitSpeeds";
 import { ONE, fromInt, toInt } from "../../../src/sim/fixed";
 import { NO_FLIERS } from "./noFliers";
 import { installMovement } from "../../../src/sim/movement";
+import { Order } from "../../../src/sim/orderState";
 import { Sim } from "../../../src/sim/tick";
 import type { Command } from "../../../src/sim/commands";
 import { createWorld, spawnEntity, type Player } from "../../../src/sim/world";
@@ -46,6 +47,14 @@ export function unit(sim: Sim, x: number, y: number, owner = 0): number {
     y: fromInt(y),
     hp: 10,
   });
+}
+
+export function sendAlong(sim: Sim, id: number, step: { x: number; y: number }): void {
+  const { store, paths } = sim.world;
+  store.order[id] = Order.Move;
+  store.destX[id] = step.x;
+  store.destY[id] = step.y;
+  paths.assign(id, [step]);
 }
 
 export function order(sim: Sim, command: Command, player = 0): void {
