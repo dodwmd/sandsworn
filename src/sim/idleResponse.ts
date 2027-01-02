@@ -1,17 +1,15 @@
 import type { IdleResponseRules } from "../data/rules";
-import { gapSquared } from "./combatReach";
-import { hitDamage, type CombatTable } from "./combatTable";
+import type { CombatTable } from "./combatTable";
 import { EntityKind } from "./defs";
 import { ONE, THOUSANDTHS_PER_TILE, toInt } from "./fixed";
 import { isGroundBody, type GroundView } from "./fliers";
+import { FoeSearch } from "./foeSearch";
 import { assignDistinctGoals } from "./goals";
+import { GuardPosts } from "./guardPosts";
 import { Order } from "./orderState";
-import { resetOrder } from "./orders";
-import { SpatialHash } from "./spatial";
+import { issueMove, resetOrder } from "./orders";
 import type { Sim } from "./tick";
 import type { World } from "./world";
-
-const CELL_SIZE = 4;
 
 function isArmedIdleWalker(
   world: World,
@@ -31,86 +29,56 @@ function isArmedIdleWalker(
 
 class IdleResponsePass {
   private readonly range: number;
-  private readonly foes: SpatialHash;
-  private readonly threats = new Map<number, boolean>();
+  private readonly search: FoeSearch;
 
   constructor(
     private readonly world: World,
     private readonly table: CombatTable,
     private readonly ground: GroundView,
+    private readonly posts: GuardPosts,
     rules: IdleResponseRules,
   ) {
     this.range = Math.floor((rules.range * ONE) / THOUSANDTHS_PER_TILE);
-    this.foes = new SpatialHash(world.grid.width, world.grid.height, CELL_SIZE);
+    this.search = new FoeSearch(world, table);
   }
 
   run(): void {
-    this.indexFoes();
+    this.posts.dropOverridden(this.world.store);
     const responders = new Map<number, number[]>();
     for (const id of this.world.store.alive()) {
-      const foe = isArmedIdleWalker(this.world, this.table, this.ground, id)
-        ? this.nearestFoe(id)
-        : -1;
+      if (!isArmedIdleWalker(this.world, this.table, this.ground, id)) continue;
+      const foe = this.foeFor(id);
       if (foe >= 0) responders.set(foe, [...(responders.get(foe) ?? []), id]);
+      else this.goBack(id);
     }
     for (const [foe, ids] of responders) this.sendTo(foe, ids);
   }
 
-  private indexFoes(): void {
+  private foeFor(id: number): number {
     const { store } = this.world;
-    this.foes.clear();
-    for (const id of store.alive()) {
-      if (store.kind[id] === EntityKind.unit && store.owner[id] >= 0 && store.carriedBy[id] < 0)
-        this.foes.insert(id, store.x[id], store.y[id]);
-    }
+    const post = this.posts.get(id);
+    const centre = post ?? { x: store.x[id], y: store.y[id] };
+    return this.search.nearestThreat(id, centre, this.range);
   }
 
-  private nearestFoe(id: number): number {
-    const { store } = this.world;
-    let best = -1;
-    let bestGap = Infinity;
-    for (const foe of this.foes.query(store.x[id], store.y[id], this.range)) {
-      if (store.owner[foe] === store.owner[id] || !this.threatens(foe, store.owner[id])) continue;
-      if (hitDamage(this.table, store.def[id], store.def[foe]) === 0) continue;
-      const gap = (store.x[foe] - store.x[id]) ** 2 + (store.y[foe] - store.y[id]) ** 2;
-      if (gap < bestGap) {
-        best = foe;
-        bestGap = gap;
-      }
-    }
-    return best;
-  }
-
-  private threatens(foe: number, owner: number): boolean {
-    const key = foe * (this.world.players.length + 1) + owner;
-    const known = this.threats.get(key);
-    if (known !== undefined) return known;
-    const found = this.reachesAssetOf(foe, owner);
-    this.threats.set(key, found);
-    return found;
-  }
-
-  private reachesAssetOf(foe: number, owner: number): boolean {
-    const { store } = this.world;
-    const reach = this.table.range[store.def[foe]];
-    if (this.table.cooldown[store.def[foe]] === 0) return false;
-    for (const asset of store.alive()) {
-      if (store.owner[asset] !== owner) continue;
-      if (hitDamage(this.table, store.def[foe], store.def[asset]) === 0) continue;
-      if (gapSquared(this.world, this.table, foe, asset) <= reach * reach) return true;
-    }
-    return false;
+  private goBack(id: number): void {
+    const post = this.posts.get(id);
+    if (!post) return;
+    this.posts.clear(id);
+    issueMove(this.world, id, toInt(post.x), toInt(post.y));
   }
 
   private sendTo(foe: number, ids: readonly number[]): void {
     const { store } = this.world;
     const spot = { x: toInt(store.x[foe]), y: toInt(store.y[foe]) };
+    const posts = new Map(ids.map((id) => [id, { x: store.x[id], y: store.y[id] }]));
     for (const id of ids) {
       resetOrder(this.world, id, Order.AttackMove);
       store.destX[id] = spot.x;
       store.destY[id] = spot.y;
     }
     assignDistinctGoals(this.world, ids, spot, this.ground.footprints);
+    for (const [id, at] of posts) this.posts.record(store, id, at);
   }
 }
 
@@ -120,8 +88,9 @@ export function installIdleResponse(
   rules: IdleResponseRules,
   ground: GroundView,
 ): void {
+  const posts = new GuardPosts();
   sim.systems.push((current: World) => {
     if (current.tick % rules.scanTicks !== 0) return;
-    new IdleResponsePass(current, table, ground, rules).run();
+    new IdleResponsePass(current, table, ground, posts, rules).run();
   });
 }

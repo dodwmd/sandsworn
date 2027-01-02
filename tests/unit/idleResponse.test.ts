@@ -17,6 +17,7 @@ const WINDOW_TICKS = 60;
 const ARTILLERY_GAP = 11;
 const OUT_OF_ARTILLERY_REACH = 15;
 const SCAN_TICKS = 20;
+const RETURN_TICKS = 600;
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
@@ -44,6 +45,28 @@ describe("idle units respond to attackers that outrange them", () => {
     stepFor(sim, WINDOW_TICKS);
     expect(sim.world.store.hp[gun]).toBeLessThan(fullHp);
     expect(toInt(sim.world.store.x[tank])).toBeGreaterThan(20);
+  });
+
+  it("walks the tank back to its post once the artillery is dead", () => {
+    const sim = newSim();
+    const tank = place(sim, "medium-tank", 0, { x: 20, y: 20 });
+    const gun = place(sim, "artillery", 1, { x: 20 + ARTILLERY_GAP, y: 20 });
+    sim.world.store.hp[gun] = 1;
+    stepFor(sim, RETURN_TICKS);
+    expect(sim.world.store.isAlive(gun)).toBe(false);
+    expect(toInt(sim.world.store.x[tank])).toBe(20);
+    expect(sim.world.store.order[tank]).toBe(Order.Idle);
+  });
+
+  it("does not drag a tank back to its post after the player moves it", () => {
+    const sim = newSim();
+    const tank = place(sim, "medium-tank", 0, { x: 20, y: 20 });
+    const gun = place(sim, "artillery", 1, { x: 20 + ARTILLERY_GAP, y: 20 });
+    sim.world.store.hp[gun] = 1;
+    stepFor(sim, SCAN_TICKS);
+    sim.submit({ type: "move", unitIds: [tank], x: 20, y: 40 }, 0);
+    stepFor(sim, RETURN_TICKS);
+    expect(toInt(sim.world.store.y[tank])).toBe(40);
   });
 
   it("leaves a unit on hold where it stands", () => {
