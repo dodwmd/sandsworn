@@ -6,6 +6,8 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "strict": true,
     "resolveJsonModule": true,
+    "allowJs": true,
+    "checkJs": true,
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
@@ -14,5 +16,5 @@
     "allowImportingTsExtensions": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "tests", "vite.config.ts", "vitest.bench.config.ts"]
+  "include": ["src", "tests", ".claude/hooks", "vite.config.ts", "vitest.bench.config.ts"]
 }
