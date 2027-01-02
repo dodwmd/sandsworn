@@ -28,6 +28,10 @@ export class GuardPosts {
     });
   }
 
+  forget(ids: readonly number[]): void {
+    for (const id of ids) this.posts.delete(id);
+  }
+
   clear(id: number): void {
     this.posts.delete(id);
   }

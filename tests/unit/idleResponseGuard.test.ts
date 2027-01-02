@@ -7,6 +7,7 @@ import { newSim, place, stepFor } from "./support/idleRig";
 const WINDOW_TICKS = 60;
 const SCAN_TICKS = 10;
 const LONG_RUN_TICKS = 600;
+const STRIDE_TICKS = 15;
 const HOME = { x: 20, y: 20 };
 const NEAR_GUN = { x: 28, y: 20 };
 const FAR_GUN = { x: 31, y: 20 };
@@ -84,7 +85,7 @@ describe("idle response posts", () => {
     const tank = place(sim, "medium-tank", 0, HOME);
     const gun = place(sim, "artillery", 1, FAR_GUN);
     sim.world.store.hp[gun] = 1;
-    stepFor(sim, SCAN_TICKS + 1);
+    stepFor(sim, SCAN_TICKS + STRIDE_TICKS);
     sim.submit({ type: "stop", unitIds: [tank] }, 0);
     stepFor(sim, LONG_RUN_TICKS);
     expect(toInt(sim.world.store.x[tank])).toBeGreaterThan(HOME.x);

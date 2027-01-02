@@ -4,6 +4,7 @@ import { Order } from "../../src/sim/orderState";
 import { newSim, place, stepFor } from "./support/idleRig";
 
 const WINDOW_TICKS = 60;
+const ENGAGE_TICKS = 100;
 const ARTILLERY_GAP = 11;
 const OUT_OF_ARTILLERY_REACH = 15;
 const SCAN_TICKS = 20;
@@ -15,7 +16,7 @@ describe("idle units respond to attackers that outrange them", () => {
     const tank = place(sim, "medium-tank", 0, { x: 20, y: 20 });
     const gun = place(sim, "artillery", 1, { x: 20 + ARTILLERY_GAP, y: 20 });
     const fullHp = sim.world.store.hp[gun];
-    stepFor(sim, WINDOW_TICKS);
+    stepFor(sim, ENGAGE_TICKS);
     expect(sim.world.store.hp[gun]).toBeLessThan(fullHp);
     expect(toInt(sim.world.store.x[tank])).toBeGreaterThan(20);
   });

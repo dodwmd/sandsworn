@@ -3,7 +3,7 @@ import type { CombatTable } from "./combatTable";
 import { EntityKind } from "./defs";
 import { ONE, THOUSANDTHS_PER_TILE, toInt } from "./fixed";
 import { isGroundBody, type GroundView } from "./fliers";
-import { FoeSearch } from "./foeSearch";
+import { FoeSearch, type SeenBy } from "./foeSearch";
 import { assignDistinctGoals } from "./goals";
 import { GuardPosts } from "./guardPosts";
 import { Order } from "./orderState";
@@ -11,19 +11,14 @@ import { issueMove, resetOrder } from "./orders";
 import type { Sim } from "./tick";
 import type { World } from "./world";
 
-function isArmedIdleWalker(
-  world: World,
-  table: CombatTable,
-  ground: GroundView,
-  id: number,
-): boolean {
+function isIdleWalker(world: World, ground: GroundView, id: number): boolean {
   const { store } = world;
   return (
     store.kind[id] === EntityKind.unit &&
     store.owner[id] >= 0 &&
     !world.players[store.owner[id]].isAI &&
     store.order[id] === Order.Idle &&
-    table.cooldown[store.def[id]] > 0 &&
+    world.orderQueue.lengthOf(id) === 0 &&
     isGroundBody(store, ground.isFlier, id)
   );
 }
@@ -33,29 +28,28 @@ interface ResponseSetup {
   readonly ground: GroundView;
   readonly posts: GuardPosts;
   readonly rules: IdleResponseRules;
+  readonly isSeenBy: SeenBy;
 }
 
 class IdleResponsePass {
   private readonly range: number;
   private readonly search: FoeSearch;
-  private readonly table: CombatTable;
   private readonly ground: GroundView;
   private readonly posts: GuardPosts;
 
   constructor(
     private readonly world: World,
+    private readonly walkers: readonly number[],
     setup: ResponseSetup,
   ) {
-    ({ table: this.table, ground: this.ground, posts: this.posts } = setup);
+    ({ ground: this.ground, posts: this.posts } = setup);
     this.range = Math.floor((setup.rules.range * ONE) / THOUSANDTHS_PER_TILE);
-    this.search = new FoeSearch(world, this.table);
+    this.search = new FoeSearch(world, setup.table, setup.isSeenBy);
   }
 
   run(): void {
-    this.posts.dropOverridden(this.world.store);
     const responders = new Map<number, number[]>();
-    for (const id of this.world.store.alive()) {
-      if (!isArmedIdleWalker(this.world, this.table, this.ground, id)) continue;
+    for (const id of this.walkers) {
       const foe = this.foeFor(id);
       if (foe >= 0) responders.set(foe, [...(responders.get(foe) ?? []), id]);
       else this.goBack(id);
@@ -98,8 +92,16 @@ export function installIdleResponse(
   ground: GroundView,
 ): void {
   const posts = new GuardPosts();
-  sim.systems.push((current: World) => {
-    if (current.tick % rules.scanTicks !== 0) return;
-    new IdleResponsePass(current, { table, ground, posts, rules }).run();
+  const isSeenBy: SeenBy = (seat, x, y) => sim.fog?.isVisible(seat, x, y) ?? true;
+  sim.handlers.push((_world, _player, command) => {
+    if (command.type === "stop") posts.forget(command.unitIds);
+    return null;
+  });
+  sim.systems.push((world: World) => {
+    if (world.tick % rules.scanTicks !== 0) return;
+    posts.dropOverridden(world.store);
+    const walkers = [...world.store.alive()].filter((id) => isIdleWalker(world, ground, id));
+    if (walkers.length === 0) return;
+    new IdleResponsePass(world, walkers, { table, ground, posts, rules, isSeenBy }).run();
   });
 }
