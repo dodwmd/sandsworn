@@ -31,6 +31,7 @@
  */
 import { z } from "zod";
 import { expandRows } from "./mapRows";
+import { ObjectiveSchema } from "./objective";
 import { STRUCTURE_MESH_KINDS, UNIT_MESH_KINDS } from "./meshKinds";
 import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
 import {
@@ -75,8 +76,6 @@ const STARTING_UNIT_ROLES = ["harvester", "trooper"] as const;
 export { MAP_LEGEND } from "./mapRows";
 
 const nonEmpty = z.string().min(1);
-const MAX_OBJECTIVE_TEXT = 60;
-const COUNT_PLACEHOLDER = "{count}";
 export const DefIdSchema = z
   .string()
   .regex(
@@ -308,15 +307,6 @@ const WyrmsDefSchema = z.strictObject({
 const WinConditionSchema = z.enum(["destroy-all-enemy-structures"]);
 const LoseConditionSchema = z.enum(["lose-all-player-structures"]);
 
-const objectiveText = z.string().trim().min(1).max(MAX_OBJECTIVE_TEXT);
-const ObjectiveSchema = z.strictObject({
-  win: objectiveText,
-  warnLast: objectiveText,
-  countSeen: objectiveText.includes(COUNT_PLACEHOLDER),
-  noneSpotted: objectiveText,
-  noneStanding: objectiveText,
-});
-
 export const StormDefSchema = z.strictObject({
   warnTicks: count.max(MAX_STORM_TICKS),
   startTick: count.max(MAX_STORM_TICKS),
@@ -360,7 +350,6 @@ export type FactionDef = z.infer<typeof FactionDefSchema>;
 export type StructureDef = z.infer<typeof StructureDefSchema>;
 export type UnitDef = z.infer<typeof UnitDefSchema>;
 export type WeaponDef = z.infer<typeof WeaponDefSchema>;
-export type ObjectiveText = z.infer<typeof ObjectiveSchema>;
 export type LevelDef = z.infer<typeof LevelDefSchema>;
 export type StartingUnit = z.infer<typeof StartingUnitSchema>;
 export type StartingStructure = z.infer<typeof StartingStructureSchema>;

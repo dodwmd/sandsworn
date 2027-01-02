@@ -1,4 +1,4 @@
-import type { ObjectiveText } from "../data/schema";
+import type { ObjectiveText } from "../data/objective";
 import { mountObjectiveLine, type ObjectiveView } from "../ui/objectiveLine";
 import type { Dispose } from "../ui/dom";
 import {
