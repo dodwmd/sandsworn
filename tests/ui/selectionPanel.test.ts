@@ -23,6 +23,16 @@ describe("selection panel text", () => {
     expect(panelLines({ count: 0, unit: undefined })).toEqual([]);
   });
 
+  it("warns about the storm under the unit lines, for one unit or several", () => {
+    const warning = "In the storm: move to rock or beside a structure";
+    expect(panelLines({ count: 3, unit: undefined, stormed: true })).toEqual([
+      "3 units selected",
+      warning,
+    ]);
+    expect(panelLines({ count: 3, unit: undefined, stormed: false })).toEqual(["3 units selected"]);
+    expect(panelLines({ count: 0, unit: undefined, stormed: true })).toEqual([]);
+  });
+
   it("gives a count for several units", () => {
     expect(panelLines({ count: 3, unit: undefined })).toEqual(["3 units selected"]);
   });
