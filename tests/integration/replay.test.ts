@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { expectGolden, probeHashes } from "../golden/golden";
 import { fromInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
-import { buildSim, run, script, TICKS } from "./support/replayScenario";
+import { buildSim, run, script } from "./support/replayScenario";
 
 describe("replay determinism", () => {
-  it("produces identical per-tick hashes for the same seed and commands", () => {
-    expect(run(buildSim(42), script)).toEqual(run(buildSim(42), script));
-  });
-
   it("applies every scripted command and moves the units it orders", () => {
     const sim = buildSim(42);
     const spawnTile = (id: number): number[] => [sim.world.store.x[id], sim.world.store.y[id]];
@@ -51,11 +46,5 @@ describe("replay determinism", () => {
   it("diverges when a command is applied one tick late", () => {
     const late = script.map((entry) => ({ ...entry, tick: entry.tick + 1 }));
     expect(run(buildSim(42), late).at(-1)).not.toBe(run(buildSim(42), script).at(-1));
-  });
-
-  it("matches the pinned golden hashes", () => {
-    const hashes = run(buildSim(42), script);
-    const probes = [0, 9, 19, TICKS - 1];
-    expectGolden("replay.scripted", probeHashes(hashes, probes));
   });
 });

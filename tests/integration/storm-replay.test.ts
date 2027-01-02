@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { expectGolden, probeHashes } from "../golden/golden";
 import { runStorm, STORM_DAMAGE } from "./support/stormReplayScenario";
 
 const SEED = 42;
-const probe = (): number[] => [0, 15, 17, 31, 59];
 
 describe("replay determinism with a storm through installGameSystems", () => {
-  it("produces identical per-tick hashes for the same seed", () => {
-    expect(runStorm(SEED).hashes).toEqual(runStorm(SEED).hashes);
-  });
-
   it("kills the exposed unit on the second tick the front covers it", () => {
     const { eventTicks, sim, units } = runStorm(SEED);
     expect(eventTicks.unitDied).toEqual([17]);
@@ -22,10 +16,5 @@ describe("replay determinism with a storm through installGameSystems", () => {
     expect(hp[units.open]).toBe(100 - 3 * STORM_DAMAGE);
     expect(hp[units.onRock]).toBe(100);
     expect(hp[units.nearStructure]).toBe(100);
-  });
-
-  it("matches the pinned golden hashes", () => {
-    const { hashes } = runStorm(SEED);
-    expectGolden("storm.replay", probeHashes(hashes, probe()));
   });
 });

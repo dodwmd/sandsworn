@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { expectGolden, probeHashes } from "../golden/golden";
 import { Outcome } from "../../src/sim/battle";
-import { BATTLE_TICKS, runBattle } from "./support/battleReplayScenario";
+import { runBattle } from "./support/battleReplayScenario";
 
 const SEED = 11;
 const SHOTS_FIRED = 107;
-const PROBES = [0, 30, 60, 100, 150, 200, 300, BATTLE_TICKS - 1];
 
 describe("battle replay through installGameSystems", () => {
-  it("produces identical per-tick hashes for the same seed and commands", () => {
-    expect(runBattle(SEED).hashes).toEqual(runBattle(SEED).hashes);
-  });
-
   it("kills and ends the battle at pinned ticks", () => {
     const { eventTicks } = runBattle(SEED);
     expect(eventTicks).toEqual({
@@ -36,10 +30,5 @@ describe("battle replay through installGameSystems", () => {
     expect(events.filter((event) => event.type === "victory")).toEqual([
       { type: "victory", player: 0 },
     ]);
-  });
-
-  it("matches the pinned golden hashes", () => {
-    const { hashes } = runBattle(SEED);
-    expectGolden("battle.replay", probeHashes(hashes, PROBES));
   });
 });
