@@ -14,6 +14,7 @@ import tess_tank_states as states
 PREFIX = states.PREFIX
 TRACK_PREFIX = PREFIX + "track_"
 SWEEP_STEPS = 5
+YAW_POSES = tuple(f"turret_yaw {d} deg" for d in (90, 180, 270, 355))
 
 
 def group_names(glb, name):
@@ -70,12 +71,19 @@ def beat_problems(glb, parts):
     return out
 
 
+def checked_poses(label, pose_list):
+    """The poses of a beat that are posed and tested for floating: both ends and the middle, and for the yaw every listed heading."""
+    if label == "turret_yaw":
+        return [pose for pose in pose_list if pose[0] in YAW_POSES]
+    return list({pose[0]: pose for pose in (pose_list[0], pose_list[len(pose_list) // 2], pose_list[-1])}.values())
+
+
 def posed_parts(glb, parts):
-    """(pose label, parts) with the moving group of each beat at the end of its travel and at half of it."""
-    for name, pose_list in beat_poses(glb).values():
+    """(pose label, parts) with the moving group of each beat in its checked poses."""
+    for label, (name, pose_list) in beat_poses(glb).items():
         members = set(group_names(glb, name))
-        for label, matrix in (pose_list[len(pose_list) // 2], pose_list[-1]):
-            yield label, {k: contact.posed(v, matrix) if k in members else v for k, v in parts.items()}
+        for pose_label, matrix in checked_poses(label, pose_list):
+            yield pose_label, {k: contact.posed(v, matrix) if k in members else v for k, v in parts.items()}
 
 
 def posed_floating(glb, parts):
