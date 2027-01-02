@@ -19,7 +19,7 @@ describe.each([
   it("is first damaged by an enemy unit after the probe tick, within budget", () => {
     expect(run.playerDamagedTick).toBeGreaterThan(probe.tick);
     expect(run.playerDamagedTick).toBeLessThan(FIRST_DAMAGE_BUDGET);
-    expect(run.playerDamagedTick).toBeGreaterThanOrEqual(run.firstEnemyShotTick ?? Infinity);
+    expect(run.playerDamagedTick).toBe(run.firstEnemyShotTick);
   });
 
   it("never damages the enemy outside its home, so the gate opens only at the fallback", () => {
