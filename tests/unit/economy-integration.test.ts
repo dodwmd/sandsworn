@@ -135,20 +135,20 @@ describe("contention with the real mover", () => {
 });
 
 describe("a harvester parked in a corridor", () => {
-  function corridor(): { sim: Sim; blocker: number; follower: number } {
+  function corridor(blockerOrder: number): { sim: Sim; blocker: number; follower: number } {
     const sim = makeEconomySim();
     for (let x = 0; x < 24; x++) {
       for (const y of [3, 5]) sim.world.store.order[spawnAt(sim, TANK_DEF, 1, [x, y])] = Order.Hold;
     }
     sim.world.grid.setGlint(22, 4, 100);
     const blocker = spawnAt(sim, HARVESTER_DEF, 0, [12, 4]);
-    sim.world.store.order[blocker] = Order.Hold;
+    sim.world.store.order[blocker] = blockerOrder;
     const follower = spawnAt(sim, HARVESTER_DEF, 0, [2, 4]);
     return { sim, blocker, follower };
   }
 
-  it("makes the follower wait at once instead of walking into the blocker", () => {
-    const { sim, blocker, follower } = corridor();
+  it("makes the follower wait at once instead of walking into a blocker that holds", () => {
+    const { sim, blocker, follower } = corridor(Order.Hold);
     order(sim, [follower], 22, 4);
     runTicks(sim, 80);
     expect(stateOf(sim, follower)).toBe(HarvestState.WaitingForCell);
@@ -158,8 +158,16 @@ describe("a harvester parked in a corridor", () => {
     expect(sim.world.grid.glint(22, 4)).toBe(100);
   });
 
+  it("passes an idle friendly blocker in the corridor and mines the field", () => {
+    const { sim, blocker, follower } = corridor(Order.Idle);
+    order(sim, [follower], 22, 4);
+    runTicks(sim, 400);
+    expect(sim.world.grid.glint(22, 4)).toBeLessThan(100);
+    expect(toInt(sim.world.store.x[blocker])).toBe(11);
+  });
+
   it("lets the follower through once the blocker leaves", () => {
-    const { sim, blocker, follower } = corridor();
+    const { sim, blocker, follower } = corridor(Order.Hold);
     despawnEntity(sim.world, blocker);
     order(sim, [follower], 22, 4);
     runTicks(sim, 60);

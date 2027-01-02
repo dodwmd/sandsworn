@@ -114,7 +114,7 @@ class Mover {
   }
 
   private canShove(id: number, other: number): boolean {
-    return this.occupancy.isIdleFriend(id, other) && this.speedOf(other) > 0;
+    return this.occupancy.isShovable(id, other, this.speeds);
   }
 
   private friendOn(id: number, next: Point): number {

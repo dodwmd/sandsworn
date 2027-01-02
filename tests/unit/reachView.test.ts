@@ -6,6 +6,7 @@ import { NO_FLIERS } from "./support/noFliers";
 import type { Sim } from "../../src/sim/tick";
 import {
   HARVESTER_DEF,
+  SPEEDS,
   TABLES,
   TANK_DEF,
   TURRET_DEF,
@@ -26,10 +27,14 @@ const POCKET_WALL: Tile[] = [
 ];
 
 function viewOf(sim: Sim, isFlier: (def: number) => boolean = NO_FLIERS): ReachView {
-  return new ReachView(sim.world, {
-    footprints: footprintTable(TABLES, createDefLookup(TABLES)),
-    isFlier,
-  });
+  return new ReachView(
+    sim.world,
+    {
+      footprints: footprintTable(TABLES, createDefLookup(TABLES)),
+      isFlier,
+    },
+    SPEEDS,
+  );
 }
 
 function point([x, y]: Tile): { x: number; y: number } {

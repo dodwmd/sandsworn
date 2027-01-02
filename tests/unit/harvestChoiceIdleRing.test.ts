@@ -2,11 +2,20 @@ import { describe, expect, it } from "vitest";
 import { createDefLookup } from "../../src/sim/defs";
 import { footprintTable } from "../../src/sim/footprints";
 import { glintChoice, type Choice } from "../../src/sim/harvestChoice";
+import { HarvestState } from "../../src/sim/harvestState";
+import { Order } from "../../src/sim/orderState";
 import type { Point } from "../../src/sim/pathfinding";
 import { ReachView } from "../../src/sim/reachView";
 import type { Sim } from "../../src/sim/tick";
 import { NO_FLIERS } from "./support/noFliers";
-import { HARVESTER_DEF, TABLES, TANK_DEF, makeEconomySim, spawnAt } from "./helpers/economyFixture";
+import {
+  HARVESTER_DEF,
+  SPEEDS,
+  TABLES,
+  TANK_DEF,
+  makeEconomySim,
+  spawnAt,
+} from "./helpers/economyFixture";
 
 const FOOTPRINTS = footprintTable(TABLES, createDefLookup(TABLES));
 const ORIGIN: Point = { x: 10, y: 20 };
@@ -16,8 +25,11 @@ const MAP_SIZE = 40;
 const OWN_SEAT = 0;
 const OTHER_SEAT = 1;
 
-function choose(sim: Sim, harvester: number): Choice {
-  const view = new ReachView(sim.world, { footprints: FOOTPRINTS, isFlier: NO_FLIERS });
+function viewOf(sim: Sim, speeds: Int32Array = SPEEDS): ReachView {
+  return new ReachView(sim.world, { footprints: FOOTPRINTS, isFlier: NO_FLIERS }, speeds);
+}
+
+function choose(sim: Sim, harvester: number, view: ReachView = viewOf(sim)): Choice {
   return glintChoice({ world: sim.world, view }, harvester, ORIGIN, []);
 }
 
@@ -55,9 +67,38 @@ describe("a glint field ringed by idle friendly units", () => {
     expect(choose(sim, harvester)).toEqual({ kind: "go", target: FAR_FIELD });
   });
 
-  it("is skipped when the ring units hold an order", () => {
+  it("is skipped when the ring units are mid-task", () => {
     const { sim, harvester, ring } = scene(5, OWN_SEAT);
-    for (const unit of ring) sim.world.store.state[unit] = 1;
+    for (const unit of ring) sim.world.store.state[unit] = HarvestState.ToGlint;
     expect(choose(sim, harvester)).toEqual({ kind: "go", target: FAR_FIELD });
+  });
+
+  it("is skipped when the ring units hold position", () => {
+    const { sim, harvester, ring } = scene(5, OWN_SEAT);
+    for (const unit of ring) sim.world.store.order[unit] = Order.Hold;
+    expect(choose(sim, harvester)).toEqual({ kind: "go", target: FAR_FIELD });
+  });
+
+  it("is skipped when the ring units cannot move", () => {
+    const { sim, harvester } = scene(5, OWN_SEAT);
+    const immobile = SPEEDS.map((speed, def) => (def === TANK_DEF ? 0 : speed));
+    expect(choose(sim, harvester, viewOf(sim, immobile))).toEqual({
+      kind: "go",
+      target: FAR_FIELD,
+    });
+  });
+
+  it("serves each seat from one shared view whichever seat asks first", () => {
+    const { sim, harvester } = scene(5, OWN_SEAT);
+    const rival = spawnAt(sim, HARVESTER_DEF, OTHER_SEAT, [ORIGIN.x, ORIGIN.y + 1]);
+    const near = { kind: "go", target: NEAR_FIELD };
+    const far = { kind: "go", target: FAR_FIELD };
+    const ownFirst = viewOf(sim);
+    expect([choose(sim, harvester, ownFirst), choose(sim, rival, ownFirst)]).toEqual([near, far]);
+    const rivalFirst = viewOf(sim);
+    expect([choose(sim, rival, rivalFirst), choose(sim, harvester, rivalFirst)]).toEqual([
+      far,
+      near,
+    ]);
   });
 });

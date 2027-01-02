@@ -1,10 +1,12 @@
 import type { DefLookup, DefTables } from "./defs";
+import { defSpeedTable } from "./unitSpeeds";
 
 export interface EconomyTables {
   readonly capacity: Int32Array;
   readonly rate: Int32Array;
   readonly unloadRate: Int32Array;
   readonly creditsPerUnit: Int32Array;
+  readonly speed: Int32Array;
 }
 
 export interface HarvesterSpec {
@@ -34,6 +36,7 @@ export function economyTables(tables: Tables, defs: DefLookup): EconomyTables {
     rate: column(tables, (i) => harvest(i)?.rate ?? 0),
     unloadRate: column(tables, (i) => refine(i)?.unloadRate ?? 0),
     creditsPerUnit: column(tables, (i) => refine(i)?.creditsPerUnit ?? 0),
+    speed: defSpeedTable(tables, defs),
   };
 }
 

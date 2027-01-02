@@ -9,6 +9,7 @@ import { NO_FLIERS } from "./support/noFliers";
 import type { Sim } from "../../src/sim/tick";
 import {
   HARVESTER_DEF,
+  SPEEDS,
   REFINERY_DEF,
   TABLES,
   TANK_DEF,
@@ -28,7 +29,7 @@ function context(sim: Sim): Parameters<typeof dockChoice>[0] {
     world: sim.world,
     tables: economyTables(TABLES, DEFS),
     footprints: FOOTPRINTS,
-    view: new ReachView(sim.world, { footprints: FOOTPRINTS, isFlier: NO_FLIERS }),
+    view: new ReachView(sim.world, { footprints: FOOTPRINTS, isFlier: NO_FLIERS }, SPEEDS),
   };
 }
 
