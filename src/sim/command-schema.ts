@@ -29,6 +29,7 @@ const commandSchemas = {
   setRally: { producerId: "own", x: "x", y: "y" },
   clearRally: { producerId: "own" },
   sell: { structureId: "own" },
+  repair: { structureId: "own" },
 } as const satisfies Record<string, Record<string, FieldKind>>;
 
 type Schemas = typeof commandSchemas;

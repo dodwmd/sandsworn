@@ -162,4 +162,22 @@ describe("repair", () => {
     expect(run(true)).toBe(run(true));
     expect(run(true)).not.toBe(run(false));
   });
+
+  it("hashes the paused flag and the carried cost fraction", () => {
+    const { sim, works } = damagedWorks(200);
+    repair(sim, works);
+    const state = sim.world.production.repair.get(works);
+    if (!state) throw new Error("no repair state");
+    const base = hashWorld(sim.world);
+    const changed = (patch: Partial<typeof state>): string => {
+      const before = { ...state };
+      Object.assign(state, patch);
+      const hash = hashWorld(sim.world);
+      Object.assign(state, before);
+      return hash;
+    };
+    expect(changed({ paused: !state.paused })).not.toBe(base);
+    expect(changed({ remainder: state.remainder + 1 })).not.toBe(base);
+    expect(hashWorld(sim.world)).toBe(base);
+  });
 });

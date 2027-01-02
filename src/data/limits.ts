@@ -25,6 +25,7 @@ export const MIN_DISTURBANCE_CELL_SIZE = 2;
 export const MAX_DISTURBANCE_CELL_SIZE = 64;
 export const MAX_DISTURBANCE_RANGE = 100_000;
 export const MAX_REPLACEMENT_INTERVAL_TICKS = 72_000;
+export const MAX_REPAIR_HP_PER_SECOND = 1000;
 export const MAX_ALERT_TICKS = 72_000;
 export const MAX_STORM_TICKS = 1_000_000;
 export const MAX_STORM_SPEED = 10_000;

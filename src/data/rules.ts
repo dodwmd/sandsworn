@@ -6,6 +6,7 @@ import {
   MAX_DISTURBANCE_RANGE,
   MAX_DISTURBANCE_TICKS,
   MAX_MOVE_VIBRATION,
+  MAX_REPAIR_HP_PER_SECOND,
   MAX_REPLACEMENT_INTERVAL_TICKS,
   MIN_DISTURBANCE_CELL_SIZE,
   MIN_DISTURBANCE_RANGE,
@@ -22,6 +23,8 @@ import { parseOrThrow } from "./parseOrThrow";
  * - disturbanceCellSize: side in tiles of a coarse disturbance cell; a mark covers the whole cell
  * - slabCost: glint a player pays for each concrete slab tile placed in play
  * - sellRefundPercent: share of a structure's cost credited when it is sold
+ * - repairCostPercent: share of a structure's cost that repairing it from zero hp to full spends, charged pro rata to hp restored
+ * - repairHpPerSecond: hp a repairing structure regains each second
  * - replacementHarvester: every intervalTicks a lifter flies the harvester unit to a seat that owns a
  *   refinery, has none alive or queued and cannot buy one
  * - wyrmAlert: ticks the wyrm sign banner and the minimap ping stay visible after the latest event
@@ -50,6 +53,8 @@ const RulesSchema = z.strictObject({
   disturbanceRange: z.number().int().min(MIN_DISTURBANCE_RANGE).max(MAX_DISTURBANCE_RANGE),
   slabCost: z.number().int().positive().max(MAX_COST),
   sellRefundPercent: z.number().int().min(0).max(100),
+  repairCostPercent: z.number().int().min(1).max(100),
+  repairHpPerSecond: z.number().int().min(1).max(MAX_REPAIR_HP_PER_SECOND),
   replacementHarvester: ReplacementHarvesterSchema,
   wyrmAlert: WyrmAlertSchema,
 });
@@ -58,7 +63,12 @@ export type Rules = z.infer<typeof RulesSchema>;
 export type ReplacementHarvesterRules = Rules["replacementHarvester"];
 export type ProductionRules = Pick<
   Rules,
-  "lowPowerBuildSpeed" | "queueLimit" | "slabCost" | "sellRefundPercent"
+  "lowPowerBuildSpeed"
+  | "queueLimit"
+  | "slabCost"
+  | "sellRefundPercent"
+  | "repairCostPercent"
+  | "repairHpPerSecond"
 >;
 
 export function loadRules(raw: unknown): Rules {

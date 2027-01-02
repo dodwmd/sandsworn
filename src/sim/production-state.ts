@@ -22,14 +22,21 @@ interface RallyPoint extends Cell {
   readonly gen: number;
 }
 
+export interface RepairState {
+  readonly gen: number;
+  remainder: number;
+  paused: boolean;
+}
+
 export interface ProductionState {
   nextItemId: number;
   items: QueueItem[];
   readonly rally: Map<number, RallyPoint>;
+  readonly repair: Map<number, RepairState>;
 }
 
 export const STRUCTURE_QUEUE = -1;
 
 export function createProductionState(): ProductionState {
-  return { nextItemId: 0, items: [], rally: new Map() };
+  return { nextItemId: 0, items: [], rally: new Map(), repair: new Map() };
 }

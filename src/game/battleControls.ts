@@ -35,6 +35,7 @@ import { createOrderNotice, type OrderNotice } from "./orderNotice";
 import { createLastBuilt, type LastBuilt } from "./lastBuilt";
 import { defOfEntity } from "./structureSelection";
 import { rallyCommand } from "./rallyControl";
+import { bindRepairKeys } from "./repairControl";
 import { bindSellKeys } from "./sellControl";
 import { mountSelectionFeedback, type SelectionFeedback } from "./selectionFeedback";
 import { clickTargetAt, hoverTargetAt, pickedEntityAt, type PixelTargeting } from "./pixelTargets";
@@ -104,17 +105,21 @@ function setRallyPort(deps: ControlsDeps): NonNullable<BattleInputPorts["setRall
   };
 }
 
-function mountSellKeys(deps: ControlsDeps): Dispose {
-  return bindSellKeys(
-    {
-      selection: deps.selection,
-      latest: () => deps.latest(),
-      submit: (commands) => {
-        deps.commands.submit(commands);
-      },
+function mountStructureKeys(deps: ControlsDeps): Dispose {
+  const ports = {
+    selection: deps.selection,
+    latest: () => deps.latest(),
+    submit: (commands: readonly GameCommand[]) => {
+      deps.commands.submit(commands);
     },
-    () => helpIsOpen(deps.root),
-  );
+  };
+  const overlayOpen = (): boolean => helpIsOpen(deps.root);
+  const stopSell = bindSellKeys(ports, overlayOpen);
+  const stopRepair = bindRepairKeys(ports, overlayOpen);
+  return () => {
+    stopSell();
+    stopRepair();
+  };
 }
 
 function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispose: Dispose } {
@@ -263,7 +268,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const tipHud = mountHudRects(deps.root, TIP_COVER_SELECTORS);
   const orderNotice = createOrderNotice(deps.root);
   const input = bindInput(deps, { placement, lastBuilt, feedback, hud, orderNotice });
-  const stopSell = mountSellKeys(deps);
+  const stopStructureKeys = mountStructureKeys(deps);
   const stopIdleKey = mountIdleHarvesterKey(deps);
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   const stopWatch = watchOwnUnits(deps, lastBuilt, input);
@@ -290,7 +295,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
       hud.dispose();
       tipHud.dispose();
       stopHelp();
-      stopSell();
+      stopStructureKeys();
       stopIdleKey();
       input.dispose();
       orderNotice.dispose();

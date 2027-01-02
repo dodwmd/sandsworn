@@ -5,6 +5,8 @@ import { queueRowSpec, type QueueRow, type QueueRowView } from "./queueRows";
 import { attachScrollCue } from "./scrollCue";
 import { createSlotReserve } from "./slotReserve";
 
+export type RepairState = "off" | "on" | "paused" | "full";
+
 export interface StructurePanelView {
   readonly name: string;
   readonly hp: number;
@@ -14,12 +16,14 @@ export interface StructurePanelView {
   readonly queueLimit: number;
   readonly refund: number;
   readonly sellBlocked?: string;
+  readonly repair: RepairState;
   readonly canRally?: boolean;
   readonly rally?: { readonly x: number; readonly y: number };
 }
 
 export interface StructurePanelActions {
   readonly onSell: () => void;
+  readonly onRepair: () => void;
   readonly onClearRally: () => void;
   readonly onQueue: (unitId: string, shiftKey: boolean) => void;
   readonly onCancel: (itemId: number) => void;
@@ -46,6 +50,13 @@ function showLines(lines: HTMLElement, rows: HTMLElement[], text: readonly strin
     setText(rows[index], line);
   });
 }
+
+const REPAIR_LABELS: Readonly<Record<RepairState, string>> = {
+  off: "Repair: off",
+  on: "Repair: on",
+  paused: "Repair: paused, not enough glint",
+  full: "Repair: full health",
+};
 
 const sellLabel = (refund: number): string => `Sell: +${String(refund)} glint`;
 
@@ -77,10 +88,12 @@ export function mountStructurePanel(
   const queueRows = new Map<number, QueueRow>();
   const queueSpec = queueRowSpec(actions.onCancel);
   const sell = button("", actions.onSell, lifetime.signal);
+  const repair = button("", actions.onRepair, lifetime.signal);
+  repair.classList.add("ui-structure-repair");
   const clearRally = button("Clear rally", actions.onClearRally, lifetime.signal);
   clearRally.classList.add("ui-structure-rally-clear");
   sell.classList.add("ui-structure-sell");
-  panel.prepend(lines, clearRally, sell);
+  panel.prepend(lines, clearRally, repair, sell);
   scroll.append(queue);
   panel.append(scroll);
   const rows: HTMLElement[] = [];
@@ -102,6 +115,9 @@ export function mountStructurePanel(
       units.menu.update(view.units);
       syncKeyedRows(queue, queueRows, view.queue, queueSpec);
       setHidden(queue, view.queue.length === 0);
+      repair.disabled = view.repair === "full";
+      repair.setAttribute("aria-pressed", String(view.repair === "on" || view.repair === "paused"));
+      setText(repair, REPAIR_LABELS[view.repair]);
       sell.disabled = view.sellBlocked !== undefined;
       setText(sell, view.sellBlocked ?? sellLabel(view.refund));
       cue.refresh();

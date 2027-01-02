@@ -11,6 +11,7 @@ import {
   PLAIN_MOVE_MODIFIER,
   NORMAL_SPEED_KEY,
   PAUSE_KEY,
+  REPAIR_KEY,
   SELL_KEYS,
   PLACE_READY_KEY,
   SLAB_KEY,
@@ -120,6 +121,10 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
       {
         action: "Sell the selected structure",
         keys: `${joinKeys(SELL_KEYS)}, or the Sell button in the selection panel (it shows the refund, and selling is immediate)`,
+      },
+      {
+        action: "Repair the selected structure (toggle)",
+        keys: `${keyLabel(REPAIR_KEY)}, or the Repair button in the selection panel (restores health for glint; pauses while you cannot pay and stops at full health)`,
       },
     ],
   },
