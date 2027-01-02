@@ -260,13 +260,13 @@ describe("lint-changed", () => {
   it("runs eslint on the changed files only, without warning about ignored ones", () => {
     write("src/new.ts");
     expect(run("lint-changed.sh").out).toBe(
-      "exec eslint --no-warn-ignored src/branch.ts src/new.ts\n",
+      "exec eslint --max-warnings 0 --no-warn-ignored src/branch.ts src/new.ts\n",
     );
   });
 
   it("passes extra arguments on", () => {
     expect(run("lint-changed.sh", { args: ["--max-warnings=0"] }).out).toBe(
-      "exec eslint --no-warn-ignored --max-warnings=0 src/branch.ts\n",
+      "exec eslint --max-warnings 0 --no-warn-ignored --max-warnings=0 src/branch.ts\n",
     );
   });
 });
