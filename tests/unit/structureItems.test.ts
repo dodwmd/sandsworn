@@ -36,6 +36,7 @@ function hudWith(overrides: Partial<HudRecord> = {}): HudRecord {
     queue: [],
     rallies: [],
     repairs: [],
+    queuedLegs: [],
     ...overrides,
   };
 }

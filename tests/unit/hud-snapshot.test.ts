@@ -120,6 +120,7 @@ describe("snapshot hud", () => {
       queue: [],
       rallies: [],
       repairs: [],
+      queuedLegs: [],
     });
   });
 

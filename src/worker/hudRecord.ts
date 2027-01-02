@@ -1,6 +1,7 @@
 import type { HudQueueEntry, HudRecord } from "../game/protocol";
 import { STRUCTURE_QUEUE, type QueueItem } from "../sim/production-state";
 import { committedSupplies } from "../sim/production-queue";
+import { queuedLegsOf } from "../sim/orderQueueView";
 import { ralliesOf } from "../sim/production-rally";
 import { repairsOf } from "../sim/production-repair";
 import { isLiveItem } from "../sim/production-sweep";
@@ -34,5 +35,6 @@ export function buildHud(world: World, playerId: number): HudRecord {
     queue,
     rallies: ralliesOf(world, playerId),
     repairs: repairsOf(world, playerId),
+    queuedLegs: queuedLegsOf(world, playerId),
   };
 }

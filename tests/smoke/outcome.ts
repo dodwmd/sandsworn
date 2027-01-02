@@ -32,6 +32,7 @@ function defeatSnapshot(): SnapshotMessage {
       queue: [],
       rallies: [],
       repairs: [],
+      queuedLegs: [],
     },
   };
 }
