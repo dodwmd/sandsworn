@@ -9,6 +9,7 @@ import { createWorld, type Player, type SimEvent } from "../../../src/sim/world"
 import { requireLevel, spawnShipped } from "../../unit/support/shippedData";
 
 export const BATTLE_TICKS = 500;
+export const BATTLE_SEED = 11;
 const SIZE = 32;
 
 const data = loadGameData(rawGameContent);

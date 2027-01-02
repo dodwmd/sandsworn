@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bindGroupKeys } from "../../src/ui/groupKeys";
 import { press } from "./support/pointerFixture";
