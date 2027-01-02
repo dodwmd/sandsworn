@@ -1,5 +1,4 @@
 import type { DefLookup, DefTables } from "./defs";
-import { defSpeedTable } from "./unitSpeeds";
 
 export interface EconomyTables {
   readonly capacity: Int32Array;
@@ -26,7 +25,7 @@ function column(tables: Tables, pick: (index: number) => number): Int32Array {
   return Int32Array.from({ length: count }, (_, index) => pick(index));
 }
 
-export function economyTables(tables: Tables, defs: DefLookup): EconomyTables {
+export function economyTables(tables: Tables, defs: DefLookup, speed: Int32Array): EconomyTables {
   const harvest = (index: number): { capacity: number; rate: number } | undefined =>
     defs.unitAt(index)?.harvest;
   const refine = (index: number): { unloadRate: number; creditsPerUnit: number } | undefined =>
@@ -36,7 +35,7 @@ export function economyTables(tables: Tables, defs: DefLookup): EconomyTables {
     rate: column(tables, (i) => harvest(i)?.rate ?? 0),
     unloadRate: column(tables, (i) => refine(i)?.unloadRate ?? 0),
     creditsPerUnit: column(tables, (i) => refine(i)?.creditsPerUnit ?? 0),
-    speed: defSpeedTable(tables, defs),
+    speed,
   };
 }
 

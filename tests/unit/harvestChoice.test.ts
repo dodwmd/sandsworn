@@ -27,7 +27,7 @@ const FOOTPRINTS = footprintTable(TABLES, DEFS);
 function context(sim: Sim): Parameters<typeof dockChoice>[0] {
   return {
     world: sim.world,
-    tables: economyTables(TABLES, DEFS),
+    tables: economyTables(TABLES, DEFS, SPEEDS),
     footprints: FOOTPRINTS,
     view: new ReachView(sim.world, { footprints: FOOTPRINTS, isFlier: NO_FLIERS }, SPEEDS),
   };

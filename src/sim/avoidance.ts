@@ -1,3 +1,4 @@
+import { speedOfDef } from "./speedLookup";
 import { EntityKind } from "./defs";
 import { fromInt, toInt } from "./fixed";
 import { isGroundBody, type FlierLookup } from "./fliers";
@@ -100,7 +101,7 @@ export class Occupancy {
   }
 
   isShovable(mover: number, other: number, speeds: Int32Array): boolean {
-    return this.isIdleFriend(mover, other) && speeds[this.world.store.def[other]] > 0;
+    return this.isIdleFriend(mover, other) && speedOfDef(speeds, this.world.store.def[other]) > 0;
   }
 
   ownerAt(x: number, y: number): number {

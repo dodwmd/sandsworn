@@ -105,7 +105,7 @@ export function makeEconomySim({
   const isFlier = flierLookup(defs);
   const speeds = defSpeedTable(tables, defs);
   if (movement) installMovement(sim, speeds, footprints, isFlier);
-  installEconomy(sim, economyTables(tables, defs), { footprints, isFlier });
+  installEconomy(sim, economyTables(tables, defs, speeds), { footprints, isFlier });
   return sim;
 }
 
