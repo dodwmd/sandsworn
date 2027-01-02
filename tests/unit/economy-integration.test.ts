@@ -134,14 +134,14 @@ describe("contention with the real mover", () => {
   });
 });
 
-describe("a harvester parked in a corridor", () => {
-  function corridor(): { sim: Sim; blocker: number; follower: number } {
+describe("an enemy harvester parked in a corridor", () => {
+  function corridor(blockerOwner = 1): { sim: Sim; blocker: number; follower: number } {
     const sim = makeEconomySim();
     for (let x = 0; x < 24; x++) {
       for (const y of [3, 5]) sim.world.store.order[spawnAt(sim, TANK_DEF, 1, [x, y])] = Order.Hold;
     }
     sim.world.grid.setGlint(22, 4, 100);
-    const blocker = spawnAt(sim, HARVESTER_DEF, 0, [12, 4]);
+    const blocker = spawnAt(sim, HARVESTER_DEF, blockerOwner, [12, 4]);
     const follower = spawnAt(sim, HARVESTER_DEF, 0, [2, 4]);
     return { sim, blocker, follower };
   }
@@ -155,6 +155,13 @@ describe("a harvester parked in a corridor", () => {
     expect(toInt(sim.world.store.x[follower])).toBe(2);
     expect(stateOf(sim, blocker)).toBe(HarvestState.Idle);
     expect(sim.world.grid.glint(22, 4)).toBe(100);
+  });
+
+  it("shoves an idle friendly harvester aside instead of waiting", () => {
+    const { sim, follower } = corridor(0);
+    order(sim, [follower], 22, 4);
+    runTicks(sim, 80);
+    expect(sim.world.grid.glint(22, 4)).toBeLessThan(100);
   });
 
   it("lets the follower through once the blocker leaves", () => {

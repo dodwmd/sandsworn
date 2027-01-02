@@ -16,6 +16,8 @@ import {
   stateOf,
 } from "./helpers/economyFixture";
 
+const ENEMY = 1;
+
 function failOnce(sim: Sim, harvester: number): void {
   sim.step();
   sim.world.store.order[harvester] = Order.Idle;
@@ -116,7 +118,7 @@ function pocketed(sim: Sim, [x, y]: readonly [number, number]): number[] {
   const tanks: number[] = [];
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
-      if (dx !== 0 || dy !== 0) tanks.push(spawnAt(sim, TANK_DEF, 0, [x + dx, y + dy]));
+      if (dx !== 0 || dy !== 0) tanks.push(spawnAt(sim, TANK_DEF, ENEMY, [x + dx, y + dy]));
     }
   }
   return tanks;

@@ -21,6 +21,8 @@ import {
 
 type Tile = readonly [number, number];
 
+const ENEMY = 1;
+
 function field(sim: Sim, [x0, y0]: Tile, size: number, amount: number): Tile[] {
   const cells: Tile[] = [];
   for (let y = y0; y < y0 + size; y++) {
@@ -86,14 +88,17 @@ describe("a ring tile closed in by parked units does not trap a harvester", () =
   });
 });
 
-describe("a field closed in by parked units is skipped for a reachable one", () => {
-  function tankWalled(speed: number): { sim: Sim; ids: number[]; near: Tile[]; far: Tile[] } {
+describe("a field closed in by parked units", () => {
+  function tankWalled(
+    speed: number,
+    wallOwner: number,
+  ): { sim: Sim; ids: number[]; near: Tile[]; far: Tile[] } {
     const sim = makeEconomySim({ harvesterSpeed: speed, size: 40 });
     spawnAt(sim, REFINERY_DEF, 0, [18, 18]);
     const near = field(sim, [24, 24], 2, 400);
     for (let x = 22; x <= 27; x++) {
       for (let y = 22; y <= 27; y++) {
-        if (x === 22 || x === 27 || y === 22 || y === 27) spawnAt(sim, TANK_DEF, 0, [x, y]);
+        if (x === 22 || x === 27 || y === 22 || y === 27) spawnAt(sim, TANK_DEF, wallOwner, [x, y]);
       }
     }
     const far = field(sim, [3, 3], 4, 600);
@@ -105,15 +110,25 @@ describe("a field closed in by parked units is skipped for a reachable one", () 
   }
 
   it.each([80, 250])(
-    "at speed %i the far field is mined and nobody waits for the near one",
+    "at speed %i enemy units close the near field, the far field is mined and nobody waits for it",
     (speed) => {
-      const { sim, ids, near, far } = tankWalled(speed);
+      const { sim, ids, near, far } = tankWalled(speed, ENEMY);
       runTicks(sim, 2000);
       expect(glintIn(sim, near)).toBe(1600);
       expect(glintIn(sim, far)).toBeLessThan(9600);
       expect(suppliesOf(sim)).toBeGreaterThan(100);
       const waiting = ids.filter((id) => stateOf(sim, id) === HarvestState.WaitingForCell);
       expect(waiting).toEqual([]);
+    },
+  );
+
+  it.each([80, 250])(
+    "at speed %i the near field ringed by idle friendly units is mined",
+    (speed) => {
+      const { sim, near } = tankWalled(speed, 0);
+      runTicks(sim, 2000);
+      expect(glintIn(sim, near)).toBeLessThan(1600);
+      expect(suppliesOf(sim)).toBeGreaterThan(100);
     },
   );
 });
