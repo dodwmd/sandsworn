@@ -108,7 +108,7 @@ export class SlabGround {
   private joinsSeenSlab(index: number): boolean {
     const { grid } = this.view.world;
     return gridNeighbours(grid, index).some(
-      (next) => this.clearance.joined.has(next) && this.isSeen(this.pointOf(next)),
+      (next) => grid.slabs[next] !== 0 && this.isSeen(this.pointOf(next)),
     );
   }
 
