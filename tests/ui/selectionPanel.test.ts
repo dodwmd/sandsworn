@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mountSelectionPanel, panelLines, type SelectionPanel } from "../../src/ui/selectionPanel";
+import {
+  mountSelectionPanel,
+  panelLines,
+  STORM_WARNING,
+  type SelectionPanel,
+} from "../../src/ui/selectionPanel";
+import { STORM_WARNING_TEXT, WORST_SELECTION } from "../smoke/worstSelection";
 
 let root: HTMLElement;
 let panel: SelectionPanel;
@@ -31,6 +37,17 @@ describe("selection panel text", () => {
     ]);
     expect(panelLines({ count: 3, unit: undefined, stormed: false })).toEqual(["3 units selected"]);
     expect(panelLines({ count: 0, unit: undefined, stormed: true })).toEqual([]);
+  });
+
+  it("is probed in the smoke layout with the real warning and the fullest unit panel", () => {
+    expect(STORM_WARNING_TEXT).toBe(STORM_WARNING);
+    const carrying = { name: "Harvester", hp: 100, maxHp: 100, order: "Returning cargo" } as const;
+    const lines = panelLines({
+      count: 1,
+      stormed: true,
+      unit: { ...carrying, cargo: { amount: 100, capacity: 100 } },
+    });
+    expect(WORST_SELECTION).toEqual(lines);
   });
 
   it("gives a count for several units", () => {

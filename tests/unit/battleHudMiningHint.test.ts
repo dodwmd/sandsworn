@@ -27,6 +27,7 @@ const context = {
   placement: new PlacementMode(0),
   selection: selectionPorts().selection,
   sellRefundPercent: 50,
+  stormSchedules: [],
   unitDefOf: createUnitDefLookup(data),
 };
 

@@ -29,7 +29,7 @@ function unitLines(unit: UnitPanelView): string[] {
   ];
 }
 
-const STORM_WARNING = "In the storm: move to rock or beside a structure";
+export const STORM_WARNING = "In the storm: find cover";
 
 function selectionLines(view: SelectionPanelView): string[] {
   if (view.unit) return unitLines(view.unit);
@@ -38,7 +38,7 @@ function selectionLines(view: SelectionPanelView): string[] {
 
 export function panelLines(view: SelectionPanelView): string[] {
   if (view.count === 0) return [];
-  return view.stormed === true ? [...selectionLines(view), STORM_WARNING] : selectionLines(view);
+  return view.stormed === true ? [STORM_WARNING, ...selectionLines(view)] : selectionLines(view);
 }
 
 export function mountSelectionPanel(root: HTMLElement): SelectionPanel {

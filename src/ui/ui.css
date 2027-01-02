@@ -313,10 +313,15 @@
 
 .ui-toast-storm {
   top: 3.5rem;
-  max-width: max(10rem, calc(100vw - 30rem));
+  left: 1rem;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16rem);
+  padding: 0.25rem 0.5rem;
+  transform: none;
   color: #f2e6cf;
   background: #a8482f;
-  text-align: center;
+  font-size: 0.8125rem;
+  white-space: nowrap;
 }
 
 .ui-hud-notice[hidden],

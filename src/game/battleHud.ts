@@ -46,7 +46,7 @@ export interface BattleHudContext extends ProductionContext {
   readonly unitDefOf: UnitDefLookup;
   readonly slabCost: number;
   readonly sellRefundPercent: number;
-  readonly stormSchedules?: readonly StormSchedule[];
+  readonly stormSchedules: readonly StormSchedule[];
   submit(commands: readonly GameCommand[]): void;
 }
 
@@ -271,7 +271,7 @@ export function mountBattleHud(
   const pending = createPendingStructures(context);
   const { column, top, slot } = mountSideColumn(root);
   const toast = mountToast(root);
-  const storm = mountStormHud(root, context.stormSchedules ?? [], LOCAL_PLAYER);
+  const storm = mountStormHud(root, context.stormSchedules, LOCAL_PLAYER);
   const units = mountSelectionPanel(slot);
   const panel = mountHudPanel(top, cancelItem(context));
   const structures = mountStructureMenu(top, context, pending, () => latest?.hud);

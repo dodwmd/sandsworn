@@ -22,6 +22,7 @@ const context = {
   queueLimit: 5,
   slabCost: 20,
   sellRefundPercent: 50,
+  stormSchedules: [],
   submit: vi.fn(),
   placement: new PlacementMode(0),
   ...selectionPorts(),
