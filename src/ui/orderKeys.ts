@@ -1,7 +1,13 @@
 import { isDragBox } from "../render/picking";
 import { ATTACK_MOVE_KEY, DISMISS_KEY, HOLD_KEY, STOP_KEY } from "./bindings";
 import type { PixelPoint, PointerHandlers } from "./canvasPointer";
-import { attackMoveOrder, holdOrder, stopOrder } from "./commands";
+import {
+  attackMoveOrder,
+  HARVESTERS_SKIPPED_NOTICE,
+  holdOrder,
+  skippedHarvesters,
+  stopOrder,
+} from "./commands";
 import type { ClickTarget, SelectedUnit, UnitCommand } from "./commands";
 import type { Dispose } from "./dom";
 import { bindHotkeys } from "./hotkeys";
@@ -14,6 +20,7 @@ export interface OrderKeyPorts {
   liveSelection(): SelectedUnit[];
   targetAt(point: PixelPoint): ClickTarget | null;
   send(command: UnitCommand | undefined): void;
+  readonly notice?: (text: string) => void;
   placementActive(): boolean;
   onPlacementStart(listener: () => void): Dispose;
   overlayOpen(): boolean;
@@ -48,8 +55,12 @@ function createAttackMoveMode(ports: OrderKeyPorts): AttackMoveMode {
     commitAt(point, queued) {
       set(false);
       const target = ports.targetAt(point);
-      if (target) {
-        ports.send(attackMoveOrder(ports.liveSelection(), target, ports.player, queued));
+      if (!target) return;
+      const selection = ports.liveSelection();
+      const command = attackMoveOrder(selection, target, ports.player, queued);
+      ports.send(command);
+      if (skippedHarvesters(selection, command, ports.player)) {
+        ports.notice?.(HARVESTERS_SKIPPED_NOTICE);
       }
     },
   };

@@ -3,7 +3,9 @@ import { DISMISS_KEY } from "./bindings";
 import { bindCanvasPointer, type PixelPoint, type PointerHandlers } from "./canvasPointer";
 import {
   contextOrder,
+  HARVESTERS_SKIPPED_NOTICE,
   resolveSelection,
+  skippedHarvesters,
   type ClickTarget,
   type SelectedUnit,
   type UnitCommand,
@@ -38,6 +40,7 @@ export interface BattleInputPorts {
   readonly entityAt?: StructurePickPorts["entityAt"];
   readonly setRally?: RallyPorts["setRally"];
   readonly lift?: LiftPorts;
+  readonly notice?: (text: string) => void;
 }
 
 export interface BattleInput {
@@ -99,6 +102,7 @@ function orderKeyPorts(
     liveSelection,
     targetAt: (point) => ports.targetAt(point),
     send,
+    notice: ports.notice,
     placementActive: () => ports.placement?.active() === true,
     onPlacementStart: (listener) => ports.placement?.onStart(listener) ?? (() => undefined),
     overlayOpen: () => ports.overlayOpen?.() === true,
@@ -179,8 +183,13 @@ export function bindBattleInput(ports: BattleInputPorts): BattleInput {
     },
     order: (point, modifiers) => {
       const target = ports.targetAt(point);
-      if (target)
-        send(contextOrder(liveSelection(), target, ports.player, modifiers?.shift === true));
+      if (!target) return;
+      const selection = liveSelection();
+      const command = contextOrder(selection, target, ports.player, modifiers?.shift === true);
+      send(command);
+      if (skippedHarvesters(selection, command, ports.player)) {
+        ports.notice?.(HARVESTERS_SKIPPED_NOTICE);
+      }
     },
   };
   const lifting = withLift(pointer, ports, liveSelection, send);

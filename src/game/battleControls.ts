@@ -213,6 +213,9 @@ function bindInput(deps: ControlsDeps, parts: InputParts): BattleInput {
     targetAt: (pixel) => clickTargetAt(targeting(deps), pixel),
     entityAt: (pixel) => pickedEntityAt(targeting(deps), pixel),
     setRally: setRallyPort(deps),
+    notice: (text) => {
+      orderNotice.show(text);
+    },
     lift: {
       carrying: (lifterId) => {
         const snapshot = deps.latest();

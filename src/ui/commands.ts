@@ -87,6 +87,20 @@ function ownUnits(selection: readonly SelectedUnit[], player: number): SelectedU
 
 const ids = (units: readonly SelectedUnit[]): number[] => units.map((unit) => unit.id);
 
+export const HARVESTERS_SKIPPED_NOTICE = "Harvesters skipped: they cannot queue orders";
+
+export function skippedHarvesters(
+  selection: readonly SelectedUnit[],
+  command: UnitCommand | undefined,
+  player: number,
+): boolean {
+  if (command?.type === undefined || !("queued" in command) || !("unitIds" in command)) {
+    return false;
+  }
+  const named = new Set(command.unitIds);
+  return ownUnits(selection, player).some((unit) => unit.harvests && !named.has(unit.id));
+}
+
 function queueable(units: readonly SelectedUnit[], queued: boolean): readonly SelectedUnit[] {
   const workers = units.filter((unit) => !unit.harvests);
   return queued && workers.length > 0 ? workers : units;
