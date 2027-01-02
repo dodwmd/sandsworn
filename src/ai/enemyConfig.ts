@@ -25,5 +25,6 @@ export function enemyConfigFromLevel(
     surplus: enemySurplus(level, enemyFaction) ?? NO_SURPLUS,
     graceTicks: level.enemy.waveGraceTicks ?? DEFAULT_WAVE_GRACE_TICKS,
     ...(restraint === undefined ? {} : { restraint }),
+    ...(level.enemy.response === undefined ? {} : { response: level.enemy.response }),
   };
 }

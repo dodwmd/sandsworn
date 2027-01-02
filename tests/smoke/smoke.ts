@@ -7,9 +7,11 @@ import { fireProblems } from "./fire.ts";
 import { loopBackProblems } from "./loopBack.ts";
 import { startMiningProblems } from "./startMining.ts";
 import { helpProblems } from "./help.ts";
+import { glintMinedProblems } from "./glintMined.ts";
 import { glintTipProblems } from "./glintTip.ts";
 import { helpLayoutProblems } from "./helpLayout.ts";
 import { groupsProblems } from "./groups.ts";
+import { playJourney } from "./journey.ts";
 import { hudProblems } from "./hud.ts";
 import { orderKeyProblems } from "./orderKeys.ts";
 import { outcomeProblems } from "./outcome.ts";
@@ -30,12 +32,8 @@ import { serve } from "./staticServer.ts";
 import { navigateWithProbe, readWorkerReport, workerProblems } from "./workerProbe.ts";
 
 const SETTLE_MS = 3000;
-const STEP_MS = 400;
-const POLL_MS = 100;
-const WAIT_MS = 10000;
 const EXIT_SIGINT = 130;
 const EXIT_SIGTERM = 143;
-const JOURNEY = ["Start", "Play The Meridian Combine", "Continue"];
 
 const sleep = (ms: number): Promise<void> =>
   new Promise((done) => {
@@ -45,19 +43,6 @@ const sleep = (ms: number): Promise<void> =>
 async function evaluate(page: Cdp, expression: string): Promise<unknown> {
   const reply = await page.send("Runtime.evaluate", { expression, returnByValue: true });
   return (reply.result as { value?: unknown } | undefined)?.value;
-}
-
-async function clickButton(page: Cdp, label: string): Promise<void> {
-  const script = `(() => {
-    const b = [...document.querySelectorAll("#ui button")].find((x) => x.textContent === ${JSON.stringify(label)});
-    if (b) b.click();
-    return Boolean(b);
-  })()`;
-  for (let waited = 0; waited < WAIT_MS; waited += POLL_MS) {
-    if ((await evaluate(page, script)) === true) return;
-    await sleep(POLL_MS);
-  }
-  throw new Error(`button "${label}" never appeared`);
 }
 
 async function findPage(port: number): Promise<string> {
@@ -91,10 +76,7 @@ async function playThrough(page: Cdp, url: string): Promise<string | undefined> 
   await page.send("Runtime.enable");
   await page.send("Page.enable");
   await navigateWithProbe(page, url);
-  for (const label of JOURNEY) {
-    await clickButton(page, label);
-    await sleep(STEP_MS);
-  }
+  await playJourney(page);
   await sleep(SETTLE_MS);
   const alert = await evaluate(
     page,
@@ -145,9 +127,12 @@ async function inspect(holder: PageHolder, url: string): Promise<string[]> {
   const page = await connect(await findPage(browser.port));
   holder.page = page;
   const problems = collectProblems(page);
+  const shotPath = process.env.SMOKE_SCREENSHOT;
   const screen = await playThrough(page, url);
-  if (screen) problems.push(screen);
-  else {
+  if (screen) {
+    problems.push(screen);
+    if (shotPath) await saveScreenshot(page, shotPath);
+  } else {
     problems.push(...workerProblems(await readWorkerReport(page)));
     problems.push(...(await readabilityProblems(page)));
     problems.push(...(await speedProblems(page)));
@@ -175,9 +160,11 @@ async function inspect(holder: PageHolder, url: string): Promise<string[]> {
     problems.push(...(await helpProblems(page)));
     problems.push(...(await helpLayoutProblems(page)));
     problems.push(...(await outcomeProblems(page)));
+    if (shotPath && problems.length > 0) await saveScreenshot(page, shotPath);
+    const earlier = problems.length;
+    problems.push(...(await glintMinedProblems(page)));
+    if (shotPath && earlier === 0) await saveScreenshot(page, shotPath);
   }
-  const shotPath = process.env.SMOKE_SCREENSHOT;
-  if (shotPath) await saveScreenshot(page, shotPath);
   page.close();
   return problems;
 }
