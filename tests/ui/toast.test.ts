@@ -18,4 +18,12 @@ describe("the toast pill", () => {
     toast.show("");
     expect(pill?.hidden).toBe(true);
   });
+
+  it("takes a modifier class so a second pill can sit apart from the first", () => {
+    const root = document.createElement("div");
+    mountToast(root);
+    mountToast(root, "ui-toast-storm");
+    expect(root.querySelectorAll(".ui-toast")).toHaveLength(2);
+    expect(root.querySelectorAll(".ui-toast-storm")).toHaveLength(1);
+  });
 });

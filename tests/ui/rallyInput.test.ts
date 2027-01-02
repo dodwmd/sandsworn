@@ -6,6 +6,7 @@ import { SelectionStore } from "../../src/ui/selectionStore";
 
 const STRUCTURE_ID = 40;
 const POINT = { sx: 10, sy: 20 };
+const SHIFT = { shift: true, meta: true };
 
 function setup(target: ClickTarget | null): {
   handlers: PointerHandlers;
@@ -27,7 +28,7 @@ describe("right click with a structure selected", () => {
   it("sets the rally cell on bare ground and issues no unit order", () => {
     const { handlers, store, order, setRally } = setup(ground);
     store.setStructure(STRUCTURE_ID);
-    handlers.order(POINT);
+    handlers.order(POINT, SHIFT);
     expect(setRally).toHaveBeenCalledExactlyOnceWith(STRUCTURE_ID, { x: 7, y: 9 });
     expect(order).not.toHaveBeenCalled();
   });
@@ -35,7 +36,7 @@ describe("right click with a structure selected", () => {
   it("sets just the rally cell on a glint tile", () => {
     const { handlers, store, setRally } = setup({ kind: "glint", x: 3, y: 4 });
     store.setStructure(STRUCTURE_ID);
-    handlers.order(POINT);
+    handlers.order(POINT, SHIFT);
     expect(setRally).toHaveBeenCalledExactlyOnceWith(STRUCTURE_ID, { x: 3, y: 4 });
   });
 
@@ -51,7 +52,7 @@ describe("right click with a structure selected", () => {
     };
     const { handlers, store, order, setRally } = setup(entity);
     store.setStructure(STRUCTURE_ID);
-    handlers.order(POINT);
+    handlers.order(POINT, SHIFT);
     expect(setRally).not.toHaveBeenCalled();
     expect(order).not.toHaveBeenCalled();
   });
@@ -59,7 +60,7 @@ describe("right click with a structure selected", () => {
   it("ignores a click that hits no cell", () => {
     const { handlers, store, order, setRally } = setup(null);
     store.setStructure(STRUCTURE_ID);
-    handlers.order(POINT);
+    handlers.order(POINT, SHIFT);
     expect(setRally).not.toHaveBeenCalled();
     expect(order).not.toHaveBeenCalled();
   });
@@ -69,8 +70,8 @@ describe("right click without a structure selected", () => {
   it("leaves unit orders alone", () => {
     const { handlers, store, order, setRally } = setup(ground);
     store.set([1, 2]);
-    handlers.order(POINT, { meta: true });
-    expect(order).toHaveBeenCalledExactlyOnceWith(POINT, { meta: true });
+    handlers.order(POINT, SHIFT);
+    expect(order).toHaveBeenCalledExactlyOnceWith(POINT, SHIFT);
     expect(setRally).not.toHaveBeenCalled();
   });
 

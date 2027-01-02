@@ -54,8 +54,13 @@ afterEach(() => {
 });
 
 describe("the tip cover list", () => {
-  it("adds the hint banner and the toast to the four HUD boxes and nothing else", () => {
-    expect(TIP_COVER_SELECTORS).toEqual([...HUD_COVER_SELECTORS, ".ui-hud-hint", ".ui-toast"]);
+  it("adds the hint banner, the toast and the alert banner to the four HUD boxes and nothing else", () => {
+    expect(TIP_COVER_SELECTORS).toEqual([
+      ...HUD_COVER_SELECTORS,
+      ".ui-hud-hint",
+      ".ui-toast",
+      ".ui-alert-banner",
+    ]);
   });
 
   it("reports the hint banner box when the tip list is mounted and not for the plain list", () => {

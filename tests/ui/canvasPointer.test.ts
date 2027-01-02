@@ -148,13 +148,15 @@ describe("canvas pointer", () => {
 
   it("issues an order at the right-click position and suppresses the menu", () => {
     const event = mouse(canvas, "contextmenu", [321, 87], { button: 2 });
-    expect(order).toHaveBeenCalledWith({ sx: 321, sy: 87 }, { meta: false });
+    expect(order).toHaveBeenCalledWith({ sx: 321, sy: 87 }, { shift: false, meta: false });
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it("reports Meta held on a right click", () => {
+  it("reports Shift and Meta held on a right click", () => {
     mouse(canvas, "contextmenu", [3, 4], { button: 2, metaKey: true });
-    expect(order).toHaveBeenCalledWith({ sx: 3, sy: 4 }, { meta: true });
+    expect(order).toHaveBeenLastCalledWith({ sx: 3, sy: 4 }, { shift: false, meta: true });
+    mouse(canvas, "contextmenu", [1, 2], { button: 2, shiftKey: true });
+    expect(order).toHaveBeenLastCalledWith({ sx: 1, sy: 2 }, { shift: true, meta: false });
   });
 
   it("cancels the drag when the window loses focus", () => {

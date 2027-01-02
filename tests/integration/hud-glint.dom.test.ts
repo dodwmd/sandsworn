@@ -58,6 +58,7 @@ function mineAndShow(): number[] {
       queueLimit: 5,
       slabCost: 20,
       sellRefundPercent: 50,
+      stormSchedules: [],
       submit: () => undefined,
       placement: new PlacementMode(0),
       ...selectionPorts(),

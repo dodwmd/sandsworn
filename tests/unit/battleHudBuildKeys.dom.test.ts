@@ -55,6 +55,7 @@ function setup(): {
     queueLimit: 5,
     slabCost: 20,
     sellRefundPercent: 50,
+    stormSchedules: [],
     submit: vi.fn(),
     placement,
     ...selectionPorts(),
@@ -91,7 +92,7 @@ describe("ready cue in the battle hud", () => {
     expect(toast(root)?.textContent).toBe("Power Plant ready: click to place");
     expect(toast(root)?.hidden).toBe(false);
     expect(toast(root)?.getAttribute("role")).toBe("status");
-    expect(toast(root)?.parentElement).toBe(root);
+    expect(root.contains(toast(root) ?? null)).toBe(true);
   });
 
   it("hides the toast after the notice time and keeps the side column free of it", () => {

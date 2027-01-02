@@ -6,6 +6,7 @@ import { Order, Stepping } from "./orderState";
 import type { World } from "./world";
 
 export function resetOrder(world: World, id: number, order: number): void {
+  world.orderQueue.clear(id);
   const { store, paths } = world;
   store.order[id] = order;
   store.targetId[id] = -1;

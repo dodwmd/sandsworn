@@ -54,6 +54,7 @@ function mount(): {
     queueLimit: 5,
     slabCost: 20,
     sellRefundPercent: 50,
+    stormSchedules: [],
     submit,
     placement: new PlacementMode(0),
     ...ports,

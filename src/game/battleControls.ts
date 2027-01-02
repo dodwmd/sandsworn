@@ -21,8 +21,9 @@ import {
   type Viewport,
 } from "./battlePicking";
 import { createSelectionAids } from "./selectionAidsPort";
-import { mountBattleMinimap } from "./battleMinimap";
+import { mountBattleMinimap, type BattleMinimap } from "./battleMinimap";
 import { bindIdleHarvesterKey } from "./idleHarvesterKey";
+import { mountUnderAttackView } from "./underAttackView";
 import { createViewReporter } from "./minimapViewReporter";
 import type { FrameView } from "./interp";
 import { LOCAL_PLAYER } from "../shared/localPlayer";
@@ -35,7 +36,7 @@ import { createOrderNotice, type OrderNotice } from "./orderNotice";
 import { createLastBuilt, type LastBuilt } from "./lastBuilt";
 import { defOfEntity } from "./structureSelection";
 import { rallyCommand } from "./rallyControl";
-import { bindSellKeys } from "./sellControl";
+import { bindStructureKeys } from "./structureKeys";
 import { mountSelectionFeedback, type SelectionFeedback } from "./selectionFeedback";
 import { clickTargetAt, hoverTargetAt, pickedEntityAt, type PixelTargeting } from "./pixelTargets";
 import { mountTip, type TipHooks } from "./tipMount";
@@ -104,17 +105,12 @@ function setRallyPort(deps: ControlsDeps): NonNullable<BattleInputPorts["setRall
   };
 }
 
-function mountSellKeys(deps: ControlsDeps): Dispose {
-  return bindSellKeys(
-    {
-      selection: deps.selection,
-      latest: () => deps.latest(),
-      submit: (commands) => {
-        deps.commands.submit(commands);
-      },
-    },
-    () => helpIsOpen(deps.root),
-  );
+function mountStructureKeys(deps: ControlsDeps): Dispose {
+  const submit = (commands: readonly GameCommand[]): void => {
+    deps.commands.submit(commands);
+  };
+  const ports = { selection: deps.selection, latest: () => deps.latest(), submit };
+  return bindStructureKeys(ports, () => helpIsOpen(deps.root));
 }
 
 function mountPlacement(deps: ControlsDeps): { control: PlacementControl; dispose: Dispose } {
@@ -244,6 +240,19 @@ function watchOwnUnits(deps: ControlsDeps, lastBuilt: LastBuilt, input: BattleIn
   });
 }
 
+function mountUnderAttack(deps: ControlsDeps, minimap: BattleMinimap): Dispose {
+  return mountUnderAttackView({
+    root: deps.root,
+    snapshots: deps.snapshots,
+    setPings: (cells) => {
+      minimap.setPings(cells);
+    },
+    jumpTo: (cell) => {
+      centerCamera(deps.game.rts, cell);
+    },
+  });
+}
+
 export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const minimap = mountBattleMinimap(
     deps.root,
@@ -256,6 +265,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const reportView = createViewReporter(deps.game.rts, deps.canvas, (corners) => {
     minimap.setView(corners);
   });
+  const stopUnderAttack = mountUnderAttack(deps, minimap);
   const placement = mountPlacement(deps);
   const lastBuilt = createLastBuilt();
   const feedback = mountSelectionFeedback({ ...deps, scene: deps.game.scene });
@@ -263,7 +273,7 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
   const tipHud = mountHudRects(deps.root, TIP_COVER_SELECTORS);
   const orderNotice = createOrderNotice(deps.root);
   const input = bindInput(deps, { placement, lastBuilt, feedback, hud, orderNotice });
-  const stopSell = mountSellKeys(deps);
+  const stopStructureKeys = mountStructureKeys(deps);
   const stopIdleKey = mountIdleHarvesterKey(deps);
   const stopHelp = mountHelpOverlay(deps.root, CONTROL_GUIDE);
   const stopWatch = watchOwnUnits(deps, lastBuilt, input);
@@ -286,11 +296,12 @@ export function mountBattleControls(deps: ControlsDeps): BattleControls {
     },
     dispose() {
       stopWatch();
+      stopUnderAttack();
       tip.dispose();
       hud.dispose();
       tipHud.dispose();
       stopHelp();
-      stopSell();
+      stopStructureKeys();
       stopIdleKey();
       input.dispose();
       orderNotice.dispose();

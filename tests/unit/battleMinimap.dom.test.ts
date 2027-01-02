@@ -241,3 +241,38 @@ describe("minimap markers follow the snapshots", () => {
     }
   });
 });
+
+describe("under-attack pings on the battle minimap", () => {
+  const PING_CELL = { x: 5, y: 2 };
+  const RED = [255, 40, 40, 255];
+
+  it("draws a red ping at the cell and leaves the rest alone", () => {
+    minimap.update({ ...snapshotOfRows(1, rows), vis: visibleAt(ENEMY_CELL) });
+    minimap.setPings([PING_CELL]);
+    expect(lastPixel(PING_CELL)).toEqual(RED);
+    expect(lastPixel({ x: 0, y: 7 })).toEqual([0, 0, 0, 255]);
+  });
+
+  it("does not redraw for the same ping cells again", () => {
+    minimap.update({ ...snapshotOfRows(1, rows), vis: visibleAt(ENEMY_CELL) });
+    minimap.setPings([PING_CELL]);
+    const drawn = putImageData.mock.calls.length;
+    minimap.setPings([{ ...PING_CELL }]);
+    expect(putImageData).toHaveBeenCalledTimes(drawn);
+  });
+
+  it("redraws when a ping moves only along y", () => {
+    minimap.update({ ...snapshotOfRows(1, rows), vis: visibleAt(ENEMY_CELL) });
+    minimap.setPings([PING_CELL]);
+    const moved = { x: PING_CELL.x, y: PING_CELL.y + 3 };
+    minimap.setPings([moved]);
+    expect(lastPixel(moved)).toEqual(RED);
+  });
+
+  it("clears the ping when it is removed", () => {
+    minimap.update({ ...snapshotOfRows(1, rows), vis: visibleAt(ENEMY_CELL) });
+    minimap.setPings([PING_CELL]);
+    minimap.setPings([]);
+    expect(lastPixel(PING_CELL)).not.toEqual(RED);
+  });
+});

@@ -36,7 +36,7 @@ SCORCH_FANS = {
 }
 
 
-def build_material(wear, shaded=False, seat=None, soot_at=STACK_TOP, fans=SCORCH_FANS):
+def build_material(wear, shaded=False, seat=None, soot_at=STACK_TOP, fans=SCORCH_FANS, wreck_team_floor=0.28, wreck_team_scale=1.0):
     mat = bpy.data.materials.new("slab_works_hp_paint")
     mat.use_nodes = True
     tree = mat.node_tree
@@ -153,7 +153,9 @@ def build_material(wear, shaded=False, seat=None, soot_at=STACK_TOP, fans=SCORCH
 
     lum = g.node("ShaderNodeRGBToBW")
     g.l.new(col, lum.inputs["Color"])
-    grey = g.math("MAXIMUM", g.math("MINIMUM", lum.outputs["Val"], 0.74), 0.40 if wear else 0.28)
+    grey = g.math("MAXIMUM", g.math("MINIMUM", lum.outputs["Val"], 0.74), 0.40 if wear else wreck_team_floor)
+    if not wear and wreck_team_scale != 1.0:
+        grey = g.math("MULTIPLY", grey, wreck_team_scale)
     grey_col = g.node("ShaderNodeCombineColor")
     for name in ("Red", "Green", "Blue"):
         g.l.new(grey, grey_col.inputs[name])

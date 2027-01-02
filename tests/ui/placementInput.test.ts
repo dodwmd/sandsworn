@@ -5,6 +5,7 @@ import { routePlacement, type PlacementPorts } from "../../src/ui/placementInput
 import { createCanvas, mouse, press } from "./support/pointerFixture";
 
 const PLAYER = 0;
+const SHIFT = { shift: true, meta: true };
 
 describe("pointer hover", () => {
   let canvas: HTMLCanvasElement;
@@ -81,13 +82,13 @@ describe("routePlacement", () => {
     const routed = routePlacement(base, placement);
     routed.preview(rect);
     routed.select(rect, mods);
-    routed.order({ sx: 5, sy: 6 }, { meta: true });
+    routed.order({ sx: 5, sy: 6 }, SHIFT);
     routed.hover?.({ sx: 7, sy: 8 });
     routed.release?.({ sx: 9, sy: 9 }, true);
     expect(base.release).toHaveBeenCalledWith({ sx: 9, sy: 9 }, true);
     expect(base.preview).toHaveBeenCalledWith(rect);
     expect(base.select).toHaveBeenCalledWith(rect, mods);
-    expect(base.order).toHaveBeenCalledWith({ sx: 5, sy: 6 }, { meta: true });
+    expect(base.order).toHaveBeenCalledWith({ sx: 5, sy: 6 }, SHIFT);
     expect(placement.confirm).not.toHaveBeenCalled();
     expect(placement.cancel).not.toHaveBeenCalled();
     expect(placement.hover).not.toHaveBeenCalled();
@@ -98,7 +99,7 @@ describe("routePlacement", () => {
     const routed = routePlacement(base, placement);
     routed.select(rect, mods);
     routed.release?.({ sx: 3, sy: 4 }, true);
-    routed.order({ sx: 5, sy: 6 });
+    routed.order({ sx: 5, sy: 6 }, SHIFT);
     expect(placement.confirm).toHaveBeenCalledExactlyOnceWith({ sx: 3, sy: 4 }, true);
     expect(placement.cancel).toHaveBeenCalledOnce();
     expect(base.select).not.toHaveBeenCalled();

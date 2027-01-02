@@ -48,6 +48,12 @@ describe("advancePings", () => {
   });
 });
 
+describe("advancePings from plain sites", () => {
+  it("pings any located site, not only wyrm signals", () => {
+    expect(advancePings([], [{ x: 6, y: 2 }], 40, 3)).toEqual([{ x: 6, y: 2, expiresAtTick: 43 }]);
+  });
+});
+
 describe("renderMinimap pings", () => {
   const base: MinimapInput = {
     map: { width: 10, height: 10 },

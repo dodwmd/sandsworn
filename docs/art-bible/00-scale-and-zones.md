@@ -73,9 +73,9 @@ Structures (`src/data/structures.json`; footprint w x h = X x Y):
 
 | id                       | Mesh kind | Footprint | Class  | Target box X x Y x H                                            |
 | ------------------------ | --------- | --------- | ------ | --------------------------------------------------------------- |
-| yard                     | yard      | 3x3       | large  | 3.0 x 3.0 x 1.8                                                 |
+| yard                     | yard      | 3x3       | large  | 3.0 x 3.0 x 1.4                                                 |
 | power                    | power     | 2x2       | medium | 2.0 x 2.0 x 1.0                                                 |
-| refinery                 | refinery  | 3x2       | medium | 3.0 x 2.0 x 1.4                                                 |
+| refinery                 | refinery  | 3x2       | medium | 3.0 x 2.0 x 1.2                                                 |
 | barracks                 | barracks  | 2x2       | medium | 2.0 x 2.0 x 0.9                                                 |
 | factory                  | factory   | 3x2       | medium | 3.0 x 2.0 x 1.5                                                 |
 | emplacement              | turret    | 1x1       | small  | 1.0 x 1.0 x 1.3                                                 |

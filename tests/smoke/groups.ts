@@ -18,8 +18,8 @@ const GRID_PX = 24;
 const CENTRE: Point = { x: 640, y: 340 };
 const SCAN_AREA = { left: 200, right: 1080, top: 120, bottom: 600 };
 const BOX_FROM: Point = { x: 40, y: 40 };
-const BOX_TO: Point = { x: 1240, y: 600 };
-const EMPTY_SPOT: Point = { x: 40, y: 40 };
+const BOX_TO: Point = { x: 1000, y: 540 };
+const EMPTY_SPOT: Point = { x: 360, y: 40 };
 
 const RECORD_POSTS = `(() => {
   window.__posted = [];
@@ -89,9 +89,9 @@ async function click(page: Cdp, at: Point, clickCount = 1): Promise<void> {
 }
 
 async function boxSelect(page: Cdp): Promise<void> {
-  await mouse(page, "mousePressed", BOX_FROM, 1);
-  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...BOX_TO, buttons: 1 });
-  await mouse(page, "mouseReleased", BOX_TO, 1);
+  await mouse(page, "mousePressed", BOX_TO, 1);
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...BOX_FROM, buttons: 1 });
+  await mouse(page, "mouseReleased", BOX_FROM, 1);
 }
 
 async function selectionNow(page: Cdp): Promise<number[] | undefined> {

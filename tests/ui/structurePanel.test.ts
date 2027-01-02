@@ -14,6 +14,7 @@ const view: StructurePanelView = {
   queue: [],
   queueLimit: 5,
   refund: 75,
+  repair: "off",
 };
 
 const trooper = { id: "trooper", name: "Trooper", cost: 100, queued: 0 };
@@ -23,6 +24,7 @@ let root: HTMLElement;
 let panel: StructurePanel;
 const actions = {
   onSell: vi.fn(),
+  onRepair: vi.fn(),
   onQueue: vi.fn(),
   onCancel: vi.fn(),
   onClearRally: vi.fn(),
@@ -192,9 +194,16 @@ describe("the order of the panel", () => {
     const before = classes(section());
     panel.update({ ...view, canRally: true, units: [trooper], queue: queued });
     expect(classes(section())).toEqual(before);
-    expect(before).toEqual(["ui-structure-lines", "ui-button", "ui-button", "ui-structure-scroll"]);
+    expect(before).toEqual([
+      "ui-structure-lines",
+      "ui-button",
+      "ui-button",
+      "ui-button",
+      "ui-structure-scroll",
+    ]);
     expect(section()?.children[1].classList).toContain("ui-structure-rally-clear");
-    expect(section()?.children[2].classList).toContain("ui-structure-sell");
+    expect(section()?.children[2].classList).toContain("ui-structure-repair");
+    expect(section()?.children[3].classList).toContain("ui-structure-sell");
     expect(classes(scroller())).toEqual(["ui-structure-units", "ui-structure-queue"]);
   });
 

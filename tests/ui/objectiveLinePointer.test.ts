@@ -4,6 +4,7 @@ import { mountObjectiveLine } from "../../src/ui/objectiveLine";
 
 const indexHtml = readFileSync("index.html", "utf8");
 const lineCss = readFileSync("src/ui/objectiveLine.css", "utf8");
+const laneCss = readFileSync("src/ui/ui.css", "utf8");
 
 function pageStyle(): string {
   const match = /<style>([\s\S]*?)<\/style>/.exec(indexHtml);
@@ -21,9 +22,9 @@ describe("objective box pointer events", () => {
     expect(pageStyle()).toMatch(/#ui > \*\s*{\s*pointer-events: auto;/);
   });
 
-  it("the box rule outranks it so clicks and drags reach the battlefield", () => {
+  it("the lane rule outranks it so clicks and drags reach the battlefield", () => {
     const style = document.createElement("style");
-    style.textContent = `${pageStyle()}\n${lineCss}`;
+    style.textContent = `${pageStyle()}\n${laneCss}\n${lineCss}`;
     document.head.append(style);
     const ui = document.createElement("div");
     ui.id = "ui";
@@ -31,6 +32,11 @@ describe("objective box pointer events", () => {
     mountObjectiveLine(ui);
     const box = ui.querySelector(".ui-objective-box");
     expect(box).not.toBeNull();
-    if (box) expect(getComputedStyle(box).pointerEvents).toBe("none");
+    const lane = box?.parentElement;
+    expect(lane?.className).toBe("ui-lane");
+    if (box && lane) {
+      expect(getComputedStyle(lane).pointerEvents).toBe("none");
+      expect(getComputedStyle(box).pointerEvents).toBe("none");
+    }
   });
 });

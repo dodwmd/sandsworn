@@ -8,7 +8,8 @@ export interface PixelPoint {
   readonly sy: number;
 }
 
-interface OrderModifiers {
+export interface OrderModifiers {
+  readonly shift: boolean;
   readonly meta: boolean;
 }
 
@@ -78,7 +79,7 @@ export function bindCanvasPointer(canvas: HTMLElement, handlers: PointerHandlers
   };
   const onContext = (event: MouseEvent): void => {
     event.preventDefault();
-    handlers.order(localPoint(canvas, event), { meta: event.metaKey });
+    handlers.order(localPoint(canvas, event), { shift: event.shiftKey, meta: event.metaKey });
   };
 
   canvas.addEventListener("mousedown", onDown, options);

@@ -14,6 +14,7 @@ const producer: StructurePanelView = {
   queue: [],
   queueLimit: 5,
   refund: 75,
+  repair: "off",
   canRally: true,
 };
 
@@ -26,7 +27,13 @@ beforeEach(() => {
   vi.resetAllMocks();
   root = document.createElement("div");
   document.body.append(root);
-  panel = mountStructurePanel(root, { onSell, onQueue: vi.fn(), onCancel: vi.fn(), onClearRally });
+  panel = mountStructurePanel(root, {
+    onSell,
+    onRepair: vi.fn(),
+    onQueue: vi.fn(),
+    onCancel: vi.fn(),
+    onClearRally,
+  });
 });
 
 afterEach(() => {

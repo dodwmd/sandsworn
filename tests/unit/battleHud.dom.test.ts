@@ -21,6 +21,9 @@ const context = {
   queueLimit: 5,
   slabCost: 20,
   sellRefundPercent: 50,
+  stormSchedules: [],
+  repairCostPercent: 25,
+  repairHpPerSecond: 20,
   submit: vi.fn(),
   placement: new PlacementMode(0),
   ...selectionPorts(),
@@ -35,6 +38,7 @@ function record(overrides: Partial<HudRecord> = {}): HudRecord {
     powerUsed: 4,
     queue: [],
     rallies: [],
+    repairs: [],
     ...overrides,
   };
 }

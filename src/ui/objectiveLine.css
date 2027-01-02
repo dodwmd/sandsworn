@@ -1,7 +1,5 @@
 .ui-objective-box {
-  position: absolute;
-  top: 6rem;
-  left: 1rem;
+  order: 4;
   box-sizing: border-box;
   max-width: min(20rem, calc(100vw - 16rem));
   padding: 0.25rem 0.625rem;
@@ -12,10 +10,6 @@
   font-family: system-ui, sans-serif;
   font-size: 0.8125rem;
   line-height: 1.25;
-}
-
-#ui > .ui-objective-box {
-  pointer-events: none;
 }
 
 .ui-objective,
