@@ -88,6 +88,30 @@ def case_value():
     return abs(light - 0.5) < 1e-9 and abs(mid - 0.5) < 1e-9 and abs(excess - 1.0) < 1e-9
 
 
+def packed_base(albedo_linear, occlusion):
+    """The base colour map value the bake writes for a grey albedo: linear albedo times 1 - 0.45 * (1 - AO), as sRGB."""
+    return color.to_srgb(albedo_linear * (1.0 - value.AO_STRENGTH * (1.0 - occlusion)))
+
+
+def case_pre_ao():
+    occlusion = np.full((4, 4), 0.5)
+    base = packed_base(0.5, occlusion)
+    rebuilt = color.luminance(np.stack([base] * 3, axis=-1)) / (1.0 - value.AO_STRENGTH * (1.0 - occlusion))
+    return bool(np.allclose(rebuilt, 0.5, atol=1e-6))
+
+
+def case_dark_canvas():
+    weights = {"visible": np.ones(4), "textured": np.ones(4)}
+    frame = np.full((4, 4), 0.03)
+    for albedo, dark_canvas_fails in ((0.5, False), (0.28, True)):
+        parts = {"leg_L": (weights, frame), "coat": (weights, np.full((4, 4), albedo))}
+        for weighting in value.WEIGHTINGS:
+            failed = any(not holds for holds, _ in value.rules(100, *value.split(parts, weighting)))
+            if failed != dark_canvas_fails:
+                return False
+    return True
+
+
 def case_canvas():
     true_canvas = np.array(pal.hex_rgb(pal.HEX[pal.CANVAS]))
     brightened = color.to_srgb(color.to_linear(true_canvas) * 1.9)
@@ -118,6 +142,8 @@ CASES = {
     "an edge through a TEAM triangle is counted": case_cut,
     "the mesh gap of two strips 0.05 apart is 0.05": case_mesh,
     "the value split reads area shares": case_value,
+    "the albedo is rebuilt from the base map and the AO": case_pre_ao,
+    "a canvas too dark for the light share fails the value check under both weightings": case_dark_canvas,
     "a canvas brightened 1.9 times drifts off the palette, the palette canvas does not": case_canvas,
     "a TEAM share of 0.1% at one azimuth fails the floor": case_floor,
     "TEAM on walls only fails the placement rule": case_placement,

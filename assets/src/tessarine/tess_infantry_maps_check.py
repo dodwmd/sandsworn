@@ -40,6 +40,16 @@ def base_colour(glb):
     return png_reader.decode_png(glb.binary[start : start + view["byteLength"]])[..., :3] / 255.0
 
 
+def occlusion(glb):
+    """(128, 128) ambient occlusion: the red channel of the ORM map, 8-bit, Non-Color."""
+    doc = glb.document
+    texture = doc["materials"][0]["occlusionTexture"]["index"]
+    image = doc["images"][doc["textures"][texture]["source"]]
+    view = doc["bufferViews"][image["bufferView"]]
+    start = view.get("byteOffset", 0)
+    return png_reader.decode_png(glb.binary[start : start + view["byteLength"]])[..., 0] / 255.0
+
+
 def triangle_uvs(glb, node):
     """UV corners (n, 3, 2) and the vertex colour R at each corner (n, 3) of one part node."""
     prim = glb.primitives(node)[0]

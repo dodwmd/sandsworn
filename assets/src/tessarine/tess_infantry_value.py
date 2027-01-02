@@ -1,4 +1,9 @@
-"""Value split of the baked base colour map (chapter 11 section 3, and the section 4 wreck), under two area weightings.
+"""Value split of the baked albedo (chapter 11 section 3, and the section 4 wreck), under two area weightings.
+
+The split is measured on the albedo before baked AO is multiplied in. figure_bake multiplies the linear albedo by
+1 - 0.45 * (1 - AO) and saves it as the base colour map, with AO in the red channel of the ORM map; both maps are in the GLB, so
+the albedo is rebuilt exactly (up to the 8-bit rounding of the two maps) as linear(base) / (1 - 0.45 * (1 - AO)). Chapter 20
+packing, tint and the 45% strength stay as they are for every model.
 
 Each triangle is read at four points of its UV triangle. `visible` weights it by the area the RTS camera angles see of it
 (tess_infantry_visible), so hidden faces count for nothing; `textured` weights it by its surface area, every triangle that owns
@@ -15,6 +20,7 @@ import tess_infantry_maps_check as maps
 import tess_infantry_visible as visible
 
 BARYCENTRIC = np.array([[1 / 3, 1 / 3, 1 / 3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]])
+AO_STRENGTH = 0.45
 LIGHT, MID, FRAME_CEILING = 0.35, (0.10, 0.30), 0.07
 LIGHT_SHARE_MIN, MID_SHARE_MAX, FRAME_EXCESS_MAX = 0.40, 0.25, 0.03
 WRECK_LIGHT_MAX, WRECK_DARK_MIN, DARK = 0.10, 0.60, 0.10
@@ -27,9 +33,15 @@ def texel_positions(uv):
     return np.clip(points[..., 1].astype(int), 0, maps.MAP_SIZE - 1), np.clip(points[..., 0].astype(int), 0, maps.MAP_SIZE - 1)
 
 
+def albedo_luminance(glb):
+    """(128, 128) linear luminance of the albedo before the AO multiply, rebuilt from the base map and the ORM red channel."""
+    occlusion_factor = 1.0 - AO_STRENGTH * (1.0 - maps.occlusion(glb))
+    return color.luminance(maps.base_colour(glb)) / occlusion_factor
+
+
 def surface(glb):
     """Per part: the weight of each triangle under each weighting and its (n, 4) luminance samples; hidden-patch triangles weigh 0."""
-    image_luminance, patch = color.luminance(maps.base_colour(glb)), maps.patch_mask()
+    image_luminance, patch = albedo_luminance(glb), maps.patch_mask()
     parts = glb.parts()
     triangles = {name: glb.world_vertices(node)[glb.triangles(node)] for name, node in parts.items()}
     seen = visible.visible_area(np.concatenate(list(triangles.values())))
