@@ -24,7 +24,7 @@ function defeatSnapshot(): SnapshotMessage {
     glint: new Int32Array(0),
     disturbance: { x: new Uint16Array(0), y: new Uint16Array(0), remaining: new Uint16Array(0) },
     slabs: new Int32Array(0),
-    hud: { supplies: 0, committed: 0, powerProduced: 0, powerUsed: 0, queue: [], rallies: [] },
+    hud: { supplies: 0, committed: 0, powerProduced: 0, powerUsed: 0, queue: [], rallies: [], repairs: [] },
   };
 }
 

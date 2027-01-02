@@ -41,6 +41,8 @@ export function setup(): {
     queueLimit: 5,
     slabCost: 20,
     sellRefundPercent: 50,
+    repairCostPercent: 25,
+    repairHpPerSecond: 20,
     submit,
     placement,
     ...selectionPorts(),

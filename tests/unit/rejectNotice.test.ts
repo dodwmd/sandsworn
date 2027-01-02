@@ -27,6 +27,11 @@ describe("reject notice", () => {
     expect(notice.observe(snapshotAt(2, rejected("notEnoughSupplies")))).toBe("Not enough glint");
   });
 
+  it("says a full-health structure needs no repair", () => {
+    const notice = createRejectNotice(PLAYER);
+    expect(notice.observe(snapshotAt(1, rejected("fullHealth")))).toBe("Already at full health");
+  });
+
   it("explains why an unload order was refused", () => {
     const notice = createRejectNotice(PLAYER);
     expect(notice.observe(snapshotAt(1, rejected("noRefinery")))).toBe("You have no refinery");
