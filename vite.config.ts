@@ -27,12 +27,12 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: [
-        "src/sim/**",
-        "src/ai/**",
-        "src/data/**",
-        "src/shared/**",
-        "src/game/**",
-        "src/worker/**",
+        "src/sim/**/*.ts",
+        "src/ai/**/*.ts",
+        "src/data/**/*.ts",
+        "src/shared/**/*.ts",
+        "src/game/**/*.ts",
+        "src/worker/**/*.ts",
         "src/ui/**/*.ts",
         "src/render/**/*.ts",
       ],
