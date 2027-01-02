@@ -11,7 +11,7 @@ The pins are checked by the tests that call `expectGolden`, found in `tests/unit
 
 1. Decide the move is intended. An unexplained move is a bug: fix the code.
 2. Commit everything else. The script refuses a dirty tree and refuses to run when `CI` is set.
-3. `git fetch origin main`, then `git merge origin/main`.
+3. `git fetch origin main`, then `git merge origin/main` only: never merge another branch into yours.
 4. `make golden-update`. It reruns every file that calls `expectGolden`, prints `scenarios moved:` with each id (`none` when nothing moved) and the diff, and restores the file on failure.
 5. Read the moved ids; it flags `control.*` moves.
 6. Commit `tests/golden/hashes.json` alone, with a message saying why the hashes moved.
