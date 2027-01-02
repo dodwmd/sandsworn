@@ -169,8 +169,8 @@ function sender(ports: BattleInputPorts): (command: UnitCommand | undefined) => 
 }
 
 interface OrderSink {
-  liveSelection(): SelectedUnit[];
-  send(command: UnitCommand | undefined): void;
+  readonly liveSelection: () => SelectedUnit[];
+  readonly send: (command: UnitCommand | undefined) => void;
 }
 
 function orderAt(
