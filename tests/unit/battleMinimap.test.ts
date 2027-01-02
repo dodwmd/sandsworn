@@ -254,6 +254,14 @@ describe("under-attack pings on the battle minimap", () => {
     expect(lastPixel({ x: 0, y: 7 })).toEqual([0, 0, 0, 255]);
   });
 
+  it("does not redraw for the same ping cells again", () => {
+    minimap.update({ ...snapshotOfRows(1, rows), vis: visibleAt(ENEMY_CELL) });
+    minimap.setPings([PING_CELL]);
+    const drawn = putImageData.mock.calls.length;
+    minimap.setPings([{ ...PING_CELL }]);
+    expect(putImageData).toHaveBeenCalledTimes(drawn);
+  });
+
   it("clears the ping when it is removed", () => {
     minimap.update({ ...snapshotOfRows(1, rows), vis: visibleAt(ENEMY_CELL) });
     minimap.setPings([PING_CELL]);

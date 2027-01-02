@@ -53,7 +53,7 @@ function minimapEntities(
   });
 }
 
-function sameCorners(a: readonly Point[], b: readonly Point[]): boolean {
+function samePoints(a: readonly Point[], b: readonly Point[]): boolean {
   return a.length === b.length && a.every((p, i) => p.x === b[i].x && p.y === b[i].y);
 }
 
@@ -144,7 +144,7 @@ export function mountBattleMinimap(
       if (snapshot.tick !== drawnTick) draw(snapshot);
     },
     setView(corners) {
-      if (sameCorners(viewport, corners)) return;
+      if (samePoints(viewport, corners)) return;
       viewport = corners.map(({ x, y }) => ({ x, y }));
       if (latest) draw(latest);
     },
@@ -153,6 +153,7 @@ export function mountBattleMinimap(
       if (latest) draw(latest);
     },
     setPings(cells) {
+      if (samePoints(pings, cells)) return;
       pings = cells;
       if (latest) draw(latest);
     },

@@ -55,7 +55,9 @@ describe("installGameSystems with other rules", () => {
     spawnShipped(sim, defs, "infantry", { owner: 1, x: 5, y: 5 });
     const alertTicks: number[] = [];
     for (let tick = 0; tick <= FIRST_DUE_TICK * 2; tick++) {
-      const struck = sim.step().filter((event) => event.type === "assetAttacked" && event.owner === 1);
+      const struck = sim
+        .step()
+        .filter((event) => event.type === "assetAttacked" && event.owner === 1);
       if (struck.length > 0) alertTicks.push(tick);
     }
     expect(alertTicks).toEqual([0, FIRST_DUE_TICK, FIRST_DUE_TICK * 2]);

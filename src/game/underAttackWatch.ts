@@ -2,7 +2,7 @@ import { advancePings, type MinimapPing } from "../ui/minimapPing";
 import { NOTICE_TICKS } from "./heldNotice";
 import type { SnapshotMessage } from "./protocol";
 
-export interface UnderAttack {
+interface UnderAttack {
   readonly text: string;
   readonly target: { readonly x: number; readonly y: number } | null;
   readonly pings: readonly MinimapPing[];

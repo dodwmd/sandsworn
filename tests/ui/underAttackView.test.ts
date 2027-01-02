@@ -55,6 +55,13 @@ describe("the under-attack view", () => {
     expect(jumpTo).toHaveBeenCalledWith({ x: 9, y: 6 });
   });
 
+  it("does not jump when nothing has struck", () => {
+    const { root, send, jumpTo } = rig();
+    send(3, []);
+    banner(root)?.click();
+    expect(jumpTo).not.toHaveBeenCalled();
+  });
+
   it("stays hidden and does not ping for an enemy asset", () => {
     const { root, send, setPings } = rig();
     send(3, [{ ...strike, owner: 1 }]);
