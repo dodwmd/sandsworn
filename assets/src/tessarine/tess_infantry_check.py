@@ -46,6 +46,7 @@ UP_NORMAL_Z, UP_SHARE_MIN, OPPOSITE_AREA_MIN = 0.5, 0.30, 0.005
 TRI_TARGET = 580
 MIN_BEAT = 0.06
 SMOKE_STATES = (25, 0)
+SMOKE_ANCHOR = "smoke_pack"
 
 
 def state_glb(directory, wear):
@@ -143,7 +144,7 @@ def beat_problems(glb, label):
 
 def anchor_problems(glb, wear, label):
     found = {name for name in glb.index if name.startswith(("anchor_", "smoke_"))}
-    expected = {"anchor_muzzle"} | ({"smoke_pack"} if wear in SMOKE_STATES else set())
+    expected = {"anchor_muzzle"} | ({SMOKE_ANCHOR} if wear in SMOKE_STATES else set())
     return [f"{label}: anchors {sorted(found)}, expected {sorted(expected)}"] if found != expected else []
 
 

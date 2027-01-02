@@ -20,7 +20,7 @@ FLAT_FACE = {8: math.cos(math.radians(22.5)), 6: math.cos(math.radians(30.0))}
 
 @dataclass(frozen=True)
 class PanelSpec:
-    """A bowed slab between two surfaces of (u, v) in 0..1; the columns in `team_columns` are the TEAM panel, the rest is its border."""
+    """A bowed slab between two surfaces of (u, v) in 0..1; the columns in `team_columns` (and, when `team_rows` is set, only its rows) are the TEAM panel, the rest is its border."""
 
     outer: Callable
     inner: Callable
@@ -29,6 +29,7 @@ class PanelSpec:
     team_columns: tuple
     cloth: int = CANVAS
     tape: int = CORD
+    team_rows: tuple | None = None
 
 
 def ring(count, hx, hy, z, lift=None):
@@ -94,7 +95,7 @@ def hung_panel(part, spec):
     for j in range(rows):
         for i in range(columns):
             quad = [(j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)]
-            faces.append(part.face([outer[a][b] for a, b in quad], spec.cloth, i in spec.team_columns))
+            faces.append(part.face([outer[a][b] for a, b in quad], spec.cloth, i in spec.team_columns and (spec.team_rows is None or j in spec.team_rows)))
             faces.append(part.face([inner[a][b] for a, b in quad[::-1]], HIDDEN))
     for (a0, b0), (a1, b1) in boundary_edges(columns, rows):
         faces.append(part.face([outer[a0][b0], outer[a1][b1], inner[a1][b1], inner[a0][b0]], spec.tape))
