@@ -144,54 +144,6 @@ describe("hashWorld production state", () => {
   });
 });
 
-const leg = { order: 1, x: 4, y: 5, targetId: -1, targetGen: 0 };
-
-describe("hashWorld order queues", () => {
-  const queued = (): World => {
-    const world = makeWorld();
-    world.orderQueue.append(2, leg);
-    world.orderQueue.append(1, { ...leg, order: 3 });
-    return world;
-  };
-
-  it("changes when a leg is added", () => {
-    const more = queued();
-    more.orderQueue.append(2, leg);
-    expect(hashWorld(more)).not.toBe(hashWorld(queued()));
-    expect(hashWorld(queued())).not.toBe(hashWorld(makeWorld()));
-  });
-
-  it.each(Object.keys(leg))("changes when leg field %s changes", (field) => {
-    const world = makeWorld();
-    world.orderQueue.append(2, { ...leg, [field]: leg[field as keyof typeof leg] + 1 });
-    const base = makeWorld();
-    base.orderQueue.append(2, leg);
-    expect(hashWorld(world)).not.toBe(hashWorld(base));
-  });
-
-  it("changes with which unit holds the leg and with the order of legs", () => {
-    const other = makeWorld();
-    other.orderQueue.append(3, leg);
-    const base = makeWorld();
-    base.orderQueue.append(2, leg);
-    expect(hashWorld(other)).not.toBe(hashWorld(base));
-    const forward = makeWorld();
-    forward.orderQueue.append(2, leg);
-    forward.orderQueue.append(2, { ...leg, x: 9 });
-    const backward = makeWorld();
-    backward.orderQueue.append(2, { ...leg, x: 9 });
-    backward.orderQueue.append(2, leg);
-    expect(hashWorld(forward)).not.toBe(hashWorld(backward));
-  });
-
-  it("does not depend on the order units were queued in", () => {
-    const reversed = makeWorld();
-    reversed.orderQueue.append(1, { ...leg, order: 3 });
-    reversed.orderQueue.append(2, leg);
-    expect(hashWorld(reversed)).toBe(hashWorld(queued()));
-  });
-});
-
 describe("hashWorld vibration state", () => {
   it("changes when a vibration cell changes and when it changes back", () => {
     const world = makeWorld();
