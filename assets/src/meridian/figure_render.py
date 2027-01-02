@@ -1,6 +1,6 @@
 """Cycles preview renders of an infantry model (CPU, denoised, warm low sun, sand ground, seat tint via TEAM mask).
 
-blender -b --factory-startup --python figure_render.py -- <infantry|meridian-rampart-guard> <outdir> [samples] [only=name,name]
+blender -b --factory-startup --python-exit-code 1 --python figure_render.py -- <model key> <outdir> [samples] [only=name,name]
 only picks from hero, contact, rts, pose, team, wear (default all). Curated outputs in <outdir>:
   hero_3q, contact_sheet, wear_sheet, pose_sheet (walk frames 0-7, rest, fired), rts (22, 48 and 6.5 tiles).
 The TEAM share (pixels at the RTS camera, rear view and the mean of 8 azimuths per wear state) and the TEAM surface
@@ -8,6 +8,7 @@ area share (chapter 00 section 2.3) are printed as TEAM_SHARE and TEAM_AREA line
 The seat tint exists only in this preview material; the exported GLB keeps the neutral grey TEAM zone.
 """
 
+import importlib
 import math
 import os
 import sys
@@ -28,16 +29,16 @@ os.makedirs(OUT, exist_ok=True)
 
 import figure_clip as clip
 import figure_data as data
-import figure_paint as paint
 
-SPEC = data.MODELS[MODEL]
+SPEC = data.model_for(MODEL)
+paint = importlib.import_module(SPEC["paint"])
 PREFIX = SPEC["prefix"]
 SEAT = "3F9BFF"
 RTS_ELEV = math.radians(30)
 RTS_FOV = 0.8
 TILE_M = 2.0
 TARGET = (0, 0, 0.45)
-ENTRY = {"__file__": os.path.join(HERE, f"{PREFIX}.py"), "BUILD": False}
+ENTRY = {"__file__": os.path.join(data.SOURCE_ROOT, SPEC["entry"]), "BUILD": False}
 exec(open(ENTRY["__file__"]).read(), ENTRY)
 MAPS = ENTRY["MAPS"]
 
