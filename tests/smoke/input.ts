@@ -9,7 +9,7 @@ const WHEEL_Y = 360;
 const WHEEL_DELTA = 400;
 const BOX_WAIT_MS = 6000;
 const BOX_FROM = { x: 40, y: 40 };
-const BOX_TO = { x: 1240, y: 520 };
+const BOX_TO = { x: 1000, y: 520 };
 const ORDER_AT = { x: 640, y: 300 };
 
 const sleep = (ms: number): Promise<void> =>

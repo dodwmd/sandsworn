@@ -18,8 +18,8 @@ const GRID_PX = 24;
 const CENTRE: Point = { x: 640, y: 340 };
 const SCAN_AREA = { left: 200, right: 1080, top: 120, bottom: 600 };
 const BOX_FROM: Point = { x: 40, y: 40 };
-const BOX_TO: Point = { x: 1240, y: 600 };
-const EMPTY_SPOT: Point = { x: 40, y: 40 };
+const BOX_TO: Point = { x: 1000, y: 600 };
+const EMPTY_SPOT: Point = { x: 360, y: 40 };
 
 const RECORD_POSTS = `(() => {
   window.__posted = [];
