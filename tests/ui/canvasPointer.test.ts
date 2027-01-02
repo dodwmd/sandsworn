@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bindCanvasPointer } from "../../src/ui/canvasPointer";
 import { coverWithHud, createCanvas, mouse } from "./support/pointerFixture";

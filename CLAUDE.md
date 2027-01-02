@@ -49,7 +49,7 @@ Sim, AI, shared and data code must be reproducible: use `sim/fixed.ts` and `sim/
 
 ## Tests
 
-Layout is `tests/<kind>/`. Fast tier is everything except the globs in `scripts/slow-tests.txt`; `make test-fast`, `make test-slow`, `make test` (both), `make test-changed`. Iterate with `make test ARGS=<file>`. Long gates go through `run_in_background`, not long foreground timeouts.
+Layout is `tests/<kind>/`. `tests/projects.ts` defines one vitest project per kind (`unit`, `data`, `integration`, `golden`, `perf`) in node, plus `ui` in happy-dom for `tests/ui/**` and any `*.dom.test.ts`. A test that needs the DOM is named `*.dom.test.ts`; never add an environment pragma. Every project keeps the 5 s default timeout. Fast tier is everything except the globs in `scripts/slow-tests.txt`; `make test-fast`, `make test-slow`, `make test` (both), `make test-changed`. Iterate with `make test ARGS=<file>`. Long gates go through `run_in_background`, not long foreground timeouts.
 
 Golden hashes live in `tests/golden/hashes.json`. `make golden-update` refuses a dirty working tree and refuses to run when `CI` is set; it prints the moved ids and flags `control.*` moves. Merge `origin/main` first, then re-pin in its own commit that says why the hashes moved.
 

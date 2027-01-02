@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 import { TEST_WORKER_EXEC_ARGV } from "./tests/workerHeap.ts";
+import { testProjects } from "./tests/projects.ts";
 
 export default defineConfig({
   base: "./",
@@ -21,9 +22,8 @@ export default defineConfig({
   },
   worker: { format: "es" },
   test: {
-    include: ["tests/**/*.test.ts"],
     execArgv: TEST_WORKER_EXEC_ARGV,
-    environment: "node",
+    projects: testProjects(),
     coverage: {
       provider: "v8",
       include: [

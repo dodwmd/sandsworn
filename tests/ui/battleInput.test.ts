@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScreenPoint } from "../../src/render/picking";
 import type { ClickTarget, SelectedUnit } from "../../src/ui/commands";
