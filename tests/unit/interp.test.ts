@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ClientMessage, SnapshotMessage } from "../../src/game/protocol";
 import { SnapshotBuffer } from "../../src/game/interp";
 import { SimClient, type Transport } from "../../src/game/simClient";
-import { EMPTY_HUD } from "./support/snapshotFixtures";
+import { EMPTY_DISTURBANCE, EMPTY_HUD } from "./support/snapshotFixtures";
 
 function snapshot(tick: number, entities: readonly [number, number, number][]): SnapshotMessage {
   const count = entities.length;
@@ -25,6 +25,7 @@ function snapshot(tick: number, entities: readonly [number, number, number][]): 
     events: [],
     vis: new Uint8Array(count),
     glint: new Int32Array(0),
+    disturbance: EMPTY_DISTURBANCE,
     slabs: new Int32Array(0),
     hud: EMPTY_HUD,
   };
