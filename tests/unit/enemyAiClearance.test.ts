@@ -159,10 +159,10 @@ describe("placement keeps a producer's spawn exit open", () => {
     expect(snapshotOf(world).placementSites).toEqual({});
   });
 
-  it("builds on the exit gate while another way out remains", () => {
+  it("builds on an exit tile while another way out remains", () => {
     const world = barracksPenWith([SIDE_EXIT, SIDE_EXIT_GATE]);
     const watch = emplacementItem(world);
-    expect(snapshotOf(world).placementSites).toEqual({ [watch]: EXIT_GATE });
+    expect(snapshotOf(world).placementSites).toEqual({ [watch]: EXIT_TILE });
   });
 
   it("does not keep the exit of another seat's producer open", () => {

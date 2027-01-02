@@ -31,7 +31,8 @@ export function tilesAt(grid: Grid, origin: Point, size: Footprint): number[] {
 
 function exitStarts(grid: Grid, origin: Point, size: Footprint): Starts {
   const y = Math.min(grid.height - 1, origin.y + size.h);
-  return grid.inBounds(origin.x, y) ? [grid.idx(origin.x, y)] : [];
+  const row = Array.from({ length: size.w }, (_, dx) => origin.x + dx);
+  return row.filter((x) => grid.inBounds(x, y)).map((x) => grid.idx(x, y));
 }
 
 function ringStarts(grid: Grid, origin: Point, size: Footprint): Starts {
@@ -62,6 +63,7 @@ function hasExit(grid: Grid, starts: Starts, isBlocked: IsBlocked): boolean {
 export class DockRing {
   private readonly blocked: Set<number>;
   private readonly docks: Starts[];
+  private readonly units: number[];
   private readonly grid: Grid;
 
   constructor(
@@ -76,17 +78,23 @@ export class DockRing {
     const built = board.structures
       .filter((s) => s.owner === player)
       .flatMap((s) => this.startsOf(s.defId, s.origin, s.size));
-    const units = kept.unitTiles.map((tile) => [this.grid.idx(tile.x, tile.y)]);
-    this.docks = [...built, ...units].filter((starts) =>
-      hasExit(this.grid, starts, (index) => this.blocked.has(index)),
-    );
+    this.units = kept.unitTiles.map((tile) => this.grid.idx(tile.x, tile.y));
+    const isBlocked: IsBlocked = (index) => this.blocked.has(index);
+    this.docks = built.filter((starts) => hasExit(this.grid, starts, isBlocked));
+    this.units = this.units.filter((tile) => hasExit(this.grid, [tile], isBlocked));
   }
 
   keepsDocksOpen(defId: string, site: Point, footprint: Footprint): boolean {
     const covered = new Set(tilesAt(this.grid, site, footprint));
     const isBlocked: IsBlocked = (index) => this.blocked.has(index) || covered.has(index);
     const asDock = this.startsOf(defId, site, footprint);
-    return [...this.docks, ...asDock].every((starts) => hasExit(this.grid, starts, isBlocked));
+    const unitsLeftOpen = this.units.every(
+      (tile) => covered.has(tile) || hasExit(this.grid, [tile], isBlocked),
+    );
+    return (
+      unitsLeftOpen &&
+      [...this.docks, ...asDock].every((starts) => hasExit(this.grid, starts, isBlocked))
+    );
   }
 
   claim(defId: string, site: Point, footprint: Footprint): void {
