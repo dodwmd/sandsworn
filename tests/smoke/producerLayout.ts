@@ -33,6 +33,11 @@ const PROBE = `(() => {
     problems.push("the producer panel overlaps the Battle status");
   }
   const controls = [...panel.querySelectorAll(".ui-structure > button:not([hidden]), .ui-structure-units button, .ui-structure-queue button")];
+  const headerButtons = [...panel.querySelectorAll(".ui-structure > button:not([hidden])")];
+  const behindScroll = headerButtons.filter((node) => !visible(node));
+  if (innerHeight < 520 && behindScroll.length > 0) {
+    problems.push(behindScroll.length + " header buttons (Clear rally, Sell) need scrolling on a short screen");
+  }
   const unreachable = controls.filter((node) => {
     node.scrollIntoView({ block: "nearest" });
     return !visible(node);

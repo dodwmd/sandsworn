@@ -2,6 +2,7 @@ import type { Cdp } from "./cdp.ts";
 import { recordWire, sentCommands } from "./commandWire.ts";
 import { saveScreenshot } from "./failureShot.ts";
 import { evaluate, sleep } from "./page.ts";
+import { pointOf, SELL_BUTTON } from "./producerPanel.ts";
 import type { Point } from "./screenScan.ts";
 
 const SOLD = "Power Plant";
@@ -30,11 +31,6 @@ const RECORD_SALES = `(() => {
     for (const sold of data.events) if (sold.type === "structureSold") window.__sales.push(sold);
   });
 })()`;
-const SELL_BUTTON_CENTRE = `(() => {
-  const box = document.querySelector("#ui .ui-structure-sell").getBoundingClientRect();
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-})()`;
-
 interface StructurePanel {
   text: string;
   sell: string;
@@ -81,7 +77,8 @@ async function waitUntil(check: () => Promise<boolean>): Promise<boolean> {
 const panelGone = async (page: Cdp): Promise<boolean> => (await readPanel(page)) === null;
 
 async function pressSellButton(page: Cdp): Promise<string[]> {
-  const at = (await evaluate(page, SELL_BUTTON_CENTRE)) as Point;
+  const at = await pointOf(page, SELL_BUTTON, 0);
+  if (!at) return ["the Sell button cannot be reached by scrolling the panel"];
   const before = (await sentCommands(page)).length;
   await leftClick(page, at);
   await waitUntil(() => panelGone(page));

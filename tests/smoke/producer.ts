@@ -7,7 +7,13 @@ import { widePanelProblems } from "./producerWide.ts";
 import { structureQueuedProblems } from "./producerStructureQueued.ts";
 import { producerLayoutProblems } from "./producerLayout.ts";
 import { leftClick, type Point } from "./producerMouse.ts";
-import { readPanel, selectBarracks, selectOtherStructure } from "./producerPanel.ts";
+import {
+  pointOf,
+  readPanel,
+  SELL_BUTTON,
+  selectBarracks,
+  selectOtherStructure,
+} from "./producerPanel.ts";
 import {
   cancelAll,
   fillQueueProblems,
@@ -36,10 +42,6 @@ async function nonProducerProblems(page: Cdp): Promise<string[]> {
 }
 
 const SHORT_SCREEN = { width: 1280, height: 434, deviceScaleFactor: 1, mobile: false };
-const SELL_CENTRE = `(() => {
-  const box = document.querySelector("#ui .ui-structure-sell").getBoundingClientRect();
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-})()`;
 const SETTLE_MS = 700;
 const AWAY_FROM_PANEL = { x: 20, y: 20 };
 const PANEL_GONE_MS = 3000;
@@ -49,20 +51,21 @@ async function sellBarracks(page: Cdp, placedAt: Point): Promise<string[]> {
   await sleep(SETTLE_MS);
   try {
     if (!(await selectBarracks(page, placedAt))) return [`the ${BARRACKS} could not be reselected`];
-    const at = (await evaluate(page, SELL_CENTRE)) as Point;
     const before = (await sentCommands(page)).length;
+    const at = await pointOf(page, SELL_BUTTON, 0);
+    if (!at) return ["the Sell button cannot be reached by scrolling the panel"];
     await leftClick(page, at);
     const closed = await waitFor(async () => (await readPanel(page)) === null, PANEL_GONE_MS);
     await sleep(SETTLE_MS);
     await leftClick(page, at);
-    const extra = (await sentCommands(page)).slice(before).filter((c) => c.type !== "sell");
+    const sent = (await sentCommands(page)).slice(before);
+    const sells = sent.filter((c) => c.type === "sell").length;
     return [
       ...(closed ? [] : [`selling the ${BARRACKS} left its panel open`]),
-      ...(extra.length === 0
+      ...(sells === 1 ? [] : [`the Sell click sent ${String(sells)} sell commands`]),
+      ...(sent.length === sells
         ? []
-        : [
-            `at 1280x434 a second click at the Sell place sent ${extra.map((c) => c.type).join(",")}`,
-          ]),
+        : [`a second click at the Sell place sent ${sent.map((c) => c.type).join(",")}`]),
     ];
   } finally {
     await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...AWAY_FROM_PANEL });

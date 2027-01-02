@@ -1,7 +1,7 @@
 import type { Cdp } from "./cdp.ts";
 import { waitFor } from "./commandWire.ts";
 import { evaluate, sleep } from "./page.ts";
-import { leftClick, type Point } from "./producerMouse.ts";
+import { CANCEL_BUTTONS, clickButton, RESET_SCROLL, UNIT_BUTTONS } from "./producerPanel.ts";
 import { TOP_REGION_PROBE } from "./topRegion.ts";
 
 const VIEWPORTS = [
@@ -28,12 +28,6 @@ const CANCEL_STRUCTURE = `(() => {
   cancel.click();
   return true;
 })()`;
-const RESET_SCROLL = `(() => {
-  const panel = document.querySelector("#ui .ui-structure");
-  const scroller = document.querySelector("#ui .ui-structure-scroll");
-  if (panel) panel.scrollTop = 0;
-  if (scroller) scroller.scrollTop = 0;
-})()`;
 const STATE = `(() => {
   ${RESET_SCROLL};
   const controls = {
@@ -53,14 +47,6 @@ const STATE = `(() => {
   ${RESET_SCROLL};
   return out;
 })()`;
-const centreOf = (selector: string): string => `(() => {
-  const node = document.querySelector(${JSON.stringify(selector)});
-  if (!node) return null;
-  node.scrollIntoView({ block: "nearest" });
-  const box = node.getBoundingClientRect();
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-})()`;
-
 async function topRegionReport(page: Cdp, name: string): Promise<string[]> {
   const found = ((await evaluate(page, TOP_REGION_PROBE)) as string[] | undefined) ?? ["no answer"];
   return found.map((problem) => `${name}: ${problem}`);
@@ -75,17 +61,11 @@ interface State {
 
 const read = async (page: Cdp): Promise<State> => (await evaluate(page, STATE)) as State;
 
-async function click(page: Cdp, selector: string): Promise<boolean> {
-  const at = (await evaluate(page, centreOf(selector))) as Point | null;
-  if (!at) return false;
-  await leftClick(page, at);
-  await evaluate(page, RESET_SCROLL);
-  return true;
-}
-
 async function measureProblems(page: Cdp, label: string, kept: number[]): Promise<string[]> {
   const state = await read(page);
-  const problems = state.covered.map((name) => `${label}: ${name} is not under the pointer`);
+  const problems = state.covered.map(
+    (name) => `${label}: ${name} cannot be reached by scrolling the panel`,
+  );
   if (kept.length > 0 && state.tops.join() !== kept.join()) {
     problems.push(`${label}: controls moved from ${kept.join(",")} to ${state.tops.join(",")}`);
   }
@@ -106,10 +86,12 @@ async function oneViewport(page: Cdp, viewport: (typeof VIEWPORTS)[number]): Pro
   const start = await read(page);
   const problems = await measureProblems(page, `${name}, at rest`, []);
   problems.push(...(await topRegionReport(page, name)));
-  await click(page, ".ui-structure-units button");
+  if (!(await clickButton(page, UNIT_BUTTONS, 0)))
+    problems.push(`${name}: the unit button cannot be clicked`);
   await waitFor(async () => (await read(page)).queue > 0, WAIT_MS);
   problems.push(...(await measureProblems(page, `${name}, unit queued`, start.tops)));
-  await click(page, ".ui-structure-queue button");
+  if (!(await clickButton(page, CANCEL_BUTTONS, 0)))
+    problems.push(`${name}: the cancel button cannot be clicked`);
   await waitFor(async () => (await read(page)).queue === 0, WAIT_MS);
   problems.push(...(await measureProblems(page, `${name}, unit cancelled`, start.tops)));
   await evaluate(page, CANCEL_STRUCTURE);

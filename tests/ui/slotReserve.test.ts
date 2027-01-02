@@ -68,7 +68,7 @@ describe("slot reserve", () => {
     expect(slot.style.getPropertyValue("--slot-queue")).toBe("4");
   });
 
-  it("lets go when the pointer leaves the slot above or below it", () => {
+  it("lets go when the pointer leaves the slot above, below or to the right of it", () => {
     vi.spyOn(slot, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 10, 100, 100));
     reserve.show(1, 5);
     panel.dispatchEvent(new Event("pointerenter"));
@@ -79,6 +79,11 @@ describe("slot reserve", () => {
     panel.dispatchEvent(new Event("pointerenter"));
     reserve.close();
     move(50, 5);
+    expect(holding()).toBe(false);
+    reserve.show(1, 5);
+    panel.dispatchEvent(new Event("pointerenter"));
+    reserve.close();
+    move(200, 50);
     expect(holding()).toBe(false);
   });
 

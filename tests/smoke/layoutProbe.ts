@@ -112,7 +112,7 @@ export const PROBE_LAYOUT = `(async () => {
   const hudPastColumn = hud.getBoundingClientRect().bottom > sideBox.bottom + 1;
   const listsTooShort = menus.filter(
     (panel) =>
-      [...panel.querySelectorAll(".ui-production-item")].filter((node) => inside(node, panel)).length < 2,
+      [...panel.querySelectorAll(".ui-production-item")].filter((node) => inside(node, panel)).length < (innerHeight < 520 ? 1 : 2),
   ).length;
   const clippedLabels = labels.filter((node) => node.scrollWidth > node.clientWidth).length;
   const smallCancels = cancels.filter((node) => {

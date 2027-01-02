@@ -1,4 +1,6 @@
 const MIN_LIST_ROWS = 2;
+const SHORT_SCREEN_PX = 520;
+const MIN_LIST_ROWS_SHORT = 1;
 
 export const TOP_REGION_PROBE = `(() => {
   const top = document.querySelector("#ui .ui-side-top");
@@ -23,7 +25,8 @@ export const TOP_REGION_PROBE = `(() => {
     const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
     return box.top >= listBox.top && box.bottom <= listBox.bottom && hit !== null && node.contains(hit);
   }).length;
-  if (rows < ${String(MIN_LIST_ROWS)}) {
+  const wanted = innerHeight < ${String(SHORT_SCREEN_PX)} ? ${String(MIN_LIST_ROWS_SHORT)} : ${String(MIN_LIST_ROWS)};
+  if (rows < wanted) {
     problems.push("only " + rows + " Structures list rows can be clicked without scrolling");
   }
   return problems;

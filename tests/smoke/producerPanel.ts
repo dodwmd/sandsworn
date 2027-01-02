@@ -5,6 +5,7 @@ import { leftClick, shiftClick, sweepAround, type Point } from "./producerMouse.
 
 export const UNIT_BUTTONS = "#ui .ui-structure-units button";
 export const CANCEL_BUTTONS = "#ui .ui-structure-queue button";
+export const SELL_BUTTON = "#ui .ui-structure-sell";
 
 const NEAR_PLACED = { halfWidth: 240, halfHeight: 200, step: 12 };
 const SWEEP = { x: [430, 860], y: [220, 420], step: 14 };
@@ -34,17 +35,31 @@ const centreOf = (selector: string, index: number): string => `(() => {
   if (!node) return null;
   node.scrollIntoView({ block: "nearest" });
   const box = node.getBoundingClientRect();
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const hit = document.elementFromPoint(at.x, at.y);
+  return hit !== null && node.contains(hit) ? at : null;
+})()`;
+
+export const RESET_SCROLL = `(() => {
+  const panel = document.querySelector("#ui .ui-structure");
+  const scroller = document.querySelector("#ui .ui-structure-scroll");
+  if (panel) panel.scrollTop = 0;
+  if (scroller) scroller.scrollTop = 0;
 })()`;
 
 export const readPanel = async (page: Cdp): Promise<PanelState | null> =>
   ((await evaluate(page, READ_PANEL)) as PanelState | null | undefined) ?? null;
 
-async function pointOf(page: Cdp, selector: string, index: number): Promise<Point | undefined> {
+export async function pointOf(
+  page: Cdp,
+  selector: string,
+  index: number,
+): Promise<Point | undefined> {
   const at = (await evaluate(page, centreOf(selector, index))) as Point | null | undefined;
   return at ?? undefined;
 }
 
+/** Clicks only a control the pointer really reaches after scrolling the panel; false otherwise. */
 export async function clickButton(
   page: Cdp,
   selector: string,
@@ -54,6 +69,7 @@ export async function clickButton(
   const at = await pointOf(page, selector, index);
   if (!at) return false;
   await (shift ? shiftClick(page, at) : leftClick(page, at));
+  await evaluate(page, RESET_SCROLL);
   return true;
 }
 
