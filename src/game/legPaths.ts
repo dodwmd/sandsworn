@@ -1,13 +1,13 @@
 import type { HudLegs } from "./protocol";
 
-export interface LegStop {
+interface LegStop {
   readonly x: number;
   readonly y: number;
   readonly target: number;
   readonly ring: boolean;
 }
 
-export interface LegPath {
+interface LegPath {
   readonly unit: number;
   readonly stops: LegStop[];
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Command } from "../../src/sim/commands";
 import { buildHud } from "../../src/worker/hudRecord";
-import { groundLeg, legRows } from "./support/legRows";
+import { groundLeg, legRows, type LegRow } from "./support/legRows";
 import { queueRig } from "./support/queueRig";
 
 type Rig = ReturnType<typeof queueRig>;
@@ -17,7 +17,7 @@ function busyUnit(rig: Rig, owner: number, x: number): number {
   return id;
 }
 
-const legsOf = (rig: Rig, player: number, visible?: ReadonlySet<number>) =>
+const legsOf = (rig: Rig, player: number, visible?: ReadonlySet<number>): LegRow[] =>
   legRows(buildHud(rig.sim.world, player, visible).queuedLegs);
 
 describe("hud queued legs", () => {

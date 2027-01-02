@@ -4,9 +4,11 @@ import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
+import type * as LegPathsModule from "../../src/game/legPaths";
+import { buildLegPaths } from "../../src/game/legPaths";
 import type { FrameView, Position } from "../../src/game/interp";
 import type { HudLegs, SnapshotMessage } from "../../src/game/protocol";
-import { mountSelectionFeedback } from "../../src/game/selectionFeedback";
+import { mountSelectionFeedback, type SelectionFeedback } from "../../src/game/selectionFeedback";
 import { createShapeResolver } from "../../src/game/shapeResolver";
 import { EntityKind } from "../../src/sim/defs";
 import { SelectionStore } from "../../src/ui/selectionStore";
@@ -14,10 +16,9 @@ import { groundLeg, legColumns, type LegRow } from "./support/legRows";
 import { EMPTY_HUD, snapshotOfRows, type Row } from "./support/snapshotFixtures";
 
 vi.mock("../../src/game/legPaths", async (original) => {
-  const real = await original<typeof import("../../src/game/legPaths")>();
+  const real = await original<typeof LegPathsModule>();
   return { ...real, buildLegPaths: vi.fn(real.buildLegPaths) };
 });
-const { buildLegPaths } = await import("../../src/game/legPaths");
 
 const data = loadGameData(rawGameContent);
 const engines: NullEngine[] = [];
@@ -69,7 +70,17 @@ function stripsOf(mesh: Mesh): Segment[] {
   });
 }
 
-function setup(initial: readonly LegRow[], frame?: () => FrameView | undefined) {
+interface Rig {
+  readonly scene: Scene;
+  readonly selection: SelectionStore;
+  readonly feedback: SelectionFeedback;
+  readonly rings: () => Mesh;
+  readonly strips: () => Mesh;
+  readonly step: () => void;
+  readonly setLegs: (legs: readonly LegRow[]) => void;
+}
+
+function setup(initial: readonly LegRow[], frame?: () => FrameView | undefined): Rig {
   const engine = new NullEngine();
   engines.push(engine);
   const scene = new Scene(engine);

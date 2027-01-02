@@ -14,6 +14,7 @@ export interface LegFeedback {
 }
 
 const NO_PATHS: LegPaths = { paths: [], stopCount: 0 };
+const NO_POSITIONS: ReadonlyMap<number, Position> = new Map<number, Position>();
 
 function snapshotPositions(snapshot: SnapshotMessage): Map<number, Position> {
   const { id, x, y } = snapshot.entities;
@@ -38,24 +39,45 @@ function draw(markers: LegMarkers, found: LegPaths, at: ReadonlyMap<number, Posi
   markers.end();
 }
 
-export function createLegFeedback(scene: Scene): LegFeedback {
-  const markers = createLegMarkers(scene);
+interface PathCache {
+  pathsFor(snapshot: SnapshotMessage | undefined, units: readonly number[]): LegPaths;
+  positionsFor(
+    snapshot: SnapshotMessage | undefined,
+    given: ReadonlyMap<number, Position> | undefined,
+  ): ReadonlyMap<number, Position>;
+}
+
+function createPathCache(): PathCache {
   let builtFor: SnapshotMessage | undefined;
   let builtUnits: readonly number[] = [];
   let found = NO_PATHS;
   let fallback: Map<number, Position> | undefined;
+  return {
+    pathsFor(snapshot, units) {
+      if (snapshot === builtFor && units === builtUnits) return found;
+      found = snapshot ? buildLegPaths(snapshot.hud.queuedLegs, units) : NO_PATHS;
+      fallback = undefined;
+      builtFor = snapshot;
+      builtUnits = units;
+      return found;
+    },
+    positionsFor(snapshot, given) {
+      if (given) return given;
+      if (snapshot) fallback ??= snapshotPositions(snapshot);
+      return fallback ?? NO_POSITIONS;
+    },
+  };
+}
+
+export function createLegFeedback(scene: Scene): LegFeedback {
+  const markers = createLegMarkers(scene);
+  const cache = createPathCache();
   let drawn = false;
   return {
     step(snapshot, units, positions) {
-      if (snapshot !== builtFor || units !== builtUnits) {
-        found = snapshot ? buildLegPaths(snapshot.hud.queuedLegs, units) : NO_PATHS;
-        fallback = undefined;
-        builtFor = snapshot;
-        builtUnits = units;
-      }
+      const found = cache.pathsFor(snapshot, units);
       if (found.stopCount === 0 && !drawn) return;
-      if (snapshot && !positions) fallback ??= snapshotPositions(snapshot);
-      draw(markers, found, positions ?? fallback ?? new Map<number, Position>());
+      draw(markers, found, cache.positionsFor(snapshot, positions));
       drawn = found.stopCount > 0;
     },
     dispose() {

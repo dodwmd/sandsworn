@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
+import type { Sim } from "../../src/sim/tick";
 import { Order } from "../../src/sim/orderState";
 import { buildSnapshot } from "../../src/worker/snapshotMessage";
 import { SCOUT, withFog } from "./support/fogFixture";
-import { legRows } from "./support/legRows";
+import { legRows, type LegRow } from "./support/legRows";
 
 const NEAR = { x: 3, y: 1 };
 const FAR = { x: 7, y: 7 };
 
-function queuedAttack(foeAt: { x: number; y: number }) {
+interface Queued {
+  readonly sim: Sim;
+  readonly foe: number;
+  readonly mine: number;
+}
+
+function queuedAttack(foeAt: { x: number; y: number }): Queued {
   const { sim, add } = withFog(8, 8);
   const mine = add(0, SCOUT, 1, 1);
   const foe = add(1, SCOUT, foeAt.x, foeAt.y);
@@ -22,7 +29,7 @@ function queuedAttack(foeAt: { x: number; y: number }) {
   return { sim, foe, mine };
 }
 
-const wireLegs = (sim: ReturnType<typeof queuedAttack>["sim"]) =>
+const wireLegs = (sim: Sim): LegRow[] =>
   legRows(buildSnapshot(sim, sim.step(), 0).message.hud.queuedLegs);
 
 describe("snapshot hud queued legs under fog", () => {
