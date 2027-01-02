@@ -27,10 +27,6 @@ export interface ScriptStep {
   readonly units?: UnitGroup;
 }
 
-export interface RunOptions {
-  readonly factions?: readonly [string, string];
-}
-
 export interface Counts {
   readonly structures: Record<string, number>;
   readonly units: Record<string, number>;
@@ -46,12 +42,9 @@ export interface Run {
   endedAt: number | undefined;
 }
 
-export function startRun(
-  script: readonly ScriptStep[],
-  seed: number,
-  { factions = ["meridian", "tessarine"] }: RunOptions = {},
-): Run {
-  const sim = createSimFromInit({ type: "init", level: "level-01", factions: [...factions], seed });
+export function startRun(script: readonly ScriptStep[], seed: number): Run {
+  const factions = ["meridian", "tessarine"];
+  const sim = createSimFromInit({ type: "init", level: "level-01", factions, seed });
   return { sim, script, rejections: [], verdicts: [], submitted: 0, endedAt: undefined };
 }
 

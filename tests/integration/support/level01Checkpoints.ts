@@ -9,7 +9,7 @@ function every(step: number, from: number, to: number): number[] {
 
 export const WIN_PHASES: readonly number[] = every(500, 500, 12000);
 
-export const REPEAT_UNTIL = 5000;
+export const REPEAT_UNTIL = 2500;
 
 export const MILESTONES: Partial<Record<number, Milestone>> = {
   1000: {
