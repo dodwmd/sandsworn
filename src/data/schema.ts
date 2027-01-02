@@ -319,7 +319,7 @@ export const StormDefSchema = z.strictObject({
 
 export const LevelDefSchema = z.strictObject({
   id: DefIdSchema,
-  name: nonEmpty,
+  name: z.string().trim().min(1),
   map: MapDefSchema,
   playerStart: point,
   startingSupplies: count,
