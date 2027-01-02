@@ -11,6 +11,7 @@ import { defs, ENEMY_SEAT } from "./enemyAiFixture";
 export const PLAYER_YARD = 0;
 export const ENEMY_YARD = 1;
 export const NEUTRAL = -1;
+export const QUEUE_LIMIT = 5;
 export const SLAB_COST = 20;
 
 export function viewOf(
@@ -19,7 +20,15 @@ export function viewOf(
   glintFields: AiView["glintFields"] = [],
   candidates: readonly string[] = [],
 ): AiView {
-  return { world, defs, fog, glintFields, candidates, slabCost: SLAB_COST };
+  return {
+    world,
+    defs,
+    fog,
+    glintFields,
+    candidates,
+    slabCost: SLAB_COST,
+    queueLimit: QUEUE_LIMIT,
+  };
 }
 
 export function unitIndex(id: string): number {

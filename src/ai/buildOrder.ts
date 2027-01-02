@@ -1,5 +1,6 @@
 import { availableSupplies } from "./budget";
 import { countById, takeOne } from "./counts";
+import { structureQueueHasRoom } from "./queueRoom";
 import type { AiCommand, AiSnapshot, EnemyConfig } from "./types";
 
 function isBlocked(
@@ -43,7 +44,7 @@ export function planBuildOrder(snapshot: AiSnapshot, config: EnemyConfig): AiCom
   const entry = unsatisfiedEntry(snapshot, config);
   const def = config.structures.find((s) => s.id === entry);
   if (entry === undefined || def === undefined || availableSupplies(snapshot) < def.cost) return [];
-  if (!ownsAll(snapshot, def.requires)) return [];
+  if (!ownsAll(snapshot, def.requires) || !structureQueueHasRoom(snapshot)) return [];
   return [{ type: "queueStructure", player: snapshot.player, structureId: entry }];
 }
 

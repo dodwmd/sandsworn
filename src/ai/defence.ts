@@ -2,6 +2,7 @@ import { availableSupplies } from "./budget";
 import { isBuildOrderDone } from "./buildOrder";
 import { chebyshev, hasArrived } from "./distance";
 import { isGateOpen } from "./gate";
+import { structureQueueHasRoom } from "./queueRoom";
 import type {
   AiCommand,
   AiMemory,
@@ -24,6 +25,7 @@ function canQueue(snapshot: AiSnapshot, config: EnemyConfig, def: StructureEntry
   const owned = new Set(snapshot.structures.map((s) => s.defId));
   return (
     isBuildOrderDone(snapshot, config) &&
+    structureQueueHasRoom(snapshot) &&
     supplies > config.surplus.bankThreshold &&
     supplies >= def.cost &&
     def.requires.every((id) => owned.has(id)) &&

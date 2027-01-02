@@ -118,4 +118,16 @@ describe("surplus launch", () => {
   it("holds a full spare force before the first wave is due", () => {
     expect(launched(spare, firstWaveTick - 1, ALL_WAVES_SENT)).toEqual([]);
   });
+
+  it("does not send a spare unit that is already at the attack target", () => {
+    const arrived = { ...spare[0], x: 12, y: 56 };
+    expect(launched([arrived, spare[1], spare[2]], firstWaveTick, ALL_WAVES_SENT)).toEqual([
+      { type: "attackMove", unitIds: [51, 52], x: 11, y: 57 },
+    ]);
+  });
+
+  it("sends nothing when every spare unit is already at the attack target", () => {
+    const arrived = spare.map((u) => ({ ...u, x: 12, y: 56 }));
+    expect(launched(arrived, firstWaveTick, ALL_WAVES_SENT)).toEqual([]);
+  });
 });

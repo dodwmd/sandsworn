@@ -79,6 +79,7 @@ export function buildAiSnapshot(view: AiView, player: number): AiSnapshot {
     unplaceableStructures: placement.unplaceable,
     slabSites: placement.slabSites,
     slabCost: view.slabCost,
+    queueLimit: view.queueLimit,
     glintSites: glintSitesOf(view, player),
     visibleEnemyStructures: enemyStructuresOf(view, player),
     structureHealth: healthOf(world, structures),
