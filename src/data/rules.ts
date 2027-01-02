@@ -6,6 +6,7 @@ import {
   MAX_DISTURBANCE_RANGE,
   MAX_DISTURBANCE_TICKS,
   MAX_MOVE_VIBRATION,
+  MAX_ORDER_QUEUE,
   MAX_REPLACEMENT_INTERVAL_TICKS,
   MIN_DISTURBANCE_CELL_SIZE,
   MIN_DISTURBANCE_RANGE,
@@ -16,6 +17,7 @@ import { parseOrThrow } from "./parseOrThrow";
  * Rules shared by every faction.
  * - lowPowerBuildSpeed: per-mille of normal build speed while a player uses more power than it makes
  * - queueLimit: most items a single production queue may hold
+ * - orderQueueLimit: most shift-queued legs a unit holds behind its current order
  * - moveVibration: vibration strength a moving ground unit on sand adds to its tile each tick
  * - disturbanceTicks: ticks a cell a moving wyrm stamped stays marked (hunting and roaming alike, so the mark does not tell the mode)
  * - disturbanceRange: thousandths of a tile; a unit or structure this close to a marked cell detects it
@@ -24,10 +26,16 @@ import { parseOrThrow } from "./parseOrThrow";
  * - sellRefundPercent: share of a structure's cost credited when it is sold
  * - replacementHarvester: every intervalTicks a lifter flies the harvester unit to a seat that owns a
  *   refinery, has none alive or queued and cannot buy one
+ * - assetAlert: cooldownTicks before the same struck asset raises another assetAttacked event, minimapPingTicks the ping lifetime on the minimap (orchestrator decision, owner to confirm)
  * - wyrmAlert: ticks the wyrm sign banner and the minimap ping stay visible after the latest event
  */
 const WyrmAlertSchema = z.strictObject({
   bannerTicks: z.number().int().min(1).max(MAX_ALERT_TICKS),
+  minimapPingTicks: z.number().int().min(1).max(MAX_ALERT_TICKS),
+});
+
+const AssetAlertSchema = z.strictObject({
+  cooldownTicks: z.number().int().min(1).max(MAX_ALERT_TICKS),
   minimapPingTicks: z.number().int().min(1).max(MAX_ALERT_TICKS),
 });
 
@@ -40,6 +48,7 @@ const ReplacementHarvesterSchema = z.strictObject({
 const RulesSchema = z.strictObject({
   lowPowerBuildSpeed: z.number().int().min(1).max(1000),
   queueLimit: z.number().int().positive(),
+  orderQueueLimit: z.number().int().positive().max(MAX_ORDER_QUEUE),
   moveVibration: z.number().int().min(1).max(MAX_MOVE_VIBRATION),
   disturbanceTicks: z.number().int().min(1).max(MAX_DISTURBANCE_TICKS),
   disturbanceCellSize: z
@@ -52,6 +61,7 @@ const RulesSchema = z.strictObject({
   sellRefundPercent: z.number().int().min(0).max(100),
   replacementHarvester: ReplacementHarvesterSchema,
   wyrmAlert: WyrmAlertSchema,
+  assetAlert: AssetAlertSchema,
 });
 
 export type Rules = z.infer<typeof RulesSchema>;

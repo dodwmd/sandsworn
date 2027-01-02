@@ -10,6 +10,7 @@ import {
 
 const wyrmWarning: AudioEvent = { type: "wyrmWarning", x: 7, y: 11 };
 const structureDestroyed: AudioEvent = { type: "structureDestroyed", id: 31 };
+const assetAttacked: AudioEvent = { type: "assetAttacked", id: 5, owner: 0, x: 3, y: 4 };
 const buildComplete: AudioEvent = { type: "buildComplete", id: 53 };
 const structureReady: AudioEvent = { type: "structureReady", itemId: 2, player: 0 };
 
@@ -54,12 +55,12 @@ describe("cuesForEvents mapping", () => {
 
 const EVENT_FOR_CUE: Readonly<Record<CueId, AudioEvent | undefined>> = {
   "wyrm-warning": wyrmWarning,
+  attack: assetAttacked,
   explosion: structureDestroyed,
   "build-complete": buildComplete,
   "structure-ready": structureReady,
   click: undefined,
   "unit-ready": undefined,
-  attack: undefined,
   "storm-warning": undefined,
 };
 
@@ -69,6 +70,7 @@ const MAPPED_CUES = (Object.entries(EVENT_FOR_CUE) as [CueId, AudioEvent | undef
 
 const CUE_FOR_SIM_EVENT = {
   wyrmWarning: "wyrm-warning",
+  assetAttacked: "attack",
   structureDestroyed: "explosion",
   buildComplete: "build-complete",
   structureReady: "structure-ready",
@@ -84,6 +86,7 @@ const CUE_FOR_SIM_EVENT = {
   victory: undefined,
   defeat: undefined,
   commandRejected: undefined,
+  queueSkipped: undefined,
 } satisfies Record<SimEvent["type"], CueId | undefined>;
 
 describe("sim event coverage", () => {
