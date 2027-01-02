@@ -5,13 +5,13 @@ beforeAll(warmUpPurityLint);
 
 const PURE_LAYERS = ["src/shared", "src/sim", "src/ai", "src/data"];
 const OTHER_PLACES = ["src/render", "src/ui", "src/game", "src/worker", "tests/unit"];
-const DATE_MESSAGE = "Date may only be constructed with an argument";
+const DATE_MESSAGE = "use the sim tick for time and the seeded Rng for randomness";
 
 const GLOBAL_ROWS = [
   ["queueMicrotask", "No microtask scheduling"],
   ["setImmediate", "No deferred callbacks"],
   ["requestIdleCallback", "No idle scheduling"],
-  ["Intl", "Locale and clock dependent"],
+  ["Intl", "format in the ui"],
 ] as const;
 
 const DATE_VALUE_ROWS = [
@@ -25,7 +25,22 @@ const DATE_VALUE_ROWS = [
   ["object value", "export const v = { clock: Date };"],
   ["shorthand", "export const v = { Date };"],
   ["argument", "export const v = String(Date);"],
-  ["new argument", "export const v = new Map([[1, 2]]).get(Number(Date));"],
+  ["call argument", "export const v = Number(Date);"],
+  ["new argument", "declare const X: new (d: unknown) => unknown;\nexport const v = new X(Date);"],
+  ["computed member", "export const v = (o: Record<string, number>): number => o[Date as never];"],
+  ["computed key", "export const v = { [Date as never]: 1 };"],
+  ["computed class key", "export class V {\n  [Date as never] = 1;\n}"],
+  ["instanceof left", "declare const X: new () => unknown;\nexport const v = Date instanceof X;"],
+  ["void", "export const v = void Date;"],
+  ["negation", "export const v = !Date;"],
+  ["extends", "export class V extends Date {}"],
+  ["call", "export const v = Date.call(null);"],
+  ["apply", "export const v = Date.apply(null, []);"],
+  ["bind", "export const v = new (Date.bind(null))();"],
+  ["computed member call", 'const k = "now" as const;\nexport const v = Date[k]();'],
+  ["prototype constructor", "const D = Date.prototype.constructor as DateConstructor;\nexport const v = new D();"],
+  ["prototype", "export const v = Date.prototype;"],
+  ["parse", 'export const v = Date.parse("2000-01-01");'],
   ["return", "export const v = function () {\n  return Date;\n};"],
   ["arrow body", "export const v = (): unknown => Date;"],
   ["conditional", "export const v = (c: boolean): unknown => (c ? Date : 0);"],
@@ -44,7 +59,6 @@ const DATE_ALLOWED_ROWS = [
   ["generic argument", "export const v = new Map<string, Date>();"],
   ["instanceof", "export const v = (x: unknown): boolean => x instanceof Date;"],
   ["typeof", "export const v = typeof Date;"],
-  ["prototype", "export const v = Date.prototype;"],
   ["fixed date", "export const v = new Date(1000);"],
   ["Date.UTC", "export const v = Date.UTC(2000, 0, 1);"],
   ["property key", "export const v = { Date: 1 };"],

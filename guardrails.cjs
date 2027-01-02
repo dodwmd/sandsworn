@@ -74,7 +74,7 @@ const AMBIENT_SCHEDULING_GLOBALS = [
   { name: "requestIdleCallback", message: "No idle scheduling; advance state on the sim tick." },
   { name: "queueMicrotask", message: "No microtask scheduling; advance state on the sim tick." },
   { name: "setImmediate", message: "No deferred callbacks; advance state on the sim tick." },
-  { name: "Intl", message: "Locale and clock dependent; format with sim/fixed.ts." },
+  { name: "Intl", message: "Locale and clock dependent; format in the ui." },
 ];
 
 const MATH_RANDOM = { object: "Math", property: "random", message: "Use the seeded Rng." };
@@ -90,9 +90,11 @@ const WORKER_CLOCK_AND_RANDOM_PROPERTIES = [
   { object: "Date", property: "now", message: "No wall-clock time; use the injected clock." },
 ];
 
+const DATE_NAMED_MEMBERS = "/^(UTC|now)$/";
+
 const DATE_ALLOWED_POSITIONS = [
   "MemberExpression[computed=false] > Identifier.property",
-  "MemberExpression > Identifier.object",
+  `MemberExpression[computed=false][property.name=${DATE_NAMED_MEMBERS}] > Identifier.object`,
   "NewExpression > Identifier.callee",
   "CallExpression > Identifier.callee",
   "TSTypeReference > Identifier.typeName",
@@ -115,7 +117,7 @@ const WALL_CLOCK_DATE_SYNTAX = [
   {
     selector: DATE_USED_AS_VALUE,
     message:
-      "Date may only be constructed with an argument or used for Date.UTC; no aliasing, wrapping or passing it as a value.",
+      "Date is allowed only as a type, in instanceof or typeof, as Date.UTC, or built with new Date(n); use the sim tick for time and the seeded Rng for randomness.",
   },
 ];
 
