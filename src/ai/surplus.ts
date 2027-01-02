@@ -1,6 +1,7 @@
 import { availableSupplies } from "./budget";
 import { isBuildOrderDone } from "./buildOrder";
 import { countById } from "./counts";
+import { hasArrived } from "./distance";
 import { planUnitQueue } from "./production";
 import { isGateOpen } from "./gate";
 import { attackTarget, sentUnitIds, type WaveLaunch } from "./waves";
@@ -83,5 +84,7 @@ export function planSurplusLaunch(
   const held = !isGateOpen(config, launch.state.memory);
   if (!isFull || held || tick < firstWaveTick(config)) return [];
   const target = attackTarget(snapshot, config);
-  return [{ type: "attackMove", unitIds: idle.map((u) => u.id), x: target.x, y: target.y }];
+  const marching = idle.filter((u) => !hasArrived(u, target));
+  if (marching.length === 0) return [];
+  return [{ type: "attackMove", unitIds: marching.map((u) => u.id), x: target.x, y: target.y }];
 }
