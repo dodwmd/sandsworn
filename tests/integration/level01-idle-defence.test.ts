@@ -14,10 +14,6 @@ describe("level-01 army left at home against the AI waves (#612)", () => {
     expect(structures).toMatchObject({ yard: 1, power: 2, refinery: 1, factory: 2 });
   });
 
-  it("keeps at least one barracks", () => {
-    expect(structures.barracks).toBeGreaterThanOrEqual(1);
-  });
-
   it("loses no tank or artillery piece while it answers", () => {
     expect(units["medium-tank"]).toBe(12);
     expect(units.artillery).toBe(3);

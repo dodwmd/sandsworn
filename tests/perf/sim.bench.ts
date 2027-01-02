@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import type { Sim } from "../../src/sim/tick";
 import { buildColumn, buildJammedColumn } from "../unit/support/column";
 import { buildIdleHarvesters } from "./economyScenario";
+import { buildIdleDefenders } from "./idleDefenceScenario";
 import { buildFullContact, buildSkirmish } from "./combatScenario";
 import { buildScenario, queryNeighbours, routeAll, vibrateAll } from "./scenario";
 import { buildShoveLanes } from "../unit/support/shoveLanes";
@@ -18,6 +19,7 @@ const FULL_CONTACT_LARGE_ARMY = 500;
 const JAM_SETTLE_TICKS = 100;
 const JAM_TICK_BUDGET_MS = 8;
 const LANES_TICKS = 20;
+const IDLE_DEFENDERS = 300;
 const IDLE_HARVESTERS = 200;
 const IDLE_HARVESTER_TICK_BUDGET_MS = 5;
 const IDLE_HARVESTER_TICKS = 100;
@@ -57,6 +59,11 @@ it("reports ms per operation for 300 units on a 96x96 grid", () => {
     COLUMN_TICKS,
     stepper(buildFullContact(FULL_CONTACT_LARGE_ARMY)),
   );
+  const idleDefenders = measure(
+    "sim tick, 300 idle tanks facing 300 enemy tanks outside their reach",
+    COLUMN_TICKS,
+    stepper(buildIdleDefenders(IDLE_DEFENDERS)),
+  );
   const idleHarvesters = measure(
     "sim tick, 200 idle harvesters, no glint",
     IDLE_HARVESTER_TICKS,
@@ -92,6 +99,7 @@ it("reports ms per operation for 300 units on a 96x96 grid", () => {
     combat,
     contact,
     crowd,
+    idleDefenders,
     idleHarvesters,
     enclosedGoal,
     blob,
@@ -103,6 +111,7 @@ it("reports ms per operation for 300 units on a 96x96 grid", () => {
   expect(combat.meanMs).toBeLessThan(TICK_BUDGET_MS);
   expect(contact.meanMs).toBeLessThan(FULL_CONTACT_TICK_BUDGET_MS);
   expect(crowd.meanMs).toBeLessThan(FULL_CONTACT_TICK_BUDGET_MS);
+  expect(idleDefenders.meanMs).toBeLessThan(TICK_BUDGET_MS);
   expect(idleHarvesters.meanMs).toBeLessThan(IDLE_HARVESTER_TICK_BUDGET_MS);
   expect(enclosedGoal.meanMs).toBeLessThan(TICK_BUDGET_MS);
   expect(blob.meanMs).toBeLessThan(TICK_BUDGET_MS);

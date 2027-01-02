@@ -21,8 +21,7 @@ function artilleryDuelScene(): Sim {
     { type: "init", level: level.id, factions: ["meridian", "tessarine"], seed: 42 },
     level,
   );
-  const tank = spawnShipped(sim, defs, "medium-tank", { owner: HUMAN, x: 40, y: 40 });
-  sim.submit({ type: "holdPosition", unitIds: [tank] }, HUMAN);
+  spawnShipped(sim, defs, "medium-tank", { owner: HUMAN, x: 40, y: 40 });
   spawnShipped(sim, defs, "lifter", { owner: HUMAN, x: 36, y: 40 });
   spawnShipped(sim, defs, "artillery", { owner: ENEMY, x: 52, y: 40 });
   return sim;
