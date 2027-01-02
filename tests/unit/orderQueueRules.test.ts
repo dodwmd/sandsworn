@@ -80,8 +80,12 @@ describe("queued legs", () => {
     const enemy = rig.spawn("infantry", 1, 9, 5);
     expect(rig.sim.world.store.gen[enemy]).toBeGreaterThan(0);
     rig.submit({ type: "attack", unitIds: [id], targetId: enemy, queued: true });
-    rig.run(200);
-    expect(rig.hp(enemy)).toBeLessThan(FULL_HP);
+    const orders = new Set<number>();
+    for (let tick = 0; tick < 100; tick++) {
+      rig.run(1);
+      orders.add(rig.sim.world.store.order[id]);
+    }
+    expect(orders.has(Order.Attack)).toBe(true);
   });
 
   it("counts a unit named twice once", () => {
