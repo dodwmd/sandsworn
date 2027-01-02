@@ -220,14 +220,18 @@ def plinth_steps(hp, hall, gate, wall_thickness, name="plinth", rises=(0.10, 0.1
 
 
 def hall_floor(part, hall, gate, wall_thickness, z, cut=CORNER_CHAMFER):
-    """Floor inside the walls (corners cut like the wall's inner face), the cut-off corners of the hall outline, and the threshold."""
+    """Floor inside the walls (corners cut like the wall's inner face), the cut-off corners of the hall outline, and the threshold.
+
+    A `wall_thickness` of 0 floors the whole hall outline (walls stand inside it) and needs no threshold.
+    """
     x0, x1, y0, y1 = inset_rect(hall, wall_thickness)
     part.face(_cut_corner_outline((x0, x1, y0, y1), cut, z), SLAB)
     hx0, hx1, hy0, hy1 = hall
     for sx, sy, cx, cy in ((hx0, hy0, 1, 1), (hx1, hy0, -1, 1), (hx1, hy1, -1, -1), (hx0, hy1, 1, -1)):
         corner, along_x, along_y = V(sx, sy, z), V(sx + cx * cut, sy, z), V(sx, sy + cy * cut, z)
         part.face([corner, along_x, along_y] if cx * cy > 0 else [corner, along_y, along_x], SLAB)
-    part.face([V(gate[0], hall[2], z), V(gate[1], hall[2], z), V(gate[1], y0, z), V(gate[0], y0, z)], SLAB)
+    if y0 > hall[2] + 1e-9:
+        part.face([V(gate[0], hall[2], z), V(gate[1], hall[2], z), V(gate[1], y0, z), V(gate[0], y0, z)], SLAB)
 
 
 def _cut_corner_outline(rect, cut, z):
