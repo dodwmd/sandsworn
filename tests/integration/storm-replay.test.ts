@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runStorm, STORM_DAMAGE, STORM_SEED } from "./support/stormReplayScenario";
 
-
 describe("replay determinism with a storm through installGameSystems", () => {
   it("kills the exposed unit on the second tick the front covers it", () => {
     const { eventTicks, sim, units } = runStorm(STORM_SEED);

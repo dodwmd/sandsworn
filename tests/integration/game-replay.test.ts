@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildGameSim, GAME_SEED, gameScript, runGame } from "./support/gameReplayScenario";
 
-
 describe("replay determinism through installGameSystems", () => {
   it("exercises vibration, a hunting wyrm, a warning, a devour and the wyrm submerging", () => {
     const { eventTicks, sim } = runGame(buildGameSim(GAME_SEED), gameScript);

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { expectGolden, probeHashes } from "../golden/golden";
 import { BATTLE_SEED, BATTLE_TICKS, runBattle } from "./support/battleReplayScenario";
-import { buildGameSim, GAME_SEED, GAME_TICKS, gameScript, runGame } from "./support/gameReplayScenario";
+import {
+  buildGameSim,
+  GAME_SEED,
+  GAME_TICKS,
+  gameScript,
+  runGame,
+} from "./support/gameReplayScenario";
 import { buildSim, REPLAY_SEED, run, script, TICKS } from "./support/replayScenario";
 import { runStorm, STORM_SEED, STORM_TICKS } from "./support/stormReplayScenario";
 

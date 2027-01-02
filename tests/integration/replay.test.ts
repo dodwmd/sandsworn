@@ -40,11 +40,15 @@ describe("replay determinism", () => {
         ? { ...entry, command: { ...entry.command, x: entry.command.x - 1 } }
         : entry,
     );
-    expect(run(buildSim(REPLAY_SEED), changed).at(-1)).not.toBe(run(buildSim(REPLAY_SEED), script).at(-1));
+    expect(run(buildSim(REPLAY_SEED), changed).at(-1)).not.toBe(
+      run(buildSim(REPLAY_SEED), script).at(-1),
+    );
   });
 
   it("diverges when a command is applied one tick late", () => {
     const late = script.map((entry) => ({ ...entry, tick: entry.tick + 1 }));
-    expect(run(buildSim(REPLAY_SEED), late).at(-1)).not.toBe(run(buildSim(REPLAY_SEED), script).at(-1));
+    expect(run(buildSim(REPLAY_SEED), late).at(-1)).not.toBe(
+      run(buildSim(REPLAY_SEED), script).at(-1),
+    );
   });
 });
