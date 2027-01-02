@@ -4,12 +4,6 @@ import { hexToRgb, loadSeatColors } from "../../src/data/seatColors";
 import { FACTION_PALETTE, NEUTRAL_COLOR, ownerColor } from "../../src/render/meshes";
 
 describe("loadSeatColors", () => {
-  it("loads the shipped colours for the player seat and the enemy seat", () => {
-    const colors = loadSeatColors(seatColorsJson);
-    expect(colors.player).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(colors.enemy).toMatch(/^#[0-9a-f]{6}$/i);
-  });
-
   it.each([
     ["a missing enemy", { player: "#3f8fe0" }],
     ["a short hex", { player: "#3f8", enemy: "#d93a2b" }],

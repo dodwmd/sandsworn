@@ -7,8 +7,13 @@ node space and carry their accumulated damage tilt as the node rotation, so thei
 shield plane in every state. Rotations are degrees about X (positive swings a hanging limb forward, +Y) then
 Y then Z, about the part's rest pivot and relative to its parent; shifts are tiles in the parent's frame. Every
 series is cumulative: from wear 100 to the wreck no value shrinks or flips, a lost part stays lost. `worn` lists parts
-whose geometry loses material (chips, lost plates): their pivot-to-vertex distances may only shrink.
+whose geometry loses material (chips, lost plates): their pivot-to-vertex distances may only shrink. `joints` are the
+rest positions of the node pivots. A Tessarine model is looked up as `tessarine/<name>` (see model_for).
 """
+
+import importlib
+import os
+import sys
 
 STATE_ORDER = (100, 60, 25, 0)
 STATE_FILES = {100: "", 60: "-wear60", 25: "-wear25", 0: "-wreck"}
@@ -26,8 +31,17 @@ NOISE_SPAN = 0.16
 HEIGHT_SLOPE = 0.06
 
 INFANTRY = {
+    "key": "infantry",
     "id": "infantry",
     "prefix": "infantry",
+    "faction": "meridian",
+    "entry": "meridian/infantry.py",
+    "paint": "figure_paint",
+    "joints": {
+        "hips": (0, 0, 0.44), "leg_L": (-0.085, 0, 0.44), "leg_R": (0.085, 0, 0.44), "torso": (0, 0, 0.47), "head": (0, 0, 0.725),
+        "mantle": (0, 0, 0.725), "backpack": (0, -0.185, 0.50), "shoulder_plate": (-0.15, 0, 0.742), "arm_L": (-0.16, 0, 0.70),
+        "arm_R": (0.16, 0, 0.70), "rifle": (0.18, 0, 0.46),
+    },
     "size_class": "infantry",
     "box": (0.40, 0.48, 0.90),
     "hip_z": 0.44,
@@ -55,8 +69,16 @@ INFANTRY = {
 }
 
 GUARD = {
+    "key": "meridian-rampart-guard",
     "id": "meridian-rampart-guard",
     "prefix": "meridian_rampart_guard",
+    "faction": "meridian",
+    "entry": "meridian/meridian_rampart_guard.py",
+    "paint": "figure_paint",
+    "joints": {
+        "hips": (0, 0, 0.44), "leg_L": (-0.09, 0, 0.44), "leg_R": (0.09, 0, 0.44), "torso": (0, 0, 0.47), "head": (0, 0, 0.725),
+        "backpack": (0, -0.18, 0.52), "arm_L": (-0.19, 0, 0.70), "arm_R": (0.19, 0, 0.70), "shield": (0, 0.205, 0.50),
+    },
     "size_class": "infantry",
     "box": (0.45, 0.50, 0.92),
     "hip_z": 0.44,
@@ -82,7 +104,21 @@ GUARD = {
     "walk_mantle": 0.0,
 }
 
-MODELS = {model["id"]: model for model in (INFANTRY, GUARD)}
+MODELS = {model["key"]: model for model in (INFANTRY, GUARD)}
+SOURCE_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+
+
+def model_for(key):
+    """A Meridian model by id, or a Tessarine one (`tessarine/<name>`) from assets/src/tessarine/tess_<name>_data.py."""
+    if key in MODELS:
+        return MODELS[key]
+    faction, _, name = key.partition("/")
+    folder = os.path.normpath(os.path.join(SOURCE_ROOT, faction))
+    if faction != "tessarine" or not name or not os.path.isdir(folder):
+        raise KeyError(f"unknown figure model {key!r}")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    return importlib.import_module(f"tess_{name}_data").MODEL
 
 
 def part_present(model, name, wear):
