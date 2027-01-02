@@ -26,6 +26,7 @@ export interface MinimapInput {
   readonly viewerOwner: number;
   readonly ownerColors: readonly Rgb[];
   readonly viewport?: readonly Point[];
+  readonly pings?: readonly Point[];
 }
 
 const TERRAIN_COLORS: readonly Rgb[] = [
@@ -36,6 +37,14 @@ const TERRAIN_COLORS: readonly Rgb[] = [
 const FALLBACK_COLOR: Rgb = [255, 255, 255];
 const BLACK: Rgb = [0, 0, 0];
 const OPAQUE = 255;
+const PING_CROSS = [
+  [0, 0],
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+] as const;
+const PING_COLOR: Rgb = [255, 40, 40];
 
 const clamp = (v: number, max: number): number => Math.min(Math.max(v, 0), max - 1);
 
@@ -141,10 +150,25 @@ function viewportPixels(input: MinimapInput): readonly Point[] {
   return (input.viewport ?? []).map((corner) => worldToMinimap(corner, input.map, input.size));
 }
 
+function drawPings(input: MinimapInput, out: Uint8ClampedArray): void {
+  const { width, height } = input.size;
+  for (const ping of input.pings ?? []) {
+    const { x, y } = worldToMinimap(ping, input.map, input.size);
+    for (const [dx, dy] of PING_CROSS) {
+      const px = x + dx;
+      const py = y + dy;
+      if (px >= 0 && px < width && py >= 0 && py < height) {
+        putPixel(out, (py * width + px) * 4, PING_COLOR, 0);
+      }
+    }
+  }
+}
+
 export function renderMinimap(input: MinimapInput): Uint8ClampedArray {
   const out = new Uint8ClampedArray(input.size.width * input.size.height * 4);
   drawTerrain(input, out);
   drawEntities(input, out);
+  drawPings(input, out);
   drawOutline(out, input.size, viewportPixels(input));
   return out;
 }

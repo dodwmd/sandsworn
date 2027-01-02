@@ -36,6 +36,10 @@ function everyone(event: SimEvent): SimEvent {
   return event;
 }
 
+function slabSeen(event: EventOf<"slabPlaced">, lens: EventLens): SimEvent | undefined {
+  return event.player === lens.player || lens.tileVisible(event.x, event.y) ? event : undefined;
+}
+
 function toOwnPlayer(
   event: EventOf<"commandRejected" | "structureReady">,
   lens: EventLens,
@@ -96,7 +100,7 @@ const RULES: Rules = {
   buildComplete: aboutVisibleEntity,
   harvesterDelivered: aboutVisibleEntity,
   structureReady: toOwnPlayer,
-  slabPlaced: everyone,
+  slabPlaced: slabSeen,
   victory: everyone,
   defeat: everyone,
   commandRejected: toOwnPlayer,

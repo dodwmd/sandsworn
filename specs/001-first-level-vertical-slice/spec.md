@@ -193,7 +193,7 @@ Unexplored areas are hidden, and explored areas outside unit vision are dimmed (
 - **FR-002**: The game MUST offer exactly two playable houses with different structures, units, and play styles, and MUST allow more to be added through data alone.
 - **FR-003**: The battle MUST start with the player owning a construction yard on rock, with starting supplies.
 - **FR-004**: The player MUST be able to construct structures, including at least: power, refinery, barracks, vehicle factory, and a defensive turret, plus a house-specific structure per house.
-- **FR-005**: Structures and turrets MUST be placeable only where the entire footprint is on concrete slabs, and slabs MUST be placeable only on rock.
+- **FR-005**: Structures and turrets MUST be placeable only where the entire footprint is on concrete slabs, and slabs MUST be placeable only on rock (and, pending an owner decision, only on a tile the player can currently see, #588).
 - **FR-006**: The game MUST show valid and invalid placement while the player positions a structure or slab.
 - **FR-007**: Harvesters MUST mine glint on sand, carry it to a refinery, and unload it, converting it to supplies.
 - **FR-008**: Glint fields MUST deplete as they are mined.
@@ -219,7 +219,7 @@ Unexplored areas are hidden, and explored areas outside unit vision are dimmed (
 - **FR-029**: The game MUST include unit types: rifle infantry, scout buggy, medium tank and artillery vehicle, with rock-paper-scissors strengths defined in data, for the Meridian Combine; the Tessarine Clans have their own distinct roster.
 - **FR-030**: Rendering MUST keep 60 frames per second with 300 units on screen on a mid-range laptop.
 - **FR-024**: The game MUST produce the same battle outcome for the same random seed and the same sequence of player commands.
-- **FR-031**: Events sent to a player MUST be limited to those about the player's own assets or about something the player can currently see (the rule per event type is in `contracts/sim-api.md`), with one exception, `slabPlaced`, which goes to every player until the AI lays slabs (#250), and a sandwyrm warning MUST NOT carry the sandwyrm's position while it is outside the player's sight.
+- **FR-031**: Events sent to a player MUST be limited to those about the player's own assets or about something the player can currently see (the rule per event type is in `contracts/sim-api.md`), and a slab laid by another player on a tile the player cannot see MUST reach the player only through the snapshot slab layer once the tile is seen, and a sandwyrm warning MUST NOT carry the sandwyrm's position while it is outside the player's sight.
 
 ### Key Entities
 

@@ -28,6 +28,7 @@ import { defSpeedTable } from "./unitSpeeds";
 import { installVictory } from "./victory";
 import { installVibration } from "./vibrationEmitter";
 import { installWyrms } from "./wyrm";
+import { installWyrmDisturbance } from "./wyrmDisturbance";
 import { warningRangeOf, wyrmTable } from "./wyrmParams";
 
 export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): void {
@@ -42,6 +43,7 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
   const table = wyrmTable(data);
   installVibration(sim, table, rules.moveVibration);
   installWyrms(sim, table, warningRangeOf(level.wyrms.params));
+  installWyrmDisturbance(sim, rules);
   installCombat(sim, combatTable(data, loadDamageMultipliers(damageMultipliersJson)));
   installVictory(sim);
   const ground = { footprints, isFlier };
@@ -55,6 +57,6 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
     level.storms.map((storm) => stormScheduleOf(storm, sim.world.grid)),
     defs,
   );
-  installEnemyAi(sim, defs, data, level);
+  installEnemyAi(sim, { defs, data, level, slabCost: rules.slabCost });
   installFog(sim, defs, sightTable(data));
 }

@@ -3,6 +3,7 @@ import { planDefence, planDefenceResponse } from "./defence";
 import { latchContact } from "./gate";
 import { planHarvesterQueue, planHarvestOrders } from "./harvesting";
 import { planProbe } from "./probe";
+import { planSlabs } from "./slabs";
 import type { AiCommand, AiMemory, AiPlan, AiSnapshot, EnemyConfig } from "./types";
 import { planSurplusLaunch, planSurplusStocking } from "./surplus";
 import { planWaveLaunch, planWaveStocking, sentUnitIds } from "./waves";
@@ -28,6 +29,7 @@ export function planEnemyCommands(
   const spending = firstNonEmpty(
     () => planHarvesterQueue(snapshot, config),
     () => planBuildOrder(snapshot, config),
+    () => planSlabs(snapshot, config),
     () => probe.stocking,
     () => planWaveStocking(snapshot, config, launch),
     () => planSurplusStocking(snapshot, config, launch),
