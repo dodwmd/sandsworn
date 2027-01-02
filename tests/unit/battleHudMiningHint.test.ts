@@ -27,6 +27,8 @@ const context = {
   placement: new PlacementMode(0),
   selection: selectionPorts().selection,
   sellRefundPercent: 50,
+  repairCostPercent: 25,
+  repairHpPerSecond: 20,
   unitDefOf: createUnitDefLookup(data),
 };
 

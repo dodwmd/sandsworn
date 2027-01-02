@@ -12,7 +12,7 @@ export function installHarvesterRelief(
   rules: ReplacementHarvesterRules,
 ): void {
   const plan = reliefPlanOf(defs, rules);
-  sim.handlers.unshift(createCourierGuard(plan));
+  sim.setGuard("courier", createCourierGuard(plan));
   sim.systems.push((world) => {
     advanceCouriers(world, plan);
     if (world.tick === 0 || world.tick % plan.intervalTicks !== 0) return;

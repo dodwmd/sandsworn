@@ -5,6 +5,7 @@ export const IDLE_HARVESTER_KEY = "Period";
 export const HELP_KEYS: readonly string[] = ["?", "F1"];
 export const DISMISS_KEY = "Escape";
 export const SELL_KEYS: readonly string[] = ["Delete", "Backspace"];
+export const REPAIR_KEY = "KeyT";
 export const LAST_BUILT_KEY = "KeyL";
 export const PAUSE_KEY = "KeyP";
 export const NORMAL_SPEED_KEY = "Digit1";

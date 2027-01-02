@@ -27,11 +27,24 @@ describe("reject notice", () => {
     expect(notice.observe(snapshotAt(2, rejected("notEnoughSupplies")))).toBe("Not enough glint");
   });
 
+  it("says a full-health structure needs no repair", () => {
+    const notice = createRejectNotice(PLAYER);
+    expect(notice.observe(snapshotAt(1, rejected("fullHealth")))).toBe("Already at full health");
+  });
+
   it("explains why an unload order was refused", () => {
     const notice = createRejectNotice(PLAYER);
     expect(notice.observe(snapshotAt(1, rejected("noRefinery")))).toBe("You have no refinery");
     expect(notice.observe(snapshotAt(2, rejected("notHarvester")))).toBe(
       "Only harvesters can unload",
+    );
+  });
+
+  it("explains why a queued order was refused", () => {
+    const notice = createRejectNotice(PLAYER);
+    expect(notice.observe(snapshotAt(1, rejected("orderQueueFull")))).toBe("Order queue is full");
+    expect(notice.observe(snapshotAt(2, rejected("cannotQueue")))).toBe(
+      "Those units cannot queue orders",
     );
   });
 
@@ -64,6 +77,18 @@ describe("reject notice", () => {
     const notice = createRejectNotice(PLAYER);
     const events = [...rejected("queueFull"), ...rejected("notProducer")];
     expect(notice.observe(snapshotAt(1, events))).toBe("That structure cannot build this");
+  });
+});
+
+describe("skipped queue units", () => {
+  it("shows the skip text to the issuing player only", () => {
+    const skipped = (player: number): SnapshotMessage["events"] => [
+      { type: "queueSkipped", player },
+    ];
+    expect(createRejectNotice(PLAYER).observe(snapshotAt(1, skipped(PLAYER)))).toBe(
+      "Some units skipped: they cannot queue orders",
+    );
+    expect(createRejectNotice(PLAYER).observe(snapshotAt(1, skipped(1)))).toBe("");
   });
 });
 

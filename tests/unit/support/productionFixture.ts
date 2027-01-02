@@ -16,6 +16,8 @@ export const RULES: ProductionRules = {
   queueLimit: 3,
   slabCost: 20,
   sellRefundPercent: 50,
+  repairCostPercent: 50,
+  repairHpPerSecond: 20,
 };
 
 const faction = (id: string, modifiers: Record<string, number>, extra: string[]): FactionDef => ({

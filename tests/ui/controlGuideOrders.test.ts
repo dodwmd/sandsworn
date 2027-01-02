@@ -24,6 +24,12 @@ describe("the order keys in the guide", () => {
     expect(keysOf("Select the next idle harvester")).toBe(keyLabel(IDLE_HARVESTER_KEY));
   });
 
+  it("explains how to queue orders with shift", () => {
+    expect(keysOf("Queue orders")).toMatch(/Shift/);
+    expect(keysOf("Queue orders")).toMatch(/right click/);
+    expect(keysOf("Queue orders")).toMatch(/attack-move/);
+  });
+
   it("labels the idle harvester key as the character on it", () => {
     expect(keyLabel("Period")).toBe(".");
     expect(keysOf("Select the next idle harvester")).toBe(".");

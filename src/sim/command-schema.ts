@@ -7,14 +7,15 @@ interface FieldValues {
   player: number;
   x: number;
   y: number;
+  flag: boolean | undefined;
 }
 
 export type FieldKind = keyof FieldValues;
 
 const commandSchemas = {
-  move: { unitIds: "units", x: "x", y: "y" },
-  attack: { unitIds: "units", targetId: "enemy" },
-  attackMove: { unitIds: "units", x: "x", y: "y" },
+  move: { unitIds: "units", x: "x", y: "y", queued: "flag" },
+  attack: { unitIds: "units", targetId: "enemy", queued: "flag" },
+  attackMove: { unitIds: "units", x: "x", y: "y", queued: "flag" },
   holdPosition: { unitIds: "units" },
   stop: { unitIds: "units" },
   harvest: { unitIds: "units", x: "x", y: "y" },
@@ -29,16 +30,25 @@ const commandSchemas = {
   setRally: { producerId: "own", x: "x", y: "y" },
   clearRally: { producerId: "own" },
   sell: { structureId: "own" },
+  repair: { structureId: "own" },
 } as const satisfies Record<string, Record<string, FieldKind>>;
 
 type Schemas = typeof commandSchemas;
 
-export type Command = {
-  [T in keyof Schemas]: { type: T } & {
-    -readonly [F in keyof Schemas[T]]: Schemas[T][F] extends FieldKind
+type Fields<T extends keyof Schemas, Optional extends boolean> = {
+  -readonly [
+    F in keyof Schemas[T] as (Schemas[T][F] extends "flag" ? true : false) extends Optional
+      ? F
+      : never
+  ]: Schemas[T][F] extends "flag"
+    ? boolean
+    : Schemas[T][F] extends FieldKind
       ? FieldValues[Schemas[T][F]]
       : never;
-  };
+};
+
+export type Command = {
+  [T in keyof Schemas]: { type: T } & Fields<T, false> & Partial<Fields<T, true>>;
 }[keyof Schemas];
 
 export type CommandType = Command["type"];
