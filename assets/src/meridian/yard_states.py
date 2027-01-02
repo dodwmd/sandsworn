@@ -10,14 +10,17 @@ must be gone too (`orphans`).
 
 The keep (2 x 2 tile hall) stands on a two-step plinth that reaches out to the four corner bastions. A bastion is two boxes: a
 side block against the east or west keep wall and a corner block beyond the keep corner; its top never rises over the wall it
-leans on (`bastion_problems`). The entry faces south: two door leaves part sideways into the wall wings (a pair laps 0.04 tile in
-two layers inside the wall thickness); the opening is 0.72 wide and 0.92 clear, the shipped infantry is 0.41 wide and 0.90 tall.
-The two jib cranes turn about their mast axis (node rotation, CRANE_SWING degrees either way) over the flat of a roof half.
+leans on (`bastion_problems`). The entry faces south: two door leaves part sideways into the wall wings (a pair laps 0.06 tile in
+two layers inside the wall thickness, and still 0.04 with the damaged state's 0.01 shift, so no ray threads between the layers); the opening is 0.72 wide and 0.92 clear, the shipped infantry is 0.41 wide and 0.90 tall.
+The two jib cranes stand on the front bastions and turn about their mast axis (node rotation, CRANE_SWING degrees either way),
+the jib pointing outboard with a hook hanging from its tip; a crane is gone when its bastion falls. Vents stand on the roof
+flats, corbels under the eave.
 """
 
 import structure_states as engine
 
 ORDER = (100, 60, 25, 0)
+FOOTPRINT_HALF = 1.5
 KEEP = (-0.92, 0.92, -0.92, 0.92)
 PLINTH_HALL = (-1.20, 1.20, -1.04, 1.20)
 WALL_THICKNESS = 0.14
@@ -25,7 +28,7 @@ GATE = (-0.36, 0.36)
 FLOOR, GATE_TOP = 0.20, 1.12
 FRAME_WIDTH, FRAME_PROUD = 0.08, 0.07
 WALL_TOP = GATE_TOP + FRAME_WIDTH
-FLANK_RUN, FLANK_RISE, EAVE = 0.20, 0.05, 0.04
+FLANK_RUN, FLANK_RISE, EAVE = 0.12, 0.05, 0.04
 LID_TOP = WALL_TOP + FLANK_RISE
 PLINTH_OUTSETS, PLINTH_RUN = (0.12, 0.06), 0.16
 JOINT_X = 0.0
@@ -41,25 +44,37 @@ BASTION_TOP = 1.06
 BASTION_LEAN = 0.32
 BASTION_SITES = {"bastion_ne": (1, 1), "bastion_se": (1, -1), "bastion_nw": (-1, 1), "bastion_sw": (-1, -1)}
 LANTERN_CENTRE, LANTERN_BASE, LANTERN_TOP = (0.36, 0.30), 0.60, 1.40
-CRANE_SITES = {"crane_0": ((-0.42, 0.42), -1, "roof_0"), "crane_1": ((0.40, -0.44), 1, "roof_1")}
-CRANE_MAST, CRANE_MAST_TOP = 0.10, LID_TOP + 0.06
-CRANE_ARM = (0.46, 0.12, 0.07)
+CRANE_SITES = {"crane_0": ((-1.06, -0.76), -1, "bastion_sw"), "crane_1": ((1.06, -0.76), 1, "bastion_se")}
+CRANE_MAST, CRANE_MAST_TOP = 0.10, BASTION_TOP + 0.24
+CRANE_ARM = (0.42, 0.12, 0.08)
+CRANE_TAIL = 0.08
+CRANE_CABLE, CRANE_BLOCK = (0.025, 0.08), (0.08, 0.10)
+CRANE_MIN_HEIGHT, CRANE_MIN_CLEAR = 0.30, 0.10
+VENT_SITES = {"vents_0": ("roof_0", ((-0.50, 0.50), (-0.22, 0.50))), "vents_1": ("roof_1", ((0.30, -0.50), (0.58, -0.50)))}
+VENT_SIZE, VENT_HEIGHT, VENT_GRILLE, VENT_GRILLE_PROUD = (0.16, 0.12), 0.11, 0.04, 0.04
+CORBEL_SIZE, CORBEL_BOTTOM = (0.10, 0.04), 1.08
+CORBEL_SITES = {
+    "E": (0.92, "L", (-0.50, -0.25, 0.0, 0.25, 0.50)),
+    "W": (-0.92, "R", (-0.50, -0.25, 0.0, 0.25, 0.50)),
+    "N": (0.92, "K", (-0.70, -0.42, -0.14, 0.14, 0.42, 0.70)),
+}
 CRANE_SWING = 20.0
 BANNER_SITES = {"banner_w": (-0.80, -0.56), "banner_e": (0.56, 0.80)}
 BANNER_Z, BANNER_PROUD = (0.44, 1.02), 0.05
 DOOR_SETBACK, DOOR_LAYER, DOOR_GAP, DOOR_SINK = 0.03, 0.025, 0.01, 0.04
-DOOR_LEAVES = {"gate_door_w": (-0.40, 0.02, 0), "gate_door_e": (-0.02, 0.40, 1)}
+DOOR_LEAVES = {"gate_door_w": (-0.40, 0.03, 0), "gate_door_e": (-0.03, 0.40, 1)}
 DOOR_OPEN = {"gate_door_w": (-0.40, 0.0, 0.0), "gate_door_e": (0.40, 0.0, 0.0)}
 CRANES = tuple(CRANE_SITES)
 NODE_PARTS = (*DOOR_LEAVES, *CRANES)
-PARENT = {"lantern": "roof_1", "crane_0": "roof_0", "crane_1": "roof_1", "gate_door_w": "gate_frame", "gate_door_e": "gate_frame"}
+PARENT = {"lantern": "roof_1", "crane_0": "bastion_sw", "crane_1": "bastion_se", "gate_door_w": "gate_frame", "gate_door_e": "gate_frame"}
 ANCHOR_HOSTS = {
     "anchor_gate_dust": "gate_frame", "anchor_spawn": "gate_frame", "anchor_lantern_dust": "lantern",
     "smoke_hall": "walls", "smoke_break": "walls", "smoke_roof": "roof_1",
 }
 SUPPORTS = {
     "walls": ("plinth",), "wall_header": ("walls",), "gate_frame": ("plinth", "walls"), "roof_0": ("walls", "wall_header"),
-    "roof_1": ("walls", "wall_header"), "lantern": ("roof_1",), "crane_0": ("roof_0",), "crane_1": ("roof_1",),
+    "roof_1": ("walls", "wall_header"), "lantern": ("roof_1",), "crane_0": ("bastion_sw",), "crane_1": ("bastion_se",),
+    "vents_0": ("roof_0",), "vents_1": ("roof_1",), "corbels": ("walls",),
     "banner_w": ("walls",), "banner_e": ("walls",), "plinth": ("footing",),
     **{name: ("plinth",) for name in BASTION_SITES},
     "rubble_stump": ("plinth",), "rubble_0": ("plinth",), "rubble_1": ("plinth",), "rubble_2": ("plinth",),
@@ -74,14 +89,14 @@ DELTAS = {
         "bastion": {"bastion_se": 0.90},
     },
     25: {
-        "gone": ("roof_0", "crane_0", "banner_w"),
+        "gone": ("roof_0", "crane_0", "banner_w", "vents_0", "corbels"),
         "shift": {"gate_door_w": (-0.10, 0.0, 0.0), "gate_door_e": (0.10, 0.0, 0.0)},
         "wall": {5: 0.78, 6: 1.12},
         "bastion": {"bastion_nw": 0.66, "bastion_sw": 0.74},
         "smoke": True,
     },
     0: {
-        "gone": ("roof_1", "lantern", "wall_header", "banner_e", *DOOR_LEAVES),
+        "gone": ("roof_1", "lantern", "vents_1", "wall_header", "banner_e", *DOOR_LEAVES),
         "wall": {0: 0.60, 1: 0.56, 2: 0.50, 3: 0.66, 4: 0.46, 5: 0.40, 6: 0.54, 7: 0.52, 8: 0.46},
         "bastion": {"bastion_ne": 0.44, "bastion_se": 0.36, "bastion_nw": 0.34, "bastion_sw": 0.36},
         "frame_top": 0.40,
@@ -215,15 +230,17 @@ def bastion_problems():
 
 
 def crane_problems():
-    """A crane mast stands on the flat of its roof half: clear of the eave slopes and of the lantern footprint."""
+    """A crane mast stands on the side block of its bastion while that bastion is whole, and its jib stays inside the footprint."""
     problems = []
-    for name, ((x, y), direction, _) in CRANE_SITES.items():
-        tip = x + direction * CRANE_ARM[0]
-        flat = (KEEP[0] + FLANK_RUN, KEEP[1] - FLANK_RUN, KEEP[2] + FLANK_RUN, KEEP[3] + EAVE - FLANK_RUN)
-        if not (flat[0] <= x <= flat[1] and flat[2] <= y <= flat[3]):
-            problems.append(f"{name} mast at ({x}, {y}) is off the flat of its roof")
-        if not (min(tip, x) >= KEEP[0] - EAVE and max(tip, x) <= KEEP[1] + EAVE):
-            problems.append(f"{name} arm ends at x {tip:.2f}, past the roof edge")
+    for name, ((x, y), direction, bastion) in CRANE_SITES.items():
+        sx, sy = BASTION_SITES[bastion]
+        (x_low, x_high), (y_low, y_high) = sorted((sx * KEEP[1], sx * PLINTH_HALL[1])), lean_range(sy)
+        half = CRANE_MAST / 2
+        if not (x_low <= x - half and x + half <= x_high and y_low <= y - half and y + half <= y_high):
+            problems.append(f"{name} mast at ({x}, {y}) is off the side block of {bastion}")
+        if abs(x + direction * CRANE_ARM[0]) > FOOTPRINT_HALF:
+            problems.append(f"{name} jib ends outside the 3 x 3 footprint")
+        problems += [f"{wear}: {name} stands on {bastion} at {bastion_top(wear, bastion)}" for wear in ORDER if not is_gone(wear, name) and bastion_top(wear, bastion) < BASTION_TOP]
     return problems
 
 

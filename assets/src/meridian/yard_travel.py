@@ -6,7 +6,7 @@ gives it (the damage table's shift), the box of the leaf swept to its open pose 
 (`barracks_tri.boxes_hit`, an exact separating-axis test), except the designed overlaps: the reveal at the gate edge the leaf
 spills into and the floor plane it sinks through. Each crane turns about its mast axis: every 2 degrees from one end of its swing
 to the other, every other part's triangles are turned into the crane's frame and tested against the box of each welded piece of
-the crane (mast and jib), the same exact test. `fit_problems` walks the infantry of public/models/meridian/units/infantry.glb
+the crane (mast, jib, cable and hook block), the same exact test. `fit_problems` walks the infantry of public/models/meridian/units/infantry.glb
 (its box, measured from the GLB) from the hall through the open gate and down the ramp until its box reaches the footing curb,
 a step of 0.01 along the centre line and beside it; any triangle in that box is a defect.
 """
@@ -86,7 +86,7 @@ def turned(triangles, pivot, degrees):
 
 
 def crane_problems(model):
-    """Every crane over its whole swing meets no triangle of another part, and stays on the roof half it stands on."""
+    """Every crane over its whole swing meets no triangle of another part."""
     problems, by_part = [], model.triangles_by_part()
     for name in layout.CRANES:
         if name not in model.parts:

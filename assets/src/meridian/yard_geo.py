@@ -14,9 +14,10 @@ import structure_pose as pose
 from harvester_geo import GLASS, IRON, SLAB, TEAM, V, box_pts, rect_pts
 from structure_kit import StructPart
 from yard_states import (
-    BANNER_PROUD, BANNER_SITES, BANNER_Z, BASTION_SITES, CRANE_ARM, CRANE_MAST, CRANE_MAST_TOP, CRANE_SITES, DOOR_GAP,
-    DOOR_LAYER, DOOR_LEAVES, DOOR_SETBACK, DOOR_SINK, EAVE, FLANK_RUN, FLOOR, FRAME_PROUD, FRAME_WIDTH, GATE, GATE_TOP, JOINT_X, KEEP,
-    LANTERN_BASE, LANTERN_CENTRE, LANTERN_TOP, LID_TOP, PLINTH_HALL, PLINTH_OUTSETS, PLINTH_RUN, WALL_THICKNESS, WALL_TOP,
+    BANNER_PROUD, BANNER_SITES, BANNER_Z, BASTION_SITES, BASTION_TOP, CORBEL_BOTTOM, CORBEL_SITES, CORBEL_SIZE, CRANE_ARM, CRANE_BLOCK,
+    CRANE_CABLE, CRANE_MAST, CRANE_MAST_TOP, CRANE_SITES, CRANE_TAIL, DOOR_GAP, DOOR_LAYER, DOOR_LEAVES, DOOR_SETBACK, DOOR_SINK, EAVE, FLANK_RUN, FLOOR, FRAME_PROUD, FRAME_WIDTH, GATE, GATE_TOP, JOINT_X, KEEP,
+    LANTERN_BASE, LANTERN_CENTRE, LANTERN_TOP, LID_TOP, PLINTH_HALL, PLINTH_OUTSETS, PLINTH_RUN, VENT_GRILLE, VENT_GRILLE_PROUD, VENT_HEIGHT, VENT_SITES, VENT_SIZE,
+    WALL_THICKNESS, WALL_TOP,
 )
 
 FOOTPRINT = (-1.5, 1.5, -1.5, 1.5)
@@ -25,7 +26,6 @@ PARENT, ANCHOR_HOSTS, NODE_PARTS = layout.PARENT, layout.ANCHOR_HOSTS, layout.NO
 node_transforms = pose.node_transforms
 Y_AXIS = (0.0, 1.0, 0.0)
 LANTERN_TAPER = 0.08
-WINDOW_U, WINDOW_V = (0.14, 0.30, 0.44, 0.56, 0.70, 0.86), (0.60, 0.74)
 RUBBLE = (
     ("rubble_0", (0.10, 0.38), (0.28, 0.22, 0.14), 18.0, SLAB),
     ("rubble_1", (-0.30, 0.05), (0.36, 0.26, 0.08), 24.0, TEAM),
@@ -76,27 +76,10 @@ def walls(hp, wear):
     under_roof = {strip: 1.0 for strip in range(len(layout.LID_OF_STRIP)) if layout.covered(wear, strip)}
     kit.wall_chain(part, [p[0] for p in pairs], [p[1] for p in pairs], FLOOR, heights, cap_heights=caps, covered_tops=under_roof)
     if hp:
-        windows(part)
+        kit.cast_windows(part, KEEP[2], 0.0)
     part.markers["smoke_hall"] = V(-0.40, 0.20, FLOOR + 0.25)
     part.markers["smoke_break"] = V(KEEP[0], 0.25, wall_top_at(heights, 0.25) + 0.03)
     return part
-
-
-def windows(part):
-    """Cast joints on every long wall face, with three window slits in the upper third of each outer wall but the south one."""
-    for face in list(part.bm.faces):
-        if not face.is_valid or face.calc_area() < 0.25 or abs(face.normal.z) > 0.1:
-            continue
-        centre = face.calc_center_median()
-        if centre.y < KEEP[2] + 0.1 or face.normal.dot(V(centre.x, centre.y, 0.0)) <= 0:
-            part.panelize(face, 0.36)
-            continue
-        cells = part.split_grid(face, [0.0, *WINDOW_U, 1.0], [0.0, *WINDOW_V, 1.0])
-        slits = [cells[(i, 1)] for i in (1, 3, 5)]
-        part.recess(slits, 0.015, 0.0, GLASS)
-        for cell in cells.values():
-            if cell.is_valid and cell not in slits:
-                part.panelize(cell, 0.36)
 
 
 def wall_header(hp, wear):
@@ -161,14 +144,54 @@ def lantern(hp, wear):
 
 
 def crane(hp, wear, name):
-    """A mast on the roof flat and a jib along X, one node turning about the mast axis."""
+    """A mast on its bastion, a jib along X pointing outboard and a hook on a cable at its tip: one node turning about the mast axis."""
     (x, y), direction, _ = CRANE_SITES[name]
-    part = StructPart(name, hp, pivot=(x, y, LID_TOP))
+    part = StructPart(name, hp, pivot=(x, y, BASTION_TOP))
     half = CRANE_MAST / 2
-    part.box(box_pts(x - half, x + half, y - half, y + half, LID_TOP, CRANE_MAST_TOP), SLAB, drop=("B", "T"), ch=0.0)
+    part.box(box_pts(x - half, x + half, y - half, y + half, BASTION_TOP, CRANE_MAST_TOP), SLAB, drop=("B", "T"), ch=0.0)
     length, width, height = CRANE_ARM
-    reach = sorted((x - direction * 0.06, x + direction * (length - 0.06)))
+    reach = sorted((x - direction * CRANE_TAIL, x + direction * length))
     part.box(box_pts(*reach, y - width / 2, y + width / 2, CRANE_MAST_TOP, CRANE_MAST_TOP + height), IRON, drop=(), ch=0.0, bolts=0.05)
+    hook_x, cable_bottom = x + direction * (length - 0.04), CRANE_MAST_TOP - CRANE_CABLE[1]
+    block_bottom = cable_bottom - CRANE_BLOCK[1]
+    for (size, _), low, high, drop in ((CRANE_CABLE, cable_bottom, CRANE_MAST_TOP, ("T", "B")), (CRANE_BLOCK, block_bottom, cable_bottom, ())):
+        part.box(box_pts(hook_x - size / 2, hook_x + size / 2, y - size / 2, y + size / 2, low, high), IRON, drop=drop, ch=0.0)
+    return part
+
+
+def vent(part, x, y):
+    width, depth = VENT_SIZE
+    low, high = LID_TOP, LID_TOP + VENT_HEIGHT
+    part.box(box_pts(x - width / 2, x + width / 2, y - depth / 2, y + depth / 2, low, high), SLAB, drop=("B", "T"), ch=0.0, relief=0.3)
+    cap = 0.015
+    part.box(box_pts(x - width / 2 - cap, x + width / 2 + cap, y - depth / 2 - cap, y + depth / 2 + cap, high, high + 0.02), IRON, drop=(), ch=0.0)
+    grille = low + VENT_GRILLE
+    part.box(box_pts(x - width / 2 + 0.02, x + width / 2 - 0.02, y - depth / 2 - VENT_GRILLE_PROUD, y - depth / 2, grille, grille + 0.03), IRON, drop=("F",), ch=0.0)
+
+
+def vents(hp, wear, name):
+    """Roof vents with a grille plate on the flat of one roof half."""
+    _, sites = VENT_SITES[name]
+    part = StructPart(name, hp, pivot=(*sites[0], LID_TOP))
+    for x, y in sites:
+        vent(part, x, y)
+    return part
+
+
+def corbel_rect(side, edge, centre):
+    width, depth = CORBEL_SIZE
+    if side == "N":
+        return centre - width / 2, centre + width / 2, edge, edge + depth
+    low, high = (edge, edge + depth) if side == "E" else (edge - depth, edge)
+    return low, high, centre - width / 2, centre + width / 2
+
+
+def corbels(hp, wear):
+    """Brackets under the roof eave on the east, west and north walls."""
+    part = StructPart("corbels", hp, pivot=(0.0, 0.0, CORBEL_BOTTOM))
+    for side, (edge, wall_face, centres) in CORBEL_SITES.items():
+        for centre in centres:
+            part.box(box_pts(*corbel_rect(side, edge, centre), CORBEL_BOTTOM, WALL_TOP), SLAB, drop=(wall_face, "T"), ch=0.0)
     return part
 
 
@@ -248,7 +271,7 @@ def rest_parts(hp, wear):
     parts = [footing(hp, wear), plinth(hp, wear), walls(hp, wear), wall_header(hp, wear), gate_frame(hp, wear)]
     parts += [door_leaf(hp, wear, name) for name in DOOR_LEAVES]
     parts += [roof(hp, wear, i) for i in range(len(LIDS))]
-    parts += [lantern(hp, wear)] + [crane(hp, wear, name) for name in CRANE_SITES]
+    parts += [lantern(hp, wear), corbels(hp, wear)] + [crane(hp, wear, name) for name in CRANE_SITES] + [vents(hp, wear, name) for name in VENT_SITES]
     parts += [bastion(hp, wear, name) for name in BASTION_SITES] + [banner(hp, wear, name) for name in BANNER_SITES]
     if layout.STATE[wear].get("rubble"):
         parts += [rubble(hp, *entry) for entry in RUBBLE] + [stump(hp, wear)]

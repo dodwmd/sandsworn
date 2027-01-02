@@ -12,7 +12,7 @@ import math
 import bmesh
 from mathutils import Matrix, Vector
 
-from harvester_geo import IRON, SCORCH, SLAB, TEAM, Part, V, box_pts
+from harvester_geo import GLASS, IRON, SCORCH, SLAB, TEAM, Part, V, box_pts
 
 FOOTING, PAD, GROOVE, BOARD_B, BOARD_C = 13, 14, 15, 16, 17
 BOARD_TONES = (SLAB, BOARD_B, BOARD_C)
@@ -367,6 +367,28 @@ def stub_stack(hp, centre, base_z, size, shaft_top, cap=True, name="stack", base
         part.box(_frustum(cx, cy, upper * 1.12, upper * 1.12, taper_top, shaft_top), IRON, drop=cap_drop, ch=0.01)
     part.markers["anchor_stack_dust"] = V(cx, cy, shaft_top)
     return part
+
+
+WINDOW_U, WINDOW_V = (0.14, 0.30, 0.44, 0.56, 0.70, 0.86), (0.60, 0.74)
+
+
+def cast_windows(part, south_y, centre_offset):
+    """Cast joints on every long outer wall face, with three window slits in the upper third of each outer wall north of south_y.
+
+    Outward is measured from the hall centre moved back by centre_offset along Y."""
+    for face in list(part.bm.faces):
+        if not face.is_valid or face.calc_area() < 0.25 or abs(face.normal.z) > 0.1:
+            continue
+        centre = face.calc_center_median()
+        if centre.y < south_y + 0.1 or face.normal.dot(V(centre.x, centre.y - centre_offset, 0.0)) <= 0:
+            part.panelize(face, 0.36)
+            continue
+        cells = part.split_grid(face, [0.0, *WINDOW_U, 1.0], [0.0, *WINDOW_V, 1.0])
+        slits = [cells[(i, 1)] for i in (1, 3, 5)]
+        part.recess(slits, 0.015, 0.0, GLASS)
+        for cell in cells.values():
+            if cell.is_valid and cell not in slits:
+                part.panelize(cell, 0.36)
 
 
 def guy_anchors(hp, sites, base_z, name="guy_anchors"):

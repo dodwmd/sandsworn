@@ -9,11 +9,12 @@ z 0, entry south and lantern east, node tree (each door leaf on the gate frame, 
 anchors under their host part and on its geometry, pivots on their joints, the door leaf node transforms equal to the damage
 table and the crane nodes at rest, vertex wear (G) in each state's band with the TEAM zone at least 0.10 lower, the committed
 UVs equal to the GLB UVs (yard_uv).
-TEAM (barracks_team): islands are connected components, each at least 0.25 tile across, at most 3; the share at the RTS camera
-is 8 to 12 percent in the rear view and as the 8-azimuth mean at wear 100 and 60. The wreck TEAM texels are a neutral dark grey
+TEAM (structure_team): islands are connected components, each at least 0.30 tile across, at most 3; the share at the RTS camera
+is 6 to 10 percent (the large class band) in the rear view and as the 8-azimuth mean at wear 100 and 60. The wreck TEAM texels are a neutral dark grey
 (barracks_png). Seal (barracks_seal): no ray of 16 azimuths at 4 to 45 degrees (0.005 grid) or the RTS camera at 14, 22 and 48
 tiles sees the inside, at rest and with the door leaves run out. Interior (yard_interior): in the states with both roof halves
-and the door at rest, no ray up to 60 degrees off the gate normal reaches the hall. Travel and fit (yard_travel): the door leaves
+and the door at rest, no ray reaches the hall: parallel rays every 2 degrees of azimuth all round at 0.5 to 45 degrees
+elevation, the RTS camera every 6 degrees at 14, 22 and 48 tiles. Cranes (check_cranes_read): at least 0.30 tall and 0.10 over the roof. Travel and fit (yard_travel): the door leaves
 have room for their full travel, each crane turns 20 degrees either way without meeting a triangle, and the shipped infantry
 walks out of the open gate. Support (yard_support): every part is seated on its declared supports and every welded piece reaches
 the ground, at rest and with the door open; each roof half sits on its wall tops (factory_roofs). Across the GLBs: the damage table
@@ -32,7 +33,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
 sys.path.insert(0, HERE)
 import barracks_png as texture
 import barracks_seal as seal
-import barracks_team as team
+import structure_team as team
 import factory_roofs as roofs
 import slab_works_check as base
 import yard_interior as interior
@@ -52,7 +53,7 @@ REACH = {
 }
 SMOKE = {"smoke_hall": (25, 0), "smoke_break": (25, 0), "smoke_roof": (25,)}
 HOSTED = (("anchor_gate_dust", "gate_frame"), ("anchor_spawn", "gate_frame"), ("anchor_lantern_dust", "lantern"))
-WRECK_TEAM_LUMINANCE, WRECK_TEAM_SPREAD = 0.13, 0.03
+WRECK_TEAM_LUMINANCE, WRECK_TEAM_SPREAD = 0.09, 0.03
 BASE_PARTS = ("lantern", "gate_frame", "crane_", "banner_")
 
 
@@ -167,6 +168,20 @@ def check_wreck_team(model):
     return problems + ([f"wreck TEAM texels differ by {spread:.3f} between channels"] if spread > WRECK_TEAM_SPREAD else [])
 
 
+def check_cranes_read(model):
+    """A crane must read at RTS zoom: tall enough and standing clear above the roof."""
+    problems = []
+    for name in layout.CRANES:
+        if name not in model.parts:
+            continue
+        heights = model.verts(name)[:, 2]
+        if heights.max() - heights.min() < layout.CRANE_MIN_HEIGHT:
+            problems.append(f"{name} is {heights.max() - heights.min():.2f} tall, at least {layout.CRANE_MIN_HEIGHT} to read at 22 tiles")
+        if heights.max() < layout.LID_TOP + layout.CRANE_MIN_CLEAR:
+            problems.append(f"{name} tops out {heights.max() - layout.LID_TOP:.2f} over the roof, at least {layout.CRANE_MIN_CLEAR}")
+    return problems
+
+
 def check_parts_and_walls(models):
     problems, gone, heights = [], set(), []
     for wear in layout.ORDER:
@@ -193,7 +208,7 @@ def working_problems(model):
 
 def model_problems(model, rest):
     found = base.check_contract(model) + check_orientation(model) + check_tree(model) + check_anchors(model)
-    found += check_pivots(model, rest) + check_node_damage(model, rest) + check_wreck_team(model) + team.team_problems(model)
+    found += check_pivots(model, rest) + check_node_damage(model, rest) + check_wreck_team(model) + check_cranes_read(model) + team.team_problems(model, "large")
     box, size = base.check_box(model, BOX)
     wear_problems, mean = base.check_wear(model)
     found += geometry_problems(model) + working_problems(model) + box + wear_problems + uvs.uv_problems(model)

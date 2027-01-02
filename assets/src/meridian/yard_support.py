@@ -1,4 +1,4 @@
-"""Seating and connectivity of the yard parts in one GLB, at rest and with the doors open and a crane swung (plain Python, numpy).
+"""Seating and connectivity of the yard parts in one GLB, at rest and with the door leaves run out to their open pose (plain Python, numpy).
 
 `SUPPORTS` (yard_states) names what every part stands on. A part is seated when at least three non-collinear points of it lie on
 the surface of its supports (barracks_support.contact_points: a vertex of one within 2 mm of a triangle of the other), so a roof

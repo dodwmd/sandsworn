@@ -1,14 +1,14 @@
 """Procedural cast-concrete paint for the yard high poly (bake source only).
 
-The concrete layers are slab_works_paint's; the soot point (the lantern), the scorch fans and the wreck TEAM floor (a scorched
-dark grey, not the lighter default) are the yard's own.
+The concrete layers are slab_works_paint's; the soot point (the lantern), the scorch fans and the wreck TEAM grey (scorched to 0.65 of
+the concrete luminance, not the lighter default) are the yard's own.
 """
 
 import slab_works_paint as concrete
 from yard_states import LANTERN_CENTRE, LANTERN_TOP
 
 SOOT_POINT = (*LANTERN_CENTRE, LANTERN_TOP)
-WRECK_TEAM_FLOOR = 0.05
+WRECK_TEAM_FLOOR, WRECK_TEAM_SCALE = 0.05, 0.65
 SCORCH_FANS = {
     100: [],
     60: [((*LANTERN_CENTRE, LANTERN_TOP - 0.05), 0.20), ((0.9, -1.1, 0.5), 0.22), ((-0.4, -0.92, 0.9), 0.20)],
@@ -18,4 +18,4 @@ SCORCH_FANS = {
 
 
 def build_material(wear, shaded=False, seat=None):
-    return concrete.build_material(wear, shaded, seat, SOOT_POINT, SCORCH_FANS, WRECK_TEAM_FLOOR)
+    return concrete.build_material(wear, shaded, seat, SOOT_POINT, SCORCH_FANS, WRECK_TEAM_FLOOR, WRECK_TEAM_SCALE)

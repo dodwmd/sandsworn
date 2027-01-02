@@ -12,6 +12,7 @@ import numpy as np
 import barracks_interior as rays
 import barracks_raster as shots
 import barracks_seal as seal
+import yard_gate_sweep as sweep
 import yard_states as layout
 
 MARGIN = 0.005
@@ -68,4 +69,4 @@ def interior_problems(model):
             count = rays.leak_pixels(centred, shots.rts_view(azimuth, distance)._replace(spacing=seal.GRID / distance), hall)
             if count:
                 problems.append(f"{count} pixels show the hall interior through the closed skin, RTS camera at {distance:g} tiles, azimuth {azimuth}")
-    return problems
+    return problems + sweep.sweep_problems(triangles, hall)
