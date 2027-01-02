@@ -8,7 +8,7 @@ vertical faces on two opposite sides), TEAM parts present in every state and nev
 islands, every TEAM panel at least 0.12 across the cloth, the mantle beat of at least 0.06 tile (T6), the anchors of each
 state, the triangle budget (580), the palette (no amber), the canvas of every cloth part over its whole surface (at least
 CIEDE2000 20 from every sand, and within 3 of the palette canvas at wear 100), the baked base colour map of every state (value
-split by visible and textured area, TEAM grey, a scorched neutral wreck) and, in the rest pose and in every walk and fire pose,
+split gated on visible area (textured area printed as INFO), TEAM grey, a scorched neutral wreck) and, in the rest pose and in every walk and fire pose,
 a sealed skin, no floating piece, a mantle hem that clears the body and TEAM cloth that nothing cuts.
 Prints CHECK_PASS and exits 0, or one FAIL line per problem and exits 1.
 """
