@@ -77,6 +77,48 @@ describe("base defence response", () => {
     expect(orders).toEqual([{ type: "attackMove", unitIds: [60], x: 11, y: 57 }]);
   });
 
+  it("leaves a unit that is firing to its own target", () => {
+    expect(moves(thinkAfterHit(config, [{ ...near, firing: true }]).commands)).toEqual([]);
+  });
+
+  it("does not count a structure placed since the last think as attacked", () => {
+    const calm = snapshot({ structures: economy, units: [near], structureHealth: {} });
+    const first = planEnemyCommands(calm, config, 100, EMPTY_AI_MEMORY);
+    const later = snapshot({ structures: economy, units: [near], structureHealth: { 7: 100 } });
+    expect(moves(planEnemyCommands(later, config, 120, first.memory).commands)).toEqual([]);
+  });
+
+  it("answers at exactly the radius and not one tile past it", () => {
+    const edge = { ...unit(63, "infantry"), x: 83 + 8, y: 14 };
+    const past = { ...unit(64, "infantry"), x: 83 + 9, y: 14 };
+    const sent = moves(thinkAfterHit(config, [edge, past]).commands);
+    expect(sent).toEqual([{ type: "attackMove", unitIds: [63], x: 83, y: 14 }]);
+  });
+
+  it("lets the units of a spent wave defend", () => {
+    const wave = { units: [{ id: 60, defId: "infantry" }], size: 1, spent: true, patrolStep: 0 };
+    const memory = { launchedWaves: 1, wave, structureHealth: { 7: 100 } };
+    const hit = snapshot({ structures: economy, units: [near], structureHealth: { 7: 50 } });
+    const sent = moves(planEnemyCommands(hit, config, 120, memory).commands);
+    expect(sent).toEqual([{ type: "attackMove", unitIds: [60], x: 83, y: 14 }]);
+  });
+
+  it("sends only infantry and vehicles, not lifters, worms or unknown units", () => {
+    const units = [
+      ...config.units,
+      { id: "lifter", cost: 1, class: "air" as const },
+      { id: "wyrm", cost: 1, class: "worm" as const },
+    ];
+    const cfg = { ...config, units };
+    const others = ["lifter", "wyrm", "ghost"].map((id, i) => ({
+      ...unit(70 + i, id),
+      x: 85,
+      y: 16,
+    }));
+    const sent = moves(thinkAfterHit(cfg, [near, ...others]).commands);
+    expect(sent).toEqual([{ type: "attackMove", unitIds: [60], x: 83, y: 14 }]);
+  });
+
   it("keeps the health readings for the next think", () => {
     expect(thinkAfterHit().memory.structureHealth).toEqual({ 7: 90 });
   });

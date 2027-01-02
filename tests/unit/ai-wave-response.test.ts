@@ -143,3 +143,82 @@ describe("retarget", () => {
     expect(moves(planEnemyCommands(snap, config, 1300, launched.memory).commands)).toEqual([]);
   });
 });
+
+describe("retarget without churn", () => {
+  const seen = [{ id: 2, defId: "power", x: 75, y: 25 }];
+  const parked = wave.map((u) => ({ ...u, x: 76, y: 24 }));
+
+  it("gives no new order to survivors already beside the structure", () => {
+    const snap = snapshot({ structures: economy, units: parked, visibleEnemyStructures: seen });
+    expect(moves(planEnemyCommands(snap, config, 1300, launched.memory).commands)).toEqual([]);
+  });
+
+  it("orders only the survivors that are still away", () => {
+    const units = [parked[0], wave[1]];
+    const snap = snapshot({ structures: economy, units, visibleEnemyStructures: seen });
+    const sent = moves(planEnemyCommands(snap, config, 1300, launched.memory).commands);
+    expect(sent).toEqual([{ type: "attackMove", unitIds: [42], x: 75, y: 25 }]);
+  });
+
+  it("issues no order across many thinks while the wave stays parked", () => {
+    const snap = snapshot({ structures: economy, units: parked, visibleEnemyStructures: seen });
+    let memory = launched.memory;
+    let orders = 0;
+    for (let tick = 1300; tick < 1300 + 200 * 20; tick += 20) {
+      const run = planEnemyCommands(snap, config, tick, memory);
+      orders += moves(run.commands).length;
+      memory = run.memory;
+    }
+    expect(orders).toBe(0);
+  });
+});
+
+describe("survivors by id", () => {
+  it("does not take a unit that reuses a dead wave unit's id for a survivor", () => {
+    const gone = snapshot({ structures: economy, units: busy(41, 42) });
+    const first = planEnemyCommands(gone, config, 1300, launched.memory);
+    const reused = snapshot({
+      structures: economy,
+      units: [...busy(41, 42), unit(43, "scout-buggy")],
+      visibleEnemyStructures: [{ id: 2, defId: "power", x: 75, y: 25 }],
+    });
+    const second = planEnemyCommands(reused, config, 1320, first.memory);
+    expect(moves(second.commands)).toEqual([]);
+    expect(second.memory.wave?.units.map((u) => u.id)).toEqual([41, 42]);
+  });
+});
+
+describe("no base to withdraw to", () => {
+  const thin = snapshot({ structures: [{ id: 9, defId: "power", x: 60, y: 60 }], units: busy(43) });
+
+  it("falls back to the first structure when there is no yard", () => {
+    const run = planEnemyCommands(thin, config, 1300, launched.memory);
+    expect(moves(run.commands)).toEqual([{ type: "attackMove", unitIds: [43], x: 60, y: 60 }]);
+  });
+
+  it("marks the wave spent without a command when there is no structure", () => {
+    const none = snapshot({ structures: [], units: busy(43) });
+    const run = planEnemyCommands(none, config, 1300, launched.memory);
+    expect(moves(run.commands)).toEqual([]);
+    expect(run.memory.wave?.spent).toBe(true);
+  });
+});
+
+describe("patrol fields", () => {
+  it("skips glint fields beside the enemy's own structures", () => {
+    const glintSites = [
+      { x: 84, y: 15 },
+      { x: 30, y: 30 },
+    ];
+    const snap = snapshot({ structures: economy, units: wave, glintSites });
+    const run = planEnemyCommands(snap, config, 1300, launched.memory);
+    expect(moves(run.commands)).toEqual([
+      { type: "attackMove", unitIds: [41, 42, 43], x: 30, y: 30 },
+    ]);
+  });
+
+  it("holds when every seen field is beside its own structures", () => {
+    const snap = snapshot({ structures: economy, units: wave, glintSites: [{ x: 84, y: 15 }] });
+    expect(moves(planEnemyCommands(snap, config, 1300, launched.memory).commands)).toEqual([]);
+  });
+});
