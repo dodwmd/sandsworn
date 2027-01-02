@@ -139,10 +139,10 @@ def canvas_deltas(mean):
     return base, {sand: float(color.delta_e_2000(lab, color.to_lab(pal.hex_rgb(sand)))) for sand in pal.SAND}
 
 
-def canvas_distances(glb):
+def canvas_distances(glb, canvas_parts=CANVAS_PARTS):
     """Per canvas part present: (texels, mean sRGB as the mip chain sees it, CIEDE2000 to the canvas base, CIEDE2000 to each sand swatch)."""
     result = {}
-    for name in (part for part in CANVAS_PARTS if part in glb.parts()):
+    for name in (part for part in canvas_parts if part in glb.parts()):
         texels = canvas_texels(glb, name)
         if len(texels) >= CANVAS_TEXELS_MIN:
             mean = color.to_srgb(color.to_linear(texels).mean(axis=0))

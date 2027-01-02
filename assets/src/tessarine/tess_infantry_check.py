@@ -36,25 +36,24 @@ import tess_infantry_salt as salt
 import tess_infantry_seal as seal
 import tess_infantry_team as team
 import tess_infantry_value as value
+from tess_figure_spec import FigureSpec
 
-MODEL = data.model_for("tessarine/infantry")
 TEAM_BAND = (0.12, 0.18)
 BAND_STATES = (100, 60)
 CLEAN_WEAR = 100
 AZIMUTH_FLOOR = 0.10
 UP_NORMAL_Z, UP_SHARE_MIN, OPPOSITE_AREA_MIN = 0.5, 0.30, 0.005
-TRI_TARGET = 580
 MIN_BEAT = 0.06
 SMOKE_STATES = (25, 0)
-SMOKE_ANCHOR = "smoke_pack"
+INFANTRY = FigureSpec(data.model_for("tessarine/infantry"), 580, "smoke_pack", clearance, maps.CANVAS_PARTS, value.FRAME_PARTS)
 
 
-def state_glb(directory, wear):
-    return shared.Glb(os.path.join(directory, MODEL["id"] + data.STATE_FILES[wear] + ".glb"), MODEL)
+def state_glb(directory, spec, wear):
+    return shared.Glb(os.path.join(directory, spec.model["id"] + data.STATE_FILES[wear] + ".glb"), spec.model)
 
 
-def state_label(wear):
-    return f"{MODEL['id']}{data.STATE_FILES[wear] or ' (wear 100)'}"
+def state_label(spec, wear):
+    return f"{spec.model['id']}{data.STATE_FILES[wear] or ' (wear 100)'}"
 
 
 def team_triangles(glb):
@@ -72,9 +71,9 @@ def triangle_area(corners):
     return np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1) / 2
 
 
-def team_areas(glb):
+def team_areas(glb, spec):
     corners, flags, owners = team_triangles(glb)
-    return {name: float(triangle_area(corners[flags & (owners == name)]).sum()) for name in MODEL["team_parts"]}
+    return {name: float(triangle_area(corners[flags & (owners == name)]).sum()) for name in spec.model["team_parts"]}
 
 
 def share_floor_problems(shares, label):
@@ -109,49 +108,50 @@ def placement_problems(corners, flags, label):
     return problems + ([f"{label}: no vertical TEAM faces on two opposite sides"] if max(opposite) < OPPOSITE_AREA_MIN else [])
 
 
-def part_problems(glb, label):
+def part_problems(glb, spec, label):
     corners, flags, owners = team_triangles(glb)
     carriers = set(owners[flags])
-    problems = [f"{label}: TEAM parts {sorted(carriers)} differ from {sorted(MODEL['team_parts'])}"] if carriers != set(MODEL["team_parts"]) else []
+    expected = set(spec.model["team_parts"])
+    problems = [f"{label}: TEAM parts {sorted(carriers)} differ from {sorted(expected)}"] if carriers != expected else []
     islands = shared.team_islands(glb)
     print(f"TEAM_ISLANDS {label} {islands}")
     return problems + ([f"{label}: {islands} TEAM islands"] if islands > shared.MAX_TEAM_ISLANDS else [])
 
 
-def survival_problems(directory):
-    rest = team_areas(state_glb(directory, 100))
+def survival_problems(directory, spec):
+    rest = team_areas(state_glb(directory, spec, 100), spec)
     problems = []
     for wear in (60, 25):
-        for name, area in team_areas(state_glb(directory, wear)).items():
+        for name, area in team_areas(state_glb(directory, spec, wear), spec).items():
             if area < rest[name] * 0.999:
                 problems.append(f"wear {wear}: TEAM area of {name} {area:.4f} is below wear 100 ({rest[name]:.4f})")
     return problems
 
 
-def beat_tip(glb):
+def beat_tip(glb, model):
     """Largest distance any mantle vertex moves between rest and the walk peak (T6)."""
     node = glb.parts()["mantle"]
     points = glb.world_vertices(node)
-    moved = clip.rotate_about_x(points, glb.origin(node), MODEL["walk_mantle"])
+    moved = clip.rotate_about_x(points, glb.origin(node), model["walk_mantle"])
     return float(np.linalg.norm(moved - points, axis=1).max())
 
 
-def beat_problems(glb, label):
-    tip = beat_tip(glb)
-    print(f"BEAT {label} mantle tip swing {tip:.3f} tile at {MODEL['walk_mantle']} deg")
+def beat_problems(glb, model, label):
+    tip = beat_tip(glb, model)
+    print(f"BEAT {label} mantle tip swing {tip:.3f} tile at {model['walk_mantle']} deg")
     return [f"{label}: mantle beat {tip:.3f} under {MIN_BEAT}"] if tip < MIN_BEAT else []
 
 
-def anchor_problems(glb, wear, label):
+def anchor_problems(glb, spec, wear, label):
     found = {name for name in glb.index if name.startswith(("anchor_", "smoke_"))}
-    expected = {"anchor_muzzle"} | ({SMOKE_ANCHOR} if wear in SMOKE_STATES else set())
+    expected = {"anchor_muzzle"} | ({spec.smoke_anchor} if wear in SMOKE_STATES else set())
     return [f"{label}: anchors {sorted(found)}, expected {sorted(expected)}"] if found != expected else []
 
 
-def triangle_problems(glb, label):
+def triangle_problems(glb, spec, label):
     total = sum(len(glb.triangles(node)) for node in glb.parts().values())
     print(f"TRIANGLES {label} {total}")
-    return [f"{label}: {total} triangles over the {TRI_TARGET} target"] if total > TRI_TARGET else []
+    return [f"{label}: {total} triangles over the {spec.tri_target} target"] if total > spec.tri_target else []
 
 
 def palette_problems():
@@ -165,10 +165,10 @@ def palette_problems():
     return problems
 
 
-def canvas_problems(glb, wear, label):
+def canvas_problems(glb, spec, wear, label):
     """Every canvas part, over its whole surface: at least CIEDE2000 20 from each sand and, clean (wear 100), within 3 of the canvas base."""
     problems = []
-    for name, (texels, mean, delta, sands) in maps.canvas_distances(glb).items():
+    for name, (texels, mean, delta, sands) in maps.canvas_distances(glb, spec.canvas_parts).items():
         print(f"CANVAS {label} {name} texels {texels} mean {np.round(mean, 3).tolist()} base {delta:.2f} " + " ".join(f"{sand}:{away:.2f}" for sand, away in sands.items()))
         problems += [f"{label}: canvas of {name} is {away:.2f} from sand {sand}" for sand, away in sands.items() if away < pal.SAND_DELTA_E_MIN]
         if wear == CLEAN_WEAR and delta > pal.CANVAS_DELTA_E_MAX:
@@ -192,50 +192,51 @@ def wreck_grey_problems(label, grey, saturation):
     return problems + ([f"{label}: wreck TEAM stubs have saturation {saturation:.3f}, not neutral grey"] if saturation > maps.WRECK_TEAM_SATURATION else [])
 
 
-def map_problems(glb, wear, label):
+def map_problems(glb, spec, wear, label):
     amber = maps.amber_texels(glb)
     print(f"AMBER {label} texels {amber}")
     problems = [f"{label}: {amber} amber texels outside the TEAM zone"] if amber else []
-    problems += canvas_problems(glb, wear, label) + team_grey_problems(glb, wear, label)
+    problems += canvas_problems(glb, spec, wear, label) + team_grey_problems(glb, wear, label)
     parts_footprint = value.footprint(glb)
-    return problems + value.value_problems(glb, wear, label, parts_footprint) + salt.salt_problems(glb, wear, label, parts_footprint)
+    return problems + value.value_problems(glb, wear, label, parts_footprint, spec.frame_parts) + salt.salt_problems(glb, wear, label, parts_footprint)
 
 
-def geometry_problems(glb, document, wear, label):
+def geometry_problems(glb, spec, document, wear, label):
     """Seal, floating pieces, mantle hem and TEAM cloth in the rest pose and in every clip pose (walk is valid for wear 100, 60, 25)."""
     problems, skeleton = [], rig.rig_from_glb(glb)
     for pose, soup in rig.poses(skeleton, document, wear):
         where = f"{label} {pose}"
         problems += seal.seal_problems(rig.all_triangles(soup), where) + pieces.floating_problems(soup, where)
-        problems += clearance.clearance_problems(soup, skeleton.team, where, wear)
+        problems += spec.clearance.clearance_problems(soup, skeleton.team, where, wear)
     return problems
 
 
-def panel_problems(glb, label):
+def panel_problems(glb, spec, label):
     skeleton = rig.rig_from_glb(glb)
-    return panels.width_problems(skeleton.triangles, skeleton.team, MODEL["team_parts"], label)
+    return panels.width_problems(skeleton.triangles, skeleton.team, spec.model["team_parts"], label)
 
 
-def state_problems(directory, wear, document):
-    label, glb = state_label(wear), state_glb(directory, wear)
-    problems = share_problems(glb, wear, label) + part_problems(glb, label) + anchor_problems(glb, wear, label)
+def state_problems(directory, spec, wear, document):
+    label, glb = state_label(spec, wear), state_glb(directory, spec, wear)
+    problems = share_problems(glb, wear, label) + part_problems(glb, spec, label) + anchor_problems(glb, spec, wear, label)
     problems += placement_problems(*team_triangles(glb)[:2], label) if wear else []
-    problems += (panel_problems(glb, label) if wear else []) + triangle_problems(glb, label) + map_problems(glb, wear, label)
-    problems += geometry_problems(glb, document, wear, label)
-    return problems + (beat_problems(glb, label) if wear == 100 else [])
+    problems += (panel_problems(glb, spec, label) if wear else []) + triangle_problems(glb, spec, label) + map_problems(glb, spec, wear, label)
+    problems += geometry_problems(glb, spec, document, wear, label)
+    return problems + (beat_problems(glb, spec.model, label) if wear == 100 else [])
 
 
-def tessarine_problems(directory):
-    document = json.load(open(os.path.join(directory, MODEL["id"] + "-anim.json")))
-    problems = palette_problems() + survival_problems(directory)
+def tessarine_problems(directory, spec=INFANTRY):
+    document = json.load(open(os.path.join(directory, spec.model["id"] + "-anim.json")))
+    problems = palette_problems() + survival_problems(directory, spec)
     for wear in data.STATE_ORDER:
-        problems += state_problems(directory, wear, document)
+        problems += state_problems(directory, spec, wear, document)
     return problems
 
 
 def main():
     directory = sys.argv[1]
-    problems = shared.damage_problems(MODEL) + shared.state_problems(directory, MODEL) + shared.clip_problems(directory, MODEL)
+    model = INFANTRY.model
+    problems = shared.damage_problems(model) + shared.state_problems(directory, model) + shared.clip_problems(directory, model)
     problems += tessarine_problems(directory)
     for line in problems:
         print("FAIL", line)

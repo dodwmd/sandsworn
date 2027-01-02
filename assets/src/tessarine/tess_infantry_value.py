@@ -71,16 +71,16 @@ def share(parts, weighting, test):
     return float(hit / total)
 
 
-def frame_excess(parts, weighting):
-    frame = {name: entry for name, entry in parts.items() if name in FRAME_PARTS}
+def frame_excess(parts, weighting, frame_parts=FRAME_PARTS):
+    frame = {name: entry for name, entry in parts.items() if name in frame_parts}
     return share(frame, weighting, lambda samples: samples >= FRAME_CEILING)
 
 
-def split(parts, weighting):
+def split(parts, weighting, frame_parts=FRAME_PARTS):
     light = share(parts, weighting, lambda samples: samples >= LIGHT)
     mid = share(parts, weighting, lambda samples: (samples >= MID[0]) & (samples < MID[1]))
     dark = share(parts, weighting, lambda samples: samples < DARK)
-    return light, mid, dark, frame_excess(parts, weighting)
+    return light, mid, dark, frame_excess(parts, weighting, frame_parts)
 
 
 def rules(wear, light, mid, dark, excess):
@@ -96,18 +96,18 @@ def rules(wear, light, mid, dark, excess):
     ]
 
 
-def weighting_problems(parts, wear, label, weighting=GATED):
-    light, mid, dark, excess = split(parts, weighting)
+def weighting_problems(parts, wear, label, weighting=GATED, frame_parts=FRAME_PARTS):
+    light, mid, dark, excess = split(parts, weighting, frame_parts)
     return [f"{label}: {weighting} weighting, {message}" for holds, message in rules(wear, light, mid, dark, excess) if not holds]
 
 
-def print_split(parts, label, weighting, tag):
-    light, mid, dark, excess = split(parts, weighting)
+def print_split(parts, label, weighting, tag, frame_parts=FRAME_PARTS):
+    light, mid, dark, excess = split(parts, weighting, frame_parts)
     print(f"VALUE_SPLIT {tag} {label} {weighting}: light {100 * light:.1f}% mid {100 * mid:.1f}% dark {100 * dark:.1f}% frame over {100 * excess:.1f}%")
 
 
-def value_problems(glb, wear, label, parts_footprint):
+def value_problems(glb, wear, label, parts_footprint, frame_parts=FRAME_PARTS):
     parts = sampled(parts_footprint, albedo_luminance(glb))
-    print_split(parts, label, GATED, "GATED")
-    print_split(parts, label, INFO, "INFO")
-    return weighting_problems(parts, wear, label)
+    print_split(parts, label, GATED, "GATED", frame_parts)
+    print_split(parts, label, INFO, "INFO", frame_parts)
+    return weighting_problems(parts, wear, label, GATED, frame_parts)
