@@ -219,7 +219,7 @@ Unexplored areas are hidden, and explored areas outside unit vision are dimmed (
 - **FR-029**: The game MUST include unit types: rifle infantry, scout buggy, medium tank and artillery vehicle, with rock-paper-scissors strengths defined in data, for the Meridian Combine; the Tessarine Clans have their own distinct roster.
 - **FR-030**: Rendering MUST keep 60 frames per second with 300 units on screen on a mid-range laptop.
 - **FR-024**: The game MUST produce the same battle outcome for the same random seed and the same sequence of player commands.
-- **FR-031**: Events sent to a player MUST be limited to those about the player's own assets or about something the player can currently see (the rule per event type is in `contracts/sim-api.md`), with one exception, `slabPlaced`, which goes to every player until the AI lays slabs (#250), and a sandwyrm warning MUST NOT carry the sandwyrm's position while it is outside the player's sight.
+- **FR-031**: Events sent to a player MUST be limited to those about the player's own assets or about something the player can currently see (the rule per event type is in `contracts/sim-api.md`), and a slab laid by another player on a tile the player cannot see MUST reach the player only through the snapshot slab layer once the tile is seen, and a sandwyrm warning MUST NOT carry the sandwyrm's position while it is outside the player's sight.
 
 ### Key Entities
 

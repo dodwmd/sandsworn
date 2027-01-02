@@ -28,6 +28,7 @@ import { defSpeedTable } from "./unitSpeeds";
 import { installVictory } from "./victory";
 import { installVibration } from "./vibrationEmitter";
 import { installWyrms } from "./wyrm";
+import { installWyrmDisturbance } from "./wyrmDisturbance";
 import { warningRangeOf, wyrmTable } from "./wyrmParams";
 
 export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): void {
@@ -42,10 +43,11 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
   const table = wyrmTable(data);
   installVibration(sim, table, rules.moveVibration);
   installWyrms(sim, table, warningRangeOf(level.wyrms.params));
+  installWyrmDisturbance(sim, rules);
   installCombat(sim, combatTable(data, loadDamageMultipliers(damageMultipliersJson)));
   installVictory(sim);
   const ground = { footprints, isFlier };
-  const economy = economyTables(data, defs);
+  const economy = economyTables(data, defs, speeds);
   installEconomy(sim, economy, ground);
   installAutoHarvest(sim, economy, ground);
   installProduction(sim, defs, rules);

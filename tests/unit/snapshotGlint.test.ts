@@ -4,7 +4,7 @@ import { loadGameData } from "../../src/data/loader";
 import { HIDDEN, VISIBLE } from "../../src/shared/fogState";
 import type { Sim } from "../../src/sim/tick";
 import { createSimFromLevel } from "../../src/worker/simFactory";
-import { GlintMemory } from "../../src/worker/glintMemory";
+import { SnapshotMemory } from "../../src/worker/snapshotMemory";
 import { buildSnapshot } from "../../src/worker/snapshotMessage";
 import { requireLevel, withoutWyrms } from "./support/shippedData";
 
@@ -24,7 +24,7 @@ function tilesOf(glint: Int32Array): number[] {
 describe("snapshot glint amounts", () => {
   it("carries only tiles the player sees and matches the sim amounts", () => {
     const sim = freshSim();
-    const { message } = buildSnapshot(sim, sim.step(), 0, new GlintMemory());
+    const { message } = buildSnapshot(sim, sim.step(), 0, new SnapshotMemory());
     const tiles = tilesOf(message.glint);
     expect(tiles.length).toBeGreaterThan(0);
     for (const tile of tiles) expect(message.vis[tile]).toBe(VISIBLE);
@@ -37,15 +37,28 @@ describe("snapshot glint amounts", () => {
 
   it("sends a tile again only when its amount changed", () => {
     const sim = freshSim();
-    const memory = new GlintMemory();
+    const memory = new SnapshotMemory();
     sim.step();
     buildSnapshot(sim, [], 0, memory);
     expect(buildSnapshot(sim, [], 0, memory).message.glint).toHaveLength(0);
   });
 
+  it("carries the visible slab tiles once and transfers the buffer", () => {
+    const sim = freshSim();
+    const memory = new SnapshotMemory();
+    const first = buildSnapshot(sim, sim.step(), 0, memory);
+    expect(first.message.slabs.length).toBeGreaterThan(0);
+    for (const tile of first.message.slabs) {
+      expect(sim.world.grid.slabs[tile]).toBe(1);
+      expect(first.message.vis[tile]).toBe(VISIBLE);
+    }
+    expect(first.transfer).toContain(first.message.slabs.buffer);
+    expect(buildSnapshot(sim, [], 0, memory).message.slabs).toHaveLength(0);
+  });
+
   it("transfers the glint buffer with the snapshot", () => {
     const sim = freshSim();
-    const { message, transfer } = buildSnapshot(sim, sim.step(), 0, new GlintMemory());
+    const { message, transfer } = buildSnapshot(sim, sim.step(), 0, new SnapshotMemory());
     expect(transfer).toContain(message.glint.buffer);
   });
 });
