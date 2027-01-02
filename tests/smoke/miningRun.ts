@@ -9,10 +9,11 @@ import {
   leastGlint,
   lostIds,
   nearestTiles,
-  orderDecision,
+  orderedAlive,
   type Tile,
   type UnitRow,
 } from "./miningPlan.ts";
+import { THOUSANDTHS_PER_TILE } from "../../src/sim/fixed.ts";
 import { evaluate } from "./page.ts";
 import type { Point } from "./screenScan.ts";
 import { runUntil, type RunResult } from "./simTicks.ts";
@@ -37,7 +38,7 @@ export interface Field {
 interface Mining {
   defs: number[];
   ordered: number[];
-  reorders: number;
+  gone: boolean;
   eventsFrom: number;
   startedAt: number;
   probed: boolean;
@@ -58,7 +59,8 @@ async function eventsFrom(page: Cdp, from: number): Promise<SeenEvent[]> {
 function describeEvent(event: SeenEvent): string {
   const subject = event.id === undefined ? "" : `#${String(event.id)}`;
   const reason = event.reason === undefined ? "" : `:${event.reason}`;
-  const tile = (milli: number | undefined): string => String(Math.round((milli ?? 0) / 1000));
+  const tile = (milli: number | undefined): string =>
+    String(Math.round((milli ?? 0) / THOUSANDTHS_PER_TILE));
   const at = event.x === undefined ? "" : `(${tile(event.x)},${tile(event.y)})`;
   return `${event.type}@${String(event.tick)}${subject}${reason}${at}`;
 }
@@ -80,21 +82,28 @@ async function probeOrders(page: Cdp, rows: UnitRow[], at: Point): Promise<void>
   await post(page, orders);
 }
 
-async function chooseTiles(page: Cdp, mining: Mining, field: Field): Promise<void> {
+async function orderTarget(
+  page: Cdp,
+  mining: Mining,
+  rows: UnitRow[],
+  field: Field,
+): Promise<void> {
   const interior = interiorTiles(await glintPairs(page), field.mapWidth);
   mining.tiles = nearestTiles(interior, field.base, NEAR_TILES);
-  if (mining.tiles.length > 0) mining.ordered = [];
+  const target = leastGlint(mining.tiles);
+  if (!target) return;
+  mining.ordered = harvestersAmong(rows, mining.defs);
+  const { x, y } = target.cell;
+  await post(page, [{ type: "harvest", unitIds: mining.ordered, x, y }]);
+  mining.eventsFrom = await eventCount(page);
 }
 
-async function keepOrdered(page: Cdp, mining: Mining, rows: UnitRow[], at: Point): Promise<void> {
-  const events = await eventsFrom(page, mining.eventsFrom);
+async function harvestersGone(page: Cdp, mining: Mining, rows: UnitRow[]): Promise<boolean> {
+  if (mining.defs.length === 0) return false;
   const harvesters = harvestersAmong(rows, mining.defs);
-  const decision = orderDecision({ ordered: mining.ordered, harvesters, lost: lostIds(events) });
-  mining.ordered = decision.ordered;
-  if (!decision.reorder) return;
-  await post(page, [{ type: "harvest", unitIds: decision.reorder, x: at.x, y: at.y }]);
-  mining.reorders += 1;
-  mining.eventsFrom += events.length;
+  const lost = lostIds(await eventsFrom(page, mining.eventsFrom));
+  const asked = mining.ordered.length > 0 ? mining.ordered : harvesters;
+  return orderedAlive(asked, harvesters, lost).length === 0;
 }
 
 async function poll(page: Cdp, mining: Mining, field: Field): Promise<boolean> {
@@ -105,11 +114,11 @@ async function poll(page: Cdp, mining: Mining, field: Field): Promise<boolean> {
     await probeOrders(page, rows, field.centre);
     return false;
   }
-  if (mining.tiles.length === 0) await chooseTiles(page, mining, field);
+  if (mining.tiles.length === 0) await orderTarget(page, mining, rows, field);
   mining.emptied = await emptiedOf(page, mining.tiles);
   if (mining.emptied) return true;
-  await keepOrdered(page, mining, rows, leastGlint(mining.tiles)?.cell ?? field.centre);
-  return false;
+  mining.gone = await harvestersGone(page, mining, rows);
+  return mining.gone;
 }
 
 async function failure(page: Cdp, run: RunResult, mining: Mining): Promise<string> {
@@ -118,7 +127,10 @@ async function failure(page: Cdp, run: RunResult, mining: Mining): Promise<strin
     (t) => `${JSON.stringify(t.cell)} ${String(t.amount)}->${String(pairs[String(t.tile)])}`,
   );
   const alive = harvestersAmong(await ownUnitRows(page), mining.defs);
-  const head = `no interior glint tile near the base emptied (${run.end} after ${String(run.ticks)} ticks, ${String(mining.reorders)} re-orders)`;
+  const why = mining.gone
+    ? "every harvester was lost"
+    : `no interior glint tile emptied (${run.end})`;
+  const head = `${why} after ${String(run.ticks)} ticks`;
   const ids = `ordered ${JSON.stringify(mining.ordered)}, harvesters alive ${JSON.stringify(alive)}, defs ${JSON.stringify(mining.defs)}`;
   const dump = (await ownUnitDump(page)).join(" ");
   return `${head}: tiles [${left.join(" ")}], ${ids}, ${await eventsText(page, mining.startedAt)}, entities id/def/state/hp/owner/kind [${dump}]`;
@@ -129,7 +141,7 @@ export async function mineOut(page: Cdp, field: Field, budget: number): Promise<
   const mining: Mining = {
     defs: [],
     ordered: [],
-    reorders: 0,
+    gone: false,
     eventsFrom: startedAt,
     startedAt,
     probed: false,

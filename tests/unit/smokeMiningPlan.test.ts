@@ -15,7 +15,7 @@ import {
   miningBudget,
   nearestField,
   nearestTiles,
-  orderDecision,
+  orderedAlive,
   type PlanData,
 } from "../smoke/miningPlan.ts";
 
@@ -51,28 +51,21 @@ describe("harvestersAmong", () => {
   });
 });
 
-describe("orderDecision", () => {
-  it("keeps an order while an ordered harvester lives", () => {
-    const view = { ordered: [7], harvesters: [7, 9], lost: [] };
-    expect(orderDecision(view)).toEqual({ ordered: [7] });
+describe("orderedAlive", () => {
+  it("keeps the ordered harvesters that still live", () => {
+    expect(orderedAlive([7, 8], [7, 8, 9], [])).toEqual([7, 8]);
   });
 
-  it("orders the current harvesters when the ordered one was devoured and another arrived", () => {
-    const view = { ordered: [7], harvesters: [12], lost: [7] };
-    expect(orderDecision(view)).toEqual({ ordered: [12], reorder: [12] });
+  it("drops an ordered harvester that is gone", () => {
+    expect(orderedAlive([7, 8], [8], [])).toEqual([8]);
   });
 
-  it("re-orders a new harvester that reused the id of a lost ordered one", () => {
-    const view = { ordered: [7], harvesters: [7], lost: [7] };
-    expect(orderDecision(view)).toEqual({ ordered: [7], reorder: [7] });
+  it("drops an id named as lost even when a new harvester reused it", () => {
+    expect(orderedAlive([7], [7], [7])).toEqual([]);
   });
 
-  it("waits while no harvester is alive", () => {
-    expect(orderDecision({ ordered: [7], harvesters: [], lost: [7] })).toEqual({ ordered: [] });
-  });
-
-  it("gives the first order to the harvesters already there", () => {
-    expect(orderDecision({ ordered: [], harvesters: [4], lost: [] }).reorder).toEqual([4]);
+  it("names nothing once every ordered harvester is gone", () => {
+    expect(orderedAlive([7], [], [7])).toEqual([]);
   });
 });
 
@@ -115,30 +108,32 @@ describe("tile choice", () => {
 
 describe("miningBudget", () => {
   const data = loadPlanData();
-  const trip = { tileAmount: 200, fromBase: 20, mapDiagonal: 120 };
 
-  it("reads the harvester, refinery and relief numbers from the data", () => {
-    const harvester = lookup.unit("harvester")?.def;
+  it("reads the harvester and refinery numbers from the data", () => {
+    const harvester = lookup.unit(rules.replacementHarvester.harvester)?.def;
     expect(data.capacity).toBe(harvester?.harvest?.capacity);
     expect(data.rate).toBe(harvester?.harvest?.rate);
-    expect(data.reliefTicks).toBe(rules.replacementHarvester.intervalTicks);
+    expect(data.harvesterSpeed).toBe(harvester?.speed);
   });
 
-  it("covers a relief interval", () => {
-    expect(miningBudget(data, trip)).toBeGreaterThan(data.reliefTicks);
+  it("is two unloads, three walks out at twice the straight distance and two mining legs", () => {
+    const simple: PlanData = { capacity: 100, rate: 5, unloadRate: 10, harvesterSpeed: 1000 };
+    const unload = 10;
+    const walk = 2 * 20;
+    const mine = 10;
+    expect(miningBudget(simple, { tileAmount: 50, fromBase: 20 })).toBe(
+      2 * unload + 3 * walk + 2 * mine,
+    );
   });
 
-  it("grows with the glint in the tile and the walk from the base", () => {
-    const base = miningBudget(data, trip);
-    expect(miningBudget(data, { ...trip, tileAmount: 400 })).toBeGreaterThan(base);
-    expect(miningBudget(data, { ...trip, fromBase: 40 })).toBeGreaterThan(base);
+  it("has no relief term: a harvester at the base and a tile with nothing in it costs two unloads", () => {
+    const simple: PlanData = { capacity: 100, rate: 5, unloadRate: 10, harvesterSpeed: 1000 };
+    expect(miningBudget(simple, { tileAmount: 0, fromBase: 0 })).toBe(20);
   });
 
-  it("grows when the harvester is slower or the refinery unloads slower", () => {
-    const slow: PlanData = { ...data, harvesterSpeed: data.harvesterSpeed / 2 };
-    const sluggish: PlanData = { ...data, unloadRate: data.unloadRate / 2 };
-    expect(miningBudget(slow, trip)).toBeGreaterThan(miningBudget(data, trip));
-    expect(miningBudget(sluggish, trip)).toBeGreaterThan(miningBudget(data, trip));
+  it("rounds a walk up to whole ticks", () => {
+    const slow: PlanData = { capacity: 10, rate: 1, unloadRate: 10, harvesterSpeed: 3000 };
+    expect(miningBudget(slow, { tileAmount: 0, fromBase: 1 })).toBe(2 * 1 + 3 * 1);
   });
 });
 
@@ -194,9 +189,29 @@ describe("enclosedSandCells", () => {
   });
 
   it("counts glint last seen as glint", () => {
+    const seen = "Glint: 5Last seen";
     const grid = [
-      ["Glint: 5Last seen", S, "Glint: 5Last seen"],
-      [null, G, null],
+      [seen, seen, seen],
+      [seen, S, seen],
+      [seen, seen, seen],
+    ];
+    expect(enclosedSandCells(grid)).toEqual([{ row: 1, col: 1 }]);
+  });
+
+  it("skips a probe with glint missing only below", () => {
+    const grid = [
+      [G, G, G],
+      [G, S, G],
+      [null, null, null],
+    ];
+    expect(enclosedSandCells(grid)).toEqual([]);
+  });
+
+  it("skips a probe with glint missing only above", () => {
+    const grid = [
+      [null, null, null],
+      [G, S, G],
+      [G, G, G],
     ];
     expect(enclosedSandCells(grid)).toEqual([]);
   });

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
+import { THOUSANDTHS_PER_TILE } from "../../src/sim/fixed.ts";
 import type { Point } from "./screenScan.ts";
 
-const MILLI = 1000;
 const ROUTE_DETOUR = 2;
 const DATA = "src/data";
 
@@ -22,15 +22,12 @@ export interface PlanData {
   readonly rate: number;
   readonly unloadRate: number;
   readonly harvesterSpeed: number;
-  readonly lifterSpeed: number;
-  readonly reliefTicks: number;
 }
 
 interface UnitJson {
   id: string;
   speed: number;
   harvest?: { capacity: number; rate: number };
-  lift?: object;
 }
 
 interface StructureJson {
@@ -40,44 +37,37 @@ interface StructureJson {
 const readJson = (file: string): unknown => JSON.parse(readFileSync(`${DATA}/${file}`, "utf8"));
 
 export function loadPlanData(): PlanData {
-  const units = readJson("units.json") as UnitJson[];
-  const harvester = units.find((unit) => unit.harvest);
-  const lifter = units.find((unit) => unit.lift);
+  const rules = readJson("rules.json") as { replacementHarvester: { harvester: string } };
+  const harvesterId = rules.replacementHarvester.harvester;
+  const harvester = (readJson("units.json") as UnitJson[]).find((unit) => unit.id === harvesterId);
   const refinery = (readJson("structures.json") as StructureJson[]).find((s) => s.refine);
-  const rules = readJson("rules.json") as { replacementHarvester: { intervalTicks: number } };
-  if (!harvester?.harvest || !lifter || !refinery?.refine)
-    throw new Error("the data has no harvester, lifter or refinery to plan a mining wait from");
+  if (!harvester?.harvest || !refinery?.refine)
+    throw new Error("the data has no harvester or refinery to plan a mining wait from");
   return {
     capacity: harvester.harvest.capacity,
     rate: harvester.harvest.rate,
     unloadRate: refinery.refine.unloadRate,
     harvesterSpeed: harvester.speed,
-    lifterSpeed: lifter.speed,
-    reliefTicks: rules.replacementHarvester.intervalTicks,
   };
 }
 
 const travelTicks = (tiles: number, speed: number): number =>
-  Math.ceil((tiles * ROUTE_DETOUR * MILLI) / speed);
+  Math.ceil((tiles * ROUTE_DETOUR * THOUSANDTHS_PER_TILE) / speed);
 
 export interface Trip {
   readonly tileAmount: number;
   readonly fromBase: number;
-  readonly mapDiagonal: number;
 }
 
 /**
  * Worst case from the order to the tile at 0: finish an unload, walk out, fill up, walk home and
- * unload, walk out and mine the rest; plus, when no harvester is alive, one relief interval and the
- * lifter's flight across the map.
+ * unload, walk out and mine the rest.
  */
 export function miningBudget(data: PlanData, trip: Trip): number {
   const unload = Math.ceil(data.capacity / data.unloadRate);
   const walk = travelTicks(trip.fromBase, data.harvesterSpeed);
   const mine = Math.ceil(trip.tileAmount / data.rate);
-  const cycle = unload + walk + mine + walk + unload + walk + mine;
-  const relief = data.reliefTicks + travelTicks(trip.mapDiagonal / ROUTE_DETOUR, data.lifterSpeed);
-  return cycle + relief;
+  return unload + walk + mine + walk + unload + walk + mine;
 }
 
 export function learnHarvesterDefs(known: readonly number[], rows: readonly UnitRow[]): number[] {
@@ -89,23 +79,12 @@ export function harvestersAmong(units: readonly UnitRow[], defs: readonly number
   return units.filter(({ def }) => defs.includes(def)).map(({ id }) => id);
 }
 
-export interface OrderView {
-  readonly ordered: readonly number[];
-  readonly harvesters: readonly number[];
-  readonly lost: readonly number[];
-}
-
-export interface OrderDecision {
-  readonly ordered: number[];
-  readonly reorder?: number[];
-}
-
-export function orderDecision(view: OrderView): OrderDecision {
-  const ordered = view.ordered.filter(
-    (id) => view.harvesters.includes(id) && !view.lost.includes(id),
-  );
-  if (ordered.length > 0 || view.harvesters.length === 0) return { ordered };
-  return { ordered: [...view.harvesters], reorder: [...view.harvesters] };
+export function orderedAlive(
+  ordered: readonly number[],
+  harvesters: readonly number[],
+  lost: readonly number[],
+): number[] {
+  return ordered.filter((id) => harvesters.includes(id) && !lost.includes(id));
 }
 
 export function lostIds(events: readonly { type: string; id?: number }[]): number[] {

@@ -52,12 +52,10 @@ function fieldOf(level: Level): Field | undefined {
 }
 
 function budgetFor(level: Level, field: Field): number {
-  const { width, height } = level.map;
   const data = loadPlanData();
   return miningBudget(data, {
     tileAmount: data.capacity,
     fromBase: distance(field.centre, field.base),
-    mapDiagonal: Math.hypot(width, height),
   });
 }
 
