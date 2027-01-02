@@ -97,6 +97,10 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
         action: "Attack-move",
         keys: `${keyLabel(ATTACK_MOVE_KEY)}, then left click the destination (right click or ${keyLabel(DISMISS_KEY)} cancels)`,
       },
+      {
+        action: "Queue orders",
+        keys: "Hold Shift while you right click, or while you click the attack-move destination: the order waits behind the current one",
+      },
       { action: "Select the next idle harvester", keys: keyLabel(IDLE_HARVESTER_KEY) },
       { action: "Select every unit of a type in view", keys: "Double click a unit" },
       { action: "Add every unit of a type in view", keys: "Shift and double click a unit" },

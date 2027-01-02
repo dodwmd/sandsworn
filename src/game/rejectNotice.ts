@@ -29,8 +29,12 @@ const REASON_TEXT: Readonly<Record<RejectReason, string>> = {
   noRefinery: "You have no refinery",
   lastStructure: "Keep at least one structure",
   fullHealth: "Already at full health",
+  orderQueueFull: "Order queue is full",
+  cannotQueue: "Those units cannot queue orders",
   tooManyCommands: "Too many commands",
 };
+
+const QUEUE_SKIPPED_TEXT = "Some units skipped: they cannot queue orders";
 
 export function rejectText(reason: RejectReason): string {
   return REASON_TEXT[reason];
@@ -48,6 +52,7 @@ function rejectionFor(snapshot: SnapshotMessage, player: number): string | undef
     if (event.type === "commandRejected" && event.player === player && isReason(event.reason)) {
       latest = REASON_TEXT[event.reason];
     }
+    if (event.type === "queueSkipped" && event.player === player) latest = QUEUE_SKIPPED_TEXT;
   }
   return latest;
 }

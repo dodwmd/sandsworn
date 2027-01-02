@@ -42,4 +42,5 @@ export const MAX_SPARE_UNITS = 64;
 export const MAX_RESTRAINT_TICK = 1_000_000;
 export const MAX_RESTRAINT_HOME_RADIUS = 1024;
 export const MAX_RESTRAINT_DEFENCES = 16;
+export const MAX_ORDER_QUEUE = 64;
 export const MAX_RESPONSE_RADIUS = 1024;

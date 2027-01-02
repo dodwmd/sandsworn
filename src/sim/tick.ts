@@ -24,6 +24,9 @@ export type CommandHandler = (
   command: Command,
 ) => RejectReason | null;
 
+export const GUARD_ORDER = ["courier", "queue"] as const;
+export type GuardName = (typeof GUARD_ORDER)[number];
+
 export interface Snapshot {
   readonly tick: number;
   readonly alive: Readonly<Uint8Array>;
@@ -44,12 +47,17 @@ export interface PlayerView {
 export class Sim {
   readonly systems: System[] = [];
   readonly handlers: CommandHandler[] = [];
+  private readonly guards = new Map<GuardName, CommandHandler>();
   private readonly queue = new CommandQueue();
   private readonly applied: LoggedCommand[] = [];
   private readonly appliedGenerated: LoggedCommand[] = [];
   private fogLayer: FogLayer | undefined;
 
   constructor(readonly world: World) {}
+
+  setGuard(name: GuardName, guard: CommandHandler): void {
+    this.guards.set(name, guard);
+  }
 
   get fog(): Fog | undefined {
     return this.fogLayer?.fog;
@@ -144,7 +152,8 @@ export class Sim {
   }
 
   private handle(command: Command, player: number): RejectReason | null {
-    for (const handler of this.handlers) {
+    const guards = GUARD_ORDER.flatMap((name) => this.guards.get(name) ?? []);
+    for (const handler of [...guards, ...this.handlers]) {
       const reason = handler(this.world, player, command);
       if (reason) return reason;
     }

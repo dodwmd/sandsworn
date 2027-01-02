@@ -23,6 +23,7 @@ const assetAlert = { cooldownTicks: 40, minimapPingTicks: 240 };
 const valid = {
   lowPowerBuildSpeed: 500,
   queueLimit: 5,
+  orderQueueLimit: 8,
   moveVibration: 4,
   disturbanceTicks: 400,
   disturbanceCellSize: 4,
@@ -54,10 +55,15 @@ describe("loadRules", () => {
     ["a zero factor", { ...valid, lowPowerBuildSpeed: 0 }],
     ["a factor above baseline", { ...valid, lowPowerBuildSpeed: 1001 }],
     ["a zero queue limit", { ...valid, queueLimit: 0 }],
+    ["a zero order queue limit", { ...valid, orderQueueLimit: 0 }],
+    ["an order queue limit above the cap", { ...valid, orderQueueLimit: 65 }],
+    ["a fractional order queue limit", { ...valid, orderQueueLimit: 2.5 }],
+    ["a missing order queue limit", { ...valid, orderQueueLimit: undefined }],
     [
       "a missing field",
       {
         queueLimit: 5,
+        orderQueueLimit: 8,
         moveVibration: 4,
         disturbanceTicks: 400,
         disturbanceCellSize: 4,
@@ -94,6 +100,7 @@ describe("loadRules", () => {
       {
         lowPowerBuildSpeed: 500,
         queueLimit: 5,
+        orderQueueLimit: 8,
         moveVibration: 4,
         disturbanceTicks: 400,
         disturbanceCellSize: 4,
@@ -227,6 +234,7 @@ describe("loadRules", () => {
     const edge = {
       lowPowerBuildSpeed: 1000,
       queueLimit: 1,
+      orderQueueLimit: 64,
       moveVibration: 255,
       disturbanceTicks: MAX_DISTURBANCE_TICKS,
       disturbanceCellSize: MAX_DISTURBANCE_CELL_SIZE,

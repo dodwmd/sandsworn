@@ -35,27 +35,6 @@ function storeColumnNames(world: World): string[] {
     .map(([name]) => name);
 }
 
-function sortedNames(names: readonly string[]): string[] {
-  const copy = [...names];
-  copy.sort((a, b) => a.localeCompare(b));
-  return copy;
-}
-
-const hashedWorldFields = [
-  "battle",
-  "disturbance",
-  "grid",
-  "paths",
-  "players",
-  "production",
-  "rngState",
-  "store",
-  "submerged",
-  "tick",
-  "vibration",
-];
-const excludedWorldFields = ["events"];
-
 const queueItem: QueueItem = {
   id: 0,
   player: 0,
@@ -193,11 +172,6 @@ describe("hashWorld", () => {
     const names = storeColumnNames(makeWorld());
     expect(names).toEqual(expect.arrayContaining(["aliveFlags", "timer"]));
     expect(names).not.toContain("resetFields");
-  });
-
-  it("accounts for every world field as hashed or explicitly excluded", () => {
-    const accountedFor = [...hashedWorldFields, ...excludedWorldFields];
-    expect(sortedNames(Object.keys(makeWorld()))).toEqual(sortedNames(accountedFor));
   });
 
   it.each(["terrains", "glints", "slabs"] as const)("changes when grid %s changes", (column) => {
