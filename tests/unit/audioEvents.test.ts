@@ -84,6 +84,7 @@ const CUE_FOR_SIM_EVENT = {
   victory: undefined,
   defeat: undefined,
   commandRejected: undefined,
+  queueSkipped: undefined,
 } satisfies Record<SimEvent["type"], CueId | undefined>;
 
 describe("sim event coverage", () => {

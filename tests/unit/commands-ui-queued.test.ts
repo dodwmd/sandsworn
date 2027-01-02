@@ -68,11 +68,12 @@ describe("queued orders", () => {
     });
   });
 
-  it("leaves harvesters out of a queued order from a mixed selection", () => {
+  it("names every selected unit in a queued order and leaves the filtering to the sim", () => {
     const mixed = [unit(1), unit(2, "harvester"), unit(3)];
-    expect(contextOrder(mixed, ground(3, 4), ME, true)).toMatchObject({ unitIds: [1, 3] });
-    expect(attackMoveOrder(mixed, { x: 3, y: 4 }, ME, true)).toMatchObject({ unitIds: [1, 3] });
-    expect(contextOrder(mixed, ground(3, 4), ME)).toMatchObject({ unitIds: [1, 2, 3] });
+    expect(contextOrder(mixed, ground(3, 4), ME, true)).toMatchObject({ unitIds: [1, 2, 3] });
+    expect(attackMoveOrder(mixed, { x: 3, y: 4 }, ME, true)).toMatchObject({
+      unitIds: [1, 2, 3],
+    });
   });
 
   it("sends a queued order for a harvester-only selection so the sim says why it refuses", () => {

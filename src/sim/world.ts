@@ -40,7 +40,8 @@ export type SimEvent =
   | { type: "slabPlaced"; player: number; x: number; y: number }
   | { type: "victory"; player: number }
   | { type: "defeat"; player: number }
-  | { type: "commandRejected"; reason: RejectReason; player: number };
+  | { type: "commandRejected"; reason: RejectReason; player: number }
+  | { type: "queueSkipped"; player: number };
 
 export interface SubmergedWyrm {
   readonly def: number;

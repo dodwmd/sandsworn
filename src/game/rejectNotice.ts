@@ -33,6 +33,8 @@ const REASON_TEXT: Readonly<Record<RejectReason, string>> = {
   tooManyCommands: "Too many commands",
 };
 
+export const QUEUE_SKIPPED_TEXT = "Some units skipped: they cannot queue orders";
+
 export function rejectText(reason: RejectReason): string {
   return REASON_TEXT[reason];
 }
@@ -49,6 +51,7 @@ function rejectionFor(snapshot: SnapshotMessage, player: number): string | undef
     if (event.type === "commandRejected" && event.player === player && isReason(event.reason)) {
       latest = REASON_TEXT[event.reason];
     }
+    if (event.type === "queueSkipped" && event.player === player) latest = QUEUE_SKIPPED_TEXT;
   }
   return latest;
 }

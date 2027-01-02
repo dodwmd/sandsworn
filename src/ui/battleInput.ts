@@ -8,9 +8,7 @@ import {
 } from "./canvasPointer";
 import {
   contextOrder,
-  QUEUE_SKIPPED_NOTICE,
   resolveSelection,
-  skippedFromQueue,
   type ClickTarget,
   type SelectedUnit,
   type UnitCommand,
@@ -45,7 +43,6 @@ export interface BattleInputPorts {
   readonly entityAt?: StructurePickPorts["entityAt"];
   readonly setRally?: RallyPorts["setRally"];
   readonly lift?: LiftPorts;
-  readonly notice?: (text: string) => void;
 }
 
 export interface BattleInput {
@@ -107,7 +104,6 @@ function orderKeyPorts(
     liveSelection,
     targetAt: (point) => ports.targetAt(point),
     send,
-    notice: ports.notice,
     placementActive: () => ports.placement?.active() === true,
     onPlacementStart: (listener) => ports.placement?.onStart(listener) ?? (() => undefined),
     overlayOpen: () => ports.overlayOpen?.() === true,
@@ -152,16 +148,11 @@ function addsNothing(picked: readonly number[], modifiers: PickModifiers): boole
   return picked.length === 0 && (modifiers.shift || modifiers.ctrl);
 }
 
-function markLoadedLifter(ports: BattleInputPorts, unit: SelectedUnit): SelectedUnit {
-  const loaded = unit.lifts && ports.lift?.carrying(unit.id) === true;
-  return loaded ? { ...unit, cannotQueue: true } : unit;
-}
-
 function liveSelectionOf(ports: BattleInputPorts, store: SelectionStore): () => SelectedUnit[] {
   return () => {
     const alive = resolveSelection(store.units, (id) => ports.lookup(id));
     if (alive.length !== store.units.length) store.set(alive.map((unit) => unit.id));
-    return alive.map((unit) => markLoadedLifter(ports, unit));
+    return alive;
   };
 }
 
@@ -186,12 +177,7 @@ function orderAt(
 ): void {
   const target = ports.targetAt(point);
   if (!target) return;
-  const selection = liveSelection();
-  const command = contextOrder(selection, target, ports.player, modifiers?.shift === true);
-  send(command);
-  if (skippedFromQueue(selection, command, ports.player)) {
-    ports.notice?.(QUEUE_SKIPPED_NOTICE);
-  }
+  send(contextOrder(liveSelection(), target, ports.player, modifiers?.shift === true));
 }
 
 export function bindBattleInput(ports: BattleInputPorts): BattleInput {

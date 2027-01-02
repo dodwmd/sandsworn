@@ -9,7 +9,6 @@ export interface SelectedUnit {
   readonly armed: boolean;
   readonly lifts: boolean;
   readonly harvests: boolean;
-  readonly cannotQueue?: boolean;
 }
 
 type EntityTarget = Cell & {
@@ -88,27 +87,6 @@ function ownUnits(selection: readonly SelectedUnit[], player: number): SelectedU
 
 const ids = (units: readonly SelectedUnit[]): number[] => units.map((unit) => unit.id);
 
-export const QUEUE_SKIPPED_NOTICE =
-  "Harvesters and loaded lifters skipped: they cannot queue orders";
-
-const refusesQueue = (unit: SelectedUnit): boolean => unit.harvests || unit.cannotQueue === true;
-
-export function skippedFromQueue(
-  selection: readonly SelectedUnit[],
-  command: UnitCommand | undefined,
-  player: number,
-): boolean {
-  if (command?.type === undefined || command.type === "attack") return false;
-  if (!("queued" in command) || !("unitIds" in command)) return false;
-  const named = new Set(command.unitIds);
-  return ownUnits(selection, player).some((unit) => refusesQueue(unit) && !named.has(unit.id));
-}
-
-function queueable(units: readonly SelectedUnit[], queued: boolean): readonly SelectedUnit[] {
-  const workers = units.filter((unit) => !refusesQueue(unit));
-  return queued && workers.length > 0 ? workers : units;
-}
-
 const queuedFlag = (queued: boolean): { queued?: true } => (queued ? { queued: true } : {});
 
 function cellCommand(
@@ -120,7 +98,7 @@ function cellCommand(
   if (units.length === 0 || !isCell(cell)) return undefined;
   return {
     type,
-    unitIds: ids(queueable(units, queued)),
+    unitIds: ids(units),
     x: cell.x,
     y: cell.y,
     ...queuedFlag(queued),
@@ -135,7 +113,7 @@ function attackOrder(
 ): UnitCommand | undefined {
   const armed = ownUnits(selection, player).filter((u) => u.armed);
   if (armed.length === 0 || !isNonNegativeInteger(targetId)) return undefined;
-  const named = ids(queueable(armed, queued));
+  const named = ids(armed);
   return { type: "attack", unitIds: named, targetId, ...queuedFlag(queued) };
 }
 

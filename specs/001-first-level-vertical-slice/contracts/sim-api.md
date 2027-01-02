@@ -51,6 +51,7 @@ The worker posts one snapshot per wake that ran at least one step (#366): the st
 | `unitLifted`, `unitDropped`, `buildComplete`, `harvesterDelivered` | the entity `id` is in P's visible entities (own entities always are) |
 | `structureReady` | `player` is P |
 | `commandRejected` | `player` is P |
+| `queueSkipped` | `player` is P |
 | `victory`, `defeat` | always (global; the client keeps only its own player's) |
 | `slabPlaced` | `player` is P, or P can currently see tile `x`,`y` (a slab laid in the fog reaches P through the snapshot `slabs` layer when the tile is first seen) |
 

@@ -36,13 +36,11 @@ function cannotQueue(world: World, options: OrderQueueOptions, id: number): bool
 }
 
 function refusalFor(world: World, options: OrderQueueOptions, ids: number[]): RejectReason | null {
-  for (const id of ids) {
-    if (cannotQueue(world, options, id)) return "cannotQueue";
-    if (isBusy(world, id) && world.orderQueue.lengthOf(id) >= options.limit) {
-      return "orderQueueFull";
-    }
-  }
-  return null;
+  if (ids.length === 0) return "cannotQueue";
+  const full = ids.some(
+    (id) => isBusy(world, id) && world.orderQueue.lengthOf(id) >= options.limit,
+  );
+  return full ? "orderQueueFull" : null;
 }
 
 function legOf(world: World, command: Queueable): OrderLeg {
@@ -68,9 +66,15 @@ function namedUnits(command: Queueable): number[] {
 }
 
 export function createQueueGuard(options: OrderQueueOptions): CommandHandler {
-  return (world, _player, command) => {
+  return (world, player, command) => {
     if (!isQueuedOrder(command)) return null;
-    return refusalFor(world, options, namedUnits(command));
+    const named = namedUnits(command);
+    const queueable = named.filter((id) => !cannotQueue(world, options, id));
+    const refusal = refusalFor(world, options, queueable);
+    if (refusal !== null || queueable.length === named.length) return refusal;
+    command.unitIds = queueable;
+    world.events.push({ type: "queueSkipped", player });
+    return null;
   };
 }
 
