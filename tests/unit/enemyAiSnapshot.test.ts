@@ -35,9 +35,9 @@ describe("buildAiSnapshot ownership", () => {
     const holding = spawn(world, "infantry", ENEMY_SEAT, { x: 16, y: 11 });
     world.store.order[holding] = Order.Hold;
     expect(snapshotOf(world).units).toEqual([
-      { id: idle, defId: "infantry", x: 12, y: 10, activity: "idle" },
-      { id: moving, defId: "scout-buggy", x: 14, y: 11, activity: "busy" },
-      { id: holding, defId: "infantry", x: 16, y: 11, activity: "busy" },
+      { id: idle, defId: "infantry", x: 12, y: 10, activity: "idle", firing: false },
+      { id: moving, defId: "scout-buggy", x: 14, y: 11, activity: "busy", firing: false },
+      { id: holding, defId: "infantry", x: 16, y: 11, activity: "busy", firing: false },
     ]);
   });
 

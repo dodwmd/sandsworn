@@ -2,6 +2,7 @@ import { isBuildOrderDone } from "./buildOrder";
 import { isGateOpen, waveShift } from "./gate";
 import { countById, takeOne } from "./counts";
 import { planUnitQueue } from "./production";
+import { trackLaunch } from "./waveMemory";
 import { DEFAULT_WAVE_GRACE_TICKS } from "./types";
 import type {
   AiCommand,
@@ -99,7 +100,12 @@ function launchFrom(
     return { commands: [], state: current };
   }
   const target = attackTarget(snapshot, config);
-  const advanced = { ...current.memory, launchedWaves: current.memory.launchedWaves + 1 };
+  const advanced = trackLaunch(
+    { ...current.memory, launchedWaves: current.memory.launchedWaves + 1 },
+    config,
+    snapshot,
+    unitIds,
+  );
   return {
     commands: [{ type: "attackMove", unitIds, x: target.x, y: target.y }],
     state: currentWave(config, advanced),
