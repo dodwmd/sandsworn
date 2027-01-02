@@ -71,7 +71,7 @@ describe("project skills", () => {
   it("pins the exempt skills and finds the project skills", () => {
     const found = skillDirectories();
     expect(EXEMPT.filter((name) => !found.includes(name))).toEqual([]);
-    expect(checked().sort()).toEqual(expect.arrayContaining(Object.keys(REQUIRED).sort()));
+    expect(checked()).toEqual(expect.arrayContaining(Object.keys(REQUIRED)));
   });
 
   it.each(skillDirectories())("%s has frontmatter naming its directory", (name) => {

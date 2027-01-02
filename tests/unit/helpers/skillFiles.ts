@@ -20,7 +20,7 @@ export const hasSkillFile = (name: string): boolean =>
 
 export const skillText = (name: string): string => read(`${SKILLS_DIR}/${name}/SKILL.md`);
 
-export function makeTargets(): string[] {
+function makeTargets(): string[] {
   const line = /^TARGETS := (.*)$/m.exec(read("Makefile"));
   return [...(line?.[1] ?? "").split(" "), "help"];
 }
