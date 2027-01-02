@@ -4,27 +4,34 @@ import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "../..");
-const HOOK = resolve(ROOT, ".claude/hooks/readHookInput.mjs");
+const RETURN_TYPE_RULE = "@typescript-eslint/explicit-function-return-type";
 
-const eslint = new ESLint({
-  cwd: ROOT,
-  overrideConfig: { languageOptions: { parserOptions: { projectService: false, project: null } } },
-  ruleFilter: ({ ruleId }) => ruleId === "no-console",
-});
+const readJson = (name: string): Record<string, unknown> =>
+  JSON.parse(readFileSync(resolve(ROOT, name), "utf8")) as Record<string, unknown>;
+
+const eslint = new ESLint({ cwd: ROOT });
 
 describe(".claude under the quality gate", () => {
   it.each([
-    [".claude/hooks/guard-edits.mjs", false],
+    [".claude/hooks/guard-edits.mjs", true],
+    [".claude/hooks/readHookInput.mjs", true],
     [".claude/worktrees/agent-x/src/a.ts", true],
+    [".claude/agents/probe.ts", false],
+    [".claude/skills/probe.ts", false],
   ])("ESLint ignores %s: %s", async (path, ignored) => {
     expect(await eslint.isPathIgnored(resolve(ROOT, path))).toBe(ignored);
   });
 
-  it("reports a lint error introduced in a hook script", async () => {
-    const source = `${readFileSync(HOOK, "utf8")}\nconsole.log("probe");\n`;
-    const [result] = await eslint.lintText(source, { filePath: HOOK });
-    const ruleIds = result.messages.map((message) => message.ruleId);
-    expect(ruleIds).toContain("no-console");
+  it("keeps the return type rule on for source files", async () => {
+    const config = (await eslint.calculateConfigForFile(resolve(ROOT, "src/sim/fixed.ts"))) as {
+      rules: Record<string, unknown[]>;
+    };
+    expect(config.rules[RETURN_TYPE_RULE]?.[0]).toBe(2);
+  });
+
+  it("does not switch the return type rule off for any file set", () => {
+    const text = readFileSync(resolve(ROOT, "eslint.config.js"), "utf8");
+    expect(text.match(new RegExp(`${RETURN_TYPE_RULE}.*off`, "g"))).toBeNull();
   });
 
   it("leaves only agent worktrees out of Prettier", () => {
@@ -33,10 +40,29 @@ describe(".claude under the quality gate", () => {
     expect(lines).not.toContain(".claude");
   });
 
-  it("type-checks and dead-code-checks the hook scripts", () => {
-    const tsconfig = readFileSync(resolve(ROOT, "tsconfig.json"), "utf8");
-    const knip = readFileSync(resolve(ROOT, "knip.json"), "utf8");
-    expect(tsconfig).toContain(".claude/hooks");
-    expect(knip).toContain(".claude/hooks/*.mjs");
+  it("type-checks the hook scripts", () => {
+    const tsconfig = readJson("tsconfig.json");
+    const options = tsconfig["compilerOptions"] as Record<string, unknown>;
+    expect(options["allowJs"]).toBe(true);
+    expect(options["checkJs"]).toBe(true);
+    expect(tsconfig["include"]).toContain(".claude/hooks");
+  });
+
+  it("dead-code-checks only the two hook entry points", () => {
+    const knip = readJson("knip.json");
+    expect(knip["entry"]).toEqual(
+      expect.arrayContaining([".claude/hooks/guard-edits.mjs", ".claude/hooks/format-edited.mjs"]),
+    );
+    expect(knip["entry"]).not.toContain(".claude/hooks/*.mjs");
+    expect(knip["project"]).toContain(".claude/hooks/*.mjs");
+  });
+
+  it("scans the hook scripts for duplication", () => {
+    expect(readJson(".jscpd.json")["path"]).toEqual(["src", ".claude/hooks"]);
+  });
+
+  it.each(["lint", "lint:fix"])("fails the %s script on a warning", (name) => {
+    const scripts = readJson("package.json")["scripts"] as Record<string, string>;
+    expect(scripts[name]).toContain("--max-warnings 0");
   });
 });

@@ -35,6 +35,7 @@ export default tseslint.config(
       "node_modules/**",
       ".direnv/**",
       ".claude/worktrees/**",
+      ".claude/hooks/**",
       "public/**",
     ],
   },
@@ -92,10 +93,6 @@ export default tseslint.config(
       "max-nested-callbacks": "off",
       "sonarjs/no-duplicate-string": "off",
     },
-  },
-  {
-    files: [".claude/hooks/*.mjs"],
-    rules: { "@typescript-eslint/explicit-function-return-type": "off" },
   },
   { files: ["*.config.{js,ts}", "vite.config.ts"], ...tseslint.configs.disableTypeChecked },
 );

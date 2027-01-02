@@ -44,6 +44,9 @@ function textAfter(toolName, toolInput, before) {
   return typeof toolInput.content === "string" ? toolInput.content : "";
 }
 
+/** @param {unknown} content */
+const isTextOrAbsent = (content) => content === undefined || typeof content === "string";
+
 /**
  * @param {string} toolName
  * @param {import("./readHookInput.mjs").ToolInput | undefined} toolInput
@@ -53,6 +56,9 @@ function violation(toolName, toolInput) {
   const path = canonicalPath(toolInput.file_path);
   if (PROTECTED_FILE.test(path.split("\\").join("/"))) {
     return "tests/golden/hashes.json changes only through `make golden-update`.";
+  }
+  if (toolName === "Write" && !isTextOrAbsent(toolInput.content)) {
+    return "The Write content is not text, so the edit cannot be checked.";
   }
   const before = currentText(path);
   if (occurrences(textAfter(toolName, toolInput, before)) > occurrences(before)) {
