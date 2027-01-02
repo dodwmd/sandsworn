@@ -4,7 +4,7 @@ import { Outcome } from "../../src/sim/battle";
 import { BATTLE_TICKS, runBattle } from "./support/battleReplayScenario";
 
 const SEED = 11;
-const SHOTS_FIRED = 107;
+const SHOTS_FIRED = 111;
 const PROBES = [0, 30, 60, 100, 150, 200, 300, BATTLE_TICKS - 1];
 
 describe("battle replay through installGameSystems", () => {
@@ -15,10 +15,10 @@ describe("battle replay through installGameSystems", () => {
   it("kills and ends the battle at pinned ticks", () => {
     const { eventTicks } = runBattle(SEED);
     expect(eventTicks).toEqual({
-      assetAttacked: [0, 0, 0, 0, 0, 0, 36, 100, 120, 180, 200, 270, 300, 360, 400],
-      unitDied: [24, 60, 240, 330],
-      structureDestroyed: [72, 150, 450],
-      victory: [450],
+      assetAttacked: [0, 0, 0, 0, 0, 0, 40, 48, 100, 107, 139, 140, 155, 180, 204, 270, 312],
+      unitDied: [36, 80, 200, 240],
+      structureDestroyed: [72, 150, 330],
+      victory: [330],
     });
   });
 

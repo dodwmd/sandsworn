@@ -77,9 +77,9 @@ function completesOnNextStep(sim: Sim): boolean {
 }
 
 describe("installGameSystems", () => {
-  it("installs movement, flight, lifter, vibration, wyrms, wyrm disturbance, combat, victory, economy, production, harvester relief, storm and the order queue once each and the Sim-owned fog layer", () => {
+  it("installs movement, flight, lifter, vibration, wyrms, wyrm disturbance, combat, idle response, victory, economy, production, harvester relief, storm and the order queue once each and the Sim-owned fog layer", () => {
     const sim = newSim();
-    expect(sim.systems).toHaveLength(14);
+    expect(sim.systems).toHaveLength(15);
     expect(sim.handlers).toHaveLength(5);
     expect(sim.fog).toBeDefined();
   });

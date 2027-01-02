@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   MAX_ALERT_TICKS,
+  MAX_IDLE_RESPONSE_RANGE,
+  MAX_IDLE_SCAN_TICKS,
   MAX_COST,
   MAX_DISTURBANCE_CELL_SIZE,
   MAX_DISTURBANCE_RANGE,
@@ -11,6 +13,7 @@ import {
   MAX_REPLACEMENT_INTERVAL_TICKS,
   MIN_DISTURBANCE_CELL_SIZE,
   MIN_DISTURBANCE_RANGE,
+  MIN_IDLE_RESPONSE_RANGE,
 } from "./limits";
 import { parseOrThrow } from "./parseOrThrow";
 
@@ -30,6 +33,7 @@ import { parseOrThrow } from "./parseOrThrow";
  * - replacementHarvester: every intervalTicks a lifter flies the harvester unit to a seat that owns a
  *   refinery, has none alive or queued and cannot buy one
  * - assetAlert: cooldownTicks before the same struck asset raises another assetAttacked event, minimapPingTicks the ping lifetime on the minimap (orchestrator decision, owner to confirm)
+ * - idleResponse: an idle armed ground unit of a human seat (not on hold; AI seats command their own units) that sees a hostile unit it can hit within range thousandths of a tile attack-moves to it; idle units are scanned every scanTicks (orchestrator decision, owner to confirm)
  * - wyrmAlert: ticks the wyrm sign banner and the minimap ping stay visible after the latest event
  */
 const WyrmAlertSchema = z.strictObject({
@@ -40,6 +44,11 @@ const WyrmAlertSchema = z.strictObject({
 const AssetAlertSchema = z.strictObject({
   cooldownTicks: z.number().int().min(1).max(MAX_ALERT_TICKS),
   minimapPingTicks: z.number().int().min(1).max(MAX_ALERT_TICKS),
+});
+
+const IdleResponseSchema = z.strictObject({
+  range: z.number().int().min(MIN_IDLE_RESPONSE_RANGE).max(MAX_IDLE_RESPONSE_RANGE),
+  scanTicks: z.number().int().min(1).max(MAX_IDLE_SCAN_TICKS),
 });
 
 const ReplacementHarvesterSchema = z.strictObject({
@@ -67,9 +76,11 @@ const RulesSchema = z.strictObject({
   replacementHarvester: ReplacementHarvesterSchema,
   wyrmAlert: WyrmAlertSchema,
   assetAlert: AssetAlertSchema,
+  idleResponse: IdleResponseSchema,
 });
 
 export type Rules = z.infer<typeof RulesSchema>;
+export type IdleResponseRules = Rules["idleResponse"];
 export type ReplacementHarvesterRules = Rules["replacementHarvester"];
 export type ProductionRules = Pick<
   Rules,

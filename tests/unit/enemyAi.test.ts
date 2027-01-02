@@ -124,8 +124,8 @@ describe("enemy AI commands", () => {
 });
 
 describe("enemy AI installation", () => {
-  it("adds one system for the AI seat on top of the fourteen game systems", () => {
-    expect(aiSim().systems).toHaveLength(15);
+  it("adds one system for the AI seat on top of the fifteen game systems", () => {
+    expect(aiSim().systems).toHaveLength(16);
   });
 });
 

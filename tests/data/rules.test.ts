@@ -12,7 +12,10 @@ import {
   MIN_DISTURBANCE_RANGE,
   MAX_MOVE_VIBRATION,
   MAX_REPAIR_HP_PER_SECOND,
+  MAX_IDLE_RESPONSE_RANGE,
+  MAX_IDLE_SCAN_TICKS,
   MAX_REPLACEMENT_INTERVAL_TICKS,
+  MIN_IDLE_RESPONSE_RANGE,
 } from "../../src/data/limits";
 import { loadRules } from "../../src/data/rules";
 import { MAX_VIBRATION } from "../../src/sim/vibration";
@@ -20,6 +23,7 @@ import { MAX_VIBRATION } from "../../src/sim/vibration";
 const replacementHarvester = { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" };
 const wyrmAlert = { bannerTicks: 100, minimapPingTicks: 200 };
 const assetAlert = { cooldownTicks: 40, minimapPingTicks: 240 };
+const idleResponse = { range: 16000, scanTicks: 10 };
 const valid = {
   lowPowerBuildSpeed: 500,
   queueLimit: 5,
@@ -35,6 +39,7 @@ const valid = {
   replacementHarvester,
   wyrmAlert,
   assetAlert,
+  idleResponse,
 };
 
 describe("loadRules", () => {
@@ -141,6 +146,21 @@ describe("loadRules", () => {
       "an unknown replacement field",
       { ...valid, replacementHarvester: { ...replacementHarvester, extra: 1 } },
     ],
+    ["a missing idleResponse", { ...valid, idleResponse: undefined }],
+    [
+      "an idle response range below its minimum",
+      { ...valid, idleResponse: { ...idleResponse, range: MIN_IDLE_RESPONSE_RANGE - 1 } },
+    ],
+    [
+      "an idle response range above its limit",
+      { ...valid, idleResponse: { ...idleResponse, range: MAX_IDLE_RESPONSE_RANGE + 1 } },
+    ],
+    ["a zero idle scan interval", { ...valid, idleResponse: { ...idleResponse, scanTicks: 0 } }],
+    [
+      "an idle scan interval above its limit",
+      { ...valid, idleResponse: { ...idleResponse, scanTicks: MAX_IDLE_SCAN_TICKS + 1 } },
+    ],
+    ["an unknown idle response field", { ...valid, idleResponse: { ...idleResponse, extra: 1 } }],
     ["a missing assetAlert", { ...valid, assetAlert: undefined }],
     ["a zero alert cooldown", { ...valid, assetAlert: { ...assetAlert, cooldownTicks: 0 } }],
     [
@@ -246,6 +266,7 @@ describe("loadRules", () => {
       replacementHarvester,
       wyrmAlert,
       assetAlert: { cooldownTicks: MAX_ALERT_TICKS, minimapPingTicks: MAX_ALERT_TICKS },
+      idleResponse: { range: MAX_IDLE_RESPONSE_RANGE, scanTicks: MAX_IDLE_SCAN_TICKS },
     };
     expect(loadRules(edge)).toEqual(edge);
   });

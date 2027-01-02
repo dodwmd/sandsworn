@@ -5,6 +5,7 @@ import damageMultipliersJson from "../data/damageMultipliers.json";
 import { loadRules } from "../data/rules";
 import rulesJson from "../data/rules.json";
 import { installCombat } from "./combat";
+import { installIdleResponse } from "./idleResponse";
 import { combatTable } from "./combatTable";
 import { createDefLookup } from "./defs";
 import { installEconomy } from "./economy";
@@ -45,13 +46,11 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
   installVibration(sim, table, rules.moveVibration);
   installWyrms(sim, table, warningRangeOf(level.wyrms.params));
   installWyrmDisturbance(sim, rules);
-  installCombat(
-    sim,
-    combatTable(data, loadDamageMultipliers(damageMultipliersJson)),
-    rules.assetAlert.cooldownTicks,
-  );
-  installVictory(sim);
+  const combat = combatTable(data, loadDamageMultipliers(damageMultipliersJson));
+  installCombat(sim, combat, rules.assetAlert.cooldownTicks);
   const ground = { footprints, isFlier };
+  installIdleResponse(sim, combat, rules.idleResponse, ground);
+  installVictory(sim);
   const economy = economyTables(data, defs, speeds);
   installEconomy(sim, economy, ground);
   installAutoHarvest(sim, economy, ground);

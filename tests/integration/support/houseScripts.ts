@@ -19,6 +19,8 @@ const BASE = {
   target: ENEMY_YARD,
 } as const;
 
+const TESSARINE_LAUNCH_TICK = 22000;
+
 export const HOUSE_SCRIPTS: Readonly<Record<string, HouseScript>> = {
   meridian: {
     ...BASE,
@@ -34,6 +36,7 @@ export const HOUSE_SCRIPTS: Readonly<Record<string, HouseScript>> = {
   },
   tessarine: {
     ...BASE,
+    firstLaunchTick: TESSARINE_LAUNCH_TICK,
     structures: [
       "barracks",
       "tessarine-dust-sail",
