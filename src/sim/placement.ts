@@ -1,7 +1,11 @@
 import type { Grid } from "./terrain";
 
 type SlabRejection = "outOfBounds" | "notRock" | "alreadySlab";
-type SlabBuildRejection = SlabRejection | "notAdjacent";
+type SlabBuildRejection = SlabRejection | "notAdjacent" | "notSeen";
+
+/** Which tiles the judging seat can see; a slab it cannot see is not part of its judgement. */
+export type TileSight = (x: number, y: number) => boolean;
+
 type StructureRejection = "outOfBounds" | "noSlab" | "occupied";
 
 export type SlabResult =
@@ -28,11 +32,13 @@ export interface Footprint {
 const PLACEABLE_SLAB: SlabResult = { ok: true };
 const PLACEABLE: StructureResult = { ok: true };
 
-function slabRejection(grid: Grid, x: number, y: number): SlabRejection | undefined {
+function terrainRejection(grid: Grid, x: number, y: number): "outOfBounds" | "notRock" | undefined {
   if (!grid.inBounds(x, y)) return "outOfBounds";
-  if (grid.terrain(x, y) !== "rock") return "notRock";
-  if (grid.slab(x, y)) return "alreadySlab";
-  return undefined;
+  return grid.terrain(x, y) === "rock" ? undefined : "notRock";
+}
+
+function slabRejection(grid: Grid, x: number, y: number): SlabRejection | undefined {
+  return terrainRejection(grid, x, y) ?? (grid.slab(x, y) ? "alreadySlab" : undefined);
 }
 
 export function canPlaceSlab(grid: Grid, x: number, y: number): SlabResult {
@@ -47,14 +53,27 @@ const NEIGHBOURS = [
   [0, -1],
 ] as const;
 
-function touchesSlab(grid: Grid, x: number, y: number): boolean {
-  return NEIGHBOURS.some(([dx, dy]) => grid.inBounds(x + dx, y + dy) && grid.slab(x + dx, y + dy));
+function touchesSlab(grid: Grid, x: number, y: number, sees: TileSight): boolean {
+  return NEIGHBOURS.some(([dx, dy]) => {
+    const [nx, ny] = [x + dx, y + dy];
+    return grid.inBounds(nx, ny) && sees(nx, ny) && grid.slab(nx, ny);
+  });
 }
 
-export function canBuildSlab(grid: Grid, x: number, y: number): SlabBuildResult {
-  const verdict = canPlaceSlab(grid, x, y);
-  if (!verdict.ok) return verdict;
-  return touchesSlab(grid, x, y) ? PLACEABLE_SLAB : { ok: false, reason: "notAdjacent" };
+export const SEES_EVERYTHING: TileSight = () => true;
+const NOT_SEEN: SlabBuildResult = { ok: false, reason: "notSeen" };
+
+export function canBuildSlab(
+  grid: Grid,
+  x: number,
+  y: number,
+  sees: TileSight = SEES_EVERYTHING,
+): SlabBuildResult {
+  const terrain = terrainRejection(grid, x, y);
+  if (terrain !== undefined) return { ok: false, reason: terrain };
+  if (!sees(x, y)) return NOT_SEEN;
+  if (grid.slab(x, y)) return { ok: false, reason: "alreadySlab" };
+  return touchesSlab(grid, x, y, sees) ? PLACEABLE_SLAB : { ok: false, reason: "notAdjacent" };
 }
 
 function footprintInBounds(grid: Grid, f: Footprint): boolean {

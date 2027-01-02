@@ -65,6 +65,17 @@ describe("canBuildSlab", () => {
     expect(canBuildSlab(grid, 6, 5)).toEqual({ ok: false, reason: "notRock" });
   });
 
+  it("rejects a tile the judge cannot see before looking at its slab", () => {
+    const blind = (): boolean => false;
+    expect(canBuildSlab(rockGrid(), 5, 5, blind)).toEqual({ ok: false, reason: "notSeen" });
+    expect(canBuildSlab(rockGrid(), 6, 5, blind)).toEqual({ ok: false, reason: "notSeen" });
+  });
+
+  it("ignores a neighbour slab the judge cannot see", () => {
+    const notBase = (x: number, y: number): boolean => !(x === 5 && y === 5);
+    expect(canBuildSlab(rockGrid(), 6, 5, notBase)).toEqual({ ok: false, reason: "notAdjacent" });
+  });
+
   it("rejects an existing slab", () => {
     expect(canBuildSlab(rockGrid(), 5, 5)).toEqual({ ok: false, reason: "alreadySlab" });
   });
