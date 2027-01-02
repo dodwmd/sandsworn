@@ -3,7 +3,7 @@ import type { SnapshotMessage } from "../../src/game/protocol";
 import { SnapshotBuffer } from "../../src/game/interp";
 import { snapshotToRenderEntities } from "../../src/game/snapshotRender";
 import { NEUTRAL_COLOR, ownerColor } from "../../src/render/meshes";
-import { EMPTY_HUD } from "./support/snapshotFixtures";
+import { EMPTY_DISTURBANCE, EMPTY_HUD } from "./support/snapshotFixtures";
 import { shapeByKind, SHAPES_BY_INDEX } from "./support/kindShapes";
 import {
   byName,
@@ -44,6 +44,7 @@ function snapshotOf(
     events: [],
     vis: new Uint8Array(0),
     glint: new Int32Array(0),
+    disturbance: EMPTY_DISTURBANCE,
     slabs: new Int32Array(0),
     hud: EMPTY_HUD,
   };
