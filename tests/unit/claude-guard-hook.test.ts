@@ -114,6 +114,15 @@ describe("guard-edits hook", () => {
     },
   );
 
+  it.each([[[DIRECTIVE]], [{ text: DIRECTIVE }], [7]])(
+    "fails closed on a Write whose content is %j",
+    (content) => {
+      const run = runGuard("Write", { file_path: at("src/plain.ts"), content });
+      expect(run.status).toBe(2);
+      expect(run.stderr).toContain("content is not text");
+    },
+  );
+
   it.each([[{}], [{ file_path: 7 }]])("fails closed on an edit with tool_input %j", (toolInput) => {
     expect(runGuard("Write", toolInput).status).toBe(2);
   });

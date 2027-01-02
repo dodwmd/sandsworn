@@ -15,6 +15,7 @@ You review one pull request. You never edit code. Read CLAUDE.md and the constit
 VERDICT: APPROVE or CHANGES_REQUESTED
 
 FINDINGS:
+
 - [severity: blocker|major|minor] path:line - problem and the fix you expect
 
 REPEATS: list any block of code that the review history or commit log shows was already fixed once for a similar problem, and recommend a refactor of it. Also name each finding family (same rule or root cause) flagged in an earlier `QA round` comment that you flag again, with how many rounds have now flagged it.
