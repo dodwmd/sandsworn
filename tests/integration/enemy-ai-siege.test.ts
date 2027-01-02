@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
-import { createDefLookup, EntityKind } from "../../src/sim/defs";
-import { toInt } from "../../src/sim/fixed";
+import { createDefLookup } from "../../src/sim/defs";
 import { installGameSystems } from "../../src/sim/gameSystems";
 import { Sim } from "../../src/sim/tick";
 import { createWorld, type Player } from "../../src/sim/world";
@@ -11,7 +10,6 @@ import { requireLevel, spawnShipped } from "../unit/support/shippedData";
 const SIZE = 40;
 const SIEGE_TICKS = 700;
 const ENEMY_YARD = { x: 10, y: 8 };
-const DEFENDER_ROW = 9;
 const ARTILLERY = { x: 11, y: 21 };
 
 const data = loadGameData(rawGameContent);
@@ -37,7 +35,7 @@ function siege(): Sim {
   return sim;
 }
 
-describe("a siege the defenders answer on their own", () => {
+describe("a siege the defenders cannot answer", () => {
   const sim = siege();
   const orders = sim.generatedLog.filter(({ command }) => command.type === "attackMove");
 
@@ -47,12 +45,7 @@ describe("a siege the defenders answer on their own", () => {
     expect(sim.world.store.hp[yard ?? 0]).toBeLessThan(3000);
   });
 
-  it("walks idle defenders out to the artillery without any AI order", () => {
-    const { store } = sim.world;
-    const defenderRows = [...store.alive()]
-      .filter((id) => store.owner[id] === 1 && store.kind[id] === EntityKind.unit)
-      .map((id) => toInt(store.y[id]));
-    expect(Math.max(...defenderRows)).toBeGreaterThan(DEFENDER_ROW);
-    expect(orders).toHaveLength(0);
+  it("sends the defenders to the yard once, not once per hit", () => {
+    expect(orders).toHaveLength(1);
   });
 });

@@ -21,6 +21,7 @@ function isArmedIdleWalker(
   return (
     store.kind[id] === EntityKind.unit &&
     store.owner[id] >= 0 &&
+    !world.players[store.owner[id]].isAI &&
     store.order[id] === Order.Idle &&
     table.cooldown[store.def[id]] > 0 &&
     isGroundBody(store, ground.isFlier, id)

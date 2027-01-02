@@ -33,7 +33,7 @@ import { parseOrThrow } from "./parseOrThrow";
  * - replacementHarvester: every intervalTicks a lifter flies the harvester unit to a seat that owns a
  *   refinery, has none alive or queued and cannot buy one
  * - assetAlert: cooldownTicks before the same struck asset raises another assetAttacked event, minimapPingTicks the ping lifetime on the minimap (orchestrator decision, owner to confirm)
- * - idleResponse: an idle armed ground unit (not on hold) that sees a hostile unit it can hit within range thousandths of a tile attack-moves to it; idle units are scanned every scanTicks (orchestrator decision, owner to confirm)
+ * - idleResponse: an idle armed ground unit of a human seat (not on hold; AI seats command their own units) that sees a hostile unit it can hit within range thousandths of a tile attack-moves to it; idle units are scanned every scanTicks (orchestrator decision, owner to confirm)
  * - wyrmAlert: ticks the wyrm sign banner and the minimap ping stay visible after the latest event
  */
 const WyrmAlertSchema = z.strictObject({

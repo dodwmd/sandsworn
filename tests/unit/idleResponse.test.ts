@@ -69,6 +69,14 @@ describe("idle units respond to attackers that outrange them", () => {
     expect(toInt(sim.world.store.y[tank])).toBe(40);
   });
 
+  it("leaves an idle tank of an AI seat to the AI's own commands", () => {
+    const sim = newSim();
+    const tank = place(sim, "medium-tank", 1, { x: 20, y: 20 });
+    place(sim, "artillery", 0, { x: 20 + ARTILLERY_GAP, y: 20 });
+    stepFor(sim, WINDOW_TICKS);
+    expect(toInt(sim.world.store.x[tank])).toBe(20);
+  });
+
   it("leaves a unit on hold where it stands", () => {
     const sim = newSim();
     const tank = place(sim, "medium-tank", 0, { x: 20, y: 20 });
