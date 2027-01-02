@@ -9,6 +9,7 @@ import { createWorld, spawnEntity, type Player } from "../../../src/sim/world";
 const MOVER_DEF = 3;
 
 export const TICKS = 40;
+export const REPLAY_SEED = 42;
 const SIZE = 16;
 const SPEED = ONE / 2;
 
