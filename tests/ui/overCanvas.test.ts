@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
 import { HUD_COVER_SELECTORS } from "../../src/game/hudCover";
 import { isOverCanvas } from "../../src/ui/overCanvas";

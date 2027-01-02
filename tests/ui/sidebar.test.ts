@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { showResult } from "../../src/ui/result";
 import { createSidebar, type SidebarModel } from "../../src/ui/sidebar";
