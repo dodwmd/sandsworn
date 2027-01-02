@@ -109,7 +109,10 @@ function harvestOrder(
   return cellCommand("harvest", harvesters, cell);
 }
 
-function soleLifter(selection: readonly SelectedUnit[], player: number): SelectedUnit | undefined {
+export function soleLifter(
+  selection: readonly SelectedUnit[],
+  player: number,
+): SelectedUnit | undefined {
   const own = ownUnits(selection, player);
   const [only] = own;
   return own.length === 1 && only.lifts ? only : undefined;

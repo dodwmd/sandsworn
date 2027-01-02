@@ -77,6 +77,18 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
         action: "Unload harvesters",
         keys: "Right click your refinery with harvesters selected (they unload at once, then stand idle)",
       },
+      {
+        action: "Lifter pick up",
+        keys: "Right click one of your ground vehicles with a single lifter selected",
+      },
+      {
+        action: "Lifter set down",
+        keys: "Right click free ground with a single lifter that is carrying (the selection panel shows its cargo)",
+      },
+      {
+        action: "Plain move with a lifter",
+        keys: "Hold Meta (Cmd or Windows) and right click ground",
+      },
       { action: "Stop", keys: keyLabel(STOP_KEY) },
       { action: "Hold position", keys: keyLabel(HOLD_KEY) },
       {
