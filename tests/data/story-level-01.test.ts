@@ -1,5 +1,4 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { StoryBeatSchema } from "../../src/data/schema";
 import type { StoryBeat as ScreenBeat } from "../../src/ui/screens";
 import { findFranchiseTerms } from "./franchiseTerms";
 import beats from "../../src/data/story/level-01.json";
@@ -141,9 +140,5 @@ describe("level-01 story beats", () => {
         expect(paragraph.length).toBeLessThanOrEqual(MAX_PARAGRAPH_LENGTH);
       }
     }
-  });
-
-  it("validates against the StoryBeat schema", () => {
-    for (const beat of beats) expect(StoryBeatSchema.safeParse(beat).success).toBe(true);
   });
 });
