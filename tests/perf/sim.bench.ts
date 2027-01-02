@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Sim } from "../../src/sim/tick";
-import { buildColumn } from "../unit/support/column";
+import { buildColumn, buildJammedColumn } from "../unit/support/column";
 import { buildIdleHarvesters } from "./economyScenario";
 import { buildFullContact, buildSkirmish } from "./combatScenario";
 import { buildScenario, queryNeighbours, routeAll, vibrateAll } from "./scenario";
@@ -15,10 +15,18 @@ const TICK_BUDGET_MS = 25;
 const FULL_CONTACT_TICK_BUDGET_MS = 50;
 const FULL_CONTACT_ARMY = 150;
 const FULL_CONTACT_LARGE_ARMY = 500;
+const JAM_SETTLE_TICKS = 100;
+const JAM_TICK_BUDGET_MS = 8;
 const LANES_TICKS = 20;
 const IDLE_HARVESTERS = 200;
 const IDLE_HARVESTER_TICK_BUDGET_MS = 5;
 const IDLE_HARVESTER_TICKS = 100;
+
+function jammedColumn(): Sim {
+  const sim = buildJammedColumn();
+  for (let tick = 0; tick < JAM_SETTLE_TICKS; tick++) sim.step();
+  return sim;
+}
 
 function stepper(sim: Sim): () => void {
   return () => {
@@ -32,6 +40,11 @@ it("reports ms per operation for 300 units on a 96x96 grid", () => {
     "sim tick, 1000-unit single-file column",
     COLUMN_TICKS,
     stepper(buildColumn()),
+  );
+  const jam = measure(
+    "sim tick, 1000 units jammed behind an idle unit",
+    COLUMN_TICKS,
+    stepper(jammedColumn()),
   );
   const combat = measure("sim tick, 300 units in combat", COLUMN_TICKS, stepper(buildSkirmish()));
   const contact = measure(
@@ -75,6 +88,7 @@ it("reports ms per operation for 300 units on a 96x96 grid", () => {
       vibrateAll(scenario);
     }),
     column,
+    jam,
     combat,
     contact,
     crowd,
@@ -85,6 +99,7 @@ it("reports ms per operation for 300 units on a 96x96 grid", () => {
   ];
   process.stdout.write(`\n${timings.map(formatTiming).join("")}\n`);
   expect(column.meanMs).toBeLessThan(TICK_BUDGET_MS);
+  expect(jam.meanMs).toBeLessThan(JAM_TICK_BUDGET_MS);
   expect(combat.meanMs).toBeLessThan(TICK_BUDGET_MS);
   expect(contact.meanMs).toBeLessThan(FULL_CONTACT_TICK_BUDGET_MS);
   expect(crowd.meanMs).toBeLessThan(FULL_CONTACT_TICK_BUDGET_MS);
