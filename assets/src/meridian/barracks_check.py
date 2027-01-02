@@ -8,7 +8,7 @@ triangle cap, the 2.0 x 2.0 x 1.48 box (never over on X or Y, at most 5% under; 
 z 0, entry south and chimney east, node tree (each door leaf on the gate frame, ribs, chimney and guy anchors on their roof half),
 anchors under their host part and on its geometry, pivots on their joints, the door leaf node transforms equal to the damage
 table, vertex wear (G) in each state's band with the TEAM zone at least 0.10 lower.
-TEAM (barracks_team): islands are connected components, each at least 0.25 tile across, at most 3; the share at the RTS camera
+TEAM (structure_team): islands are connected components, each at least 0.30 tile across, at most 3; the share at the RTS camera
 is 8 to 12 percent in the rear view and as the 8-azimuth mean at wear 100 and 60. The wreck TEAM texels are a neutral dark grey
 (barracks_png). Seal (barracks_seal): no ray of 16 azimuths at 4 to 45 degrees (0.005 grid) or the RTS camera at 14, 22 and 48
 tiles sees the inside, at rest and with the door leaves run out. Interior (barracks_interior): in the states with both roof halves
@@ -33,7 +33,7 @@ import barracks_png as texture
 import barracks_seal as seal
 import barracks_states as layout
 import barracks_support as support
-import barracks_team as team
+import structure_team as team
 import barracks_travel as travel
 import factory_roofs as roofs
 import slab_works_check as base
@@ -182,7 +182,7 @@ def working_problems(model):
 
 def model_problems(model, rest):
     found = base.check_contract(model) + check_orientation(model) + check_tree(model) + check_anchors(model)
-    found += check_pivots(model, rest) + check_node_damage(model, rest) + check_wreck_team(model) + team.team_problems(model)
+    found += check_pivots(model, rest) + check_node_damage(model, rest) + check_wreck_team(model) + team.team_problems(model, "medium")
     box, size = base.check_box(model, BOX)
     wear_problems, mean = base.check_wear(model)
     found += geometry_problems(model) + working_problems(model) + box + wear_problems

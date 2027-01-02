@@ -1,10 +1,10 @@
-"""TEAM zone checks on one barracks GLB (plain Python with numpy, no Blender).
+"""TEAM zone checks on one structure GLB (plain Python with numpy, no Blender).
 
 Islands are the connected components of TEAM triangles (triangles that share a corner position, whatever part they belong to);
-none is merged by name. Each island must reach 0.25 tile in its longest extent (chapter 00 2.3) and the count stays within
+none is merged by name. Each island must reach 0.30 tile in its longest extent (chapter 00 2.3, structures) and the count stays within
 MAX_ISLANDS. The share is the TEAM pixels over the model pixels of the RTS camera (22 tiles, pitch 30 degrees, 1080p), from the
-rear (azimuth 180) and as the mean of 8 azimuths; it must sit in the structure-medium band of 8 to 12 percent at wear 100 and
-wear 60 (the damaged states are measured and printed).
+rear (azimuth 180) and as the mean of 8 azimuths; it must sit in the band of the size class (chapter 00 2.3: medium 8 to 12
+percent, large 6 to 10) at wear 100 and wear 60 (the damaged states are measured and printed).
 """
 
 import numpy as np
@@ -12,9 +12,9 @@ import numpy as np
 import barracks_raster as shots
 from compare_glb import accessor
 
-MIN_EXTENT = 0.25
+MIN_EXTENT = 0.30
 MAX_ISLANDS = 3
-BAND = (8.0, 12.0)
+BANDS = {"medium": (8.0, 12.0), "large": (6.0, 10.0)}
 BAND_WEARS = (100, 60)
 AZIMUTHS = tuple(range(0, 360, 45))
 REAR = 180
@@ -71,17 +71,18 @@ def share(triangles, flags, azimuth):
     return 100.0 * flags[shown].sum() / len(shown)
 
 
-def share_problems(model, triangles, flags):
+def share_problems(model, triangles, flags, size_class):
     rear = share(triangles, flags, REAR)
     mean = float(np.mean([share(triangles, flags, azimuth) for azimuth in AZIMUTHS]))
     print(f"TEAM_SHARE wear={model.wear} rear={rear:.1f} mean={mean:.1f}")
     if model.wear not in BAND_WEARS:
         return []
-    return [f"TEAM share {name} {value:.1f} percent outside {BAND}" for name, value in (("rear", rear), ("mean", mean)) if not BAND[0] <= value <= BAND[1]]
+    low, high = BANDS[size_class]
+    return [f"TEAM share {name} {value:.1f} percent outside {low:g} to {high:g} ({size_class})" for name, value in (("rear", rear), ("mean", mean)) if not low <= value <= high]
 
 
-def team_problems(model):
+def team_problems(model, size_class):
     triangles, flags = triangles_with_team(model)
     found, problems = island_problems(triangles, flags)
     print(f"TEAM_ISLANDS wear={model.wear} count={len(found)} extents={[round(float((high - low).max()), 2) for low, high in found]}")
-    return problems + share_problems(model, triangles, flags)
+    return problems + share_problems(model, triangles, flags, size_class)

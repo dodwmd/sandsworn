@@ -292,11 +292,33 @@
   color: #ff6b5c;
 }
 
-.ui-toast {
+#ui > .ui-lane {
+  pointer-events: none;
+}
+
+.ui-lane {
   position: absolute;
   top: 1rem;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16rem);
+}
+
+.ui-lane > * {
+  pointer-events: none;
+}
+
+.ui-lane > .ui-alert-banner {
+  pointer-events: auto;
+}
+
+.ui-toast {
+  order: 1;
+  margin: 0;
   padding: 0.4rem 1rem;
   color: #2b2116;
   background: #7bd389;
@@ -308,10 +330,8 @@
 }
 
 .ui-alert-banner {
-  position: absolute;
-  top: 3.5rem;
-  left: 1rem;
-  max-width: calc(100% - 18rem);
+  order: 2;
+  max-width: 100%;
   padding: 0.4rem 1rem;
   color: #fff;
   background: #c0392b;
@@ -329,6 +349,16 @@
 
 .ui-toast[hidden] {
   display: none;
+}
+
+.ui-toast-storm {
+  order: 3;
+  max-width: 100%;
+  padding: 0.25rem 0.5rem;
+  color: #f2e6cf;
+  background: #a8482f;
+  font-size: 0.8125rem;
+  white-space: nowrap;
 }
 
 .ui-hud-notice[hidden],

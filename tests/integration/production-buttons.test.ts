@@ -67,6 +67,7 @@ function mountOn(sim: Sim, barracksId: number): { root: HTMLElement; feed: () =>
       queueLimit: 5,
       slabCost: 20,
       sellRefundPercent: 50,
+      stormSchedules: [],
       placement: new PlacementMode(0),
       selection,
       unitDefOf: () => undefined,
