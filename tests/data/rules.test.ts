@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import rulesJson from "../../src/data/rules.json";
 import {
+  MAX_ALERT_TICKS,
   MAX_COST,
   MAX_MOVE_VIBRATION,
   MAX_REPLACEMENT_INTERVAL_TICKS,
@@ -9,6 +10,7 @@ import { loadRules } from "../../src/data/rules";
 import { MAX_VIBRATION } from "../../src/sim/vibration";
 
 const replacementHarvester = { intervalTicks: 1200, harvester: "harvester", lifter: "lifter" };
+const wyrmAlert = { bannerTicks: 100, minimapPingTicks: 200 };
 const valid = {
   lowPowerBuildSpeed: 500,
   queueLimit: 5,
@@ -16,6 +18,7 @@ const valid = {
   slabCost: 20,
   sellRefundPercent: 50,
   replacementHarvester,
+  wyrmAlert,
 };
 
 describe("loadRules", () => {
@@ -44,6 +47,7 @@ describe("loadRules", () => {
         slabCost: 20,
         sellRefundPercent: 50,
         replacementHarvester,
+        wyrmAlert,
       },
     ],
     ["a missing sellRefundPercent", { ...valid, sellRefundPercent: undefined }],
@@ -63,6 +67,7 @@ describe("loadRules", () => {
         moveVibration: 4,
         slabCost: 20,
         sellRefundPercent: 50,
+        wyrmAlert,
       },
     ],
     [
@@ -95,6 +100,17 @@ describe("loadRules", () => {
       "an unknown replacement field",
       { ...valid, replacementHarvester: { ...replacementHarvester, extra: 1 } },
     ],
+    ["a missing wyrmAlert", { ...valid, wyrmAlert: undefined }],
+    ["a zero banner lifetime", { ...valid, wyrmAlert: { ...wyrmAlert, bannerTicks: 0 } }],
+    [
+      "a fractional ping lifetime",
+      { ...valid, wyrmAlert: { ...wyrmAlert, minimapPingTicks: 1.5 } },
+    ],
+    [
+      "a ping lifetime above its limit",
+      { ...valid, wyrmAlert: { ...wyrmAlert, minimapPingTicks: MAX_ALERT_TICKS + 1 } },
+    ],
+    ["an unknown wyrmAlert field", { ...valid, wyrmAlert: { ...wyrmAlert, extra: 1 } }],
     ["a zero moveVibration", { ...valid, moveVibration: 0 }],
     ["a fractional moveVibration", { ...valid, moveVibration: 1.5 }],
     ["a moveVibration above the vibration ceiling", { ...valid, moveVibration: 256 }],
@@ -116,6 +132,7 @@ describe("loadRules", () => {
       slabCost: MAX_COST,
       sellRefundPercent: 100,
       replacementHarvester,
+      wyrmAlert,
     };
     expect(loadRules(edge)).toEqual(edge);
   });

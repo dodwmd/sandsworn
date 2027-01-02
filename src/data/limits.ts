@@ -20,6 +20,7 @@ export const MAX_WYRM_DEVOUR_COOLDOWN = 12_000;
 export const MAX_WYRM_SUBMERGE_TICKS = 12_000;
 export const MAX_MOVE_VIBRATION = 255;
 export const MAX_REPLACEMENT_INTERVAL_TICKS = 72_000;
+export const MAX_ALERT_TICKS = 72_000;
 export const MAX_STORM_TICKS = 1_000_000;
 export const MAX_STORM_SPEED = 10_000;
 export const MAX_STORM_WIDTH = 1000;

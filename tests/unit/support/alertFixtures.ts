@@ -1,8 +1,10 @@
-import type { AlertConfig, AlertInput, Point, StormTiming } from "../../../src/ui/alerts";
+import type { AlertConfig, AlertInput, StormTiming } from "../../../src/ui/alerts";
+import type { WyrmEvent } from "../../../src/ui/wyrmAlerts";
 
-export const config: AlertConfig = { warnDistance: 10, wyrmBannerTicks: 60 };
+export const config: AlertConfig = { wyrmBannerTicks: 60 };
 
-export const at = (id: number, x: number, y: number): Point => ({ id, x, y });
+export const sign = (x: number, y: number): WyrmEvent => ({ type: "wyrmSign", x, y });
+export const warning = (x: number, y: number): WyrmEvent => ({ type: "wyrmWarning", x, y });
 
 export function schedule(overrides: Partial<StormTiming> = {}): StormTiming {
   return {
@@ -14,11 +16,6 @@ export function schedule(overrides: Partial<StormTiming> = {}): StormTiming {
   };
 }
 
-export function input(wyrmX: number | null, overrides: Partial<AlertInput> = {}): AlertInput {
-  return {
-    storm: null,
-    wyrms: wyrmX === null ? [] : [at(7, wyrmX, 0)],
-    ownUnits: [at(1, 0, 0)],
-    ...overrides,
-  };
+export function input(events: readonly WyrmEvent[] = [], alertedCount = 0): AlertInput {
+  return { storm: null, events, alertedCount };
 }

@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { MAX_COST, MAX_MOVE_VIBRATION, MAX_REPLACEMENT_INTERVAL_TICKS } from "./limits";
+import {
+  MAX_ALERT_TICKS,
+  MAX_COST,
+  MAX_MOVE_VIBRATION,
+  MAX_REPLACEMENT_INTERVAL_TICKS,
+} from "./limits";
 import { parseOrThrow } from "./parseOrThrow";
 
 /*
@@ -11,7 +16,13 @@ import { parseOrThrow } from "./parseOrThrow";
  * - sellRefundPercent: share of a structure's cost credited when it is sold
  * - replacementHarvester: every intervalTicks a lifter flies the harvester unit to a seat that owns a
  *   refinery, has none alive or queued and cannot buy one
+ * - wyrmAlert: ticks the wyrm sign banner and the minimap ping stay visible after the latest event
  */
+const WyrmAlertSchema = z.strictObject({
+  bannerTicks: z.number().int().min(1).max(MAX_ALERT_TICKS),
+  minimapPingTicks: z.number().int().min(1).max(MAX_ALERT_TICKS),
+});
+
 const ReplacementHarvesterSchema = z.strictObject({
   intervalTicks: z.number().int().min(1).max(MAX_REPLACEMENT_INTERVAL_TICKS),
   harvester: z.string().min(1),
@@ -25,6 +36,7 @@ const RulesSchema = z.strictObject({
   slabCost: z.number().int().positive().max(MAX_COST),
   sellRefundPercent: z.number().int().min(0).max(100),
   replacementHarvester: ReplacementHarvesterSchema,
+  wyrmAlert: WyrmAlertSchema,
 });
 
 export type Rules = z.infer<typeof RulesSchema>;
