@@ -7,7 +7,7 @@
 | `src/data/units.json` | `UnitDef[]` | Includes harvester, lifter, wyrm params |
 | `src/data/levels/*.json` | `LevelDef` | One file per level |
 | `src/data/story/*.json` | `StoryBeat[]` | One file per level |
-| `src/data/rules.json` | `Rules` (`src/data/rules.ts`; `ProductionRules` is a `Pick` of it) | `lowPowerBuildSpeed` (per-mille, 1 to 1000), `queueLimit` and `moveVibration` (1 to 255, equal to the sim `MAX_VIBRATION`); loaded by `loadRules`, separate from `loadGameData` |
+| `src/data/rules.json` | `Rules` (`src/data/rules.ts`; `ProductionRules` is a `Pick` of it) | `lowPowerBuildSpeed` (per-mille, 1 to 1000), `queueLimit`, `orderQueueLimit` (1 to 64, shift-queued legs per unit) and `moveVibration` (1 to 255, equal to the sim `MAX_VIBRATION`); loaded by `loadRules`, separate from `loadGameData` |
 | `src/data/damageMultipliers.json` | `DamageMultipliers` (`src/data/damageMultipliers.ts`) | Per-mille multiplier for every `damageType` against every `armour` class (0 to 10,000, exhaustive); loaded by `loadDamageMultipliers`, read through `damageMultiplier` in `src/sim/damage.ts` (throws `RangeError` for an unknown class) |
 
 Rules enforced at load (and by tests): every def id (and every reference to one) matches the shared def-id rule in `src/shared/def-id.ts` (`^[a-z][a-z0-9-]{0,63}$`, the same check the sim applies to commands); unique ids; all referenced ids exist; each faction can
