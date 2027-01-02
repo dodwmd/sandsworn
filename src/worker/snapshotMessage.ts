@@ -128,7 +128,14 @@ export function snapshotWith(sim: Sim, player: number, delta: StepDelta): Outgoi
   const vis = view?.vis ?? new Uint8Array(0);
   const { glint } = delta;
   const disturbance = disturbanceColumns(sim, player, view);
-  const columns = [...Object.values(entities), vis, glint, ...Object.values(disturbance)];
+  const columns = [
+    ...Object.values(entities),
+    vis,
+    glint,
+    disturbance.x,
+    disturbance.y,
+    disturbance.remaining,
+  ];
   return {
     message: {
       type: "snapshot",

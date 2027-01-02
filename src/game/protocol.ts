@@ -41,9 +41,9 @@ interface EntityColumns {
 }
 
 export interface DisturbanceColumns {
-  readonly x: Uint16Array;
-  readonly y: Uint16Array;
-  readonly remaining: Uint16Array;
+  readonly x: Uint16Array<ArrayBuffer>;
+  readonly y: Uint16Array<ArrayBuffer>;
+  readonly remaining: Uint16Array<ArrayBuffer>;
 }
 
 export interface HudQueueEntry {
