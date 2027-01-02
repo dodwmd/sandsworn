@@ -13,6 +13,8 @@ export interface Command {
 
 const RECORD = `(() => {
   window.__sentCommands = [];
+  window.__simEvents ??= [];
+  window.__workingRows ??= {};
   if (window.__wired) return;
   window.__wired = true;
   window.__worked = {};
@@ -25,6 +27,14 @@ const RECORD = `(() => {
   worker.addEventListener("message", (event) => {
     const data = event.data;
     if (!data || data.type !== "snapshot") return;
+    for (const event of data.events) {
+      if (!["unitFired", "wyrmWarning"].includes(event.type))
+        window.__simEvents.push({ tick: data.tick, ...event });
+    }
+    data.entities.id.forEach((id, row) => {
+      const state = data.entities.state[row];
+      if (state !== 0) window.__workingRows[data.entities.def[row]] = { id, def: data.entities.def[row], state };
+    });
     for (let i = 0; i < data.glint.length; i += 2) window.__glint[data.glint[i]] = data.glint[i + 1];
     data.entities.id.forEach((id, row) => {
       if (data.entities.state[row] !== 0) window.__worked[id] = true;

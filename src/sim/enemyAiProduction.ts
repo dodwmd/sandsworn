@@ -2,6 +2,7 @@ import type { PendingItem, Point } from "../ai/types";
 import type { DefLookup } from "./defs";
 import { Clearance } from "./enemyAiClearance";
 import type { AiView } from "./enemyAiView";
+import { SlabGround } from "./enemyAiSlabs";
 import { findPlacementSite } from "./enemyAiSites";
 import type { Footprint } from "./footprints";
 import { STRUCTURE_QUEUE, type QueueItem } from "./production-state";
@@ -61,6 +62,7 @@ export function productionOf(world: World, defs: DefLookup, player: number): Pro
 export interface Placement {
   sites: Partial<Record<number, Point>>;
   unplaceable: string[];
+  slabSites: Partial<Record<string, Point>>;
 }
 
 function footprintOf(view: AiView, defId: string): Footprint | undefined {
@@ -84,5 +86,6 @@ export function placementFor(view: AiView, player: number, near: Point): Placeme
     const space = footprint && clearance.spaceFor(defId, footprint);
     return !footprint || !space || !findPlacementSite(view.world, space, footprint, near);
   });
-  return { sites, unplaceable };
+  const ground = new SlabGround(view, player, clearance);
+  return { sites, unplaceable, slabSites: ground.sitesFor(unplaceable, near) };
 }

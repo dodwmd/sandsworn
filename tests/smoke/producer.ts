@@ -1,30 +1,36 @@
 import type { Cdp } from "./cdp.ts";
-import { recordWire } from "./commandWire.ts";
-import { evaluate, sendControl } from "./page.ts";
+import { recordWire, sentCommands, waitFor } from "./commandWire.ts";
+import { evaluate, sendControl, sleep } from "./page.ts";
 import { pauseSim } from "./workerProbe.ts";
 import { BARRACKS, buildBarracks } from "./producerBuild.ts";
+import { widePanelProblems } from "./producerWide.ts";
+import { structureQueuedProblems } from "./producerStructureQueued.ts";
 import { producerLayoutProblems } from "./producerLayout.ts";
-import type { Point } from "./producerMouse.ts";
+import { leftClick, type Point } from "./producerMouse.ts";
 import {
-  SELL_BUTTON,
-  clickButton,
+  pointOf,
   readPanel,
+  SELL_BUTTON,
   selectBarracks,
   selectOtherStructure,
 } from "./producerPanel.ts";
 import {
   cancelAll,
   fillQueueProblems,
+  shiftEnterProblems,
   listingProblems,
   queueFlowProblems,
 } from "./producerQueue.ts";
 
 const HOOK_SNAPSHOTS = `(() => {
-  window.__ownNow = 0;
+  window.__ownDefs = new Map();
   window.__simWorkers[0].addEventListener("message", (event) => {
     const data = event.data;
     if (!data || data.type !== "snapshot") return;
-    window.__ownNow = Array.from(data.entities.owner).filter((owner) => owner === 0).length;
+    window.__simTick = data.tick;
+    data.entities.owner.forEach((owner, row) => {
+      if (owner === 0) window.__ownDefs.set(data.entities.id[row], data.entities.def[row]);
+    });
   });
 })()`;
 
@@ -35,10 +41,37 @@ async function nonProducerProblems(page: Cdp): Promise<string[]> {
   return shows ? [`the ${other.name} panel listed units to train`] : [];
 }
 
+const SHORT_SCREEN = { width: 1280, height: 434, deviceScaleFactor: 1, mobile: false };
+const SETTLE_MS = 700;
+const AWAY_FROM_PANEL = { x: 20, y: 20 };
+const PANEL_GONE_MS = 3000;
+
 async function sellBarracks(page: Cdp, placedAt: Point): Promise<string[]> {
-  if (!(await selectBarracks(page, placedAt))) return [`the ${BARRACKS} could not be reselected`];
-  await clickButton(page, SELL_BUTTON, 0);
-  return (await readPanel(page)) === null ? [] : [`selling the ${BARRACKS} left its panel open`];
+  await page.send("Emulation.setDeviceMetricsOverride", SHORT_SCREEN);
+  await sleep(SETTLE_MS);
+  try {
+    if (!(await selectBarracks(page, placedAt))) return [`the ${BARRACKS} could not be reselected`];
+    const before = (await sentCommands(page)).length;
+    const at = await pointOf(page, SELL_BUTTON, 0);
+    if (!at) return ["the Sell button cannot be reached by scrolling the panel"];
+    await leftClick(page, at);
+    const closed = await waitFor(async () => (await readPanel(page)) === null, PANEL_GONE_MS);
+    await sleep(SETTLE_MS);
+    await leftClick(page, at);
+    const sent = (await sentCommands(page)).slice(before);
+    const sells = sent.filter((c) => c.type === "sell").length;
+    return [
+      ...(closed ? [] : [`selling the ${BARRACKS} left its panel open`]),
+      ...(sells === 1 ? [] : [`the Sell click sent ${String(sells)} sell commands`]),
+      ...(sent.length === sells
+        ? []
+        : [`a second click at the Sell place sent ${sent.map((c) => c.type).join(",")}`]),
+    ];
+  } finally {
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...AWAY_FROM_PANEL });
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    await sleep(SETTLE_MS);
+  }
 }
 
 async function inspectProducer(page: Cdp, placedAt: Point): Promise<string[]> {
@@ -46,8 +79,12 @@ async function inspectProducer(page: Cdp, placedAt: Point): Promise<string[]> {
   if (problems.length > 0) return problems;
   problems.push(...(await queueFlowProblems(page)));
   problems.push(...(await fillQueueProblems(page)));
-  problems.push(...(await producerLayoutProblems(page)));
+  problems.push(...(await producerLayoutProblems(page, () => cancelAll(page))));
   await cancelAll(page);
+  problems.push(...(await shiftEnterProblems(page)));
+  await cancelAll(page);
+  problems.push(...(await structureQueuedProblems(page)));
+  problems.push(...(await widePanelProblems(page)));
   problems.push(...(await nonProducerProblems(page)));
   problems.push(...(await sellBarracks(page, placedAt)));
   return problems;

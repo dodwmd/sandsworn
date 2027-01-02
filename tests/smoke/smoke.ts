@@ -7,13 +7,16 @@ import { fireProblems } from "./fire.ts";
 import { loopBackProblems } from "./loopBack.ts";
 import { startMiningProblems } from "./startMining.ts";
 import { helpProblems } from "./help.ts";
+import { glintMinedProblems } from "./glintMined.ts";
 import { glintTipProblems } from "./glintTip.ts";
 import { helpLayoutProblems } from "./helpLayout.ts";
 import { groupsProblems } from "./groups.ts";
+import { playJourney } from "./journey.ts";
 import { hudProblems } from "./hud.ts";
 import { orderKeyProblems } from "./orderKeys.ts";
 import { outcomeProblems } from "./outcome.ts";
 import { layoutProblems } from "./layout.ts";
+import { objectiveLayoutProblems } from "./objectiveLayout.ts";
 import { placementProblems } from "./placement.ts";
 import { producerProblems } from "./producer.ts";
 import { cameraProblems } from "./input.ts";
@@ -30,12 +33,8 @@ import { serve } from "./staticServer.ts";
 import { navigateWithProbe, readWorkerReport, workerProblems } from "./workerProbe.ts";
 
 const SETTLE_MS = 3000;
-const STEP_MS = 400;
-const POLL_MS = 100;
-const WAIT_MS = 10000;
 const EXIT_SIGINT = 130;
 const EXIT_SIGTERM = 143;
-const JOURNEY = ["Start", "Play The Meridian Combine", "Continue"];
 
 const sleep = (ms: number): Promise<void> =>
   new Promise((done) => {
@@ -45,19 +44,6 @@ const sleep = (ms: number): Promise<void> =>
 async function evaluate(page: Cdp, expression: string): Promise<unknown> {
   const reply = await page.send("Runtime.evaluate", { expression, returnByValue: true });
   return (reply.result as { value?: unknown } | undefined)?.value;
-}
-
-async function clickButton(page: Cdp, label: string): Promise<void> {
-  const script = `(() => {
-    const b = [...document.querySelectorAll("#ui button")].find((x) => x.textContent === ${JSON.stringify(label)});
-    if (b) b.click();
-    return Boolean(b);
-  })()`;
-  for (let waited = 0; waited < WAIT_MS; waited += POLL_MS) {
-    if ((await evaluate(page, script)) === true) return;
-    await sleep(POLL_MS);
-  }
-  throw new Error(`button "${label}" never appeared`);
 }
 
 async function findPage(port: number): Promise<string> {
@@ -91,10 +77,7 @@ async function playThrough(page: Cdp, url: string): Promise<string | undefined> 
   await page.send("Runtime.enable");
   await page.send("Page.enable");
   await navigateWithProbe(page, url);
-  for (const label of JOURNEY) {
-    await clickButton(page, label);
-    await sleep(STEP_MS);
-  }
+  await playJourney(page);
   await sleep(SETTLE_MS);
   const alert = await evaluate(
     page,
@@ -145,9 +128,12 @@ async function inspect(holder: PageHolder, url: string): Promise<string[]> {
   const page = await connect(await findPage(browser.port));
   holder.page = page;
   const problems = collectProblems(page);
+  const shotPath = process.env.SMOKE_SCREENSHOT;
   const screen = await playThrough(page, url);
-  if (screen) problems.push(screen);
-  else {
+  if (screen) {
+    problems.push(screen);
+    if (shotPath) await saveScreenshot(page, shotPath);
+  } else {
     problems.push(...workerProblems(await readWorkerReport(page)));
     problems.push(...(await readabilityProblems(page)));
     problems.push(...(await speedProblems(page)));
@@ -174,10 +160,13 @@ async function inspect(holder: PageHolder, url: string): Promise<string[]> {
     problems.push(...(await glintTipProblems(page)));
     problems.push(...(await helpProblems(page)));
     problems.push(...(await helpLayoutProblems(page)));
+    problems.push(...(await objectiveLayoutProblems(page)));
     problems.push(...(await outcomeProblems(page)));
+    if (shotPath && problems.length > 0) await saveScreenshot(page, shotPath);
+    const earlier = problems.length;
+    problems.push(...(await glintMinedProblems(page)));
+    if (shotPath && earlier === 0) await saveScreenshot(page, shotPath);
   }
-  const shotPath = process.env.SMOKE_SCREENSHOT;
-  if (shotPath) await saveScreenshot(page, shotPath);
   page.close();
   return problems;
 }
@@ -212,6 +201,6 @@ if (interruptedWith === undefined) {
     process.exit(1);
   }
   process.stdout.write(
-    "smoke passed: title -> house -> briefing -> battle rendered, the starting harvesters stayed idle with no order and the HUD hinted to right-click glint, a real box select and right click on glint made them mine, unload and head back to the field and the HUD supplies rose, the canvas was drawn, the player's base was framed in the player colour with no enemy colour and the minimap showed terrain, markers and the camera outline, the Pause, 1x and 2x buttons stopped, ran and doubled the sim ticks, pan key, wheel zoom, drag box and minimap click moved the view, the HUD panel read its starting glint and kept every cancel button clickable beside the production menu, a Power Plant was built from the structure list, its list item turned green and pulsed and a toast named it, B focused it from outside the list and R started placing it so a click on the ghost placed it, C started concrete and slabs were laid beside the base and a second Power Plant was placed on a block of the new slabs, a 12 px grid of real clicks at 1920x1080 selected a Power Plant, a real click selected each Power Plant, the Sell button and then two quick Delete presses each sold one so a single structureSold event arrived whose refund equals the refund shown in the panel and the spot could no longer be selected, a Barracks was built and selected and a real right click on ground sent a setRally and no unit move so the panel read its rally cell and a rally flag was drawn, another structure drew no flag and the Clear rally button sent clearRally and removed the flag, at 1280x434 with a structure selected the Battle status, the queued item's cancel button and the structure panel stayed reachable, a press-drag-release planned over free rock sent placeSlab commands for several tiles with a cost readout beside the cursor, a press and one fast move planned the same way sent them for several tiles from the pressed one, an unbuildable slab tile named its reason there, a stroke over the sidebar sent placeSlab only for what was under the cursor on the map, the label stayed clear of the HUD, the Power Plant ghost named why a tile was refused (needs concrete, blocked by a structure) and Escape kept the Ready plant, F1 opened the how-to-play overlay and every help key and action cell was wide enough and unclipped at 1280x577, 1280x720 and 1920x1080, a real box select drew selection rings and the selection panel, a real right click on glint put a harvest order for exactly the selected harvesters on a glint cell onto the worker wire, a real right click on the refinery put returnCargo for exactly those harvesters there, a real right click on ground moved the harvesters and left them idle where they stopped, real H held the selected units, a held harvester was found with the period key and its panel read Holding position, F then a left click sent attackMove for those units once, a right click and X raised no error screen, Ctrl+1 assigned and Shift+1 recalled a control group, Shift+2 twice centred the view and left the speed at 1x, a selected unit that died and whose id was reused left the selection, a double click selected more units of only the clicked unit type and L with nothing built did nothing, a Barracks was built and placed, selecting it listed only the Rifle Squad with a Queue full reason once five were queued, three panel clicks queued three squads that showed progress, a cancel click removed one, the others were built and appeared, U then Enter queued by keyboard and a shift click filled the queue, the producer panel stayed reachable under the Battle status at 1280x434, 1280x577, 1280x720 and 1920x1080, a structure that trains nothing listed no units and selling the Barracks closed its panel, a real hover over glint showed its tip with that tile's amount, a glint tile the sim reported at 0 was drawn as sand on the ground and the minimap, and the tip stayed hidden over the HUD, fogged ground and a drag and clear of the HUD boxes at a few probes beside each, a unitFired event drew a tracer and an impact flash on the canvas that then faded, and a defeat snapshot from the sim worker showed the Defeat screen with Retry and Quit to title\n",
+    "smoke passed: title -> house -> briefing -> battle rendered, the starting harvesters stayed idle with no order and the HUD hinted to right-click glint, a real box select and right click on glint made them mine, unload and head back to the field and the HUD supplies rose, the canvas was drawn, the player's base was framed in the player colour with no enemy colour and the minimap showed terrain, markers and the camera outline, the Pause, 1x and 2x buttons stopped, ran and doubled the sim ticks, pan key, wheel zoom, drag box and minimap click moved the view, the HUD panel read its starting glint and kept every cancel button clickable beside the production menu, a Power Plant was built from the structure list, its list item turned green and pulsed and a toast named it, B focused it from outside the list and R started placing it so a click on the ghost placed it, C started concrete and slabs were laid beside the base and a second Power Plant was placed on a block of the new slabs, a 12 px grid of real clicks at 1920x1080 selected a Power Plant, a real click selected each Power Plant, the Sell button and then two quick Delete presses each sold one so a single structureSold event arrived whose refund equals the refund shown in the panel and the spot could no longer be selected, a Barracks was built and selected and a real right click on ground sent a setRally and no unit move so the panel read its rally cell and a rally flag was drawn, another structure drew no flag and the Clear rally button sent clearRally and removed the flag, at 1280x434 with a structure selected the Battle status, the queued item's cancel button and the structure panel stayed reachable, a press-drag-release planned over free rock sent placeSlab commands for several tiles with a cost readout beside the cursor, a press and one fast move planned the same way sent them for several tiles from the pressed one, an unbuildable slab tile named its reason there, a stroke over the sidebar sent placeSlab only for what was under the cursor on the map, the label stayed clear of the HUD, the Power Plant ghost named why a tile was refused (needs concrete, blocked by a structure) and Escape kept the Ready plant, F1 opened the how-to-play overlay and every help key and action cell was wide enough and unclipped at 1280x577, 1280x720 and 1920x1080, a real box select drew selection rings and the selection panel, a real right click on glint put a harvest order for exactly the selected harvesters on a glint cell onto the worker wire, a real right click on the refinery put returnCargo for exactly those harvesters there, a real right click on ground moved the harvesters and left them idle where they stopped, real H held the selected units, a held harvester was found with the period key and its panel read Holding position, F then a left click sent attackMove for those units once, a right click and X raised no error screen, Ctrl+1 assigned and Shift+1 recalled a control group, Shift+2 twice centred the view and left the speed at 1x, a selected unit that died and whose id was reused left the selection, a double click selected more units of only the clicked unit type and L with nothing built did nothing, a Barracks was built and placed, selecting it listed only the Rifle Squad with a Queue full reason once five were queued, three panel clicks queued three squads that showed progress, a cancel click removed one, the others were built and appeared, U then Enter queued by keyboard and a shift click filled the queue, the producer panel stayed reachable by scrolling inside it at 1280x434, 1280x450, 1280x510, 1280x577, 1280x720 and 1920x1080 while the top region of the side column never scrolled and kept its Battle status and at least one (two at 520 px and taller) Structures list rows under the pointer, also with a structure queued, a structure that trains nothing listed no units and selling the Barracks with a real click at 1280x434 sent exactly one sell, closed its panel and a second click at the Sell place sent nothing else, a real hover over glint showed its tip with that tile's amount, a glint tile the sim reported at 0 was drawn as sand on the ground and the minimap, and the tip stayed hidden over the HUD, fogged ground and a drag and clear of the HUD boxes at a few probes beside each, a unitFired event drew a tracer and an impact flash on the canvas that then faded, the objective line read its text and took no pointer hits at 520, 800 and 1280 px wide without covering the side column or a toast, and a defeat snapshot from the sim worker showed the Defeat screen with Retry and Quit to title\n",
   );
 }

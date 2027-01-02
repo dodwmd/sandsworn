@@ -2,7 +2,7 @@ import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { SelectionStore } from "../ui/selectionStore";
 import { queueUnitCommands, type ProductionContext } from "./productionItems";
 import type { GameCommand, SnapshotMessage } from "./protocol";
-import { selectedProducer } from "./structureSelection";
+import { selectedTrainer } from "./structureSelection";
 
 export interface ProducerPorts {
   readonly context: ProductionContext;
@@ -14,7 +14,7 @@ export interface ProducerPorts {
 export function queueOnSelected(ports: ProducerPorts, unitId: string, fillQueue: boolean): void {
   const { context, selection, latest, submit } = ports;
   const snapshot = latest();
-  const producer = snapshot && selectedProducer(snapshot, selection, context.defs);
+  const producer = snapshot && selectedTrainer(snapshot, selection, context.defs);
   if (!snapshot || !producer) return;
   const copies = fillQueue ? context.queueLimit : 1;
   const commands = queueUnitCommands(context, snapshot.hud, {

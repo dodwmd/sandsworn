@@ -60,6 +60,7 @@ function tablesFor(
       unit("harvester", { class: "harvester", harvest, speed: harvesterSpeed }),
       unit("tank", {}),
       unit("lifter", { class: "air", lift: { capacity: 1 }, speed: TILES_PER_TICK }),
+      unit("statue", { speed: 0 }),
     ]),
   };
 }
@@ -71,6 +72,7 @@ export const REFINERY_DEF = defIndexOf(TABLES, "refinery");
 export const TURRET_DEF = defIndexOf(TABLES, "turret");
 export const HARVESTER_DEF = defIndexOf(TABLES, "harvester");
 export const TANK_DEF = defIndexOf(TABLES, "tank");
+export const STATUE_DEF = defIndexOf(TABLES, "statue");
 export const LIFTER_DEF = defIndexOf(TABLES, "lifter");
 const STRUCTURE_COUNT = TABLES.structures.size;
 export const DEF_COUNT = STRUCTURE_COUNT + TABLES.units.size;
@@ -103,7 +105,7 @@ export function makeEconomySim({
   const isFlier = flierLookup(defs);
   const speeds = defSpeedTable(tables, defs);
   if (movement) installMovement(sim, speeds, footprints, isFlier);
-  installEconomy(sim, economyTables(tables, defs), { footprints, isFlier });
+  installEconomy(sim, economyTables(tables, defs, speeds), { footprints, isFlier });
   return sim;
 }
 
@@ -175,3 +177,5 @@ export function digest(sim: Sim): string {
     state: Array.from(world.store.state.slice(0, end)),
   });
 }
+
+export const SPEEDS = defSpeedTable(TABLES, DEFS);

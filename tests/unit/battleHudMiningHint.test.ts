@@ -7,7 +7,7 @@ import { MINING_HINT } from "../../src/game/miningNotice";
 import type { SnapshotMessage } from "../../src/game/protocol";
 import { SimClient } from "../../src/game/simClient";
 import { createUnitDefLookup } from "../../src/game/unitDefLookup";
-import { createDefLookup } from "../../src/sim/defs";
+import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { HarvestState } from "../../src/sim/harvestState";
 import { PlacementMode } from "../../src/ui/placement";
 import { transportFactory } from "./support/fakeWorkerTransport";
@@ -66,5 +66,41 @@ describe("the battle HUD mining hint", () => {
     expect(hintOf(root)?.textContent).toBe(MINING_HINT);
     deliver([own(HarvestState.ToGlint)]);
     expect(hintOf(root)?.hidden).toBe(true);
+  });
+
+  it("shows mining guidance before the producer hint, and the selection still turns the hint off", () => {
+    const { root, deliver } = mounted();
+    const barracks: Row = {
+      id: 9,
+      x: 4,
+      y: 4,
+      owner: 0,
+      kind: EntityKind.structure,
+      def: defs.structure("barracks")?.index ?? -1,
+    };
+    deliver([own(HarvestState.Idle), barracks]);
+    expect(hintOf(root)?.textContent).toBe(MINING_HINT);
+    context.selection.setStructure(9);
+    deliver([own(HarvestState.Idle), barracks]);
+    context.selection.set([]);
+    deliver([own(HarvestState.Idle), barracks]);
+    expect(hintOf(root)?.textContent).toBe(MINING_HINT);
+    deliver([own(HarvestState.ToGlint), barracks]);
+    expect(hintOf(root)?.hidden).toBe(true);
+  });
+
+  it("falls back to the producer hint once mining has started, if nothing was selected", () => {
+    const { root, deliver } = mounted();
+    const factory: Row = {
+      id: 9,
+      x: 4,
+      y: 4,
+      owner: 0,
+      kind: EntityKind.structure,
+      def: defs.structure("factory")?.index ?? -1,
+    };
+    deliver([own(HarvestState.Idle), factory]);
+    deliver([own(HarvestState.ToGlint), factory]);
+    expect(hintOf(root)?.textContent).toBe("Select your Vehicle Factory to train units");
   });
 });
