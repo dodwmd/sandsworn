@@ -4,10 +4,11 @@ Every part is built at rest and carries its damage as a node rotation and offset
 own geometry (chapter 11 section 2). Each state is the previous one plus new damage: DELTAS lists only what is new, STATE is the
 running merge. Angles are degrees about HINGES[part] and only grow, shifts only grow per axis, gone parts stay gone, holes only add.
 
-Chapter 11 section C wear row: wear 60 loses one apron slat row; wear 25 loses two more, offsets one outrigger foot 0.05 and
-loses the ammo bin lid; the wreck loses the apron, the shield lining and the deck tarp, droops the cradle, drops the barrel and
-reduces the roof and the cradle cheek plates to scorched stubs. The cradle rides on its trunnion and the barrel slides in the cradle, so elevation
-(cradle about TRUNNION) and recoil (barrel along its own axis) are code-driven beats on top of the damage pose.
+Chapter 11 section C wear row: wear 60 loses one apron slat row; wear 25 loses one more (rows 3 and 4 of 5 are gone, 40% of the
+slats), offsets one outrigger foot 0.05 and loses the ammo bin lid; the wreck loses the apron, the shield lining and the deck tarp,
+droops the cradle 6 degrees, tips the barrel down 5 degrees about its sleeve (the row says "dropped 0.04") and reduces the roof and
+the cradle cheek plates to scorched stubs. The cradle rides on its trunnion and the barrel slides in the cradle, so elevation
+(cradle about TRUNNION) and recoil (barrel along its own axis, 0.2 as the row says) are code-driven beats on top of the damage pose.
 """
 
 from slab_works_states import merged
@@ -19,16 +20,16 @@ POD_R = 0.13
 TUBE_R = 0.075
 RAIL_X, RAIL_Z = 0.30, 0.33
 HULL_Y = (-0.60, 0.40)
-TRUNNION = (0.0, 0.12, 0.58)
-CRADLE_X, CRADLE_Y = 0.14, (-0.16, 0.54)
+TRUNNION = (0.0, 0.04, 0.58)
+CRADLE_X, CRADLE_Y = 0.14, (-0.16, 0.40)
 CRADLE_BAR_Z = 0.435
-TARP_Y, TARP_HALF = (0.20, 0.46), 0.22
+TARP_Y, TARP_HALF = (0.14, 0.40), 0.22
 BARREL_Z = TRUNNION[2]
 APRON_PIVOT = (0.0, -0.34, 0.58)
 APRON_HALF = 0.20
 APRON_CELLS = (2, 5)
-SLEEVE_Y = (0.48, 0.54)
-SLEEVE_PIVOT = (0.0, 0.51, BARREL_Z)
+SLEEVE_Y = (0.34, 0.40)
+SLEEVE_PIVOT = (0.0, 0.37, BARREL_Z)
 
 
 def skeleton_members():
@@ -57,12 +58,12 @@ HINGES = {
 }
 BEATS = {
     "elevation": {"part": "cradle", "range": (0.0, 25.0), "step": 1.0},
-    "recoil": {"part": "barrel", "distance": 0.12, "steps": 3},
+    "recoil": {"part": "barrel", "distance": 0.2, "steps": 3},
     "apron_swing": {"part": "apron", "range": (-10.0, 10.0)},
 }
 TRACK_TAGS = ("FL", "FR", "BL", "BR")
 PARENT = {
-    "cradle": "hull", "barrel": "cradle", "cheek_L": "cradle", "cheek_R": "cradle", "shield": "hull", "roof": "hull", "apron": "hull",
+    "cradle": "hull", "barrel": "cradle", "cheek_L": "cradle", "cheek_R": "cradle", "shield": "hull", "plate": "hull", "roof": "hull", "apron": "hull",
     "pedestal_L": "hull", "pedestal_R": "hull", "bin": "hull", "bin_lid": "bin", "tarp": "hull", "foot_L": "hull", "foot_R": "hull",
     **{f"track_{tag}": "hull" for tag in TRACK_TAGS},
 }

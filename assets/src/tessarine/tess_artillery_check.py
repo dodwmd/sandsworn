@@ -36,7 +36,7 @@ GROUND_GAP = 0.15
 SIDE_VOID_MIN = 0.10
 TEAM_SHARE = (7.0, 11.0)
 TEAM_MEAN_TARGET = 9.0
-PALETTE_DELTA_E_MAX = 3.0
+PALETTE_DELTA_E_MAX = artillery_maps.PALETTE_DELTA_E_MAX
 VALUE_STATES = (100, 60)
 INFO_VALUE_STATES = (25,)
 NAMES = tuple(dict.fromkeys(["hull", *states.PARENT]))
@@ -136,11 +136,19 @@ def team_islands(glb, wear, report):
     report(f"wear {wear}: every TEAM band is at least {bands.BAND_MIN_WIDTH} wide and {bands.BAND_MIN_LENGTH} long by area and boundary, not bounding box ({thin})", not thin)
 
 
-def colour_rules(glb, wear, report):
+def canvas_rules(glb, wear, report):
+    """The wreck keeps no untagged canvas (chapter 11 section 5), so it has no canvas mean."""
     sand, palette, mean = artillery_maps.canvas_distances(glb)
-    report(f"wear {wear}: canvas albedo mean {np.round(mean, 3)} CIEDE2000 to sand {', '.join(f'{v:.1f}' for v in sand.values())} >= {pal.SAND_DELTA_E_MIN}", wear == 0 or min(sand.values()) >= pal.SAND_DELTA_E_MIN)
+    if wear in VALUE_STATES:
+        print(f"CANVAS_NODES wear {wear}: " + ", ".join(f"{n[len(states.PREFIX):]} {100 * share:.1f}% of canvas at {v:.1f}" for n, (share, v) in artillery_maps.node_distances(glb).items()))
+    report(f"wear {wear}: canvas albedo mean over the camera-visible canvas of every node {np.round(mean, 3)} CIEDE2000 to sand {', '.join(f'{v:.1f}' for v in sand.values())} >= {pal.SAND_DELTA_E_MIN}", min(sand.values()) >= pal.SAND_DELTA_E_MIN)
     if wear in VALUE_STATES:
         report(f"wear {wear}: canvas albedo mean CIEDE2000 {palette:.2f} from the palette canvas <= {PALETTE_DELTA_E_MAX} (section 3)", palette <= PALETTE_DELTA_E_MAX)
+
+
+def colour_rules(glb, wear, report):
+    if wear:
+        canvas_rules(glb, wear, report)
     report(f"wear {wear}: baked base colour has {artillery_maps.amber_count(glb)} amber pixels", artillery_maps.amber_count(glb) == 0)
     team = maps.team_grey_problems(glb, wear)
     report(f"wear {wear}: TEAM albedo is neutral grey in its band ({team})", not team)
@@ -152,14 +160,12 @@ def colour_rules(glb, wear, report):
 
 
 def value_split(glb, wear, report):
-    for count_team in (True, False):
-        light, mid, dark = value.surface_shares(glb, count_team)
-        label = "with TEAM" if count_team else "without TEAM"
-        report(f"wear {wear}: pre-AO surface {label}: {100 * light:.1f}% at luminance >= {value.LIGHT_MIN} (>= {100 * value.LIGHT_SHARE_MIN:.0f}%), {100 * mid:.1f}% in {value.MID} (<= {100 * value.MID_SHARE_MAX:.0f}%), {100 * dark:.1f}% under {value.DARK_MAX}", light >= value.LIGHT_SHARE_MIN and mid <= value.MID_SHARE_MAX)
-    light, mid, dark = value.camera_shares(glb)
-    report(f"wear {wear}: pre-AO RTS pixels {100 * light:.1f}% light, {100 * mid:.1f}% mid, {100 * dark:.1f}% dark (mean of 8 azimuths)", light >= value.LIGHT_SHARE_MIN and mid <= value.MID_SHARE_MAX)
-    frame = value.mean_luminance(glb, [states.PREFIX + "hull"])
-    report(f"wear {wear}: frame tubes mean pre-AO luminance {frame:.3f} < {value.DARK_MAX}", frame < value.DARK_MAX)
+    found = value.readings(glb)
+    value.print_readings(found, wear)
+    problems = value.split_problems(found, wear)
+    report(f"wear {wear}: pre-AO value split on camera-visible area and RTS pixels, TEAM counted and left out, at least {100 * value.LIGHT_SHARE_MIN:.0f}% at luminance {value.LIGHT_MIN} and at most {100 * value.MID_SHARE_MAX:.0f}% in {value.MID} ({problems})", not problems)
+    frame = value.frame_mean(glb)
+    report(f"wear {wear}: frame tubes mean pre-AO luminance {frame:.3f} (camera-visible area) < {value.DARK_MAX}", frame < value.DARK_MAX)
 
 
 def salt_share(glb, wear, report):
@@ -174,11 +180,7 @@ def hidden_patch(glb, wear, report):
 
 def value_info(glb, wear):
     """Printed, not gated: which wear states carry the value split is an open owner question."""
-    for count_team in (True, False):
-        light, mid, dark = value.surface_shares(glb, count_team)
-        print(f"INFO wear {wear}: pre-AO surface {'with' if count_team else 'without'} TEAM: {100 * light:.1f}% light, {100 * mid:.1f}% mid, {100 * dark:.1f}% dark")
-    light, mid, dark = value.camera_shares(glb)
-    print(f"INFO wear {wear}: pre-AO RTS pixels {100 * light:.1f}% light, {100 * mid:.1f}% mid, {100 * dark:.1f}% dark")
+    value.print_readings(value.readings(glb), wear)
 
 
 def principal_extents(points):

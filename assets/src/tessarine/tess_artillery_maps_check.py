@@ -1,5 +1,7 @@
 """Baked-map checks for the Tessarine artillery GLBs: canvas distance from sand, untagged cloth at the wreck, wear G.
 
+python3 tess_artillery_maps_check.py <glb>   prints the canvas mean, its distance to the palette canvas and the distance per node.
+
 The readers and the TEAM grey, amber and wear G rules are the harvester's (tess_harvester_maps_check); this module names the artillery's
 cloth nodes and measures the canvas and the wreck cloth on them. Pure numpy.
 """
@@ -13,47 +15,44 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "meridian"))
 import meridian_bulwark_tank_check as kit
+import tess_buggy_value_check as camera
 import tess_color as color
 import tess_harvester_maps_check as maps
-import tess_infantry_visible as visible
 import tess_palette as pal
 
 PREFIX = "artillery_"
-CANVAS_NODES = tuple(PREFIX + f"track_{tag}" for tag in ("FL", "FR", "BL", "BR"))
-WRECK_CLOTH_NODES = tuple(PREFIX + name for name in ("roof", "cheek_L", "cheek_R", "bin", "foot_L", "foot_R", "pedestal_L", "pedestal_R", "track_FL", "track_FR", "track_BL", "track_BR"))
+CANVAS_NODES = tuple(PREFIX + name for name in ("track_FL", "track_FR", "track_BL", "track_BR", "pedestal_L", "pedestal_R", "foot_L", "foot_R", "bin", "plate", "shield", "apron", "tarp", "barrel", "roof", "cheek_L", "cheek_R"))
+WRECK_CLOTH_NODES = tuple(PREFIX + name for name in ("plate", "roof", "cheek_L", "cheek_R", "bin", "foot_L", "foot_R", "pedestal_L", "pedestal_R", "track_FL", "track_FR", "track_BL", "track_BR"))
 WRECK_CLOTH_MAX = maps.WRECK_CLOTH_MAX
-OUTWARD_FACING = 0.9
+CANVAS_PRE_AO = (0.3, 0.7)
+PALETTE_DELTA_E_MAX = 3.0
 
 
-def outer_cover_texels(glb, names):
-    """Mask of the texels under the untagged triangles of the named nodes that face away from the centreline (|normal x| at least
-    OUTWARD_FACING, on the node's own side)."""
-    parts = []
-    for name in (n for n in names if glb.has(n)):
-        index = glb.named(name)
-        uv, red = maps.Maps(glb).triangles(index)
-        triangles = kit.world_triangles(glb, index)
-        outward = visible.unit_normals(triangles)[:, 0] * np.sign(triangles[..., 0].mean(axis=1)) >= OUTWARD_FACING
-        chosen = uv[outward & (red <= 0.5).any(axis=1)]
-        if len(chosen):
-            parts.append(chosen)
-    return maps.uv_mask(np.concatenate(parts)) & ~maps.patch_mask() if parts else np.zeros((maps.MAP_SIZE, maps.MAP_SIZE), bool)
+def canvas_samples(glb):
+    """(sRGB texels of the canvas samples, weights, names of their nodes): the camera-visible canvas of the whole model.
+
+    Every triangle is read at the 36 barycentric points of the scout buggy's value sampler and weighted by the area the camera
+    sees of it (tess_infantry_visible, occlusion included), so a canvas face behind another one counts for nothing and the shipped
+    (AO included) texels are averaged as they are seen. A sample is canvas when its pre-AO luminance is in CANVAS_PRE_AO, which
+    tells it from painted iron and steel (0.2 and under) and from salt seam tape (0.75), on a triangle of a node that carries canvas by design (the frame tubes and the cradle rails do not) that is not TEAM."""
+    surf = camera.surface(glb)
+    rows, cols = camera.texel_positions(surf.uvs)
+    painted = maps.luminance(maps.srgb_to_linear(albedo_before_ao(glb)))[rows, cols]
+    names = np.concatenate([[glb.nodes[i]["name"]] * len(kit.world_triangles(glb, i)) for i in glb.mesh_nodes()])
+    canvas = (painted >= CANVAS_PRE_AO[0]) & (painted < CANVAS_PRE_AO[1]) & ~surf.team[:, None] & np.isin(names, CANVAS_NODES)[:, None]
+    weights = surf.weight[:, None] * canvas
+    return maps.Maps(glb).base_colour()[rows, cols], weights, names
 
 
-def canvas_texels(glb):
-    """sRGB texels of the canvas wheel covers on the outer side of the bogies, without the salt seam tape (its own palette colour,
-    luminance 0.75).
-
-    The canvas elsewhere sits in the shade of the frame, the roof or the cradle, and the bake's occlusion darkens it (the apron,
-    the lining, the tarp and the inner covers read 13 or more CIEDE2000 off); the outer covers are the canvas the RTS camera sees
-    in open light."""
-    texels = maps.Maps(glb).base_colour()[outer_cover_texels(glb, CANVAS_NODES)]
-    return texels[maps.luminance(maps.srgb_to_linear(texels)) < maps.TAPE_LUMINANCE]
+def mean_of(texels, weights):
+    """Mean colour of weighted sRGB samples, averaged in linear light as the GPU mip chain sees it."""
+    linear = maps.srgb_to_linear(texels)
+    return maps.linear_to_srgb((linear * weights[..., None]).sum(axis=(0, 1)) / max(weights.sum(), 1e-12))
 
 
 def canvas_mean(glb):
-    """Mean canvas colour, averaged in linear light as the GPU mip chain sees it."""
-    return maps.linear_to_srgb(maps.srgb_to_linear(canvas_texels(glb)).mean(axis=0))
+    texels, weights, _ = canvas_samples(glb)
+    return mean_of(texels, weights)
 
 
 def canvas_distances(glb):
@@ -63,6 +62,18 @@ def canvas_distances(glb):
     sand = {hex_: float(color.delta_e_2000(lab, color.to_lab(pal.hex_rgb(hex_)))) for hex_ in pal.SAND}
     base = float(color.delta_e_2000(lab, color.to_lab(pal.hex_rgb(pal.HEX[pal.CANVAS]))))
     return sand, base, mean
+
+
+def node_distances(glb):
+    """{node: (share of the canvas area, CIEDE2000 of its canvas mean to the palette canvas)}, for the nodes with canvas."""
+    texels, weights, names = canvas_samples(glb)
+    canvas = color.to_lab(pal.hex_rgb(pal.HEX[pal.CANVAS]))
+    out = {}
+    for name in dict.fromkeys(names):
+        mine = weights[names == name]
+        if mine.sum() > 0:
+            out[name] = (float(mine.sum() / weights.sum()), float(color.delta_e_2000(color.to_lab(mean_of(texels[names == name], mine)), canvas)))
+    return out
 
 
 def wreck_cloth_problems(glb):
@@ -91,3 +102,16 @@ def albedo_before_ao(glb, ao_strength=0.45):
     """sRGB albedo with the bake's AO multiply undone on the encoded texel: base / (1 - 0.45 x (1 - ORM red)), as chapter 20 packs it."""
     base = maps.Maps(glb).base_colour()
     return np.clip(base / (1.0 - ao_strength * (1.0 - occlusion(glb)))[..., None], 0.0, 1.0)
+
+
+def main():
+    glb = kit.Glb(sys.argv[1])
+    _, palette, mean = canvas_distances(glb)
+    print(f"canvas mean {np.round(mean, 3)} CIEDE2000 {palette:.2f} from the palette canvas")
+    for name, (share, distance) in node_distances(glb).items():
+        print(f"  {name[len(PREFIX):]:12s} {100 * share:5.1f}% of the canvas at {distance:.1f}")
+    sys.exit(1 if palette > PALETTE_DELTA_E_MAX else 0)
+
+
+if __name__ == "__main__":
+    main()

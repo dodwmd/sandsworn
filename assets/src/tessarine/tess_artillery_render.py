@@ -7,7 +7,8 @@ rts_azimuths_near and rts_azimuths_far: the pair at the game camera's 30 degrees
 gitignored. Bake them first with
 blender -b --factory-startup --threads 6 --python-exit-code 1 --python assets/src/meridian/artillery_bake.py -- 100
 `rts_far_outline` is rts_far with both artillery pieces filled black. The scene, camera and tiling helpers are harvester_render's; the seat
-tint exists only in this preview material.
+tint exists only in this preview material. The maps folder is passed to `preview_material` inside the map prefix (an absolute prefix
+replaces the module's own folder in os.path.join), so no harvester_render global is rebound.
 """
 
 import os
@@ -40,8 +41,7 @@ def load_entry(folder, entry, wear):
 
 
 def dress(objs, maps, tag):
-    scene_kit.MAPS = maps
-    material = scene_kit.preview_material(tag)
+    material = scene_kit.preview_material(os.path.join(maps, tag))
     for obj in objs:
         obj.data.materials.clear()
         obj.data.materials.append(material)

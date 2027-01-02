@@ -5,17 +5,19 @@
 anchors stay on its joint. Cloth is closed slabs (tess_kit), holes and wreck stubs are that state's geometry.
 
 Layout, +Y forward: a rectangular tube frame (two rails, two cross tubes) lifted 0.185 above the sand, carried by four small open
-bogies (two balloon wheels under a tread band, canvas covers outside) with a 0.35 gap between the front and rear pair, and two
-outrigger feet behind. Two pedestals carry a cradle of two rails and a cross-bar on a trunnion; a long canvas-wrapped barrel
-slides in a sleeve ring at the front of the cradle, and a TEAM cheek plate sits on each cradle rail. Behind the trunnion a
-canvas plate rises from the rear cross tube and carries a bowed TEAM roof; a slatted canvas apron hangs from a top rail under its
-front edge, and a small ammo bin with a lid sits at the rear. The cradle turns about the trunnion for elevation and nothing
-on it comes within 0.001 tile of a static part between 0 and 25 degrees.
+bogies (two balloon wheels under a canvas-wrapped tread band, canvas covers outside) with a 0.35 gap between the front and rear pair,
+and two outrigger feet behind, each turned 12 degrees outward at its rear end. Two canvas-covered pedestals carry a short cradle
+(two rails 0.56 long and a cross-bar) on a trunnion; a long canvas-wrapped barrel 0.85 long slides in a sleeve ring at the front of
+the cradle and stands 0.45 clear of it, and a TEAM cheek plate sits on each cradle rail. Behind the trunnion a canvas-backed shield
+plate (lined with a bowed canvas sheet on its front) rises from the rear cross tube and carries a bowed TEAM roof; a slatted canvas
+apron hangs from a top rail under its front edge, and a small ammo bin with a canvas lid sits at the rear. The cradle turns about
+the trunnion for elevation and nothing on it comes within 0.001 tile of a static part between 0 and 25 degrees.
 """
 
 import math
 
-from mathutils import Matrix
+import bmesh
+from mathutils import Matrix, Vector
 
 import tess_artillery_solids as solids
 import tess_artillery_states as states
@@ -31,23 +33,26 @@ RAIL_Z, POD_R = states.RAIL_Z, states.POD_R
 RAIL_TOP = RAIL_Z + TUBE_R
 POD_HALF_GAP, POD_YC = 0.045, 0.42
 POD_X = (0.32, 0.45)
+TREAD_WRAP_Z = 0.045
 LUG_PITCH, LUG_R = 0.045, 0.011
 TRUNNION, BARREL_Z = states.TRUNNION, states.BARREL_Z
 PEDESTAL_X, PEDESTAL_HALF_Y, PEDESTAL_BOTTOM, PEDESTAL_TOP = (0.217, 0.29), 0.09, 0.39, 0.70
 SLEEVE_Y, SLEEVE_R = states.SLEEVE_Y, (0.056, 0.095)
-BARREL_PROFILE = ((0.0, 0.06), (0.12, 0.06), (0.14, 0.048), (0.74, 0.048), (0.76, 0.06), (0.80, 0.06))
-MUZZLE_Y, MUZZLE_COLLAR, BARREL_WRAP = 0.80, 0.76, (0.14, 0.74)
-CHEEK_X, CHEEK_Y, CHEEK_Z, CHEEK_BOW, CHEEK_CELLS = 0.262, (0.23, 0.485), (0.455, 0.71), 0.035, (2, 2)
+BARREL_PROFILE = ((0.0, 0.058), (0.10, 0.058), (0.12, 0.048), (0.60, 0.048), (0.62, 0.054), (0.70, 0.054), (0.72, 0.048), (0.80, 0.048), (0.85, 0.062))
+MUZZLE_Y, MUZZLE_FLARE, BARREL_WRAP = 0.85, 0.80, (0.0, 0.80)
+BARREL_SIDES = 12
+CHEEK_X, CHEEK_Y, CHEEK_Z, CHEEK_BOW, CHEEK_CELLS = 0.262, (0.145, 0.40), (0.455, 0.71), 0.035, (2, 2)
 CHEEK_STUB = {(0, 0)}
 FOOT_TOP_Z = 0.3
-FOOT_X, FOOT_OUTLINE = (0.30, 0.45), ((-0.50, 0.40), (-0.50, 0.17), (-0.74, 0.155), (-0.745, 0.24))
+FOOT_X, FOOT_OUTLINE = (0.30, 0.40), ((-0.50, 0.40), (-0.50, 0.17), (-0.69, 0.155), (-0.695, 0.24))
+FOOT_SPLAY_DEGREES, FOOT_HINGE = 12.0, (0.30, -0.50)
 SHIELD_Y, SHIELD_HALF, SHIELD_THICK, SHIELD_BOW, SHIELD_CELLS = -0.60, 0.20, 0.045, 0.05, (3, 3)
 WALL_Z, PLATE_TOP, ROOF_Z, ROOF_END, ROOF_CELLS = (0.40, 0.655), 0.675, 0.68, -0.30, (3, 2)
 ROOF_STUB = {(0, 0), (1, 0), (2, 0)}
 APRON_Y, APRON_TOP, APRON_BOTTOM, APRON_BOW = states.APRON_PIVOT[1], states.APRON_PIVOT[2], 0.155, 0.05
 SLAT_ROWS = states.APRON_CELLS[1]
 BIN_X, BIN_Y, BIN_Z, LID_Z = (-0.17, 0.17), (-0.68, -0.60), (0.405, 0.47), (0.47, 0.49)
-TARP_Z, TARP_BOW = 0.445, 0.05
+TARP_Z, TARP_BOW = 0.425, 0.05
 
 
 def segs(hp):
@@ -71,13 +76,28 @@ def member_tubes(P, node, segs):
 
 
 def pedestal(hp, side, wear):
-    """The trunnion bracket: dark iron with the canvas cover on its outer face."""
+    """The trunnion bracket: a canvas-covered housing on a dark iron foot, the inner face and the underside stay iron."""
     P = TPart("pedestal_R" if side > 0 else "pedestal_L", hp)
     y = TRUNNION[1]
     outline = [(y - PEDESTAL_HALF_Y, PEDESTAL_BOTTOM), (y + PEDESTAL_HALF_Y, PEDESTAL_BOTTOM), (y + PEDESTAL_HALF_Y / 2, PEDESTAL_TOP), (y - PEDESTAL_HALF_Y / 2, PEDESTAL_TOP)]
     x0, x1 = sorted((side * PEDESTAL_X[0], side * PEDESTAL_X[1]))
     outer = "end" if side > 0 else "start"
-    solids.extrude_x(P, outline, x0, x1, lambda kind, a=None, b=None: skin(wear) if kind == outer else pal.SPAR)
+    solids.extrude_x(P, outline, x0, x1, lambda kind, a=None, b=None: skin(wear) if kind == outer or (kind == "side" and a[1] + b[1] > 2 * PEDESTAL_BOTTOM) else pal.SPAR)
+    return P
+
+
+def plate_region(wear):
+    """The shield plate is canvas on its back and top edge, dark iron on the front (under the lining) and at the ends."""
+
+    def region(kind, a=None, b=None):
+        return skin(wear) if kind == "side" and (a[0] == b[0] == SHIELD_Y or a[1] == b[1] == PLATE_TOP) else pal.SPAR
+
+    return region
+
+
+def plate(hp, wear):
+    P = TPart("plate", hp)
+    solids.box(P, (-SHIELD_HALF, SHIELD_HALF), (SHIELD_Y, SHIELD_Y + SHIELD_THICK), (WALL_Z[0], PLATE_TOP), plate_region(wear))
     return P
 
 
@@ -87,7 +107,6 @@ def hull(hp, wear):
     for x in (-states.RAIL_X, states.RAIL_X):
         for y in (-0.30, 0.0, 0.30):
             P.lashing(V(x, y, RAIL_Z), (0, 1, 0), TUBE_R)
-    solids.box(P, (-SHIELD_HALF, SHIELD_HALF), (SHIELD_Y, SHIELD_Y + SHIELD_THICK), (WALL_Z[0], PLATE_TOP), solids.plain(pal.SPAR))
     P.markers["anchor_exhaust"] = V(0.28, -0.40, 0.50)
     P.markers["smoke_hull"] = V(0.0, 0.02, 0.44)
     return P
@@ -111,8 +130,8 @@ def tread_lugs(P, outline, side):
 
 
 def tread_region(wear):
-    """The upper run of the tread band is canvas-wrapped, the lower run stays dark iron."""
-    return lambda kind, a=None, b=None: skin(wear) if kind == "side" and (a[1] + b[1]) / 2 >= POD_R else pal.SPAR
+    """The tread band is canvas-wrapped except its ground run, which stays dark iron."""
+    return lambda kind, a=None, b=None: skin(wear) if kind == "side" and (a[1] + b[1]) / 2 >= TREAD_WRAP_Z else pal.SPAR
 
 
 def track(hp, tag, wear):
@@ -132,27 +151,35 @@ def track(hp, tag, wear):
     return P
 
 
-def foot_region(wear):
-    """Canvas on both faces and on the sloped top of the foot, dark iron on the rest."""
-    return lambda kind, a=None, b=None: pal.SPAR if kind == "side" and (a[1] + b[1]) / 2 < FOOT_TOP_Z else skin(wear)
+def foot_region(wear, side):
+    """Canvas on the outer face and the sloped top of the foot, dark iron on the rest."""
+    outer = "end" if side > 0 else "start"
+    return lambda kind, a=None, b=None: skin(wear) if kind == outer or (kind == "side" and (a[1] + b[1]) / 2 >= FOOT_TOP_Z) else pal.SPAR
+
+
+def splay(P, side):
+    """Turn the foot about the yaw axis through its inner front corner so that its rear end stands further out."""
+    pivot = Vector((side * FOOT_HINGE[0], FOOT_HINGE[1], 0.0))
+    bmesh.ops.rotate(P.bm, cent=pivot, matrix=Matrix.Rotation(side * math.radians(FOOT_SPLAY_DEGREES), 3, "Z"), verts=P.bm.verts)
 
 
 def foot(hp, side, wear):
     P = TPart("foot_R" if side > 0 else "foot_L", hp)
     x0, x1 = sorted((side * FOOT_X[0], side * FOOT_X[1]))
-    solids.extrude_x(P, list(FOOT_OUTLINE), x0, x1, foot_region(wear))
+    solids.extrude_x(P, list(FOOT_OUTLINE), x0, x1, foot_region(wear, side))
+    splay(P, side)
     if side > 0:
-        P.markers["anchor_spade_dust"] = V(0.375, -0.76, 0.17)
+        P.markers["anchor_spade_dust"] = V(0.40, -0.72, 0.17)
     return P
 
 
 def wall(hp, wear):
-    """The shield lining: a canvas sheet on the front of the dark shield plate, bowed forward; its back is against the plate."""
+    """The shield lining: a canvas sheet on the front of the shield plate, bowed forward; its back is dark iron, because the bow opens a gap at its side edges."""
     h, (z0, z1) = SHIELD_HALF, WALL_Z
     y = SHIELD_Y + 2 * SHIELD_THICK
     surface, outward = bowed_patch(V(-h, y, z0), V(h, y, z0), V(-h, y, z1), V(h, y, z1), SHIELD_BOW, V(0, 1, 0))
     P = TPart("shield", hp)
-    P.cloth(Cloth(surface, SHIELD_CELLS, pal.CANVAS, outward, span=(2 * h, z1 - z0), rim_region=pal.SPAR, border_tape=False))
+    P.cloth(Cloth(surface, SHIELD_CELLS, pal.CANVAS, outward, span=(2 * h, z1 - z0), rim_region=pal.SPAR, inner_region=pal.SPAR, border_tape=False))
     return P
 
 
@@ -191,9 +218,9 @@ def bin_box(hp, wear):
     return P
 
 
-def bin_lid(hp):
+def bin_lid(hp, wear):
     P = TPart("bin_lid", hp)
-    solids.box(P, BIN_X, BIN_Y, LID_Z, solids.plain(pal.SPAR))
+    solids.box(P, BIN_X, BIN_Y, LID_Z, solids.plain(skin(wear)))
     return P
 
 
@@ -220,7 +247,7 @@ def cheek(hp, side, wear):
 
 def barrel_region(wear):
     def region(a, b):
-        if a[0] >= MUZZLE_COLLAR:
+        if a[0] >= MUZZLE_FLARE:
             return pal.SPAR
         return skin(wear) if a[0] >= BARREL_WRAP[0] and b[0] <= BARREL_WRAP[1] else pal.STEEL
 
@@ -229,14 +256,14 @@ def barrel_region(wear):
 
 def barrel(hp, wear):
     P = TPart("barrel", hp, states.SLEEVE_PIVOT)
-    solids.lathe_y(P, BARREL_PROFILE, 0.0, BARREL_Z, 8, barrel_region(wear))
+    solids.lathe_y(P, BARREL_PROFILE, 0.0, BARREL_Z, 2 * BARREL_SIDES if hp else BARREL_SIDES, barrel_region(wear))
     P.markers["anchor_muzzle"] = V(0.0, MUZZLE_Y + 0.005, BARREL_Z)
     return P
 
 
 def rest_parts(hp, wear):
     parts = [hull(hp, wear)] + [track(hp, tag, wear) for tag in states.TRACK_TAGS] + [foot(hp, -1, wear), foot(hp, 1, wear)]
-    parts += [pedestal(hp, -1, wear), pedestal(hp, 1, wear), wall(hp, wear), roof(hp, wear), apron(hp, wear), tarp(hp, wear), bin_box(hp, wear), bin_lid(hp)]
+    parts += [pedestal(hp, -1, wear), pedestal(hp, 1, wear), plate(hp, wear), wall(hp, wear), roof(hp, wear), apron(hp, wear), tarp(hp, wear), bin_box(hp, wear), bin_lid(hp, wear)]
     parts += [cradle(hp, wear), barrel(hp, wear), cheek(hp, -1, wear), cheek(hp, 1, wear)]
     return [part for part in parts if not states.is_gone(wear, part.name)]
 

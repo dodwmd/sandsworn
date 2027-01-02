@@ -18,6 +18,7 @@ SCORCH_FANS = {
     0: [((0.0, -0.45, 0.55), 0.55), ((0.0, 0.10, 0.55), 0.50), ((0.0, 0.55, 0.40), 0.45), ((0.40, 0.40, 0.14), 0.40), ((-0.40, -0.40, 0.14), 0.40)],
 }
 IRON_DUST = 0.0
+CANVAS_BAKE_LIFT = 1.33
 
 
 class ArtilleryLayers(base.Layers):
@@ -26,6 +27,13 @@ class ArtilleryLayers(base.Layers):
 
     def iron_dust(self):
         return IRON_DUST
+
+    def tonal_patches(self):
+        """The harvester's tonal patches with the artillery's own canvas lift: the shipped canvas is the painted canvas times the AO, and this model is more open than the harvester."""
+        g = self.g
+        tint = g.math("MULTIPLY_ADD", self.mid, 0.16, 0.92)
+        lift = g.math("MULTIPLY_ADD", self.is_canvas, CANVAS_BAKE_LIFT - 1.0, 1.0)
+        self.colour = g.vmath("MULTIPLY", self.colour, g.math("MULTIPLY", tint, lift)).outputs[0]
 
 
 def build_material(wear, shaded=False, seat=None):

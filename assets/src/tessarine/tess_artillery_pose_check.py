@@ -1,6 +1,6 @@
 """Node-transform checks of the Tessarine artillery GLBs: hinge pivots, offsets and anchors follow their parents in every state.
 
-A hinge pivot (rear cloth, barrel) must sit on its joint after its parent moved, carry the declared angle and lie on its geometry;
+A hinge pivot (cradle, barrel, apron) must sit on its joint after its parent moved, carry the declared angle and lie on its geometry;
 a part without a hinge keeps its rotation and moves only by the declared offset; an anchor rides with its host part.
 """
 
