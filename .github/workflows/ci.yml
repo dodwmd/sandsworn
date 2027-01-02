@@ -27,9 +27,15 @@ jobs:
       - run: make setup
       - run: make quality
 
-  test:
+  # Each shard records its coverage in a blob report; the test job merges them and applies the
+  # coverage thresholds to the whole suite, as make coverage does in one run.
+  test-shard:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -38,7 +44,36 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: make setup
-      - run: make coverage
+      - run: make coverage ARGS="--shard=${{ matrix.shard }}/3 --reporter=default --reporter=github-actions --reporter=blob --coverage.thresholds=false"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: blob-${{ matrix.shard }}
+          path: .vitest/blob
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+
+  test:
+    needs: test-shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every shard passed
+        run: test "${{ needs.test-shard.result }}" = success
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: make setup
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: blob-*
+          path: .vitest/blob
+          merge-multiple: true
+      - run: make coverage ARGS="--merge-reports"
 
   build:
     runs-on: ubuntu-latest
