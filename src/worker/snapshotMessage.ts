@@ -1,6 +1,6 @@
 import type { DisturbanceColumns, SnapshotMessage } from "../game/protocol";
 import { detectedDisturbance } from "../sim/disturbanceView";
-import { GlintMemory } from "./glintMemory";
+import { SnapshotMemory } from "./snapshotMemory";
 import { buildHud } from "./hudRecord";
 import { eventsForPlayer, type PlayerEvent } from "../sim/eventRelevance";
 import { ONE } from "../sim/fixed";
@@ -61,24 +61,35 @@ function eventsFor(
 export interface StepDelta {
   readonly events: PlayerEvent[];
   readonly glint: Int32Array<ArrayBuffer>;
+  readonly slabs: Int32Array<ArrayBuffer>;
 }
 
 export function stepDelta(
   sim: Sim,
   events: readonly SimEvent[],
   player: number,
-  glintMemory: GlintMemory,
+  memory: SnapshotMemory,
 ): StepDelta {
   const view = sim.view(player);
   const visibleIds = view && new Set(view.entityIds);
-  const glint = glintMemory.changes(sim.world.grid, view?.vis ?? new Uint8Array(0));
-  return { events: eventsFor(events, view, visibleIds, player), glint };
+  const vis = view?.vis ?? new Uint8Array(0);
+  const glint = memory.glint.changes(sim.world.grid, vis);
+  const slabs = memory.slabs.newlySeen(sim.world.grid, vis);
+  return { events: eventsFor(events, view, visibleIds, player), glint, slabs };
+}
+
+function joinColumn(
+  deltas: readonly StepDelta[],
+  column: "glint" | "slabs",
+): Int32Array<ArrayBuffer> {
+  return Int32Array.from(deltas.flatMap((delta) => Array.from(delta[column])));
 }
 
 export function joinDeltas(deltas: readonly StepDelta[]): StepDelta {
   return {
     events: deltas.flatMap((delta) => delta.events),
-    glint: Int32Array.from(deltas.flatMap((delta) => Array.from(delta.glint))),
+    glint: joinColumn(deltas, "glint"),
+    slabs: joinColumn(deltas, "slabs"),
   };
 }
 
@@ -86,9 +97,9 @@ export function buildSnapshot(
   sim: Sim,
   events: readonly SimEvent[],
   player: number,
-  glintMemory = new GlintMemory(),
+  memory = new SnapshotMemory(),
 ): OutgoingSnapshot {
-  return snapshotWith(sim, player, stepDelta(sim, events, player, glintMemory));
+  return snapshotWith(sim, player, stepDelta(sim, events, player, memory));
 }
 
 function disturbanceColumns(
@@ -126,12 +137,13 @@ export function snapshotWith(sim: Sim, player: number, delta: StepDelta): Outgoi
     carriedBy: gatherOwn(new Int32Array(count).fill(-1), store.carriedBy, rows, isOwn),
   };
   const vis = view?.vis ?? new Uint8Array(0);
-  const { glint } = delta;
+  const { glint, slabs } = delta;
   const disturbance = disturbanceColumns(sim, player, view);
   const columns = [
     ...Object.values(entities),
     vis,
     glint,
+    slabs,
     disturbance.x,
     disturbance.y,
     disturbance.remaining,
@@ -144,6 +156,7 @@ export function snapshotWith(sim: Sim, player: number, delta: StepDelta): Outgoi
       events: delta.events,
       vis,
       glint,
+      slabs,
       disturbance,
       hud: buildHud(sim.world, player),
     },

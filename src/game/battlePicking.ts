@@ -26,8 +26,10 @@ function pointAt(view: PickingView, row: number): ScreenPoint | undefined {
 }
 
 function rowsOfKind(view: PickingView, wanted: number): number[] {
-  const { id, kind } = view.snapshot.entities;
-  return Array.from(id, (_, row) => row).filter((row) => kind[row] === wanted);
+  const { id, kind, carriedBy } = view.snapshot.entities;
+  return Array.from(id, (_, row) => row).filter(
+    (row) => kind[row] === wanted && carriedBy[row] < 0,
+  );
 }
 
 export function unitScreenPoints(view: PickingView): ScreenPoint[] {

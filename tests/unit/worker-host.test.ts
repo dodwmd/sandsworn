@@ -100,7 +100,7 @@ describe("SimHost", () => {
     buffers(first).forEach((buffer, index) => {
       expect(firstPost.transfer[index]).toBe(buffer);
     });
-    expect(firstPost.transfer).toHaveLength(16);
+    expect(firstPost.transfer).toHaveLength(17);
     const firstBuffers = new Set(buffers(first));
     expect(buffers(second).some((buffer) => firstBuffers.has(buffer))).toBe(false);
   });

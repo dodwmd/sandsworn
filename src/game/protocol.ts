@@ -78,6 +78,7 @@ export interface SnapshotMessage {
   readonly vis: Uint8Array;
   readonly glint: Int32Array;
   readonly disturbance: DisturbanceColumns;
+  readonly slabs: Int32Array;
   readonly hud: HudRecord;
 }
 

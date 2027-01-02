@@ -8,6 +8,7 @@ import type { Sim } from "../../src/sim/tick";
 import { NO_FLIERS } from "./support/noFliers";
 import {
   HARVESTER_DEF,
+  SPEEDS,
   TABLES,
   TURRET_DEF,
   makeEconomySim,
@@ -22,7 +23,7 @@ const WALL_COLUMN = 4;
 const WALL_LAST_ROW = 13;
 
 function choose(sim: Sim, harvester: number, failed: number[] = []): Choice {
-  const view = new ReachView(sim.world, { footprints: FOOTPRINTS, isFlier: NO_FLIERS });
+  const view = new ReachView(sim.world, { footprints: FOOTPRINTS, isFlier: NO_FLIERS }, SPEEDS);
   return glintChoice({ world: sim.world, view }, harvester, ORIGIN, failed);
 }
 

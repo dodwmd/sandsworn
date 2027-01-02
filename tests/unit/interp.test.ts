@@ -26,6 +26,7 @@ function snapshot(tick: number, entities: readonly [number, number, number][]): 
     vis: new Uint8Array(count),
     glint: new Int32Array(0),
     disturbance: EMPTY_DISTURBANCE,
+    slabs: new Int32Array(0),
     hud: EMPTY_HUD,
   };
 }

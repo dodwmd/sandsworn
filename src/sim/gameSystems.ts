@@ -47,7 +47,7 @@ export function installGameSystems(sim: Sim, data: GameData, level: LevelDef): v
   installCombat(sim, combatTable(data, loadDamageMultipliers(damageMultipliersJson)));
   installVictory(sim);
   const ground = { footprints, isFlier };
-  const economy = economyTables(data, defs);
+  const economy = economyTables(data, defs, speeds);
   installEconomy(sim, economy, ground);
   installAutoHarvest(sim, economy, ground);
   installProduction(sim, defs, rules);

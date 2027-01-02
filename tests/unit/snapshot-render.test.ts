@@ -45,6 +45,7 @@ function snapshotOf(
     vis: new Uint8Array(0),
     glint: new Int32Array(0),
     disturbance: EMPTY_DISTURBANCE,
+    slabs: new Int32Array(0),
     hud: EMPTY_HUD,
   };
 }

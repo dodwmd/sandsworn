@@ -13,3 +13,4 @@ export const BUILD_MENU_KEY = "KeyB";
 export const PLACE_READY_KEY = "KeyR";
 export const SLAB_KEY = "KeyC";
 export const UNIT_MENU_KEY = "KeyU";
+export const PLAIN_MOVE_MODIFIER = "Meta (Cmd or Windows)";
