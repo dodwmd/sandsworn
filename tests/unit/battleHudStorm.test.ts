@@ -55,7 +55,7 @@ function mounted(): {
     stormSchedules: [storm],
   });
   const deliver = (tick: number, events: unknown[] = []): void => {
-    transport.deliver({ ...snapshotOfRows(tick, [unit]), events } as SnapshotMessage);
+    transport.deliver({ ...snapshotOfRows(tick, [unit, { ...unit, id: 8 }]), events } as SnapshotMessage);
   };
   return { root, selection, deliver };
 }
@@ -105,7 +105,7 @@ describe("the battle HUD storm warning on a selected unit", () => {
 
   it("does not warn about a unit that is not selected", () => {
     const { root, selection, deliver } = mounted();
-    selection.set([99]);
+    selection.set([8]);
     deliver(START + 2, [{ type: "unitStormed", id: 7, owner: 0 }]);
     expect(selectionText(root)).not.toContain(STORM_LINE);
   });
