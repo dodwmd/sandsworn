@@ -53,6 +53,12 @@ export function beforeStartingBases(level: LevelDef): LevelDef {
   };
 }
 
+const ENEMY_BASE_ONLY = { x: 79, y: 11, w: 6, h: 6 };
+
+export function withEnemyBaseSlabOnly(level: LevelDef): LevelDef {
+  return { ...level, startingSlabs: [level.startingSlabs[0], ENEMY_BASE_ONLY] };
+}
+
 export function withStorms(level: LevelDef, storms: StormDef[]): LevelDef {
   return { ...level, storms };
 }

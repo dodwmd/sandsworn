@@ -2,6 +2,8 @@ import { button, element, resizeLines, setHidden, setText, type Dispose } from "
 import { syncKeyedRows } from "./keyedRows";
 import { mountProductionMenu, type ProductionItemView, type QueueHandler } from "./productionMenu";
 import { queueRowSpec, type QueueRow, type QueueRowView } from "./queueRows";
+import { attachScrollCue } from "./scrollCue";
+import { createSlotReserve } from "./slotReserve";
 
 export interface StructurePanelView {
   readonly name: string;
@@ -9,6 +11,7 @@ export interface StructurePanelView {
   readonly maxHp: number;
   readonly units: readonly ProductionItemView[];
   readonly queue: readonly QueueRowView[];
+  readonly queueLimit: number;
   readonly refund: number;
   readonly sellBlocked?: string;
   readonly canRally?: boolean;
@@ -18,7 +21,7 @@ export interface StructurePanelView {
 export interface StructurePanelActions {
   readonly onSell: () => void;
   readonly onClearRally: () => void;
-  readonly onQueue: (unitId: string, clickDetail: number, shiftKey: boolean) => void;
+  readonly onQueue: (unitId: string, shiftKey: boolean) => void;
   readonly onCancel: (itemId: number) => void;
 }
 
@@ -35,6 +38,13 @@ function rallyLines(view: StructurePanelView): string[] {
 
 export function structureLines(view: StructurePanelView): string[] {
   return [view.name, `Health ${String(view.hp)} / ${String(view.maxHp)}`, ...rallyLines(view)];
+}
+
+function showLines(lines: HTMLElement, rows: HTMLElement[], text: readonly string[]): void {
+  resizeLines(lines, rows, text.length, "ui-selection-line");
+  text.forEach((line, index) => {
+    setText(rows[index], line);
+  });
 }
 
 const sellLabel = (refund: number): string => `Sell: +${String(refund)} glint`;
@@ -59,41 +69,50 @@ export function mountStructurePanel(
   panel.hidden = true;
   const lines = element("div", "ui-structure-lines");
   const lifetime = new AbortController();
-  const units = mountUnitList(panel, actions.onQueue);
+  const scroll = element("div", "ui-structure-scroll");
+  const units = mountUnitList(scroll, (unitId, _clickDetail, shiftKey) => {
+    actions.onQueue(unitId, shiftKey);
+  });
   const queue = element("ul", "ui-structure-queue");
   const queueRows = new Map<number, QueueRow>();
   const queueSpec = queueRowSpec(actions.onCancel);
   const sell = button("", actions.onSell, lifetime.signal);
   const clearRally = button("Clear rally", actions.onClearRally, lifetime.signal);
   clearRally.classList.add("ui-structure-rally-clear");
-  clearRally.hidden = true;
   sell.classList.add("ui-structure-sell");
-  panel.prepend(lines, clearRally);
-  panel.append(queue, sell);
+  panel.prepend(lines, clearRally, sell);
+  scroll.append(queue);
+  panel.append(scroll);
   const rows: HTMLElement[] = [];
   root.append(panel);
+  const cue = attachScrollCue(scroll);
+  const reserve = createSlotReserve(root, panel);
   return {
     update(view) {
       setHidden(panel, view === undefined);
-      if (!view) return;
-      const text = structureLines(view);
-      resizeLines(lines, rows, text.length, "ui-selection-line");
-      text.forEach((line, index) => {
-        setText(rows[index], line);
-      });
-      setHidden(clearRally, view.canRally !== true || view.rally === undefined);
+      if (!view) {
+        reserve.close();
+        return;
+      }
+      reserve.show(view.units.length, view.units.length > 0 ? view.queueLimit : 0);
+      showLines(lines, rows, structureLines(view));
+      setHidden(clearRally, view.canRally !== true);
+      clearRally.disabled = view.rally === undefined;
       setHidden(units.wrapper, view.units.length === 0);
       units.menu.update(view.units);
       syncKeyedRows(queue, queueRows, view.queue, queueSpec);
       setHidden(queue, view.queue.length === 0);
       sell.disabled = view.sellBlocked !== undefined;
       setText(sell, view.sellBlocked ?? sellLabel(view.refund));
+      cue.refresh();
     },
     focusUnits() {
       units.menu.focusNext();
     },
     dispose() {
       lifetime.abort();
+      cue.dispose();
+      reserve.dispose();
       units.menu.dispose();
       panel.remove();
     },
