@@ -26,5 +26,6 @@ export const STORM_STRIP_PROBE = `(() => {
     node.hidden = saved[index][0];
     node.textContent = saved[index][1];
   });
-  return checks.filter(([bad]) => bad).map(([, why]) => "the storm strip " + why);
+  const rects = [box, objective.getBoundingClientRect()].map((r) => [r.left, r.top, r.right, r.bottom].map(Math.round).join(","));
+  return checks.filter(([bad]) => bad).map(([, why]) => "the storm strip " + why + " (strip " + rects[0] + ", objective " + rects[1] + ")");
 })()`;
