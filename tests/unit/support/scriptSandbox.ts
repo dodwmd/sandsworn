@@ -59,11 +59,16 @@ const parseEnvironment = (text: string): Record<string, string> =>
       .map((entry) => [entry.slice(0, entry.indexOf("=")), entry.slice(entry.indexOf("=") + 1)]),
   );
 
-const parseCalls = (text: string): string[][] =>
-  text
-    .split("\n")
-    .slice(0, -1)
-    .map((line) => line.split("\0").slice(0, -1));
+const parseCalls = (text: string): string[][] => {
+  const tokens = text.split("\0").slice(0, -1);
+  const calls: string[][] = [];
+  for (let at = 0; at < tokens.length;) {
+    const count = Number(tokens[at]);
+    calls.push(tokens.slice(at + 1, at + 1 + count));
+    at += 1 + count;
+  }
+  return calls;
+};
 
 export const installStub = (sandbox: Sandbox, name: string): Stub => {
   const record = join(sandbox.dir, `${name}.calls`);
@@ -72,8 +77,7 @@ export const installStub = (sandbox: Sandbox, name: string): Stub => {
   writeExecutable(
     join(sandbox.bin, name),
     [
-      `printf '%s\\0' "$@" >>'${record}'`,
-      `printf '\\n' >>'${record}'`,
+      `printf '%s\\0' "$#" "$@" >>'${record}'`,
       `env -0 >'${environment}'`,
       `exit "$(cat '${status}' 2>/dev/null || echo 0)"`,
     ].join("\n"),

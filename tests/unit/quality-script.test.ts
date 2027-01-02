@@ -181,7 +181,7 @@ const firstStepStarted = (): boolean => readPid(pidFiles("hung-a")[0]) !== undef
 const signalWhileLaunching = async (): Promise<RunnerHandle> => {
   const burst = Array.from({ length: LAUNCH_BURST }, () => "good");
   const handle = launchRunner(["hung-a"], ["hung-a", ...burst]);
-  while (!firstStepStarted()) await delay(1);
+  expect(await until(firstStepStarted)).toBe(true);
   handle.runner.kill("SIGTERM");
   return handle;
 };

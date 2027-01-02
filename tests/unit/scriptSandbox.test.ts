@@ -24,6 +24,15 @@ describe("script sandbox", () => {
     expect(stub.calls()).toEqual([["a b", "c"], ["d"]]);
   });
 
+  it("tells no arguments, one empty argument and a newline inside an argument apart", () => {
+    const stub = installStub(sandbox, "stubbed");
+    call([]);
+    call([""]);
+    call(["a\nb"]);
+    call(["a", "b"]);
+    expect(stub.calls()).toEqual([[], [""], ["a\nb"], ["a", "b"]]);
+  });
+
   it("exits 0 until told otherwise, then with the chosen status", () => {
     const stub = installStub(sandbox, "stubbed");
     expect(call(["x"]).status).toBe(0);

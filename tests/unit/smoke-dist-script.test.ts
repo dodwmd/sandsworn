@@ -10,10 +10,13 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSandbox, writeExecutable } from "./support/scriptSandbox";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../scripts");
+const LONG_CALLER_TMPDIR = join("/tmp", "caller-tmpdir-".padEnd(60, "x"));
+mkdirSync(LONG_CALLER_TMPDIR, { recursive: true });
+vi.stubEnv("TMPDIR", LONG_CALLER_TMPDIR);
 const sandbox = createSandbox("dist-");
 const { dir } = sandbox;
 const repo = join(dir, "repo");
@@ -41,7 +44,7 @@ interface Outcome {
 const run = (script: string, env: Record<string, string> = {}): Outcome => {
   const result = spawnSync(join(repo, "scripts", script), [], {
     cwd: repo,
-    env: sandbox.env(env),
+    env: sandbox.env({ TMPDIR: "/tmp", ...env }),
     encoding: "utf8",
   });
   return { status: result.status, stdout: result.stdout.trim(), stderr: result.stderr };
@@ -75,6 +78,8 @@ beforeEach(() => {
 });
 
 afterAll(() => {
+  vi.unstubAllEnvs();
+  rmSync(LONG_CALLER_TMPDIR, { recursive: true, force: true });
   sandbox.dispose();
 });
 

@@ -72,19 +72,27 @@ describe("lint cache switch", () => {
     expect(onlyCall()).toContain("--cache");
   });
 
+  it("keeps the cache when the switch is set but empty", () => {
+    expect(runScript("lint.sh", { SANDSWORN_LINT_CACHE: "" }).status).toBe(0);
+    expect(onlyCall()).toEqual(DEFAULT_ARGS);
+  });
+
   it("removes the cache when the switch is off and still lints the project", () => {
     expect(runScript("lint.sh", { SANDSWORN_LINT_CACHE: "off" }).status).toBe(0);
     expect(onlyCall()).toEqual(COLD_ARGS);
   });
 
-  it.each(["OFF", "0", "false", "of"])("rejects the switch value %s without linting", (value) => {
-    const result = runScript("lint.sh", { SANDSWORN_LINT_CACHE: value });
-    expect(result.status).toBe(2);
-    expect(result.stderr).toBe(
-      `lint: SANDSWORN_LINT_CACHE must be 'on' or 'off', got '${value}'\n`,
-    );
-    expect(pnpm.calls()).toEqual([]);
-  });
+  it.each(["OFF", "ON", "0", "false", "of", "offx", "onx", "on ", " off", "off "])(
+    "rejects the switch value %s without linting",
+    (value) => {
+      const result = runScript("lint.sh", { SANDSWORN_LINT_CACHE: value });
+      expect(result.status).toBe(2);
+      expect(result.stderr).toBe(
+        `lint: SANDSWORN_LINT_CACHE must be 'on' or 'off', got '${value}'\n`,
+      );
+      expect(pnpm.calls()).toEqual([]);
+    },
+  );
 
   it("passes extra arguments to eslint after the project path", () => {
     expect(runScript("lint.sh", {}, ["--fix", "src/a b.ts"]).status).toBe(0);
