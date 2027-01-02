@@ -4,7 +4,7 @@
 nix-shell -p 'python3.withPackages (p: [p.numpy])' --run "python3 -I assets/src/meridian/refinery_check.py public/models/meridian/structures"
 
 Per GLB (the GLB reading, contract, box, wear and TEAM island checks are slab_works_check's): one material, COLOR_0 only, three
-512 px maps, triangle cap, the 3.0 x 2.0 x 1.4 box (never over, at most 5% under; the wreck is a ruin at about half height), base
+512 px maps, triangle cap, the 3.0 x 2.0 x 1.2 box (never over, at most 5% under; the wreck is a ruin at about half height), base
 at z 0, gantry on the east dock and silo at the west end, node tree (the gantry head on the gantry legs, every other part a root,
 anchors under their host), anchors on their host's geometry, pivots on their joints (a rigid part keeps its pivot distance to every
 vertex, a reshaped mass keeps the pivot on it), the head's node transform equal to the damage table, vertex wear (G) in each
@@ -39,7 +39,7 @@ import structure_seal as raster
 
 FILES = {100: "refinery.glb", 60: "refinery-wear60.glb", 25: "refinery-wear25.glb", 0: "refinery-wreck.glb"}
 PREFIX = "refinery_"
-BOX = {"x": 3.0, "y": 2.0, "z": 1.4}
+BOX = {"x": 3.0, "y": 2.0, "z": 1.2}
 TOLERANCE = base.TOLERANCE
 MAX_ISLANDS = 3
 PLANTED_UNDER_HOOD = ((layout.LEG_X - 0.06, layout.LEG_X + 0.06), (-0.10, 0.10), (layout.HOOD_REST - 0.02, layout.HOOD_REST + 0.05))
