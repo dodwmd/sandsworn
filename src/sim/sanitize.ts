@@ -18,7 +18,8 @@ export function sanitizeCommand(command: unknown): unknown {
   if (!isKnownType(type)) return null;
   const picked: Record<string, unknown> = { type };
   for (const [field] of fieldsOf(type)) {
-    picked[field] = plainCopy(readOwn(command, field));
+    const value = readOwn(command, field);
+    if (value !== undefined) picked[field] = plainCopy(value);
   }
   return structuredClone(picked);
 }

@@ -11,6 +11,7 @@ import {
   PLAIN_MOVE_MODIFIER,
   NORMAL_SPEED_KEY,
   PAUSE_KEY,
+  REPAIR_KEY,
   SELL_KEYS,
   PLACE_READY_KEY,
   SLAB_KEY,
@@ -96,6 +97,10 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
         action: "Attack-move",
         keys: `${keyLabel(ATTACK_MOVE_KEY)}, then left click the destination (right click or ${keyLabel(DISMISS_KEY)} cancels)`,
       },
+      {
+        action: "Queue orders",
+        keys: "Hold Shift while you right click, or while you click the attack-move destination: the order waits behind the current one",
+      },
       { action: "Select the next idle harvester", keys: keyLabel(IDLE_HARVESTER_KEY) },
       { action: "Select every unit of a type in view", keys: "Double click a unit" },
       { action: "Add every unit of a type in view", keys: "Shift and double click a unit" },
@@ -120,6 +125,10 @@ export const CONTROL_GUIDE: readonly GuideSection[] = [
       {
         action: "Sell the selected structure",
         keys: `${joinKeys(SELL_KEYS)}, or the Sell button in the selection panel (it shows the refund, and selling is immediate)`,
+      },
+      {
+        action: "Repair the selected structure (toggle)",
+        keys: `${keyLabel(REPAIR_KEY)}, or the Repair button in the selection panel (restores health for glint; pauses while you cannot pay and stops at full health)`,
       },
     ],
   },

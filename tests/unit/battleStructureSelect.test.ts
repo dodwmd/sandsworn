@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
+import { REPAIR_KEY } from "../../src/ui/bindings";
 import { snapshotOfRows } from "./support/snapshotFixtures";
 import { mouse, press, typeKey } from "../ui/support/pointerFixture";
 import {
@@ -228,6 +229,40 @@ describe("selling the selected structure", () => {
     battle.host.end();
     press("Delete");
     kept?.click();
+    expect(commandsPosted()).toEqual([]);
+  });
+});
+
+describe("repairing the selected structure", () => {
+  const repairCommand = {
+    type: "commands",
+    cmds: [{ type: "repair", structureId: YARD_ID }],
+  };
+  const repairButton = (): HTMLButtonElement | null =>
+    battle.root.querySelector<HTMLButtonElement>(".ui-structure-repair");
+
+  it("offers the button and sends repair when it is clicked", () => {
+    selectOwnYard();
+    expect(repairButton()?.textContent).toBe("Repair: off");
+    repairButton()?.click();
+    expect(commandsPosted()).toEqual([repairCommand]);
+    expect(panel()?.hidden).toBe(false);
+  });
+
+  it("sends repair on its key and keeps the selection", () => {
+    selectOwnYard();
+    press(REPAIR_KEY);
+    expect(commandsPosted()).toEqual([repairCommand]);
+    expect(panel()?.hidden).toBe(false);
+  });
+
+  it("sends nothing on its key while the help overlay is open or with no structure selected", () => {
+    selectOwnYard();
+    typeKey("?");
+    press(REPAIR_KEY);
+    deliverMore([ownYard()]);
+    click(48.5, 48.5);
+    press(REPAIR_KEY);
     expect(commandsPosted()).toEqual([]);
   });
 });

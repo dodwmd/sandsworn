@@ -120,7 +120,7 @@ function rigOn(sim: Sim, lifter: number): Rig {
     events,
     rightClick(target) {
       clicked = target;
-      handlers.order({ sx: 0, sy: 0 }, { meta: false });
+      handlers.order({ sx: 0, sy: 0 }, { shift: false, meta: false });
     },
   };
 }

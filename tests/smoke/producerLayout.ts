@@ -36,7 +36,7 @@ const PROBE = `(() => {
   const headerButtons = [...panel.querySelectorAll(".ui-structure > button:not([hidden])")];
   const behindScroll = headerButtons.filter((node) => !visible(node));
   if (innerHeight < 520 && behindScroll.length > 0) {
-    problems.push(behindScroll.length + " header buttons (Clear rally, Sell) need scrolling on a short screen");
+    problems.push(behindScroll.length + " header buttons (Clear rally, Repair, Sell) need scrolling on a short screen");
   }
   const unreachable = controls.filter((node) => {
     node.scrollIntoView({ block: "nearest" });
@@ -71,6 +71,18 @@ const PROBE = `(() => {
 const ANCHORS = `(() => {
   const top = (selector) => Math.round(document.querySelector(selector).getBoundingClientRect().top);
   return [top("#ui .ui-structure-sell"), top("#ui .ui-structure-rally-clear")];
+})()`;
+
+const REPAIR_LABELS = ["Repair: off", "Repair: on", "Repair: paused", "Repair: full health"];
+
+const repairLabelProbe = (label: string): string => `(() => {
+  const repair = document.querySelector("#ui .ui-structure-repair");
+  const top = (selector) => Math.round(document.querySelector(selector).getBoundingClientRect().top);
+  const was = repair.textContent;
+  repair.textContent = ${JSON.stringify(label)};
+  const result = [top("#ui .ui-structure-sell"), top("#ui .ui-structure-rally-clear"), Math.round(repair.getBoundingClientRect().height)];
+  repair.textContent = was;
+  return result;
 })()`;
 
 interface Viewport {
@@ -120,6 +132,23 @@ async function anchorProblems(page: Cdp, full: Map<Viewport, number[]>): Promise
   return problems;
 }
 
+async function repairLabelProblems(page: Cdp, full: Map<Viewport, number[]>): Promise<string[]> {
+  const problems: string[] = [];
+  for (const [viewport, was] of full) {
+    await resizeTo(page, viewport);
+    const rest = ((await evaluate(page, repairLabelProbe(REPAIR_LABELS[0]))) as number[]).at(2);
+    for (const label of REPAIR_LABELS) {
+      const now = (await evaluate(page, repairLabelProbe(label))) as number[];
+      if (now.slice(0, 2).join() !== was.join() || now[2] !== rest) {
+        problems.push(
+          `${labelOf(viewport)}: the label "${label}" moved Sell and Clear rally to ${now.slice(0, 2).join(",")} (were ${was.join(",")}) or changed the button height from ${String(rest)} to ${String(now[2])}`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
 export async function producerLayoutProblems(
   page: Cdp,
   emptyTheQueue: () => Promise<void>,
@@ -133,6 +162,7 @@ export async function producerLayoutProblems(
   }
   await emptyTheQueue();
   problems.push(...(await anchorProblems(page, full)));
+  problems.push(...(await repairLabelProblems(page, full)));
   await page.send("Emulation.clearDeviceMetricsOverride");
   await sleep(RESIZE_MS);
   return problems;
