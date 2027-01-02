@@ -10,6 +10,7 @@ import { requireLevel, spawnShipped } from "../../unit/support/shippedData";
 import { withWarningRange } from "../../unit/support/warningScenario";
 
 export const GAME_TICKS = 60;
+export const GAME_SEED = 42;
 const SIZE = 32;
 const WILD = -1;
 const WARNING_RANGE = 12_000;
