@@ -68,10 +68,13 @@ const NONDETERMINISTIC_GLOBALS = [
   "setTimeout",
   "setInterval",
   "requestAnimationFrame",
-  "requestIdleCallback",
-  "queueMicrotask",
-  "setImmediate",
-  "Intl",
+];
+
+const AMBIENT_SCHEDULING_GLOBALS = [
+  { name: "requestIdleCallback", message: "No idle scheduling; advance state on the sim tick." },
+  { name: "queueMicrotask", message: "No microtask scheduling; advance state on the sim tick." },
+  { name: "setImmediate", message: "No deferred callbacks; advance state on the sim tick." },
+  { name: "Intl", message: "Locale and clock dependent; format with sim/fixed.ts." },
 ];
 
 const MATH_RANDOM = { object: "Math", property: "random", message: "Use the seeded Rng." };
@@ -87,18 +90,21 @@ const WORKER_CLOCK_AND_RANDOM_PROPERTIES = [
   { object: "Date", property: "now", message: "No wall-clock time; use the injected clock." },
 ];
 
-const DATE_VALUE_POSITIONS = [
-  "VariableDeclarator > Identifier.init",
-  "AssignmentExpression > Identifier.right",
-  "Property > Identifier.value",
-  "ArrayExpression > Identifier.elements",
-  "ArrowFunctionExpression > Identifier.body",
-  "ReturnStatement > Identifier.argument",
-  "CallExpression > Identifier.arguments",
-  "NewExpression > Identifier.arguments",
+const DATE_ALLOWED_POSITIONS = [
+  "MemberExpression[computed=false] > Identifier.property",
+  "MemberExpression > Identifier.object",
+  "NewExpression > Identifier.callee",
+  "CallExpression > Identifier.callee",
+  "TSTypeReference > Identifier.typeName",
+  "TSTypeQuery > Identifier.exprName",
+  "BinaryExpression[operator='instanceof'] > Identifier.right",
+  "UnaryExpression[operator='typeof'] > Identifier.argument",
+  "Property[computed=false] > Identifier.key",
+  "PropertyDefinition[computed=false] > Identifier.key",
+  "TSPropertySignature[computed=false] > Identifier.key",
 ];
 
-const DATE_USED_AS_VALUE = `:matches(${DATE_VALUE_POSITIONS.join(", ")})[name='Date']`;
+const DATE_USED_AS_VALUE = `Identifier[name='Date']:not(:matches(${DATE_ALLOWED_POSITIONS.join(", ")}))`;
 
 const WALL_CLOCK_DATE_SYNTAX = [
   {
@@ -106,7 +112,7 @@ const WALL_CLOCK_DATE_SYNTAX = [
     message: "No wall-clock time in the sim.",
   },
   { selector: "CallExpression[callee.name='Date']", message: "No wall-clock time in the sim." },
-  { selector: DATE_USED_AS_VALUE, message: "Date may not be aliased or passed as a value." },
+  { selector: DATE_USED_AS_VALUE, message: "Date may only be constructed with an argument or used for Date.UTC; no aliasing, wrapping or passing it as a value." },
 ];
 
 const layerPath = (layers) => `^src/(${layers.join("|")})`;
@@ -143,6 +149,7 @@ module.exports = {
   WORKER_GLOBALS,
   WORKER_CLOCK_AND_RANDOM_PROPERTIES,
   NONDETERMINISTIC_GLOBALS,
+  AMBIENT_SCHEDULING_GLOBALS,
   CLOCK_AND_RANDOM_PROPERTIES,
   WALL_CLOCK_DATE_SYNTAX,
   bannedImportPatterns,
