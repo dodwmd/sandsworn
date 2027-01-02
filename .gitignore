@@ -47,6 +47,12 @@ assets/renders/**/*
 !assets/renders/meridian/factory/wear_sheet.png
 !assets/renders/meridian/factory/pose_sheet.png
 !assets/renders/meridian/factory/rts.png
+!assets/renders/meridian/refinery/hero_3q.png
+!assets/renders/meridian/refinery/contact_sheet.png
+!assets/renders/meridian/refinery/wear_sheet.png
+!assets/renders/meridian/refinery/pose_sheet.png
+!assets/renders/meridian/refinery/rts.png
+!assets/renders/meridian/refinery/rts_far.png
 !assets/renders/world/sandwyrm/hero_3q.png
 !assets/renders/world/sandwyrm/contact_sheet.png
 !assets/renders/world/sandwyrm/wear_sheet.png
@@ -97,3 +103,4 @@ assets/renders/**/*
 !assets/renders/terrain/preview_materials.png
 dist.source-hash
 dist.source-hash.tmp
+.vitest/

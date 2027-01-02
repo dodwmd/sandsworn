@@ -82,6 +82,23 @@ describe("battle outcome from the sim", () => {
     expect(harness.engine.scenes).toHaveLength(1);
   });
 
+  it("shows the result once and ignores a second outcome from the same battle", () => {
+    workers.created[0].deliver(outcomeSnapshot("defeat"));
+    workers.created[0].deliver(outcomeSnapshot("victory"));
+    workers.created[0].deliver(outcomeSnapshot("defeat"));
+    expect(root.textContent).toContain("Defeat");
+    expect(root.querySelectorAll("button")).toHaveLength(2);
+    expect(loadProgress().completedLevels).toEqual({});
+    expect(workers.created).toHaveLength(1);
+  });
+
+  it("retries a lost battle with the same level, houses and seed", () => {
+    workers.created[0].deliver(outcomeSnapshot("defeat"));
+    click("Retry");
+    expect(workers.created[1].posted).toEqual(workers.created[0].posted);
+    expect(JSON.stringify(workers.created[1].posted)).toContain('"seed":1');
+  });
+
   it("quits a lost battle to the title", () => {
     workers.created[0].deliver(outcomeSnapshot("defeat"));
     click("Quit to title");
