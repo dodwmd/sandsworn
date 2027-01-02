@@ -70,7 +70,12 @@ class SlabBuilder:
         self.relief = (spec.relief or cloth_relief(spec.span)) if part.hp else None
         self.verts = {}
         self.rim_region = spec.region if spec.rim_region is None else spec.rim_region
-        self.hidden_region = pal.HIDDEN if spec.inner_region is None else spec.inner_region
+
+    def hidden_region(self, team):
+        """Region of an inner face: the spec's own when it names one, else the hidden patch (TEAM cells keep their team flag)."""
+        if self.spec.inner_region is not None:
+            return self.spec.inner_region
+        return pal.HIDDEN_TEAM if team else pal.HIDDEN
 
     def kept(self, i, j):
         if not (0 <= i < self.nu and 0 <= j < self.nv):
@@ -110,7 +115,7 @@ class SlabBuilder:
                     continue
                 team = self.is_team(i, j)
                 outer_region = pal.TEAM if team else spec.region
-                inner_region = outer_region if spec.inner_visible else (pal.HIDDEN_TEAM if team and spec.inner_region is None else self.hidden_region)
+                inner_region = outer_region if spec.inner_visible else self.hidden_region(team)
                 self.cell(i, j, self.hem_region(i, j, outer_region), inner_region)
 
     def hem_region(self, i, j, region):
