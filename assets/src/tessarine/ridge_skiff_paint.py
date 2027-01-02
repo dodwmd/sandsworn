@@ -4,7 +4,7 @@ Reads the per-face `region` attribute (ridge_skiff_geo palette ids) and layers: 
 edge chipping, rust wash, muzzle soot, scorch fans and settled dust. `bake_rough` and `bake_metal` Value nodes pick what the
 emission outputs: 0 base colour, 1 roughness, 2 metallic. TEAM faces end as luminance-only grey, range 0.45 to 0.75 (0.03 to 0.09 at the wreck).
 The canvas is painted in `ridge_skiff_colour.CANVAS_DUST`, the lightest shade within `CANVAS_DRIFT` (CIEDE2000) of the palette
-canvas that keeps its margin against sand (chapter 11 section 3); the value split has to hold with the baked AO in the base map.
+canvas that keeps its margin against sand (chapter 11 section 3); the value split is measured on the albedo before the baked AO.
 The wreck TEAM stubs are scorched to a dark neutral grey.
 """
 

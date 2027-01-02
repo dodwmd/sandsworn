@@ -1,4 +1,11 @@
-"""Value split of the ridge skiff surface from the baked base map (numpy only).
+"""Value split of the ridge skiff surface from the base albedo before baked AO (numpy only).
+
+nix-shell -p python3Packages.numpy --run "python3 assets/src/tessarine/ridge_skiff_value.py public/models/tessarine/units"
+The owner decision: the split is measured on the albedo before the AO multiply (chapter 20 still packs AO into the base map).
+The pre-AO albedo is reconstructed from the GLB: structure_bake.pack stores base = albedo * (1 - 0.45 * (1 - occ)) with occ the
+red channel of the ORM map, so albedo = base / that factor, rounded and clipped to 8 bits. Both maps are 8-bit files in the GLB,
+so the reconstruction is exact to within one 8-bit level and is the same on every run; the bake's own float albedo is not stored.
+The selftest repaints the light canvas texels at half value and the check must then fail.
 
 Chapter 11 sections 1 and 3: light skin over a dark frame, at least 40% of the surface at relative luminance 0.35 or higher,
 at most 25% between 0.10 and 0.30, frame and cord under 0.07. The split is area weighted over every non-TEAM triangle (the
@@ -6,8 +13,11 @@ TEAM zone is a flat grey panel of its own): each triangle is sampled at its cent
 each sample reads the texel of the GLB base map at its UV.
 """
 
+import sys
+
 import numpy as np
 
+import ridge_skiff_glb as glb
 import ridge_skiff_team as team
 import ridge_skiff_texels as texels
 
@@ -17,6 +27,8 @@ MIN_LIGHT_SHARE = 0.40
 MAX_MID_SHARE = 0.25
 MAX_SCORCHED_MEAN, MAX_SCORCHED_P90, MAX_SCORCHED_SPREAD = 0.10, 0.14, 0.02
 SAMPLES = np.array([[1 / 3, 1 / 3, 1 / 3], [0.7, 0.15, 0.15], [0.15, 0.7, 0.15], [0.15, 0.15, 0.7]])
+AO_STRENGTH = 0.45
+MUTANT_VALUE = 0.5
 LUMA = np.array([0.2126729, 0.7151522, 0.0721750])
 
 
@@ -43,9 +55,25 @@ def part_samples(model, node, image, team_zone=False):
     return image[rows, columns].reshape(-1, image.shape[2]), np.repeat(areas, len(SAMPLES))
 
 
-def zone_samples(model, team_zone=False):
-    """Base-map texels and area weights over every triangle of the non-TEAM surface, or of the TEAM zone."""
-    image = texels.base_image(model)
+def orm_image(model):
+    doc = model.document
+    texture = doc["materials"][0]["occlusionTexture"]["index"]
+    return texels.decode_png(model.images()[doc["textures"][texture]["source"]])
+
+
+def albedo_before_ao(model):
+    """The base map with the AO multiply of structure_bake.pack divided out; TEAM texels are grey and stay as packed."""
+    base = texels.base_image(model)
+    occlusion = orm_image(model)[..., 0] / 255.0
+    factor = (1.0 - AO_STRENGTH * (1.0 - occlusion))[..., None]
+    albedo = base.copy()
+    albedo[..., :3] = np.clip(np.rint(base[..., :3] / factor), 0, 255).astype(np.uint8)
+    return albedo
+
+
+def zone_samples(model, team_zone=False, image=None):
+    """Pre-AO albedo texels and area weights over every triangle of the non-TEAM surface, or of the TEAM zone."""
+    image = albedo_before_ao(model) if image is None else image
     rows, weights = [], []
     for node in model.parts().values():
         part_rows, part_weights = part_samples(model, node, image, team_zone)
@@ -77,17 +105,17 @@ def check_scorched_team(model):
     return found
 
 
-def value_split(model):
+def value_split(model, image=None):
     """Area-weighted share of the non-TEAM surface that is light (0.35 and up) and mid (0.10 to 0.30)."""
-    texel_rows, weights = zone_samples(model)
+    texel_rows, weights = zone_samples(model, image=image)
     values = relative_luminance(texel_rows)
     light = float(weights[values >= LIGHT].sum() / weights.sum())
     mid = float(weights[(values >= MID[0]) & (values <= MID[1])].sum() / weights.sum())
     return light, mid
 
 
-def check_value(model, wear):
-    light, mid = value_split(model)
+def check_value(model, wear, image=None):
+    light, mid = value_split(model, image)
     print(f"VALUE_SPLIT wear={wear} light={light:.3f} mid={mid:.3f}")
     found = []
     if light < MIN_LIGHT_SHARE:
@@ -95,3 +123,21 @@ def check_value(model, wear):
     if mid > MAX_MID_SHARE:
         found.append(f"wear {wear}: {mid:.3f} of the non-TEAM surface is in {MID[0]} to {MID[1]}, over {MAX_MID_SHARE}")
     return found
+
+
+def darkened_canvas(model):
+    image = albedo_before_ao(model)
+    light = relative_luminance(image) >= LIGHT
+    image[light, :3] = (image[light, :3] * MUTANT_VALUE).astype(np.uint8)
+    return image
+
+
+def main(directory):
+    model = dict(glb.load_states(directory))[100]
+    real, mutant = check_value(model, 100), check_value(model, 100, darkened_canvas(model))
+    print("VALUE_SELFTEST " + ("OK" if not real and mutant else "FAILED"))
+    return 0 if not real and mutant else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]))
