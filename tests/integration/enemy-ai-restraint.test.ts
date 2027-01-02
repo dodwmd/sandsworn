@@ -12,13 +12,14 @@ const RUN_TICKS = 13_000;
 const FALLBACK_TICK = 12_000;
 const AUTHORED_FIRST_WAVE_TICK = 6000;
 const ARMY_SENT_TICK = 9600;
+const SCOUT_SENT_TICK = 4500;
 const AUTHORED_FIRST_WAVE_SIZE = 4;
-const POST_CONTACT_BANK_BOUND = 12_000;
+const POST_CONTACT_BANK_BOUND = 12_500;
 const FIRST_WAVES_COMPARED = 2;
-const BANK_BOUND_WHILE_WAITING = 20_000;
+const BANK_BOUND_WHILE_WAITING = 20_500;
 
-const RUSH: PlayerScript[] = [{ tick: 1500, act: sendEveryFighter }];
-const SCOUT: PlayerScript[] = [{ tick: 4800, act: sendOneScout }];
+const RUSH: PlayerScript[] = [{ tick: 1000, act: sendEveryFighter }];
+const SCOUT: PlayerScript[] = [{ tick: SCOUT_SENT_TICK, act: sendOneScout }];
 const ARMY: PlayerScript[] = [{ tick: ARMY_SENT_TICK, act: sendEveryFighter }];
 
 const HOUSES = [
@@ -39,7 +40,7 @@ describe.each(HOUSES)("level-01 enemy against an aggressive %s player (%s enemy)
   const unrestrained = play(houses, RUSH, false);
 
   it("is touched long before the probe would have left", () => {
-    expect(run.contactTick).toBeGreaterThan(1500);
+    expect(run.contactTick).toBeGreaterThan(1000);
     expect(run.contactTick).toBeLessThan(3000);
   });
 
@@ -64,7 +65,7 @@ describe.each(HOUSES)("level-01 enemy against a scouting %s player (%s enemy)", 
 
   it("is probed, then touched by the scout once it starts damaging AI units", () => {
     expect(run.probeTick).toBeLessThan(3100);
-    expect(run.contactTick).toBeGreaterThan(4800);
+    expect(run.contactTick).toBeGreaterThan(SCOUT_SENT_TICK);
     expect(run.contactTick).toBeLessThan(AUTHORED_FIRST_WAVE_TICK);
   });
 

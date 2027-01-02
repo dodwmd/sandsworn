@@ -52,6 +52,8 @@ export interface SubmergedWyrm {
   readonly resurfaceTick: number;
 }
 
+export const NEUTRAL_SPEED_PER_MILLE = 1000;
+
 export interface Player {
   id: number;
   factionId: string;
@@ -92,6 +94,7 @@ export interface World {
   battle: BattleState;
   submerged: SubmergedWyrm[];
   orderQueue: OrderQueues;
+  unitSpeedPerMille: number[];
 }
 
 function applyTiles(grid: Grid, tiles: readonly Terrain[]): void {
@@ -120,6 +123,7 @@ export function createWorld(init: WorldInit): World {
     battle: createBattleState(init.players.length),
     submerged: [],
     orderQueue: new OrderQueues(),
+    unitSpeedPerMille: init.players.map(() => NEUTRAL_SPEED_PER_MILLE),
   };
 }
 

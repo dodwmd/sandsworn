@@ -1,4 +1,4 @@
-import { speedOfDef } from "./speedLookup";
+import { speedOfUnit } from "./speedLookup";
 import { NO_FRIEND, Occupancy, stepOrigin } from "./avoidance";
 import { BlockPolicy, Verdict } from "./blocking";
 import { ONE, fmul, fromInt, fsqrt, toInt } from "./fixed";
@@ -42,7 +42,7 @@ class Mover {
   }
 
   private speedOf(id: number): number {
-    return speedOfDef(this.speeds, this.world.store.def[id]);
+    return speedOfUnit(this.world, this.speeds, id);
   }
 
   private run(id: number, budget: number): void {

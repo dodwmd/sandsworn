@@ -1,3 +1,4 @@
+import { speedOfUnit } from "./speedLookup";
 import { fromInt } from "./fixed";
 import type { FlierLookup } from "./fliers";
 import { Order, isMovingOrder } from "./orderState";
@@ -27,7 +28,7 @@ function createFlightSystem(speeds: Int32Array, isFlier: FlierLookup): System {
     const { store } = world;
     for (const id of store.alive()) {
       if (!isFlier(store.def[id]) || !isMovingOrder(store.order[id])) continue;
-      if (flyToDestination(world, id, speeds[store.def[id]])) store.order[id] = Order.Idle;
+      if (flyToDestination(world, id, speedOfUnit(world, speeds, id))) store.order[id] = Order.Idle;
     }
   };
 }

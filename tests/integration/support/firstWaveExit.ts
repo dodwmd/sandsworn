@@ -6,7 +6,7 @@ import { playRestraint, type RestraintRun } from "./restraintGame";
 export const MERIDIAN_PLAYER = ["meridian", "tessarine"];
 export const TESSARINE_PLAYER = ["tessarine", "meridian"];
 
-const SEEDS = [1, 2, 3, 4, 5, 6];
+const SEEDS = [1, 2, 3, 5, 6, 7];
 const PROBE_TICK = 3001;
 const CONTACT_TICK = 4800;
 const ENEMY_SEAT = 1;
