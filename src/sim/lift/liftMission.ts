@@ -1,13 +1,13 @@
-import { isSameEntity, targetRefOf } from "./entityRef";
-import { ONE, fromInt, toInt } from "./fixed";
-import { flyToDestination, flyToward } from "./flight";
-import type { GroundView } from "./fliers";
+import { isSameEntity, targetRefOf } from "../entityRef";
+import { ONE, fromInt, toInt } from "../fixed";
+import { flyToDestination, flyToward } from "../flight";
+import type { GroundView } from "../fliers";
 import { attachCargo, cargoOf, holdCargo, NOT_CARRIED } from "./liftCargo";
 import { dropCargo } from "./liftDrop";
 import { liftEntryOf, type LiftTable } from "./liftTable";
-import { Order } from "./orderState";
-import type { System } from "./tick";
-import type { World } from "./world";
+import { Order } from "../orderState";
+import type { System } from "../tick";
+import type { World } from "../world";
 
 const NO_TARGET = -1;
 

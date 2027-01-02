@@ -5,7 +5,7 @@ import type { OrderQueues } from "./orderQueue";
 import type { PathStore } from "./pathStore";
 import type { ProductionState, QueueItem } from "./production-state";
 import type { Grid } from "./terrain";
-import type { Vibration } from "./vibration";
+import type { Vibration } from "./wyrm/vibration";
 import type { Player, SubmergedWyrm, World } from "./world";
 
 type Column = ArrayLike<number>;

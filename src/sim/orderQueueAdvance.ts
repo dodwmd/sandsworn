@@ -1,7 +1,7 @@
 import type { Command } from "./commands";
 import { isSameEntity } from "./entityRef";
 import type { GroundView } from "./fliers";
-import { NOT_CARRIED } from "./liftCargo";
+import { NOT_CARRIED } from "./lift/liftCargo";
 import type { OrderLeg } from "./orderQueue";
 import { Order } from "./orderState";
 import { applyOrder } from "./orders";

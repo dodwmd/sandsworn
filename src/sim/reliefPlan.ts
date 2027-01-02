@@ -1,7 +1,7 @@
 import type { ReplacementHarvesterRules } from "../data/rules";
 import type { UnitDef } from "../data/schema";
 import type { DefLookup, UnitEntry } from "./defs";
-import { isCarriableClass } from "./liftTable";
+import { isCarriableClass } from "./lift/liftTable";
 
 export interface ReliefPlan {
   readonly defs: DefLookup;

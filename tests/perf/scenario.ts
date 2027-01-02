@@ -2,7 +2,7 @@ import { fromInt } from "../../src/sim/fixed";
 import { findPath } from "../../src/sim/pathfinding";
 import { Rng } from "../../src/sim/rng";
 import { SpatialHash } from "../../src/sim/spatial";
-import { Vibration } from "../../src/sim/vibration";
+import { Vibration } from "../../src/sim/wyrm/vibration";
 import { createWorld, spawnEntity, type World } from "../../src/sim/world";
 
 const ANY_DEF = 0;

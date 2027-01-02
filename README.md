@@ -74,7 +74,7 @@ One-time repository setup, done by the owner in the GitHub settings:
 
 ## Project layout
 
-- `src/sim`: deterministic simulation (terrain, pathfinding, spatial grid, entities, placement, fog, storm, world state, vibration, fixed-point maths, seeded RNG).
+- `src/sim`: deterministic simulation (terrain, pathfinding, spatial grid, entities, placement, fog, storm, world state, vibration, fixed-point maths, seeded RNG; the `enemy/`, `wyrm/` and `lift/` subfolders hold the enemy AI glue, wyrm and lifter families).
 - `src/render`: Babylon.js rendering (scene, terrain mesh, camera, picking, fog overlay, unit and structure meshes, placement ghost, render loop).
 - `src/ui`: DOM screens and HUD pieces (faction select, sidebar, build menu, minimap, alerts, selection, placement, result screen, audio).
 - `src/game`: worker protocol, snapshot interpolation, progress, app state and the client that talks to the sim.

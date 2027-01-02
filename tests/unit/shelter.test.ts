@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { fromInt } from "../../src/sim/fixed";
-import { createShelter } from "../../src/sim/shelter";
+import { createShelter } from "../../src/sim/wyrm/shelter";
 import { createWorld, spawnEntity, type Player } from "../../src/sim/world";
 import { sizedStructure } from "./support/defBuilders";
 

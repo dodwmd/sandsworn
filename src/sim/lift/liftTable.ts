@@ -1,4 +1,4 @@
-import { defsInIndexOrder, type OrderedDef } from "./defs";
+import { defsInIndexOrder, type OrderedDef } from "../defs";
 
 const CARRIABLE_CLASSES: ReadonlySet<string> = new Set(["vehicle", "harvester"]);
 

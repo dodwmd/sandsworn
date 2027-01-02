@@ -1,9 +1,9 @@
-import type { Point } from "../ai/types";
+import type { Point } from "../../ai/types";
 import type { Clearance } from "./enemyAiClearance";
 import type { AiView } from "./enemyAiView";
-import type { Footprint } from "./footprints";
-import { occupiedTiles } from "./occupancy";
-import { gridNeighbours } from "./structureGrid";
+import type { Footprint } from "../footprints";
+import { occupiedTiles } from "../occupancy";
+import { gridNeighbours } from "../structureGrid";
 
 const REACH = 12;
 

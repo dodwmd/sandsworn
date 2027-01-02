@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_VIBRATION, Vibration, VIBRATION_RADIUS } from "../../src/sim/vibration";
+import { MAX_VIBRATION, Vibration, VIBRATION_RADIUS } from "../../src/sim/wyrm/vibration";
 
 describe("Vibration", () => {
   it("starts silent", () => {

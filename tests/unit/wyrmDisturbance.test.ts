@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
-import { installWyrmDisturbance } from "../../src/sim/wyrmDisturbance";
+import { installWyrmDisturbance } from "../../src/sim/wyrm/wyrmDisturbance";
 import type { Sim } from "../../src/sim/tick";
 import { buildSnapshot } from "../../src/worker/snapshotMessage";
 import { wyrmFog } from "./support/wyrmFogFixture";

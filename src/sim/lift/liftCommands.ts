@@ -1,11 +1,11 @@
-import type { Command, RejectReason } from "./commands";
-import { bindTarget } from "./entityRef";
+import type { Command, RejectReason } from "../commands";
+import { bindTarget } from "../entityRef";
 import { cargoOf, NOT_CARRIED } from "./liftCargo";
 import { liftEntryOf, type LiftTable } from "./liftTable";
-import { Order } from "./orderState";
-import { resetOrder } from "./orders";
-import type { CommandHandler } from "./tick";
-import type { World } from "./world";
+import { Order } from "../orderState";
+import { resetOrder } from "../orders";
+import type { CommandHandler } from "../tick";
+import type { World } from "../world";
 
 type Pickup = Extract<Command, { type: "liftPickup" }>;
 type Drop = Extract<Command, { type: "liftDrop" }>;

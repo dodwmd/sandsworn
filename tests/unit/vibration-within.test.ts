@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Vibration } from "../../src/sim/vibration";
+import { Vibration } from "../../src/sim/wyrm/vibration";
 
 function withCell(x: number, y: number, value: number, size = 12): Vibration {
   const v = new Vibration(size, size);

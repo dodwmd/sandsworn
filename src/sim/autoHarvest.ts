@@ -4,7 +4,7 @@ import type { GroundView } from "./fliers";
 import { toInt } from "./fixed";
 import { POLL_TICKS } from "./harvestGiveUp";
 import { HarvestState } from "./harvestState";
-import { NOT_CARRIED } from "./liftCargo";
+import { NOT_CARRIED } from "./lift/liftCargo";
 import { Order } from "./orderState";
 import type { Sim } from "./tick";
 import type { World } from "./world";

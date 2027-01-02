@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAiSnapshot } from "../../src/sim/enemyAiSnapshot";
+import { buildAiSnapshot } from "../../src/sim/enemy/enemyAiSnapshot";
 import { Fog } from "../../src/sim/fog";
 import { HarvestState } from "../../src/sim/harvestState";
 import { Order } from "../../src/sim/orderState";

@@ -10,13 +10,13 @@ import { NO_FLIERS } from "./support/noFliers";
 import { installMovement } from "../../src/sim/movement";
 import { Sim } from "../../src/sim/tick";
 import { createWorld } from "../../src/sim/world";
-import { installWyrms } from "../../src/sim/wyrm";
+import { installWyrms } from "../../src/sim/wyrm/wyrm";
 import {
   requireWyrmParams,
   warningRangeOf,
   wyrmParamsOf,
   wyrmTable,
-} from "../../src/sim/wyrmParams";
+} from "../../src/sim/wyrm/wyrmParams";
 import {
   FLYER,
   HUT,

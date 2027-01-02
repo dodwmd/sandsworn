@@ -1,13 +1,13 @@
-import type { PendingItem, Point } from "../ai/types";
-import type { DefLookup } from "./defs";
+import type { PendingItem, Point } from "../../ai/types";
+import type { DefLookup } from "../defs";
 import { Clearance } from "./enemyAiClearance";
 import type { AiView } from "./enemyAiView";
 import { SlabGround } from "./enemyAiSlabs";
 import { findPlacementSite } from "./enemyAiSites";
-import type { Footprint } from "./footprints";
-import { STRUCTURE_QUEUE, type QueueItem } from "./production-state";
-import { isLiveItem } from "./production-sweep";
-import type { World } from "./world";
+import type { Footprint } from "../footprints";
+import { STRUCTURE_QUEUE, type QueueItem } from "../production-state";
+import { isLiveItem } from "../production-sweep";
+import type { World } from "../world";
 
 interface ReadyStructure {
   id: number;

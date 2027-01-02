@@ -7,7 +7,7 @@ import { createUnitDefLookup } from "../../src/game/unitDefLookup";
 import { ghostIsValid, ghostOf } from "../../src/render/ghost";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
 import { fromInt, ONE } from "../../src/sim/fixed";
-import { attachCargo, holdCargo } from "../../src/sim/liftCargo";
+import { attachCargo, holdCargo } from "../../src/sim/lift/liftCargo";
 import { occupiedTiles } from "../../src/sim/occupancy";
 import { canPlaceStructure } from "../../src/sim/placement";
 import { createWorld, spawnEntity, type World } from "../../src/sim/world";

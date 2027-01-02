@@ -1,9 +1,9 @@
-import type { GameData } from "../data/loader";
-import type { LevelDef } from "../data/schema";
-import { EntityKind, type DefLookup, type DefSource, type UnitEntry } from "./defs";
-import { fromInt } from "./fixed";
-import { Rng } from "./rng";
-import { spawnEntity, type World } from "./world";
+import type { GameData } from "../../data/loader";
+import type { LevelDef } from "../../data/schema";
+import { EntityKind, type DefLookup, type DefSource, type UnitEntry } from "../defs";
+import { fromInt } from "../fixed";
+import { Rng } from "../rng";
+import { spawnEntity, type World } from "../world";
 
 type Wyrms = LevelDef["wyrms"];
 

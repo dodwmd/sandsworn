@@ -23,7 +23,7 @@
 - [x] T012 Implement `src/data/loader.ts`
 - [x] T013 [P] Grid on typed arrays (terrain Uint8, glint Int32, slab Uint8) tests+impl: update `tests/unit/terrain.test.ts`, `src/sim/terrain.ts`
 - [x] T014 [P] Failing entity-store tests (alloc/free/generation, flat typed arrays, iteration order) in `tests/unit/entities.test.ts`
-- [x] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState) (the level-to-entities adapter `src/sim/levelWorld.ts` is done, #137: one yard per seat, starting slabs, supplies; wyrms from `level.wyrms` are spawned by `src/sim/wyrmSpawn.ts`, #184; level-defined starting units are done, #224: `startingUnits` in the level, resolved per house by role and spawned beside each yard before the wyrms; level-defined starting structures are done, #262: `startingStructures` in the level, validated by the loader and spawned after each yard, level-01 starts both seats with a power plant and a refinery)
+- [x] T015 Implement `src/sim/world.ts` (entity store, players, tick, rngState) (the level-to-entities adapter `src/sim/levelWorld.ts` is done, #137: one yard per seat, starting slabs, supplies; wyrms from `level.wyrms` are spawned by `src/sim/wyrm/wyrmSpawn.ts`, #184; level-defined starting units are done, #224: `startingUnits` in the level, resolved per house by role and spawned beside each yard before the wyrms; level-defined starting structures are done, #262: `startingStructures` in the level, validated by the loader and spawned after each yard, level-01 starts both seats with a power plant and a refinery)
 - [x] T016 [P] Failing spatial-hash tests (insert, radius query, determinism) in `tests/unit/spatial.test.ts`
 - [x] T017 Implement `src/sim/spatial.ts`
 - [x] T018 [P] Failing command queue tests in `tests/unit/commands.test.ts`
@@ -67,7 +67,7 @@
 - [x] T044 [P] [US3] Failing vibration tests `tests/unit/vibration.test.ts`
 - [x] T045 [P] [US3] Failing wyrm tests (roam, hunt, sand-only, devour, safe on rock/slab, warning, determinism) `tests/unit/wyrm.test.ts` (done in #70; wyrmWarning and the devour cooldown in #166)
 - [x] T046 [P] [US3] Failing lifter tests `tests/unit/lifter.test.ts` (done, #71)
-- [x] T047 [US3] Implement `src/sim/vibration.ts`, `wyrm.ts`, `lifter.ts` (vibration.ts, wyrm.ts and the wyrmWarning and movement vibration emission done, #70 and #166; harvesting and weapon vibration join with the economy and combat systems; lifter.ts done, #71)
+- [x] T047 [US3] Implement `src/sim/wyrm/vibration.ts`, `wyrm.ts`, `lifter.ts` (vibration.ts, wyrm.ts and the wyrmWarning and movement vibration emission done, #70 and #166; harvesting and weapon vibration join with the economy and combat systems; lifter.ts done, #71)
 - [ ] T048 [P] [US3] Wyrm render `src/render/wyrm.ts`; warning UI `src/ui/alerts.ts`; lifter commands `src/ui/commands.ts` (lifter commands in src/ui/commands.ts done; the wyrm alert models in src/ui/alerts.ts and src/ui/wyrmAlerts.ts are models only: consumption #598, mounting #599; src/render/wyrm.ts pending)
 - [ ] T079 [P] [US3] Minimap ping for the wyrm sign `src/ui/minimapPing.ts`, drawn by `src/ui/minimap.ts` (models only; consumption #598, mounting #599)
 
@@ -94,7 +94,7 @@
 ## Phase 9: US7 Enemy AI (P2)
 
 - [x] T060 [P] [US7] Failing AI tests (build order, harvesters, waves, command-only) `tests/unit/ai-*.test.ts`
-- [x] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch and enemyConfigFromLevel done; the AI runs in the game loop through `src/sim/enemyAi.ts`, #143; enemy supplies decided: the enemy starts with level startingSupplies, no field, #92; the opposite house resolved by `resolveEnemyFaction` in the battle host, #180; the AI lays slabs for a build-order structure with no site, #569)
+- [x] T061 [US7] Implement `src/ai/enemy.ts`; enemy config in level data (wave launch and enemyConfigFromLevel done; the AI runs in the game loop through `src/sim/enemy/enemyAi.ts`, #143; enemy supplies decided: the enemy starts with level startingSupplies, no field, #92; the opposite house resolved by `resolveEnemyFaction` in the battle host, #180; the AI lays slabs for a build-order structure with no site, #569)
 - [x] T062 [US7] Integration test idle player gets attacked `tests/integration/ai-attack.test.ts`
 
 ## Phase 10: US8 Glass storms (P2)
@@ -112,7 +112,7 @@
 - [x] T076 [P] [US9] Per-player snapshot events and wyrm warning without the hidden wyrm's tile: `src/sim/eventRelevance.ts`, `tests/unit/eventRelevance.test.ts`, `tests/unit/snapshotEvents.test.ts`, `tests/unit/snapshotEventsLive.test.ts`; sight test compares whole tiles (#289)
 - [x] T077 [P] [US9] Glint depletion drawn and mouse tip (#339): fog-aware per-tile glint amounts in the snapshot (`src/worker/glintMemory.ts`), amount-shaded terrain and sand at zero (`src/game/glintLedger.ts`, `src/render/terrainData.ts`), tip content and DOM (`src/game/tipContent.ts`, `src/game/hoverTip.ts`, `src/ui/mouseTip.ts`, placed clear of the HUD by `src/ui/tipPlacement.ts`), one drawn-part-box pixel picker for the tip and both clicks (`src/game/entityPick.ts`, `src/game/pixelTargets.ts`, #349): `tests/integration/glint-depletion-render.test.ts`, `tests/unit/tipContent.test.ts`, `tests/unit/entityPick.dom.test.ts`, `tests/unit/pixelTargets.dom.test.ts`, `tests/smoke/glintTip.ts`, `tests/smoke/glintPixels.ts`, full mining smoke (#361): `tests/smoke/glintMined.ts`, `tests/smoke/miningPlan.ts`, `tests/smoke/harvesterPick.ts`, `tests/smoke/miningRun.ts`, `tests/smoke/freshBattle.ts`, `tests/smoke/journey.ts`, `tests/smoke/minedGround.ts`, `tests/smoke/groundGrid.ts`, `tests/smoke/simTicks.ts`, the event recording in `tests/smoke/commandWire.ts`, `tests/unit/smokeMiningPlan.test.ts`
 
-- [x] T078 [P] [US9] Wyrm sand disturbance (#217, FR-013 advance warning): `src/sim/disturbance.ts`, `src/sim/wyrmDisturbance.ts`, `src/sim/disturbanceView.ts`, snapshot `disturbance` field, `tests/unit/wyrmDisturbance.test.ts`
+- [x] T078 [P] [US9] Wyrm sand disturbance (#217, FR-013 advance warning): `src/sim/disturbance.ts`, `src/sim/wyrm/wyrmDisturbance.ts`, `src/sim/disturbanceView.ts`, snapshot `disturbance` field, `tests/unit/wyrmDisturbance.test.ts`
 
 ## Phase 12: Polish
 

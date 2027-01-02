@@ -1,8 +1,8 @@
-import type { GroundView } from "./fliers";
+import type { GroundView } from "../fliers";
 import { createLiftHandler } from "./liftCommands";
 import { createLiftSystem } from "./liftMission";
 import type { LiftTable } from "./liftTable";
-import type { Sim } from "./tick";
+import type { Sim } from "../tick";
 
 export function installLifter(
   sim: Sim,

@@ -1,7 +1,7 @@
-import { toInt } from "./fixed";
-import { Stepping } from "./orderState";
-import type { Sim, System } from "./tick";
-import type { World } from "./world";
+import { toInt } from "../fixed";
+import { Stepping } from "../orderState";
+import type { Sim, System } from "../tick";
+import type { World } from "../world";
 import { isPreyDef, type WyrmTable } from "./wyrmParams";
 
 function isMovingGroundUnit(world: World, table: WyrmTable, id: number): boolean {

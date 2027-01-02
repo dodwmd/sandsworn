@@ -7,7 +7,7 @@ import { createDefLookup } from "../../src/sim/defs";
 import { fromInt, toInt } from "../../src/sim/fixed";
 import { installGameSystems } from "../../src/sim/gameSystems";
 import { Sim } from "../../src/sim/tick";
-import { WyrmState } from "../../src/sim/wyrmMove";
+import { WyrmState } from "../../src/sim/wyrm/wyrmMove";
 import type { Terrain } from "../../src/sim/terrain";
 import { createWorld } from "../../src/sim/world";
 import { requireLevel, spawnShipped, withStorms, withUnitBuildTime } from "./support/shippedData";

@@ -26,7 +26,7 @@ hits any listed kind. Unit weapons are optional, so the wild sandwyrm has none (
 in the sim kills). The sandwyrm's unit `speed` is 0: it never moves through the movement system. Its behavior
 parameters are the optional unit field `wyrm` (`roamSpeed`, `huntSpeed`, `huntRange`, `devourRange`,
 `roamRadius`, all in thousandths of a tile, per tick for the speeds, and `devourCooldown`, `submergeTicks`, required, in ticks, and `respawnMinPlayerDistance`, required, in whole tiles), read by `wyrmTable` in
-`src/sim/wyrmParams.ts`. The schema ties it to the class: `wyrm` is present if and only if `class` is
+`src/sim/wyrm/wyrmParams.ts`. The schema ties it to the class: `wyrm` is present if and only if `class` is
 `worm`. Bounds (`src/data/limits.ts`): speeds 1 to 1000 (at most one tile per tick, so a step cannot jump a rock
 tile), `huntRange` 1000 to 100,000 (at least one whole tile after rounding down) (the wyrm only hunts the strongest vibration within this Chebyshev
 range, rounded down to whole tiles), `devourRange` 0 to 10,000, `roamRadius` 1000 to 100,000 (whole tiles after

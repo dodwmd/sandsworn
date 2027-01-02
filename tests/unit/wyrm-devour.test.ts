@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EntityKind } from "../../src/sim/defs";
 import { ONE, fromInt } from "../../src/sim/fixed";
 import { despawnEntity, type SimEvent } from "../../src/sim/world";
-import { isTargetable } from "../../src/sim/wyrmPrey";
+import { isTargetable } from "../../src/sim/wyrm/wyrmPrey";
 import {
   FLYER,
   fixtureBehavior,

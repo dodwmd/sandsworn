@@ -1,7 +1,7 @@
-import { EntityKind } from "./defs";
-import { toInt } from "./fixed";
-import type { Point } from "./pathfinding";
-import type { World } from "./world";
+import { EntityKind } from "../defs";
+import { toInt } from "../fixed";
+import type { Point } from "../pathfinding";
+import type { World } from "../world";
 
 function playerStructureTiles(world: World): Point[] {
   const { store } = world;

@@ -4,10 +4,10 @@ import { EntityKind, type DefTables } from "../../../src/sim/defs";
 import { fromInt } from "../../../src/sim/fixed";
 import { Sim } from "../../../src/sim/tick";
 import type { Terrain } from "../../../src/sim/terrain";
-import type { Vibration } from "../../../src/sim/vibration";
+import type { Vibration } from "../../../src/sim/wyrm/vibration";
 import { createWorld, spawnEntity, type Player } from "../../../src/sim/world";
-import { installWyrms } from "../../../src/sim/wyrm";
-import { wyrmTable } from "../../../src/sim/wyrmParams";
+import { installWyrms } from "../../../src/sim/wyrm/wyrm";
+import { wyrmTable } from "../../../src/sim/wyrm/wyrmParams";
 import { structure, unit } from "./defBuilders";
 import { defIndexOf } from "./defIndex";
 

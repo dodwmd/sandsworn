@@ -3,7 +3,7 @@ import type { AiMemory, AiPlan } from "../../src/ai/types";
 import type * as EnemyModule from "../../src/ai/enemy";
 import { EMPTY_AI_MEMORY } from "../../src/ai/types";
 import { Outcome } from "../../src/sim/battle";
-import { AI_THINK_INTERVAL_TICKS } from "../../src/sim/enemyAi";
+import { AI_THINK_INTERVAL_TICKS } from "../../src/sim/enemy/enemyAi";
 import { installGameSystems } from "../../src/sim/gameSystems";
 import { Sim } from "../../src/sim/tick";
 import { EntityKind } from "../../src/sim/defs";

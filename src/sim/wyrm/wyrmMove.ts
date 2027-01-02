@@ -1,10 +1,10 @@
-import { fromInt, toInt } from "./fixed";
-import type { Point } from "./pathfinding";
-import { Rng } from "./rng";
-import type { Grid } from "./terrain";
+import { fromInt, toInt } from "../fixed";
+import type { Point } from "../pathfinding";
+import { Rng } from "../rng";
+import type { Grid } from "../terrain";
 import type { VibrationPeak } from "./vibration";
 import type { WyrmParams } from "./wyrmParams";
-import type { World } from "./world";
+import type { World } from "../world";
 
 export const WyrmState = { Idle: 0, Roam: 1, Hunt: 2 } as const;
 const ROAM_ATTEMPTS = 8;

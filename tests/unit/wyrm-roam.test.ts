@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ONE, fromInt, toInt } from "../../src/sim/fixed";
 import { Rng } from "../../src/sim/rng";
-import { WyrmState } from "../../src/sim/wyrmMove";
+import { WyrmState } from "../../src/sim/wyrm/wyrmMove";
 import type { Sim } from "../../src/sim/tick";
 import type { Terrain } from "../../src/sim/terrain";
 import {

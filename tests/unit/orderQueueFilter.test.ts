@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachCargo } from "../../src/sim/liftCargo";
+import { attachCargo } from "../../src/sim/lift/liftCargo";
 import { Order } from "../../src/sim/orderState";
 import type { SimEvent } from "../../src/sim/world";
 import { QUEUE_LIMIT, queueRig, type QueueRig } from "./support/queueRig";

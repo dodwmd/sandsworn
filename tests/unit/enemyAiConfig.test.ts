@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { enemyBuildOrder, enemyWaves } from "../../src/data/enemyPlan";
-import { enemyConfigFor } from "../../src/sim/enemyAiConfig";
+import { enemyConfigFor } from "../../src/sim/enemy/enemyAiConfig";
 import type { GameData } from "../../src/data/loader";
 import { aiLevel, data } from "./support/enemyAiFixture";
 

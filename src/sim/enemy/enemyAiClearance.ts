@@ -1,10 +1,10 @@
-import type { Point } from "../ai/types";
-import { dockBoardOf } from "./dockBoard";
-import { DockRing, tilesAt } from "./dockRing";
+import type { Point } from "../../ai/types";
+import { dockBoardOf } from "../dockBoard";
+import { DockRing, tilesAt } from "../dockRing";
 import { joinedSlab, placementArea } from "./enemyAiArea";
 import type { PlacementSpace } from "./enemyAiSites";
 import type { AiView } from "./enemyAiView";
-import type { Footprint } from "./footprints";
+import type { Footprint } from "../footprints";
 
 /** A seat's free building ground, narrowed so its refineries keep a way out. */
 export class Clearance {

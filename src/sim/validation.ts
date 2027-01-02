@@ -2,7 +2,7 @@ import { fieldsOf, isKnownType, type Command, type FieldKind } from "./command-s
 import type { RejectReason } from "./commands";
 import { EntityKind } from "./defs";
 import { isDefId } from "../shared/def-id";
-import { NOT_CARRIED } from "./liftCargo";
+import { NOT_CARRIED } from "./lift/liftCargo";
 import type { World } from "./world";
 
 type Check = RejectReason | null;
