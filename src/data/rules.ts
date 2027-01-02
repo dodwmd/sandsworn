@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { MAX_COST, MAX_MOVE_VIBRATION, MAX_REPLACEMENT_INTERVAL_TICKS } from "./limits";
+import {
+  MAX_COST,
+  MAX_DISTURBANCE_RANGE,
+  MAX_DISTURBANCE_TICKS,
+  MAX_MOVE_VIBRATION,
+  MAX_REPLACEMENT_INTERVAL_TICKS,
+  MIN_DISTURBANCE_RANGE,
+} from "./limits";
 import { parseOrThrow } from "./parseOrThrow";
 
 /*
@@ -7,6 +14,8 @@ import { parseOrThrow } from "./parseOrThrow";
  * - lowPowerBuildSpeed: per-mille of normal build speed while a player uses more power than it makes
  * - queueLimit: most items a single production queue may hold
  * - moveVibration: vibration strength a moving ground unit on sand adds to its tile each tick
+ * - disturbanceTicks: ticks a cell a moving wyrm stamped stays marked (a roaming wyrm stamps half)
+ * - disturbanceRange: thousandths of a tile; a unit or structure this close to a marked cell detects it
  * - slabCost: glint a player pays for each concrete slab tile placed in play
  * - sellRefundPercent: share of a structure's cost credited when it is sold
  * - replacementHarvester: every intervalTicks a lifter flies the harvester unit to a seat that owns a
@@ -22,6 +31,8 @@ const RulesSchema = z.strictObject({
   lowPowerBuildSpeed: z.number().int().min(1).max(1000),
   queueLimit: z.number().int().positive(),
   moveVibration: z.number().int().min(1).max(MAX_MOVE_VIBRATION),
+  disturbanceTicks: z.number().int().min(2).max(MAX_DISTURBANCE_TICKS),
+  disturbanceRange: z.number().int().min(MIN_DISTURBANCE_RANGE).max(MAX_DISTURBANCE_RANGE),
   slabCost: z.number().int().positive().max(MAX_COST),
   sellRefundPercent: z.number().int().min(0).max(100),
   replacementHarvester: ReplacementHarvesterSchema,

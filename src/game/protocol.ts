@@ -40,6 +40,12 @@ interface EntityColumns {
   readonly carriedBy: Int32Array;
 }
 
+export interface DisturbanceColumns {
+  readonly x: Uint16Array;
+  readonly y: Uint16Array;
+  readonly remaining: Uint16Array;
+}
+
 export interface HudQueueEntry {
   readonly id: number;
   readonly producer: number;
@@ -71,6 +77,7 @@ export interface SnapshotMessage {
   readonly events: readonly GameEvent[];
   readonly vis: Uint8Array;
   readonly glint: Int32Array;
+  readonly disturbance: DisturbanceColumns;
   readonly hud: HudRecord;
 }
 

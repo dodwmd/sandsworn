@@ -111,6 +111,8 @@
 - [x] T076 [P] [US9] Per-player snapshot events and wyrm warning without the hidden wyrm's tile: `src/sim/eventRelevance.ts`, `tests/unit/eventRelevance.test.ts`, `tests/unit/snapshotEvents.test.ts`, `tests/unit/snapshotEventsLive.test.ts`; sight test compares whole tiles (#289)
 - [x] T077 [P] [US9] Glint depletion drawn and mouse tip (#339): fog-aware per-tile glint amounts in the snapshot (`src/worker/glintMemory.ts`), amount-shaded terrain and sand at zero (`src/game/glintLedger.ts`, `src/render/terrainData.ts`), tip content and DOM (`src/game/tipContent.ts`, `src/game/hoverTip.ts`, `src/ui/mouseTip.ts`, placed clear of the HUD by `src/ui/tipPlacement.ts`), one drawn-part-box pixel picker for the tip and both clicks (`src/game/entityPick.ts`, `src/game/pixelTargets.ts`, #349): `tests/integration/glint-depletion-render.test.ts`, `tests/unit/tipContent.test.ts`, `tests/unit/entityPick.test.ts`, `tests/unit/pixelTargets.test.ts`, `tests/smoke/glintTip.ts`, `tests/smoke/glintPixels.ts`
 
+- [x] T078 [P] [US9] Wyrm sand disturbance (#217, FR-013 advance warning): `src/sim/disturbance.ts`, `src/sim/wyrmDisturbance.ts`, `src/sim/disturbanceView.ts`, snapshot `disturbance` field, `tests/unit/wyrmDisturbance.test.ts`
+
 ## Phase 12: Polish
 
 - [ ] T069 [P] `assets/README.md` Blender→GLB pipeline and `src/render/models.ts` GLB loading with procedural fallback (assets/README.md exists; `src/render/models.ts` pending)
