@@ -292,6 +292,10 @@
   color: #ff6b5c;
 }
 
+#ui > .ui-lane {
+  pointer-events: none;
+}
+
 .ui-lane {
   position: absolute;
   top: 1rem;
@@ -302,7 +306,6 @@
   gap: 0.25rem;
   box-sizing: border-box;
   max-width: calc(100vw - 16rem);
-  pointer-events: none;
 }
 
 .ui-lane > * {

@@ -33,6 +33,11 @@ describe("objective box pointer events", () => {
     mountObjectiveLine(ui);
     const box = ui.querySelector(".ui-objective-box");
     expect(box).not.toBeNull();
-    if (box) expect(getComputedStyle(box).pointerEvents).toBe("none");
+    const lane = box?.parentElement;
+    expect(lane?.className).toBe("ui-lane");
+    if (box && lane) {
+      expect(getComputedStyle(lane).pointerEvents).toBe("none");
+      expect(getComputedStyle(box).pointerEvents).toBe("none");
+    }
   });
 });
