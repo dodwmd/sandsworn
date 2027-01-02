@@ -2,6 +2,9 @@ import type { Raw } from "./loaderFixtures";
 
 export const NEW_FACTION = "cinder";
 export const NEW_LEVEL = "level-02";
+export const LATE_LEVEL = "level-03";
+export const WAVE_TICK = 600;
+export const LATE_WAVE_TICK = 1200;
 export const NEW_STRUCTURE = "cinder-forge-hall";
 export const NEW_UNIT = "cinder-ember-lancer";
 export const NEW_UNIT_DAMAGE = 40;
@@ -105,9 +108,9 @@ function storyRefs(levelId: string, factionIds: string[]): string[] {
   return factionIds.flatMap((f) => beatsFor(levelId, f).map((b) => b.id as string));
 }
 
-function secondLevel(): Raw {
+function ashFlatsLevel(id: string, waveTick: number): Raw {
   return {
-    id: NEW_LEVEL,
+    id,
     name: "Ash Flats",
     map: { width: SIZE, height: SIZE, rows: mapRows() },
     playerStart: { x: 8, y: 26 },
@@ -139,13 +142,13 @@ function secondLevel(): Raw {
       faction: NEW_FACTION,
       start: { x: 25, y: 6 },
       buildOrder: ["refinery", NEW_STRUCTURE],
-      waves: [{ tick: 600, units: [NEW_UNIT, NEW_UNIT] }],
+      waves: [{ tick: waveTick, units: [NEW_UNIT, NEW_UNIT] }],
     },
     glintFields: [{ x: 16, y: 16, radius: 2, amount: 3000 }],
     wyrms: { count: 1, spawn: [{ x: 14, y: 14 }], params: { warningRange: 8000 } },
     winCondition: "destroy-all-enemy-structures",
     loseCondition: "lose-all-player-structures",
-    storyRefs: storyRefs(NEW_LEVEL, ALL_FACTIONS),
+    storyRefs: storyRefs(id, ALL_FACTIONS),
   };
 }
 
@@ -158,11 +161,15 @@ export function extendedContent(bundled: unknown): RawContent {
     factions: [...base.factions, newFaction],
     structures: [...base.structures, newStructure],
     units: [...base.units, newUnit],
-    levels: [{ ...firstLevel, enemy: pinnedEnemy, storyRefs: firstRefs }, secondLevel()],
+    levels: [
+      { ...firstLevel, enemy: pinnedEnemy, storyRefs: firstRefs },
+      ashFlatsLevel(NEW_LEVEL, WAVE_TICK),
+      ashFlatsLevel(LATE_LEVEL, LATE_WAVE_TICK),
+    ],
     story: [
       ...base.story,
       ...beatsFor("level-01", NEW_FACTION),
-      ...ALL_FACTIONS.flatMap((f) => beatsFor(NEW_LEVEL, f)),
+      ...[NEW_LEVEL, LATE_LEVEL].flatMap((id) => ALL_FACTIONS.flatMap((f) => beatsFor(id, f))),
     ],
   };
 }

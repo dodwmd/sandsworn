@@ -2,19 +2,20 @@ import { describe, expect, it, vi } from "vitest";
 import damageMultipliers from "../../src/data/damageMultipliers.json";
 import { loadGameData } from "../../src/data/loader";
 import { createDefLookup, EntityKind } from "../../src/sim/defs";
-import { fromInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
 import type { Sim } from "../../src/sim/tick";
-import { spawnEntity } from "../../src/sim/world";
 import { createSimFromInit } from "../../src/worker/simFactory";
 import {
   ALL_FACTIONS,
   extendedContent,
+  LATE_LEVEL,
+  LATE_WAVE_TICK,
   NEW_FACTION,
   NEW_LEVEL,
   NEW_STRUCTURE,
   NEW_UNIT,
   NEW_UNIT_DAMAGE,
+  WAVE_TICK,
   type RawContent,
 } from "./extensionContent";
 
@@ -37,10 +38,12 @@ const PLAYER = 0;
 const ENEMY = 1;
 const RUN_TICKS = 700;
 const AI_TICKS = 1500;
-const INIT = { type: "init", level: NEW_LEVEL, factions: [NEW_FACTION, NEW_FACTION] } as const;
+const ATTACK_TICKS = 1000;
+const FACTIONS = [NEW_FACTION, NEW_FACTION];
+const STORM_ARRIVAL_DELAY = 100;
 
-function newGame(seed: number): Sim {
-  return createSimFromInit({ ...INIT, seed });
+function newGame(seed: number, level = NEW_LEVEL): Sim {
+  return createSimFromInit({ type: "init", level, factions: FACTIONS, seed });
 }
 
 function entityIds(sim: Sim, owner: number, kind: number, def: number): number[] {
@@ -86,6 +89,13 @@ function buildHall(sim: Sim): number {
   return ownHall(sim, PLAYER)[0];
 }
 
+function trainLancer(sim: Sim): number {
+  const hall = buildHall(sim);
+  sim.submit({ type: "queueUnit", player: PLAYER, producerId: hall, unitId: NEW_UNIT }, PLAYER);
+  expect(stepUntil(sim, () => ownLancers(sim, PLAYER).length > 0, RUN_TICKS)).toBe(true);
+  return ownLancers(sim, PLAYER)[0];
+}
+
 function runPlayerScenario(seed: number): { hashes: string[]; sim: Sim } {
   const sim = newGame(seed);
   const hall = buildHall(sim);
@@ -96,6 +106,17 @@ function runPlayerScenario(seed: number): { hashes: string[]; sim: Sim } {
     if (tick % 50 === 0) hashes.push(hashWorld(sim.world));
   }
   return { hashes, sim };
+}
+
+function firstWaveLaunch(level: string): number {
+  const sim = newGame(42, level);
+  const launched = stepUntil(
+    sim,
+    () => sim.generatedLog.some((entry) => entry.command.type === "attackMove"),
+    LATE_WAVE_TICK + RUN_TICKS,
+  );
+  expect(launched).toBe(true);
+  return sim.world.tick;
 }
 
 function loadProblems(mutate: (raw: RawContent) => void): string {
@@ -109,21 +130,45 @@ function loadProblems(mutate: (raw: RawContent) => void): string {
   return "";
 }
 
-describe("a new level, house, structure and unit added by data only", () => {
+describe("a new level, house, structure and unit added by JSON (level-01 pinned until #602)", () => {
   it("loads next to the bundled content", () => {
-    expect([...data.levels.keys()]).toEqual(["level-01", NEW_LEVEL]);
+    expect([...data.levels.keys()]).toEqual(["level-01", NEW_LEVEL, LATE_LEVEL]);
     expect([...data.factions.keys()]).toEqual(ALL_FACTIONS);
     expect(data.structures.has(NEW_STRUCTURE)).toBe(true);
     expect(data.units.has(NEW_UNIT)).toBe(true);
   });
 
-  it("gives the new level its own size, storm and wyrm count", () => {
+  it("spawns exactly the level's wyrm count, which differs from level-01", () => {
     const level = data.levels.get(NEW_LEVEL);
     const first = data.levels.get("level-01");
-    expect(level?.map).toMatchObject({ width: 32, height: 32 });
-    expect(level?.storms).toHaveLength(1);
-    expect(level?.wyrms.count).toBe(1);
-    expect(level?.enemy.waves[0].tick).not.toBe(first?.enemy.waves[0].tick);
+    const sim = newGame(42);
+    const wyrms = entityIds(sim, -1, EntityKind.unit, indexOfUnit("sandwyrm"));
+    expect(wyrms).toHaveLength(level?.wyrms.count ?? -1);
+    expect(level?.wyrms.count).not.toBe(first?.wyrms.count);
+  });
+
+  it("starts the level's storm at its own tick and not before", () => {
+    const storm = data.levels.get(NEW_LEVEL)?.storms[0];
+    const sim = newGame(42);
+    const harvesters = entityIds(sim, PLAYER, EntityKind.unit, indexOfUnit("harvester"));
+    sim.submit({ type: "move", unitIds: harvesters, x: 16, y: 16 }, PLAYER);
+    const { store } = sim.world;
+    const lossTicks: number[] = [];
+    for (let tick = 0; tick < RUN_TICKS; tick++) {
+      const before = harvesters.map((id) => store.hp[id]);
+      sim.step();
+      if (harvesters.some((id, i) => store.hp[id] < before[i])) lossTicks.push(tick);
+    }
+    const start = storm?.startTick ?? Infinity;
+    const end = start + (storm?.durationTicks ?? 0);
+    expect(lossTicks.length).toBeGreaterThan(0);
+    expect(Math.min(...lossTicks)).toBeGreaterThanOrEqual(start + STORM_ARRIVAL_DELAY);
+    expect(Math.max(...lossTicks)).toBeLessThan(end);
+  });
+
+  it("launches the enemy wave no earlier than the level's wave tick", () => {
+    expect(firstWaveLaunch(NEW_LEVEL)).toBeGreaterThanOrEqual(WAVE_TICK);
+    expect(firstWaveLaunch(LATE_LEVEL)).toBeGreaterThanOrEqual(LATE_WAVE_TICK);
   });
 
   it("lets the player place the new structure and train the new unit", () => {
@@ -139,32 +184,24 @@ describe("a new level, house, structure and unit added by data only", () => {
     expect(ownHall(sim, ENEMY).length).toBeGreaterThan(0);
   });
 
-  it("fires the new unit's own weapon at the data damage", () => {
-    const sim = newGame(42);
+  it("fires the trained unit's own weapon at the data damage, by the target's armour", () => {
+    const sim = newGame(42, LATE_LEVEL);
+    const lancer = trainLancer(sim);
     const { store } = sim.world;
-    const at = (x: number, y: number): { x: number; y: number } => ({
-      x: fromInt(x),
-      y: fromInt(y),
-    });
-    const target = defs.unit("infantry");
-    spawnEntity(sim.world, {
-      def: indexOfUnit(NEW_UNIT),
-      kind: EntityKind.unit,
-      owner: PLAYER,
-      hp: 120,
-      ...at(6, 29),
-    });
-    const victim = spawnEntity(sim.world, {
-      def: target?.index ?? -1,
-      kind: EntityKind.unit,
-      owner: ENEMY,
-      hp: target?.def.hp ?? 0,
-      ...at(8, 29),
-    });
-    const before = store.hp[victim];
-    expect(stepUntil(sim, () => store.hp[victim] !== before, 60)).toBe(true);
-    const light = damageMultipliers["small-arms"].light / 1000;
-    expect(before - store.hp[victim]).toBe(NEW_UNIT_DAMAGE * light);
+    const enemyStructures = [...store.alive()].filter(
+      (id) => store.owner[id] === ENEMY && store.kind[id] === EntityKind.structure,
+    );
+    const before = new Map(enemyStructures.map((id) => [id, store.hp[id]]));
+    const hit = (): number | undefined =>
+      enemyStructures.find((id) => store.hp[id] < (before.get(id) ?? 0));
+    sim.submit({ type: "attackMove", unitIds: [lancer], x: 22, y: 6 }, PLAYER);
+    expect(stepUntil(sim, () => hit() !== undefined, ATTACK_TICKS)).toBe(true);
+    const victim = hit() ?? -1;
+    const victimDef = defs.structureAt(store.def[victim]);
+    expect(victimDef?.armour).not.toBe(defs.unit(NEW_UNIT)?.def.armour);
+    const multiplier = damageMultipliers["small-arms"][victimDef?.armour ?? "light"];
+    const dealt = (before.get(victim) ?? 0) - store.hp[victim];
+    expect(dealt).toBe(Math.floor((NEW_UNIT_DAMAGE * multiplier) / 1000));
   });
 
   it("repeats the same hashes for the same seed and differs for another", () => {
@@ -202,7 +239,7 @@ describe("cross-checks on extended content", () => {
     expect(message).toContain("ghost-hall");
   });
 
-  it("rejects a third house while a level still names the opposite house", () => {
+  it("rejects a third house while a level still names the opposite house (#602 pins this defect)", () => {
     const message = loadProblems((raw) => {
       raw.levels[0] = {
         ...raw.levels[0],
