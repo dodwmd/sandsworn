@@ -1,7 +1,6 @@
 import { rawGameContent } from "../../../src/data/content";
 import { loadGameData } from "../../../src/data/loader";
 import { Outcome } from "../../../src/sim/battle";
-import type { LoggedCommand } from "../../../src/sim/commands";
 import { createDefLookup, EntityKind } from "../../../src/sim/defs";
 import { hashWorld } from "../../../src/sim/hash";
 import type { Sim } from "../../../src/sim/tick";
@@ -14,6 +13,24 @@ const VERDICTS = new Set(["victory", "defeat"]);
 
 const defs = createDefLookup(loadGameData(rawGameContent));
 
+export interface ProducerSelector {
+  readonly def: string;
+  readonly nth: number;
+}
+
+type UnitGroup = "fighters" | "harvesters";
+
+export interface ScriptStep {
+  readonly tick: number;
+  readonly command: Record<string, unknown>;
+  readonly producer?: ProducerSelector;
+  readonly units?: UnitGroup;
+}
+
+export interface RunOptions {
+  readonly factions?: readonly [string, string];
+}
+
 export interface Counts {
   readonly structures: Record<string, number>;
   readonly units: Record<string, number>;
@@ -22,24 +39,55 @@ export interface Counts {
 
 export interface Run {
   readonly sim: Sim;
-  readonly script: readonly LoggedCommand[];
+  readonly script: readonly ScriptStep[];
   readonly rejections: SimEvent[];
   readonly verdicts: SimEvent[];
   submitted: number;
   endedAt: number | undefined;
 }
 
-export function startRun(script: readonly LoggedCommand[], seed: number): Run {
-  const factions = ["meridian", "tessarine"];
-  const sim = createSimFromInit({ type: "init", level: "level-01", factions, seed });
+export function startRun(
+  script: readonly ScriptStep[],
+  seed: number,
+  { factions = ["meridian", "tessarine"] }: RunOptions = {},
+): Run {
+  const sim = createSimFromInit({ type: "init", level: "level-01", factions: [...factions], seed });
   return { sim, script, rejections: [], verdicts: [], submitted: 0, endedAt: undefined };
+}
+
+function ownedAlive(sim: Sim, owner: number, kind: number): number[] {
+  const { store } = sim.world;
+  return [...store.alive()].filter((id) => store.owner[id] === owner && store.kind[id] === kind);
+}
+
+function producerIdOf(sim: Sim, { def, nth }: ProducerSelector): number {
+  const { store } = sim.world;
+  const matching = ownedAlive(sim, HUMAN, EntityKind.structure).filter(
+    (id) => defs.structureAt(store.def[id])?.id === def,
+  );
+  return matching[nth] ?? -1;
+}
+
+function unitIdsOf(sim: Sim, group: UnitGroup): number[] {
+  const { store } = sim.world;
+  return ownedAlive(sim, HUMAN, EntityKind.unit).filter((id) => {
+    const unit = defs.unitAt(store.def[id]);
+    return group === "fighters" ? unit?.weapon !== undefined : unit?.harvest !== undefined;
+  });
+}
+
+function resolved(sim: Sim, { command, producer, units }: ScriptStep): Record<string, unknown> {
+  return {
+    ...command,
+    ...(producer && { producerId: producerIdOf(sim, producer) }),
+    ...(units && { unitIds: unitIdsOf(sim, units) }),
+  };
 }
 
 function submitDue(run: Run): void {
   const { sim, script } = run;
   while (run.submitted < script.length && script[run.submitted].tick === sim.world.tick) {
-    const { command, player } = script[run.submitted++];
-    sim.submit(command, player);
+    sim.submit(resolved(sim, script[run.submitted++]), HUMAN);
   }
 }
 
@@ -77,13 +125,11 @@ function tally(keys: Iterable<string | undefined>): Record<string, number> {
 
 function defIdsOf(sim: Sim, owner: number, kind: number): (string | undefined)[] {
   const { store } = sim.world;
-  return [...store.alive()]
-    .filter((id) => store.owner[id] === owner && store.kind[id] === kind)
-    .map((id) =>
-      kind === EntityKind.structure
-        ? defs.structureAt(store.def[id])?.id
-        : defs.unitAt(store.def[id])?.id,
-    );
+  return ownedAlive(sim, owner, kind).map((id) =>
+    kind === EntityKind.structure
+      ? defs.structureAt(store.def[id])?.id
+      : defs.unitAt(store.def[id])?.id,
+  );
 }
 
 export function countsOf(run: Run): Counts {

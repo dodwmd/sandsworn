@@ -1,174 +1,71 @@
-import type { LoggedCommand } from "../../../src/sim/commands";
 import { TICKS_PER_SECOND } from "../../../src/shared/tickRate";
+import type { ProducerSelector, ScriptStep } from "./level01Run";
 
 export const SEED = 1;
 export const TICK_BUDGET = 40 * 60 * TICKS_PER_SECOND;
 
-export const WIN_SCRIPT: readonly LoggedCommand[] = [
-  { tick: 0, player: 0, command: { type: "queueStructure", player: 0, structureId: "barracks" } },
-  { tick: 0, player: 0, command: { type: "queueStructure", player: 0, structureId: "factory" } },
-  { tick: 0, player: 0, command: { type: "queueStructure", player: 0, structureId: "power" } },
-  { tick: 0, player: 0, command: { type: "queueStructure", player: 0, structureId: "barracks" } },
-  { tick: 0, player: 0, command: { type: "queueStructure", player: 0, structureId: "factory" } },
-  { tick: 5, player: 0, command: { type: "harvest", unitIds: [6, 7], x: 30, y: 72 } },
-  { tick: 100, player: 0, command: { type: "placeSlab", player: 0, x: 19, y: 80 } },
-  { tick: 100, player: 0, command: { type: "placeSlab", player: 0, x: 20, y: 80 } },
-  {
-    tick: 264,
-    player: 0,
-    command: { type: "placeStructure", player: 0, structureId: "barracks", x: 15, y: 76 },
-  },
-  {
-    tick: 791,
-    player: 0,
-    command: { type: "placeStructure", player: 0, structureId: "factory", x: 9, y: 83 },
-  },
-  {
-    tick: 1002,
-    player: 0,
-    command: { type: "placeStructure", player: 0, structureId: "power", x: 9, y: 75 },
-  },
-  {
-    tick: 1266,
-    player: 0,
-    command: { type: "placeStructure", player: 0, structureId: "barracks", x: 13, y: 75 },
-  },
-  {
-    tick: 1793,
-    player: 0,
-    command: { type: "placeStructure", player: 0, structureId: "factory", x: 13, y: 83 },
-  },
-  {
-    tick: 1850,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 18, unitId: "medium-tank" },
-  },
-  {
-    tick: 1850,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 18, unitId: "medium-tank" },
-  },
-  {
-    tick: 1850,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 18, unitId: "medium-tank" },
-  },
-  {
-    tick: 1850,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 23, unitId: "medium-tank" },
-  },
-  {
-    tick: 1850,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 23, unitId: "medium-tank" },
-  },
-  {
-    tick: 1850,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 23, unitId: "medium-tank" },
-  },
-  {
-    tick: 3500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 18, unitId: "medium-tank" },
-  },
-  {
-    tick: 3500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 18, unitId: "medium-tank" },
-  },
-  {
-    tick: 3500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 23, unitId: "artillery" },
-  },
-  {
-    tick: 3500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 21, unitId: "infantry" },
-  },
-  {
-    tick: 3500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 21, unitId: "infantry" },
-  },
-  {
-    tick: 3500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 29, unitId: "infantry" },
-  },
-  {
-    tick: 3500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 29, unitId: "infantry" },
-  },
-  {
-    tick: 5500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 18, unitId: "medium-tank" },
-  },
-  {
-    tick: 5500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 18, unitId: "medium-tank" },
-  },
-  {
-    tick: 5500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 23, unitId: "artillery" },
-  },
-  {
-    tick: 5500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 21, unitId: "infantry" },
-  },
-  {
-    tick: 5500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 29, unitId: "infantry" },
-  },
-  {
-    tick: 7500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 18, unitId: "medium-tank" },
-  },
-  {
-    tick: 7500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 18, unitId: "medium-tank" },
-  },
-  {
-    tick: 7500,
-    player: 0,
-    command: { type: "queueUnit", player: 0, producerId: 23, unitId: "medium-tank" },
-  },
-  {
-    tick: 9000,
-    player: 0,
-    command: {
-      type: "attackMove",
-      unitIds: [
-        8, 9, 10, 11, 13, 19, 37, 41, 42, 45, 46, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,
-        61, 62,
-      ],
-      x: 60,
-      y: 32,
-    },
-  },
-  {
-    tick: 10500,
-    player: 0,
-    command: {
-      type: "attackMove",
-      unitIds: [
-        8, 13, 19, 37, 41, 42, 45, 46, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62,
-      ],
-      x: 82,
-      y: 14,
-    },
-  },
-];
+const BARRACKS_A: ProducerSelector = { def: "barracks", nth: 0 };
+const BARRACKS_B: ProducerSelector = { def: "barracks", nth: 1 };
+const FACTORY_A: ProducerSelector = { def: "factory", nth: 0 };
+const FACTORY_B: ProducerSelector = { def: "factory", nth: 1 };
 
-export const WIN_TICK = 11524;
-export const DEFEAT_TICK = 14104;
+const build = (tick: number, structureId: string): ScriptStep => ({
+  tick,
+  command: { type: "queueStructure", player: 0, structureId },
+});
+const place = (tick: number, structureId: string, x: number, y: number): ScriptStep => ({
+  tick,
+  command: { type: "placeStructure", player: 0, structureId, x, y },
+});
+const train = (tick: number, producer: ProducerSelector, unitId: string): ScriptStep => ({
+  tick,
+  producer,
+  command: { type: "queueUnit", player: 0, unitId },
+});
+const attackMove = (tick: number, x: number, y: number): ScriptStep => ({
+  tick,
+  units: "fighters",
+  command: { type: "attackMove", x, y },
+});
+
+/**
+ * Meridian against the Tessarine AI: a fuller base, a tank and artillery army staged at (60,32), then an
+ * attack on the enemy base. It never defends the base against the AI's later waves (see #612 and #619).
+ */
+export const WIN_SCRIPT: readonly ScriptStep[] = [
+  build(0, "barracks"),
+  build(0, "factory"),
+  build(0, "power"),
+  build(0, "barracks"),
+  build(0, "factory"),
+  { tick: 5, units: "harvesters", command: { type: "harvest", x: 30, y: 72 } },
+  { tick: 100, command: { type: "placeSlab", player: 0, x: 19, y: 80 } },
+  place(264, "barracks", 15, 76),
+  build(270, "emplacement"),
+  place(791, "factory", 9, 83),
+  place(1002, "power", 9, 75),
+  place(1266, "barracks", 13, 75),
+  place(1793, "factory", 13, 83),
+  train(1850, FACTORY_A, "medium-tank"),
+  train(1850, FACTORY_A, "medium-tank"),
+  train(1850, FACTORY_A, "medium-tank"),
+  train(1850, FACTORY_B, "medium-tank"),
+  train(1850, FACTORY_B, "medium-tank"),
+  train(1850, FACTORY_B, "medium-tank"),
+  place(2109, "emplacement", 19, 80),
+  train(3500, FACTORY_A, "medium-tank"),
+  train(3500, FACTORY_A, "medium-tank"),
+  train(3500, FACTORY_B, "artillery"),
+  train(3500, BARRACKS_A, "infantry"),
+  train(3500, BARRACKS_A, "infantry"),
+  train(3500, BARRACKS_B, "infantry"),
+  train(3500, BARRACKS_B, "infantry"),
+  train(5500, FACTORY_A, "medium-tank"),
+  train(5500, FACTORY_A, "medium-tank"),
+  train(5500, FACTORY_B, "artillery"),
+  train(7500, FACTORY_A, "medium-tank"),
+  train(7500, FACTORY_A, "medium-tank"),
+  train(7500, FACTORY_B, "artillery"),
+  attackMove(9000, 60, 32),
+  attackMove(10500, 82, 14),
+];

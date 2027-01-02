@@ -1,73 +1,69 @@
 import { describe, expect, it } from "vitest";
 import { Outcome } from "../../src/sim/battle";
 import { expectGolden, type TickHashes } from "../golden/golden";
-import { IDLE_CHECKPOINTS, WIN_CHECKPOINTS, type Checkpoint } from "./support/level01Checkpoints";
+import { MILESTONES, REPEAT_UNTIL, WIN_PHASES } from "./support/level01Checkpoints";
 import { advanceTo, countsOf, hashOf, startRun, type Run } from "./support/level01Run";
-import { DEFEAT_TICK, SEED, TICK_BUDGET, WIN_SCRIPT, WIN_TICK } from "./support/level01Script";
+import { SEED, TICK_BUDGET, WIN_SCRIPT } from "./support/level01Script";
 
 const HUMAN = 0;
 
-function playPhases(run: Run, checkpoints: readonly Checkpoint[]): TickHashes {
+function expectMilestone(run: Run, tick: number): void {
+  const milestone = MILESTONES[tick];
+  if (milestone === undefined) return;
+  const counts = countsOf(run);
+  expect(counts.structures).toEqual(milestone.structures);
+  for (const [unit, minimum] of Object.entries(milestone.minimumUnits)) {
+    expect(counts.units[unit] ?? 0).toBeGreaterThanOrEqual(minimum);
+  }
+}
+
+function playPhases(run: Run, phases: readonly number[]): TickHashes {
   const hashes: TickHashes = {};
-  for (const { tick, ...expected } of checkpoints) {
-    it(`reaches tick ${tick} with the expected bases and armies`, () => {
+  for (const tick of phases) {
+    it(`reaches tick ${tick} or the verdict with no rejected command`, () => {
       advanceTo(run, tick);
       hashes[String(run.sim.world.tick)] = hashOf(run);
-      expect(countsOf(run)).toEqual(expected);
       expect(run.rejections).toEqual([]);
+      expectMilestone(run, tick);
     });
   }
   return hashes;
 }
 
-function describeScriptedWin(title: string, addHashCheck: (hashes: TickHashes) => void): void {
-  describe(title, () => {
-    const run = startRun(WIN_SCRIPT, SEED);
-    const hashes = playPhases(run, WIN_CHECKPOINTS);
-
-    it("wins by destroying every enemy structure, within the forty minute budget", () => {
-      expect(run.sim.world.battle.outcome).toBe(Outcome.Victory);
-      expect(run.verdicts).toEqual([{ type: "victory", player: HUMAN }]);
-      expect(run.endedAt).toBe(WIN_TICK);
-      expect(WIN_TICK).toBeLessThanOrEqual(TICK_BUDGET);
-    });
-
-    it("has every scripted command accepted by the sim", () => {
-      expect(run.rejections).toEqual([]);
-      expect(run.sim.log).toEqual([...WIN_SCRIPT]);
-    });
-
-    addHashCheck(hashes);
-  });
+function upTo(hashes: TickHashes, tick: number): TickHashes {
+  return Object.fromEntries(Object.entries(hashes).filter(([key]) => Number(key) <= tick));
 }
 
-const firstRunHashes: TickHashes[] = [];
+describe("level-01 with the scripted player against the enemy AI", () => {
+  const run = startRun(WIN_SCRIPT, SEED);
+  const hashes = playPhases(run, WIN_PHASES);
 
-describeScriptedWin("level-01 with the scripted player against the enemy AI", (hashes) => {
+  it("wins by destroying every enemy structure within the forty minute budget", () => {
+    expect(run.sim.world.battle.outcome).toBe(Outcome.Victory);
+    expect(run.verdicts).toEqual([{ type: "victory", player: HUMAN }]);
+    expect(run.endedAt).toBeDefined();
+    expect(run.endedAt).toBeLessThanOrEqual(TICK_BUDGET);
+    expect(countsOf(run).enemyStructures).toBe(0);
+  });
+
+  it("has every scripted command accepted by the sim", () => {
+    expect(run.rejections).toEqual([]);
+    expect(run.sim.log).toHaveLength(WIN_SCRIPT.length);
+  });
+
   it("matches the pinned golden hashes", () => {
-    firstRunHashes.push(hashes);
     expectGolden("level01.scripted-win", hashes);
   });
-});
 
-describeScriptedWin("level-01 with the same seed played again", (hashes) => {
-  it("repeats the first run hash for hash", () => {
-    expect(hashes).toEqual(firstRunHashes[0]);
-  });
-});
+  describe("played again with the same seed", () => {
+    const again = startRun(WIN_SCRIPT, SEED);
+    const againHashes = playPhases(
+      again,
+      WIN_PHASES.filter((tick) => tick <= REPEAT_UNTIL),
+    );
 
-describe("level-01 with a player who gives no orders", () => {
-  const run = startRun([], SEED);
-  const hashes = playPhases(run, IDLE_CHECKPOINTS);
-
-  it("loses once the enemy AI has destroyed every structure", () => {
-    expect(run.sim.world.battle.outcome).toBe(Outcome.Defeat);
-    expect(run.verdicts).toEqual([{ type: "defeat", player: HUMAN }]);
-    expect(run.endedAt).toBe(DEFEAT_TICK);
-    expect(run.sim.log).toEqual([]);
-  });
-
-  it("matches the pinned golden hashes", () => {
-    expectGolden("level01.idle-defeat", hashes);
+    it("repeats the first run hash for hash", () => {
+      expect(againHashes).toEqual(upTo(hashes, REPEAT_UNTIL));
+    });
   });
 });

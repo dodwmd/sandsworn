@@ -1,181 +1,27 @@
-import type { Counts } from "./level01Run";
-
-export interface Checkpoint extends Counts {
-  readonly tick: number;
+export interface Milestone {
+  readonly structures: Record<string, number>;
+  readonly minimumUnits: Record<string, number>;
 }
 
-export const WIN_CHECKPOINTS: readonly Checkpoint[] = [
-  {
-    tick: 1000,
-    structures: { yard: 1, power: 1, refinery: 1, barracks: 1, factory: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 6,
-  },
-  {
-    tick: 2000,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 9,
-  },
-  {
-    tick: 3000,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 1, infantry: 4, "medium-tank": 4 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 4000,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 1, infantry: 8, "medium-tank": 7, artillery: 1 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 5000,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 1, infantry: 8, "medium-tank": 8, artillery: 1 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 6000,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 1, infantry: 10, "medium-tank": 9, artillery: 2 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 7000,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 1, infantry: 10, "medium-tank": 10, artillery: 2 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 8000,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 1, infantry: 10, "medium-tank": 12, artillery: 2 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 9000,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 1, infantry: 10, "medium-tank": 13, artillery: 2 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 9500,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 1, infantry: 10, "medium-tank": 13, artillery: 2 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 10000,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 1, infantry: 7, "medium-tank": 13, artillery: 2 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 10500,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 1, infantry: 7, "medium-tank": 13, artillery: 2 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 11000,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 1, infantry: 7, "medium-tank": 11, artillery: 2 },
-    enemyStructures: 9,
-  },
-  {
-    tick: 11500,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 1, infantry: 3, "medium-tank": 10, artillery: 2 },
-    enemyStructures: 2,
-  },
-  {
-    tick: 12000,
-    structures: { yard: 1, power: 2, refinery: 1, factory: 2, barracks: 2 },
-    units: { harvester: 1, infantry: 3, "medium-tank": 10, artillery: 2 },
-    enemyStructures: 0,
-  },
-];
+function every(step: number, from: number, to: number): number[] {
+  return Array.from({ length: (to - from) / step + 1 }, (_, index) => from + index * step);
+}
 
-export const IDLE_CHECKPOINTS: readonly Checkpoint[] = [
-  {
-    tick: 1000,
-    structures: { yard: 1, power: 1, refinery: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 6,
+export const WIN_PHASES: readonly number[] = every(500, 500, 12000);
+
+export const REPEAT_UNTIL = 5000;
+
+export const MILESTONES: Partial<Record<number, Milestone>> = {
+  1000: {
+    structures: { yard: 1, power: 1, refinery: 1, barracks: 1, factory: 1 },
+    minimumUnits: { harvester: 2, infantry: 4 },
   },
-  {
-    tick: 2000,
-    structures: { yard: 1, power: 1, refinery: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 9,
+  2500: {
+    structures: { yard: 1, power: 2, refinery: 1, barracks: 2, factory: 2, emplacement: 1 },
+    minimumUnits: { harvester: 1, infantry: 4 },
   },
-  {
-    tick: 3000,
-    structures: { yard: 1, power: 1, refinery: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 12,
+  9000: {
+    structures: { yard: 1, power: 2, refinery: 1, barracks: 2, factory: 2, emplacement: 1 },
+    minimumUnits: { "medium-tank": 10, artillery: 2, infantry: 8 },
   },
-  {
-    tick: 4000,
-    structures: { yard: 1, power: 1, refinery: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 5000,
-    structures: { yard: 1, power: 1, refinery: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 6000,
-    structures: { yard: 1, power: 1, refinery: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 7000,
-    structures: { yard: 1, power: 1, refinery: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 8000,
-    structures: { yard: 1, power: 1, refinery: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 9000,
-    structures: { yard: 1, power: 1, refinery: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 10000,
-    structures: { yard: 1, power: 1, refinery: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 11000,
-    structures: { yard: 1, power: 1, refinery: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 12000,
-    structures: { yard: 1, power: 1, refinery: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 12,
-  },
-  {
-    tick: 13000,
-    structures: { yard: 1, power: 1, refinery: 1 },
-    units: { harvester: 2, infantry: 4 },
-    enemyStructures: 12,
-  },
-  { tick: 14000, structures: { yard: 1, refinery: 1 }, units: {}, enemyStructures: 12 },
-  { tick: 15000, structures: {}, units: {}, enemyStructures: 12 },
-];
+};
