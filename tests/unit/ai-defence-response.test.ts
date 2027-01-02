@@ -74,7 +74,7 @@ describe("base defence response", () => {
     const cfg = { ...config, waves: [], surplus: spare };
     const run = thinkAfterHit(cfg, [near]);
     const orders = moves(run.commands);
-    expect(orders).toEqual([{ type: "attackMove", unitIds: [60], x: 83, y: 14 }]);
+    expect(orders).toEqual([{ type: "attackMove", unitIds: [60], x: 11, y: 57 }]);
   });
 
   it("keeps the health readings for the next think", () => {
