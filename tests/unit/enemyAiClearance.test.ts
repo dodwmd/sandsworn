@@ -182,6 +182,43 @@ describe("placement keeps a producer's spawn exit open", () => {
   });
 });
 
+describe("placement keeps a path out for the seat's own units", () => {
+  const UNIT_TILE = { x: 16, y: 7 };
+  const GATE_BELOW = { x: 16, y: 8 };
+  const SIDE_TILES = [
+    { x: 17, y: 7 },
+    { x: 17, y: 8 },
+  ];
+  const PEN = [15, 16, 17, 18].flatMap((x) => [5, 6, 7, 8].map((y) => ({ x, y })));
+
+  function penWithUnit(owner: number, open: readonly Tile[]): World {
+    const world = aiWorld();
+    keepSlab(world, [...PEN, ...YARD_TILES]);
+    const walls = without(PEN, [UNIT_TILE, GATE_BELOW, ...open]);
+    for (const wall of walls) spawn(world, "emplacement", ENEMY_SEAT, wall);
+    spawn(world, "infantry", owner, UNIT_TILE);
+    return world;
+  }
+
+  it("does not wall in a unit on its last free way out", () => {
+    const world = penWithUnit(ENEMY_SEAT, []);
+    emplacementItem(world);
+    expect(snapshotOf(world).placementSites).toEqual({});
+  });
+
+  it("builds on the gate while the unit has another way out", () => {
+    const world = penWithUnit(ENEMY_SEAT, SIDE_TILES);
+    const watch = emplacementItem(world);
+    expect(snapshotOf(world).placementSites).toEqual({ [watch]: GATE_BELOW });
+  });
+
+  it("does not keep a path open for another seat's unit", () => {
+    const world = penWithUnit(0, []);
+    emplacementItem(world);
+    expect(snapshotOf(world).placementSites).not.toEqual({});
+  });
+});
+
 describe("placement keeps a path out of a refinery on the edge of the map", () => {
   const WIDTH = 24;
   const HEIGHT = 16;
