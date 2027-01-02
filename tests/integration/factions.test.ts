@@ -11,6 +11,7 @@ type House = (typeof HOUSES)[number];
 const RIVAL: Record<House, House> = { meridian: "tessarine", tessarine: "meridian" };
 const LATEST_MINUTES = 40;
 const WINDOW_MAX_TICKS = LATEST_MINUTES * 60 * TICKS_PER_SECOND;
+const HELD_WAVE_TICKS = 24000;
 const WIN_BUDGET_TICKS = 28000;
 const MIN_UNIQUE_USED = 3;
 const CHECKPOINT_TICK = 3000;
@@ -59,7 +60,7 @@ describe.each(HOUSES)("the %s player on level-01", (house) => {
 
   it("destroys the opposing house within the pinned budget, after the script's held first wave", () => {
     expect(run.outcome).toBe("victory");
-    expect(run.endTick).toBeGreaterThanOrEqual(HOUSE_SCRIPTS[house].firstLaunchTick);
+    expect(run.endTick).toBeGreaterThanOrEqual(HELD_WAVE_TICKS);
     expect(run.endTick).toBeLessThanOrEqual(WIN_BUDGET_TICKS);
     expect(run.endTick).toBeLessThanOrEqual(WINDOW_MAX_TICKS);
   });
