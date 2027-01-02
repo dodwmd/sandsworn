@@ -3,6 +3,7 @@ import { LOCAL_PLAYER } from "../shared/localPlayer";
 import type { FactionDef, UnitDef } from "../data/schema";
 import { unitHp } from "../sim/production-math";
 import type { SelectionPanelView, UnitPanelView } from "../ui/selectionPanel";
+import { carriedCount } from "./carriedCount";
 import { orderLabel } from "./orderLabel";
 import { ownerFromWire, type SnapshotMessage } from "./protocol";
 import type { UnitDefLookup } from "./unitDefLookup";
@@ -30,12 +31,18 @@ export function unitPanel(
   faction: FactionDef,
 ): UnitPanelView {
   const { hp, order, state, cargo } = snapshot.entities;
-  const capacity = def.harvest?.capacity;
+  const harvest = def.harvest?.capacity;
+  const lift = def.lift?.capacity;
+  const loaded = harvest === undefined ? undefined : { amount: cargo[row], capacity: harvest };
+  const lifted =
+    lift === undefined
+      ? undefined
+      : { amount: carriedCount(snapshot, snapshot.entities.id[row]), capacity: lift };
   return {
     name: def.name,
     hp: hp[row],
     maxHp: unitHp(def, faction),
-    cargo: capacity === undefined ? undefined : { amount: cargo[row], capacity },
+    cargo: loaded ?? lifted,
     order: orderLabel(order[row], state[row], def.harvest !== undefined),
   };
 }

@@ -42,6 +42,7 @@ export interface MouseOptions {
   button?: number;
   shiftKey?: boolean;
   ctrlKey?: boolean;
+  metaKey?: boolean;
 }
 
 export function mouse(
