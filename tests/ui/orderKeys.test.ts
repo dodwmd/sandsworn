@@ -320,3 +320,24 @@ describe("while the help overlay is open", () => {
     expect(canvas.style.cursor).toBe("");
   });
 });
+
+describe("shift attack-move", () => {
+  it("appends the attack-move when shift is held on the commit click", () => {
+    selectBoth();
+    press(ATTACK_MOVE_KEY);
+    mouse(canvas, "mousedown", [205, 305]);
+    mouse(window, "mouseup", [205, 305], { shiftKey: true });
+    expect(submit).toHaveBeenLastCalledWith([
+      { type: "attackMove", unitIds: [3, 7], x: 20, y: 30, queued: true },
+    ]);
+  });
+
+  it("sends a plain attack-move without shift", () => {
+    selectBoth();
+    press(ATTACK_MOVE_KEY);
+    click(205, 305);
+    expect(submit).toHaveBeenLastCalledWith([
+      { type: "attackMove", unitIds: [3, 7], x: 20, y: 30 },
+    ]);
+  });
+});

@@ -280,3 +280,31 @@ describe("click selection through the shared pixel picker", () => {
     expect(input.selection()).toEqual([7, 12]);
   });
 });
+
+describe("shift right click queues", () => {
+  const rightClick = (x: number, y: number, keys = {}): void => {
+    mouse(canvas, "contextmenu", [x, y], { button: 2, ...keys });
+  };
+
+  it("sends a plain move without the queued flag", () => {
+    click(103, 198);
+    rightClick(400, 300);
+    expect(submit).toHaveBeenLastCalledWith([{ type: "move", unitIds: [7], x: 40, y: 30 }]);
+  });
+
+  it("appends a move with shift", () => {
+    click(103, 198);
+    rightClick(400, 300, { shiftKey: true });
+    expect(submit).toHaveBeenLastCalledWith([
+      { type: "move", unitIds: [7], x: 40, y: 30, queued: true },
+    ]);
+  });
+
+  it("appends an attack on an enemy with shift", () => {
+    click(103, 198);
+    rightClick(110, 205, { shiftKey: true });
+    expect(submit).toHaveBeenLastCalledWith([
+      { type: "attack", unitIds: [7], targetId: 9, queued: true },
+    ]);
+  });
+});
