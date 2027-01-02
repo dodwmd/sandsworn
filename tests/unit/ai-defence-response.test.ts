@@ -11,7 +11,7 @@ import { built, config as base, snapshot, unit } from "./support/aiFixtures";
 
 const config: EnemyConfig = { ...base, response: { retreatLossPercent: 50, defenceRadius: 8 } };
 const economy = built("power", "refinery", "barracks", "factory");
-const near: OwnedUnit = { ...unit(60, "infantry"), x: 85, y: 16 };
+const near: OwnedUnit = { ...unit(60, "infantry"), x: 87, y: 18 };
 const far: OwnedUnit = { ...unit(61, "infantry"), x: 40, y: 40 };
 const worker: OwnedUnit = { ...unit(62, "harvester"), x: 84, y: 15 };
 
@@ -60,7 +60,7 @@ describe("base defence response", () => {
   });
 
   it("does not re-order a unit that a launch sent this think", () => {
-    const wave = [unit(41, "infantry"), { ...unit(42, "infantry"), x: 85, y: 16 }];
+    const wave = [unit(41, "infantry"), { ...unit(42, "infantry"), x: 87, y: 18 }];
     const calm = snapshot({ structures: economy, units: wave, structureHealth: { 7: 100 } });
     const first = planEnemyCommands(calm, config, 1100, EMPTY_AI_MEMORY);
     const hit = { ...calm, structureHealth: { 7: 50 } };
@@ -112,8 +112,8 @@ describe("base defence response", () => {
     const cfg = { ...config, units };
     const others = ["lifter", "wyrm", "ghost"].map((id, i) => ({
       ...unit(70 + i, id),
-      x: 85,
-      y: 16,
+      x: 87,
+      y: 18,
     }));
     const sent = moves(thinkAfterHit(cfg, [near, ...others]).commands);
     expect(sent).toEqual([{ type: "attackMove", unitIds: [60], x: 83, y: 14 }]);

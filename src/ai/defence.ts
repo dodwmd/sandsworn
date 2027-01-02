@@ -1,6 +1,6 @@
 import { availableSupplies } from "./budget";
 import { isBuildOrderDone } from "./buildOrder";
-import { chebyshev } from "./distance";
+import { chebyshev, hasArrived } from "./distance";
 import { isGateOpen } from "./gate";
 import type {
   AiCommand,
@@ -72,6 +72,7 @@ function respondingUnits(
       isFighter(config, u) &&
       !busyIds.has(u.id) &&
       !around.waveIds.has(u.id) &&
+      !hasArrived(u, around.at) &&
       chebyshev(u, around.at) <= around.radius,
   );
 }

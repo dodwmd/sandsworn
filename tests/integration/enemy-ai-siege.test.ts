@@ -11,7 +11,6 @@ const SIZE = 40;
 const SIEGE_TICKS = 700;
 const ENEMY_YARD = { x: 10, y: 8 };
 const ARTILLERY = { x: 11, y: 21 };
-const MAX_ORDERS_PER_SIEGE = 2;
 
 const data = loadGameData(rawGameContent);
 const defs = createDefLookup(data);
@@ -46,8 +45,7 @@ describe("a siege the defenders cannot answer", () => {
     expect(sim.world.store.hp[yard ?? 0]).toBeLessThan(3000);
   });
 
-  it("orders the defenders to the yard only a few times, not once per hit", () => {
-    expect(orders.length).toBeGreaterThanOrEqual(1);
-    expect(orders.length).toBeLessThanOrEqual(MAX_ORDERS_PER_SIEGE);
+  it("sends the defenders to the yard once, not once per hit", () => {
+    expect(orders).toHaveLength(1);
   });
 });
