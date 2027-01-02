@@ -1,40 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { rawGameContent } from "../../src/data/content";
-import { loadGameData } from "../../src/data/loader";
-import { createDefLookup } from "../../src/sim/defs";
 import { toInt } from "../../src/sim/fixed";
-import { installGameSystems } from "../../src/sim/gameSystems";
 import { Order } from "../../src/sim/orderState";
-import { Sim } from "../../src/sim/tick";
-import { createWorld, type Player } from "../../src/sim/world";
-import { requireLevel, spawnShipped } from "./support/shippedData";
+import { newSim, place, stepFor } from "./support/idleRig";
 
-const PLAYERS: Player[] = [
-  { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
-  { id: 1, factionId: "tessarine", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
-];
 const WINDOW_TICKS = 60;
 const ARTILLERY_GAP = 11;
 const OUT_OF_ARTILLERY_REACH = 15;
 const SCAN_TICKS = 20;
 const RETURN_TICKS = 600;
-
-const data = loadGameData(rawGameContent);
-const defs = createDefLookup(data);
-
-function newSim(): Sim {
-  const sim = new Sim(createWorld({ width: 64, height: 64, seed: 1, players: PLAYERS }));
-  installGameSystems(sim, data, requireLevel(data, "level-01"));
-  return sim;
-}
-
-function place(sim: Sim, id: string, owner: number, at: { x: number; y: number }): number {
-  return spawnShipped(sim, defs, id, { owner, ...at });
-}
-
-function stepFor(sim: Sim, ticks: number): void {
-  for (let i = 0; i < ticks; i++) sim.step();
-}
 
 describe("idle units respond to attackers that outrange them", () => {
   it("walks an idle tank into range of artillery shelling it from beyond tank range", () => {
