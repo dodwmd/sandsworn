@@ -9,6 +9,7 @@ const SLAB_REFUSALS = {
   notRock: "notRock",
   alreadySlab: "alreadySlab",
   notAdjacent: "notAdjacent",
+  notSeen: "notSeen",
 } as const satisfies Record<string, RejectReason>;
 
 export function placeSlab(
@@ -17,7 +18,7 @@ export function placeSlab(
   tile: { x: number; y: number },
 ): RejectReason | null {
   const { world, rules } = ctx;
-  const verdict = canBuildSlab(world.grid, tile.x, tile.y);
+  const verdict = canBuildSlab(world.grid, tile.x, tile.y, (x, y) => ctx.sees(player.id, x, y));
   if (!verdict.ok) return SLAB_REFUSALS[verdict.reason];
   if (player.supplies - committedSupplies(world, player.id) < rules.slabCost) {
     return "notEnoughSupplies";

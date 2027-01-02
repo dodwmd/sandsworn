@@ -2,6 +2,7 @@ import type { Cdp } from "./cdp.ts";
 import { PROBE_LAYOUT } from "./layoutProbe.ts";
 import { PROBE_STRUCTURE_LAYOUT } from "./structureLayoutProbe.ts";
 interface Probe {
+  topRegion: string[];
   roomyListsScroll: number;
   missing?: boolean;
   selectionMissing: boolean;
@@ -81,7 +82,7 @@ function problemsOf(probe: Probe): string[] {
     [probe.toggleCovered, "the help toggle is not topmost"],
     [probe.toggleInColumn, "the help toggle intersects the right column"],
   ];
-  return found.filter(([bad]) => bad).map(([, message]) => message);
+  return [...found.filter(([bad]) => bad).map(([, message]) => message), ...probe.topRegion];
 }
 
 interface Point {
@@ -96,6 +97,7 @@ const NEXT_FRAMES = `new Promise((done) => {
 })`;
 
 const VIEWPORTS = [
+  { width: 1280, height: 434 },
   { width: 1280, height: 720 },
   { width: 1280, height: 577 },
   { width: 1366, height: 768 },

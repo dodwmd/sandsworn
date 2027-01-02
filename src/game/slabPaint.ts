@@ -1,6 +1,7 @@
 import type { PlacementArea } from "../render/ghost";
+import { VISIBLE } from "../shared/fogState";
 import { TICKS_PER_SECOND } from "../shared/tickRate";
-import { canBuildSlab } from "../sim/placement";
+import { canBuildSlab, type TileSight } from "../sim/placement";
 import { levelGrid } from "./levelGrid";
 import type { LevelTerrain } from "./levelTerrain";
 import { placementReasonText } from "./placementReason";
@@ -26,12 +27,18 @@ function tilesAffordable(snapshot: SnapshotMessage, slabCost: number, inFlight: 
   return Math.floor((supplies - committed) / slabCost) - inFlight;
 }
 
+function sightOf(snapshot: SnapshotMessage, width: number): TileSight {
+  const { vis } = snapshot;
+  return (x, y) => vis.length === 0 || vis[y * width + x] === VISIBLE;
+}
+
 export function createSlabPaint(level: LevelTerrain, slabCost: number): SlabPaint {
   const pending = new Map<number, number>();
   return {
     areaFor(snapshot) {
       forgetSettled(level, pending, snapshot.tick);
       const grid = levelGrid(level, pending.keys());
+      const sees = sightOf(snapshot, level.width);
       const affordable = tilesAffordable(snapshot, slabCost, pending.size) > 0;
       return {
         width: level.width,
@@ -39,7 +46,7 @@ export function createSlabPaint(level: LevelTerrain, slabCost: number): SlabPain
         judge(x, y) {
           if (!grid.inBounds(x, y)) return { bad: [], reason: "outOfBounds" };
           if (pending.has(grid.idx(x, y))) return { bad: [], reason: undefined };
-          const verdict = canBuildSlab(grid, x, y);
+          const verdict = canBuildSlab(grid, x, y, sees);
           if (!affordable) return { bad: [grid.idx(x, y)], reason: "notEnoughSupplies" };
           if (!verdict.ok) return { bad: [grid.idx(x, y)], reason: verdict.reason };
           return { bad: [], reason: undefined };

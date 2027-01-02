@@ -1,6 +1,7 @@
 import { createBattleState, noteStructureOwner, type BattleState } from "./battle";
 import type { RejectReason } from "./commands";
 import { EntityKind } from "./defs";
+import { Disturbance } from "./disturbance";
 import { EntityStore } from "./entities";
 import { tileOf } from "./entityTile";
 import { PathStore } from "./pathStore";
@@ -84,6 +85,7 @@ export interface World {
   events: SimEvent[];
   production: ProductionState;
   vibration: Vibration;
+  disturbance: Disturbance;
   battle: BattleState;
   submerged: SubmergedWyrm[];
 }
@@ -110,6 +112,7 @@ export function createWorld(init: WorldInit): World {
     events: [],
     production: createProductionState(),
     vibration: new Vibration(init.width, init.height),
+    disturbance: new Disturbance(init.width, init.height),
     battle: createBattleState(init.players.length),
     submerged: [],
   };

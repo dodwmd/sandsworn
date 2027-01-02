@@ -69,8 +69,8 @@ describe("right click without a structure selected", () => {
   it("leaves unit orders alone", () => {
     const { handlers, store, order, setRally } = setup(ground);
     store.set([1, 2]);
-    handlers.order(POINT);
-    expect(order).toHaveBeenCalledExactlyOnceWith(POINT);
+    handlers.order(POINT, { meta: true });
+    expect(order).toHaveBeenCalledExactlyOnceWith(POINT, { meta: true });
     expect(setRally).not.toHaveBeenCalled();
   });
 

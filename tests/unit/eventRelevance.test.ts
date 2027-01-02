@@ -123,11 +123,26 @@ describe("commandRejected", () => {
   });
 });
 
-describe.each(["victory", "defeat", "slabPlaced"] as const)("%s", (type) => {
+describe.each(["victory", "defeat"] as const)("%s", (type) => {
   it("reaches every player", () => {
-    const event =
-      type === "slabPlaced" ? { type, player: THEM, ...HIDDEN } : { type, player: THEM };
+    const event = { type, player: THEM };
     expect(relevant(event)).toEqual([event]);
+  });
+});
+
+describe("slabPlaced", () => {
+  it("reaches the owner wherever it was laid", () => {
+    const event = { type: "slabPlaced", player: ME, ...HIDDEN } as const;
+    expect(relevant(event)).toEqual([event]);
+  });
+
+  it("reaches a player who sees the tile", () => {
+    const event = { type: "slabPlaced", player: THEM, ...SEEN } as const;
+    expect(relevant(event)).toEqual([event]);
+  });
+
+  it("is withheld from a player who cannot see the tile", () => {
+    expect(relevant({ type: "slabPlaced", player: THEM, ...HIDDEN })).toEqual([]);
   });
 });
 

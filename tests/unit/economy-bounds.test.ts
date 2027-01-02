@@ -6,6 +6,7 @@ import {
   CAPACITY,
   CREDITS_PER_UNIT,
   HARVESTER_DEF,
+  SPEEDS,
   REFINERY_DEF,
   TABLES,
   makeEconomySim,
@@ -54,7 +55,7 @@ describe("supplies bounds", () => {
 
 describe("economyTables", () => {
   it("indexes every table by the shared def index", () => {
-    const tables = economyTables(TABLES, createDefLookup(TABLES));
+    const tables = economyTables(TABLES, createDefLookup(TABLES), SPEEDS);
     expect(tables.capacity[HARVESTER_DEF]).toBe(CAPACITY);
     expect(tables.rate[HARVESTER_DEF]).toBe(5);
     expect(tables.capacity[REFINERY_DEF]).toBe(0);

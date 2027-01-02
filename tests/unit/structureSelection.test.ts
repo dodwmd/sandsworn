@@ -111,6 +111,12 @@ describe("the structure panel view", () => {
     });
   });
 
+  it("carries the queue limit of the rules", () => {
+    const limited = { ...context, queueLimit: 7 };
+    const view = structurePanelView(snapshot(), structureStore(OWN_BARRACKS), limited, PERCENT);
+    expect(view?.queueLimit).toBe(7);
+  });
+
   it("rounds the refund down", () => {
     const view = structurePanelView(snapshot(), structureStore(OWN_POWER), context, 1);
     expect(power.cost % 100).not.toBe(0);
