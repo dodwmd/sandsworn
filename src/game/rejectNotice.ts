@@ -33,7 +33,7 @@ const REASON_TEXT: Readonly<Record<RejectReason, string>> = {
   tooManyCommands: "Too many commands",
 };
 
-export const QUEUE_SKIPPED_TEXT = "Some units skipped: they cannot queue orders";
+const QUEUE_SKIPPED_TEXT = "Some units skipped: they cannot queue orders";
 
 export function rejectText(reason: RejectReason): string {
   return REASON_TEXT[reason];
