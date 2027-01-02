@@ -87,6 +87,11 @@ function ownUnits(selection: readonly SelectedUnit[], player: number): SelectedU
 
 const ids = (units: readonly SelectedUnit[]): number[] => units.map((unit) => unit.id);
 
+function queueable(units: readonly SelectedUnit[], queued: boolean): readonly SelectedUnit[] {
+  const workers = units.filter((unit) => !unit.harvests);
+  return queued && workers.length > 0 ? workers : units;
+}
+
 const queuedFlag = (queued: boolean): { queued?: true } => (queued ? { queued: true } : {});
 
 function cellCommand(
@@ -96,7 +101,13 @@ function cellCommand(
   queued = false,
 ): UnitCommand | undefined {
   if (units.length === 0 || !isCell(cell)) return undefined;
-  return { type, unitIds: ids(units), x: cell.x, y: cell.y, ...queuedFlag(queued) };
+  return {
+    type,
+    unitIds: ids(queueable(units, queued)),
+    x: cell.x,
+    y: cell.y,
+    ...queuedFlag(queued),
+  };
 }
 
 function attackOrder(
@@ -107,7 +118,8 @@ function attackOrder(
 ): UnitCommand | undefined {
   const armed = ownUnits(selection, player).filter((u) => u.armed);
   if (armed.length === 0 || !isNonNegativeInteger(targetId)) return undefined;
-  return { type: "attack", unitIds: ids(armed), targetId, ...queuedFlag(queued) };
+  const named = ids(queueable(armed, queued));
+  return { type: "attack", unitIds: named, targetId, ...queuedFlag(queued) };
 }
 
 function harvestOrder(

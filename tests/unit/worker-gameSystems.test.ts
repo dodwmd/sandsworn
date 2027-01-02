@@ -127,7 +127,7 @@ describe("a sim built by the worker factory", () => {
   it("also installs all thirteen systems and the enemy AI through createSimFromLevel, once", () => {
     const sim = createSimFromLevel(INIT, requireLevel(data, INIT.level));
     expect(sim.systems).toHaveLength(14);
-    expect(sim.handlers).toHaveLength(6);
+    expect(sim.handlers).toHaveLength(7);
     expect(sim.view(0)).toBeDefined();
   });
 

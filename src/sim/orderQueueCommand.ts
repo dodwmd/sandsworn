@@ -30,7 +30,9 @@ function isBusy(world: World, id: number): boolean {
 function cannotQueue(world: World, options: OrderQueueOptions, id: number): boolean {
   const unit = options.defs.unitAt(world.store.def[id]);
   if (unit?.harvest !== undefined) return true;
-  return unit?.lift !== undefined && cargoOf(world, id).length > 0;
+  if (unit?.lift === undefined) return false;
+  const { order } = world.store;
+  return order[id] === Order.Pickup || order[id] === Order.Drop || cargoOf(world, id).length > 0;
 }
 
 function refusalFor(world: World, options: OrderQueueOptions, ids: number[]): RejectReason | null {
@@ -61,12 +63,21 @@ function startIdle(
   if (ids.length > 0) applyOrder(world, { ...command, unitIds: ids }, options.ground);
 }
 
+function namedUnits(command: Queueable): number[] {
+  return [...new Set(command.unitIds)].sort((a, b) => a - b);
+}
+
+export function createQueueGuard(options: OrderQueueOptions): CommandHandler {
+  return (world, _player, command) => {
+    if (!isQueuedOrder(command)) return null;
+    return refusalFor(world, options, namedUnits(command));
+  };
+}
+
 export function createQueueHandler(options: OrderQueueOptions): CommandHandler {
   return (world, _player, command) => {
     if (!isQueuedOrder(command)) return null;
-    const ids = [...new Set(command.unitIds)].sort((a, b) => a - b);
-    const refusal = refusalFor(world, options, ids);
-    if (refusal) return refusal;
+    const ids = namedUnits(command);
     const busy = ids.filter((id) => isBusy(world, id));
     for (const id of busy) world.orderQueue.append(id, legOf(world, command));
     const idle = ids.filter((id) => !busy.includes(id));
