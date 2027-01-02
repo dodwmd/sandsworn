@@ -122,6 +122,12 @@ assets/renders/**/*
 !assets/renders/tessarine/ridge-skiff/rts.png
 !assets/renders/tessarine/ridge-skiff/rts_far.png
 !assets/renders/tessarine/ridge-skiff/rts_far_outline.png
+!assets/renders/tessarine/scout-buggy/hero_3q.png
+!assets/renders/tessarine/scout-buggy/contact_sheet.png
+!assets/renders/tessarine/scout-buggy/wear_sheet.png
+!assets/renders/tessarine/scout-buggy/pose_sheet.png
+!assets/renders/tessarine/scout-buggy/rts.png
+!assets/renders/tessarine/scout-buggy/rts_far.png
 !assets/renders/terrain/preview_overview.png
 !assets/renders/terrain/preview_azimuths.png
 !assets/renders/terrain/preview_rts_far.png
