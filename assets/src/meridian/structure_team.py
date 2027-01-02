@@ -3,8 +3,8 @@
 Islands are the connected components of TEAM triangles (triangles that share a corner position, whatever part they belong to);
 none is merged by name. Each island must reach 0.30 tile in its longest extent (chapter 00 2.3, structures) and the count stays within
 MAX_ISLANDS. The share is the TEAM pixels over the model pixels of the RTS camera (22 tiles, pitch 30 degrees, 1080p), from the
-rear (azimuth 180) and as the mean of 8 azimuths; it must sit in the band of the size class (chapter 00 2.3: medium 8 to 12
-percent, large 6 to 10) at wear 100 and wear 60 (the damaged states are measured and printed).
+rear (azimuth 180) and as the mean of 8 azimuths; it must sit in the band of the size class (chapter 00 2.3: small 10 to 14 percent, medium
+8 to 12, large 6 to 10) at wear 100 and wear 60 (the damaged states are measured and printed).
 """
 
 import numpy as np
@@ -14,7 +14,7 @@ from compare_glb import accessor
 
 MIN_EXTENT = 0.30
 MAX_ISLANDS = 3
-BANDS = {"medium": (8.0, 12.0), "large": (6.0, 10.0)}
+BANDS = {"small": (10.0, 14.0), "medium": (8.0, 12.0), "large": (6.0, 10.0)}
 BAND_WEARS = (100, 60)
 AZIMUTHS = tuple(range(0, 360, 45))
 REAR = 180

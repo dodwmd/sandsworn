@@ -165,12 +165,14 @@ def _stations(start, stop, pitch):
     return [start + k * pitch for k in range(count + 1)]
 
 
-def footing_course(hp, footprint, plinth_outer, name="footing"):
-    """Raised footing course on the full perimeter, deck pan between it and the plinth, damping pads and anchor bolts."""
+def footing_course(hp, footprint, plinth_outer, name="footing", abuts_plinth=False):
+    """Raised footing course on the full perimeter, deck pan between it and the plinth, damping pads and anchor bolts.
+
+    With `abuts_plinth` the plinth outer edge is the course's inner edge, so the inner faces (hidden contacts) are dropped."""
     part = StructPart(name, hp)
     top = RING_HEIGHT + DECK_HEIGHT
     inner = inset_rect(footprint, RING_WIDTH)
-    for a, b, c, d, drop in ring_pieces(footprint, inner):
+    for a, b, c, d, drop in ring_pieces(footprint, inner, hide_inner=abuts_plinth):
         part.box(box_pts(a, b, c, d, 0.0, top), FOOTING, drop=drop)
     deck_pan(part, inner, plinth_outer)
     for x, y, sx, sy in pad_sites(footprint, RING_WIDTH):
@@ -202,8 +204,8 @@ def pad(part, x, y, size_x, size_y, base_z):
 def plinth_steps(hp, hall, gate, wall_thickness, name="plinth", rises=(0.10, 0.10), outsets=(0.18, 0.08), run=0.34):
     """Two plinth step rings around the hall rectangle, the hall floor, and a ramp with a landing up to the gate (south).
 
-    `gate` is (x0, x1) of the opening; `outsets` run from the outer step to the inner one. Ring k spans outsets[k + 1] to
-    outsets[k] (the last ring ends at the hall wall) and each step is at least 0.05 tile wide. The steps are rings of treads and
+    `gate` is (x0, x1) of the opening, or None for a plinth with no way in (no ramp). `outsets` run from the outer step to the inner
+    one. Ring k spans outsets[k + 1] to outsets[k] (the last ring ends at the hall wall) and each step is at least 0.05 tile wide. The steps are rings of treads and
     risers only: everything under the treads is a void, so no hidden face exists. The last step top is the hall floor."""
     part = StructPart(name, hp, pivot=(0.0, 0.0, DECK_HEIGHT))
     z0 = DECK_HEIGHT
@@ -214,8 +216,9 @@ def plinth_steps(hp, hall, gate, wall_thickness, name="plinth", rises=(0.10, 0.1
         z0 += rise
     floor = z0
     hall_floor(part, hall, gate, wall_thickness, floor)
-    landing = hall[2] - outsets[1]
-    ramp(part, gate, landing - run, landing, hall[2], DECK_HEIGHT, floor)
+    if gate is not None:
+        landing = hall[2] - outsets[1]
+        ramp(part, gate, landing - run, landing, hall[2], DECK_HEIGHT, floor)
     return part
 
 
@@ -230,7 +233,7 @@ def hall_floor(part, hall, gate, wall_thickness, z, cut=CORNER_CHAMFER):
     for sx, sy, cx, cy in ((hx0, hy0, 1, 1), (hx1, hy0, -1, 1), (hx1, hy1, -1, -1), (hx0, hy1, 1, -1)):
         corner, along_x, along_y = V(sx, sy, z), V(sx + cx * cut, sy, z), V(sx, sy + cy * cut, z)
         part.face([corner, along_x, along_y] if cx * cy > 0 else [corner, along_y, along_x], SLAB)
-    if y0 > hall[2] + 1e-9:
+    if gate is not None and y0 > hall[2] + 1e-9:
         part.face([V(gate[0], hall[2], z), V(gate[1], hall[2], z), V(gate[1], y0, z), V(gate[0], y0, z)], SLAB)
 
 
@@ -372,12 +375,12 @@ def stub_stack(hp, centre, base_z, size, shaft_top, cap=True, name="stack", base
 WINDOW_U, WINDOW_V = (0.14, 0.30, 0.44, 0.56, 0.70, 0.86), (0.60, 0.74)
 
 
-def cast_windows(part, south_y, centre_offset):
+def cast_windows(part, south_y, centre_offset, min_area=0.25):
     """Cast joints on every long outer wall face, with three window slits in the upper third of each outer wall north of south_y.
 
-    Outward is measured from the hall centre moved back by centre_offset along Y."""
+    Outward is measured from the hall centre moved back by centre_offset along Y. Faces under `min_area` are left alone."""
     for face in list(part.bm.faces):
-        if not face.is_valid or face.calc_area() < 0.25 or abs(face.normal.z) > 0.1:
+        if not face.is_valid or face.calc_area() < min_area or abs(face.normal.z) > 0.1:
             continue
         centre = face.calc_center_median()
         if centre.y < south_y + 0.1 or face.normal.dot(V(centre.x, centre.y - centre_offset, 0.0)) <= 0:

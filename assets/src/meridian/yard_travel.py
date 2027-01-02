@@ -17,8 +17,9 @@ import numpy as np
 
 import barracks_tri as tri
 import slab_works_check as gltf
+import structure_support as pieces
+import structure_sweep as sweep
 import yard_states as layout
-import yard_support as pieces
 
 CLEAR = 0.002
 FLAT = 1e-6
@@ -78,13 +79,6 @@ def leaf_problems(model):
     return problems
 
 
-def turned(triangles, pivot, degrees):
-    """The triangles turned about the vertical line through `pivot`."""
-    angle = np.radians(degrees)
-    rotation = np.array([[np.cos(angle), -np.sin(angle), 0.0], [np.sin(angle), np.cos(angle), 0.0], [0.0, 0.0, 1.0]])
-    return (triangles - pivot) @ rotation.T + pivot
-
-
 def crane_problems(model):
     """Every crane over its whole swing meets no triangle of another part."""
     problems, by_part = [], model.triangles_by_part()
@@ -95,7 +89,7 @@ def crane_problems(model):
         boxes = [(p.reshape(-1, 3).min(axis=0), p.reshape(-1, 3).max(axis=0)) for p in pieces.welded_pieces(by_part[name])]
         for degrees in range(-int(layout.CRANE_SWING), int(layout.CRANE_SWING) + 1, SWING_STEP):
             for part, triangles in others.items():
-                local = turned(triangles, pivot, -degrees)
+                local = sweep.turned(triangles, pivot, -degrees)
                 hits = sum(int(tri.boxes_hit(local, low + CLEAR, high - CLEAR).sum()) for low, high in boxes)
                 if hits:
                     problems.append(f"crane {name} at {degrees} degrees hits {part} ({hits} triangles)")
