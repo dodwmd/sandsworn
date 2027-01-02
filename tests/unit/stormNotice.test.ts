@@ -82,7 +82,7 @@ describe("units hit by the storm", () => {
   it("collects the ids the snapshot reports for the local player", () => {
     const notice = createStormNotice([fromWest], 0);
     const { stormed } = notice.observe(at(START + 1, [hit(4, 0), hit(9, 0)]));
-    expect([...stormed].sort()).toEqual([4, 9]);
+    expect([...stormed].sort((a, b) => a - b)).toEqual([4, 9]);
   });
 
   it("ignores other owners and unrelated events", () => {

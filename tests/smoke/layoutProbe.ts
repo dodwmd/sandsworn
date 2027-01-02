@@ -1,3 +1,4 @@
+import { STORM_STRIP_PROBE } from "./stormStripProbe.ts";
 import { TOP_REGION_PROBE } from "./topRegion.ts";
 
 const SHORT_QUEUE = 6;
@@ -64,7 +65,7 @@ export const PROBE_LAYOUT = `(async () => {
   const selectionLines = selection ? [...selection.children] : [];
   if (selection) {
     selection.hidden = false;
-    while (selection.children.length < 4) {
+    while (selection.children.length < 5) {
       const line = document.createElement("p");
       line.className = "ui-selection-line";
       line.textContent = "Probe line";
@@ -73,7 +74,7 @@ export const PROBE_LAYOUT = `(async () => {
   }
   const rowsOf = crowd(${String(CROWDED_QUEUE)});
   await Promise.resolve();
-  const topRegion = ${TOP_REGION_PROBE};
+  const topRegion = [...${TOP_REGION_PROBE}, ...${STORM_STRIP_PROBE}];
   const cancels = rowsOf.map((row) => row.querySelector(".ui-hud-cancel"));
   const labels = rowsOf.map((row) => row.querySelector(".ui-hud-entry-label"));
   const queueOverflows = queue.scrollHeight > queue.clientHeight + 1;

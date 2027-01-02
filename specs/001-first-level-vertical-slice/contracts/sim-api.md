@@ -46,6 +46,7 @@ The worker posts one snapshot per wake that ran at least one step (#366): the st
 | --- | --- |
 | `wyrmWarning` | P owns the threatened asset (`owner`); `x`,`y` stay only if that tile is visible to P, otherwise only `assetId` and `owner` are sent (a proximity alert: the wyrm is within warning range of that asset, until radar #219 exists) |
 | `unitDied`, `unitDevoured`, `courierLeft` | P is the `owner`, or the tile `x`,`y` is visible to P |
+| `unitStormed` | P is the `owner` (`{id, owner}`: the unit took storm damage this tick; never sent for another player's unit, even one P can see) |
 | `structureDestroyed`, `structureSold` | P is the `owner`, or any tile of the footprint (`x`,`y`, `w`,`h`) is visible to P, as for the entity list |
 | `unitFired` | redacted per end, like `wyrmWarning`: the shooter end is seen when P is the `owner` or the tile (floor of `x`,`y`) is visible to P, the target end when the tile (floor of `targetX`,`targetY`) is visible. Both seen: the whole event. Only the shooter end seen: `{type, id, owner, x, y}` (a muzzle flash, no tracer). Only the target end seen: `{type, owner, targetX, targetY}` with no shooter `id` or position (an impact flash, no tracer). Neither: not sent. The client draws a tracer only from a whole event, so nothing is ever drawn on a tile P cannot see, and tracers are tinted by `owner` against the local seat |
 | `unitLifted`, `unitDropped`, `buildComplete`, `harvesterDelivered` | the entity `id` is in P's visible entities (own entities always are) |
@@ -53,6 +54,8 @@ The worker posts one snapshot per wake that ran at least one step (#366): the st
 | `commandRejected` | `player` is P |
 | `victory`, `defeat` | always (global; the client keeps only its own player's) |
 | `slabPlaced` | `player` is P, or P can currently see tile `x`,`y` (a slab laid in the fog reaches P through the snapshot `slabs` layer when the tile is first seen) |
+
+`unitStormed{id, owner}` is emitted by the storm system, in entity id order, for every unit it damages on a tick (before any `unitDied` for that unit); the HUD shows the in-storm warning for a selected unit named in the latest snapshot. Events are not hashed.
 
 The enemy AI does not read events, so its view is unchanged.
 

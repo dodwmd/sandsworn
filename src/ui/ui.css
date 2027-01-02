@@ -311,6 +311,14 @@
   display: none;
 }
 
+.ui-toast-storm {
+  top: 3.5rem;
+  max-width: max(10rem, calc(100vw - 30rem));
+  color: #f2e6cf;
+  background: #a8482f;
+  text-align: center;
+}
+
 .ui-hud-notice[hidden],
 .ui-hud-hint[hidden] {
   display: none;

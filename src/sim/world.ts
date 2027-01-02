@@ -19,6 +19,7 @@ export type SimEvent =
   | { type: "wyrmWarning"; assetId: number; owner: number; x: number; y: number }
   | ({ type: "unitDevoured"; id: number } & Site)
   | ({ type: "unitDied"; id: number } & Site)
+  | { type: "unitStormed"; id: number; owner: number }
   | ({ type: "courierLeft"; id: number } & Site)
   | {
       type: "unitFired";

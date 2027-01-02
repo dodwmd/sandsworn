@@ -78,6 +78,7 @@ const CUE_FOR_SIM_EVENT = {
   unitDied: undefined,
   courierLeft: undefined,
   unitFired: undefined,
+  unitStormed: undefined,
   unitLifted: undefined,
   unitDropped: undefined,
   harvesterDelivered: undefined,

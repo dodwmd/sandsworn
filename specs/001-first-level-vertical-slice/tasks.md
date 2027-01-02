@@ -101,7 +101,7 @@
 
 - [x] T063 [P] [US8] Failing storm tests (warning timer, damage in open, shelter near structure/rock) `tests/unit/storm.test.ts`, `tests/unit/storm-system.test.ts`
 - [x] T064 [US8] Implement `src/sim/storm.ts`, `src/sim/stormSystem.ts`; storm schedule in level data (storm.ts and the sim storm system done; `storms: StormDef[]` in the level schema done, #92; StormDef to StormSchedule conversion, bounds on the storm fields and installation in installGameSystems done, issue #163; level-01 schedule authored in issue #55: four storms, dirs east, south, north-west, west)
-- [ ] T065 [P] [US8] Storm render + countdown UI `src/render/storm.ts`, `src/ui/alerts.ts` (storm countdown model in src/ui/alerts.ts done; src/render/storm.ts pending)
+- [ ] T065 [P] [US8] Storm render + countdown UI `src/render/storm.ts`, `src/ui/alerts.ts` (storm countdown model in src/ui/alerts.ts done; the countdown strip and the in-storm selection line are shown by `src/game/stormNotice.ts` through `src/game/battleHud.ts` (#570); src/render/storm.ts and audio playback of the `storm-warning` cue pending)
 
 ## Phase 11: US9 Fog of war (P2)
 

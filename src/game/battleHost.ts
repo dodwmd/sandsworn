@@ -11,6 +11,7 @@ import { mountSpeedControl } from "../ui/speedControl";
 import { SelectionStore } from "../ui/selectionStore";
 import type { Outcome } from "../ui/outcome";
 import { createDefLookup } from "../sim/defs";
+import { stormScheduleOf } from "../sim/stormSchedule";
 import type { ControlsHooks } from "./battleControls";
 import { mountBattleHud, type BattleHudContext } from "./battleHud";
 import { startBattleView, type BattleHooks } from "./battleView";
@@ -59,10 +60,16 @@ function seatFactions(
 
 type SharedPorts = Pick<BattleHudContext, "submit" | "placement" | "selection" | "unitDefOf">;
 
-function hudContext(data: GameData, houseId: string, ports: SharedPorts): BattleHudContext {
+function hudContext(
+  data: GameData,
+  level: LevelDef,
+  houseId: string,
+  ports: SharedPorts,
+): BattleHudContext {
   const rules = loadRules(rulesJson);
   return {
     ...ports,
+    stormSchedules: level.storms.map((storm) => stormScheduleOf(storm, level.map)),
     defs: createDefLookup(data),
     faction: requireFaction(data, houseId),
     queueLimit: rules.queueLimit,
@@ -146,7 +153,7 @@ function launch(env: BattleEnvironment, levelId: string, houseId: string): Dispo
     stopHud = mountBattleHud(
       env.root,
       client,
-      hudContext(env.data, houseId, { submit, placement, selection, unitDefOf }),
+      hudContext(env.data, level, houseId, { submit, placement, selection, unitDefOf }),
     );
     stopSpeed = mountSpeedControl(env.root, client);
     stopView = startBattleView(

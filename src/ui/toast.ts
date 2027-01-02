@@ -5,8 +5,8 @@ export interface Toast {
   dispose: Dispose;
 }
 
-export function mountToast(root: HTMLElement): Toast {
-  const node = element("p", "ui-toast");
+export function mountToast(root: HTMLElement, modifier = ""): Toast {
+  const node = element("p", `ui-toast ${modifier}`.trim());
   node.setAttribute("role", "status");
   node.hidden = true;
   root.append(node);
