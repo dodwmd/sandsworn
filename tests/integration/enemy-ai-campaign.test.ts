@@ -5,7 +5,7 @@ import { playRestraint, sendEveryFighter } from "./support/restraintGame";
 
 const RUN_TICKS = 9000;
 const ENEMY = 1;
-const RUSH_TICK = 1500;
+const RUSH_TICK = 1000;
 const MAX_SAME_ORDER = 3;
 const MAX_ATTACK_ORDERS = 8;
 

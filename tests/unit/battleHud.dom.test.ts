@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { NO_LEGS } from "./support/legRows";
 import { rawGameContent } from "../../src/data/content";
 import { loadGameData } from "../../src/data/loader";
 import { mountBattleHud } from "../../src/game/battleHud";
@@ -39,6 +40,7 @@ function record(overrides: Partial<HudRecord> = {}): HudRecord {
     queue: [],
     rallies: [],
     repairs: [],
+    queuedLegs: NO_LEGS,
     ...overrides,
   };
 }

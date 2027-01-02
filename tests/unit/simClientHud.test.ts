@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NO_LEGS } from "./support/legRows";
 import type { HudRecord, ServerMessage } from "../../src/game/protocol";
 import { SimClient, type Transport } from "../../src/game/simClient";
 import { snapshotOfRows } from "./support/snapshotFixtures";
@@ -17,6 +18,7 @@ const hudOf = (supplies: number): HudRecord => ({
   queue: [],
   rallies: [],
   repairs: [],
+  queuedLegs: NO_LEGS,
 });
 
 const withHud = (tick: number, supplies: number): ServerMessage => ({

@@ -16,7 +16,7 @@ const defs = createDefLookup(data);
 const shipped = requireLevel(data, "level-01");
 const PLAYER = 0;
 const ENEMY = 1;
-const DELIVERY_TICKS = 800;
+const DELIVERY_TICKS = 1000;
 const TICKS = 300;
 const HARVESTER = defs.unit("harvester")?.index ?? -1;
 
