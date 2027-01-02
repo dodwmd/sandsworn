@@ -6,4 +6,4 @@ cache=(--cache --cache-location node_modules/.cache/eslint)
 if [[ "${SANDSWORN_LINT_CACHE:-on}" == "off" ]]; then
   cache=()
 fi
-pnpm exec eslint "${cache[@]}" . "$@"
+pnpm exec eslint --max-warnings 0 "${cache[@]}" . "$@"

@@ -54,6 +54,8 @@ describe("lint cache switch", () => {
     expect(eslintArgsSeen()).toEqual([
       "exec",
       "eslint",
+      "--max-warnings",
+      "0",
       "--cache",
       "--cache-location",
       "node_modules/.cache/eslint",
@@ -68,7 +70,7 @@ describe("lint cache switch", () => {
 
   it("removes the cache when the switch is off and still lints the project", () => {
     expect(runScript("lint.sh", { SANDSWORN_LINT_CACHE: "off" })).toBe(0);
-    expect(eslintArgsSeen()).toEqual(["exec", "eslint", "."]);
+    expect(eslintArgsSeen()).toEqual(["exec", "eslint", "--max-warnings", "0", "."]);
   });
 
   it("lints cold through ci.sh and quality.sh", () => {
