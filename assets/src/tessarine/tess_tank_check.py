@@ -162,7 +162,10 @@ def salt_share(glb, wear, report):
 
 def hidden_patch(glb, wear, report):
     area = hidden.hidden_visible_area(glb)
-    report(f"wear {wear}: hidden-patch faces show {area:.5f} tile^2 to the camera (must be 0)", area <= hidden.AREA_MAX)
+    report(f"wear {wear}: hidden-patch faces show {area:.5f} tile^2 to the camera at 30 and 45 degrees (must be 0)", area <= hidden.AREA_MAX)
+    grazing = hidden.grazing_areas(glb)
+    worst = max(grazing.values())
+    report(f"wear {wear}: hidden-patch faces show {worst:.5f} tile^2 at the worst of {', '.join(grazing)} (must be 0)", worst <= hidden.AREA_MAX)
 
 
 def value_info(glb, wear):

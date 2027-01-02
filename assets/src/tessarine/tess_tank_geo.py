@@ -174,7 +174,7 @@ def hatch(hp, side, wear):
     surface, outward = bowed_patch(V(x0, HATCH_Y[0], z), V(x1, HATCH_Y[0], z), V(x0, HATCH_Y[1], z), V(x1, HATCH_Y[1], z), HATCH_BOW, V(0, 0, 1))
     keep = (lambda i, j: (i, j) in HATCH_STUB) if wear == 0 else None
     P = TPart(name, hp)
-    P.cloth(Cloth(surface, HATCH_CELLS, pal.TEAM, outward, team=True, keep=keep, span=(HATCH_X[1] - HATCH_X[0], HATCH_Y[1] - HATCH_Y[0]), rim_region=pal.SCORCH if wear == 0 else pal.SALT))
+    P.cloth(Cloth(surface, HATCH_CELLS, pal.TEAM, outward, team=True, keep=keep, span=(HATCH_X[1] - HATCH_X[0], HATCH_Y[1] - HATCH_Y[0]), rim_region=pal.SCORCH if wear == 0 else pal.SALT, inner_region=pal.SPAR))
     return P
 
 
@@ -211,7 +211,7 @@ def roof(hp, wear):
     drop = STUB_DROP if wear == 0 else 0.0
     keep = (lambda i, j: (i, j) in ROOF_STUB) if wear == 0 else None
     span = (2 * ROOF_HALF, ROOF_Y[1] - ROOF_Y[0])
-    P.cloth(Cloth(roof_surface(drop), ROOF_CELLS, skin(wear), lambda u, v: V(0, 0, 1), team=True, keep=keep, span=span, team_cells=lambda i, j: (i, j) in ROOF_TEAM, border_tape=False))
+    P.cloth(Cloth(roof_surface(drop), ROOF_CELLS, skin(wear), lambda u, v: V(0, 0, 1), team=True, keep=keep, span=span, team_cells=lambda i, j: (i, j) in ROOF_TEAM, border_tape=False, inner_region=skin(wear)))
     return P
 
 
@@ -232,7 +232,7 @@ def rear_cloth(hp, wear):
         return V(-ROOF_HALF + 2 * ROOF_HALF * u, lerp(TAIL_Y[0], TAIL_Y[1], v), edge + ROOF_BOW * 4 * u * (1 - u))
 
     span = (2 * ROOF_HALF, TAIL_Y[0] - TAIL_Y[1])
-    P.cloth(Cloth(surface, TAIL_CELLS, pal.CANVAS, lambda u, v: V(0, 0, 1), keep=states.cell_kept(wear, "rear_cloth"), span=span, border_tape=False))
+    P.cloth(Cloth(surface, TAIL_CELLS, pal.CANVAS, lambda u, v: V(0, 0, 1), keep=states.cell_kept(wear, "rear_cloth"), span=span, border_tape=False, inner_region=pal.CANVAS))
     return P
 
 
