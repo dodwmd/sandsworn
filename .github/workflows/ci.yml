@@ -44,7 +44,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: make setup
-      - run: make coverage ARGS="--shard=${{ matrix.shard }}/3 --reporter=blob --coverage.thresholds=false"
+      - run: make coverage ARGS="--shard=${{ matrix.shard }}/3 --reporter=default --reporter=github-actions --reporter=blob --coverage.thresholds=false"
       - uses: actions/upload-artifact@v7
         with:
           name: blob-${{ matrix.shard }}
