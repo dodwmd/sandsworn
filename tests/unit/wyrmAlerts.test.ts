@@ -3,7 +3,7 @@ import rulesJson from "../../src/data/rules.json";
 import { loadRules } from "../../src/data/rules";
 import { INITIAL_ALERT_STATE, advanceAlerts, alertConfigFrom } from "../../src/ui/alerts";
 import { alertedUnitIds } from "../../src/ui/alertedUnits";
-import { jumpTarget, type WyrmAlert } from "../../src/ui/wyrmAlerts";
+import { jumpTarget, wyrmSignals, type WyrmAlert } from "../../src/ui/wyrmAlerts";
 import { config, input, schedule, sign, warning } from "./support/alertFixtures";
 
 const wyrmOf = (alerts: ReturnType<typeof advanceAlerts>["alerts"]): WyrmAlert | undefined =>
@@ -39,6 +39,16 @@ describe("wyrm alerts from sim events", () => {
     const other = { type: "buildComplete" };
     expect(advanceAlerts(INITIAL_ALERT_STATE, input([other]), config, 0).alerts).toEqual([]);
     expect(advanceAlerts(INITIAL_ALERT_STATE, input(), config, 0).alerts).toEqual([]);
+  });
+
+  it.each([
+    ["a numeric string", "3"],
+    ["true", true],
+    ["an array", []],
+    ["null", null],
+  ])("treats %s as no coordinate", (_name, value) => {
+    const event = { type: "wyrmSign", x: value, y: value };
+    expect(wyrmSignals([event])).toEqual([{ severity: "sighted", x: null, y: null }]);
   });
 
   it("ignores non-finite coordinates", () => {

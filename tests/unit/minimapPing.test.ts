@@ -74,6 +74,17 @@ describe("renderMinimap pings", () => {
     expect(pixel(pinged, 0, 0)).toEqual(pixel(plain, 0, 0));
   });
 
+  it("draws the ping over an entity on the same cell", () => {
+    const unit = { cellX: 5, cellY: 5, owner: 0, spanW: 1, spanH: 1 };
+    const out = renderMinimap({
+      ...base,
+      entities: [unit],
+      ownerColors: [[10, 200, 10]],
+      pings: [{ x: 5, y: 5 }],
+    });
+    expect(pixel(out, 5, 5)).toEqual(RED);
+  });
+
   it("clips a corner ping without wrapping into the neighbouring row", () => {
     expect(redCells(renderMinimap({ ...base, pings: [{ x: 0, y: 0 }] }))).toEqual([
       "0,0",
