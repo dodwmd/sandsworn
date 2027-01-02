@@ -73,6 +73,7 @@ jobs:
           pattern: blob-*
           path: .vitest/blob
           merge-multiple: true
+      - run: scripts/require-coverage-blobs.sh .vitest/blob
       - run: make coverage ARGS="--merge-reports"
 
   build:
