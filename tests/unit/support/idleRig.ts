@@ -10,10 +10,10 @@ const PLAYERS: Player[] = [
   { id: 0, factionId: "meridian", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: false },
   { id: 1, factionId: "tessarine", supplies: 0, powerProduced: 0, powerUsed: 0, isAI: true },
 ];
-export const SPOTTER = { x: 24, y: 20 };
+const SPOTTER = { x: 24, y: 20 };
 
-export const data = loadGameData(rawGameContent);
-export const defs = createDefLookup(data);
+const data = loadGameData(rawGameContent);
+const defs = createDefLookup(data);
 
 export function place(sim: Sim, id: string, owner: number, at: { x: number; y: number }): number {
   return spawnShipped(sim, defs, id, { owner, ...at });
