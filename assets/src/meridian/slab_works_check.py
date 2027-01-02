@@ -52,13 +52,13 @@ def to_blender(points):
 
 
 class Model:
-    def __init__(self, path, wear):
-        self.wear = wear
+    def __init__(self, path, wear, prefix=PREFIX):
+        self.wear, self.prefix = wear, prefix
         self.doc, self.bin = read_glb(path)
         self.matrices = world_matrices(self.doc)
         self.index = {node["name"]: i for i, node in enumerate(self.doc["nodes"])}
         self.parent = {child: i for i, node in enumerate(self.doc["nodes"]) for child in node.get("children", [])}
-        self.parts = {name.removeprefix(PREFIX): i for name, i in self.index.items() if "mesh" in self.doc["nodes"][i]}
+        self.parts = {name.removeprefix(prefix): i for name, i in self.index.items() if "mesh" in self.doc["nodes"][i]}
 
     def corner_data(self, node):
         """World vertices (source axes) and COLOR_0 of the part, one row per distinct glTF vertex."""
@@ -134,11 +134,11 @@ def check_contract(model):
     return problems
 
 
-def check_box(model):
+def check_box(model, box=BOX):
     pts = model.all_verts()
     size = dict(zip("xyz", pts.max(axis=0) - pts.min(axis=0)))
     problems = []
-    for axis, target in BOX.items():
+    for axis, target in box.items():
         low, high = (target * RUIN_HEIGHT[0], target * RUIN_HEIGHT[1]) if axis == "z" and model.wear == 0 else (target * (1 - UNDER_SHARE), target + OVER)
         if not low <= size[axis] <= high:
             problems.append(f"{axis} {size[axis]:.3f} outside {low:.3f}..{high:.3f}")

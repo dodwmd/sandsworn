@@ -4,7 +4,7 @@ Crack pieces are floored at 0.8 tile below the ground, valley pieces at 0.5. Pie
 with different seeds. `build_piece_mesh(name, variant)` returns triangles in the vertex layout of chasm_shape.
 """
 
-from chasm_arms import ArmSpec, arm_chain, ellipse_loop
+from chasm_arms import ArmSpec, arm_chain, lens_loop, tapered_chain
 from chasm_keys import HASH_VARIANTS
 from chasm_mesh import build_piece
 from chasm_shape import Chain
@@ -18,8 +18,7 @@ from chasm_valley import (
 CRACK_DEPTH = 0.8
 VALLEY_DEPTH = 0.5
 JUNCTION = ArmSpec(-0.05, 0.05, (0.0, 0.15), 1)
-STRAIGHT = ArmSpec(-0.10, 0.17, (0.0, 0.13, 0.26), 0)
-END_CAP = ArmSpec(-0.04, 0.05, (0.0, 0.15), 5)
+STRAIGHT = ArmSpec(-0.04, 0.04, (0.0, 0.13, 0.26), 0)
 CROSS = ArmSpec(-0.04, 0.04, (0.0, 0.15), 0)
 WALL_XS = (-0.5, -0.375, -0.25, -0.125, 0.0, 0.125, 0.25, 0.375, 0.5)
 SHORT_WALL_XS = (-0.5, -0.33, -0.16, 0.0, 0.16, 0.33, 0.5)
@@ -27,11 +26,11 @@ MOUTH_XS = (-0.5, -0.33, -0.16, 0.0, 0.16, 0.32, 0.44, 0.5)
 
 
 def crack_isolated(variant):
-    return [ellipse_loop(11, 10, (0.38, 0.2))], CRACK_DEPTH
+    return [lens_loop(11, 12, (0.4, 0.2))], CRACK_DEPTH
 
 
 def crack_end_cap(variant):
-    return [arm_chain(0, 0, (21, 22), END_CAP)], CRACK_DEPTH
+    return [tapered_chain(0)], CRACK_DEPTH
 
 
 def crack_straight(variant):

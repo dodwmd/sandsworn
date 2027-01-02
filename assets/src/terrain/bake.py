@@ -114,7 +114,7 @@ def finish_material(g, material, shader_output):
 
 
 def albedo_material(name):
-    g, material = new_graph()
+    g, material = new_graph(palette.SIZES[name])
     surface = BUILDERS[name](g)
     color = g.palette_ramp(g.clamp01(surface.tone), palette.PALETTES[name], palette.hex_to_linear)
     diffuse = g.node("ShaderNodeBsdfDiffuse")

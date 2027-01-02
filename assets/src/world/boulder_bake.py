@@ -54,9 +54,9 @@ def displace(mesh):
     mesh.vertices.foreach_get("co", co)
     mesh.vertices.foreach_get("normal", normals)
     co, normals = co.reshape(-1, 3), normals.reshape(-1, 3)
-    shift, crack, pit = detail.relief(co, WEAR)
+    shift, crack, pit, facet = detail.relief(co, WEAR)
     mesh.vertices.foreach_set("co", (co + normals * shift[:, None]).ravel())
-    for name, values in (("crack", crack), ("pit", pit)):
+    for name, values in (("crack", crack), ("pit", pit), ("facet", facet)):
         mesh.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", values.astype(np.float32))
     mesh.update()
 
@@ -143,10 +143,10 @@ MASS = ("body", "pedestal", "cap")
 
 def groups(parts):
     """Part names baked together. Parts that meet another part at a crease or across a gap (the shoulder, the foot stones,
-    the fracture pieces of the cracked boulder) are baked alone, so their rays never hit the neighbour's surface."""
+    the fracture pieces of the cracked boulder, every chunk of the destruction state) are baked alone, so their rays never hit the neighbour's surface."""
     names = [part.name for part in parts]
     if WEAR == geo.DESTRUCTION:
-        return [names]
+        return [[n] for n in names]
     return [[n for n in names if n in MASS]] + [[n] for n in names if n not in MASS]
 
 
