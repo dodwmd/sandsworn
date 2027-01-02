@@ -144,7 +144,7 @@ describe("base defence response", () => {
   ])("a fighter at %s %i,%i: sent is %s", (_side, x, y, sent) => {
     const fighter = { ...unit(63, "infantry"), x, y };
     const orders = moves(thinkAfterHit(config, [fighter]).commands);
-    expect(orders.length).toBe(sent ? 1 : 0);
+    expect(orders).toHaveLength(sent ? 1 : 0);
   });
 
   it("sends a vehicle", () => {
