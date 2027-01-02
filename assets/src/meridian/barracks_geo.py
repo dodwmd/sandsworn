@@ -18,7 +18,7 @@ from barracks_states import (
     STACK_CENTRE, STACK_SIZE, STACK_TOP, WALL_THICKNESS, WALL_TOP,
 )
 from factory_geo import expanded_cover
-from harvester_geo import GLASS, IRON, SLAB, TEAM, V, box_pts, rect_pts
+from harvester_geo import IRON, SLAB, TEAM, V, box_pts, rect_pts
 from structure_kit import StructPart
 
 FOOTPRINT = (-1.0, 1.0, -1.0, 1.0)
@@ -29,7 +29,6 @@ Y_AXIS = (0.0, 1.0, 0.0)
 PILASTER_HALF, PILASTER_DEPTH, PILASTER_BATTER = 0.07, 0.05, 0.015
 WALL_SIDES = {"N": (0, 1, HALL[3], "K"), "E": (1, 0, HALL[1], "L"), "W": (-1, 0, HALL[0], "R")}
 WINDOW_STRIPS = (1, 2, 3, 4)
-WINDOW_U, WINDOW_V = (0.14, 0.30, 0.44, 0.56, 0.70, 0.86), (0.60, 0.74)
 SMOKE_BREAK_Y = 0.25
 RUBBLE = (
     ("rubble_0", (0.10, 0.38), (0.28, 0.22, 0.14), 18.0, SLAB),
@@ -83,27 +82,10 @@ def walls(hp, wear):
     under_roof = {i for i in range(len(layout.LID_OF_STRIP)) if layout.covered(wear, i)}
     kit.wall_chain(part, outer, inner, FLOOR, stretched, cap_heights=caps, covered_tops=expanded_cover(under_roof, spans))
     if hp:
-        windows(part)
+        kit.cast_windows(part, HALL[2], 0.18)
     part.markers["smoke_hall"] = V(-0.40, 0.20, FLOOR + 0.25)
     part.markers["smoke_break"] = V(HALL[0], SMOKE_BREAK_Y, wall_top_at(heights, SMOKE_BREAK_Y) + 0.03)
     return part
-
-
-def windows(part):
-    """Cast joints on every long outer wall face, with three window slits in the upper third of the side and north walls."""
-    for face in list(part.bm.faces):
-        if not face.is_valid or face.calc_area() < 0.25 or abs(face.normal.z) > 0.1:
-            continue
-        centre = face.calc_center_median()
-        if centre.y < HALL[2] + 0.1 or face.normal.dot(V(centre.x, centre.y - 0.18, 0.0)) <= 0:
-            part.panelize(face, 0.36)
-            continue
-        cells = part.split_grid(face, [0.0, *WINDOW_U, 1.0], [0.0, *WINDOW_V, 1.0])
-        slits = [cells[(i, 1)] for i in (1, 3, 5)]
-        part.recess(slits, 0.015, 0.0, GLASS)
-        for cell in cells.values():
-            if cell.is_valid and cell not in slits:
-                part.panelize(cell, 0.36)
 
 
 def wall_header(hp, wear):

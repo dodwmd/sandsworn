@@ -154,6 +154,17 @@ describe("slabPlaced", () => {
   });
 });
 
+describe("unitStormed", () => {
+  it("reaches the owner wherever the unit is", () => {
+    const event = { type: "unitStormed", id: 1, owner: ME } as const;
+    expect(relevant(event)).toEqual([event]);
+  });
+
+  it("never reaches another player, even one who sees the unit", () => {
+    expect(relevant({ type: "unitStormed", id: 1, owner: THEM }, lens([1]))).toEqual([]);
+  });
+});
+
 describe("eventsForPlayer", () => {
   it("keeps event order and is repeatable", () => {
     const events: SimEvent[] = [

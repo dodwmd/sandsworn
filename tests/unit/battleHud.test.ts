@@ -22,6 +22,7 @@ const context = {
   queueLimit: 5,
   slabCost: 20,
   sellRefundPercent: 50,
+  stormSchedules: [],
   repairCostPercent: 25,
   repairHpPerSecond: 20,
   submit: vi.fn(),
