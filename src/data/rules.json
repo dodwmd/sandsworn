@@ -1,6 +1,7 @@
 {
   "lowPowerBuildSpeed": 500,
   "queueLimit": 5,
+  "orderQueueLimit": 8,
   "moveVibration": 4,
   "disturbanceTicks": 400,
   "disturbanceCellSize": 4,

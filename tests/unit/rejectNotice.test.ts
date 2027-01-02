@@ -35,6 +35,14 @@ describe("reject notice", () => {
     );
   });
 
+  it("explains why a queued order was refused", () => {
+    const notice = createRejectNotice(PLAYER);
+    expect(notice.observe(snapshotAt(1, rejected("orderQueueFull")))).toBe("Order queue is full");
+    expect(notice.observe(snapshotAt(2, rejected("cannotQueue")))).toBe(
+      "Those units cannot queue orders",
+    );
+  });
+
   it("explains why a slab was refused", () => {
     const notice = createRejectNotice(PLAYER);
     expect(notice.observe(snapshotAt(1, rejected("notRock")))).toBe("Slabs need bare rock");
@@ -64,6 +72,18 @@ describe("reject notice", () => {
     const notice = createRejectNotice(PLAYER);
     const events = [...rejected("queueFull"), ...rejected("notProducer")];
     expect(notice.observe(snapshotAt(1, events))).toBe("That structure cannot build this");
+  });
+});
+
+describe("skipped queue units", () => {
+  it("shows the skip text to the issuing player only", () => {
+    const skipped = (player: number): SnapshotMessage["events"] => [
+      { type: "queueSkipped", player },
+    ];
+    expect(createRejectNotice(PLAYER).observe(snapshotAt(1, skipped(PLAYER)))).toBe(
+      "Some units skipped: they cannot queue orders",
+    );
+    expect(createRejectNotice(PLAYER).observe(snapshotAt(1, skipped(1)))).toBe("");
   });
 });
 
