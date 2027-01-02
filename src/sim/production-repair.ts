@@ -1,7 +1,6 @@
 import type { StructureDef } from "../data/schema";
 import { TICKS_PER_SECOND } from "../shared/tickRate";
 import type { RejectReason } from "./commands";
-import { EntityKind } from "./defs";
 import { playerOf, type ProductionContext } from "./production-context";
 import { isCurrentProducer } from "./production-sweep";
 import type { RepairState } from "./production-state";
@@ -10,8 +9,7 @@ import type { World } from "./world";
 const PERCENT = 100;
 
 function structureDefOf(ctx: ProductionContext, id: number): StructureDef | undefined {
-  const { store } = ctx.world;
-  return store.kind[id] === EntityKind.structure ? ctx.defs.structureAt(store.def[id]) : undefined;
+  return ctx.defs.structureAt(ctx.world.store.def[id]);
 }
 
 export function toggleRepair(ctx: ProductionContext, structureId: number): RejectReason | null {

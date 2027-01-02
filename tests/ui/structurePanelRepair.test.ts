@@ -62,6 +62,8 @@ describe("the Repair button", () => {
     panel.update({ ...view, repair: "on" });
     expect(button().disabled).toBe(false);
     expect(button().getAttribute("aria-pressed")).toBe("true");
+    panel.update({ ...view, repair: "paused" });
+    expect(button().getAttribute("aria-pressed")).toBe("true");
     panel.update({ ...view, repair: "off" });
     expect(button().getAttribute("aria-pressed")).toBe("false");
   });

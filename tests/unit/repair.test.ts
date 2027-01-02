@@ -6,6 +6,7 @@ import { TICKS_PER_SECOND } from "../../src/shared/tickRate";
 import {
   addStructure,
   DEFS,
+  makeProduction,
   RULES,
   send,
   stepAll,
@@ -32,6 +33,17 @@ describe("repair", () => {
     const start = hpOf(sim, works);
     stepAll(sim, TICKS_PER_SECOND);
     expect(hpOf(sim, works) - start).toBe(RULES.repairHpPerSecond);
+  });
+
+  it("spreads a fractional rate over the ticks, holding back the first", () => {
+    const sim = makeProduction({ ...RULES, repairHpPerSecond: 10 });
+    addStructure(sim, "yard", 0, [2, 2]);
+    const plant = addStructure(sim, "plant", 0, [6, 2]);
+    sim.world.store.hp[plant] = 100;
+    repair(sim, plant);
+    expect(hpOf(sim, plant)).toBe(100);
+    stepAll(sim, TICKS_PER_SECOND - 1);
+    expect(hpOf(sim, plant)).toBe(100 + 10);
   });
 
   it("spends supplies pro rata to the hp restored", () => {
