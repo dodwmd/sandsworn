@@ -147,8 +147,25 @@ describe("defeat", () => {
     rig.spawn("infantry", ENEMY, 9, 7);
     rig.spawn("infantry", PLAYER, 16, 23);
     const events = rig.run(1);
-    expect(eventsOf(events, "defeat")).toHaveLength(1);
+    expect(eventsOf(events, "structureDestroyed")).toHaveLength(2);
+    expect(eventsOf(events, "defeat")).toEqual([{ type: "defeat", player: PLAYER }]);
     expect(eventsOf(events, "victory")).toEqual([]);
+    expect(rig.sim.world.battle.outcome).toBe(Outcome.Defeat);
+  });
+
+  it("reaches the same defeat hash on every run of the same-tick trade", () => {
+    const hashOfRun = (): string => {
+      const rig = combatRig();
+      const mine = rig.spawn("yard", PLAYER, 5, 6);
+      const theirs = rig.spawn("yard", ENEMY, 20, 22);
+      rig.sim.world.store.hp[mine] = 1;
+      rig.sim.world.store.hp[theirs] = 1;
+      rig.spawn("infantry", ENEMY, 9, 7);
+      rig.spawn("infantry", PLAYER, 16, 23);
+      rig.run(3);
+      return hashWorld(rig.sim.world);
+    };
+    expect(hashOfRun()).toBe(hashOfRun());
   });
 
   it("does not end a battle in which nobody has a structure", () => {

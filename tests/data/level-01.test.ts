@@ -318,6 +318,13 @@ describe("level-01 setup and text", () => {
     expect(level.loseCondition).toBe("lose-all-player-structures");
   });
 
+  it("carries the objective text the HUD shows", () => {
+    expect(level.objective).toEqual({
+      win: "Destroy all enemy structures",
+      warnLast: "Keep one structure standing",
+    });
+  });
+
   it("references each level-01 story beat exactly once", () => {
     const beatIds = storyBeats.filter((b) => b.levelId === level.id).map((b) => b.id);
     expect(new Set(level.storyRefs)).toEqual(new Set(beatIds));
@@ -325,7 +332,13 @@ describe("level-01 setup and text", () => {
   });
 
   it("contains no franchise terms in any text field", () => {
-    const text = [level.id, level.name, level.winCondition, level.loseCondition];
+    const text = [
+      level.id,
+      level.name,
+      level.winCondition,
+      level.loseCondition,
+      ...Object.values(level.objective),
+    ];
     expect(findFranchiseTerms(text)).toEqual([]);
   });
 

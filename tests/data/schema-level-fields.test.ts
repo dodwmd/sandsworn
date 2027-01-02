@@ -146,3 +146,19 @@ describe("win and lose conditions", () => {
     expect(withLevel({ [key]: value }).success).toBe(false);
   });
 });
+
+describe("objective text", () => {
+  it("accepts win and warnLast text", () => {
+    expect(withLevel({ objective: { win: "Win", warnLast: "Careful" } }).success).toBe(true);
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["blank win", { win: "  ", warnLast: "x" }],
+    ["blank warnLast", { win: "x", warnLast: "" }],
+    ["too long", { win: "x".repeat(61), warnLast: "x" }],
+    ["unknown key", { win: "x", warnLast: "x", extra: "x" }],
+  ])("rejects %s", (_name, objective) => {
+    expect(withLevel({ objective }).success).toBe(false);
+  });
+});

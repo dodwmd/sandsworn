@@ -101,6 +101,7 @@ const level = {
   wyrms: { count: 1, spawn: [{ x: 1, y: 1 }], params: { warningRange: 3000 } },
   winCondition: "destroy-all-enemy-structures",
   loseCondition: "lose-all-player-structures",
+  objective: { win: "Destroy all enemy structures", warnLast: "Keep one structure standing" },
   storyRefs: ["b1"],
 };
 

@@ -1,0 +1,30 @@
+.ui-objective-box {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 5;
+  max-width: 20rem;
+  padding: 0.25rem 0.625rem;
+  color: #f2e6cf;
+  background: rgb(43 33 22 / 85%);
+  border: 1px solid #e0b45c;
+  border-radius: 0.25rem;
+  font-family: system-ui, sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.ui-objective,
+.ui-objective-warning {
+  margin: 0;
+}
+
+.ui-objective-warning {
+  color: #ff9a7a;
+  font-weight: 600;
+}
+
+.ui-objective-warning[hidden] {
+  display: none;
+}

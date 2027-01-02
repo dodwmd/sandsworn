@@ -353,6 +353,10 @@
   },
   "winCondition": "destroy-all-enemy-structures",
   "loseCondition": "lose-all-player-structures",
+  "objective": {
+    "win": "Destroy all enemy structures",
+    "warnLast": "Keep one structure standing"
+  },
   "storyRefs": [
     "level-01-meridian-briefing",
     "level-01-meridian-debrief-win",

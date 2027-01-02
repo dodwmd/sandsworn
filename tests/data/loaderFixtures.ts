@@ -120,6 +120,7 @@ export function level(id: string, storyRefs: string[], extra: Raw = {}): Raw {
     },
     winCondition: "destroy-all-enemy-structures",
     loseCondition: "lose-all-player-structures",
+    objective: { win: "Destroy all enemy structures", warnLast: "Keep one structure standing" },
     storyRefs,
     ...extra,
   };
