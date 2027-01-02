@@ -30,6 +30,7 @@ class PanelSpec:
     cloth: int = CANVAS
     tape: int = CORD
     team_rows: tuple | None = None
+    inner_region: int = HIDDEN
 
 
 def ring(count, hx, hy, z, lift=None):
@@ -87,7 +88,7 @@ def surface_grid(part, us, vs, point):
 
 
 def hung_panel(part, spec):
-    """A bowed closed slab: outer skin (cloth with a TEAM panel sewn into it), inner skin (HIDDEN), hem-tape walls."""
+    """A bowed closed slab: outer skin (cloth with a TEAM panel sewn into it), inner skin (HIDDEN unless `inner_region` names one that the camera sees), hem-tape walls."""
     columns, rows = len(spec.us) - 1, len(spec.vs) - 1
     outer = surface_grid(part, spec.us, spec.vs, spec.outer)
     inner = surface_grid(part, spec.us, spec.vs, spec.inner)
@@ -96,7 +97,7 @@ def hung_panel(part, spec):
         for i in range(columns):
             quad = [(j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)]
             faces.append(part.face([outer[a][b] for a, b in quad], spec.cloth, i in spec.team_columns and (spec.team_rows is None or j in spec.team_rows)))
-            faces.append(part.face([inner[a][b] for a, b in quad[::-1]], HIDDEN))
+            faces.append(part.face([inner[a][b] for a, b in quad[::-1]], spec.inner_region))
     for (a0, b0), (a1, b1) in boundary_edges(columns, rows):
         faces.append(part.face([outer[a0][b0], outer[a1][b1], inner[a1][b1], inner[a0][b0]], spec.tape))
     bmesh.ops.recalc_face_normals(part.bm, faces=faces)

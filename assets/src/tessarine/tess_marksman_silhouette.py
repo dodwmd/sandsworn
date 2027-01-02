@@ -33,13 +33,13 @@ def world_triangles(path, key):
     return np.concatenate([glb.world_vertices(node)[glb.triangles(node)] for node in glb.parts().values()])
 
 
-def silhouette(triangles, azimuth):
+def silhouette(triangles, azimuth, distance):
     """Filled silhouette (window x window bool) with the middle of the soles at a fixed pixel."""
-    sole, _ = camera.project(np.zeros((1, 3)), azimuth)
+    sole, _ = camera.project(np.zeros((1, 3)), azimuth, distance)
     shift = np.array([camera.WINDOW / 2, camera.WINDOW * ANCHOR_ROW]) - sole[0]
     nearest, unused = np.full((camera.WINDOW, camera.WINDOW), np.inf), np.zeros((camera.WINDOW, camera.WINDOW), bool)
     for tri in triangles:
-        screen, depth = camera.project(tri, azimuth)
+        screen, depth = camera.project(tri, azimuth, distance)
         camera.fill_triangle(nearest, unused, screen + shift, depth, False)
     return np.isfinite(nearest)
 
@@ -53,10 +53,9 @@ def overlap(first, second):
 def compare(marksman, other, label):
     problems = []
     for distance in DISTANCES:
-        camera.DISTANCE = distance
         ious = []
         for azimuth in camera.AZIMUTHS:
-            iou, _ = overlap(silhouette(marksman, azimuth), silhouette(other, azimuth))
+            iou, _ = overlap(silhouette(marksman, azimuth, distance), silhouette(other, azimuth, distance))
             ious.append(iou)
             if iou > IOU_MAX:
                 problems.append(f"{label} at {distance:g} tiles, azimuth {azimuth}: silhouette IoU {iou:.3f} over {IOU_MAX}")

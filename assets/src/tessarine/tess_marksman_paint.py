@@ -10,10 +10,9 @@ import figure_paint as base
 from tess_infantry_paint import LOOK as INFANTRY_LOOK
 from tess_infantry_paint import lin
 from tess_infantry_palette import SCORCH
-from tess_marksman_data import MODEL
+from tess_marksman_data import MODEL, MUZZLE
 
 __all__ = ["lin", "build_material", "LOOK"]
-MUZZLE = (0.11, 0.395, 0.47)
 SCORCH_CEILING = 0.10
 SCORCH_FANS = {
     MODEL["id"]: {

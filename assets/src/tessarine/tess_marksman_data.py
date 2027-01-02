@@ -11,6 +11,9 @@ height (chapter 00 1.3: 0.60 x 0.35 x 0.90 is length x width x height). docs/art
 
 from figure_data import NO_SHIFT
 
+RIFLE_X, RIFLE_Z, MUZZLE_Y = 0.13, 0.47, 0.395
+MUZZLE = (RIFLE_X, MUZZLE_Y, RIFLE_Z)
+
 MODEL = {
     "key": "tessarine/marksman",
     "id": "gale-marksman",
@@ -20,11 +23,13 @@ MODEL = {
     "paint": "tess_marksman_paint",
     "size_class": "infantry",
     "box": (0.35, 0.60, 0.90),
+    "box_tolerance": 0.05,
+    "tri_target": 600,
     "hip_z": 0.44,
     "joints": {
         "hips": (0, 0, 0.44), "leg_L": (-0.06, 0, 0.44), "leg_R": (0.06, 0, 0.44), "gaiter_L": (-0.06, 0, 0.19), "gaiter_R": (0.06, 0, 0.19),
-        "torso": (0, 0, 0.47), "head": (0, 0, 0.725), "neck_cloth": (0, 0, 0.725), "sash": (0, 0, 0.50), "mantle": (-0.13, 0, 0.54),
-        "arm_L": (-0.095, 0, 0.70), "arm_R": (0.095, 0, 0.70), "rifle": (0.11, 0, 0.47), "stock": (0.11, -0.1, 0.47), "rest": (0.11, 0.27, 0.44),
+        "torso": (0, 0, 0.47), "head": (0, 0, 0.725), "neck_cloth": (0, 0, 0.725), "sash": (0, 0, 0.50), "mantle": (-0.13, 0, 0.525),
+        "arm_L": (-0.095, 0, 0.70), "arm_R": (0.095, 0, 0.70), "rifle": (RIFLE_X, 0, RIFLE_Z), "stock": (RIFLE_X, -0.1, RIFLE_Z), "rest": (RIFLE_X, 0.27, 0.44),
     },
     "parent": {
         "hips": None, "leg_L": "hips", "leg_R": "hips", "gaiter_L": "leg_L", "gaiter_R": "leg_R", "torso": "hips", "head": "torso",
