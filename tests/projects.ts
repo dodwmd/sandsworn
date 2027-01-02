@@ -2,39 +2,20 @@ import type { TestProjectInlineConfiguration } from "vitest/config";
 
 const DEFAULT_TEST_TIMEOUT_MS = 5000;
 
+const NODE_TESTS = ["tests/!(ui)/**/!(*.dom).test.ts", "tests/!(*.dom).test.ts"];
 const DOM_TESTS = ["tests/ui/**/*.test.ts", "tests/**/*.dom.test.ts"];
 
-function nodeProject(name: string): TestProjectInlineConfiguration {
+function project(
+  name: string,
+  environment: "node" | "happy-dom",
+  include: string[],
+): TestProjectInlineConfiguration {
   return {
     extends: true,
-    test: {
-      name,
-      environment: "node",
-      include: [`tests/${name}/**/!(*.dom).test.ts`],
-      testTimeout: DEFAULT_TEST_TIMEOUT_MS,
-    },
-  };
-}
-
-function uiProject(): TestProjectInlineConfiguration {
-  return {
-    extends: true,
-    test: {
-      name: "ui",
-      environment: "happy-dom",
-      include: DOM_TESTS,
-      testTimeout: DEFAULT_TEST_TIMEOUT_MS,
-    },
+    test: { name, environment, include, testTimeout: DEFAULT_TEST_TIMEOUT_MS },
   };
 }
 
 export function testProjects(): TestProjectInlineConfiguration[] {
-  return [
-    nodeProject("unit"),
-    nodeProject("data"),
-    nodeProject("integration"),
-    nodeProject("golden"),
-    nodeProject("perf"),
-    uiProject(),
-  ];
+  return [project("node", "node", NODE_TESTS), project("ui", "happy-dom", DOM_TESTS)];
 }

@@ -1,32 +1,40 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { globSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { testProjects } from "../projects";
 
-const TESTS_ROOT = resolve(__dirname, "..");
-const ENVIRONMENT_PRAGMA = "@vitest-" + "environment";
+const REPO_ROOT = resolve(__dirname, "../..");
+const THIS_FILE = "tests/unit/testProjects.test.ts";
+const ENVIRONMENT_PRAGMA = "@vitest-environment";
 
-const sourceFilesUnder = (directory: string): string[] =>
-  readdirSync(directory, { withFileTypes: true, recursive: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
-    .map((entry) => join(entry.parentPath, entry.name));
+const inRepo = (patterns: string[]): string[] =>
+  globSync(patterns, { cwd: REPO_ROOT }).map((file) => file.replaceAll("\\", "/"));
 
-const projectOptions = (): { name?: unknown; environment?: string; testTimeout?: number }[] =>
+const projectOptions = (): {
+  name?: unknown;
+  environment?: string;
+  testTimeout?: number;
+  include: string[];
+}[] =>
   testProjects().map((project) => ({
     name: project.test?.name,
     environment: project.test?.environment,
     testTimeout: project.test?.testTimeout,
+    include: project.test?.include ?? [],
   }));
 
+const filesByProject = new Map(
+  projectOptions().map((project) => [project.name, new Set(inRepo(project.include))]),
+);
+
+const claimingProjects = (file: string): unknown[] =>
+  [...filesByProject].filter(([, files]) => files.has(file)).map(([name]) => name);
+
 describe("vitest projects", () => {
-  it("runs ui in happy-dom and every other project in node", () => {
+  it("runs ui in happy-dom and everything else in node", () => {
     const environments = projectOptions().map(({ name, environment }) => [name, environment]);
     expect(environments).toEqual([
-      ["unit", "node"],
-      ["data", "node"],
-      ["integration", "node"],
-      ["golden", "node"],
-      ["perf", "node"],
+      ["node", "node"],
       ["ui", "happy-dom"],
     ]);
   });
@@ -36,10 +44,38 @@ describe("vitest projects", () => {
     expect([...timeouts]).toEqual([5000]);
   });
 
-  it("selects happy-dom by project, not by a per-file pragma", () => {
-    const pragmaFiles = sourceFilesUnder(TESTS_ROOT).filter((file) =>
-      readFileSync(file, "utf8").includes(ENVIRONMENT_PRAGMA),
+  it("inherits the root test options in every project", () => {
+    expect(testProjects().map((project) => "extends" in project && project.extends)).toEqual([
+      true,
+      true,
+    ]);
+  });
+
+  it("claims every test file in exactly one project", () => {
+    const unclaimedOrShared = inRepo(["tests/**/*.test.ts"]).filter(
+      (file) => claimingProjects(file).length !== 1,
     );
-    expect(pragmaFiles).toEqual([]);
+    expect(
+      unclaimedOrShared,
+      "each test file must match the include globs of exactly one project in tests/projects.ts",
+    ).toEqual([]);
+  });
+
+  it("runs *.dom.test.ts and tests/ui files in the ui project only", () => {
+    const files = inRepo(["tests/**/*.dom.test.ts", "tests/ui/**/*.test.ts"]);
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((file) => claimingProjects(file).join() !== "ui")).toEqual([]);
+  });
+
+  it("selects happy-dom by project, not by an environment pragma", () => {
+    const pragmaFiles = inRepo(["tests/**/*.ts"])
+      .filter((file) => file !== THIS_FILE)
+      .filter((file) =>
+        readFileSync(resolve(REPO_ROOT, file), "utf8").includes(ENVIRONMENT_PRAGMA),
+      );
+    expect(
+      pragmaFiles,
+      "remove the environment pragma; a test that needs the DOM is named *.dom.test.ts or lives under tests/ui",
+    ).toEqual([]);
   });
 });
