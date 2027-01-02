@@ -1,69 +1,69 @@
 import type { CueId } from "./audio";
+import type { AudioEvent } from "./audioEvents";
 
 type WyrmSeverity = "sighted" | "hunting";
 
-export interface WyrmAlert {
-  readonly kind: "wyrm";
+export interface WyrmSignal {
   readonly severity: WyrmSeverity;
   readonly x: number | null;
   readonly y: number | null;
+}
+
+export interface WyrmAlert extends WyrmSignal {
+  readonly kind: "wyrm";
   readonly alertedCount: number;
   readonly cue: CueId;
 }
 
-export interface WyrmEvent {
-  readonly type: string;
-  readonly x?: number;
-  readonly y?: number;
-}
-
-export interface WyrmBanner {
-  readonly severity: WyrmSeverity;
-  readonly x: number | null;
-  readonly y: number | null;
+export interface WyrmBanner extends WyrmSignal {
   readonly expiresAtTick: number;
 }
 
-const SEVERITY_FOR_EVENT: Readonly<Record<string, WyrmSeverity>> = {
-  wyrmSign: "sighted",
-  wyrmWarning: "hunting",
-};
+const SEVERITY_FOR_EVENT: ReadonlyMap<string, WyrmSeverity> = new Map([
+  ["wyrmSign", "sighted"],
+  ["wyrmWarning", "hunting"],
+]);
 
 const WYRM_CUE: CueId = "wyrm-warning";
 
-const severityOf = (event: WyrmEvent): WyrmSeverity | undefined =>
-  Object.hasOwn(SEVERITY_FOR_EVENT, event.type) ? SEVERITY_FOR_EVENT[event.type] : undefined;
+const coordinate = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
 
-const coordinate = (value: number | undefined): number | null =>
-  value !== undefined && Number.isFinite(value) ? value : null;
-
-function bannerFor(event: WyrmEvent, severity: WyrmSeverity, expiresAtTick: number): WyrmBanner {
-  return { severity, x: coordinate(event.x), y: coordinate(event.y), expiresAtTick };
+function signalOf(event: AudioEvent): WyrmSignal | null {
+  const severity = SEVERITY_FOR_EVENT.get(event.type);
+  return severity === undefined
+    ? null
+    : { severity, x: coordinate(event.x), y: coordinate(event.y) };
 }
 
-function keepsHunting(current: WyrmBanner | null, next: WyrmBanner): boolean {
-  return current?.severity === "hunting" && next.severity === "sighted";
+export function wyrmSignals(events: readonly AudioEvent[]): WyrmSignal[] {
+  return events.flatMap((event) => signalOf(event) ?? []);
 }
 
-function pickBanner(events: readonly WyrmEvent[], expiresAtTick: number): WyrmBanner | null {
-  let picked: WyrmBanner | null = null;
-  for (const event of events) {
-    const severity = severityOf(event);
-    if (severity === undefined) continue;
-    const next = bannerFor(event, severity, expiresAtTick);
-    picked = keepsHunting(picked, next) ? picked : next;
-  }
-  return picked;
+const holdsHunt = (picked: WyrmSignal | null, next: WyrmSignal): boolean =>
+  picked?.severity === "hunting" && next.severity === "sighted";
+
+function strongest(signals: readonly WyrmSignal[]): WyrmSignal | null {
+  return signals.reduce<WyrmSignal | null>(
+    (picked, next) => (holdsHunt(picked, next) ? picked : next),
+    null,
+  );
+}
+
+function merged(live: WyrmBanner | null, signal: WyrmSignal, expiresAtTick: number): WyrmBanner {
+  const severity = live?.severity === "hunting" ? "hunting" : signal.severity;
+  return { ...signal, severity, expiresAtTick };
 }
 
 export function refreshWyrmBanner(
   banner: WyrmBanner | null,
-  events: readonly WyrmEvent[],
+  signals: readonly WyrmSignal[],
   bannerTicks: number,
   tick: number,
 ): WyrmBanner | null {
   const live = banner !== null && tick < banner.expiresAtTick ? banner : null;
-  return pickBanner(events, tick + bannerTicks) ?? live;
+  const signal = strongest(signals);
+  return signal === null ? live : merged(live, signal, tick + bannerTicks);
 }
 
 export function wyrmAlertFor(banner: WyrmBanner, alertedCount: number): WyrmAlert {

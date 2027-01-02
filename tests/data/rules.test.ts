@@ -102,6 +102,13 @@ describe("loadRules", () => {
     ],
     ["a missing wyrmAlert", { ...valid, wyrmAlert: undefined }],
     ["a zero banner lifetime", { ...valid, wyrmAlert: { ...wyrmAlert, bannerTicks: 0 } }],
+    ["a fractional banner lifetime", { ...valid, wyrmAlert: { ...wyrmAlert, bannerTicks: 1.5 } }],
+    [
+      "a banner lifetime above its limit",
+      { ...valid, wyrmAlert: { ...wyrmAlert, bannerTicks: MAX_ALERT_TICKS + 1 } },
+    ],
+    ["a missing banner lifetime", { ...valid, wyrmAlert: { minimapPingTicks: 200 } }],
+    ["a zero ping lifetime", { ...valid, wyrmAlert: { ...wyrmAlert, minimapPingTicks: 0 } }],
     [
       "a fractional ping lifetime",
       { ...valid, wyrmAlert: { ...wyrmAlert, minimapPingTicks: 1.5 } },
@@ -110,6 +117,7 @@ describe("loadRules", () => {
       "a ping lifetime above its limit",
       { ...valid, wyrmAlert: { ...wyrmAlert, minimapPingTicks: MAX_ALERT_TICKS + 1 } },
     ],
+    ["a missing ping lifetime", { ...valid, wyrmAlert: { bannerTicks: 100 } }],
     ["an unknown wyrmAlert field", { ...valid, wyrmAlert: { ...wyrmAlert, extra: 1 } }],
     ["a zero moveVibration", { ...valid, moveVibration: 0 }],
     ["a fractional moveVibration", { ...valid, moveVibration: 1.5 }],
@@ -122,6 +130,16 @@ describe("loadRules", () => {
 
   it("caps the move vibration at the vibration ceiling", () => {
     expect(MAX_MOVE_VIBRATION).toBe(MAX_VIBRATION);
+  });
+
+  it("accepts the lifetime bounds", () => {
+    const low = { ...valid, wyrmAlert: { bannerTicks: 1, minimapPingTicks: 1 } };
+    const high = {
+      ...valid,
+      wyrmAlert: { bannerTicks: MAX_ALERT_TICKS, minimapPingTicks: MAX_ALERT_TICKS },
+    };
+    expect(loadRules(low)).toEqual(low);
+    expect(loadRules(high)).toEqual(high);
   });
 
   it("accepts the baseline factor", () => {

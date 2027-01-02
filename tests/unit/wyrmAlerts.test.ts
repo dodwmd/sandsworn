@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { INITIAL_ALERT_STATE, advanceAlerts } from "../../src/ui/alerts";
+import rulesJson from "../../src/data/rules.json";
+import { loadRules } from "../../src/data/rules";
+import { INITIAL_ALERT_STATE, advanceAlerts, alertConfigFrom } from "../../src/ui/alerts";
 import { alertedUnitIds } from "../../src/ui/alertedUnits";
 import { jumpTarget, type WyrmAlert } from "../../src/ui/wyrmAlerts";
 import { config, input, schedule, sign, warning } from "./support/alertFixtures";
@@ -67,12 +69,34 @@ describe("banner lifetime", () => {
     expect(wyrmOf(later.alerts)).toMatchObject({ alertedCount: 5 });
   });
 
-  it("keeps hunting over sighted when both arrive in one tick", () => {
-    const both = input([warning(1, 1), sign(2, 2)]);
-    expect(wyrmOf(advanceAlerts(INITIAL_ALERT_STATE, both, config, 0).alerts)).toMatchObject({
-      severity: "hunting",
-      x: 1,
-    });
+  it("keeps hunting over sighted in either order within one tick", () => {
+    const warningFirst = input([warning(1, 1), sign(2, 2)]);
+    const signFirst = input([sign(2, 2), warning(1, 1)]);
+    for (const both of [warningFirst, signFirst]) {
+      const { alerts } = advanceAlerts(INITIAL_ALERT_STATE, both, config, 0);
+      expect(wyrmOf(alerts)).toMatchObject({ severity: "hunting", x: 1, y: 1 });
+    }
+  });
+
+  it("a later sign refreshes a live hunting banner without downgrading it", () => {
+    const hunting = advanceAlerts(INITIAL_ALERT_STATE, input([warning(1, 1)]), config, 0);
+    const later = advanceAlerts(hunting.state, input([sign(5, 6)]), config, 20);
+    expect(wyrmOf(later.alerts)).toMatchObject({ severity: "hunting", x: 5, y: 6 });
+    expect(later.state.banner?.expiresAtTick).toBe(80);
+  });
+
+  it("a warning upgrades a live sighted banner and a sign after expiry starts sighted", () => {
+    const sighted = advanceAlerts(INITIAL_ALERT_STATE, input([sign(1, 1)]), config, 0);
+    const upgraded = advanceAlerts(sighted.state, input([warning(2, 2)]), config, 10);
+    expect(wyrmOf(upgraded.alerts)).toMatchObject({ severity: "hunting" });
+    const afterExpiry = advanceAlerts(upgraded.state, input([sign(3, 3)]), config, 70);
+    expect(wyrmOf(afterExpiry.alerts)).toMatchObject({ severity: "sighted", x: 3 });
+  });
+
+  it("uses wyrmBannerTicks from the config", () => {
+    const longer = { ...config, wyrmBannerTicks: 7 };
+    const fired = advanceAlerts(INITIAL_ALERT_STATE, input([sign(1, 1)]), longer, 0);
+    expect(fired.state.banner?.expiresAtTick).toBe(7);
   });
 
   it("lists the storm before the wyrm banner", () => {
@@ -83,6 +107,20 @@ describe("banner lifetime", () => {
   });
 });
 
+describe("alertConfigFrom", () => {
+  it("takes both lifetimes from the bundled rules", () => {
+    const rules = loadRules(rulesJson).wyrmAlert;
+    expect(alertConfigFrom(rules)).toEqual({
+      wyrmBannerTicks: rules.bannerTicks,
+      minimapPingTicks: rules.minimapPingTicks,
+    });
+    expect(alertConfigFrom({ bannerTicks: 3, minimapPingTicks: 4 })).toEqual({
+      wyrmBannerTicks: 3,
+      minimapPingTicks: 4,
+    });
+  });
+});
+
 describe("jump and highlight", () => {
   it("jumps to the danger location", () => {
     const { alerts } = advanceAlerts(INITIAL_ALERT_STATE, input([sign(12, 7)]), config, 0);
@@ -90,12 +128,13 @@ describe("jump and highlight", () => {
     expect(alert && jumpTarget(alert)).toEqual({ x: 12, y: 7 });
   });
 
-  it("reports the alerted units for selection highlighting", () => {
+  it("reports only the viewer's alerted units for selection highlighting", () => {
     const units = [
-      { id: 1, alerted: true },
-      { id: 2, alerted: false },
-      { id: 3, alerted: true },
+      { id: 1, owner: 0, alerted: true },
+      { id: 2, owner: 0, alerted: false },
+      { id: 3, owner: 0, alerted: true },
+      { id: 4, owner: 1, alerted: true },
     ];
-    expect(alertedUnitIds(units)).toEqual([1, 3]);
+    expect(alertedUnitIds(units, 0)).toEqual([1, 3]);
   });
 });

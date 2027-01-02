@@ -1,11 +1,12 @@
 import { TICKS_PER_SECOND } from "../shared/tickRate";
 import type { CueId } from "./audio";
+import type { AudioEvent } from "./audioEvents";
 import {
   refreshWyrmBanner,
   wyrmAlertFor,
+  wyrmSignals,
   type WyrmAlert,
   type WyrmBanner,
-  type WyrmEvent,
 } from "./wyrmAlerts";
 
 const SECTOR_COUNT = 8;
@@ -31,13 +32,23 @@ export type StormAlert =
 
 export type Alert = StormAlert | WyrmAlert;
 
+export interface WyrmAlertRules {
+  readonly bannerTicks: number;
+  readonly minimapPingTicks: number;
+}
+
 export interface AlertConfig {
   readonly wyrmBannerTicks: number;
+  readonly minimapPingTicks: number;
+}
+
+export function alertConfigFrom(rules: WyrmAlertRules): AlertConfig {
+  return { wyrmBannerTicks: rules.bannerTicks, minimapPingTicks: rules.minimapPingTicks };
 }
 
 export interface AlertInput {
   readonly storm: StormTiming | null;
-  readonly events: readonly WyrmEvent[];
+  readonly events: readonly AudioEvent[];
   readonly alertedCount: number;
 }
 
@@ -99,7 +110,12 @@ export function advanceAlerts(
   config: AlertConfig,
   tick: number,
 ): { state: AlertState; alerts: Alert[] } {
-  const banner = refreshWyrmBanner(state.banner, input.events, config.wyrmBannerTicks, tick);
+  const banner = refreshWyrmBanner(
+    state.banner,
+    wyrmSignals(input.events),
+    config.wyrmBannerTicks,
+    tick,
+  );
   const storm = input.storm === null ? null : stormAlert(input.storm, tick);
   const wyrm = banner === null ? null : wyrmAlertFor(banner, input.alertedCount);
   return { state: { banner }, alerts: visibleAlerts(storm, wyrm) };

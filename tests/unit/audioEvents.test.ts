@@ -14,7 +14,7 @@ const buildComplete: AudioEvent = { type: "buildComplete", id: 53 };
 const structureReady: AudioEvent = { type: "structureReady", itemId: 2, player: 0 };
 
 describe("wyrmSign cue", () => {
-  const wyrmSign = { type: "wyrmSign", x: 3, y: 4 } as unknown as AudioEvent;
+  const wyrmSign: AudioEvent = { type: "wyrmSign", x: 3, y: 4 };
 
   it("plays the wyrm cue and shares its throttle with wyrmWarning", () => {
     const first = cuesForEvents([wyrmSign], EMPTY_AUDIO_EVENT_STATE, 100);

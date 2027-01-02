@@ -1,10 +1,10 @@
 import type { AlertConfig, AlertInput, StormTiming } from "../../../src/ui/alerts";
-import type { WyrmEvent } from "../../../src/ui/wyrmAlerts";
+import type { AudioEvent } from "../../../src/ui/audioEvents";
 
-export const config: AlertConfig = { wyrmBannerTicks: 60 };
+export const config: AlertConfig = { wyrmBannerTicks: 60, minimapPingTicks: 90 };
 
-export const sign = (x: number, y: number): WyrmEvent => ({ type: "wyrmSign", x, y });
-export const warning = (x: number, y: number): WyrmEvent => ({ type: "wyrmWarning", x, y });
+export const sign = (x: number, y: number): AudioEvent => ({ type: "wyrmSign", x, y });
+export const warning = (x: number, y: number): AudioEvent => ({ type: "wyrmWarning", x, y });
 
 export function schedule(overrides: Partial<StormTiming> = {}): StormTiming {
   return {
@@ -16,6 +16,6 @@ export function schedule(overrides: Partial<StormTiming> = {}): StormTiming {
   };
 }
 
-export function input(events: readonly WyrmEvent[] = [], alertedCount = 0): AlertInput {
+export function input(events: readonly AudioEvent[] = [], alertedCount = 0): AlertInput {
   return { storm: null, events, alertedCount };
 }

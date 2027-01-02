@@ -37,6 +37,13 @@ const TERRAIN_COLORS: readonly Rgb[] = [
 const FALLBACK_COLOR: Rgb = [255, 255, 255];
 const BLACK: Rgb = [0, 0, 0];
 const OPAQUE = 255;
+const PING_CROSS = [
+  [0, 0],
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+] as const;
 const PING_COLOR: Rgb = [255, 40, 40];
 
 const clamp = (v: number, max: number): number => Math.min(Math.max(v, 0), max - 1);
@@ -147,13 +154,7 @@ function drawPings(input: MinimapInput, out: Uint8ClampedArray): void {
   const { width, height } = input.size;
   for (const ping of input.pings ?? []) {
     const { x, y } = worldToMinimap(ping, input.map, input.size);
-    for (const [dx, dy] of [
-      [0, 0],
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1],
-    ] as const) {
+    for (const [dx, dy] of PING_CROSS) {
       const px = x + dx;
       const py = y + dy;
       if (px >= 0 && px < width && py >= 0 && py < height) {
