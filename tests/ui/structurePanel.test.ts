@@ -13,6 +13,7 @@ const view: StructurePanelView = {
   maxHp: 300,
   units: [],
   queue: [],
+  queueLimit: 5,
   refund: 75,
 };
 
@@ -126,8 +127,8 @@ describe("the unit list of a producer", () => {
     unitButtons()[0].click();
     unitButtons()[1].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
     expect(actions.onQueue.mock.calls).toEqual([
-      ["trooper", 0, false],
-      ["medic", 0, true],
+      ["trooper", false],
+      ["medic", true],
     ]);
   });
 
@@ -178,5 +179,120 @@ describe("the queue of a producer", () => {
     expect(queueRows()).toEqual(["Trooper 40%x"]);
     panel.update(view);
     expect(queueList()?.hidden).toBe(true);
+  });
+});
+
+describe("the order of the panel", () => {
+  const classes = (parent: Element | null | undefined): string[] =>
+    [...(parent?.children ?? [])].map((child) => child.className.split(" ")[0]);
+  const scroller = (): Element | null => root.querySelector(".ui-structure-scroll");
+
+  it("keeps the controls above a scroll area that holds the list and the queue", () => {
+    const queued = [{ id: 1, label: "Trooper 10%", cancelLabel: "Cancel Trooper" }];
+    panel.update({ ...view, canRally: true, units: [trooper], queue: [] });
+    const before = classes(section());
+    panel.update({ ...view, canRally: true, units: [trooper], queue: queued });
+    expect(classes(section())).toEqual(before);
+    expect(before).toEqual(["ui-structure-lines", "ui-button", "ui-button", "ui-structure-scroll"]);
+    expect(section()?.children[1].classList).toContain("ui-structure-rally-clear");
+    expect(section()?.children[2].classList).toContain("ui-structure-sell");
+    expect(classes(scroller())).toEqual(["ui-structure-units", "ui-structure-queue"]);
+  });
+
+  it("removes the unit list from the page when disposed", () => {
+    panel.update({ ...view, units: [trooper] });
+    panel.dispose();
+    expect(root.querySelector(".ui-production")).toBeNull();
+    expect(section()).toBeNull();
+  });
+});
+
+describe("the slot the panel asks for", () => {
+  const asked = (name: string): string => root.style.getPropertyValue(name);
+
+  it("asks for room for every unit button and the full queue of a producer", () => {
+    panel.update({ ...view, units: [trooper, medic], queueLimit: 5 });
+    expect(asked("--slot-units")).toBe("2");
+    expect(asked("--slot-queue")).toBe("5");
+  });
+
+  it("keeps the request while the queue grows and shrinks", () => {
+    panel.update({ ...view, units: [trooper], queueLimit: 5 });
+    const queue = [{ id: 1, label: "Trooper 10%", cancelLabel: "Cancel Trooper" }];
+    panel.update({ ...view, units: [trooper], queue, queueLimit: 5 });
+    expect([asked("--slot-units"), asked("--slot-queue")]).toEqual(["1", "5"]);
+  });
+
+  it("asks for no queue room when the structure trains nothing and drops the request when closed", () => {
+    panel.update({ ...view, units: [] });
+    expect([asked("--slot-units"), asked("--slot-queue")]).toEqual(["0", "0"]);
+    panel.update(undefined);
+    expect(asked("--slot-units")).toBe("");
+  });
+
+  it("keeps the room while the pointer is still over the closed panel, then lets go", () => {
+    panel.update({ ...view, units: [trooper], queueLimit: 5 });
+    section()?.dispatchEvent(new Event("pointerenter"));
+    panel.update(undefined);
+    expect(root.hasAttribute("data-hold")).toBe(true);
+    expect(asked("--slot-units")).toBe("1");
+    panel.update(undefined);
+    expect(root.hasAttribute("data-hold")).toBe(true);
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 9, clientY: 9 }));
+    expect(root.hasAttribute("data-hold")).toBe(false);
+    expect(asked("--slot-units")).toBe("");
+  });
+
+  it("lets go at once when the pointer was not over the panel", () => {
+    panel.update({ ...view, units: [trooper], queueLimit: 5 });
+    panel.update(undefined);
+    expect(root.hasAttribute("data-hold")).toBe(false);
+    expect(asked("--slot-units")).toBe("");
+  });
+
+  it("ends the hold when a structure is selected again", () => {
+    panel.update({ ...view, units: [trooper], queueLimit: 5 });
+    section()?.dispatchEvent(new Event("pointerenter"));
+    panel.update(undefined);
+    panel.update({ ...view, units: [trooper, medic], queueLimit: 5 });
+    expect(root.hasAttribute("data-hold")).toBe(false);
+    expect(asked("--slot-units")).toBe("2");
+  });
+});
+
+describe("the scroll cue and the slot request", () => {
+  const scroller = (): HTMLElement => {
+    const node = root.querySelector<HTMLElement>(".ui-structure-scroll");
+    if (!node) throw new Error("no scroll area");
+    return node;
+  };
+  const overflow = (node: HTMLElement): void => {
+    Object.defineProperty(node, "scrollHeight", { configurable: true, value: 200 });
+    Object.defineProperty(node, "clientHeight", { configurable: true, value: 100 });
+  };
+
+  it("shows the more-below cue when an update leaves the list overflowing", () => {
+    panel.update({ ...view, units: [trooper] });
+    overflow(scroller());
+    panel.update({ ...view, units: [trooper, medic] });
+    expect(scroller().hasAttribute("data-more-below")).toBe(true);
+  });
+
+  it("stops following the scroll area once disposed", () => {
+    panel.update({ ...view, units: [trooper] });
+    const area = scroller();
+    panel.dispose();
+    overflow(area);
+    area.dispatchEvent(new Event("scroll"));
+    expect(area.hasAttribute("data-more-below")).toBe(false);
+  });
+
+  it("drops the slot request and an unfinished hold when disposed", () => {
+    panel.update({ ...view, units: [trooper], queueLimit: 5 });
+    section()?.dispatchEvent(new Event("pointerenter"));
+    panel.update(undefined);
+    panel.dispose();
+    expect(root.hasAttribute("data-hold")).toBe(false);
+    expect(root.style.getPropertyValue("--slot-units")).toBe("");
   });
 });
