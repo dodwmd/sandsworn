@@ -31,6 +31,7 @@
  */
 import { z } from "zod";
 import { expandRows } from "./mapRows";
+import { ObjectiveSchema } from "./objective";
 import { STRUCTURE_MESH_KINDS, UNIT_MESH_KINDS } from "./meshKinds";
 import { DEF_ID_PATTERN, MAX_DEF_ID_LENGTH } from "../shared/def-id";
 import {
@@ -331,6 +332,7 @@ export const LevelDefSchema = z.strictObject({
   wyrms: WyrmsDefSchema,
   winCondition: WinConditionSchema,
   loseCondition: LoseConditionSchema,
+  objective: ObjectiveSchema,
   storyRefs: idList,
 });
 
