@@ -1,25 +1,42 @@
-import { describe, expect, it } from "vitest";
-import { selectionAids, type ControlsDeps } from "../../src/game/battleControls";
-import { createLastBuilt } from "../../src/game/lastBuilt";
+import { describe, expect, it, vi } from "vitest";
+import { createSelectionAids } from "../../src/game/selectionAidsPort";
 
-const noHud = { boxes: () => [], contains: () => false, dispose: () => undefined };
-const canvas = { getBoundingClientRect: () => ({ width: 800, height: 600 }) };
-const noSnapshotYet = { latest: () => undefined, canvas } as unknown as ControlsDeps;
-
-const aids = selectionAids(noSnapshotYet, createLastBuilt(), noHud);
+function aidsWithoutView(): {
+  aids: ReturnType<typeof createSelectionAids>;
+  centre: ReturnType<typeof vi.fn>;
+  area: ReturnType<typeof vi.fn>;
+} {
+  const centre = vi.fn();
+  const area = vi.fn(() => ({ left: 0, top: 0, right: 800, bottom: 600, covered: [] }));
+  const aids = createSelectionAids({
+    view: () => undefined,
+    area,
+    centre,
+    lastBuilt: () => undefined,
+  });
+  return { aids, centre, area };
+}
 
 describe("selection aids before the first snapshot", () => {
   it("find no units of a type", () => {
-    expect(aids.sameType(1)).toEqual([]);
+    const { aids, area } = aidsWithoutView();
+    let found: readonly number[] = [-1];
+    expect(() => {
+      found = aids.sameType(1);
+    }).not.toThrow();
+    expect(found).toEqual([]);
+    expect(area).not.toHaveBeenCalled();
   });
 
   it("do not move the camera", () => {
+    const { aids, centre } = aidsWithoutView();
     expect(() => {
       aids.focus([1, 2]);
     }).not.toThrow();
+    expect(centre).not.toHaveBeenCalled();
   });
 
   it("have no last built structure", () => {
-    expect(aids.lastBuilt()).toBeUndefined();
+    expect(aidsWithoutView().aids.lastBuilt()).toBeUndefined();
   });
 });

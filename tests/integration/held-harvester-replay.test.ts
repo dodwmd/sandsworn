@@ -96,7 +96,11 @@ function play(): { sim: Sim; ids: number[]; hashes: string[]; trace: Trace } {
 function settledTick(trace: Trace): number {
   const standing = (tick: number): boolean =>
     trace[tick].every((posture) => posture.stepping === Stepping.Idle);
-  return Array.from(trace.keys()).find((tick) => tick >= STOP_TICK && standing(tick)) ?? -1;
+  const tick = Array.from(trace.keys()).find(
+    (candidate) => candidate >= STOP_TICK && standing(candidate),
+  );
+  if (tick === undefined) throw new Error("the harvesters never settled after the stop");
+  return tick;
 }
 
 describe("a held harvester through stop, holdPosition and release", () => {
