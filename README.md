@@ -81,23 +81,12 @@ One-time repository setup, done by the owner in the GitHub settings:
 - `src/ai`: pure enemy planners; `src/worker`: runs the sim and the AI off the main thread. The directories `src/sim`, `src/ai`, `src/game`, `src/ui` and `src/data` each have a short `README.md` on what belongs there.
 - `src/main.ts`: entry point.
 - `assets/`: Blender sources and the [asset pipeline](assets/README.md).
-- `tests/`: unit, data, perf and UI tests (Vitest). `tests/ui/controls.md` lists manual control smoke steps.
+- `tests/`: unit, integration, data, golden, perf, smoke and UI tests (Vitest). `tests/ui/controls.md` lists manual control smoke steps.
 - `specs/`: Spec Kit specification, plan and tasks. Task status is in [specs/001-first-level-vertical-slice/tasks.md](specs/001-first-level-vertical-slice/tasks.md). Planned directories are listed in [plan.md](specs/001-first-level-vertical-slice/plan.md).
 
 ## Layer map
 
-Rules come from `.dependency-cruiser.cjs` and are checked by `make deps`. A layer may import anything its row does not forbid.
-
-| Layer        | Must not import                                                       |
-| ------------ | --------------------------------------------------------------------- |
-| `src/sim`    | `src/render`, `src/ui`, `src/game`, `src/worker`, `@babylonjs`        |
-| `src/ai`     | `src/render`, `src/ui`, `src/game`, `src/worker`, `@babylonjs`        |
-| `src/data`   | `src/render`, `src/ui`, `src/game`, `src/worker`, `src/sim`, `src/ai` |
-| `src/render` | `src/sim`, `src/ai`, `src/worker`                                     |
-| `src/ui`     | `src/sim`, `src/ai`, `src/worker`                                     |
-| `src/game`   | no layer rule beyond the ones below                                   |
-
-Circular imports are an error everywhere. Orphan modules produce a warning (`.d.ts` files and `main.ts` are exempt).
+Layer and API bans are defined once in `guardrails.cjs` and enforced by ESLint and dependency-cruiser (`make lint`, `make deps`). Circular imports are an error everywhere. Orphan modules produce a warning (`.d.ts` files and `main.ts` are exempt).
 
 ## Quality gates
 
@@ -106,13 +95,13 @@ Circular imports are an error everywhere. Orphan modules produce a warning (`.d.
 `make quality` (`scripts/quality.sh`) runs, in order:
 
 1. `make typecheck`: `tsc --noEmit`.
-2. `make lint`: ESLint with strict type-checked rules and sonarjs. Limits: cyclomatic complexity 10, cognitive complexity 15, 60 lines per function, 300 lines per file, depth 3, 4 parameters, 3 nested callbacks, one class per file. Tests are exempt from the function length, callback nesting and duplicate string rules. `src/sim` and `src/ai` also forbid `window`, `document`, `localStorage`, `Math.random`, `Date.now`, `performance.now` and imports of Babylon, render, UI or game code.
+2. `make lint`: ESLint with strict type-checked rules and sonarjs. Limits: cyclomatic complexity 10, cognitive complexity 15, 60 lines per function, 300 lines per file, depth 3, 4 parameters, 3 nested callbacks, one class per file. Tests are exempt from the function length, callback nesting and duplicate string rules.
 3. `make format-check`: Prettier check (`make format` rewrites).
 4. `make deps`: dependency-cruiser over `src` and `tests` (see Layer map).
 5. `make dead`: knip dead code and unused dependency check. Entry points are `src/main.ts`, `tests/**/*.test.ts` and `tests/perf/**/*.bench.ts`.
 6. `make dup`: jscpd over `src` with a 3 percent threshold, minimum 8 lines and 70 tokens.
 
-`make coverage` runs Vitest with v8 coverage over `src/sim`, `src/ai`, `src/data`, `src/shared`, `src/game` and the `.ts` files in `src/ui`. Thresholds: lines 85, functions 85, statements 85, branches 80.
+`make coverage` runs Vitest with v8 coverage over the `.ts` files in `src/sim`, `src/ai`, `src/data`, `src/shared`, `src/game`, `src/worker`, `src/ui` and `src/render`. Thresholds: lines 85, functions 85, statements 85, branches 80.
 
 `make build` typechecks and runs the Vite production build. `make bundle` runs only the Vite build and writes `dist.source-hash`, the hash of the sources it read (`scripts/source-hash.sh`). `make smoke` needs `TMPDIR` of at most 51 characters (a Chromium limit) and exits with an error otherwise.
 
@@ -122,11 +111,11 @@ Circular imports are an error everywhere. Orphan modules produce a warning (`.d.
 
 ## Determinism rule
 
-The simulation is designed around a fixed 20 Hz tick and must be reproducible. It is designed to run in a web worker (planned as `src/worker`, see plan.md). It uses a seeded RNG and fixed-point arithmetic, never `Math.random`, wall-clock time or floating-point state. Sim and AI code never imports render, UI, game, worker, Babylon or DOM code. The dependency-cruiser layer rules enforce this in `make ci`.
+The simulation is designed around a fixed 20 Hz tick and must be reproducible. It runs in a web worker (`src/worker`). It uses a seeded RNG and fixed-point arithmetic, never `Math.random`, wall-clock time or floating-point state. The bans are in `guardrails.cjs` and enforced in `make ci`.
 
 ## Content as data
 
-Factions, units, structures, levels and story text are defined, or will be, in data files, separate from game logic (FR-021).
+Factions, units, structures, levels and story text are defined in data files under `src/data`, separate from game logic (FR-021).
 
 ## Contributing
 

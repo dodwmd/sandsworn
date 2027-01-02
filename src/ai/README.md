@@ -1,7 +1,8 @@
 # src/ai
 
-Pure enemy planners. They take an `AiSnapshot` and `AiMemory` (`types.ts`) and return `AiCommand`s; `enemy.ts` (`planEnemyCommands`) is the entry point.
+Pure enemy planners. `planEnemyCommands(snapshot, config, tick, memory)` in `enemy.ts` returns an `AiPlan` (commands plus the next `AiMemory`); types are in `types.ts`.
 
-- Change what the enemy decides (build order, waves, defence, harvesting): here.
-- Change how the snapshot is built or how commands reach the world: the `enemyAi*.ts` files in `src/sim`.
-- This layer never imports `src/sim`; see `guardrails.cjs`.
+- Tune the enemy (build order, waves, surplus, restraint, response, grace): the `enemy` block of `src/data/levels/*.json`. `src/data/enemyPlan.ts` and `enemyConfig.ts` here resolve it into an `EnemyConfig`.
+- New enemy behaviour: a planner here.
+- Snapshot building, cadence and applying commands: `enemyAi*.ts` in `src/sim`.
+- Import bans: `guardrails.cjs`.

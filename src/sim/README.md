@@ -1,7 +1,7 @@
 # src/sim
 
-Deterministic simulation: world state, tick, orders, pathfinding, combat, economy, production, fog, storm, wyrms.
+Deterministic simulation: world state, tick, orders, combat, economy, production, fog, storm, wyrms.
 
-- Change a rule or a number: the matching module here, or `src/data/rules.json`.
-- Enemy AI: the decisions (pure planners) live in `src/ai`. The files `enemyAi*.ts` here only build the `AiSnapshot` from the world, call `planEnemyCommands` and submit the commands. Do not put planning logic here.
-- Bans on imports and APIs: `guardrails.cjs`.
+- Numbers (costs, speeds, damage, unit and structure stats, level contents) belong in `src/data`; see "Content recipe" in `CLAUDE.md`. Change a sim module only for new behaviour.
+- Enemy AI: decisions are planners in `src/ai`. The `enemyAi*.ts` files here connect them to the world: resolve the config, set the think cadence and memory, build the `AiSnapshot`, search placement and slab sites, and submit the commands.
+- Import and API bans: `guardrails.cjs`.
