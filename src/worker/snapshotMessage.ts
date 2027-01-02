@@ -158,7 +158,7 @@ export function snapshotWith(sim: Sim, player: number, delta: StepDelta): Outgoi
       glint,
       slabs,
       disturbance,
-      hud: buildHud(sim.world, player),
+      hud: buildHud(sim.world, player, visibleIds),
     },
     transfer: columns.map((column) => column.buffer),
   };

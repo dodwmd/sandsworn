@@ -32,6 +32,12 @@ function defeatSnapshot(): SnapshotMessage {
       queue: [],
       rallies: [],
       repairs: [],
+      queuedLegs: {
+        unit: new Int32Array(0),
+        x: new Int32Array(0),
+        y: new Int32Array(0),
+        target: new Int32Array(0),
+      },
     },
   };
 }

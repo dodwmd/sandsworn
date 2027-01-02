@@ -21,7 +21,7 @@ const hashedWorldFields = [
   "tick",
   "vibration",
 ];
-const excludedWorldFields = ["events"];
+const excludedWorldFields = ["events", "unitSpeedPerMille"];
 
 describe("hashWorld fields", () => {
   it("accounts for every world field as hashed or explicitly excluded", () => {
