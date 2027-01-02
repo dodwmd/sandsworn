@@ -1,4 +1,5 @@
 import "./objectiveLine.css";
+import { mountInTopLeftLane } from "./topLeftLane";
 import { element, setHidden, setText, type Dispose } from "./dom";
 
 export interface ObjectiveView {
@@ -19,7 +20,7 @@ export function mountObjectiveLine(root: HTMLElement): ObjectiveLine {
   warning.setAttribute("role", "status");
   warning.hidden = true;
   box.append(objective, warning);
-  root.append(box);
+  const leave = mountInTopLeftLane(root, box);
   return {
     update(view) {
       setText(objective, view.objective);
@@ -27,7 +28,7 @@ export function mountObjectiveLine(root: HTMLElement): ObjectiveLine {
       setHidden(warning, view.warning === "");
     },
     dispose() {
-      box.remove();
+      leave();
     },
   };
 }

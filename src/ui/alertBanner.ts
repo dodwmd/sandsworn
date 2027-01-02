@@ -1,3 +1,4 @@
+import { mountInTopLeftLane } from "./topLeftLane";
 import { element, setHidden, setText, type Dispose } from "./dom";
 
 export interface AlertBanner {
@@ -10,7 +11,7 @@ export function mountAlertBanner(root: HTMLElement, onJump: () => void): AlertBa
   node.type = "button";
   node.hidden = true;
   node.addEventListener("click", onJump);
-  root.append(node);
+  const leave = mountInTopLeftLane(root, node);
   return {
     show(message) {
       setText(node, message);
@@ -18,7 +19,7 @@ export function mountAlertBanner(root: HTMLElement, onJump: () => void): AlertBa
     },
     dispose() {
       node.removeEventListener("click", onJump);
-      node.remove();
+      leave();
     },
   };
 }
