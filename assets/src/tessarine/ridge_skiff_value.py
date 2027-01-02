@@ -5,7 +5,8 @@ The owner decision: the split is measured on the albedo before the AO multiply (
 The pre-AO albedo is reconstructed from the GLB: structure_bake.pack stores base = albedo * (1 - 0.45 * (1 - occ)) with occ the
 red channel of the ORM map, so albedo = base / that factor, rounded and clipped to 8 bits. Both maps are 8-bit files in the GLB,
 so the reconstruction is exact to within one 8-bit level and is the same on every run; the bake's own float albedo is not stored.
-The selftest repaints the light canvas texels at half value and the check must then fail.
+The selftest repaints the light canvas texels at half value and the check must then fail. The wreck TEAM stubs are measured on the shipped
+base map itself (with the AO as packed), which is what the player sees.
 
 Chapter 11 sections 1 and 3: light skin over a dark frame, at least 40% of the surface at relative luminance 0.35 or higher,
 at most 25% between 0.10 and 0.30, frame and cord under 0.07. The split is area weighted over every non-TEAM triangle (the
@@ -62,7 +63,7 @@ def orm_image(model):
 
 
 def albedo_before_ao(model):
-    """The base map with the AO multiply of structure_bake.pack divided out; TEAM texels are grey and stay as packed."""
+    """The base map with the AO multiply of structure_bake.pack divided out, every texel."""
     base = texels.base_image(model)
     occlusion = orm_image(model)[..., 0] / 255.0
     factor = (1.0 - AO_STRENGTH * (1.0 - occlusion))[..., None]
@@ -83,8 +84,8 @@ def zone_samples(model, team_zone=False, image=None):
 
 
 def team_luminance(model):
-    """(area-weighted mean and 90th percentile of the relative luminance, mean channel spread in 0..1) of the TEAM texels."""
-    rows, weights = zone_samples(model, team_zone=True)
+    """(area-weighted mean and 90th percentile of the relative luminance, mean channel spread in 0..1) of the TEAM texels on the shipped base map, as the player sees them."""
+    rows, weights = zone_samples(model, team_zone=True, image=texels.base_image(model))
     values = relative_luminance(rows)
     order = np.argsort(values)
     cumulative = np.cumsum(weights[order]) / weights.sum()

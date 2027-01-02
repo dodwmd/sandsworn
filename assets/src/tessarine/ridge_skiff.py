@@ -4,7 +4,7 @@ Builds the game mesh from ridge_skiff_geo.py, unwraps one atlas, splits it into 
 material from the baked maps in ridge_skiff_maps/ (base colour, tangent normal, ORM). Vertex colour: R = TEAM mask (sail
 cloth and both float sides), G = wear, B = 0. Light-vehicle class, +Y forward, the runner contacts at z 0.
 
-Node tree: the hull carries the mast, sail, jib, the stay ribbon, floats and the launcher mount; the barrel rides on the mount and
+Node tree: the hull carries the mast, sail, the stay strip, floats and the launcher mount; the barrel rides on the mount and
 carries anchor_muzzle, so recoil is a move of the barrel node along its local -Y. The runners are roots and carry
 anchor_dust_L and anchor_dust_R. The sail turns about the mast foot. Every part is built at rest around its pivot; the damage
 of the sail, stays, runners and mount is the node transform (ridge_skiff_states.NODE).

@@ -3,7 +3,7 @@
 Chapter 11 section 5: damage is cumulative part loss in the order skin, stay, spar, frame, and nothing un-tears. Parts that
 animate or bend are built at rest and carry their damage as a node transform: `NODE[part][wear]` is (degrees about X, Y, Z
 taken in that order about the part's pivot, then a shift in tiles), and every later state keeps or grows each channel.
-Parts whose geometry changes (a holed jib, a scorched stub) are rebuilt for that state only: `VARIANT`.
+Parts whose geometry changes (a slack stay, a scorched stub) are rebuilt for that state only: `VARIANT`.
 """
 
 ORDER = (100, 60, 25, 0)
@@ -12,17 +12,16 @@ NO_SHIFT = (0.0, 0.0, 0.0)
 GONE = {
     100: (),
     60: (),
-    25: ("jib", "stay"),
-    0: ("jib", "mast", "stay"),
+    25: ("stay",),
+    0: ("mast", "stay"),
 }
 VARIANT = {
     100: {},
-    60: {"jib": "holed", "stay": "slack"},
+    60: {"stay": "slack"},
     25: {},
     0: {"sail": "stub", "float_L": "stub", "float_R": "stub", "mount": "frame", "runner_L": "bare", "runner_R": "bare"},
 }
 NODE = {
-    "jib": {60: (-2.5, 0.0, 0.0, NO_SHIFT)},
     "sail": {25: (0.0, 0.0, 4.0, NO_SHIFT), 0: (0.0, 0.0, 9.0, NO_SHIFT)},
     "runner_R": {25: (0.0, 0.0, 0.0, (0.0, 0.05, 0.0)), 0: (0.0, 0.0, 0.0, (0.0, 0.05, 0.0))},
     "runner_L": {0: (4.0, 0.0, 0.0, NO_SHIFT)},
@@ -30,7 +29,7 @@ NODE = {
 }
 TEAM_PARTS = ("sail", "float_L", "float_R")
 PARENT = {
-    "mast": "hull", "sail": "hull", "jib": "hull", "mount": "hull", "stay": "hull",
+    "mast": "hull", "sail": "hull", "mount": "hull", "stay": "hull",
     "float_L": "hull", "float_R": "hull", "barrel": "mount",
 }
 ANCHOR_HOSTS = {

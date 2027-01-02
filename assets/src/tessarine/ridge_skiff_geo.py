@@ -1,14 +1,14 @@
 """Tessarine ridge skiff geometry, shared by the low-poly game mesh and the high-poly bake source.
 
 `build(hp, wear)` returns Part objects (bmesh, world space, +Y forward, z up, tiles) and effect anchors. Every part is built
-at rest: the parts that animate or bend (sail, jib, launcher mount, runners) take their damage as a node transform
-from ridge_skiff_states, so only the parts whose shape really changes (jib holes, slack stay, scorched stubs, the burnt launcher
-cover) are rebuilt per state. The mast, sail, stay and jib are one composition in ridge_skiff_rig.
+at rest: the parts that animate or bend (sail, launcher mount, runners) take their damage as a node transform
+from ridge_skiff_states, so only the parts whose shape really changes (slack stay, scorched stubs, the burnt launcher
+cover) are rebuilt per state. The mast, sail and stay are one composition in ridge_skiff_rig.
 
 Frame and skin: the runners are dark at both shoes and sleeved in canvas between them, like the mast.
 Height budget (tiles, the class box is 0.50 high): 0.00-0.15 air under the middle of each arched runner (T4), the runner
 tube 0.15 thick above it (centre 0.225 at the middle, 0.075 at the contacts), hull belly 0.16 and deck 0.28, floats 0.17-0.315,
-launcher top 0.42, mast head and sail head 0.50. The hull sits in the runners (its sides overlap their inner faces by 0.025) and the floats sit on
+launcher top 0.42, mast head 0.44 and sail head 0.49. The hull sits in the runners (its sides overlap their inner faces by 0.025) and the floats sit on
 the runners (0.045 overlap), so the frame carries every part and no part hangs on cloth.
 Every finished part is rebuilt in canonical element order.
 """
@@ -121,7 +121,7 @@ FLOAT_Y = (-0.34, 0.30)
 FLOAT_STATIONS = (0.0, 0.12, 0.28, 0.5, 0.72, 0.88, 1.0)
 FLOAT_SCALE = (0.5, 0.82, 0.96, 1.0, 0.96, 0.82, 0.45)
 STUB_Y, STUB_SQUASH = (-0.10, 0.12), 0.7
-FLOAT_REGIONS = (CANVAS, CANVAS, TEAM, TEAM, CANVAS, CANVAS)
+FLOAT_REGIONS = (CANVAS, CANVAS, CANVAS, TEAM, CANVAS, CANVAS)
 FLOAT_SPEC = Loft(team_span=(2, 4))
 STUB_SPEC = Loft(caps=(SCORCH, SCORCH), team_span=(2, 4))
 
@@ -171,7 +171,7 @@ def parts_for(hp, wear):
     made += [float_pod(hp, -1, states.variant(wear, "float_L")), float_pod(hp, 1, states.variant(wear, "float_R"))]
     made.append(rig.sail(hp, states.variant(wear, "sail")))
     optional = (
-        ("mast", rig.mast), ("jib", lambda h: rig.jib(h, states.variant(wear, "jib"))),
+        ("mast", rig.mast),
         ("stay", lambda h: rig.stay(h, states.variant(wear, "stay"))),
     )
     made += [build_part(hp) for name, build_part in optional if not states.is_gone(wear, name)]

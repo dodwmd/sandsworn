@@ -1,9 +1,9 @@
 """Cycles preview renders of the ridge skiff (CPU, denoised, warm low sun, sand ground, seat tint through the TEAM mask).
 
 blender -b --factory-startup --threads 6 --python-exit-code 1 --python ridge_skiff_render.py -- <outdir> [samples] [only=name,...]
-only picks from hero, contact, wear, pose, rts, far (default all). Outputs in <outdir>:
+only picks from hero, contact, wear, pose, rts, far, azimuths (default all). Outputs in <outdir>:
   hero_3q, contact_sheet, wear_sheet, pose_sheet, rts (22 tiles, next to the Meridian scout buggy), rts_far (48 tiles),
-  rts_far_outline (the same frame with the skiff filled black, the T1 to T6 far check).
+  rts_azimuths and rts_far_azimuths (8 azimuths at 22 and 48 tiles), rts_far_outline (the same frame with the skiff filled black, the T1 to T6 far check).
 The far step also prints FAR_CANVAS: the CIEDE2000 distance (chapter 11 section 3, at least 20) between the mean lit colour of the
 skiff's canvas pixels at 48 tiles and the mean colour of the sand behind the same pixels.
 The seat tint exists only in this preview material; the exported GLBs keep the neutral grey TEAM zone. The Meridian scout
@@ -41,6 +41,7 @@ HERO_SIZE, TILE, POSE_TILE = (1200, 750), 450, (600, 450)
 SAIL_TRIM_DEGREES, RECOIL, FLASH_LENGTH = 12.0, 0.08, 0.16
 TARGET = (0.0, 0.0, 0.24)
 FAR_DISTANCE, FAR_AZIMUTH, FAR_TARGET = 48.0, 135.0, (0.0, 0.0, 0.2)
+AZIMUTH_SHEET = tuple(range(0, 360, 45))
 FAR_CANVAS_LUMINANCE = 0.33
 MIN_FAR_DELTA = 20.0
 
@@ -380,6 +381,16 @@ def render_rts_pair(buggy):
     show(buggy, False)
 
 
+def render_rts_azimuths(buggy):
+    show(buggy, True)
+    for label, distance in (("rts_azimuths.png", 22.0), ("rts_far_azimuths.png", 48.0)):
+        names = [f"az{azimuth}.png" for azimuth in AZIMUTH_SHEET]
+        for name, azimuth in zip(names, AZIMUTH_SHEET):
+            rts(name, distance, float(azimuth), 300, 200, target=(-0.75, 0.0, 0.2))
+        tile_images(names, 4, label)
+    show(buggy, False)
+
+
 def flat_material(name, colour_rgb):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
@@ -495,6 +506,8 @@ def main():
         render_rts_pair(buggy)
     if want("far"):
         render_far_canvas(buggy)
+    if want("azimuths"):
+        render_rts_azimuths(buggy)
     clear_skiff()
     if want("wear"):
         render_wear_states()

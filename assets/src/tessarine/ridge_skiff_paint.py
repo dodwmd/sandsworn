@@ -76,7 +76,7 @@ def lashings(g, xyz):
     side = g.ramp(g.math("ABSOLUTE", x), 0.10, 0.12)
     runner_wraps = g.math("MAXIMUM", band(g, y, -0.16, 0.02), band(g, y, 0.14, 0.02))
     middle = g.math("SUBTRACT", 1.0, side)
-    mast_wraps = g.math("MAXIMUM", band(g, z, 0.31, 0.016), band(g, z, 0.44, 0.016))
+    mast_wraps = g.math("MAXIMUM", band(g, z, 0.31, 0.016), band(g, z, 0.40, 0.016))
     return g.math("MAXIMUM", g.math("MULTIPLY", runner_wraps, side), g.math("MULTIPLY", mast_wraps, middle))
 
 

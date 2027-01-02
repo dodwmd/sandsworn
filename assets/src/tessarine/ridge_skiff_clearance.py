@@ -37,7 +37,7 @@ JOINTS = {
         ("hull", "runner_L"), ("hull", "runner_R"),
         ("float_L", "runner_L"), ("float_R", "runner_R"), ("mast", "sail"), ("mast", "hull"),
         ("mount", "hull"), ("barrel", "mount"), ("sail", "hull"),
-        ("jib", "mast"), ("jib", "stay"), ("stay", "mast"), ("stay", "float_L"), ("stay", "runner_L"), ("jib", "float_L"), ("jib", "sail"), ("stay", "sail"),
+        ("stay", "mast"), ("stay", "float_L"),
     )
 }
 VERBOSE = "verbose" in sys.argv
