@@ -211,6 +211,10 @@
       ]
     },
     "waveGraceTicks": 900,
+    "response": {
+      "retreatLossPercent": 60,
+      "defenceRadius": 10
+    },
     "restraint": {
       "homeRadius": 14,
       "fallbackTick": 12000,

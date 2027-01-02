@@ -71,6 +71,7 @@ export function snapshot(overrides: Partial<AiSnapshot> = {}): AiSnapshot {
     unplaceableStructures: [],
     glintSites: [],
     visibleEnemyStructures: [],
+    structureHealth: {},
     engaged: false,
     ...overrides,
   };

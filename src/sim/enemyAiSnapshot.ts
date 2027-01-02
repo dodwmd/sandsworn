@@ -49,6 +49,10 @@ function enemyStructuresOf(view: AiView, player: number): AiSnapshot["visibleEne
   );
 }
 
+function healthOf(world: World, structures: readonly OwnedStructure[]): Record<number, number> {
+  return Object.fromEntries(structures.map(({ id }) => [id, world.store.hp[id]]));
+}
+
 export function buildAiSnapshot(view: AiView, player: number): AiSnapshot {
   const { world, defs } = view;
   const structures = structuresOf(view, (owner) => owner === player);
@@ -67,6 +71,7 @@ export function buildAiSnapshot(view: AiView, player: number): AiSnapshot {
     unplaceableStructures: placement.unplaceable,
     glintSites: glintSitesOf(view, player),
     visibleEnemyStructures: enemyStructuresOf(view, player),
+    structureHealth: healthOf(world, structures),
     engaged: world.battle.engaged[player] === 1,
   };
 }

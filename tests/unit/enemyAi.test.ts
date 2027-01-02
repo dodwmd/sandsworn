@@ -62,7 +62,7 @@ describe("enemy AI cadence", () => {
   it("keeps the memory a plan returns, even when it changed", () => {
     const level = { ...aiLevel, enemy: { ...aiLevel.enemy, waves: [{ tick: 0, units: [] }] } };
     stepTo(aiSim(data, level), AI_THINK_INTERVAL_TICKS + 1);
-    expect(planned[0].plan.memory).toEqual({ launchedWaves: 1 });
+    expect(planned[0].plan.memory).toMatchObject({ launchedWaves: 1 });
     expect(planned[1].memory).toBe(planned[0].plan.memory);
   });
 

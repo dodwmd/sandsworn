@@ -1,11 +1,12 @@
 import { planBuildOrder, planPlacements } from "./buildOrder";
-import { planDefence } from "./defence";
+import { planDefence, planDefenceResponse } from "./defence";
 import { latchContact } from "./gate";
 import { planHarvesterQueue, planHarvestOrders } from "./harvesting";
 import { planProbe } from "./probe";
 import type { AiCommand, AiMemory, AiPlan, AiSnapshot, EnemyConfig } from "./types";
 import { planSurplusLaunch, planSurplusStocking } from "./surplus";
-import { planWaveLaunch, planWaveStocking } from "./waves";
+import { planWaveLaunch, planWaveStocking, sentUnitIds } from "./waves";
+import { planWaveResponse } from "./waveResponse";
 
 function firstNonEmpty(...plans: (() => AiCommand[])[]): AiCommand[] {
   for (const plan of plans) {
@@ -22,7 +23,8 @@ export function planEnemyCommands(
   memory: AiMemory,
 ): AiPlan {
   const probe = planProbe(snapshot, config, tick, latchContact(snapshot, config, tick, memory));
-  const launch = planWaveLaunch(snapshot, config, tick, probe.memory);
+  const response = planWaveResponse(snapshot, config, probe.memory);
+  const launch = planWaveLaunch(snapshot, config, tick, response.memory);
   const spending = firstNonEmpty(
     () => planHarvesterQueue(snapshot, config),
     () => planBuildOrder(snapshot, config),
@@ -31,15 +33,21 @@ export function planEnemyCommands(
     () => planSurplusStocking(snapshot, config, launch),
     () => planDefence(snapshot, config, probe.memory),
   );
+  const attacks = [
+    ...response.commands,
+    ...probe.launch,
+    ...launch.commands,
+    ...planSurplusLaunch(snapshot, config, tick, launch),
+  ];
+  const defence = planDefenceResponse(snapshot, config, launch.state.memory, sentUnitIds(attacks));
   return {
     commands: [
       ...planPlacements(snapshot),
       ...planHarvestOrders(snapshot, config),
       ...spending,
-      ...probe.launch,
-      ...launch.commands,
-      ...planSurplusLaunch(snapshot, config, tick, launch),
+      ...attacks,
+      ...defence.commands,
     ],
-    memory: launch.state.memory,
+    memory: defence.memory,
   };
 }
