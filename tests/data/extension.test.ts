@@ -40,7 +40,9 @@ const RUN_TICKS = 700;
 const AI_TICKS = 1500;
 const ATTACK_TICKS = 1000;
 const FACTIONS = [NEW_FACTION, NEW_FACTION];
-const STORM_ARRIVAL_DELAY = 100;
+const STORM_TARGET = { x: 16, y: 16 };
+const DIAGONAL = Math.SQRT1_2;
+const TILES_PER_SPEED_UNIT = 1000;
 
 function newGame(seed: number, level = NEW_LEVEL): Sim {
   return createSimFromInit({ type: "init", level, factions: FACTIONS, seed });
@@ -151,7 +153,7 @@ describe("a new level, house, structure and unit added by JSON (level-01 pinned 
     const storm = data.levels.get(NEW_LEVEL)?.storms[0];
     const sim = newGame(42);
     const harvesters = entityIds(sim, PLAYER, EntityKind.unit, indexOfUnit("harvester"));
-    sim.submit({ type: "move", unitIds: harvesters, x: 16, y: 16 }, PLAYER);
+    sim.submit({ type: "move", unitIds: harvesters, ...STORM_TARGET }, PLAYER);
     const { store } = sim.world;
     const lossTicks: number[] = [];
     for (let tick = 0; tick < RUN_TICKS; tick++) {
@@ -162,13 +164,19 @@ describe("a new level, house, structure and unit added by JSON (level-01 pinned 
     const start = storm?.startTick ?? Infinity;
     const end = start + (storm?.durationTicks ?? 0);
     expect(lossTicks.length).toBeGreaterThan(0);
-    expect(Math.min(...lossTicks)).toBeGreaterThanOrEqual(start + STORM_ARRIVAL_DELAY);
+    const frontTravel = Math.floor(
+      ((STORM_TARGET.x + STORM_TARGET.y) * DIAGONAL * TILES_PER_SPEED_UNIT) / (storm?.speed ?? 1),
+    );
+    expect(Math.min(...lossTicks)).toBeGreaterThanOrEqual(start + frontTravel);
     expect(Math.max(...lossTicks)).toBeLessThan(end);
   });
 
-  it("launches the enemy wave no earlier than the level's wave tick", () => {
-    expect(firstWaveLaunch(NEW_LEVEL)).toBeGreaterThanOrEqual(WAVE_TICK);
-    expect(firstWaveLaunch(LATE_LEVEL)).toBeGreaterThanOrEqual(LATE_WAVE_TICK);
+  it("launches the late-wave level's wave after its own tick and after the early level's", () => {
+    const early = firstWaveLaunch(NEW_LEVEL);
+    const late = firstWaveLaunch(LATE_LEVEL);
+    expect(early).toBeGreaterThanOrEqual(WAVE_TICK);
+    expect(late).toBeGreaterThanOrEqual(LATE_WAVE_TICK);
+    expect(early).toBeLessThan(LATE_WAVE_TICK);
   });
 
   it("lets the player place the new structure and train the new unit", () => {
@@ -187,6 +195,7 @@ describe("a new level, house, structure and unit added by JSON (level-01 pinned 
   it("fires the trained unit's own weapon at the data damage, by the target's armour", () => {
     const sim = newGame(42, LATE_LEVEL);
     const lancer = trainLancer(sim);
+    // the lancer crosses the level-03 storm band on its way, so it must survive its damage
     const { store } = sim.world;
     const enemyStructures = [...store.alive()].filter(
       (id) => store.owner[id] === ENEMY && store.kind[id] === EntityKind.structure,
