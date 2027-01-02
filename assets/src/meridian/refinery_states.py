@@ -36,10 +36,10 @@ MASSES = {
     "tower": (0.06, 0.44, -0.24, 0.24),
 }
 ROOF_OF = {"shed_n": "roof_n", "shed_s": "roof_s", "tower": "tower_roof", "silo": "silo_cap"}
-BODY_TOPS = {"shed_n": 0.70, "shed_s": 0.56, "tower": 0.98, "silo": 1.10}
+BODY_TOPS = {"shed_n": 0.70, "shed_s": 0.56, "tower": 0.98, "silo": 1.02}
 
 SILO_CENTRE, SILO_RADIUS, SILO_SEGS = (-0.87, 0.0), 0.34, 12
-CAP_TOP, CAP_RADIUS_TOP, VENT_TOP = 1.32, 0.17, 1.39
+CAP_TOP, CAP_RADIUS_TOP, VENT_TOP = 1.14, 0.17, 1.20
 TANK_SITES = {"tank_0": (-0.34, 0.15), "tank_1": (-0.34, -0.15)}
 TANK_RADIUS, TANK_TOP, TANK_DOME, TANK_SEGS = 0.085, 0.50, 0.58, 8
 
@@ -51,22 +51,22 @@ STACK_CENTRE, STACK_SIZE, STACK_TOP = (-0.55, -0.56), 0.18, 1.16
 GUY_SITES = ((-1.00, -0.56), (-0.10, -0.56))
 
 GALLERY_X, GALLERY_HALF = (-0.60, 0.12), 0.08
-GALLERY_BOTTOM = (0.94, 0.70)
+GALLERY_BOTTOM = (0.86, 0.70)
 GALLERY_DEPTH = 0.12
 POST_SITES = (-0.10, -0.38)
 POST_HALF = 0.035
 
 LANE = refinery_lane.LANE
-DOCK_AT, DOCK_Z, DOCK_YAW_DEGREES = (refinery_lane.DOCK_X, 0.0), refinery_lane.FLOOR, refinery_lane.YAW_DEGREES
+DOCK_AT, DOCK_Z, DOCK_YAW_DEGREES = (refinery_lane.DOCK_X, 0.0), refinery_lane.GRADE, refinery_lane.YAW_DEGREES
 GANTRY_TRAVEL = 0.15
 LEG_HALF = 0.06
 LANE_HALF = LANE.posts_half_gap()
 LEG_X, LEG_Y = LANE.posts_x(), LANE_HALF + LEG_HALF
 HOOD_REST = round(LANE.hood_rest(GANTRY_TRAVEL), 3)
 HOOD_DEPTH = 0.08
-LEG_TOP = HOOD_REST + 0.17
-SLEEVE_HALF, SLEEVE_Z = 0.11, (HOOD_REST - 0.01, HOOD_REST + 0.13)
-BEAM_HALF_X, BEAM_Z = 0.07, (HOOD_REST + 0.05, HOOD_REST + 0.13)
+LEG_TOP = HOOD_REST + 0.11
+SLEEVE_HALF, SLEEVE_Z = 0.11, (HOOD_REST - 0.01, HOOD_REST + 0.07)
+BEAM_HALF_X, BEAM_Z, BEAM_HOOD_END = 0.07, (HOOD_REST + 0.01, HOOD_REST + 0.07), 0.32
 HOOD_BOTTOM = (LEG_X - 0.18, LEG_X + 0.18, -0.30, 0.30)
 HOOD_TOP = (LEG_X - 0.22, LEG_X + 0.22, -0.36, 0.36)
 HOOD_Z = (HOOD_REST, HOOD_REST + HOOD_DEPTH)
@@ -87,7 +87,7 @@ SLAB_RUBBLE = tuple(name for name, *_ in RUBBLE)
 def head_pivot():
     """The centre of the head's box: its node origin."""
     x_low, x_high = CHUTE_RAMP_X[0], max(HOOD_TOP[1], LEG_X + SLEEVE_HALF)
-    z_low, z_high = CHUTE_RAMP_END_BOTTOM, max(SLEEVE_Z[1], BEAM_Z[1])
+    z_low, z_high = CHUTE_RAMP_END_BOTTOM, max(SLEEVE_Z[1], BEAM_Z[1], HOOD_Z[1])
     return ((x_low + x_high) / 2, 0.0, (z_low + z_high) / 2)
 
 
@@ -113,11 +113,11 @@ DELTAS = {
     100: {},
     60: {
         "gone": ("vent_1", "ingot_2"),
-        "shift": {"gantry_head": (0.0, 0.0, -0.02)},
+        "shift": {"gantry_head": (0.0, 0.0, -0.01)},
     },
     25: {
         "gone": ("roof_n", "monitor", "vent_0", "tower_roof", "gallery", "gallery_posts", "tank_0", "tank_1"),
-        "shift": {"gantry_head": (0.0, 0.0, -0.04)},
+        "shift": {"gantry_head": (0.0, 0.0, -0.02)},
         "top": {"shed_n": 0.46, "tower": 0.80},
         "tilt": {"shed_n": (0.10, -0.12), "tower": (-0.40, 0.20)},
         "stack_top": 1.02,

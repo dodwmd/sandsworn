@@ -21,7 +21,7 @@ from structure_kit import StructPart
 
 DESIGNED_CROSSINGS = {
     frozenset(pair) for pair in (
-        ("gallery", "silo"), ("gallery", "silo_cap"), ("gallery", "tower"), ("gallery", "tower_roof"), ("gallery", "gallery_posts"),
+        ("gallery", "silo"), ("gallery", "tower"), ("gallery", "gallery_posts"),
         ("gantry_head", "gantry_legs"),
     )
 }
