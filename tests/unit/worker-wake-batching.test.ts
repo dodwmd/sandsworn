@@ -124,7 +124,21 @@ describe("a wake of several steps", () => {
       return [];
     });
     wake(host, 3);
-    expect(Array.from(snapshots()[0]?.slabs ?? [])).toContain(tile);
+    expect(Array.from(snapshots()[0]?.slabs ?? [])).toEqual([tile]);
+  });
+
+  it("joins the slab tiles of every step in step order, each once", () => {
+    const at = (x: number, y: number): number => y * WIDTH + x;
+    const { host, snapshots, sim } = harness((n) => {
+      if (n === 2) {
+        sim.world.grid.slabs[at(3, 1)] = 1;
+        sim.world.grid.slabs[at(2, 1)] = 1;
+      }
+      if (n === 3) sim.world.grid.slabs[at(2, 2)] = 1;
+      return [];
+    });
+    wake(host, 4);
+    expect(Array.from(snapshots()[0]?.slabs ?? [])).toEqual([at(2, 1), at(3, 1), at(2, 2)]);
   });
 
   it.each([2, 3, 5])(

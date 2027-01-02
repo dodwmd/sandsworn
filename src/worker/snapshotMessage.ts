@@ -77,11 +77,18 @@ export function stepDelta(
   return { events: eventsFor(events, view, visibleIds, player), glint, slabs };
 }
 
+function joinColumn(
+  deltas: readonly StepDelta[],
+  column: "glint" | "slabs",
+): Int32Array<ArrayBuffer> {
+  return Int32Array.from(deltas.flatMap((delta) => Array.from(delta[column])));
+}
+
 export function joinDeltas(deltas: readonly StepDelta[]): StepDelta {
   return {
     events: deltas.flatMap((delta) => delta.events),
-    glint: Int32Array.from(deltas.flatMap((delta) => Array.from(delta.glint))),
-    slabs: Int32Array.from(deltas.flatMap((delta) => Array.from(delta.slabs))),
+    glint: joinColumn(deltas, "glint"),
+    slabs: joinColumn(deltas, "slabs"),
   };
 }
 
