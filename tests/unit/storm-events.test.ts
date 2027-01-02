@@ -21,4 +21,11 @@ describe("storm hit events", () => {
     const events = r.run(3).filter((event) => event.type === "unitStormed");
     expect(events.map((event) => ("id" in event ? event.id : -1))).toEqual([exposed, exposed]);
   });
+
+  it("reports a lethal hit as unitStormed before unitDied", () => {
+    const r = rig([everywhere]);
+    r.unit(5, 5, 1);
+    const types = r.run(11).map((event) => event.type);
+    expect(types).toEqual(["unitStormed", "unitDied"]);
+  });
 });

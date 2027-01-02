@@ -32,7 +32,7 @@ const storm = stormScheduleOf(
   { width: 40, height: 24 },
 );
 const unit: Row = { id: 7, x: 1, y: 1, owner: 0, def: harvester };
-const STORM_LINE = "In the storm: move to rock or beside a structure";
+const STORM_LINE = "In the storm: find cover";
 
 function mounted(): {
   root: HTMLElement;
@@ -90,7 +90,9 @@ describe("the battle HUD storm strip", () => {
   it("stays outside the side column so the top region never grows", () => {
     const { root, deliver } = mounted();
     deliver(START + 1);
-    expect(root.querySelector(".ui-side")?.contains(stripOf(root))).toBe(false);
+    const strip = stripOf(root);
+    expect(strip).not.toBeNull();
+    expect(root.querySelector(".ui-side")?.contains(strip)).toBe(false);
   });
 });
 
@@ -104,6 +106,13 @@ describe("the battle HUD storm warning on a selected unit", () => {
     expect(selectionText(root)).toContain(STORM_LINE);
     deliver(START + 3);
     expect(selectionText(root)).not.toContain(STORM_LINE);
+  });
+
+  it("warns when any one of several selected units is hit", () => {
+    const { root, selection, deliver } = mounted();
+    selection.set([7, 8]);
+    deliver(START + 2, [{ type: "unitStormed", id: 7, owner: 0 }]);
+    expect(selectionText(root)).toContain(STORM_LINE);
   });
 
   it("does not warn about a unit that is not selected", () => {
