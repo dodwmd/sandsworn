@@ -6,7 +6,7 @@ long shed on each of the north and south strips. East of the plinth the dock lan
 deck and the east footing course: the harvester backs in from the ring tile (cab east, hopper west, yaw -90 degrees) with its centre
 on `anchor_dock` (DOCK_AT, at the lane floor) and all four wheels on the ground. The lane is read from the shipped harvester: the
 two posts of the intake gantry stand on the deck either side of it (LEG_Y), the hood rests over the load (HOOD_REST). The head of the
-gantry (hood over the hopper, cross beam, two sleeves round the posts, and a chute that carries the glint west over the harvester's
+gantry (hood over the hopper, a beam from each of the two sleeves round the posts into the hood, and a chute that carries the glint west over the harvester's
 tail and down into the open-top intake bin on the tower) is the one animated node and lowers 0.15 tile to the load. The ingot
 stacks stand on the deck south of the lane.
 

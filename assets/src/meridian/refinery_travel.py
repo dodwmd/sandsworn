@@ -1,8 +1,8 @@
 """Working-beat check: the gantry head must have room for its full travel, in every state.
 
-The head (sleeves, cross beam, hood and chute) lowers 0.15 tile along Z (chapter 10, appendix D). From the pose a state gives it (the
+The head (two sleeves, a beam from each into the hood, the hood and the chute) lowers 0.15 tile along Z (chapter 10, appendix D). From the pose a state gives it (the
 damage table's shift), the swept box of each connected piece of the head runs to its lowered pose, in the part's own axes. Any
-surface of another part inside the box is a collision, except the designed overlap: each sleeve and the beam end pass over the
+surface of another part inside the box is a collision, except the designed overlap: each sleeve and the beam on it pass over the
 post they ride on. The exempt volumes are the two posts and the intake bin (the chute tip dips into its open top, which a swept box cannot tell from a
 hit). The sweep tests surface points on a 0.01 grid in the swept box; the head is also tested against every other part as exact
 triangle crossings at every STEP of its travel down to 0.15 below its pose (travel_crossings), which is the solid test and the one
