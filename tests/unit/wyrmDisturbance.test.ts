@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromInt, toInt } from "../../src/sim/fixed";
+import { toInt } from "../../src/sim/fixed";
 import { hashWorld } from "../../src/sim/hash";
 import { installWyrmDisturbance } from "../../src/sim/wyrmDisturbance";
 import type { Sim } from "../../src/sim/tick";
