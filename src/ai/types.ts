@@ -8,6 +8,7 @@ export interface Point {
 export type AiCommand =
   | { type: "queueStructure"; player: number; structureId: string }
   | { type: "placeStructure"; player: number; structureId: string; x: number; y: number }
+  | { type: "placeSlab"; player: number; x: number; y: number }
   | { type: "queueUnit"; player: number; producerId: number; unitId: string }
   | { type: "harvest"; unitIds: number[]; x: number; y: number }
   | { type: "attackMove"; unitIds: number[]; x: number; y: number };
@@ -80,6 +81,10 @@ export interface AiPlan {
  * - placementSites is keyed by ready structure id;
  * - unplaceableStructures lists structure def ids that have no free site now, after the
  *   sites that queued and ready structures will take are set aside;
+ * - slabSites names, for each structure def id in unplaceableStructures that slab could make room
+ *   for, the one tile to lay next: bare rock the seat can see, edge to edge with slab it can see
+ *   that joins its own structures, free of units, inside a block that keeps its refineries' way out;
+ * - slabCost is what one slab tile costs;
  * - points are whole tile numbers inside the map;
  * - glintSites are already filtered by fog of war;
  * - engaged is true once another real seat has damaged a structure or unit of this seat anywhere
@@ -98,6 +103,8 @@ export interface AiSnapshot {
   pendingUnits: PendingItem[];
   placementSites: Partial<Record<number, Point>>;
   unplaceableStructures: string[];
+  slabSites: Partial<Record<string, Point>>;
+  slabCost: number;
   glintSites: Point[];
   visibleEnemyStructures: VisibleEnemyStructure[];
   engaged: boolean;

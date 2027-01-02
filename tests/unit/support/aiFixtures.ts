@@ -69,6 +69,8 @@ export function snapshot(overrides: Partial<AiSnapshot> = {}): AiSnapshot {
     pendingUnits: [],
     placementSites: {},
     unplaceableStructures: [],
+    slabSites: {},
+    slabCost: 20,
     glintSites: [],
     visibleEnemyStructures: [],
     engaged: false,

@@ -10,6 +10,7 @@ describe("placementReasonText", () => {
     ["sealsRefinery", "Leave the refinery a way out for harvesters"],
     ["notEnoughSupplies", "Not enough glint"],
     ["notAdjacent", "Slabs must touch existing concrete"],
+    ["notSeen", "Slabs need ground you can see"],
   ])("says %s as %s", (reason, text) => {
     expect(placementReasonText(reason)).toBe(text);
   });

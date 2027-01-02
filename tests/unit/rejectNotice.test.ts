@@ -42,6 +42,9 @@ describe("reject notice", () => {
     expect(notice.observe(snapshotAt(3, rejected("notAdjacent")))).toBe(
       "Slabs must touch existing concrete",
     );
+    expect(notice.observe(snapshotAt(4, rejected("notSeen")))).toBe(
+      "Slabs need ground you can see",
+    );
   });
 
   it("ignores rejections for other players and reasons it has no words for", () => {

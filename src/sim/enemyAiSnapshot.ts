@@ -65,6 +65,8 @@ export function buildAiSnapshot(view: AiView, player: number): AiSnapshot {
     ...production,
     placementSites: placement.sites,
     unplaceableStructures: placement.unplaceable,
+    slabSites: placement.slabSites,
+    slabCost: view.slabCost,
     glintSites: glintSitesOf(view, player),
     visibleEnemyStructures: enemyStructuresOf(view, player),
     engaged: world.battle.engaged[player] === 1,
