@@ -18,13 +18,15 @@ State counts are four for every id (wear 100, 60, 25, wreck). Node counts are in
 
 Decided: TEAM share is the pixel share at the RTS camera (#388); the area-share finding on #393 was resolved by the owner; the Bulwark zone stays on the turret only (#385).
 
-Decided (2027-01-01): the chapter 11 value split (at least 40% of the surface at luminance 0.35 or higher, frame under 0.07, mid at most 25%) is measured on the base albedo before baked AO is multiplied in, area weighted over visible triangles, non-TEAM surface, wreck on its own band. The chapter 20 packing keeps the 45% AO multiply for every model; the ORM map carries the occlusion. Reason: with AO applied the palette cannot reach the rule (ridge skiff 23% light with AO, 66% without; infantry and harvester the same). Affects #541, #542 and #553; chapter 11 section 3, chapter 20 section 1, issue #560.
+Decided (2027-01-01): the chapter 11 value split (at least 40% of the surface at luminance 0.35 or higher, frame under 0.07, mid at most 25%) is measured on the base albedo before baked AO is multiplied in; the Tessarine infantry is gated on the camera-visible area only, not the textured area; the chapter 20 packing keeps the 45% AO multiply for every model and the ORM map carries the occlusion. Reason: with AO applied the ridge skiff palette gives 23.1% light at wear 100 against 66.0% before AO. The harvester (#542) passes with AO (45.7% light at wear 100, with canvas tyres) and the infantry (#553) passes with AO on the visible weighting (57.2, 54.1 and 51.1% at wear 100, 60 and 25) but fails its textured weighting (31.0% at wear 100). Chapter 11 section 3 and E4, chapter 20 section 1, issue #560.
 
 Open, owner decision pending:
 
 - Tessarine harvester (#542): the balloon tyres (about 18% of the visible surface) are painted bleached canvas to pass the split. Chapter 11 does not say whether wheels may carry the skin value (chapter 00 2.5 only keeps the TEAM zone off tyres), so this is undecided: allow canvas tyres, or require dark tyres and the split met elsewhere.
-- Value split surface: the gate counts non-TEAM surface as the current PRs do; confirm that TEAM area should stay out of the measurement.
-
+- Value split TEAM area: the ridge skiff check (#541) leaves TEAM triangles out (a triangle with one non-TEAM corner counts as skin), while the harvester check (#542) and the infantry check (#553) count them; decide whether TEAM area stays out of the measurement.
+- Value split visibility: one camera-visible definition for every model. #541 applies no visibility test, #542 drops the hidden patch and faces with normal z at -0.2 or below, #553 weights by the area seen from 16 azimuths at 30 and 45 degrees.
+- Value split states: which wear states the rule gates. #542 gates wear 100 only; #553 gates wear 100, 60 and 25.
+- Value split wreck: the wreck is outside the split (chapter 11 section 5 governs it). #541 and #542 gate only the wreck TEAM stub luminance; #553 has a surface band (at most 10% at 0.35 or higher, at least 60% under 0.10), proposed for every model.
 - Scout buggy: wear 100 mean 14.5% and wear 60 mean 15.5% above the 10-14% band, rear view 8.5% and 9.1% below it.
 - Medium tank: the six measured azimuths are inside 8-12%. Open: the 8-azimuth mean (not measured) and the 48-tile 7.5% (not a 2.3 gate) (#391).
 - Island rule deviations (#412): harvester 4 islands, medium tank 4 islands (limit is main area plus two further islands).
