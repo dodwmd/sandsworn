@@ -96,8 +96,7 @@ function cellCommand(
   queued = false,
 ): UnitCommand | undefined {
   if (units.length === 0 || !isCell(cell)) return undefined;
-  const flag = type === "harvest" ? {} : queuedFlag(queued);
-  return { type, unitIds: ids(units), x: cell.x, y: cell.y, ...flag };
+  return { type, unitIds: ids(units), x: cell.x, y: cell.y, ...queuedFlag(queued) };
 }
 
 function attackOrder(

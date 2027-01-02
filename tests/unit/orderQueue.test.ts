@@ -153,6 +153,45 @@ describe("queued orders", () => {
     expect(rig.hp(enemy)).toBeLessThan(FULL_HP);
   });
 
+  it("does not start a queued leg for a unit that is carried, and keeps the order of its legs", () => {
+    const rig = queueRig();
+    const id = walker(rig);
+    const lifter = rig.spawn("lifter", 0, 3, 3);
+    rig.submit({ type: "move", unitIds: [id], x: 9, y: 9, queued: true });
+    const { store } = rig.sim.world;
+    store.carriedBy[id] = lifter;
+    store.order[id] = Order.Idle;
+    rig.run(3);
+    expect(rig.queuedLegs(id)).toBe(1);
+    expect(store.order[id]).toBe(Order.Idle);
+    store.carriedBy[id] = -1;
+    rig.submit({ type: "move", unitIds: [id], x: 3, y: 9, queued: true });
+    expect([store.destX[id], store.destY[id]]).toEqual([9, 9]);
+    expect(rig.queuedLegs(id)).toBe(1);
+  });
+
+  it("skips a queued attack on a target that was carried or changed side", () => {
+    const rig = queueRig();
+    const id = walker(rig);
+    const lifter = rig.spawn("lifter", 1, 20, 20);
+    const carried = rig.spawn("infantry", 1, 20, 20);
+    const turncoat = rig.spawn("infantry", 1, 21, 20);
+    rig.submit({ type: "attack", unitIds: [id], targetId: carried, queued: true });
+    rig.submit({ type: "attack", unitIds: [id], targetId: turncoat, queued: true });
+    rig.sim.world.store.carriedBy[carried] = lifter;
+    rig.sim.world.store.owner[turncoat] = 0;
+    rig.sim.world.store.order[id] = Order.Idle;
+    rig.run(1);
+    expect(rig.sim.world.store.order[id]).toBe(Order.Idle);
+    expect(rig.queuedLegs(id)).toBe(0);
+  });
+
+  it("logs a plain command without a queued key", () => {
+    const rig = queueRig();
+    walker(rig);
+    expect(rig.sim.log[0].command).not.toHaveProperty("queued");
+  });
+
   it("refuses queuing for harvesters", () => {
     const rig = queueRig();
     const harvester = rig.spawn("harvester", 0, 3, 3);
