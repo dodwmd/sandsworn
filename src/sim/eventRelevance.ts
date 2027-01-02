@@ -54,8 +54,8 @@ function aboutVisibleEntity(
   return lens.entityVisible(event.id) ? event : undefined;
 }
 
-function unitDeathSeen(
-  event: EventOf<"unitDevoured" | "unitDied" | "courierLeft">,
+function ownerOrTileSeen(
+  event: EventOf<"unitDevoured" | "unitDied" | "courierLeft" | "assetAttacked">,
   lens: EventLens,
 ): SimEvent | undefined {
   const seen = event.owner === lens.player || lens.tileVisible(event.x, event.y);
@@ -93,10 +93,11 @@ function warningWithoutHiddenWyrm(
 
 const RULES: Rules = {
   wyrmWarning: warningWithoutHiddenWyrm,
-  unitDevoured: unitDeathSeen,
-  unitDied: unitDeathSeen,
+  unitDevoured: ownerOrTileSeen,
+  unitDied: ownerOrTileSeen,
   unitStormed: toOwner,
-  courierLeft: unitDeathSeen,
+  courierLeft: ownerOrTileSeen,
+  assetAttacked: ownerOrTileSeen,
   structureDestroyed: footprintSeen,
   structureSold: footprintSeen,
   unitFired: shotSeen,

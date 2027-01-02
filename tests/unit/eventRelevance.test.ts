@@ -169,3 +169,21 @@ describe("eventsForPlayer", () => {
     expect(eventsForPlayer(events, lens())).toEqual(first);
   });
 });
+
+describe("assetAttacked", () => {
+  const base = { type: "assetAttacked", id: 3, structure: true } as const;
+
+  it("reaches the owner wherever it happened", () => {
+    const event = { ...base, owner: ME, ...HIDDEN };
+    expect(relevant(event)).toEqual([event]);
+  });
+
+  it("reaches a player who sees the tile", () => {
+    const event = { ...base, owner: THEM, ...SEEN };
+    expect(relevant(event)).toEqual([event]);
+  });
+
+  it("is withheld from a player who owns nothing there and sees nothing", () => {
+    expect(relevant({ ...base, owner: THEM, ...HIDDEN })).toEqual([]);
+  });
+});

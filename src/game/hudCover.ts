@@ -9,4 +9,5 @@ export const TIP_COVER_SELECTORS: readonly string[] = [
   ...HUD_COVER_SELECTORS,
   ".ui-hud-hint",
   ".ui-toast",
+  ".ui-alert-banner",
 ];

@@ -33,6 +33,7 @@ export type SimEvent =
   | { type: "unitLifted"; id: number; lifterId: number }
   | { type: "unitDropped"; id: number; x: number; y: number }
   | { type: "harvesterDelivered"; id: number; x: number; y: number }
+  | ({ type: "assetAttacked"; id: number; structure: boolean } & Site)
   | ({ type: "structureDestroyed"; id: number; w: number; h: number } & Site)
   | ({ type: "structureSold"; id: number; w: number; h: number; refund: number } & Site)
   | { type: "buildComplete"; id: number }
